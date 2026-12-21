@@ -1345,6 +1345,11 @@ export const proof = {
         const arg = /** @type {const} */ (['ref', x])
         const different = inFunction([['define', 12, ['if', ['instanceof', arg, 'Array'], yielding([arg]), yielding([0])]]], ['ref', 12])
         assert(!different.includes('destructure('))
+        for (const items of /** @type {const} */ ([[], [0], [arg], [['...', arg], arg]])) {
+            const otherArm = yielding([['array', items]])
+            const result = inFunction([['define', 12, ['if', ['instanceof', arg, 'Array'], yielding([arg]), otherArm]]], ['ref', 12])
+            assert(!result.includes('destructure('), result)
+        }
         const direct = inFunction([['define', 12, pattern(arg)]], ['ref', 12])
         assert(direct.includes('destructure(Any::view_argument(_args, 0))'), direct)
         assert(direct.includes('_b12.to_any()'), direct)
