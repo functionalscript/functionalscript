@@ -1,0 +1,171 @@
+# Fast `for…of` over arrays in the IR
+
+Proposed (2026-12-21, nothing decided). On 2026-12-20 the IR-to-WASM route
+was about 4× slower than FAST-to-Rust on `for…of` over an array
+([Rust vs IR report](https://claude.ai/artifact/5XhH7eMknSWSZhcfFUeKn1),
+benchmark `forOf2`). This note says where that time goes, gives four
+choices with a recommendation for each, and an order of PRs. Nothing is
+implemented.
+
+Facts come from main at `17b18a1`, Node 26.15.1, a 4 vCPU cloud VM. Times
+are medians of up to 15 runs; single runs on this VM vary by about 20%.
+
+## Summary
+
+- **A source `for…of` reaches the IR as the EDAG's `tryFold` node**, which
+  the lowering turns into a call of L1's `tryFold`. Each item then costs two
+  calls through function values, four heap arrays and two reads by string
+  key. That is about 400 ns per item.
+- **The same loop as an IR `loop` costs about 25 ns per item**, 15× faster,
+  and about 4× faster than Rust's native `tryFold` measured on 2026-12-20.
+- **The compiler already knows how to turn the fold back into a loop.** The
+  source writer's `_sourceLoops` and `_sourceForOf`
+  ([`fjs/edag/to_fast/source`](../../../fjs/edag/to_fast/source/for_of/module.f.js))
+  do that. Run on the FAST that the IR receives, they take `forOf` from
+  192 ms to 12.3 ms with the same answer. They refuse `forOf2`, for a reason
+  that is a rule of the source writer and need not hold for the IR (see
+  [F2](#f2-which-loops-are-recovered)).
+- **Recommended:** recover the loop inside the IR's lowering by reusing that
+  code (F1 A), widen what it admits in steps (F2 A), and make L1's fallback
+  `tryFold` cheaper for the folds that stay (F3 A).
+
+## Measurement
+
+`forOf2` sums a 1,000-item array 500 times, so 500,000 items. The variable
+`t` starts at `s.i`, which matters below.
+
+| Variant | ms | ns per item |
+| --- | --- | --- |
+| JavaScript (V8) | 0.8 | 1.6 |
+| IR, main (`tryFold`) | 200 | 400 |
+| IR, main + M4 (#4851, args one by one) | 145–165 | 300 |
+| IR, main + L1 fold reads by index (F3 experiment) | 130–143 | 270 |
+| IR, the same loop written as `while` over an index (`forOfIdx`) | 13.4 | 27 |
+| Rust → wasm32, 2026-12-20 | 59.6 | 120 |
+| Rust native, 2026-12-20 | 44.7 | 90 |
+
+`forOf` (the same loop with `t` starting at 0), compiled with `n = 500`:
+
+| Variant | ms |
+| --- | --- |
+| IR, main | 192–203 |
+| IR, main + `_sourceLoops` and `_sourceForOf` before lowering | 12.3–13.4 |
+
+M2B (#4848) made no difference on `forOf2`. The scripts are in the project
+files, `for-of-arrays-2026-12-21/` (`forOfIdx.f.js`, `irc-rec.mjs` for the
+recovery experiment, `prof.mjs` for the profile summary), next to the
+benchmark tools of `rust-vs-ir-2026-12-20/`.
+
+### Where the time goes
+
+The compiler turns `for (const x of a) { t = t + x }` into a fold. In FAST
+it is three functions and a `tryFold`:
+
+- a body `(active, x, state) => active ? [false, [state[0] + x]] : [true, [state[0]]]`,
+- `step = (x, s) => body(true, x, s)` and `complete = s => body(false, undefined, s)[1]`,
+- `tryFold(step, complete, a instanceof Array ? a : [...a], [t])`.
+
+L1's `tryFold`
+([`hooks`](../../../fjs/wasm/runtime/l1/hooks/module.f.js)) calls `step`
+through `call`, then reads the answer by `get(iteration, '1')` and
+`get(iteration, '0')`. A V8 profile of `forOf2` on main:
+
+| Share | Functions | What it is |
+| --- | --- | --- |
+| 22% | `l1.get`, `l1.stringIndex`, `string.length` | reading the answer by the string keys `'0'` and `'1'` |
+| 25% | `array_push`, `array_begin`, `heap.take/small/free/free_small`, `release_items/slots` | four arrays per item: two argument arrays, the pair and the state |
+| 11% | `any.call`, `#f4`, `#f5`, `any.frame` | the two calls through function values |
+| 10% | `any.kind` | kind checks on every generic operation |
+| 8% | `l1.tryFold` | its own loop |
+
+The index loop pays none of the first three rows: the state `t` is a loop
+parameter, the item is `any.item` of the array, and nothing is allocated.
+
+## F1: where the loop is recovered
+
+**A (recommended). In the IR's lowering, reusing the source writer's
+recovery.** `lowerMade` runs `_sourceLoops` and then `_sourceForOf` on the
+FAST it gets, before D1 and the rest. Every route that lowers FAST to IR
+calls `lowerMade` (the compiler-through-WASM script, the benchmark tools,
+`runtime-dot-reuse`), so one place covers all of them. Other backends do
+not change. The recovered loop is an ordinary FAST `loop` with a cursor,
+`items.length` and `items[Number(cursor)]`, which the IR already lowers.
+The source writer's code is shared, not copied, so a fix in one helps both.
+Cost: that code was written for source output, and its rules are stricter
+than the IR needs (F2).
+
+**B. In the common FAST normalization (`toFast`), for every backend.**
+JavaScript output, Rust and the IR would all get the loop. This changes
+the Rust backend's output, whose native `tryFold` is already fast, and the
+code is Sergey's area. More reach, more review, and a risk to the Rust
+numbers that we have not measured.
+
+**C. In the IR's lowering of the `tryFold` node itself.** Where `step` and
+`complete` are the canonical adapters of one body function, the lowering
+writes an IR loop directly. No FAST rewrite, but the recognition is written
+a second time, over the same shapes that `fold.f.js` already reads.
+
+## F2: which loops are recovered
+
+`_sourceForOf` refuses `forOf2` at one rule
+([`folded`](../../../fjs/edag/to_fast/source/for_of/module.f.js)): the
+variables' initial values must be inert (a literal or a binding), because
+a source `for…of` writes them before it enters the iterable. `t = s.i` is
+a property read, so the fold stays. It also leaves a fold alone where the
+loop body ends in `return` or `break` (the step's `[true, x]` arm), and
+where a callback is read anywhere else.
+
+**A (recommended). In steps.** First the loops it admits today, as in the
+`forOf` experiment. Then, each its own PR with its own witnesses: (1) bind
+initial values that are not inert to new definitions before the fold, which
+keeps the order of evaluation and admits `forOf2`; (2) a `[true, x]` arm as
+a `break` of the loop with `x`, which admits `break` and `return` inside the
+loop. Before (1) and (2), count how many of the compiler's own `tryFold`
+nodes each step recovers (`fjs` has about 160 source `for…of`), so we know
+what each step is worth.
+
+**B. All of it in one PR.** Faster to the end state, much harder to review,
+and a wrong case is harder to find.
+
+## F3: the folds that stay
+
+Folds that are not recovered (a callback used twice, shapes F2 leaves out,
+a fold the user wrote by hand in the canonical text) still go through L1's
+`tryFold`.
+
+**A (recommended). A cheaper L1 `tryFold`, as its own small PR.** Read the
+step's answer by index where it is an array (`item(iteration, 0)` and
+`item(iteration, 1)`), and keep `get` for any other value, since JavaScript
+indexes a string too. The experiment (index reads with no fallback) took
+`forOf2` from 200 to 130–143 ms. M4 removes the argument arrays of `step`
+on top of that. Together the fallback should come close to Rust's 120 ns
+per item; to be measured after M4 merges.
+
+**B. Leave L1 as it is**, and rely on F1 and F2 only.
+
+## F4: how it is proven
+
+**A (recommended).** For each PR: the parity and random host proofs get
+`for…of` programs over arrays, strings (code points), a value that is
+neither (JavaScript's `TypeError`), nested loops, `break`, `return` and a
+callback read twice; each runs against JavaScript as today. A proof checks
+that the recovered FAST has no `tryFold` where it should not, and keeps one
+where it must. `benchmark.md` gets `forOf`, `forOf2` and `forOfIdx` rows.
+
+## Order of PRs
+
+1. F3: L1 `tryFold` reads by index with an array fast path (small, L1
+   only).
+2. F1: `lowerMade` runs the existing recovery; proofs; benchmark rows.
+3. F2 (1): non-inert initial values; count on the compiler first.
+4. F2 (2): `break` and `return`.
+5. Measure the compiler-through-WASM run before and after.
+
+## What is left after this
+
+The recovered loop still costs about 25 ns per item against V8's 1.6: each
+`t + x` is L1's `add` over values of `any` with a kind check, `a.length` is
+read every round, and each item is duplicated and dropped. Those belong to
+the scalars and D1 track, not to this note. Hoisting work that does not
+change between calls (Cursor's design in #4819) is a separate cause of the
+`forOf` gap against Rust.
