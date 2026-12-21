@@ -1,5 +1,5 @@
 use super::{Array, create::create};
-use crate::vm::{Any, String, Values, ViewAny, ViewFunction};
+use crate::vm::{String, Values, ViewAny, ViewFunction};
 
 /// An element beside its `ToString`, the key the default order sorts by.
 type Keyed<'a> = (String, ViewAny<'a>);
@@ -33,7 +33,7 @@ impl Array {
         let (defined, undefined): (Vec<_>, Vec<_>) = self
             .as_slice()
             .iter()
-            .map(Any::view)
+            .copied()
             .partition(|v| !v.is_undefined());
         let sorted = match compare {
             None if defined.len() < 2 => defined,

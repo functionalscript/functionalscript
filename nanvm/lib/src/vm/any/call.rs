@@ -144,7 +144,10 @@ mod tests {
             f64_any(0x4000_0000_0000_0000),
         ];
         let answer = identity().view().call(args.clone().to_array().to_any());
-        assert_eq!(Array::try_from(answer).unwrap().as_slice(), args);
+        assert_eq!(
+            Array::try_from(answer).unwrap().as_slice(),
+            crate::vm::ViewAny::slice(&args)
+        );
     }
 
     /// The code receives the function value it is the code of: answered as

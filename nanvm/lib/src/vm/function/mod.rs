@@ -6,10 +6,11 @@ mod values;
 pub use values::Values;
 
 use crate::vm::{
-    Any, Array, StaticFunction, String, ViewAny, ViewFunction,
+    Any, Array, StaticFunction, String, ViewFunction,
     any::Typed,
     error,
     internal::value::{Internal, Ownership, Type, allocate, free, retain},
+    storage::{release_values, values},
     throw,
 };
 
@@ -56,7 +57,7 @@ impl CaptureFrame for Array {
     unsafe fn move_to(self, slots: *mut Any) {
         for (i, item) in self.as_slice().iter().enumerate() {
             // SAFETY: `i` is below the count the caller made room for.
-            unsafe { slots.add(i).write(item.clone()) };
+            unsafe { slots.add(i).write(item.keep()) };
         }
     }
 }
@@ -129,10 +130,7 @@ pub(in crate::vm) unsafe fn destroy(v: Internal) {
             (&raw mut (*members).entries).cast::<Entry>(),
             count,
         ));
-        core::ptr::drop_in_place(core::ptr::slice_from_raw_parts_mut(
-            v.ptr().cast_mut().cast::<Any>(),
-            frame,
-        ));
+        release_values(v.ptr(), frame);
         free(v.ptr(), block_bytes(frame, count));
     }
 }
@@ -256,7 +254,7 @@ impl Function {
         let v = self.0.internal();
         // SAFETY: a function points at `len` captured values, none for a
         // constant, which live while it does.
-        Values::new(unsafe { v.items::<ViewAny<'_>>(v.len() as usize) })
+        Values::new(unsafe { values(v, v.len() as usize) })
     }
 
     pub(crate) fn address(&self) -> usize {
