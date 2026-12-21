@@ -9,7 +9,8 @@
  * @module
  *
  * @import { RangeSet } from '../types/range_set/types.ts'
- * @import { StringMap } from '../types/object/types.ts'
+ * @import { List } from '../types/list/types.ts'
+ * @import { PersistentMap } from '../types/map/types.ts'
  * @import { JoinNode } from './ast/types.ts'
  * @import { Info, Join, Set, Rule, Repeat, Option, RepeatFrom, Times } from './types.ts'
  */
@@ -20,8 +21,8 @@ import { isRepeatBounds, isSymbol } from "./data/module.f.js"
 import { codePointListToString, codePointToString, codePoints } from "../text/utf16/module.f.js"
 import { maxCodePoint } from "../text/code_point/module.f.js"
 import { isFixedArray } from "../types/array/module.f.js"
-import { definedEntries } from "../types/object/module.f.js"
-import { entry } from "../types/object/entry/module.f.js"
+import { empty as emptyMap, mapEntries, mapGet, mapSet } from "../types/map/module.f.js"
+import { toArray } from "../types/list/alt/module.f.js"
 import { fromValues, size } from "../types/set/module.f.js"
 import { complement, empty, fromRange, intersection, union as setUnion } from "../types/range_set/module.f.js"
 
@@ -204,20 +205,23 @@ export const joined = list => {
  * @type {(words: readonly (readonly number[])[]) => Rule}
  */
 const node = words => {
-    /** @type {StringMap<readonly (readonly number[])[]>} */
+    // The tails grouped by their first character, in first-seen order: a
+    // persistent map of stacks, so grouping n words costs n steps.
     const groups = words
         .filter(w => w.length !== 0)
         .reduce(
-            /** @type {(m: StringMap<readonly (readonly number[])[]>, w: readonly number[]) => StringMap<readonly (readonly number[])[]>} */
+            /** @type {(m: PersistentMap<string, List<readonly number[]>>, w: readonly number[]) => PersistentMap<string, List<readonly number[]>>} */
             ((m, [c, ...tail]) => {
                 const k = codePointListToString([c])
-                return { ...m, [k]: [...(entry(m, k) ?? []), tail] }
+                return mapSet(m, k, { first: tail, tail: mapGet(m, k) ?? null })
             }),
-            {})
+            emptyMap)
     // A branch is its character alone where the one word through it ends
     // right there, and the character then the subtree of what goes on.
-    const branches = fromEntries(definedEntries(groups).map(([k, tails]) =>
-        [k, tails.every(tail => tail.length === 0) ? k : [k, node(tails)]]))
+    const branches = fromEntries(mapEntries(groups).map(([k, stack]) => {
+        const tails = toArray(stack).toReversed()
+        return [k, tails.every(tail => tail.length === 0) ? k : [k, node(tails)]]
+    }))
     return words.some(w => w.length === 0) ? option(branches) : branches
 }
 

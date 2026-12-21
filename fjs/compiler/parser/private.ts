@@ -9,7 +9,8 @@ import type { OrderedMap } from '../../types/ordered_map/types.ts'
 import type { Result } from '../../types/result/types.ts'
 import type { BindingEvent, BindingId, FunctionTarget, LoopTarget, Item, Entry, Key, Step, _Access, _Call, _Conditional, _Unary, _InstanceOf, _In, _Comma, _Array, _Object } from '../../js/ast/types.ts'
 import type { ExpansionPlan, SourceValue, SourceParameter, SourceStatement, SourceBlock, SourceCase, _SourceBinary } from '../../js/ast/sugar/source.ts'
-import type { _Env, _Plan, _Scope, _DeclarationKind } from './scope/types.ts'
+import type { _Env, _Log, _Plan, _Scope, _DeclarationKind } from './scope/types.ts'
+import type { PersistentSet } from '../../types/set/types.ts'
 export type { _Ref, _Env, _Plan, _Trace, _Scope, _Capture, _DeclarationKind } from './scope/types.ts'
 import type { StaticId, IntrinsicId } from '../../edag/types.ts'
 import type { BinaryTag, UnaryTag } from '../ast/types.ts'
@@ -55,8 +56,8 @@ export type _Bound = {
     readonly rest: _Plan | null
     readonly late: readonly _Late[]
     readonly origins: OrderedMap<BindingId>
-    readonly bindings: readonly BindingId[]
-    readonly sourceOrigins: readonly BindingOrigin[]
+    readonly bindings: PersistentSet<BindingId>
+    readonly sourceOrigins: _Log<BindingOrigin>
     readonly initialized: readonly BindingId[]
 }
 export type _LateFrame = { readonly late: readonly _Late[]; readonly index: number; readonly body: Node }
