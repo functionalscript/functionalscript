@@ -45,7 +45,7 @@ export type Options = {
 }
 
 /** A prepared binding rendered as a target expression, for corpus adapters. */
-export type External = { readonly binding: BindingId; readonly text: string; readonly uses?: readonly Use[] }
+export type External = { readonly binding: BindingId; readonly text: string; readonly view?: string | undefined; readonly uses?: readonly Use[] }
 
 /** One token spelling shared by the prepared program, its imports and the enclosing Rust item. */
 export type Printer = {

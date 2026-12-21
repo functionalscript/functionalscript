@@ -46,7 +46,7 @@ pub fn module() -> Any {
                         let mut _b26471: Any = _b26469;
                         let mut _b26472: Any = Nullish::Undefined.to_any();
                         '_loop45: loop {
-                            let _b8248: Any = _b26470.clone();
+                            let _b8248: ViewAny<'_> = _b26470.view();
                             let _b8249: ViewAny<'_> = _b26471.view();
                             if _b8249.lt(ViewAny::constant(StaticAny::array(&ARRAY_11)).dot(Index::String(&LITERAL_5))).view().to_boolean() {
                                 let _b24: ViewAny<'_> = ViewAny::constant(StaticAny::array(&ARRAY_11)).dot(Index::Number(_b8249.number_value()));
@@ -54,13 +54,13 @@ pub fn module() -> Any {
                                 let _b27 = _b27.view();
                                 let _b28: ViewAny<'_> = _b27.dot(Index::Element(0));
                                 let _b29: ViewAny<'_> = _b27.dot(Index::Element(1));
-                                let _b26473: Any = if _b8248.view().dot(Index::String(&LITERAL_3)).ge(_b28).view().to_boolean() { [(String::from_static(&LITERAL_3), _b8248.view().dot(Index::String(&LITERAL_3)) / _b28), (String::from_static(&LITERAL_4), _b8248.view().dot(Index::String(&LITERAL_4)) + _b29)].to_object().to_any() } else { _b8248.clone() };
+                                let _b26473: Any = if _b8248.dot(Index::String(&LITERAL_3)).ge(_b28).view().to_boolean() { [(String::from_static(&LITERAL_3), _b8248.dot(Index::String(&LITERAL_3)) / _b28), (String::from_static(&LITERAL_4), _b8248.dot(Index::String(&LITERAL_4)) + _b29)].to_object().to_any() } else { _b8248.to_any() };
                                 let _b26474: Any = _b8249 + f64_any(0x3ff0000000000000).view();
                                 _b26470 = _b26473;
                                 _b26471 = _b26474;
                                 continue '_loop45;
                             } else {
-                                let _b26475: Any = [_b8248.clone(), _b8249.to_any()].to_array().to_any();
+                                let _b26475: Any = [_b8248.to_any(), _b8249.to_any()].to_array().to_any();
                                 _b26472 = _b26475;
                                 break '_loop45;
                             }

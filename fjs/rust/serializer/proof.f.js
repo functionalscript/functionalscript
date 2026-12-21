@@ -97,6 +97,9 @@ export const proof = {
         assert(source.includes('builtin_number_is_nan()') && source.includes('builtin_object_is.clone()'), source)
         assert(source.includes('_frame.item(1).to_any()'), source)
         assert(source.endsWith('builtin_number_is_nan(),)'), source)
+        const test = /** @type {const} */ (['===', ['Object.is'], null])
+        const inspect = unwrap(scope(yielding([['array', [test, ['function', { ...fn, body: yielding([test]) }]]]]), linked)).lines.join('\n')
+        assert(inspect.includes('strict_eq(builtin_object_is.view(),') && inspect.includes('strict_eq(_frame.item(1),'), inspect)
         const onlyLinked = unwrap(scope(body, { ...linked, runtime: null })).lines.join('\n')
         assert(onlyLinked.includes('let _frame = _self.frame();') && onlyLinked.includes('_frame.item(0).to_any()'), onlyLinked)
         // A function carries, once, what it reads and what the functions it makes read; the module reads its own local.
@@ -1155,7 +1158,7 @@ export const proof = {
         const whole = inFunction(whileWalk(['ref', x]), ['.', ['ref', last], 'value'])
         for (const line of [
             "let mut _b10: ViewAny<'_> = Any::view_argument(_args, 0);",
-            "'_loop1: while strict_ne(_b10, Nullish::Null.to_any().view()).view().to_boolean() {",
+            "'_loop1: while _b10.strict_ne(Nullish::Null.to_any().view()) {",
             "let _b13: ViewAny<'_> = _b10.dot(Index::String(&LITERAL_1));",
             "let _b14: ViewAny<'_> = _b10;",
             '_b14.dot(Index::String(&LITERAL_2)).to_any()',
@@ -1296,6 +1299,9 @@ export const proof = {
         assert(code.includes('.bitwise_not()'), code)
         const supplied = unwrap(scope(yielding([['-', parameter, 1]]), options, [{ binding: x, text: 'supplied()' }]))
         assert(supplied.lines.join(' ').includes('supplied()'), supplied)
+        const shared = unwrap(scope(yielding([['array', [['===', parameter, null], parameter]]]), options,
+            [{ binding: x, text: 'shared.clone()', view: 'shared.view()' }])).lines.join(' ')
+        assert(shared.includes('strict_eq(shared.view(),') && shared.includes(', shared.clone()]'), shared)
         // The last read of the snapshot precedes the write.
         /** @type {Block['statements']} */
         const reads = [
@@ -1391,6 +1397,29 @@ export const proof = {
         assert(code({ statements: [['loop', nested, { statements: [write], exit: ['continue', nested] }], later], exit: again }).includes(ownedSnapshot))
         assert(code({ statements: [write], exit: ['yield', []] }).includes(ownedSnapshot))
     },
+    consecutiveWrites: () => {
+        const loop = /** @type {const} */ ({ kind: 'loop', index: 1 })
+        /** @type {(value: Value) => string} */
+        const code = value => inFunction([
+            ['slot', 10, ['array', []], true],
+            ['slot', 14, ['array', []], true],
+            ['loop', loop, { statements: [
+                ['define', 11, ['ref', 10]],
+                ['define', 12, ['.', ['ref', 11], 0]],
+                ['define', 13, ['array', [['ref', 12]]]],
+                ['if', ['ref', x], {
+                    statements: [['write', 10, ['array', []]], ['write', 14, value]],
+                    exit: ['continue', loop],
+                }, { statements: [], exit: ['break', loop] }],
+            ], exit: ['yield', []] }],
+        ], ['ref', 14])
+        const safe = code(['ref', 13])
+        assert(safe.includes("let _b11: ViewAny<'_> = _b10.view();"), safe)
+        // Reading an alias after the first store needs the old owner.
+        assert(code(['ref', 12]).includes(ownedSnapshot))
+        assert(code(['ref', 11]).includes(ownedSnapshot))
+        assert(code(['array', [['ref', 12]]]).includes(ownedSnapshot))
+    },
     branchSnapshots: () => {
         const read = /** @type {const} */ (['ref', 11])
         const callee = /** @type {const} */ (['ref', x])
@@ -1438,6 +1467,16 @@ export const proof = {
         for (const guard of /** @type {readonly Value[]} */ ([
             ['!', snapshot], ['<', 1, snapshot], ['===', ['!', snapshot], 'function'],
         ])) { assert(rendered(['-', current], guard).includes('.clone()'), guard) }
+        const property = rendered(['-', current], ['!==', ['.', snapshot, 0], 0])
+        assert(property.includes('while _b0.view().dot(Index::Element(0)).strict_ne('), property)
+        const computed = rendered(['-', current], ['!==', ['.', snapshot, ['Number', snapshot]], 0])
+        assert(computed.includes('.clone()'), computed)
+        const body = inFunction([['while', {
+            target, slot: 10, initial: ['array', []], mutable: true, result: 13,
+            condition: ['ref', x],
+            body: arm([['define', 11, ['ref', 10]], ['define', 12, ['.', ['ref', 11], 0]], ['write', 10, ['array', [['ref', 12]]]]]),
+        }]], ['ref', 13])
+        assert(body.includes("let _b11: ViewAny<'_> = _b10.view();"), body)
         const throwingGuard = /** @type {const} */ (['block', { statements: [], exit: ['throw', false] }])
         const guarded = print([['while', {
             target, slot: x, initial: false, mutable: false, result: y, condition: throwingGuard, body: yielding([]),

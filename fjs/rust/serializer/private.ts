@@ -48,6 +48,7 @@ export type _Context = Omit<Options, 'runtime'> & {
     }
     /** Owned locals consumed by this statement or block result. */
     readonly takes?: PersistentMap<BindingId, boolean>
+    readonly guardSlot?: BindingId
     readonly moveLocal?: BindingId | undefined
     /** How many blocks of the scope enclose this point: what a deeper block declares dies before it. */
     readonly depth?: number
@@ -94,8 +95,8 @@ export type _BlockMode = 'statement' | 'value' | 'function'
 /** A suspended spelling operation; each child is completed before its parent. */
 export type _Task =
     | { readonly kind: 'value'; readonly context: _Context; readonly value: Value }
-    | { readonly kind: 'block'; readonly callable?: Function; readonly context: _Context; readonly block: Block; readonly mode: _BlockMode }
-    | { readonly kind: 'statement'; readonly context: _Context; readonly statement: Statement; readonly members?: readonly Function[] }
+    | { readonly kind: 'block'; readonly callable?: Function; readonly context: _Context; readonly block: Block; readonly whileSlot?: BindingId; readonly mode: _BlockMode }
+    | { readonly kind: 'statement'; readonly context: _Context; readonly statement: Statement; readonly guard?: Value; readonly members?: readonly Function[] }
     | { readonly kind: 'steps'; readonly context: _Context; readonly step: Step<Value> | undefined; readonly property: boolean; readonly member: boolean }
 
 /** A value's spelling and, where the value is seen where it lives, the `ViewAny` that sees it. */

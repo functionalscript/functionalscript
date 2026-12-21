@@ -56,22 +56,30 @@ export const _destructureSource = value => {
 }
 
 /** Count overwrites that immediately leave the snapshot's scope. Follow
- * only final branches, never a nested loop where a continue could keep the
+ * only branches, never a nested loop where a continue could keep the
  * snapshot alive. The caller compares against every write to the slot,
  * including writes inside expressions and before a join.
- * @type {(statements: readonly Statement[], slot: BindingId) => number} */
-const terminalWrites = (statements, slot) => {
-    const last = statements.at(-1)
-    if (last?.[0] !== 'if') { return 0 }
+ * @type {(statements: readonly Statement[], slot: BindingId, independent: (id: BindingId) => boolean) => number} */
+const terminalWrites = (statements, slot, independent) => {
+    /** @type {(items: readonly Statement[]) => readonly Block[]} */
+    const branches = items => items.flatMap(st => st[0] === 'if' ? [st[2], st[3]] : [])
     /** @type {Stack<Block>} */
-    let paths = pushAll([last[2], last[3]], null)
+    let paths = pushAll(branches(statements), null)
     let count = 0
     while (paths !== null) {
         /** @type {NonNullable<Stack<Block>>} */
         const { top, rest } = paths
-        const end = top.statements.at(-1)
-        if (end?.[0] === 'write' && end[1] === slot && top.exit[0] === 'continue') { count += 1 }
-        paths = end?.[0] === 'if' ? pushAll([end[2], end[3]], rest) : rest
+        if (top.exit[0] === 'continue') {
+            // Cross only assignments from already computed, independent values.
+            for (let i = top.statements.length - 1; i >= 0; i -= 1) {
+                const st = top.statements[Number(i)]
+                if (st[0] !== 'write') { break }
+                if (st[1] === slot) { count += 1; break }
+                const v = st[2]
+                if (!(v instanceof Array) || v[0] !== 'ref' || !independent(v[1])) { break }
+            }
+        }
+        paths = pushAll(branches(top.statements), rest)
     }
     return count
 }
@@ -110,7 +118,7 @@ const snapshotReads = (s, statements, i, id, consumedReads) => {
  * the frame, a constant, a local declared no deeper than the slot, the slot itself, or another such slot. A
  * value rooted in what one round of a loop declares dies with the round, and the slot keeps a copy.
  *
- * @type {(records: readonly _Record[], moved: PersistentMap<BindingId, boolean>, snapshots: PersistentMap<BindingId, readonly [readonly Statement[], number]>, reads: _Names['reads'], consumedReads: _ConsumedReads) => _Names['kinds']}
+ * @type {(records: readonly _Record[], moved: PersistentMap<BindingId, boolean>, snapshots: PersistentMap<BindingId, readonly [readonly Statement[], number, BindingId | undefined]>, reads: _Names['reads'], consumedReads: _ConsumedReads) => _Names['kinds']}
  */
 export const _kindsOf = (records, moved, snapshots, reads, consumedReads) => {
     /** @type {PersistentMap<BindingId, Exclude<_Record, readonly ['write', ...unknown[]]>>} */
@@ -162,6 +170,22 @@ export const _kindsOf = (records, moved, snapshots, reads, consumedReads) => {
         if (lost.length === 0) { break }
         needs = fromEntries(mapEntries(current).filter(([, slots]) => slots.every(id => mapHas(current, id))))
     }
+    const borrowed = needs
+    // Trace every kind of definition that can lend its source to a later
+    // assignment. An owned computation stops the borrow chain.
+    /** @type {(slot: BindingId) => (id: BindingId) => boolean} */
+    const independent = slot => id => {
+        let current = id
+        while (current !== slot) {
+            const r = mapGet(all, current)
+            if (r?.[0] === 'slot') { return !mapHas(borrowed, current) }
+            if (r?.[0] !== 'define') { return false }
+            const source = rootOf(r[4]) ?? _destructureSource(r[4])
+            if (source === undefined) { return true }
+            current = source
+        }
+        return false
+    }
     /** @type {_Names['kinds']} */
     let kinds = empty
     for (const r of records) {
@@ -174,7 +198,8 @@ export const _kindsOf = (records, moved, snapshots, reads, consumedReads) => {
                 const site = mapGet(snapshots, r[1])
                 const snapshot = site !== undefined && source !== undefined && mapGet(all, source)?.[0] === 'slot'
                     && (mapGet(reads, r[1]) === snapshotReads(r[3], site[0], site[1], r[1], consumedReads)
-                        || mapGet(writes, source) === terminalWrites(site[0], source))
+                        || site[2] === source && mapGet(writes, source) === 1
+                        || mapGet(writes, source) === terminalWrites(site[0], source, independent(source)))
                 const view = mapGet(kinds, r[1]) !== 'place' && !mapHas(moved, r[1]) && (snapshot
                     || seenFrom(r[3].bindings, kinds, source) || seenFrom(r[3].bindings, kinds, _destructureSource(r[4])))
                 kinds = mapSet(kinds, r[1], view ? 'view' : 'place')
