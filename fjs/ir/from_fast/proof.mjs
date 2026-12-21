@@ -94,6 +94,7 @@ import * as builds from './builds.f.js'
 import * as closures from './closures.f.js'
 import * as entryPrograms from './entries.f.js'
 import * as intrinsicPrograms from './intrinsics.f.js'
+import * as arityPrograms from './arity.f.js'
 import * as optfieldPrograms from './optfield.f.js'
 import * as refMapPrograms from './refmaps.f.js'
 import * as staticPrograms from './statics.f.js'
@@ -215,6 +216,9 @@ const fromEntries = (debug = false) => assertOk(lifetime(fromText(new URL('./ent
 
 /** The programs of the helpers `charCodeAt` and `slice`, lowered as the programs are. @type {(debug?: boolean, d1?: boolean) => Module} */
 const fromIntrinsics = (debug = false, d1 = false) => assertOk(lifetime(fromText(new URL('./intrinsics.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(d1 ? { d1: {} } : { d1: false }), ...(debug ? { debug: true } : {}) })))
+
+/** Missing, exact and extra arguments of L1's built-in methods, lowered as the programs are. @type {(debug?: boolean) => Module} */
+const fromArity = (debug = false) => assertOk(lifetime(fromText(new URL('./arity.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 
 /** The guarded calls of an own record field, lowered as the programs are. @type {(debug?: boolean) => Module} */
 const fromOptfield = (debug = false) => assertOk(lifetime(fromText(new URL('./optfield.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
@@ -2092,6 +2096,9 @@ export const proof = {
     intrinsicsRunDebug: () => runPrograms(fromIntrinsics(true), intrinsicPrograms, ['code', 'cut', 'cutFrom', 'codes', 'slices', 'own', 'asValue', 'passed', 'arity']),
     intrinsicsRunD1: () => runPrograms(fromIntrinsics(false, true), intrinsicPrograms, ['code', 'cut', 'cutFrom', 'codes', 'slices', 'own', 'asValue', 'passed', 'arity']),
     intrinsicsRunD1Debug: () => runPrograms(fromIntrinsics(true, true), intrinsicPrograms, ['code', 'cut', 'cutFrom', 'codes', 'slices', 'own', 'asValue', 'passed', 'arity']),
+    // Missing, exact and extra arguments of L1's built-in methods, with release and debug heaps alike.
+    arityRun: () => runPrograms(fromArity(), arityPrograms, Object.keys(arityPrograms)),
+    arityRunDebug: () => runPrograms(fromArity(true), arityPrograms, Object.keys(arityPrograms)),
     // An own record field's guarded call runs where the field is present and skips where it is not.
     optfieldRun: () => runPrograms(fromOptfield(), optfieldPrograms, ['own', 'missing']),
     optfieldRunDebug: () => runPrograms(fromOptfield(true), optfieldPrograms, ['own', 'missing']),

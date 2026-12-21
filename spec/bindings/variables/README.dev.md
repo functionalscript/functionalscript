@@ -12,6 +12,44 @@ graph (EDAG), the Rust and the WebAssembly that Rust builds to. Its Run
 button calls the default export with `3` and `-2`, as JavaScript and as
 WebAssembly, and shows what each call returned or threw.
 
+### What Is Refused
+
+Valid JavaScript, refused by design:
+
+- **An assignment as a value or to a property.** `a = b = 1;`, `f(a = 1)` and
+  `o.a = 1;` are refused where their `=` stands; so are `o.a += 1` and
+  `f(a += 1)`. Prefix and postfix updates are separate constructs, outside the
+  language.
+- **A reassigned variable captured by a function held as a value**
+  (`reassigned variable captured`), whether the assignment comes before or after
+  the function, or sits in an unreachable loop, and even if a logical write is
+  never reached. The program is refused rather than read another way. The rule is
+  one for a `let` and a parameter: a function that is a variable's whole value
+  names itself only until the variable is assigned anywhere.
+- **A write across an ordinary invocation boundary that is retained.**
+- **`var`.**
+- **`export let`:** an export is a `const`
+  ([`export let` is refused](../../modules/dev/export-let/README.md)).
+- **A compound assignment to a `const` even when it would not write:**
+  `const a = 1; a ??= 2;` is refused by the static assignment rule, although
+  JavaScript can run it without writing.
+
+An error in both languages, reported earlier here:
+
+- **An assignment to a `const`,** an import or the name a function is declared
+  under (`assignment to const`). JavaScript throws at run time; this compiler
+  names the slip where it is written. Refused before optimization, unreachable
+  code included.
+
+Read rules shared with `const`:
+
+- **A duplicate declaration** is `duplicate id`.
+- **A read before the declaration, or in its explicit initializer,** is
+  `const not found`. `let x = x;` gets no implicit initial value.
+
+The source writer keeps its explicit refusals for graphs with internal
+member-lookup queries or shared values established in lazy regions.
+
 ### Links
 
 The refused assignment forms are registered in

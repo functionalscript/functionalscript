@@ -6,6 +6,34 @@
 
 The compiler demo offers the programs `imports` in [`module.f.js`](../module.f.js), each with its real output.
 
+### What Is Refused
+
+Errors in both languages:
+
+- **An absent export.** One the dependency does not export is an error, even when
+  its binding is unused. `toString` or `hasOwnProperty` from a module that does
+  not export them is an absent export, not a built-in.
+- **A local binding that is no `const` name.** `import { a as let }` and
+  `import eval from "./e.f.js"` are errors (`reserved word`).
+- **A binding that duplicates** another import or a module constant.
+- **A wrong attribute.** Any key but `type`, or any value but `"json"`.
+- **An attribute that disagrees with the extension.** A `.json` file imported
+  without it, and any other file imported with it: data a program did not
+  declare cannot stand where it expects a module.
+
+Valid JavaScript, refused by design:
+
+- **A circular dependency.**
+- **An import after an export**
+  ([an import after an export](../dev/import-after-export/README.md)).
+
+Outside the Node profile:
+
+- **Unsupported specifier classes** are refused, not reinterpreted as sibling
+  filesystem paths: absolute `file:` imports, query and fragment components, bare
+  packages and other URL schemes.
+- **Preserve-symlinks modes** are not supported profiles.
+
 ### Links
 
 - Namespace imports are tracked in [namespace-import](../../todo/2220-namespace-import.md).
