@@ -808,6 +808,12 @@ const thunk = (s, v) => {
     return value instanceof Array && value[0] === 'demand' ? plain(binding(s, value[1])) : map1(text => `|| ${text}`)(expression(s, value))
 }
 
+/** Only a stable receiver can lend across the lazy right operand. A literal
+ * paired with a view can lend from the module's constants as well.
+ * @type {(s: _Context, v: Value) => Printed<string> | undefined} */
+const logicalView = (s, v) => v instanceof Array ? seen(s, v)
+    : cat([vm('ViewAny'), '::constant(', staticItem(s, v), ')'])
+
 /**
  * Whether a value is printed as a block that declares its static and reads
  * it, `{ static VALUE: …; … }`: a module's literal container, or a function
@@ -1012,6 +1018,19 @@ const operation = (s, n) => {
                 : map2((/** @type {readonly string[]} */ before, /** @type {string} */ last) => `{ ${before.map(text => `${s.tokens.keyword('let')} _: Any = ${text}; `).join('')}${last} }`)(all(values.slice(0, -1).map(v => expression(s, v))), expression(s, values[Number(values.length - 1)]))
         }
         default: {
+            if ((tag === '&&' || tag === '||') && s.literals !== undefined) {
+                const right = thunkValue(n[2])
+                const method = tag === '&&' ? 'logical_and' : 'logical_or'
+                const left = seen(s, n[1])
+                if (left !== undefined || seen(s, right) !== undefined) {
+                    const a = logicalView(s, n[1])
+                    const b = logicalView(s, right)
+                    if (a !== undefined && b !== undefined) {
+                        return ok(kept(cat([a, `.${method}_view(|| `, b, ')'])))
+                    }
+                    if (left !== undefined) { return map2((v, rhs) => `${v}.${method}(${rhs})`)(ok(left), thunk(s, right)) }
+                }
+            }
             const lazy = tag === '&&' || tag === '||' || tag === '??' || tag === '?:'
             const unary = entry(unaryView, tag)
             if (n.length === 2 && unary !== undefined && placeOperand(s, n[1])) {

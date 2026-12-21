@@ -680,6 +680,34 @@ export const proof = {
         assertEq(op1Rust['+']?.('v'), 'Any::unary_plus(v)')
         assertEq(op1Rust.throw?.('v'), 'Any::throw(v)')
     },
+    logicalViews: () => {
+        const arg = /** @type {const} */ (['ref', x])
+        const local = /** @type {const} */ (['ref', 10])
+        const nested = inFunction([
+            ['define', 10, ['array', [arg]]],
+            ['define', 11, ['||', ['&&', arg, ['block', yielding([['.', local, 0]])]], local]],
+        ], ['===', ['ref', 11], arg])
+        assert(nested.includes("let _b11: ViewAny<'_> = Any::view_argument(_args, 0).logical_and_view(|| _b10.view().dot(Index::Element(0))).logical_or_view(|| _b10.view());"), nested)
+        assert(nested.includes('strict_eq(_b11, Any::view_argument(_args, 0))'), nested)
+        const keep = inFunction([], ['||', arg, arg])
+        assert(keep.includes('.logical_or_view(|| Any::view_argument(_args, 0)).to_any()'), keep)
+        const literal = inFunction([['define', 10, ['&&', arg, null]]], ['!', local])
+        assert(literal.includes('.logical_and_view(|| ViewAny::constant(StaticAny::nullish(Nullish::Null)))'), literal)
+        const left = inFunction([], ['||', false, arg])
+        assert(left.includes('ViewAny::constant(StaticAny::boolean(false)).logical_or_view('), left)
+        const lazy = inFunction([], ['&&', arg, ['block', { statements: [], exit: ['throw', 1] }]])
+        assert(lazy.includes('Any::view_argument(_args, 0).logical_and(|| Any::throw('), lazy)
+        const computed = inFunction([['define', 10, ['||', arg, ['array', []]]]], local)
+        assert(computed.includes('let _b10: Any = Any::view_argument(_args, 0).logical_or(|| '), computed)
+        const constants = inFunction([['define', 10, ['&&', true, false]]], local)
+        assert(constants.includes('let _b10: Any = Any::logical_and('), constants)
+        const temporary = inFunction([], ['&&', ['array', []], arg])
+        assert(temporary.includes('Any::logical_and('), temporary)
+        // A right operand that writes the left slot needs the old value first.
+        const changed = inFunction([['slot', 10, ['array', []], true]],
+            ['||', local, ['block', { statements: [['write', 10, 1]], exit: ['yield', [local]] }]])
+        assert(changed.includes('Any::logical_or(_b10.clone(), || {'), changed)
+    },
     tryFoldRuntime: () => {
         /** @type {Value} */
         const fold = ['tryFold', ['ref', x], ['ref', y], ['ref', rest], 0]
@@ -1407,6 +1435,7 @@ export const proof = {
                 ['define', 11, ['ref', 10]],
                 ['define', 12, ['.', ['ref', 11], 0]],
                 ['define', 13, ['array', [['ref', 12]]]],
+                ['define', 15, ['||', ['ref', 12], ['ref', x]]],
                 ['if', ['ref', x], {
                     statements: [['write', 10, ['array', []]], ['write', 14, value]],
                     exit: ['continue', loop],
@@ -1417,6 +1446,7 @@ export const proof = {
         assert(safe.includes("let _b11: ViewAny<'_> = _b10.view();"), safe)
         // Reading an alias after the first store needs the old owner.
         assert(code(['ref', 12]).includes(ownedSnapshot))
+        assert(code(['ref', 15]).includes(ownedSnapshot))
         assert(code(['ref', 11]).includes(ownedSnapshot))
         assert(code(['array', [['ref', 12]]]).includes(ownedSnapshot))
     },

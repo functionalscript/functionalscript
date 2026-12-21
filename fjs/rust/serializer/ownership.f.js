@@ -39,6 +39,27 @@ const seenFrom = (bindings, kinds, id) => {
     return supplied === undefined ? mapHas(kinds, id) : supplied[3] !== undefined
 }
 
+/** A logical local can carry either borrow. Trace nested choices without
+ * entering statement blocks or treating an owned temporary as a view.
+ * @type {(bindings: _Context['bindings'], kinds: _Names['kinds'], value: Value) => boolean} */
+const logicalLocal = (bindings, kinds, value) => {
+    if (!(value instanceof Array) || (value[0] !== '&&' && value[0] !== '||')) { return false }
+    /** @type {Stack<Value>} */
+    let pending = { top: value, rest: null }
+    while (pending !== null) {
+        /** @type {NonNullable<Stack<Value>>} */
+        const { top, rest } = pending
+        pending = rest
+        if (!(top instanceof Array)) { continue }
+        if (top[0] === '&&' || top[0] === '||') {
+            const right = _thunkValue(top[2])
+            if (!(top[1] instanceof Array) && !(right instanceof Array)) { return false }
+            pending = pushAll([top[1], right], rest)
+        } else if (!seenFrom(bindings, kinds, rootOf(top))) { return false }
+    }
+    return true
+}
+
 /** Recognize only `isArray(a) ? a : [...a]` with three reads of the same binding.
  * @type {(value: Value) => BindingId | undefined} */
 export const _destructureSource = value => {
@@ -180,6 +201,8 @@ export const _kindsOf = (records, moved, snapshots, reads, consumedReads) => {
             const r = mapGet(all, current)
             if (r?.[0] === 'slot') { return !mapHas(borrowed, current) }
             if (r?.[0] !== 'define') { return false }
+            // Either arm of a logical local may still borrow the old slot.
+            if (r[4] instanceof Array && (r[4][0] === '&&' || r[4][0] === '||')) { return false }
             const source = rootOf(r[4]) ?? _destructureSource(r[4])
             if (source === undefined) { return true }
             current = source
@@ -201,6 +224,7 @@ export const _kindsOf = (records, moved, snapshots, reads, consumedReads) => {
                         || site[2] === source && mapGet(writes, source) === 1
                         || mapGet(writes, source) === terminalWrites(site[0], source, independent(source)))
                 const view = mapGet(kinds, r[1]) !== 'place' && !mapHas(moved, r[1]) && (snapshot
+                    || logicalLocal(r[3].bindings, kinds, r[4])
                     || seenFrom(r[3].bindings, kinds, source) || seenFrom(r[3].bindings, kinds, _destructureSource(r[4])))
                 kinds = mapSet(kinds, r[1], view ? 'view' : 'place')
                 break
