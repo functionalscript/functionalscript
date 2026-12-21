@@ -34,8 +34,10 @@ pub(super) unsafe fn values<'a>(v: Internal, count: usize) -> &'a [ViewAny<'a>] 
 /// Lets go of a value by its bytes: what dropping an [`Any`] is. A constant
 /// or a scalar has nothing to give up. A counted value gives up one
 /// reference, and the last one lets go of what its block holds, by this
-/// same function, and frees the block. No block is read as owners to be
-/// dropped: the values it holds are let go of as the bytes they are.
+/// same function, and frees the block: [`destroy`].
+///
+/// The two tests are all a place where a value dies holds, here and in the
+/// loop of `destroy`, so a block that is still kept costs no call.
 ///
 /// # Safety
 ///
@@ -43,76 +45,59 @@ pub(super) unsafe fn values<'a>(v: Internal, count: usize) -> &'a [ViewAny<'a>] 
 /// reference to it.
 #[inline]
 pub(super) unsafe fn internal_drop(v: Internal) {
-    if v.is_dyn() {
-        // SAFETY: by the caller's contract.
-        unsafe { release(v) };
-    }
-}
-
-/// Out of line: a value's last use is in thousands of places of compiled
-/// code, and each of them holds one test and this call.
-///
-/// # Safety
-///
-/// `v` is counted, and the caller gives up one reference to its block.
-#[inline(never)]
-unsafe fn release(v: Internal) {
-    // SAFETY: by the caller's contract, and a block nothing keeps is destroyed once.
+    // SAFETY: by the caller's contract; a block nothing keeps is destroyed once.
     unsafe {
-        if value::release(v.ptr()) {
+        if v.is_dyn() && value::release(v.ptr()) {
             destroy(v);
         }
     }
 }
 
-/// Gives up the `count` values a counted block owns: the one place the
-/// views a block holds are owners.
-///
-/// # Safety
-///
-/// `data` points at `count` values of a counted block that nothing keeps,
-/// and nothing reads them again.
-pub(super) unsafe fn release_values(data: *const u8, count: usize) {
-    // SAFETY: by the caller's contract; each value was moved into the block
-    // as an owner, and gives up its reference here.
-    unsafe {
-        for &item in core::slice::from_raw_parts(data.cast::<Internal>(), count) {
-            internal_drop(item);
-        }
-    }
-}
-
-/// Drops the `count` values a block holds and frees it.
-///
-/// # Safety
-///
-/// `v` points at a counted block of `count` values that nothing keeps.
-unsafe fn drop_values(v: Internal, count: usize) {
-    // SAFETY: by the caller's contract.
-    unsafe {
-        release_values(v.ptr(), count);
-        free(v.ptr(), count * size_of::<Internal>());
-    }
-}
-
-/// Drops what the block of `v` holds and frees it.
+/// Lets go of what the block of `v` holds and frees it. The values it
+/// holds are let go of as the bytes they are, by [`internal_drop`], in one
+/// loop for every type. A value nested in another therefore takes one
+/// small frame of the stack for each level: nothing between two calls of
+/// this function is a call of its own.
 ///
 /// # Safety
 ///
 /// `v` is a counted value whose block nothing keeps any more.
+#[inline(never)]
 unsafe fn destroy(v: Internal) {
-    let len = v.len() as usize;
-    // SAFETY: each type frees the block it lays out.
+    // SAFETY: by the caller's contract; the block is freed once, by the
+    // layout its type gives it.
     unsafe {
-        match v.type_() {
-            Type::String => free(v.ptr(), len * size_of::<u16>()),
-            Type::BigInt => free(v.ptr(), len * size_of::<u64>()),
-            Type::Array => drop_values(v, len),
-            Type::Object => drop_values(v, len * 2),
-            Type::Function => function::destroy(v),
+        let len = v.len() as usize;
+        // How many values the block holds, and its size.
+        let (count, bytes) = match v.type_() {
+            Type::String => (0, len * size_of::<u16>()),
+            Type::BigInt => (0, len * size_of::<u64>()),
+            Type::Array => (len, len * size_of::<Internal>()),
+            Type::Object => (len * 2, len * 2 * size_of::<Internal>()),
+            Type::Function => (len, function::drop_members(v)),
             Type::Undefined | Type::Null | Type::Boolean | Type::Number => {
                 unreachable!("a scalar points at no block")
             }
+        };
+        // Each value was moved into the block as an owner, and gives up
+        // its reference here: the one place the views a block holds are
+        // owners.
+        for &item in core::slice::from_raw_parts(v.ptr().cast::<Internal>(), count) {
+            internal_drop(item);
         }
+        free_block(v.ptr(), bytes);
     }
+}
+
+/// Frees a block, out of line and last: the check of its layout would
+/// otherwise take room in every frame of [`destroy`], which a deeply
+/// nested value has one of for each level.
+///
+/// # Safety
+///
+/// As [`free`].
+#[inline(never)]
+unsafe fn free_block(data: *const u8, bytes: usize) {
+    // SAFETY: by the caller's contract.
+    unsafe { free(data, bytes) }
 }

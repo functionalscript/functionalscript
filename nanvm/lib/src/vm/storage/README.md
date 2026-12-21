@@ -24,6 +24,12 @@ go of each by its bytes. Dropping an `Any` is that function too, so a block
 is never read as owners to be dropped. A constant is never freed.
 [Blocks](./mod.rs)
 
+`internal_drop` is two tests, inlined wherever a value dies: whether the
+value is counted, and whether its reference was the last. Only the last
+one calls `destroy`, which lets go of what the block holds in one loop for
+every type and frees it. A value nested in another takes one frame of
+`destroy` for each level, 48 bytes on x86-64.
+
 An array points at its items, each a value. Reading its length reads the
 value alone. An item of a constant array is itself a constant, and loading
 it copies sixteen bytes. [Array storage](./array.rs)

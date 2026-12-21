@@ -9,8 +9,8 @@ use crate::vm::{
     Any, Array, StaticFunction, String, ViewFunction,
     any::Typed,
     error,
-    internal::value::{Internal, Ownership, Type, allocate, free, retain},
-    storage::{release_values, values},
+    internal::value::{Internal, Ownership, Type, allocate, retain},
+    storage::values,
     throw,
 };
 
@@ -115,13 +115,16 @@ unsafe fn entries<'a>(v: Internal) -> &'a [Entry] {
     }
 }
 
-/// Drops the captured values and the members of a function group, and frees its block.
+/// Drops the members of a function group and answers the size of its
+/// block. The captured values are left to the caller, which lets go of them
+/// as it does of an array's items. Out of line: a member holds no value but
+/// the string of its text, so this never nests.
 ///
 /// # Safety
 ///
 /// `v` is a function built while the program runs, whose block nothing keeps.
-pub(in crate::vm) unsafe fn destroy(v: Internal) {
-    let frame = v.len() as usize;
+#[inline(never)]
+pub(in crate::vm) unsafe fn drop_members(v: Internal) -> usize {
     // SAFETY: by the caller's contract.
     unsafe {
         let members = members(v);
@@ -130,8 +133,7 @@ pub(in crate::vm) unsafe fn destroy(v: Internal) {
             (&raw mut (*members).entries).cast::<Entry>(),
             count,
         ));
-        release_values(v.ptr(), frame);
-        free(v.ptr(), block_bytes(frame, count));
+        block_bytes(v.len() as usize, count)
     }
 }
 
