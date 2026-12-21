@@ -182,7 +182,13 @@ unchanged ([pointer-width.md](./pointer-width.md#decision), option A).
   hardware fault. So release builds get memory safety equal to WASM's at
   no cost, on 64-bit hosts with `mmap` or `VirtualAlloc`. Debug builds add
   explicit checks that trap with a reason (choice C3).
-- **`copy`** is `memmove`.
+- **`copy`** checks the whole source and destination ranges against the
+  current size first, in release builds too, then calls `memmove`. WASM's
+  `memory.copy` checks both ranges before it writes anything, and traps on
+  an out-of-range offset even when the length is zero. Guard pages alone
+  would let `memmove` write part of the destination before the fault, and
+  would not catch a zero-length copy. The check is one compare per copy,
+  not per byte.
 
 ## Traps and throws
 
@@ -235,8 +241,7 @@ only has to regain control.
   had it since clang 13. GCC 15 accepts the same attribute, with fixes
   still landing in 15.x ([second-backend.md](./second-backend.md#c-recommended)).
   Both refuse to compile a call they cannot make a tail call, so the
-  guarantee is checked at build time. MSVC has no such attribute, so there
-  the form would need a trampoline. WASM's twin is `return_call`.
+  guarantee is checked at build time. WASM's twin is `return_call`.
 - **Stack.** The C stack replaces V8's. Deep recursion in the compiler
   (recursive descent and the FAST passes) needs a large stack: the host
   runs the program on a thread with a stack size it sets (for example
@@ -287,7 +292,7 @@ as a small library next to the generated code (`fjs/ir/c/host/`).
    commands that the compile run uses are needed for M3. Those are
    file reads and writes, directory reads, module resolution and logging,
    to be counted from a JS run before the slice starts. Each is a small
-   POSIX function, and Win32 if choice C7 asks for Windows.
+   POSIX function. Windows (clang or MinGW gcc) would need Win32 versions, which are not planned yet.
 
 The embedder sees one generated header, `program.h`: `fjs_start`,
 `fjs_init`, each entry as `uint64_t f(uint64_t, ...)`, and the host
@@ -309,11 +314,12 @@ library's admission, reader and effect functions.
   very large functions. The adaptive inline bound (decided 2026-12-17)
   gets a C-specific threshold in bytes of C, measured in the M3 slice,
   and stays a command-line option.
-- **Compilers.** C11 plus what clang and gcc both accept (`noreturn`,
-  `__builtin_expect` behind a macro). No `__int128` or `_BitInt` until
-  the IR admits ranges past 64 bits; then a wide-integer pass, as on WASM,
-  keeps MSVC possible. clang is the reference compiler, since it beat
-  gcc on 6 of 9 benchmark programs (choice C7).
+- **Compilers.** clang and gcc, both supported; MSVC is not planned
+  (choice C7, decided). C11 plus what both accept (`noreturn`,
+  `__builtin_expect`, `__builtin_assume` behind a macro, `musttail`).
+  When the IR admits ranges past 64 bits, `unsigned __int128` is
+  available on both. Until the c4 benchmark picks a default, clang is the
+  reference, since it beat gcc on 6 of 9 programs under wasm2c.
 
 ## Tests
 
@@ -331,6 +337,9 @@ library's admission, reader and effect functions.
 - **Debug builds** turn on memory checks, trap reasons and the
   table-signature check, and are what the run proofs use. A release build
   is checked only at the milestones.
+- **clang against gcc.** The run proofs build with both. The C the
+  emitter writes has no undefined behavior by construction, so two
+  compilers that disagree on a result point at a place where it does.
 - **wasm2c as a free differential check:** the same module through
   `emit` and wasm2c is a second C translation, so a mismatch between our
   C and wasm2c's points at one of the two emitters.
@@ -340,12 +349,12 @@ library's admission, reader and effect functions.
 | # | Choice | Options | Recommended |
 | --- | --- | --- | --- |
 | C1 | What the C emitter reads | **A** the checked IR, as a second emitter, sharing target-neutral helpers with WASM; **B** the WASM AST, as our own wasm2c; **C** first split the WASM emitter into a shared low level and two spellings ([type-system.md](./type-system.md#emitting-wasm-and-rust-from-the-same-module)) | **A**: it reads the same types as WASM and needs no refactor first. B stays WASM-shaped (wasm2c already is that witness). C is the long-run form, and can grow out of A's shared module when a third target comes |
-| C2 | Traps and throws | **A** `setjmp` per host entry, `longjmp` from the trap; **B** a failure flag tested after each call that may fail; **C** abort the process, no recovery | **A**: it is the WASM model, costs one `setjmp` per entry, and keeps R7 recovery. B, if A proves slow or MSVC needs it |
+| C2 | Traps and throws | **A** `setjmp` per host entry, `longjmp` from the trap; **B** a failure flag tested after each call that may fail; **C** abort the process, no recovery | **A**: it is the WASM model, costs one `setjmp` per entry, and keeps R7 recovery. B, if A proves slow |
 | C3 | Memory bounds | **A** reserved 4 GiB plus guard pages in release, explicit checks in debug; **B** explicit checks always; **C** no checks in release | **A**: safe like WASM at no cost (the measurement); B is the fallback for 32-bit hosts. C trades safety for nothing, given A |
 | C4 | Program state | **A** static, one program per process; **B** an instance struct | **A**: simpler and faster; nothing needs two programs in one process yet |
 | C5 | Product results | **A** a `struct` per result shape; **B** out-parameters | **A**: clang and gcc return small structs in registers |
 | C6 | `call_ref` | **A** a static table of function pointers, cast at the call, index and signature checked in every build; **B** a `switch` dispatch per signature | **A**: one indirect call, as `call_indirect` |
-| C7 | Compilers | **A** clang and gcc on Linux and macOS, MSVC later; **B** MSVC from the start | **A**: MSVC needs a Win32 effect host and a separate CI job; add it after M3 |
+| C7 | Compilers | **A** clang and gcc on Linux and macOS, MSVC later; **B** MSVC from the start | **Decided (owner, 2026-12-21): clang and gcc, both supported; MSVC is not planned.** Two compilers also check each other (see [Tests](#tests)). The default compiler is picked by the c4 benchmark: clang 20+ against gcc 15, at `-O2` and `-O3`, with and without `-march=native` |
 | C8 | Run proofs in CI | **A** run proofs that call the system C compiler, required on jobs that have one; **B** golden text proofs only | **A**, with the owner's approval (AGENTS.md §6): golden text alone cannot show that the C computes the right bits |
 | C9 | Output files | **A** N translation units plus a header, N an option; **B** one file | **A**: one 350 MB file cannot build in parallel |
 | C10 | Host functions (`fn_*`) | **A** trap until a slice adds C callbacks; **B** C callbacks from the first host slice | **A**: neither the benchmark (except callMany) nor the compiler CLI hands the program a host function |
@@ -364,7 +373,7 @@ owner picks the recommended options.
 | c5 | Effect runner for the CLI's commands, step release, large stack thread | M2: a small CLI program gives the same output as on Node |
 | c6 | Driver `--target c`, multi-file output, build script, C size threshold for adaptive inlining | M3 stage 1: the compiler builds through C and initializes |
 | c7 | Compile `fjs/stable.f.js` with the C-built compiler | M3: byte-identical to Node |
-| later | `fn_*` callbacks (callMany), MSVC and Win32 effects, instance struct if needed, wide integers | as needed |
+| later | `fn_*` callbacks (callMany), instance struct if needed, wide integers | as needed |
 
 The earlier rough estimate was 2–3 weeks to M3. c1–c4 are about a week of
 emitter and host work. c5–c7 depend on lowering time: building the
