@@ -92,8 +92,9 @@ performance claims.
       conversions and computed number keys.
 - [x] Borrow arrays in the destructuring preamble `isArray(a) ? a : [...a]`.
       Measure generated clones, retain and release calls and tokenizer time.
-- [ ] A local moves at its last read inside a function, as it does at
-      module level.
+- [ ] Move owned function locals at their last read in returns, arrays,
+      object properties and closure captures. Measure generated clones,
+      retain and release calls and tokenizer time.
 
 Truthiness, type checks and equality read a `ViewAny<'_>`; `is_nullish`,
 `is_nan` and formatting inspect borrowed values. `defined` borrows for the
