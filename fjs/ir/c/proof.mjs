@@ -62,10 +62,9 @@ const inputs = (t, small) => {
 }
 
 /** The cases of a function, each a list of its arguments: every input of each parameter, the others at one of theirs in turn. @type {(pools: readonly (readonly (bigint | number)[])[]) => readonly (readonly (bigint | number)[])[]} */
-const casesOf = pools => {
-    const longest = Math.max(1, ...pools.map(p => p.length))
-    return Array.from({ length: longest }, (_, k) => pools.map((p, j) => p[(k * (j + 1) + j) % p.length]))
-}
+const casesOf = pools => pools.length === 0
+    ? [[]]
+    : pools.flatMap((p, j) => p.map((v, k) => pools.map((q, i) => i === j ? v : q[(k + i) % q.length])))
 
 /** An answer as text: an integer in its range's reading, a float's bits, or `nan`, the one NaN FunctionalScript has. @type {(t: Type, v: unknown) => string} */
 const shown = (t, v) => {
