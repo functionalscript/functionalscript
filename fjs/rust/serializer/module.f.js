@@ -822,7 +822,7 @@ const inlineStatic = (s, value) => value instanceof Array && (
 /** Preserve the operand tree under infix operators and method calls, including blocks and conditionals. @type {(s: _Context, v: Value) => Result<Printed<string>, readonly unknown[]>} */
 const grouped = (s, v) => {
     const value = thunkValue(v)
-    const needsGroup = (value instanceof Array && (value[0] === 'if' || value[0] === 'block' || value[0] === ',' || value[0] === 'Boolean' || value[0] === 'tryFold' || infix(value[0], value.length))) || inlineStatic(s, value)
+    const needsGroup = (value instanceof Array && (value[0] === 'if' || value[0] === 'block' || value[0] === ',' || value[0] === 'Boolean' || infix(value[0], value.length))) || inlineStatic(s, value)
     return map1(text => needsGroup ? `(${text})` : text)(expression(s, v))
 }
 
@@ -988,11 +988,12 @@ const operation = (s, n) => {
         case 'tryFold': {
             if (s.runtime === null) { return error(['a tryFold operator with no runtime in scope', n]) }
             const [, step, complete, source, initial] = n
-            return flat(map1(args => cat([
-                '{ ', s.tokens.keyword('let'), ' (fold_args, fold_body) = (', args,
-                ', ', runtimeProperty(s, 'tryFold'), '); ',
-                'fold_body.view().call(fold_args) }',
-            ]))(array(s, [step, complete, source, initial])))
+            const values = [step, complete, source, initial]
+            const last = values.findLastIndex(computed)
+            const args = all(values.map((v, i) => borrowedOperand(s, v, i >= last)))
+            return flat(map1((/** @type {readonly string[]} */ items) => cat([
+                unstable('call_try_fold'), `([${items.join(', ')}], `, runtimeProperty(s, 'tryFold'), '.view())',
+            ]))(args))
         }
         case 'in': {
             return flat(map1(v => cat([`${v}.in_(&`, stringKey(s, n[1]), ')']))(borrowedOperand(s, n[2], true)))
