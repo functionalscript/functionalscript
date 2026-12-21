@@ -1,12 +1,81 @@
 # Any64 on #4863
 
-Both native executables use [#4863 at 1a9de2b5](https://github.com/functionalscript/functionalscript/commit/1a9de2b57b77a1579d339cde09b9fc7328191113).
-The #4799 build applies [the Any64 patch](../any64.patch). Both builds
-include #4863's smaller closure frames and last-use moves for module captures.
-This comparison isolates the layout change on that revision.
-The [#4859 results](../logical/) came from a separate run.
+The #4799 build applies [the opt-in Any64 patch](../any64.patch) to the
+same revision as the Any128 build in each comparison. Both layouts include
+#4863's closure optimizations. The [#4859 results](../logical/) came from
+a separate run.
 
-## Native compiler
+## Native compiler after the #4863 merge
+
+At [3b971491](https://github.com/functionalscript/functionalscript/commit/3b97149128c5e417bc89dcc6e67389776bd3fe8b),
+the compiler includes parser and serializer changes since the self-compilation
+run. I repeated the smaller compiler test here using the same serial procedure
+described below. Node generated 8,475,324 bytes of Rust once for both builds
+(SHA-256 `b42a102d7090e0ae720d8512ea080bf3e7a1165e33d9ec7f1e076656e70a076f`).
+
+| Compile `fjs/path/module.f.js` to Rust | #4863 Any128 | #4799 Any64 | Paired change | Any64 lower |
+|---|---:|---:|---:|---:|
+| Elapsed time, s | 11.03 | 14.38 | +31.7% | 0/10 |
+| Peak RSS, KiB | 17,608 | 15,946 | −9.3% | 10/10 |
+
+[All 20 native runs](path-merged.csv) emitted identical Rust (106,469 bytes).
+The raw Node output differed only in generated identifier numbering.
+
+The remaining tests use [1a9de2b5](https://github.com/functionalscript/functionalscript/commit/1a9de2b57b77a1579d339cde09b9fc7328191113),
+the #4863 head when self-compilation started.
+
+## Full compiler self-compilation on `1a9de2b5`
+
+| `fjsrs c fjs/stable.f.js` | #4863 Any128 | #4799 Any64 | Change |
+|---|---:|---:|---:|
+| Elapsed | 1h 31m 30s | 2h 01m 46s | +33.1% |
+| Peak RSS, KiB | 288,492 | 245,904 | −14.8% |
+
+[One run per layout](self.csv), launched together on separate logical CPUs
+(2 and 4). Other build jobs ran on separate CPUs during part of the test.
+These numbers give an estimate. The repeated module runs below provide
+a separate check on the direction of the difference.
+
+1. Generate Rust once with `node fjs/fjs.mjs c fjs/stable.f.js program.rs`.
+2. Build two release copies of `nanvm/fjsrs` using that same file as
+   `src/gen.program.rs`. Use the corresponding VM in each build.
+3. Raise the stack limit with `ulimit -S -s 1048576` in Bash. From the
+   repository root, time each binary running `fjsrs c fjs/stable.f.js stage2.rs`
+   with separate output paths. Only this step is timed.
+4. Compare the files with `cmp`. Both native compilers emitted the same
+   8,329,267 bytes, SHA-256 `04381c759ce6b86c80b53d6654f37d6c88361967ff98fb578b52ca5d2e385e90`.
+   The Node output was 184 bytes longer. Running
+   [compare_self.py](compare_self.py) on all three files confirmed that
+   consistently renumbering generated identifiers removes the difference.
+5. Build each native output as the next release compiler. Use each new
+   executable to compile `fjs/path/module.f.js` and compare with the first
+   native compiler's output. Both matched byte for byte.
+
+## Where the compiler spends CPU time
+
+On `1a9de2b5`, I profiled four additional alternating pairs compiling
+`fjs/path/module.f.js` on CPU 0. All eight outputs matched the uninstrumented
+compiler byte for byte. These release binaries included line information.
+GNU libc `profil` sampled instruction addresses in the executable, excluding
+shared libraries. I resolved inline frames with `addr2line -i` and counted
+each sample once per matching category.
+
+| VM operation | Any128 (2,875 samples) | Any64 (3,935 samples) |
+|---|---:|---:|
+| Tag or index decoding (`type_`, `is_dyn`, `index`) | 113 (3.93%) | 668 (16.98%) |
+| Pointer decoding (`ptr`, `payload`) | 0 (0%) | 403 (10.24%) |
+| Retain, release or count | 246 (8.56%) | 360 (9.15%) |
+| String equality | 54 (1.88%) | 321 (8.16%) |
+| Item access | 97 (3.37%) | 269 (6.84%) |
+| Length (`len`, `length`, `block_len`, `string_len`) | 13 (0.45%) | 217 (5.51%) |
+
+Length reads cost more with Any64. The profile also points to tag and pointer
+decoding. Inline frames overlap, so a sample in a pointer helper called by
+a length read can count toward both. Sampling can attribute stalls to nearby
+instructions. These shares cannot establish which change caused most of the
+slowdown. A controlled test that changes only length access would help isolate it.
+
+## Native compiler on `1a9de2b5`
 
 | Compile `fjs/path/module.f.js` to Rust | #4863 Any128 | #4799 Any64 | Paired change | Any64 lower |
 |---|---:|---:|---:|---:|
