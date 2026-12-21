@@ -86,7 +86,7 @@ Three facts narrow the choice:
   a sandbox and Rust adds a bounds check. A debug build can add both
   back: an emitted buffer check on each load and store, plus
   `-fsanitize=undefined,address`, the way trap reasons are debug-only
-  ([trap-text.md](../../../fjs/ir/todo/trap-text.md)).
+  ([host-contract.md R8](./host-contract.md#5-rules)).
 - **Traps.** A `trap` is a call to a no-return function that records the
   reason and `longjmp`s to the entry; each export wraps its body in
   `setjmp`. That is the WASM model (trap to the host, then recount).
