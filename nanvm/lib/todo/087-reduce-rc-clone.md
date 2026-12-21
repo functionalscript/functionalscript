@@ -90,8 +90,8 @@ performance claims.
       tokenizer time and retain and release calls.
 - [x] Generate borrowed inputs for arithmetic, comparisons, numeric
       conversions and computed number keys.
-- [ ] The destructuring preamble, `isArray(a) ? a : [...a]`, lends its
-      argument. It copies it once per call.
+- [x] Borrow arrays in the destructuring preamble `isArray(a) ? a : [...a]`.
+      Measure generated clones, retain and release calls and tokenizer time.
 - [ ] A local moves at its last read inside a function, as it does at
       module level.
 

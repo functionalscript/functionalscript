@@ -1219,8 +1219,41 @@ const viewOf = (s, v) => {
     return view
 }
 
+/** @type {(v: Value) => BindingId | undefined} */
+const refId = v => {
+    if (!(v instanceof Array)) { return undefined }
+    const [tag, id] = v
+    return tag === 'ref' ? id : undefined
+}
+
+/** Match `isArray(a) ? a : [...a]`. @type {typeof refId} */
+const destructureSource = value => {
+    if (!(value instanceof Array)) { return undefined }
+    const [tag, test, yes, no] = value
+    if (tag !== 'if' || !(test instanceof Array)) { return undefined }
+    const [op, input, type] = test
+    if (op !== 'instanceof' || type !== 'Array') { return undefined }
+    const id = refId(input)
+    if (id === undefined || refId(thunkValue(['block', yes])) !== id) { return undefined }
+    const other = thunkValue(['block', no])
+    if (!(other instanceof Array)) { return undefined }
+    const [kind, items] = other
+    if (kind !== 'array' || items.length !== 1) { return undefined }
+    const [item] = items
+    if (!(item instanceof Array)) { return undefined }
+    const [spread, source] = item
+    return spread === '...' && refId(source) === id ? id : undefined
+}
+
 /** A local that is a view of `value`. @type {(s: _Context, id: BindingId, mutable: boolean, value: Value) => Printed<readonly string[]>} */
 const viewDeclaration = (s, id, mutable, value) => {
+    const input = destructureSource(value)
+    if (input !== undefined) {
+        const source = s.bindings.find(([b]) => b === input)?.[3] ?? unwrap(inspectionOperand(s, ['ref', input]))
+        const name = binding(s, id)
+        const [text, uses] = cat([`${s.tokens.keyword('let')} ${name} = `, unstable('destructure'), '(', source, ');'])
+        return [[text, `${s.tokens.keyword('let')} ${name} = ${name}.view();`], uses]
+    }
     const source = value instanceof Array && value[0] === 'ref' && seen(s, value) === undefined
         ? code(`${binding(s, value[1])}.view()`) : viewOf(s, value)
     const [text, uses] = cat([`${s.tokens.keyword('let')} ${mutable ? `${s.tokens.keyword('mut')} ` : ''}${binding(s, id)}: `, vm('ViewAny'), "<'_> = ", source, ';'])
@@ -1778,6 +1811,24 @@ const consumedReads = (s, value) => {
     return listToArray(reads)
 }
 
+/** Derived views expire before a write that ends the iteration.
+ * @type {(statements: readonly Statement[], i: number, id: BindingId, slot: BindingId) => boolean} */
+const destructuredBeforeContinue = (statements, i, id, slot) => {
+    const [tag, , value] = statements.at(i + 1) ?? []
+    const [last, , yes, no] = assertNotNullish(statements.at(-1))
+    if (tag !== 'define' || destructureSource(value) !== id || last !== 'if') { return false }
+    /** @type {Stack<Block>} */
+    let paths = pushAll([yes, no], null)
+    while (paths !== null) {
+        /** @type {NonNullable<Stack<Block>>} */
+        const { top, rest } = paths
+        const [end, target, left, right] = top.statements.at(-1) ?? []
+        if (end === 'write' && target === slot && top.exit[0] === 'continue') { return true }
+        paths = end === 'if' ? pushAll([left, right], rest) : rest
+    }
+    return false
+}
+
 /** Share one scan across snapshots. Arms inherit active IDs until a write or join.
  * @type {(s: _Context, statements: readonly Statement[], start: number, previous: _Names['reads']) => _Names['reads']}
  */
@@ -1852,10 +1903,13 @@ const kindsOf = (records, moved, snapshots, reads) => {
     }
     /** @type {PersistentMap<BindingId, readonly BindingId[]>} */
     let needs = empty
+    /** @type {typeof moved} */
+    let singleWrite = empty
     for (const [slot, values] of mapEntries(stores)) {
         const r = mapGet(all, slot)
         if (r === undefined || r[0] !== 'slot') { continue }
         const roots = listToArray(values).map(([c, v]) => rooted(slot, r[2], c, v))
+        if (roots.length === 2) { singleWrite = mapSet(singleWrite, slot, true) }
         if (!roots.includes(false)) { needs = mapSet(needs, slot, roots.flatMap(root => typeof root === 'number' ? [root] : [])) }
     }
     // A slot that is a view of a slot that keeps its own values keeps its own too.
@@ -1882,9 +1936,11 @@ const kindsOf = (records, moved, snapshots, reads) => {
                 if (site !== undefined && source !== undefined && mapGet(all, source)?.[0] === 'slot') {
                     const [items, start] = site
                     if (!mapHas(counted, id)) { counted = snapshotReads(context, items, start, counted) }
-                    snapshot = mapGet(reads, id) === mapGet(counted, id)
+                    snapshot = (mapGet(reads, id) === mapGet(counted, id)
+                        || (mapHas(singleWrite, source) && destructuredBeforeContinue(items, start, id, source)))
                 }
-                const view = mapGet(kinds, id) !== 'place' && !mapHas(moved, id) && (snapshot || seenFrom(context.bindings, kinds, source))
+                const view = mapGet(kinds, id) !== 'place' && !mapHas(moved, id) && (snapshot
+                    || seenFrom(context.bindings, kinds, source) || seenFrom(context.bindings, kinds, destructureSource(value)))
                 kinds = mapSet(kinds, id, view ? 'view' : 'place')
                 break
             }
