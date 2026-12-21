@@ -13,6 +13,13 @@ as WebAssembly, and shows what each call returned or threw.
 
 The compiler demo has no programs for this page yet: its accepted and refused examples are a follow-up.
 
+### What Is Refused
+
+- **A prohibited member function call,** valid JavaScript refused by design: a
+  compilation error ([prototype calls](../../property-access/dev/prototype-calls/README.md)).
+- **The read of a built-in name** stays refused even where the call is admitted
+  ([prototype names](../../property-access/dev/prototype-names/README.md)).
+
 ### Links
 
 The prohibited and allowed calls are held by [`fjs/js/prototype`](../../../fjs/js/prototype/module.f.js).

@@ -118,6 +118,13 @@ export const numberToString = n => String(asNumber(n))
 export const stringToNumber = s => Number(asString(s))
 
 /**
+ * `===` of two strings: whether they hold the same units.
+ *
+ * @type {(a: unknown, b: unknown) => boolean}
+ */
+export const stringEqual = (a, b) => asString(a) === asString(b)
+
+/**
  * The bigint that a decimal integer's text spells, an optional `-` and one
  * digit or more, which a program's bigint literal is made of: of
  * [`StringToBigInt`](https://tc39.es/ecma262/#sec-stringtobigint), only
