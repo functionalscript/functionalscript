@@ -26,6 +26,6 @@ pub fn module() -> Any {
         let _b42: Any = if _b31.view().strict_ne(_b31.view()) { f64_any(0x0) } else { if Any::logical_and(strict_eq(_b31.view().typeof_().view(), String::from_static(&LITERAL_4).to_any().view()), || strict_eq((_b31.view() * f64_any(0x0).view()).view(), f64_any(0x0).view())).view().to_boolean() { _b31.clone().view() - (_b31.view() % f64_any(0x3ff0000000000000).view()).view() } else { _b31.clone() } };
         let _b1335: Any = if _b42.view().lt(f64_any(0x0).view()).view().to_boolean() { f64_any(0x0) } else { if _b42.view().gt(_b4428).view().to_boolean() { _b4428.to_any() } else { _b42.clone() } };
         let _b6: Any = _b1335.clone().view() + _b1334.view().dot(Index::String(&LITERAL_3));
-        if _b6.clone().view().gt(Any::view_argument(_args, 0).dot(Index::String(&LITERAL_3))).view().to_boolean() { false.to_any() } else { strict_eq(_frame.view(0).call_args(Values::new(&[Any::view_argument(_args, 0), _b1335.view(), _b6.view()])).view(), _b1334.view()) }
+        if _b6.clone().view().gt(Any::view_argument(_args, 0).dot(Index::String(&LITERAL_3))).view().to_boolean() { false.to_any() } else { strict_eq(_frame.item(0).call_args(Values::new(&[Any::view_argument(_args, 0), _b1335.view(), _b6.view()])).view(), _b1334.view()) }
     } fjs_58 }, 3, [_b2.clone()], Some(String::from_static(&LITERAL_2))).to_any()
 }

@@ -31,8 +31,8 @@ pub fn module() -> Any {
         let _descriptor = &FUNCTION_24;
         Function::function_with_text({ fn fjs_23(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _frame = _self.frame();
-            if _frame.view(0).lt(f64_any(0x3ff0000000000000).view()).view().to_boolean() { f64_any(0x0) } else { ({
-                let _b19: Any = _frame.view(1).call_args(Values::new(&[(_frame.view(0) - f64_any(0x3ff0000000000000).view()).view()]));
+            if _frame.item(0).lt(f64_any(0x3ff0000000000000).view()).view().to_boolean() { f64_any(0x0) } else { ({
+                let _b19: Any = _frame.item(1).call_args(Values::new(&[(_frame.item(0) - f64_any(0x3ff0000000000000).view()).view()]));
                 _b19.view().call_args(Values::new(&[]))
             }) + f64_any(0x3ff0000000000000) }
         } fjs_23 }, 0, [Any::argument(_args, 0), Function::from_static(_descriptor).to_any()], Some(String::from_static(&LITERAL_3))).to_any()

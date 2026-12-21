@@ -22,7 +22,7 @@ pub fn module() -> Any {
         Function::function_with_text({ fn fjs_6(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _frame = _self.frame();
             let _b565: Any = Any::rest(_args, 0).to_any();
-            _frame.view(0).dot(Index::Element(0)) + _b565.view().dot(Index::Element(0))
+            _frame.item(0).dot(Index::Element(0)) + _b565.view().dot(Index::Element(0))
         } fjs_6 }, 0, [_b648.clone()], Some(String::from_static(&LITERAL_1))).to_any()
     } fjs_7 }, length: 0, text: Some(&LITERAL_0) };
     let _b7: Any = Function::from_static(&FUNCTION_7).to_any();
@@ -36,8 +36,8 @@ pub fn module() -> Any {
             Function::function_with_text({ fn fjs_29(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
                 let _frame = _self.frame();
                 let _b2474: Any = Any::rest(_args, 0).to_any();
-                [_frame.view(0).dot(Index::Element(0)).to_any(), _frame.view(1).dot(Index::Element(0)).to_any(), _b2474.view().dot(Index::Element(0)).to_any(), _frame.view(0).dot(Index::Element(0)).to_any()].to_array().to_any()
-            } fjs_29 }, 0, [_frame.item(0), _b2557.clone()], Some(String::from_static(&LITERAL_4))).to_any()
+                [_frame.item(0).dot(Index::Element(0)).to_any(), _frame.item(1).dot(Index::Element(0)).to_any(), _b2474.view().dot(Index::Element(0)).to_any(), _frame.item(0).dot(Index::Element(0)).to_any()].to_array().to_any()
+            } fjs_29 }, 0, [_frame.item(0).to_any(), _b2557.clone()], Some(String::from_static(&LITERAL_4))).to_any()
         } fjs_30 }, 0, [_b2640.clone()], Some(String::from_static(&LITERAL_3))).to_any()
     } fjs_31 }, length: 0, text: Some(&LITERAL_2) };
     let _b31: Any = Function::from_static(&FUNCTION_31).to_any();
@@ -52,7 +52,7 @@ pub fn module() -> Any {
             Function::function_with_text({ fn fjs_45(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
                 let _frame = _self.frame();
                 let _b3802: Any = Any::rest(_args, 0).to_any();
-                (_frame.view(0).dot(Index::Element(0)) + _b3802.view().dot(Index::Element(0))).view() + _frame.view(1).dot(Index::Element(0))
+                (_frame.item(0).dot(Index::Element(0)) + _b3802.view().dot(Index::Element(0))).view() + _frame.item(1).dot(Index::Element(0))
             } fjs_45 }, 0, [_b3885.clone(), Array::from_static(&ARRAY_10).to_any()], Some(String::from_static(&LITERAL_7))).to_any()
         } fjs_46 }, length: 0, text: Some(&LITERAL_6) };
         let _b46: Any = Function::from_static(&FUNCTION_46).to_any();

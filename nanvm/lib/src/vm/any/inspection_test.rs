@@ -456,3 +456,55 @@ fn borrowed_coercions_preserve_throws() {
     assert_throws(|| big.view().to_number(), error::bigint_to_number());
     assert_eq!(big.view().number_value(), 7.into());
 }
+
+#[test]
+fn native_slots_and_fold_borrow_heap_values() {
+    use crate::vm::{
+        Array,
+        unstable::{string_any, try_fold_body},
+    };
+    let text = string_any("00000000000000000000000000001234");
+    let items = [text.clone(), text.clone()].to_array();
+    let slots = Values::from(&items);
+    borrowed(|| {
+        assert_eq!(slots.get(0), Some(text.view()));
+        assert_eq!(slots.item(1), text.view());
+        assert!(slots.skip(1).eq([text.view()]));
+        assert_eq!(
+            slots.iter().map(|v| f64::from(v.to_number())).sum::<f64>(),
+            2468.0
+        );
+    });
+    let step = Function::static_function(
+        |_, args| {
+            assert_eq!(args.item(0).to_number(), 1234.0.into());
+            assert_eq!(args.item(1).to_number(), 1234.0.into());
+            [
+                false.to_any(),
+                string_any("00000000000000000000000000001234"),
+            ]
+            .to_array()
+            .to_any()
+        },
+        2,
+        Array::default(),
+        None,
+    );
+    let finish = Function::static_function(
+        |_, args| args.item(0).to_number().to_any(),
+        1,
+        Array::default(),
+        None,
+    );
+    let fold = try_fold_body();
+    let args = [
+        step.view().any(),
+        finish.view().any(),
+        items.view(),
+        text.view(),
+    ];
+    assert_eq!(
+        borrowed(|| fold.view().call_args(Values::new(&args))),
+        n(1234.0)
+    );
+}

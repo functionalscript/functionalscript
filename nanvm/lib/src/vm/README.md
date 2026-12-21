@@ -62,9 +62,10 @@ and reads its captures through the same interface. Member access sees its
 receiver: `dot_key`, `dot_index`, their `option_` forms and
 `member_present_key` and `member_present_index` are methods of a view, and
 the chain they open holds the view until it ends. A later step of the chain
-owns the value the step before it made. `Values::item(i)` and `Any::argument` return
-a value to keep. `Values::view(i)` and `Any::view_argument` see one where the caller
-holds it. [Borrowing and remaining work](../../todo/087-reduce-rc-clone.md)
+owns the value the step before it made. `Values::item`, `get`, `iter`
+and `skip` lend slots for the lifetime of their owner. Use `.to_any()` on
+a view to keep it, or `Any::argument` for an owned argument that defaults
+to `undefined`. [Borrowing and remaining work](../../todo/087-reduce-rc-clone.md)
 
 `ViewAny<'a>` is a value seen where it lives, with nothing owned: the
 sixteen bytes of a value an owner keeps, or of a constant. It is `Copy` and

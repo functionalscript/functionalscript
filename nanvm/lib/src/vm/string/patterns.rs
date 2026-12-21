@@ -294,7 +294,8 @@ mod tests {
     fn too_long_answers_are_refused_before_they_are_copied() {
         let wide: String = s("a").repeat(65_536.0.to_any().view());
         let itself =
-            Function::static_function(|_, args| args.item(2), 0, [].to_array(), None).to_any();
+            Function::static_function(|_, args| args.item(2).to_any(), 0, [].to_array(), None)
+                .to_any();
         assert_throws(|| wide.replace_all(a(""), itself), error::string_too_long());
     }
 
@@ -307,7 +308,8 @@ mod tests {
         assert_eq!(s("ab").replace_all(a(""), a("-")), s("-a-b-"));
         assert_eq!(s("aaa").replace_all(a("aa"), a("b")), s("ba"));
         let position =
-            Function::static_function(|_, args| args.item(1), 0, [].to_array(), None).to_any();
+            Function::static_function(|_, args| args.item(1).to_any(), 0, [].to_array(), None)
+                .to_any();
         assert_eq!(s("aXbX").replace_all(a("X"), position), s("a1b3"));
     }
 

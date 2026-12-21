@@ -34,7 +34,7 @@ pub fn module() -> Any {
     let (runtime, builtin_number_is_safe_integer) = {
         ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn fjs_18(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _frame = _self.frame();
-            Any::logical_and(Any::logical_and(Any::logical_and(strict_eq(Any::view_argument(_args, 0).typeof_().view(), String::from_static(&LITERAL_1).to_any().view()), || _frame.view(0).call_args(Values::new(&[Any::view_argument(_args, 0)]))), || f64_any(0xc33fffffffffffff).view().le(Any::view_argument(_args, 0))), || Any::view_argument(_args, 0).le(f64_any(0x433fffffffffffff).view()))
+            Any::logical_and(Any::logical_and(Any::logical_and(strict_eq(Any::view_argument(_args, 0).typeof_().view(), String::from_static(&LITERAL_1).to_any().view()), || _frame.item(0).call_args(Values::new(&[Any::view_argument(_args, 0)]))), || f64_any(0xc33fffffffffffff).view().le(Any::view_argument(_args, 0))), || Any::view_argument(_args, 0).le(f64_any(0x433fffffffffffff).view()))
         } fjs_18 }, 1, [builtin_number_is_integer()], Some(String::from_static(&LITERAL_4))).to_any(),)
     };
     static LITERAL_5: StaticString = { static UNITS: [u8; 19] = *b"()=>Number.isFinite"; ascii(&UNITS) };
@@ -58,10 +58,10 @@ pub fn module() -> Any {
         let _b3: Any = Array::from_static(&ARRAY_3).to_any();
         [_b3.clone().view().known_dot(&member_functions::MAP).end_call(|| [Function::function_with_text({ fn fjs_8(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _frame = _self.frame();
-            _frame.view(0).call_args(Values::new(&[Any::view_argument(_args, 0)]))
+            _frame.item(0).call_args(Values::new(&[Any::view_argument(_args, 0)]))
         } fjs_8 }, 1, [_b4.clone()], Some(String::from_static(&LITERAL_11))).to_any()]), _b3.clone().view().known_dot(&member_functions::MAP).end_call(|| [Function::function_with_text({ fn fjs_14(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _frame = _self.frame();
-            _frame.view(0).call_args(Values::new(&[Any::view_argument(_args, 0)]))
+            _frame.item(0).call_args(Values::new(&[Any::view_argument(_args, 0)]))
         } fjs_14 }, 1, [_b10.clone()], Some(String::from_static(&LITERAL_11))).to_any()]), _b3.clone().view().known_dot(&member_functions::MAP).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_19(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _b16: Any = builtin_number_is_nan();
             _b16.view().call_args(Values::new(&[Any::view_argument(_args, 0)]))

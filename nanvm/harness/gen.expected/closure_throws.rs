@@ -19,7 +19,7 @@ pub fn module() -> Any {
         let _b2: ViewAny<'_> = _b242.view().dot(Index::Element(0)).dot(Index::String(&LITERAL_1));
         Function::function_with_text({ fn fjs_4(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _frame = _self.frame();
-            _frame.item(0)
+            _frame.item(0).to_any()
         } fjs_4 }, 0, [_b2.to_any()], Some(String::from_static(&LITERAL_2))).to_any()
     } fjs_5 }, length: 0, text: Some(&LITERAL_0) };
     let _b5: Any = Function::from_static(&FUNCTION_5).to_any();

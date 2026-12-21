@@ -34,7 +34,7 @@ impl Any {
 
     /// A rest binding owns a fresh array, including when the tail is empty.
     pub fn rest(args: Values<'_>, start: usize) -> Array {
-        ToArray::to_array(args.skip(start))
+        ToArray::to_array(args.skip(start).map(ViewAny::to_any))
     }
 }
 
@@ -80,7 +80,7 @@ mod tests {
             assert_eq!(*slots.view(0), a);
             assert_eq!(*Any::view_argument(slots, 1), b);
             assert_eq!(*Any::view_argument(slots, 2), Any::undefined());
-            assert_eq!(slots.item(1), b);
+            assert_eq!(slots.item(1), b.view());
         }
         assert_eq!(*owned.item(1), b);
     }
@@ -98,7 +98,7 @@ mod tests {
                 assert_eq!(args.len(), 3);
                 assert!(!this.frame().is_empty());
                 assert!(args.get(usize::MAX).is_none());
-                assert_eq!(this.frame().item(0), 1.0.to_any());
+                assert_eq!(*this.frame().item(0), 1.0.to_any());
                 Any::rest(args, 2).to_any()
             },
             0,

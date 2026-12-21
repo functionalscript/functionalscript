@@ -24,7 +24,7 @@ pub fn module() -> Any {
     [(String::from_static(&LITERAL_1), Function::function_with_text({ fn fjs_9(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _frame = _self.frame();
         let _b414: Any = Any::rest(_args, 0).to_any();
-        let _b0: Any = _frame.item(0);
+        let _b0: Any = _frame.item(0).to_any();
         let _b4: Any = [(String::from_static(&LITERAL_3), String::from_static(&LITERAL_4).to_any()), (String::from_static(&LITERAL_5), _b414.view().dot(Index::Element(0)).to_any()), (String::from_static(&LITERAL_6), [f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any())].to_object().to_any();
         _b0.view().call_args(Values::new(&[_b4.view()])).view().dot_index(Index::String(&LITERAL_7)).end().view() + _b4.view().dot(Index::String(&LITERAL_5))
     } fjs_9 }, 0, [builtin_object_entries.clone()], Some(String::from_static(&LITERAL_2))).to_any())].to_object().to_any()

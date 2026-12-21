@@ -75,7 +75,7 @@ pub fn module() -> Any {
                         } else {
                             let _b52: ViewAny<'_> = _b14820.view().dot(Index::String(&LITERAL_7));
                             let _b53: ViewAny<'_> = _b14820.view().dot(Index::String(&LITERAL_8));
-                            if (if _b52.strict_eq(_b53) { strict_eq(_frame.view(1).call_args(Values::new(&[_b52])).view(), _frame.view(1).call_args(Values::new(&[_b53])).view()) } else { Any::logical_and(_frame.view(2).call_args(Values::new(&[_b52])), || _frame.view(2).call_args(Values::new(&[_b53]))) }).view().to_boolean() {
+                            if (if _b52.strict_eq(_b53) { strict_eq(_frame.item(1).call_args(Values::new(&[_b52])).view(), _frame.item(1).call_args(Values::new(&[_b53])).view()) } else { Any::logical_and(_frame.item(2).call_args(Values::new(&[_b52])), || _frame.item(2).call_args(Values::new(&[_b53]))) }).view().to_boolean() {
                                 let _b20902: ViewAny<'_> = _b7;
                                 _b20894 = _b20902.to_any();
                                 continue '_loop93;
@@ -102,9 +102,9 @@ pub fn module() -> Any {
                                         _b20895 = _b20909;
                                         break '_loop93;
                                     } else {
-                                        let _b74: Any = _frame.view(0).call_args(Values::new(&[_b52]));
+                                        let _b74: Any = _frame.item(0).call_args(Values::new(&[_b52]));
                                         let _b20289: ViewAny<'_> = _b74.view();
-                                        let _b75: Any = _frame.view(0).call_args(Values::new(&[_b53]));
+                                        let _b75: Any = _frame.item(0).call_args(Values::new(&[_b53]));
                                         let _b20290: ViewAny<'_> = _b75.view();
                                         if _b74.view().dot(Index::String(&LITERAL_11)).strict_ne(_b75.view().dot(Index::String(&LITERAL_11))) {
                                             let _b20910: Any = false.to_any();
@@ -149,7 +149,7 @@ pub fn module() -> Any {
     let _b0: Any = Function::function_with_text({ fn struct_eq(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { _self.frame().view(0).call_args(_args) } struct_eq }, 2, [runtime.view().dot_index(Index::String(&LITERAL_2)).end()], Some(String::from_static(&LITERAL_14))).to_any();
     static FUNCTION_30: StaticFunction = StaticFunction { code: { fn fjs_30(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Function::function_with_text({ fn fjs_29(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _frame = _self.frame();
-        _frame.item(0)
+        _frame.item(0).to_any()
     } fjs_29 }, 0, [Any::argument(_args, 0)], Some(String::from_static(&LITERAL_16))).to_any() } fjs_30 }, length: 1, text: Some(&LITERAL_15) };
     let _b30: Any = Function::from_static(&FUNCTION_30).to_any();
     [(String::from_static(&LITERAL_17), [(String::from_static(&LITERAL_18), [_b0.view().dot(Index::String(&LITERAL_11)).to_any(), _b0.view().call_args(Values::new(&[Nullish::Undefined.to_any().view(), Nullish::Undefined.to_any().view()])), _b0.clone().view().call_args(Values::new(&[({
