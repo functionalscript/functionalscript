@@ -40,20 +40,30 @@ const seenFrom = (bindings, kinds, id) => {
     return supplied === undefined ? mapHas(kinds, id) : supplied[3] !== undefined
 }
 
-/** Recognize only `isArray(a) ? a : [...a]` with three reads of the same binding.
- * @type {(value: Value) => BindingId | undefined} */
+/** @type {(v: Value) => BindingId | undefined} */
+const refId = v => {
+    if (!(v instanceof Array)) { return undefined }
+    const [tag, id] = v
+    return tag === 'ref' ? id : undefined
+}
+
+/** Match `isArray(a) ? a : [...a]`. @type {(value: Value) => BindingId | undefined} */
 export const _destructureSource = value => {
-    if (!(value instanceof Array) || value[0] !== 'if') { return undefined }
-    const test = value[1]
-    if (!(test instanceof Array) || test[0] !== 'instanceof' || test[2] !== 'Array') { return undefined }
-    const input = test[1]
-    if (!(input instanceof Array) || input[0] !== 'ref') { return undefined }
-    const yes = _thunkValue(['block', value[2]])
-    const no = _thunkValue(['block', value[3]])
-    const item = no instanceof Array && no[0] === 'array' && no[1].length === 1 ? no[1][0] : undefined
-    return yes instanceof Array && yes[0] === 'ref' && yes[1] === input[1]
-        && item instanceof Array && item[0] === '...' && item[1] instanceof Array && item[1][0] === 'ref' && item[1][1] === input[1]
-        ? input[1] : undefined
+    if (!(value instanceof Array)) { return undefined }
+    const [tag, test, yes, no] = value
+    if (tag !== 'if' || !(test instanceof Array)) { return undefined }
+    const [op, input, type] = test
+    if (op !== 'instanceof' || type !== 'Array') { return undefined }
+    const id = refId(input)
+    if (id === undefined || refId(_thunkValue(['block', yes])) !== id) { return undefined }
+    const other = _thunkValue(['block', no])
+    if (!(other instanceof Array)) { return undefined }
+    const [kind, items] = other
+    if (kind !== 'array' || items.length !== 1) { return undefined }
+    const [item] = items
+    if (!(item instanceof Array)) { return undefined }
+    const [spread, source] = item
+    return spread === '...' && refId(source) === id ? id : undefined
 }
 
 /** Count overwrites that immediately leave the snapshot's scope. Follow
