@@ -139,8 +139,9 @@ const wasmAnswers = (m, cases) => {
 /** The proof of a module: its C, built by each compiler, answers each case as its WASM does. @type {(m: Module) => () => void} */
 const runs = m => () => {
     const checked = assertOk(check(m))
+    const exported = new Set(m.exports)
     const cases = checked.functions.flatMap(([name, f]) => {
-        if (!m.exports.includes(name) || endless.includes(name)) { return [] }
+        if (!exported.has(name) || endless.includes(name)) { return [] }
         const params = f.params.flatMap(([, t]) => scalarsOf(t))
         const results = scalarsOf(f.result)
         return casesOf(params.map(t => inputs(t, bounded.includes(name)))).map(args => /** @type {const} */ ([name, params, results, args]))

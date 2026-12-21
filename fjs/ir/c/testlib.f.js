@@ -15,14 +15,18 @@ import {
     add, as, bool, call, code_unit_of, extractsCodeUnits, f64, fn, i, if_, int, let_, lit, loop, lt,
     make, n, next, rem, return_, sub, trap, u, unit,
 } from '../module.f.js'
+import { at, fromEntries } from '../../types/ordered_map/module.f.js'
 import { bits, corners, loops, narrowing, records, samples } from '../testlib.f.js'
 
 /** The functions of a module by their names, which import nothing. @type {(m: Module, names: readonly string[]) => Module} */
-const pick = (m, names) => ({
-    imports: [],
-    functions: m.functions.filter(([name]) => names.includes(name)),
-    exports: m.exports.filter(name => names.includes(name)),
-})
+const pick = (m, names) => {
+    const picked = fromEntries(names.map(x => /** @type {const} */ ([x, true])))
+    return {
+        imports: [],
+        functions: m.functions.filter(([name]) => at(name)(picked) !== null),
+        exports: m.exports.filter(name => at(name)(picked) !== null),
+    }
+}
 
 /**
  * The forms that the test modules leave out: a call whose result is `unit`,
