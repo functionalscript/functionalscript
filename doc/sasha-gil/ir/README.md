@@ -63,10 +63,12 @@ the other `definition.*.mjs` files belong to
 `nan-box-patterns.check.py` to
 [nan-box-patterns.md](./nan-box-patterns.md), and the `benchmark.*.mjs`
 files to [benchmark.md](./benchmark.md), whose untyped programs live in
-[`fjs/ir/benchmark`](../../../fjs/ir/benchmark/programs.f.js). They are prototypes,
-not part of the build. Each `.mjs` among them starts with
-`// @ts-nocheck`, because the repository's tsconfig type-checks every
-`.mjs` and these are plain JavaScript without types.
+[`fjs/ir/benchmark`](../../../fjs/ir/benchmark/programs.f.js), and the
+`refusals.*.mjs` files to [refusals.md](./refusals.md). They are prototypes,
+not part of the build. Each `.mjs` among them but the `refusals.*.mjs`
+files starts with `// @ts-nocheck`, because the repository's tsconfig
+type-checks every `.mjs` and these are plain JavaScript without types;
+the `refusals.*.mjs` files are typed and pass it.
 
 ## Current priorities (2026-12-14)
 

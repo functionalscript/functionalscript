@@ -15,7 +15,7 @@ fallback must not move the refusal into L1").
 
 ## Summary
 
-About 500 programs were compiled the way the compiler's own build
+About 500 programs (502) were compiled the way the compiler's own build
 compiles ([compiler-wasm.mjs](./compiler-wasm.mjs)), and each program that
 compiled was run on the JS host and compared with Node. The path refuses
 **13 kinds of valid program**: 9 at compile time, 2 at run time, and 2
@@ -74,21 +74,31 @@ the subject; a wrapper exports it as `main`.
 
 | Corpus | Programs | Compiled | Note |
 | --- | --- | --- | --- |
-| the compiler demo's examples, one list for every stage (`fjs/compiler/examples`, from `spec/*/module.f.js`) | 70 | 17 as written; 61 wrapped | the rest: E1/E2's three real refusals, 3 outside F, a parse error and a cyclic import by design |
-| witnesses, one per construct: every operator, conversion, property access and optional chain form, literal, destructuring, function and control-flow form, static, and every admitted Array, String and Number method, each of parameters so EDAG cannot fold it | 187 | 175 | 4 of the 12 refused are refused by the parser: two outside F, two witnesses of mine that broke FJS's rules |
-| the record and identity cases of the D1 work (`post-step7/identity-matrix-2026-12-16`, `d1-shadow-2026-12-16`) | 45 | 45 | all equal to Node |
-| follow-ups to the above: groups, imports, JSON, captures, lazy definitions, loops with `return`/`break`/`throw`, nested `for…of`, records through loops and calls | 63 | 49 | 1 of the 14 refused is refused by the parser (a method read as a value, a prohibited name) |
+| the compiler demo's examples, one list for every stage (`fjs/compiler/examples`, from `spec/*/module.f.js`) | 70 | 17 as written, 44 more wrapped | 47 stop at E1 or E2 first. The 9 left: R1, R11, R12 and R13 (one example each, R1, R12 and R13 once wrapped), 3 outside F, a parse error, and a cyclic import that refers to a file the demo supplies |
+| witnesses: one or more per construct (every operator, conversion, property access and optional chain form, literal, destructuring, function and control-flow form, static, and every admitted Array, String and Number method, each of parameters so EDAG cannot fold it), then follow-ups (groups, imports, JSON, captures, lazy definitions, loops with `return`/`break`/`throw`, nested `for…of`, records through loops and calls) | 247 | 224 | of the 23 refused, 2 are outside F (array holes, a `switch` case that falls through); the rest are R1–R5, R8–R13 |
+| the record and identity cases of the D1 work | 45 | 45 | |
 | each admitted method with each argument count from 0 to its maximum + 1 | 140 | 133 | the 7 refused are R9 |
 
 A program the parser refuses was checked against the specification
-before it was called outside F; where the witness itself was wrong (a
-computed key that is not `Number(…)`, `in` with a left side that is no
-string literal), it was rewritten where it could be.
+before it was called outside F.
 
-Scripts, corpus and results:
-`/mnt/project-files/refusals-2026-12-21/` (`run.mjs` compiles, runs and
-compares; `w.mjs` and `arity.mjs` are the witnesses; `*.jsonl` the
-results; `extra-cases.tgz` the follow-ups).
+The programs and the runner are this note's companions:
+[refusals.witnesses.mjs](./refusals.witnesses.mjs) holds the witnesses
+with their inputs, and [refusals.run.mjs](./refusals.run.mjs) compiles,
+runs and compares them and the examples.
+
+### Running it
+
+From the repository root, with Node 26:
+
+```sh
+node doc/sasha-gil/ir/refusals.run.mjs /tmp/refusals > refusals.jsonl
+node doc/sasha-gil/ir/refusals.run.mjs /tmp/refusals op-plus lg9
+```
+
+It writes each program into a directory of its own under the first
+argument and prints one JSON line per program; given ids, it runs only
+those. The whole corpus takes about 4 minutes.
 
 ## The refusal sites
 
