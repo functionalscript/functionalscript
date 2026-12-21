@@ -5,7 +5,7 @@
  */
 /**
  * @import { PersistentSet } from '../../types/set/types.ts'
- * @import { _Adjacency, _Edge, _Members } from './private.ts'
+ * @import { _Adjacency, _Members } from './private.ts'
  */
 import { empty as emptyMap, mapGet, mapSet } from '../../types/map/module.f.js'
 import { empty as emptySet, add, has, size } from '../../types/set/module.f.js'
@@ -44,7 +44,7 @@ const reachesAll = (start, last, next) => {
  * The first member reaches every member in both directions exactly when they
  * are one strongly connected component. Only links inside the interval count.
  *
- * @type {(start: number, last: number, edges: readonly _Edge[]) => boolean}
+ * @type {(start: number, last: number, edges: readonly { readonly from: number, readonly to: number }[]) => boolean}
  */
 export const isFunctionGroup = (start, last, edges) => {
     /** @type {_Adjacency} */

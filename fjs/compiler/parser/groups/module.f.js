@@ -19,6 +19,7 @@ import { toArray } from '../../../types/list/alt/module.f.js'
 import { concat } from '../../../types/list/module.f.js'
 import { empty as emptyMap, mapGet, mapSet } from '../../../types/map/module.f.js'
 import { ok, error } from '../../../types/result/module.f.js'
+import { assertNotNullish } from '../../../asserts/module.f.js'
 import { nameOf } from '../syntax/module.f.js'
 import { isFunctionGroup } from '../../../edag/group/module.f.js'
 import { sourceBinding } from '../../../js/ast/sugar/pattern/module.f.js'
@@ -31,8 +32,9 @@ export const functionName = declaration => declaration.target[0] === 'name' && d
 export const memberClosed = (outer, fn) => {
     const run = outer.run
     if (run === undefined || fn.selfBinding === null) { return outer }
-    // a member is known by its place in the run, not by its number
-    const from = mapGet(run.places, fn.selfBinding) ?? -1
+    // a member is known by its place in the run, not by its number: only a
+    // member's declaration closes while its run is open
+    const from = assertNotNullish(mapGet(run.places, fn.selfBinding))
     const edges = toArray(fn.captures).flatMap(({ id, refusal }) => {
         const to = mapGet(run.places, id)
         return to === undefined ? [] : [{ from, to, metadata: refusal.metadata }]
