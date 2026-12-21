@@ -5,7 +5,7 @@
 import { assert, assertEq } from '../asserts/module.f.js'
 import {
     abs, add, as, asInt, block, brandOfName, brandWidth, collect, bool, br, call, call_ref, cast, code, code_at, code_bits, codeOf, codeUnit, code_unit_of, compareIn, constant, div, eq, equal, exact, extractsCodeUnits, f64, f64c, false_, field, fits, float, fn,
-    freshName, get, hint, i, id6, id6_of, if_, inside, int, isCopy, isOwn, le, leaves, let_, lit, loop, lt, make, mayFail, match, misuse, mul, n, ne, neg, never, next, not, only, own, return_,
+    freshName, get, hint, i, id6, id6_of, if_, inside, int, isCopy, isOwn, le, leaves, lends, let_, lit, loop, lt, make, mayFail, match, misuse, mul, n, ne, neg, never, next, not, only, own, return_,
     definedBy, interfacesOf, release, seal, rootMark, sealed, signature, slot, sqrt, sub, terms, throw_, trap, true_, trunc_sat, u, unit, unit7, unit7_of, unseal, variant,
 } from './module.f.js'
 
@@ -30,6 +30,7 @@ export const proof = {
     slot: () => {
         const f = fn([['x', f64]], f64, x => x)
         assertEq(slot('load', f).slot, 'load')
+        assertEq(lends(f).lends, true)
         assert(equal(slot('drop', f).body, f.body))
     },
     // A root mark is one more part of a function or a signature.

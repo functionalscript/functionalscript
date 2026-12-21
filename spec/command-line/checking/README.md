@@ -4,23 +4,38 @@
 fjs compile
 ```
 
-With no arguments `fjs compile` checks rather than compiles. An authored
-`.f.js` promises that the compiler of the same revision accepts it
-([file types](../file-types/README.md)), and `tsc` cannot keep that promise for it — it
-accepts source the compiler refuses, `let a = 1; export default a;` for one,
-which the compiler rejects at its first token, `1:1 - error: unexpected token`
-— so this is the check that does. Every `.f.js` under the current directory
-(`INIT_CWD` under `npm run`, so `npm start compile` from a subdirectory
-checks that subtree), hidden entries and `node_modules` skipped as the test
-runner skips them, is read and linked into its program exactly as every
-output begins, its imports included, and nothing is written. An `.f.mjs`
-states the intent and makes no such promise, so it is not checked, though
-one an `.f.js` imports is linked with it and refuses it when refused.
+With no arguments, `fjs compile` checks rather than compiles.
 
-Every refused file is reported on `stderr` as a compile of it would report
-it, and the check goes on to the next, so one run names every file that
-fails. The last line counts what the walk found: `.f.js: 3 checked, 2 refused`
-on `stderr` with exit `1`, or `.f.js: 3 checked` on `stdout` with exit `0`.
-A tree holding no `.f.js` passes as `.f.js: 0 checked` — the count is there
-so that a walk from the wrong directory is visible. A tree that cannot be
-listed fails in the host's words.
+## Why
+
+An authored `.f.js` promises that the compiler of the same revision accepts it
+([file types](../file-types/README.md)). `tsc` cannot keep that promise: it accepts
+source the compiler refuses, such as `let a = 1; export default a;`, which the
+compiler rejects at its first token, `1:1 - error: unexpected token`. This is the
+check that keeps it.
+
+## What It Reads
+
+- **Every `.f.js` under the current directory.** Under `npm run` that is
+  `INIT_CWD`, so `npm start compile` from a subdirectory checks that subtree.
+- **Skipped:** hidden entries and `node_modules`, as the test runner skips them.
+- **Each file** is read and linked into its program exactly as every output
+  begins, its imports included. Nothing is written.
+- **An `.f.mjs`** states the intent and makes no such promise, so it is not
+  checked; one an `.f.js` imports is linked with it, and fails it when refused.
+
+## What It Reports
+
+Every refused file is reported on `stderr` as a compile of it would report it,
+and the check goes on to the next, so one run names every file that fails.
+
+The last line counts what the walk found:
+
+| Result | Last line | Stream | Exit code |
+|--------|-----------|--------|-----------|
+| some files refused | `.f.js: 3 checked, 2 refused` | `stderr` | `1` |
+| all accepted | `.f.js: 3 checked` | `stdout` | `0` |
+| no `.f.js` in the tree | `.f.js: 0 checked` | `stdout` | `0` |
+
+The count is there so that a walk from the wrong directory is visible. A tree that
+cannot be listed fails in the host's words.
