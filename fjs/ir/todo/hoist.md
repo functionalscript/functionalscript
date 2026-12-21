@@ -1,7 +1,7 @@
 ## Hoist call-invariant terms
 
 **Priority:** P3
-**Status:** open — design only; the owner has picked the options below. The method is now open between the two options in [Two methods](#two-methods). Until Sasha picks one, `expensive(2000)` and `expensive(1 / 0)` both stay in place.
+**Status:** open — design only; the owner has picked the options below. The chosen method is lazy: compute the term at first use and cache it in a module global. No termination proof is needed. Implementation waits until the missing-argument arity work and the js/ast quadratic work are done.
 
 ### Problem
 
@@ -167,14 +167,13 @@ and independence of the arguments.
 
 The witness `expensive(2000)` does terminate, and the divergent form
 does not. A pass that sees only a closed numeric loop cannot tell them
-apart. The owner picked the termination restriction: the pass hoists a
+apart. The owner had picked the termination restriction: the pass hoists a
 term only when it can show that term returns, and leaves every other
 loop and call in place. `fails: false` is not that proof. That
-record stays. The method is now open between the two options in
-[Two methods](#two-methods). Until Sasha picks one, `expensive(2000)`
-and `expensive(1 / 0)` both stay in place. Under this rule the
-divergent witness stays in `run`, so `run(0)` still answers `0` and
-the module still initializes.
+record stays. The chosen method is now lazy, so a termination proof
+is not required. A divergent term diverges where it did before. An
+unused term costs nothing. The divergent witness stays in `run`, so
+`run(0)` still answers `0` and the module still initializes.
 
 ### Which terms count as invariant
 
@@ -182,7 +181,9 @@ A term is a candidate when all of these hold of the term and of every
 operand it evaluates:
 
 - **Pure.** It reads and computes. It writes no heap slot the rest of
-  the module can observe, and it performs no effect.
+  the module can observe, and it performs no effect. The cache the
+  chosen method writes is module state of the pass, not a write of
+  the candidate term.
 - **No own result and no linear result.** The value it answers is not
   owned and is not linear. A later use may read it again. An owned
   value is consumed once; a linear value has no `dup` and no `drop`
@@ -195,14 +196,12 @@ operand it evaluates:
 - **Independent of the call.** It reads no parameter, no rest, and no
   `self` of the function that holds it. A loop index, a parameter, and
   a value derived from either stay where they are.
-- **Shown to terminate.** The owner picked that the pass hoists a term
-  only when it can show that term returns. Evaluating the term at
+- **Shown to terminate.** The owner had picked that the pass hoists a
+  term only when it can show that term returns. Evaluating the term at
   `init` happens even when the original program never reached the
-  term. `fails: false` does not establish that the term returns. A
-  loop or a call the pass cannot show returns stays where it stands.
-  The method is now open between the two options in
-  [Two methods](#two-methods). Until Sasha picks one, a loop stays
-  where it stands.
+  term. `fails: false` does not establish that the term returns. The
+  chosen method is lazy, so a termination proof is not required. A
+  divergent term diverges where it did before.
 
 The first slice also requires that the term read no capture. A
 capture-dependent term waits for the later slice that puts a value in
@@ -210,11 +209,12 @@ a closure frame.
 
 A candidate of the first slice may still read a module constant, a
 literal, or another candidate. `expensive(2000)` on the witness is
-the loop a later method would treat: the inlined body is a numeric
-loop, it answers an `f64`, it cannot fail, and it reads no parameter
-and no capture. Until Sasha picks a method, `expensive(2000)` stays
-in `run`. `expensive(n)` is not a candidate: it reads `n`.
-`expensive(1 / 0)` is closed and cannot fail, and it stays in `run`.
+a candidate for lazy caching: the inlined body is a numeric loop, it
+answers an `f64`, it cannot fail, and it reads no parameter and no
+capture. The first use computes it and caches it. `expensive(n)` is
+not a candidate: it reads `n`. `expensive(1 / 0)` is closed and
+cannot fail. Under the lazy method it diverges where it did before:
+`run(0)` never uses it, and a use that reaches it diverges there.
 
 Allocation is refused for now. A fresh array or object is pure in
 FunctionalScript and, under the
@@ -231,9 +231,9 @@ What this pass leaves in place, even when the term is closed:
   `fails`
 - a term whose result is owned or linear, including an allocating term
   whose result is owned
-- a loop or a call the pass cannot show returns, and, until Sasha
-  picks a method, every loop, including `expensive(2000)` and
-  `expensive(1 / 0)`
+- under the earlier termination restriction, a loop or a call the
+  pass cannot show returns. The chosen lazy method does not need that
+  proof
 - a read of a mutable binding, which normalized FAST has already turned
   into a loop or a local
 - `self` and a function-group body, as precompute does today
@@ -253,9 +253,10 @@ block of the IR heap is rooted by
 free it. The witness control already uses this place: `#c0` holds
 `expensive(2000)`, and every call of `run` reads it.
 
-A term that reads neither a parameter nor a capture becomes a new
-module constant. Two functions that compute the same closed term share
-one constant.
+A term that reads neither a parameter nor a capture becomes a module
+global, computed at first use and cached. Two functions that compute
+the same closed term share one global. If evaluation traps, the cache
+stays empty.
 
 **A per-closure slot.** In a program, a function that is a value keeps
 its captures in a frame
@@ -270,40 +271,42 @@ the closure is made, stored in the frame, and read with
 A module constant is the wrong place for a capture-dependent term: the
 constant is one value for the module, and the capture differs per
 closure. A frame slot is more than a closed numeric term needs: the
-witness capture set is empty, and `init` can compute the value once
-when that term is shown to return.
+witness capture set is empty. The chosen lazy method computes that
+value at first use.
 
 The owner picked this split, with the frame slot deferred:
 
-- no parameter and no capture: a module constant, evaluated in `init`
+- no parameter and no capture: a module global, computed at first use
+  and cached
 - captures and no parameter: left in the body for the first slice. A
   later slice may store the value in that closure's frame, computed
   when the closure is made
 - any parameter, rest, or `self`: left in the body
 
-The owner picked that the hoisted term is evaluated by the IR at the
-place that holds it: `init` for a module constant, and, in the later
-slice, when a closure is made. The pass does not substitute a value
-computed on the host ahead of time. The method is now open between
-the two options in [Two methods](#two-methods). The lazy option
-computes the term at first use and caches it in a module global.
+The owner had picked that the hoisted term is evaluated by the IR at
+the place that holds it: `init` for a module constant, and, in the
+later slice, when a closure is made. The pass does not substitute a
+value computed on the host ahead of time. The chosen method is lazy:
+compute the term at first use and cache it in a module global.
 
 A term inside a loop that does not read the loop's parameters is still
 independent of those parameters. Lifting it out of the loop, to a
 constant, evaluates it even when the loop runs zero times. Under the
 earlier pick, that move is sound for termination only when the pass
-can show the term returns. The lazy option evaluates the term at
-first use, so a loop that never runs never evaluates it. The witness
-spends its time in that inner loop.
+can show the term returns. The chosen lazy method evaluates the term
+at first use, so a loop that never runs never evaluates it. The
+witness spends its time in that inner loop.
 
 ### Ownership, lifetime, and the inline pass
 
 The hoist runs on the plain stage. In that stage a sealed value may be
 read as often as the term needs, and nothing copies or drops it. The
 [lifetime pass](../lifetime/module.f.js) then inserts `dup` and `drop`.
-A new constant is a borrow there, the same as `#c0` today. A frame
-slot, when a later slice adds one, is a capture the closure owns, read
-as the other captures are.
+A new constant is a borrow there, the same as `#c0` today. A lazy
+cache is a module global. A read checks the flag, and the first use
+writes the cached value. If evaluation traps, the cache stays empty.
+A frame slot, when a later slice adds one, is a capture the closure
+owns, read as the other captures are.
 
 Because candidates answer neither an owned nor a linear value, the
 lifetime pass does not have to invent an owner for a value the body used
@@ -364,7 +367,7 @@ constant the hoist adds after that point is rooted by the same rule:
 the pass roots any new heap constant it adds.
 
 The same pass runs on a typed module and on a program. A typed module
-has no frame, so only module constants arise.
+has no frame, so only module globals arise.
 
 The pass does not belong in
 [`from_fast/module.f.js`](../from_fast/module.f.js). The driver calls
@@ -373,21 +376,18 @@ it, as it calls `literals` and `inlineHinted`.
 ### Proposal
 
 Add a plain-stage pass, in its own module, that replaces each invariant
-term of the first slice with a read of the place that holds its value.
-The owner had picked a module constant that `init` evaluates.
-Module-level closed definitions already take that path; the pass
-covers the same terms inside functions when the chosen method allows
-it. The method is now
-open between the two options in [Two methods](#two-methods). Until
-Sasha picks one, the terminating witness and the divergent witness
-both stay in `run`, so `run(0)` still returns `0` and the module
-still initializes. After a method is picked, the terminating witness
-can become the control if that method allows it.
+term of the first slice with a read of the module global that caches
+its value. The first use computes the term and stores the result. A
+later read checks the flag and returns the cached value. If evaluation
+traps, the cache stays empty. Module-level closed definitions already
+become constants that `init` evaluates; the pass covers the same terms
+inside functions. The terminating witness can become a read of that
+cache. The divergent witness still lets `run(0)` return `0`, because
+an unused term costs nothing, and the module still initializes.
 
-No code lands with this note. The owner has picked the design
-recorded below. The method is now open between the two options.
-Implementation waits until Sasha picks one. A later pull request
-writes the pass.
+No code lands with this note. The chosen method is lazy.
+Implementation waits until the missing-argument arity work and the
+js/ast quadratic work are done. A later pull request writes the pass.
 
 ### Choices the owner picked
 
@@ -395,16 +395,19 @@ The owner picked options 1, 2, 5, and 9. The other recommendations
 stand for now.
 
 1. **Evaluate the hoisted term in `init`, or when a closure is made.**
-   The pass lifts the term itself. `init` runs a module constant.
-   Closure creation is the evaluation site for a frame slot, which the
-   first slice does not add. The pass does not evaluate the term on
-   the host ahead of time.
+   The owner had picked this. The chosen method is now lazy: compute
+   the term at first use and cache it in a module global. The pass
+   still does not evaluate the term on the host ahead of time.
+   Closure creation remains the evaluation site for a later frame
+   slot, which the first slice does not add.
 2. **First slice: module constants only, for terms with no capture.**
-   A term that reads no capture and no parameter becomes a module
-   constant. A capture-dependent term stays in the body. A later slice
-   may put that value in the closure's frame.
+   The owner picked this split. Under the chosen lazy method, a term
+   that reads no capture and no parameter becomes a module global,
+   computed at first use and cached. A capture-dependent term stays in
+   the body. A later slice may put that value in the closure's frame.
 3. **Share one constant for the same closed term.** Two functions that
-   compute the same closed term read one constant. Accepted for now.
+   compute the same closed term share one module global. Accepted for
+   now.
 4. **Refuse an owned or linear result.** The pass does not hoist an
    allocating term whose result is owned. Accepted for now.
 5. **Pipeline slot.** After `inlineHinted` and before `lifetime`. The
@@ -414,34 +417,32 @@ stand for now.
 7. **Keep `self` and function-group bodies out**, as precompute does
    today. Accepted for now.
 8. **Run the same pass on typed modules and on programs.** A typed
-   module has no frame, so only module constants arise. Accepted for
+   module has no frame, so only module globals arise. Accepted for
    now.
-9. **Termination restriction.** Hoist only a term the pass can show
-   returns. Leave every other loop and call in place. `fails: false`
-   is not that proof. The divergent witness, `expensive(1 / 0)` inside
-   `run`, still lets `run(0)` return `0`, and the module still
-   initializes. That record stays. The method is now open between the
-   two options below. Until Sasha picks one, `expensive(2000)` stays
-   in place with the divergent witness.
+9. **Termination restriction.** The owner had picked: hoist only a
+   term the pass can show returns. Leave every other loop and call in
+   place. `fails: false` is not that proof. That record stays. The
+   chosen method is lazy, so a termination proof is not required. A
+   divergent term diverges where it did before. The divergent witness,
+   `expensive(1 / 0)` inside `run`, still lets `run(0)` return `0`,
+   and the module still initializes.
 
 ### Two methods
 
 The owner had picked evaluation in `init`, with a termination
-restriction. That record stays. The method is now open between these
-two. Neither is chosen here. Implementation waits until Sasha picks
-one.
+restriction. That record stays. The chosen method is lazy. The
+bounded `init` method is the option that was not chosen.
 
-**Lazy.** Compute the term at first use and cache it in a module
-global. No termination proof is needed. A divergent term diverges
-where it did before. An unused term costs nothing. Cost: a flag check
-per read, and mutable module state.
+**Lazy — chosen.** Compute the term at first use and cache it in a
+module global. No termination proof is needed. A divergent term
+diverges where it did before. An unused term costs nothing. Cost: a
+flag check per read, and mutable module state. If evaluation traps,
+the cache must stay empty.
 
-**In `init`.** Hoist only non-recursive terms whose loops have a
-constant step and a known bound, with a cap on total iterations, so
-both `expensive(1 / 0)` and `expensive(1e12)` stay in place.
-
-Until a method is chosen, `expensive(2000)` and `expensive(1 / 0)`
-both stay in place.
+**In `init` — not chosen.** Hoist only non-recursive terms whose
+loops have a constant step and a known bound, with a cap on total
+iterations, so both `expensive(1 / 0)` and `expensive(1e12)` stay in
+place.
 
 ### Tasks
 
@@ -454,10 +455,14 @@ both stay in place.
 - [ ] The divergent witness, `expensive(1 / 0)` inside `run`, still
       answers `run(0)` with `0`, and the module still initializes
 - [x] Record which nontermination choice the owner picked
-- [ ] Sasha picks one of the two methods in [Two methods](#two-methods):
-      lazy first-use caching in a module global, or a bounded hoist in
-      `init`. Implementation waits until Sasha picks one. Until then,
-      `expensive(2000)` and `expensive(1 / 0)` both stay in place.
+- [x] Sasha picks the lazy method in [Two methods](#two-methods):
+      compute the term at first use and cache it in a module global.
+      No termination proof is needed. If evaluation traps, the cache
+      must stay empty.
+- [ ] Implementation waits until the missing-argument arity work and
+      the js/ast quadratic work are done
+- [ ] Measure the flag-check cost per read on the benchmark before
+      asking for a merge
 
 ### Related
 
