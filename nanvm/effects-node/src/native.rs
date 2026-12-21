@@ -153,7 +153,7 @@ impl<R: Read, O: Write, E: Write> Native<R, O, E> {
     }
 
     fn dispatch(&mut self, command: Any, payload: Any) -> Result<Any, Malformed> {
-        let command = decode_string(command)?;
+        let command = decode_string(command.view())?;
         let Ok(payload) = Array::try_from(payload) else {
             return Err(Malformed("a payload that is not an array".to_string()));
         };
@@ -349,7 +349,7 @@ impl<R: Read, O: Write, E: Write> Native<R, O, E> {
 
     /// The number a handle is. A value that is no handle this host gave is
     /// thrown, as the Node runner's `asFileHandle` does.
-    fn slot(&self, handle: Any) -> Result<u64, Malformed> {
+    fn slot(&self, handle: nanvm_lib::vm::VAny<'_>) -> Result<u64, Malformed> {
         let number = decode_number(handle)?;
         if number.fract() == 0.0 && number >= 0.0 && number < self.opened as f64 {
             Ok(number as u64)
@@ -362,7 +362,7 @@ impl<R: Read, O: Write, E: Write> Native<R, O, E> {
     }
 
     /// The open file a handle names, or `EBADF` for one that was closed.
-    fn handle(&self, handle: Any) -> Result<Result<&File, IoError>, Malformed> {
+    fn handle(&self, handle: nanvm_lib::vm::VAny<'_>) -> Result<Result<&File, IoError>, Malformed> {
         let slot = self.slot(handle)?;
         Ok(self.files.get(&slot).ok_or_else(files::bad_descriptor))
     }
@@ -496,7 +496,7 @@ mod test {
             0x78, 0x01, 0x01, 0x03, 0x00, 0xfc, 0xff, 0x61, 0x62, 0x63, 0x02, 0x4d, 0x01, 0x27,
         ]);
         let answer = Native::buffered(b"").perform(string_any("inflate"), array([stored]));
-        assert_eq!(decode_bytes(ok(answer)).unwrap(), b"abc");
+        assert_eq!(decode_bytes(ok(answer).view()).unwrap(), b"abc");
         let bad = encode_bytes(vec![0x78, 0x9d]);
         assert_eq!(
             Native::buffered(b"").perform(string_any("inflate"), array([bad])).unwrap().to_json(),
@@ -505,7 +505,7 @@ mod test {
         let thrown = Native::buffered(b"")
             .perform(string_any("inflate"), array([string_any("x")]))
             .unwrap_err();
-        assert_eq!(decode_string(thrown).unwrap(), "not a bit vector");
+        assert_eq!(decode_string(thrown.view()).unwrap(), "not a bit vector");
     }
 
     /// A command the host lacks is answered through the continuation as
@@ -524,7 +524,7 @@ mod test {
     fn malformed_requests_throw() {
         let throws = |command: Any, payload: Any| {
             let thrown = Native::buffered(b"").perform(command, payload).unwrap_err();
-            decode_string(thrown).unwrap()
+            decode_string(thrown.view()).unwrap()
         };
         let w = || string_any("write");
         assert_eq!(throws(Nullish::Null.to_any(), array([])), "not a string");
@@ -616,7 +616,7 @@ mod test {
     }
 
     fn thrown<const N: usize>(command: &str, payload: [Any; N]) -> String {
-        decode_string(perform(command, payload).unwrap_err()).unwrap()
+        decode_string(perform(command, payload).unwrap_err().view()).unwrap()
     }
 
     /// A request that is not one the operation takes is thrown, naming why.
@@ -677,7 +677,7 @@ mod test {
             Array::try_from(entries)
                 .unwrap()
                 .into_iter()
-                .map(|entry| decode_string(member_of(entry, "name")).unwrap())
+                .map(|entry| decode_string(member_of(entry, "name").view()).unwrap())
                 .collect()
         };
         let root = string_any(&dir.path().to_string_lossy());
@@ -734,7 +734,7 @@ mod test {
         );
         assert_eq!(std::fs::read(dir.at("b")).unwrap(), b"hihi");
         let window = ok(perform("readBytes", [at("b"), number(1.0), number(2.0)]));
-        assert_eq!(decode_bytes(window).unwrap(), b"ih");
+        assert_eq!(decode_bytes(window.view()).unwrap(), b"ih");
 
         // A second create of the same name is EEXIST, answered as an error.
         let again = perform("createExclusive", [at("a")]).unwrap();
@@ -779,7 +779,7 @@ mod test {
         assert_eq!(member_of(stat.clone(), "size"), number(2.0));
         assert_eq!(member_of(stat, "isFile"), true.to_any());
         let window = |at: f64, size: f64| vec![number(0.0), number(at), number(size)];
-        let bytes = |answer: Result<Any, Any>| decode_bytes(ok(answer)).unwrap();
+        let bytes = |answer: Result<Any, Any>| decode_bytes(ok(answer).view()).unwrap();
         assert_eq!(bytes(run("pread", window(0.0, 2.0))), b"hi");
         assert_eq!(bytes(run("pread", window(1.0, 10.0))), b"i");
         assert_eq!(bytes(run("pread", window(5.0, 1.0))), b"");
@@ -818,7 +818,7 @@ mod test {
             string_any("Offset -1 is negative")
         );
 
-        let thrown = |result: Result<Any, Any>| decode_string(result.unwrap_err()).unwrap();
+        let thrown = |result: Result<Any, Any>| decode_string(result.unwrap_err().view()).unwrap();
         assert_eq!(
             thrown(run("fstat", vec![number(99.0)])),
             "99 is not a file handle"
@@ -848,7 +848,9 @@ mod test {
     /// The member `name` of an object that has it.
     #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
     fn member_of(value: Any, name: &str) -> Any {
-        member(&nanvm_lib::vm::Object::try_from(value).unwrap(), name).unwrap()
+        member(&nanvm_lib::vm::Object::try_from(value).unwrap(), name)
+            .unwrap()
+            .to_any()
     }
 
     /// `catch` answers what the thunk did: `['ok', ['ok', value]]`, and a
@@ -970,7 +972,7 @@ mod test {
             "resolveFileModule",
             [string_any("Cargo.toml"), Nullish::Null.to_any()],
         ));
-        let text = |name: &str| decode_string(member_of(module.clone(), name)).unwrap();
+        let text = |name: &str| decode_string(member_of(module.clone(), name).view()).unwrap();
         assert!(text("path").replace('\\', "/").ends_with("/Cargo.toml"));
         assert_eq!(text("id"), crate::resolve::path_to_file_url(&text("path")));
         let sibling = ok(perform(
@@ -978,7 +980,7 @@ mod test {
             [string_any("./src/lib.rs"), string_any(&text("id"))],
         ));
         assert!(
-            decode_string(member_of(sibling, "path"))
+            decode_string(member_of(sibling, "path").view())
                 .unwrap()
                 .replace('\\', "/")
                 .ends_with("/nanvm/effects-node/src/lib.rs")

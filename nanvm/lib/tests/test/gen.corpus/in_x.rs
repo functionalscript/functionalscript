@@ -27,12 +27,12 @@ pub fn run() {
     let rt: Any = {
         [(String::from_static(&LITERAL_0), {
             let _b2: Any = {
-                let _b1456: Any = Function::function_with_text({ fn entry(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::entry(Any::argument(_args, 0), Any::argument(_args, 1)) } entry }, 2, [], Some(String::from_static(&LITERAL_1))).to_any();
-                Function::function_with_text({ fn has_entry(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::has_entry(Any::argument(_args, 0), Any::argument(_args, 1)).to_any() } has_entry }, 2, [], Some(String::from_static(&LITERAL_2))).to_any()
+                let _b1456: Any = Function::function_with_text({ fn entry(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::view_argument(_args, 0).entry(Any::view_argument(_args, 1)).to_any() } entry }, 2, [], Some(String::from_static(&LITERAL_1))).to_any();
+                Function::function_with_text({ fn has_entry(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::view_argument(_args, 0).has_entry(Any::view_argument(_args, 1)).to_any() } has_entry }, 2, [], Some(String::from_static(&LITERAL_2))).to_any()
             };
             Function::function_with_text({ fn fjs_23(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
                 let _frame = _self.frame();
-                if Any::logical_or(strict_eq(Any::view_argument(_args, 1), Nullish::Null.to_any().view()), || Any::logical_and(strict_ne(Any::view_argument(_args, 1).typeof_().view(), String::from_static(&LITERAL_4).to_any().view()), || strict_ne(Any::view_argument(_args, 1).typeof_().view(), String::from_static(&LITERAL_5).to_any().view()))).view().to_boolean() { Any::throw(String::from_static(&LITERAL_6).to_any()) } else { Any::logical_or(_frame.view(0).call_args(Values::new(&[Any::view_argument(_args, 1), Any::view_argument(_args, 0)])), || Any::logical_and(strict_eq(Any::view_argument(_args, 0), String::from_static(&LITERAL_7).to_any().view()), || Any::logical_or(Any::view_argument(_args, 1).instanceof_(Constructor::Array), || strict_eq(Any::view_argument(_args, 1).typeof_().view(), String::from_static(&LITERAL_5).to_any().view())))) }
+                if Any::logical_or(strict_eq(Any::view_argument(_args, 1), Nullish::Null.to_any().view()), || Any::logical_and(strict_ne(Any::view_argument(_args, 1).typeof_().view(), String::from_static(&LITERAL_4).to_any().view()), || strict_ne(Any::view_argument(_args, 1).typeof_().view(), String::from_static(&LITERAL_5).to_any().view()))).view().to_boolean() { Any::throw(String::from_static(&LITERAL_6).to_any()) } else { Any::logical_or(_frame.item(0).call_args(Values::new(&[Any::view_argument(_args, 1), Any::view_argument(_args, 0)])), || Any::logical_and(strict_eq(Any::view_argument(_args, 0), String::from_static(&LITERAL_7).to_any().view()), || Any::logical_or(Any::view_argument(_args, 1).instanceof_(Constructor::Array), || strict_eq(Any::view_argument(_args, 1).typeof_().view(), String::from_static(&LITERAL_5).to_any().view())))) }
             } fjs_23 }, 2, [_b2.clone()], Some(String::from_static(&LITERAL_3))).to_any()
         })].to_object().to_any()
     };

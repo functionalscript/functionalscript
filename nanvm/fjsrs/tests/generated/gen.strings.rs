@@ -23,7 +23,7 @@ pub fn module() -> Any {
     static LITERAL_3: StaticString = { static UNITS: [u8; 10] = *b"($0)=>!!$0"; ascii(&UNITS) };
     static LITERAL_4: StaticString = { static UNITS: [u8; 31] = *b"function is() { [native code] }"; ascii(&UNITS) };
     let (runtime, builtin_object_is) = {
-        static FUNCTION_10: StaticFunction = StaticFunction { code: { fn fjs_10(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::logical_and(strict_eq(Any::view_argument(_args, 0), f64_any(0x0).view()), || Any::lt(f64_any(0x3ff0000000000000) / Any::argument(_args, 0), f64_any(0x0))) } fjs_10 }, length: 1, text: Some(&LITERAL_0) };
+        static FUNCTION_10: StaticFunction = StaticFunction { code: { fn fjs_10(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::logical_and(strict_eq(Any::view_argument(_args, 0), f64_any(0x0).view()), || Any::lt(f64_any(0x3ff0000000000000).view() / Any::view_argument(_args, 0), f64_any(0x0))) } fjs_10 }, length: 1, text: Some(&LITERAL_0) };
         let _b10: Any = Function::from_static(&FUNCTION_10).to_any();
         static FUNCTION_13: StaticFunction = StaticFunction { code: { fn fjs_13(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { strict_ne(Any::view_argument(_args, 0), Any::view_argument(_args, 0)) } fjs_13 }, length: 1, text: Some(&LITERAL_1) };
         let _b13: Any = Function::from_static(&FUNCTION_13).to_any();
@@ -119,11 +119,11 @@ pub fn module() -> Any {
         let _frame = _self.frame();
         Function::function_with_text({ fn fjs_66(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _frame = _self.frame();
-            { let (boolean_value, boolean_body) = (Any::argument(_args, 0), _frame.view(0).dot_index(Index::String(&LITERAL_2)).end()); boolean_body.view().call([boolean_value].to_array().to_any()) }
-        } fjs_66 }, 1, [_frame.item(0)], Some(String::from_static(&LITERAL_61))).to_any()
+            { let (boolean_value, boolean_body) = (Any::argument(_args, 0), _frame.item(0).dot_index(Index::String(&LITERAL_2)).end()); boolean_body.view().call([boolean_value].to_array().to_any()) }
+        } fjs_66 }, 1, [_frame.item(0).to_any()], Some(String::from_static(&LITERAL_61))).to_any()
     } fjs_67 }, 0, [runtime.clone()], Some(String::from_static(&LITERAL_60))).to_any()), (String::from_static(&LITERAL_62), { static VALUE: StaticArray<3> = StaticArray::new([StaticAny::number(f64::from_bits(0x3ff0000000000000)), StaticAny::string(&LITERAL_11), StaticAny::bigint(&LITERAL_13)]); Array::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_63), { static VALUE: StaticArray<2> = StaticArray::new([StaticAny::array(&ARRAY_36), StaticAny::array(&ARRAY_36)]); Array::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_64), { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_71(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Array::from_static(&ARRAY_36).to_any() } fjs_71 }, length: 0, text: Some(&LITERAL_8) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_65), _b73.clone()), (String::from_static(&LITERAL_66), { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_75(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Object::from_static(&OBJECT_3).to_any() } fjs_75 }, length: 0, text: Some(&LITERAL_8) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_67), _b76.clone()), (String::from_static(&LITERAL_68), _b76.clone()), (String::from_static(&LITERAL_69), { static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_70), Function::function_with_text({ fn fjs_80(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _frame = _self.frame();
-        let _b78: Any = _frame.item(1);
+        let _b78: Any = _frame.item(1).to_any();
         _b78.view().call_args(Values::new(&[String::from_static(&LITERAL_11).to_any().view(), String::from_static(&LITERAL_11).to_any().view()]))
     } fjs_80 }, 0, [runtime.clone(), builtin_object_is.clone()], Some(String::from_static(&LITERAL_71))).to_any()), (String::from_static(&LITERAL_72), { static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_73), { static VALUE: StaticObject<2> = StaticObject::new([(&LITERAL_42, StaticAny::object(&OBJECT_3)), (&LITERAL_7, StaticAny::object(&OBJECT_3))]); Object::from_static(&VALUE).to_any() })].to_object().to_any()
 }

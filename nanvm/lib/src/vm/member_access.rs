@@ -32,8 +32,8 @@ pub(crate) fn non_nullish_receiver(v: &Any) {
 }
 
 /// The property read, `undefined` where the receiver has no such member.
-pub(crate) fn undefined_if_absent(v: Option<Any>) -> Any {
-    v.unwrap_or_else(Any::undefined)
+pub(crate) fn undefined_if_absent(v: Option<crate::vm::VAny<'_>>) -> Any {
+    v.map_or_else(Any::undefined, crate::vm::ViewAny::to_any)
 }
 
 /// Whether a key is the one name every indexed receiver and a function
@@ -54,11 +54,11 @@ pub(crate) fn is_length(key: &String) -> bool {
 /// `.length` is reachable only through the string key `"length"` — never
 /// through a number, the way JS itself never lets
 /// `array[array.length]` collide with `array["length"]`.
-pub(crate) fn indexed_member_access<T: SizedIndex<u32>>(
-    container: &T,
+pub(crate) fn indexed_member_access<'a, T: SizedIndex<u32>>(
+    container: &'a T,
     key: &Any,
-    read: impl FnOnce(&T, u32) -> Any,
-) -> Option<Any> {
+    read: impl FnOnce(&'a T, u32) -> crate::vm::VAny<'a>,
+) -> Option<crate::vm::VAny<'a>> {
     let length = container.length();
     let named = match key.unpack_ref() {
         Ref::Number(n) => indexed_key(length, Index::Number(n)),
@@ -69,11 +69,11 @@ pub(crate) fn indexed_member_access<T: SizedIndex<u32>>(
 }
 
 /// The same read for a key the compiler resolved.
-pub(crate) fn indexed_read<T: SizedIndex<u32>>(
-    container: &T,
+pub(crate) fn indexed_read<'a, T: SizedIndex<u32>>(
+    container: &'a T,
     key: Index,
-    read: impl FnOnce(&T, u32) -> Any,
-) -> Option<Any> {
+    read: impl FnOnce(&'a T, u32) -> crate::vm::VAny<'a>,
+) -> Option<crate::vm::VAny<'a>> {
     kept(container, indexed_key(container.length(), key), read)
 }
 
@@ -115,14 +115,16 @@ fn indexed_name(length: u32, key: &String) -> Indexed {
 
 /// What a read that keeps the value answers, each element as `read` reads
 /// it.
-fn kept<T: SizedIndex<u32>>(
-    container: &T,
+fn kept<'a, T: SizedIndex<u32>>(
+    container: &'a T,
     named: Indexed,
-    read: impl FnOnce(&T, u32) -> Any,
-) -> Option<Any> {
+    read: impl FnOnce(&'a T, u32) -> crate::vm::VAny<'a>,
+) -> Option<crate::vm::VAny<'a>> {
     match named {
         Indexed::Element(i) => Some(read(container, i)),
-        Indexed::Length => Some(Number::from(container.length()).to_any()),
+        Indexed::Length => Some(crate::vm::ViewAny::unowned(
+            Number::from(container.length()).to_any(),
+        )),
         Indexed::Absent => None,
     }
 }
@@ -142,11 +144,11 @@ pub(crate) fn property_name(key: Index) -> String {
 /// property an indexed receiver enumerates, and so what the `entry` helper
 /// (`Any::entry`) reads of one — `.length` is own but not enumerable, and
 /// `indexed_name` answers it.
-pub(crate) fn indexed_entry<T: SizedIndex<u32>>(
-    container: &T,
+pub(crate) fn indexed_entry<'a, T: SizedIndex<u32>>(
+    container: &'a T,
     key: &String,
-    read: impl FnOnce(&T, u32) -> Any,
-) -> Option<Any> {
+    read: impl FnOnce(&'a T, u32) -> crate::vm::VAny<'a>,
+) -> Option<crate::vm::VAny<'a>> {
     let named = in_bounds(container.length(), string_to_index(key));
     kept(container, named, read)
 }
@@ -236,19 +238,44 @@ mod tests {
             .map(|name| (String::from_utf8(name), true.to_any()))
             .to_object();
         let check = |key: Index, value: Any| {
-            assert_eq!(array.member_index(key), array.member_access(&value));
-            assert_eq!(text.member_index(key), text.member_access(&value));
-            assert_eq!(function.member_index(key), function.member_access(&value));
-            assert_eq!(object.member_index(key), object.member_access(&value));
+            assert_eq!(
+                array.member_index(key).map(crate::vm::ViewAny::to_any),
+                array.member_access(&value).map(crate::vm::ViewAny::to_any)
+            );
+            assert_eq!(
+                text.member_index(key).map(crate::vm::ViewAny::to_any),
+                text.member_access(&value).map(crate::vm::ViewAny::to_any)
+            );
+            assert_eq!(
+                function.member_index(key).map(crate::vm::ViewAny::to_any),
+                function
+                    .member_access(&value)
+                    .map(crate::vm::ViewAny::to_any)
+            );
+            assert_eq!(
+                object.member_index(key).map(crate::vm::ViewAny::to_any),
+                object.member_access(&value).map(crate::vm::ViewAny::to_any)
+            );
         };
         for name in [&known_strings::ZERO, &LEADING_ZERO, &known_strings::LENGTH] {
             check(Index::String(name), String::from_static(name).into());
         }
         // The name is the VM's own descriptor, found by its address.
         let length = Index::String(&known_strings::LENGTH);
-        assert_eq!(array.member_index(length), Some(2.0.to_any()));
-        assert_eq!(text.member_index(length), Some(2.0.to_any()));
-        assert_eq!(function.member_index(length), Some(1.0.to_any()));
+        assert_eq!(
+            array.member_index(length).map(crate::vm::ViewAny::to_any),
+            Some(2.0.to_any())
+        );
+        assert_eq!(
+            text.member_index(length).map(crate::vm::ViewAny::to_any),
+            Some(2.0.to_any())
+        );
+        assert_eq!(
+            function
+                .member_index(length)
+                .map(crate::vm::ViewAny::to_any),
+            Some(1.0.to_any())
+        );
         for i in [0, 1, 2, u32::MAX] {
             check(Index::Element(i), Number::from(i).to_any());
         }
@@ -273,13 +300,31 @@ mod tests {
             .map(crate::vm::unstable::string_any)
             .to_array();
         check(
-            &|key| indexed_member_access(&array, &key, |_, i| element(i)),
-            &|key| indexed_entry(&array, &String::from_utf8(key), |_, i| element(i)),
+            &|key| {
+                indexed_member_access(&array, &key, |_, i| crate::vm::ViewAny::unowned(element(i)))
+                    .map(crate::vm::ViewAny::to_any)
+            },
+            &|key| {
+                indexed_entry(&array, &String::from_utf8(key), |_, i| {
+                    crate::vm::ViewAny::unowned(element(i))
+                })
+                .map(crate::vm::ViewAny::to_any)
+            },
         );
         let string: String = String::from_utf8("abc");
         check(
-            &|key| indexed_member_access(&string, &key, |_, i| element(i)),
-            &|key| indexed_entry(&string, &String::from_utf8(key), |_, i| element(i)),
+            &|key| {
+                indexed_member_access(&string, &key, |_, i| {
+                    crate::vm::ViewAny::unowned(element(i))
+                })
+                .map(crate::vm::ViewAny::to_any)
+            },
+            &|key| {
+                indexed_entry(&string, &String::from_utf8(key), |_, i| {
+                    crate::vm::ViewAny::unowned(element(i))
+                })
+                .map(crate::vm::ViewAny::to_any)
+            },
         );
     }
 

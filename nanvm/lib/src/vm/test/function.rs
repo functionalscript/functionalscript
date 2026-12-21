@@ -22,13 +22,19 @@ pub(crate) fn identity() -> Any {
 
 /// `() => v`, answering its frame's one item.
 pub(crate) fn returns(v: Any) -> Any {
-    Function::static_function(|self_, _| self_.frame().item(0), 0, [v].to_array(), None).to_any()
+    Function::static_function(
+        |self_, _| self_.frame().item(0).to_any(),
+        0,
+        [v].to_array(),
+        None,
+    )
+    .to_any()
 }
 
 /// `() => { throw v }`, throwing its frame's one item.
 pub(crate) fn throws(v: Any) -> Any {
     Function::static_function(
-        |self_, _| throw(self_.frame().item(0)),
+        |self_, _| throw(self_.frame().item(0).to_any()),
         0,
         [v].to_array(),
         None,

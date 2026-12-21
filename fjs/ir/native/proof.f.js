@@ -19,6 +19,7 @@ export const proof = {
         'numberSqrt(a: f64) -> f64',
         'numberToString(n: f64) -> any.only(string)',
         'stringToNumber(s: any.only(string)) -> f64',
+        'stringEqual(a: any.only(string), b: any.only(string)) -> bool',
         'stringToBigInt(s: any.only(string)) -> any.only(bigint)',
         'bigintToString(b: any.only(bigint)) -> any.only(string)',
         'bigintAdd(a: any.only(bigint), b: any.only(bigint)) -> any.only(bigint)',

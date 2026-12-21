@@ -21,9 +21,9 @@ pub fn module() -> Any {
         '_loop14: loop {
             let _b718: Any = _b889.clone();
             let _b719: Any = _b890.clone();
-            if Any::lt(_b719.clone(), _b884.view().dot(Index::String(&LITERAL_1)).to_any()).view().to_boolean() {
-                let _b892: Any = _b718.clone() + _b884.view().dot(Index::Number(Any::number_value(_b719.clone()))).to_any().to_string().to_any();
-                let _b893: Any = _b719.clone() + f64_any(0x3ff0000000000000);
+            if _b719.clone().view().lt(_b884.view().dot(Index::String(&LITERAL_1))).view().to_boolean() {
+                let _b892: Any = _b718.clone().view() + _b884.view().dot(Index::Number(_b719.view().number_value())).string_value().to_any().view();
+                let _b893: Any = _b719.view() + f64_any(0x3ff0000000000000).view();
                 _b889 = _b892;
                 _b890 = _b893;
                 continue '_loop14;

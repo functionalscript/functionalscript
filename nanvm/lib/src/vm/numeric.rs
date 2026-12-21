@@ -227,7 +227,7 @@ impl Numeric {
 /// hold exactly. `bi`'s order against `f.floor()` (itself exact, via
 /// [`BigInt::from_integral`]) settles it, except when they're equal: `f` is
 /// still strictly greater whenever it has a fractional part.
-fn partial_cmp_bigint_number(bi: &BigInt, f: Number) -> Option<Ordering> {
+pub(super) fn partial_cmp_bigint_number(bi: &BigInt, f: Number) -> Option<Ordering> {
     if f.is_nan() {
         return None;
     }

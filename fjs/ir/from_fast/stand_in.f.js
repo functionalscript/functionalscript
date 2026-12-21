@@ -42,6 +42,8 @@ export const standIn = {
         ['objectSpread', fn(anyOne, container, cast(container, get('v'), 'v.container', x => x))],
         ...['charCodeAt', 'at', 'every', 'filter'].map(k => /** @type {const} */ ([k, fn(anyTwo, any, get('a'))])),
         ['mapMethod', fn([['o', any], ['args', any]], any, get('o'))],
+        ['sliceMethod', fn([['o', any], ['args', any]], any, get('o'))],
+        ['concatMethod', fn([['o', any], ['args', any]], any, get('o'))],
         ['requireObjectCoercible', fn(anyOne, any, get('v'))],
         ['unused', fn([], any, constant('Any', 'null'))],
     ],

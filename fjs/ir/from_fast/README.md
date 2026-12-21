@@ -433,6 +433,8 @@ const program = unwrap(lower({}, { ...l1Runtime(errors), l1 })(fast, imports))
 | `o?.k` and the steps after it | a `match` of `o`: `undefined` where it is `undefined` or `null`, which short-circuits the whole chain, and the read and the steps of `o.value` else |
 | `o.charCodeAt(x)`, `o.at(x)`, `o.every(x)`, `o.filter(x)`, of a receiver of `any`, a float or a boolean | `l1.charCodeAt(o, x)`, `l1.at`, `l1.every`, `l1.filter`, which answer JavaScript's for a string or an array and call `o`'s own member otherwise; `l1.requireObjectCoercible(o)` first where `o` may be `undefined` or `null` and `x` is no literal, binding or arrow; refused with other than one argument |
 | `o.f(...)` of another member function of the [specification](../../../spec/built-ins/member-functions/README.md) (`isAllowedCall`), in a program | `l1.fMethod(o, args)`, L1's body of it (now the array callbacks `map`, `flatMap`, `some`, `find`, `findIndex`, `findLast`, `findLastIndex`, `reduce`, `reduceRight`; the array members `includes`, `indexOf`, `lastIndexOf`, `slice`, `concat`, `join`, `flat`, `with`, `toReversed`, `toSpliced`; and the string reads `includes`, `indexOf`, `lastIndexOf`, `slice`, `concat`, `charAt`, `codePointAt`, `substring`, `startsWith`, `endsWith`), with `args` the array of the arguments as the call passed them, spreads spread and a missing one no `undefined`; it answers JavaScript's for an array or a string and calls `o`'s own member otherwise; `l1.requireObjectCoercible(o)` first where `o` may be `undefined` or `null` and an argument is no literal, binding or arrow; a name with no body in L1 is refused, `the member function f is not in this slice` |
+| a call or a value of the helpers `charCodeAt` and `slice`, whose bodies the compiler recognizes | the module's one function value of `l1.charCodeAt` or `l1.sliceMethod`: `charCodeAt` of the receiver and the position, `sliceMethod` of the receiver and exactly `start` and `end` as one array, `undefined` where the call omitted one, as the helper `(s, start, end) => s.slice(start, end)` calls the method |
+| `o.m?.(...)` where `m` is an `isAllowedCall` name other than `charCodeAt`, `at`, `every` or `filter` | refused, `the guarded call of m is not in this slice`: `l1.get` reads no prototype, so the call would skip. Any other name, an own record field among them, stays `get` and `call` |
 | `o.f(x)` of any other method | `(o.f)(x)`: FunctionalScript has no `this` |
 | `f(x)` of a value that may be no function | `l1.call(f, args)`, which throws where JavaScript throws; of a function, `Functions.call` |
 | a value that a function answers, arms of two other types, an argument of an untyped export | boxed as `any` |
@@ -529,6 +531,9 @@ that leaves its function.
 
 ## Proofs
 
+- [`bind/proof.f.js`](./bind/proof.f.js) holds the binding tables: a
+  static's body and length, a helper's length from the EDAG, and the L1
+  body each helper names, `sliceMethod` for `slice`.
 - [`proof.f.js`](./proof.f.js) holds the IR of each form, lowered from
   text, the L0 view's, loops, inlined functions, records, `%` and native
   rows among them, and FAST written by hand for the forms that no text
@@ -598,7 +603,19 @@ that leaves its function.
   function that a call answers agrees with JavaScript's on probes of the
   judge's own. And [`spreads.f.js`](./spreads.f.js), fourteen programs of
   slice 11c that spread arrays, strings and objects into arrays, objects
-  and calls and take rest parameters, inlined and lifted.
+  and calls and take rest parameters, inlined and lifted. And
+  [`intrinsics.f.js`](./intrinsics.f.js), the helpers `charCodeAt` and
+  `slice` called and read as values, with D1 off and on, and an own
+  member that counts the arguments the helper passed it.
+- [`intrinsics.proof.f.js`](./intrinsics.proof.f.js) holds the IR and the
+  refusals of those helpers,
+  [`optguard.proof.f.js`](./optguard.proof.f.js) the refusal of a guarded
+  call of a builtin outside `at`, `charCodeAt`, `every` and `filter`,
+  [`optstarts.proof.f.js`](./optstarts.proof.f.js) the refusal of
+  `'ab'.startsWith?.('a')`, and
+  [`optfield.proof.f.js`](./optfield.proof.f.js) a guarded call of an own
+  record field, which still lowers. The arity of an own `slice` and
+  `charCodeAt` is in [`intrinsics.proof.f.js`](./intrinsics.proof.f.js).
 - [`random/`](./random/README.md) is a seeded host proof: a few hundred
   random programs in what the slices lower, each against JavaScript, and
   since 11a untyped programs linked with L1, since 11b closures among

@@ -103,8 +103,8 @@ impl OptionLambda {
         OptionLambda(self.0.map(|v| v.view().call(args())))
     }
 
-    pub fn known_dot(self, descriptor: &'static MemberFunction) -> KnownProperty {
-        KnownProperty(self.0.map(|v| descriptor.bind(v)))
+    pub fn known_dot(self, descriptor: &'static MemberFunction) -> KnownProperty<'static> {
+        KnownProperty::kept(self.0, descriptor)
     }
 
     /// `|.`: a property of the current value, inside the region.
@@ -175,8 +175,8 @@ impl<'a, K: PropertyKey> OptionPropertyLambda<'a, K> {
         self.exit(|m| OptionLambda(m.map(|m| PropertyLambda(m).end_call(runtime, args))))
     }
 
-    pub fn known_dot(self, descriptor: &'static MemberFunction) -> KnownProperty {
-        self.exit(|m| KnownProperty(m.map(|m| descriptor.bind(m.read()))))
+    pub fn known_dot(self, descriptor: &'static MemberFunction) -> KnownProperty<'static> {
+        self.exit(|m| KnownProperty::kept(m.map(Member::read), descriptor))
     }
 
     /// `a?.b.c`. Force a computed key before checking the new receiver.
@@ -220,24 +220,56 @@ impl<'a, K: PropertyKey> OptionPropertyLambda<'a, K> {
     }
 }
 
-/// A known member call retains the resolved receiver across argument evaluation.
+/// A chain step owns the previous result. An opening step can instead
+/// borrow its receiver from the caller throughout argument evaluation.
 #[must_use]
-pub struct KnownProperty(pub(crate) Option<Bound>);
+pub struct KnownProperty<'a>(Option<Target<'a>>);
 
-impl KnownProperty {
+enum Target<'a> {
+    Borrowed(Bound<'a>),
+    Kept(Any, &'static MemberFunction),
+}
+
+impl Target<'_> {
+    fn bind(&self) -> Bound<'_> {
+        match self {
+            Self::Borrowed(bound) => *bound,
+            Self::Kept(value, descriptor) => descriptor.bind(value.view()),
+        }
+    }
+}
+
+impl<'a> KnownProperty<'a> {
+    pub(crate) fn borrowed(bound: Option<Bound<'a>>) -> Self {
+        Self(bound.map(Target::Borrowed))
+    }
+
+    pub(crate) fn kept(value: Option<Any>, descriptor: &'static MemberFunction) -> Self {
+        Self(value.map(|v| {
+            crate::vm::member_access::non_nullish_receiver(&v);
+            Target::Kept(v, descriptor)
+        }))
+    }
+
     pub fn call<A: MemberArguments>(self, args: impl FnOnce() -> A) -> OptionLambda {
-        OptionLambda(
-            self.0
-                .map(|bound| args().with_arguments(|slots| bound.call(slots))),
-        )
+        OptionLambda(self.0.map(|target| {
+            let bound = target.bind();
+            args().with_arguments(|slots| bound.call(slots))
+        }))
     }
 
     pub fn option_call<A: MemberArguments>(self, args: impl FnOnce() -> A) -> OptionLambda {
-        KnownProperty(self.0.filter(|bound| !bound.is_nullish())).call(args)
+        OptionLambda(self.0.and_then(|target| {
+            let bound = target.bind();
+            (!bound.is_nullish()).then(|| args().with_arguments(|slots| bound.call(slots)))
+        }))
     }
 
     pub fn end_call<A: MemberArguments>(self, args: impl FnOnce() -> A) -> Any {
-        let bound = self.0.unwrap_or_else(|| Bound::Property(Any::undefined()));
+        let bound = self
+            .0
+            .as_ref()
+            .map_or(Bound::Property(crate::vm::view::UNDEFINED), Target::bind);
         args().with_arguments(|slots| bound.call(slots))
     }
 }
