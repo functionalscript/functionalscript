@@ -65,12 +65,12 @@
  *
  * @module
  *
- * @import { Fn, Interface, Module, Sealed, Term } from '../../types.ts'
+ * @import { Code, Fn, Interface, Module, Sealed, Term } from '../../types.ts'
  */
 
-import { container, memory, object, string } from '../../l0/module.f.js'
+import { container, func, memory, object, string } from '../../l0/module.f.js'
 import {
-    add, and, bool, call, cast, eq, false_, fn, i, if_, int, le, let_, loop, lt, make, mayFail, misuse, n, ne, next, only, or, own, seal, shl,
+    add, and, bool, call, cast, code, eq, false_, fn, i, if_, int, le, let_, loop, lt, make, mayFail, misuse, n, ne, next, only, or, own, seal, shl,
     shr, signature, slot, sub, throw_, trap, true_, u, unit, unseal,
 } from '../../module.f.js'
 import { any, heapModules, stringNibbles } from '../any/module.f.js'
@@ -116,6 +116,12 @@ const index = u(31)
 
 /** An address in the memory. */
 const address = u(32)
+
+/** The arities of a function of fixed code, whose code takes its arguments one by one (M4): 0 to 3. */
+export const arities = /** @type {const} */ ([0, 1, 2, 3])
+
+/** The code of a function value of `p` parameters, fixed: it borrows the function itself and each argument. @type {(p: number) => Code} */
+export const fixedCode = p => code([['borrow', func], ...arities.slice(0, p).map(() => /** @type {const} */ (['borrow', any]))], any)
 
 /** A handle of the Heap's root table. */
 const handle = u(32)
@@ -236,6 +242,9 @@ export const iface = {
         ['object_begin', signature([['n', index]], object)],
         ['object_push', mayFail(signature([own('b', object), own('k', string), own('v', any)], object))],
         ['object_seal', signature([own('b', object)], object)],
+        // M4: a function of fixed code of `p` parameters, and a call of a function on `k` arguments, which it borrows.
+        ...arities.map(p => /** @type {const} */ ([`make_fixed_${p}`, signature([['c', fixedCode(p)], own('frame', array), ['length', index], own('text', only(any, 'string', 'undefined'))], func)])),
+        ...arities.map(k => /** @type {const} */ ([`call_${k}`, mayFail(signature([['f', func], ...arities.slice(0, k).map(j => /** @type {const} */ ([`a${j}`, any]))], any))])),
     ],
 }
 

@@ -679,6 +679,14 @@ export const proof = {
         "    fn object_begin(n: u(31)) -> any.only(object)",
         "    fn object_push(own b: any.only(object), own k: any.only(string), own v: any) -> any.only(object) may fail",
         "    fn object_seal(own b: any.only(object)) -> any.only(object)",
+        "    fn make_fixed_0(c: code([any.only(function)], any), own frame: any.only(array), length: u(31), own text: any.only(string, undefined)) -> any.only(function)",
+        "    fn make_fixed_1(c: code([any.only(function), any], any), own frame: any.only(array), length: u(31), own text: any.only(string, undefined)) -> any.only(function)",
+        "    fn make_fixed_2(c: code([any.only(function), any, any], any), own frame: any.only(array), length: u(31), own text: any.only(string, undefined)) -> any.only(function)",
+        "    fn make_fixed_3(c: code([any.only(function), any, any, any], any), own frame: any.only(array), length: u(31), own text: any.only(string, undefined)) -> any.only(function)",
+        "    fn call_0(f: any.only(function)) -> any may fail",
+        "    fn call_1(f: any.only(function), a0: any) -> any may fail",
+        "    fn call_2(f: any.only(function), a0: any, a1: any) -> any may fail",
+        "    fn call_3(f: any.only(function), a0: any, a1: any, a2: any) -> any may fail",
         "",
         "const #c1: any.only(array) =",
         "    Arrays.array_seal(Arrays.array_push(Arrays.array_push(Arrays.array_push(Arrays.array_push(Arrays.array_push(Arrays.array_push(Arrays.array_push(Arrays.array_push(Arrays.array_push(Arrays.array_begin(9), \"undefined\"), \"object\"), \"boolean\"), \"number\"), \"string\"), \"bigint\"), \"object\"), \"object\"), \"function\"))",
@@ -2086,7 +2094,9 @@ export const proof = {
         assertEq([...m.exports].filter(k => !k.startsWith('heap.') && !k.startsWith('any.')).toSorted().join(' '),
             Object.keys(closures).toSorted().join(' '))
         const text = print({ ...m, imports: [] })
-        assert(text.includes('fn #f1(#self: any.only(function), #args: any.only(array)) -> any ='))
+        // a function of at most three parameters and no rest takes its arguments one by one (M4)
+        assert(text.includes('fn #f1(#self: any.only(function), #a0: any) -> any ='))
+        assert(text.includes('any.make_fixed_1('))
         // function values are blocks of the IR heap by default, made and read through Any's module that holds them
         assert(text.includes('any.make_function('))
         assert(text.includes('any.frame(#self, 0)'))

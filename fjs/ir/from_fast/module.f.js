@@ -202,7 +202,7 @@ import { show } from '../print/module.f.js'
 import { fromUnitTerm, localOf, paramsOf, tags, viewFunctions, viewTerm } from './view/module.f.js'
 import { lengthOf, logicalChoice } from '../../js/ast/module.f.js'
 import { closuresOf, member } from './group/module.f.js'
-import { aligned, anyOf, globals, binary, bind, bindAll, boxedFor, boxedParts, boxes, breaks, calleeOf, calling, choiceOf, comparable, completes, condition, count, exceeds, exitTerm, firstCast, framedRecord, holding, indexed, left, local, loopTerm, loose, meaning, nameOf, narrow, objectOfRecord, outlinedCall, padded, pickedOf, readsLocal, recordsIn, same, sameTerm, sequence, spreadBy, spreadObject, spreadRecords, unary, unwrapped, viaL1, yieldsNone } from './flow/module.f.js'
+import { aligned, anyOf, globals, binary, bind, bindAll, boxedFor, boxedParts, boxes, breaks, calleeOf, calling, choiceOf, codeParams, fixedCall, fixedOf, madeOf, comparable, completes, condition, count, exceeds, exitTerm, firstCast, framedRecord, holding, indexed, left, local, loopTerm, loose, meaning, nameOf, narrow, objectOfRecord, outlinedCall, padded, pickedOf, readsLocal, recordsIn, same, sameTerm, sequence, spreadBy, spreadObject, spreadRecords, unary, unwrapped, viaL1, yieldsNone } from './flow/module.f.js'
 import { boundHelpers, boundStatics, helperBodies, helperLength } from './bind/module.f.js'
 
 /** The static functions that are operators of the IR. @type {(id: string) => OpName | null} */
@@ -838,9 +838,10 @@ const callOf = (lowerValue, scope, lowered, callee, items) => {
             return y === null ? no(`an argument of a call is a value of any, and argument ${i} is ${show(t)}`) : ok(y)
         }))
         if (boxed[0] === 'error') { return boxed }
-        // A call's arguments are an array of the IR heap, as the module's other arrays are.
+        // A call's arguments are an array of the IR heap, as the module's other arrays are, where its callee's code is not fixed.
         const how = arrayBuilderOf(s.ir.imports)
-        return ok(c[1](how.seal(boxed[1].reduce((b, x) => how.put(b, x), how.begin(n(BigInt(boxed[1].length)))), 'args')))
+        const slow = () => c[1](how.seal(boxed[1].reduce((b, x) => how.put(b, x), how.begin(n(BigInt(boxed[1].length)))), 'args'))
+        return ok(fixedCall(s, f, ft, boxed[1], slow) ?? slow())
     }))
 }
 
@@ -1099,7 +1100,7 @@ const lift = (lowerValue, scope, f) => {
     // the frame is an array of the IR heap, as every array that a module over a runtime builds (S2)
     const frame = arrayOf(lowerValue, scope, c.frame.map(({ value: v }) => v))
     if (frame[0] === 'error') { return frame }
-    return ok(call('Functions', 'make_function', [codeOf(c.code), frame[1], n(BigInt(lengthOf(f))), constant('Any', 'undefined')]))
+    return ok(madeOf(fixedOf(scope.ir.imports, f.parameters, f.rest, c.group), codeOf(c.code), frame[1], n(BigInt(lengthOf(f)))))
 }
 
 /**
@@ -1574,10 +1575,11 @@ const lowerClosure = ({ functions, imports, constants, prepared, closureOf, fram
     const self = get('#self')
     const args = get('#args')
     const g = c.group
+    const p = fixedOf(imports, f.parameters, f.rest, g)
     /** @type {readonly Term[]} */
     const items = [
         ...c.frame.map((_, k) => g === undefined ? call('Functions', 'frame', [self, n(BigInt(k))]) : call('Containers', 'item', [get('#group'), n(BigInt(g.offset + k))])),
-        ...f.parameters.map((_, j) => if_(
+        ...f.parameters.map((_, j) => p !== null ? get(`#a${j}`) : if_(
             lt(n(BigInt(j)), call('Containers', 'length', [args])),
             call('Containers', 'item', [args, n(BigInt(j))]),
             constant('Any', 'undefined'),
@@ -1585,8 +1587,7 @@ const lowerClosure = ({ functions, imports, constants, prepared, closureOf, fram
     ]
     const names = items.map((_, k) => `#${k}`)
     const restName = `#${items.length}`
-    /** @type {readonly Param[]} */
-    const params = [['#self', func], ['#args', array]]
+    const params = codeParams(p)
     /** @type {readonly (readonly [BindingId, _Meaning])[]} */
     const bindings = [
         ...(f.self === null ? [] : [/** @type {const} */ ([f.self, ['local', '#self']])]),
@@ -1900,7 +1901,7 @@ const lowerAvoiding = (signatures, runtime, avoided) => ({ statements, exit }, i
         functions: [
             ...[...own, ...outlines].map(([key, , s]) => /** @type {const} */ ([key, s])),
             ...(l1 === null ? [] : l1.functions.map(([k, f]) => /** @type {const} */ ([linkedName(k), signature(f.params, f.result)]))),
-            ...closures.map(([, { code }]) => /** @type {const} */ ([code, signature([['#self', func], ['#args', array]], any)])),
+            ...closures.map(([f, { code, group }]) => /** @type {const} */ ([code, signature(codeParams(fixedOf(interfaces, f.parameters, f.rest, group)), any)])),
             ...helpersBound.map(([id]) => /** @type {const} */ ([helperCodeOf(id), signature([['#self', func], ['#args', array]], any)])),
         ],
         imports: interfaces,
@@ -1916,14 +1917,9 @@ const lowerAvoiding = (signatures, runtime, avoided) => ({ statements, exit }, i
     /** The constants that the lowering made, and the next, which reads those. @type {(done: readonly _Lowered[], definition: readonly [BindingId, Value], k: number) => readonly _Lowered[]} */
     // Each function of the module that it does not export has one value, a constant that `init` makes, where a term reads it.
     /** @type {readonly (readonly [string, ConstantOf<Term>])[]} */
-    const sharedConstants = closures.flatMap(([f, { code, shared: name }]) => name === null ? [] : [/** @type {const} */ ([name, {
+    const sharedConstants = closures.flatMap(([f, { code, shared: name, group }]) => name === null ? [] : [/** @type {const} */ ([name, {
         type: func,
-        value: call('Functions', 'make_function', [
-            codeOf(code),
-            frames.seal(frames.begin(n(0n)), 'array'),
-            n(BigInt(lengthOf(f))),
-            constant('Any', 'undefined'),
-        ]),
+        value: madeOf(fixedOf(interfaces, f.parameters, f.rest, group), codeOf(code), frames.seal(frames.begin(n(0n)), 'array'), n(BigInt(lengthOf(f)))),
     }])])
     const helperConstants = helpersBound.map(([id]) => /** @type {const} */ ([helperValueOf(id), {
         type: func,

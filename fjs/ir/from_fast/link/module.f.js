@@ -304,9 +304,9 @@ export const linkAny = any => program => {
     const rename = (module, name) => lengths.find(([k]) => k === `${module}.${name}`)?.[1] ?? name
     // The host's readers and admission stay where Any holds arrays, with `forget`, and `ir_object`, so the host can admit a host
     // object at entry (containers.md OQ1); `host_call` and the frame readers where it holds function values, and
-    // `make_function`, whose `code_bits` lets `call`'s `code_at` type its code (ir-functions code_at rule).
+    // `make_function` and each `make_fixed_p`, whose `code_bits` lets `call`'s `code_at` type its code (ir-functions code_at rule).
     /** @type {readonly string[]} */
-    const roots = [...hooks, ...holdsArrays ? ['ir_object', 'forget', 'length', 'host_kind', 'host_units', 'host_units_length', 'host_raw_item', 'host_raw_key', 'host_string', 'host_dup', 'array_begin', 'array_push', 'array_seal', 'object_begin', 'object_push', 'object_seal', 'big_alloc', 'big_finish', 'host_big_count', 'host_big_sign', 'host_big_limbs'] : [], ...holdsFunctions ? ['make_function', 'host_call', 'function_length', 'host_frame_length', 'host_frame_item'] : []]
+    const roots = [...hooks, ...holdsArrays ? ['ir_object', 'forget', 'length', 'host_kind', 'host_units', 'host_units_length', 'host_raw_item', 'host_raw_key', 'host_string', 'host_dup', 'array_begin', 'array_push', 'array_seal', 'object_begin', 'object_push', 'object_seal', 'big_alloc', 'big_finish', 'host_big_count', 'host_big_sign', 'host_big_limbs'] : [], ...holdsFunctions ? ['make_function', 'make_fixed_0', 'make_fixed_1', 'make_fixed_2', 'make_fixed_3', 'host_call', 'function_length', 'host_frame_length', 'host_frame_item'] : []]
     const m = merged({ prefix: linkedAnyName, redirect, rename, roots })(any, program)
     if (m[0] === 'error') { return m }
     /** @type {NonNullable<Module['defines']>} */
