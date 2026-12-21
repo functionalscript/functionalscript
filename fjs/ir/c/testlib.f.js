@@ -1,15 +1,16 @@
 /**
  * The modules that the C emitter's proofs read: those of
  * [`../testlib.f.js`](../testlib.f.js) that the emitter takes, the scalar
- * functions of `loops` and `records` among them, and `extras`, `kinds` and
- * `pointers`, the forms that they leave out, then `hosted`, whose host gives its
- * functions, so its proof is its text alone. [`proof.f.js`](./proof.f.js) holds the C text of
+ * functions of `loops` and `records` among them, and `extras`, `kinds`,
+ * `pointers`, `outside` and `packed`, the forms that they leave out, then `hosted`, whose host gives its
+ * functions, and `made`, whose host makes its literal, so the proof of
+ * each is its text alone. [`proof.f.js`](./proof.f.js) holds the C text of
  * each, and [`proof.mjs`](./proof.mjs) runs it.
  *
  * Data only, so no proof of its own: what each module is, is checked
  * wherever it is read.
  *
- * @import { Module } from '../types.ts'
+ * @import { Module, Term } from '../types.ts'
  */
 
 import {
@@ -17,7 +18,8 @@ import {
     let_, lit, loop, lt, make, match, mul, n, next, own, rem, return_, seal, sealed, signature, sub, trap, u, unit, unseal,
 } from '../module.f.js'
 import { at, fromEntries } from '../../types/ordered_map/module.f.js'
-import { bits, corners, counting, guarded, loops, narrowing, records, samples, sealing, tagging, trapSites } from '../testlib.f.js'
+import { addressing, bits, corners, counting, guarded, loops, narrowing, records, samples, sealing, tagging, trapSites } from '../testlib.f.js'
+import { memory } from '../l0/module.f.js'
 import { lifetime } from '../lifetime/module.f.js'
 import { assertOk } from '../../asserts/module.f.js'
 
@@ -134,6 +136,91 @@ export const pointers = {
     exports: ['apply', 'eight', 'ten', 'index', 'at', 'none', 'wild'],
 }
 
+/** A call of a function of L0's `Memory`. @type {(name: string, ...args: readonly Term[]) => Term} */
+const memoryOf = (name, ...args) => call('Memory', name, args)
+
+/**
+ * Addresses past the memory of a page, which WASM traps at and C's guard
+ * pages fault at: a load of each width, a store, which a load reads back,
+ * and a copy, whose ranges are checked first, even where it copies no byte.
+ *
+ * @type {Module}
+ */
+export const outside = {
+    imports: [memory],
+    functions: [
+        ['read8', fn([['a', u(32)]], u(8), a => memoryOf('load8', a))],
+        ['read32', fn([['a', u(32)]], u(32), a => memoryOf('load32', a))],
+        ['read64', fn([['a', u(32)]], u(64), a => memoryOf('load64', a))],
+        ['write16', fn([['a', u(32)], ['v', u(16)]], u(16), (a, v) => let_('s', memoryOf('store16', a, v), () => memoryOf('load16', a)))],
+        ['moved', fn([['to', u(32)], ['from', u(32)], ['n', u(8)]], u(8), (to, from, k) => let_('c', memoryOf('copy', to, from, k), () => k))],
+    ],
+    exports: ['read8', 'read32', 'read64', 'write16', 'moved'],
+}
+
+/** A string of `Txt`. */
+const txt = sealed('Txt', 't')
+
+/**
+ * String literals whose type's encoding packs them, so that no host makes
+ * them: the empty one and one of two units, short, the bits of their units
+ * above a tag, and two longer ones, each a block of the data segment, its
+ * length then its units, eight-aligned, whose address the bits hold; and a
+ * load of each byte of the segment, which `fjs_start` copies to where the
+ * WASM emitter's loader puts it. The type is counted, so its interface
+ * names a `dup` and a `drop`, but each literal is of a copy variant.
+ *
+ * @type {Module}
+ */
+export const packed = {
+    imports: [memory, ['Txt', {
+        abi: 'fjs:l0',
+        types: [['t', {
+            variants: ['string'], carrier: 'i64', dup: 'dup', drop: 'drop', copy: ['string'],
+            literal: { variant: 'string', module: 'Txt', member: 'make', encoding: { carrier: 'i64', staticTag: 0x7ffc_0000_0000_0000n, unitShift: 8n, shortTags: [0x10n, 0x11n, 0x12n] } },
+        }]],
+        functions: [
+            ['make', signature([['p', u(32)], ['n', u(32)]], txt)],
+            ['dup', signature([['v', txt]], txt)],
+            ['drop', signature([own('v', txt)], unit)],
+        ],
+    }]],
+    functions: [
+        ['empty', fn([], txt, () => lit(txt, ''))],
+        ['two', fn([], txt, () => lit(txt, 'ab'))],
+        ['long', fn([], txt, () => lit(txt, 'hello'))],
+        ['wide', fn([], txt, () => lit(txt, 'h\u00e9llo w\u00f6rld \u{1f600}'))],
+        ['again', fn([], txt, () => lit(txt, 'hello'))],
+        ['byte', fn([['k', u(8)]], u(8), k => memoryOf('load8', add(n(0x100n), k)))],
+    ],
+    exports: ['empty', 'two', 'long', 'wide', 'again', 'byte'],
+}
+
+/** A string of `Str`, which a host makes. */
+const str = sealed('Str', 's')
+
+/**
+ * A module that answers a string literal of an interface's counted type,
+ * whose encoding the type names not, so that `fjs_start` calls its maker,
+ * a function of the host, with the address and the length of its units in
+ * the data segment. Its proof is its text.
+ *
+ * @type {Module}
+ */
+export const made = {
+    imports: [['Str', {
+        abi: 'test:str',
+        types: [['s', { variants: ['string'], carrier: 'i64', dup: 'dup', drop: 'drop', copy: ['string'], literal: { variant: 'string', module: 'Str', member: 'make' } }]],
+        functions: [
+            ['make', signature([['p', u(32)], ['n', u(32)]], str)],
+            ['dup', signature([['v', str]], str)],
+            ['drop', signature([own('v', str)], unit)],
+        ],
+    }]],
+    functions: [['hi', fn([], str, () => lit(str, 'hi'))]],
+    exports: ['hi'],
+}
+
 /** A value of `Host`, which a host gives. */
 const h = sealed('Host', 'h')
 
@@ -183,4 +270,7 @@ export const modules = /** @type {const} */ ({
     guarded,
     trapSites,
     pointers,
+    addressing,
+    outside,
+    packed,
 })

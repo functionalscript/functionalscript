@@ -87,14 +87,14 @@ const argument = (t, v) => isFloat(t)
 const printed = (t, x) => isFloat(t) ? `shown(${x});` : ctype(t).startsWith('u') ? `printf("%llu", (unsigned long long)${x});` : `printf("%lld", (long long)${x});`
 
 /**
- * The C text of a module and a driver that runs `fjs_init` first, where
- * the module has constants, then case `k` as the `k`th `case`, each answer
- * on a line of its own: a trap's `abort` jumps back to the loop, which
- * writes `trap`.
+ * The C text of a module and a driver that runs `fjs_start` first, where
+ * the module has a memory, and `fjs_init`, where it has constants, then case `k` as the `k`th `case`, each answer
+ * on a line of its own: a trap's `abort`, or the fault of an address past
+ * the memory, jumps back to the loop, which writes `trap`.
  *
- * @type {(text: string, init: boolean, cases: readonly (readonly [string, readonly Type[], readonly Type[], readonly (bigint | number)[]])[]) => string}
+ * @type {(text: string, start: boolean, init: boolean, cases: readonly (readonly [string, readonly Type[], readonly Type[], readonly (bigint | number)[]])[]) => string}
  */
-const driver = (text, init, cases) => [
+const driver = (text, start, init, cases) => [
     text,
     '#include <setjmp.h>',
     '#include <signal.h>',
@@ -111,6 +111,9 @@ const driver = (text, init, cases) => [
     '}',
     'int main(void) {',
     '    signal(SIGABRT, caught);',
+    '    signal(SIGSEGV, caught);',
+    '    signal(SIGBUS, caught);',
+    ...(start ? ['    fjs_start();'] : []),
     ...(init ? ['    if (sigsetjmp(trapped, 1) != 0) { printf("init trap\\n"); return 0; }', '    fjs_init();'] : []),
     `    for (volatile int k = 0; k < ${cases.length}; k++) {`,
     '        if (sigsetjmp(trapped, 1) == 0) { one(k); printf("\\n"); } else { printf("trap\\n"); }',
@@ -134,7 +137,18 @@ const wordOf = (m, t) => {
 
 /** The answers of the cases by the WASM emitter's module, in the host's engine. @type {(m: Module, cases: readonly (readonly [string, readonly Type[], readonly Type[], readonly (bigint | number)[]])[]) => readonly string[]} */
 const wasmAnswers = (m, cases) => {
-    const instance = new WebAssembly.Instance(new WebAssembly.Module(new Uint8Array(write(emitWasm(assertOk(check(m)), false)))), {})
+    const compiled = new WebAssembly.Module(new Uint8Array(write(emitWasm(assertOk(check(m)), false))))
+    // A module that imports the memory gets one of a page, as the WASM emitter's proofs give it, and so does its C, and
+    // `data_base` is where the C emitter puts the data segment. A module whose proofs run here imports nothing else.
+    const memory = new WebAssembly.Memory({ initial: 1 })
+    const dataBase = new WebAssembly.Global({ value: 'i32', mutable: false }, 0x100)
+    /** @type {Record<string, Record<string, WebAssembly.Memory | WebAssembly.Global>>} */
+    const imports = {}
+    for (const x of WebAssembly.Module.imports(compiled)) {
+        assert.ok(x.kind === 'memory' || x.name === 'data_base', `${x.module}.${x.name}`)
+        imports[x.module] = { ...imports[x.module], [x.name]: x.kind === 'memory' ? memory : dataBase }
+    }
+    const instance = new WebAssembly.Instance(compiled, imports)
     const init = /** @type {(() => void) | undefined} */ (instance.exports.init)
     if (init !== undefined) { init() }
     return cases.map(([name, params, results, args]) => {
@@ -161,7 +175,8 @@ const runs = m => () => {
     const dir = mkdtempSync(join(tmpdir(), 'fjs-c-'))
     try {
         const source = join(dir, 'm.c')
-        writeFileSync(source, driver(assertOk(emit(checked)), checked.constants.length > 0, cases))
+        const text = assertOk(emit(checked))
+        writeFileSync(source, driver(text, text.includes('\nvoid fjs_start(void) {'), checked.constants.length > 0, cases))
         for (const cc of compilers) {
             const exe = join(dir, cc)
             const built = spawnSync(cc, ['-std=gnu11', '-O2', '-ffp-contract=off', '-w', source, '-o', exe, '-lm'], { encoding: 'utf8' })
