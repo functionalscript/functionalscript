@@ -1219,8 +1219,31 @@ const viewOf = (s, v) => {
     return view
 }
 
+/** Recognize only `isArray(a) ? a : [...a]` with three reads of the same binding.
+ * @type {(value: Value) => BindingId | undefined} */
+const destructureSource = value => {
+    if (!(value instanceof Array) || value[0] !== 'if') { return undefined }
+    const test = value[1]
+    if (!(test instanceof Array) || test[0] !== 'instanceof' || test[2] !== 'Array') { return undefined }
+    const input = test[1]
+    if (!(input instanceof Array) || input[0] !== 'ref') { return undefined }
+    const yes = thunkValue(['block', value[2]])
+    const no = thunkValue(['block', value[3]])
+    const item = no instanceof Array && no[0] === 'array' && no[1].length === 1 ? no[1][0] : undefined
+    return yes instanceof Array && yes[0] === 'ref' && yes[1] === input[1]
+        && item instanceof Array && item[0] === '...' && item[1] instanceof Array && item[1][0] === 'ref' && item[1][1] === input[1]
+        ? input[1] : undefined
+}
+
 /** A local that is a view of `value`. @type {(s: _Context, id: BindingId, mutable: boolean, value: Value) => Printed<readonly string[]>} */
 const viewDeclaration = (s, id, mutable, value) => {
+    const input = destructureSource(value)
+    if (input !== undefined) {
+        const source = s.bindings.find(([b]) => b === input)?.[3] ?? unwrap(inspectionOperand(s, ['ref', input]))
+        const name = binding(s, id)
+        const [text, uses] = cat([`${s.tokens.keyword('let')} ${name} = `, unstable('destructure'), '(', source, ');'])
+        return [[text, `${s.tokens.keyword('let')} ${name} = ${name}.view();`], uses]
+    }
     const source = value instanceof Array && value[0] === 'ref' && seen(s, value) === undefined
         ? code(`${binding(s, value[1])}.view()`) : viewOf(s, value)
     const [text, uses] = cat([`${s.tokens.keyword('let')} ${mutable ? `${s.tokens.keyword('mut')} ` : ''}${binding(s, id)}: `, vm('ViewAny'), "<'_> = ", source, ';'])
@@ -1772,6 +1795,26 @@ const consumedReads = (s, value, id) => {
     return count
 }
 
+/** The destructured view can escape the read that created it. If the only write
+ * ends this iteration, even derived views are dead before the slot changes.
+ * Follow only branches, never a nested loop or function.
+ * @type {(statements: readonly Statement[], i: number, id: BindingId, slot: BindingId) => boolean} */
+const destructuredBeforeContinue = (statements, i, id, slot) => {
+    const next = statements.at(i + 1)
+    const last = statements.at(-1)
+    if (next?.[0] !== 'define' || destructureSource(next[2]) !== id || last?.[0] !== 'if') { return false }
+    /** @type {Stack<Block>} */
+    let paths = pushAll([last[2], last[3]], null)
+    while (paths !== null) {
+        /** @type {NonNullable<Stack<Block>>} */
+        const { top, rest } = paths
+        const end = top.statements.at(-1)
+        if (end?.[0] === 'write' && end[1] === slot && top.exit[0] === 'continue') { return true }
+        paths = end?.[0] === 'if' ? pushAll([end[2], end[3]], rest) : rest
+    }
+    return false
+}
+
 /** Follow each arm up to its first write or nested control transfer.
  * Do not resume after the join. Comparing the count with all reads
  * rejects uses after a write, outside these paths or through an alias.
@@ -1840,10 +1883,13 @@ const kindsOf = (records, moved, snapshots, reads) => {
     }
     /** @type {PersistentMap<BindingId, readonly BindingId[]>} */
     let needs = empty
+    /** Slots with an initializer and exactly one write. @type {PersistentMap<BindingId, boolean>} */
+    let singleWrite = empty
     for (const [slot, values] of mapEntries(stores)) {
         const r = mapGet(all, slot)
         if (r === undefined || r[0] !== 'slot') { continue }
         const roots = listToArray(values).map(([c, v]) => rooted(slot, r[2], c, v))
+        if (roots.length === 2) { singleWrite = mapSet(singleWrite, slot, true) }
         if (!roots.includes(false)) { needs = mapSet(needs, slot, roots.flatMap(root => typeof root === 'number' ? [root] : [])) }
     }
     // A slot that is a view of a slot that keeps its own values keeps its own too.
@@ -1864,8 +1910,10 @@ const kindsOf = (records, moved, snapshots, reads) => {
                 const source = rootOf(r[4])
                 const site = mapGet(snapshots, r[1])
                 const snapshot = site !== undefined && source !== undefined && mapGet(all, source)?.[0] === 'slot'
-                    && mapGet(reads, r[1]) === snapshotReads(r[3], site[0], site[1], r[1])
-                const view = mapGet(kinds, r[1]) !== 'place' && !mapHas(moved, r[1]) && (snapshot || seenFrom(r[3].bindings, kinds, source))
+                    && (mapGet(reads, r[1]) === snapshotReads(r[3], site[0], site[1], r[1])
+                        || (mapHas(singleWrite, source) && destructuredBeforeContinue(site[0], site[1], r[1], source)))
+                const view = mapGet(kinds, r[1]) !== 'place' && !mapHas(moved, r[1]) && (snapshot
+                    || seenFrom(r[3].bindings, kinds, source) || seenFrom(r[3].bindings, kinds, destructureSource(r[4])))
                 kinds = mapSet(kinds, r[1], view ? 'view' : 'place')
                 break
             }
