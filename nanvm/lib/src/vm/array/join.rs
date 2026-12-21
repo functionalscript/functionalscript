@@ -1,7 +1,7 @@
 use super::Array;
 use core::mem;
 
-use crate::vm::{String, ToString};
+use crate::vm::{Any, Ref, String, ToString};
 
 impl Array {
     /// `Array.prototype.join(separator)`
@@ -26,17 +26,18 @@ impl Array {
     pub(crate) fn join(&self, separator: String) -> String {
         let comma: String = String::from_static(&crate::vm::known_strings::COMMA);
         let mut out: Vec<u16> = Vec::new();
-        let mut stack = vec![Frame::new(self.clone(), separator)];
+        let mut stack = vec![Frame::new(self, &separator)];
         while let Some(frame) = stack.last_mut() {
             match frame.items.next() {
                 Some(v) => {
                     if !mem::replace(&mut frame.first, false) {
-                        out.extend(frame.separator.clone());
+                        out.extend(frame.separator.code_units());
                     }
-                    match v.typed::<Array>() {
-                        Ok(a) => stack.push(Frame::new(a, comma.clone())),
-                        Err(v) if v.is_nullish() => {}
-                        Err(v) => out.extend(v.to_string()),
+                    match v.unpack_ref() {
+                        Ref::Array(a) => stack.push(Frame::new(a, &comma)),
+                        Ref::String(s) => out.extend(s.code_units()),
+                        Ref::Nullish(_) => {}
+                        _ => out.extend(v.clone().to_string()),
                     }
                 }
                 None => {
@@ -50,16 +51,16 @@ impl Array {
 
 /// An array being joined: what is left of it, whether nothing of it is written
 /// yet, and the separator between its elements.
-struct Frame {
-    items: <Array as IntoIterator>::IntoIter,
+struct Frame<'a> {
+    items: core::slice::Iter<'a, Any>,
     first: bool,
-    separator: String,
+    separator: &'a String,
 }
 
-impl Frame {
-    fn new(array: Array, separator: String) -> Self {
+impl<'a> Frame<'a> {
+    fn new(array: &'a Array, separator: &'a String) -> Self {
         Frame {
-            items: array.into_iter(),
+            items: array.as_slice().iter(),
             first: true,
             separator,
         }

@@ -83,7 +83,7 @@ mod test {
 
     /// A `Pure` answering `r`, the very value, from its frame.
     fn pure(r: Any) -> Any {
-        function(|self_, _| self_.frame().item(0), [r])
+        function(|self_, _| self_.frame().item(0).to_any(), [r])
     }
 
     /// A `Do` of `command`, `payload` and `continuation`.
@@ -106,7 +106,10 @@ mod test {
 
     /// A continuation that ends the run with `['ok', the answer it was given]`.
     fn ends_with_the_answer() -> Any {
-        function(|_, args| pure(encode_tuple("ok", args.item(0))), [])
+        function(
+            |_, args| pure(encode_tuple("ok", args.item(0).to_any())),
+            [],
+        )
     }
 
     /// A `Pure` ends the run with its complete `Result`, an `error` too, as
@@ -124,9 +127,9 @@ mod test {
     #[test]
     fn commands_run_in_order_through_their_continuations() {
         let last = node("c", empty(), ends_with_the_answer());
-        let next = function(|self_, _| self_.frame().item(0), [last]);
+        let next = function(|self_, _| self_.frame().item(0).to_any(), [last]);
         let middle = node("b", empty(), next);
-        let next = function(|self_, _| self_.frame().item(0), [middle]);
+        let next = function(|self_, _| self_.frame().item(0).to_any(), [middle]);
         let first = node("a", empty(), next);
         let mut seen = Vec::new();
         let done = run(first, |command, _| {
@@ -165,7 +168,7 @@ mod test {
         let callable = function(|_, _| f64_any(0), []);
         let returned = callable.clone();
         let continuation = function(
-            |self_, _| pure(encode_tuple("ok", self_.frame().item(0))),
+            |self_, _| pure(encode_tuple("ok", self_.frame().item(0).to_any())),
             [returned],
         );
         let mut got = None;
@@ -213,7 +216,7 @@ mod test {
         /// The continuation after a command with `n` more to go, `n` being the
         /// frame's one number: the next command, or the end.
         fn countdown(self_: ViewFunction<'_>, _: Values<'_>) -> Any {
-            let n = f64::from(Number::try_from(self_.frame().item(0)).unwrap());
+            let n = f64::from(Number::try_from(self_.frame().item(0).to_any()).unwrap());
             if n == 0.0 {
                 return pure(encode_tuple("ok", Nullish::Null.to_any()));
             }

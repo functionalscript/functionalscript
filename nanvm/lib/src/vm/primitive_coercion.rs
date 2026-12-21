@@ -1,6 +1,6 @@
 use crate::vm::{
-    Any, Array, Function, Object, Ref, StaticString, String, error, known_strings,
-    primitive::Primitive, throw,
+    Any, Array, Object, Ref, StaticString, String, error, known_strings, primitive::Primitive,
+    throw,
 };
 
 /// Preferred type for coercion to primitive, as per ECMAScript specification.
@@ -71,10 +71,10 @@ fn ordinary_to_primitive<M>(
 fn obj_method(o: &Object, (name, stock): ConversionMethod) -> Option<Primitive> {
     match o
         .own_property(&String::from_static(name))
-        .map(Any::typed::<Function>)
+        .map(crate::vm::ViewAny::try_function)
     {
-        Some(Ok(f)) => Primitive::try_from(f.call(Array::default())).ok(),
-        Some(Err(_)) => None,
+        Some(Some(f)) => Primitive::try_from(f.call_args(crate::vm::Values::new(&[]))).ok(),
+        Some(None) => None,
         None => stock.map(|s| Primitive::String(String::from_static(s))),
     }
 }
@@ -89,7 +89,11 @@ impl Any {
             Ok(p) => return p,
             Err(value) => value,
         };
-        match value.unpack_ref() {
+        value.convert_object(preferred_type)
+    }
+
+    pub(super) fn convert_object(&self, preferred_type: ToPrimitivePreferredType) -> Primitive {
+        match self.unpack_ref() {
             Ref::Object(o) => {
                 ordinary_to_primitive(preferred_type, [VALUE_OF, TO_STRING], |m| obj_method(o, m))
             }

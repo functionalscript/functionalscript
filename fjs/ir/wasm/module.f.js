@@ -862,8 +862,11 @@ const zero = t => t === 'f64' ? ['f64.const', 0n] : t === 'i64' ? ['i64.const', 
  * global for each string literal and then for each of its constants, a type
  * for each distinct signature and then for each distinct block type of
  * more than one value, the exports by their names, the data segment of the
- * literals' units and the `fjs.layout` section, and a name section for the
- * functions, their locals and the globals. Each call of a hook hinted
+ * literals' units, then the custom sections: the name section for the
+ * functions, their locals and the globals, `fjs.traps` in a debug build, and
+ * `fjs.layout`. Those customs follow `data` where the writer emits that
+ * section, and `code` otherwise: wabt refuses a data section after `name`.
+ * Each call of a hook hinted
  * `always` is a copy of the hook's body
  * ([`inlineHooks`](../inline/module.f.js)). Unless `reuse` is `false`, each
  * function's locals are then [reused](./reuse/module.f.js): locals of one
@@ -1034,6 +1037,9 @@ export const emit = (checked, reuse = true, reasons = false) => {
         return [...value, ['global.set', literalBase + j]]
     })
     const bytes = payloads.flatMap((payload, j) => [...payload, ...[0, 0, 0, 0, 0, 0, 0].slice(0, offsets[Number(j + 1)] - offsets[Number(j)] - payload.length)])
+    // The writer emits `data` for a segment, and empty where a custom records that it follows `data`.
+    /** @type {'data' | 'code'} */
+    const afterCustoms = dataAbi !== null || trapGlobal !== null || memoryAbi !== null || tableAbi !== null ? 'data' : 'code'
     /** The names of locals, from those of their functions' parameters on. @type {(names: readonly string[]) => NameMap} */
     const named = names => names.map((name, j) => [j, name])
     /** @type {IndirectNameMap} */
@@ -1093,7 +1099,7 @@ export const emit = (checked, reuse = true, reasons = false) => {
         data: dataAbi === null ? [] : [{ mode: ['active', 0, [['global.get', dataBase]]], bytes }],
         customs: [
             {
-                after: 'code',
+                after: afterCustoms,
                 content: ['name', [
                     ['function', [
                         ...imported.map(({ module, member }, k) => /** @type {const} */ ([k, `${module}.${member}`])),
@@ -1106,7 +1112,7 @@ export const emit = (checked, reuse = true, reasons = false) => {
                     ...(globalNames.length === 0 ? [] : [/** @type {const} */ (['global', globalNames])]),
                 ]],
             },
-            ...(trapGlobal === null ? [] : [/** @type {Custom} */ ({ after: 'data', content: ['raw', trapsName, encodeTraps(sites.list)] })]),
+            ...(trapGlobal === null ? [] : [/** @type {Custom} */ ({ after: afterCustoms, content: ['raw', trapsName, encodeTraps(sites.list)] })]),
             // Scratch past the data segment: admit's `read_words` writes one word there
             // (`Words.scratch`), never over static string payloads at `data_base`.
             ...(memoryAbi === null && tableAbi === null ? [] : [layout(

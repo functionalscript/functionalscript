@@ -1,8 +1,8 @@
 use super::{Array, create::create};
-use crate::vm::{Any, Function, String, ToArray};
+use crate::vm::{Any, String, Values, ViewAny, ViewFunction};
 
 /// An element beside its `ToString`, the key the default order sorts by.
-type Keyed = (String, Any);
+type Keyed<'a> = (String, ViewAny<'a>);
 
 impl Array {
     /// `Array.prototype.toSorted(compare)`
@@ -29,15 +29,18 @@ impl Array {
     ///
     /// A comparator's first throw stops the stable merge sort. If the
     /// comparator is inconsistent, ECMAScript leaves the order to the engine.
-    pub(crate) fn to_sorted(&self, compare: Option<Function>) -> Array {
-        let (defined, undefined): (Vec<Any>, Vec<Any>) =
-            self.clone().into_iter().partition(|v| !v.is_undefined());
+    pub(crate) fn to_sorted(&self, compare: Option<ViewFunction<'_>>) -> Array {
+        let (defined, undefined): (Vec<_>, Vec<_>) = self
+            .as_slice()
+            .iter()
+            .map(Any::view)
+            .partition(|v| !v.is_undefined());
         let sorted = match compare {
             None if defined.len() < 2 => defined,
             None => {
                 let keyed: Vec<Keyed> = defined
                     .into_iter()
-                    .map(|v| (v.clone().to_string(), v))
+                    .map(|v| (v.to_any().to_string(), v))
                     .collect();
                 merge_sort(keyed, &|a, b| a.0 > b.0)
                     .into_iter()
@@ -45,11 +48,14 @@ impl Array {
                     .collect()
             }
             Some(f) => merge_sort(defined, &|a, b| {
-                f64::from(f.call([a.clone(), b.clone()].to_array()).to_number()) > 0.0
+                f64::from(f.call_args(Values::new(&[*a, *b])).to_number()) > 0.0
             }),
         };
         let len = (sorted.len() + undefined.len()) as u64;
-        create(len, sorted.into_iter().chain(undefined))
+        create(
+            len,
+            sorted.into_iter().chain(undefined).map(ViewAny::to_any),
+        )
     }
 }
 
@@ -57,25 +63,24 @@ impl Array {
 /// first argument goes after its second: the halves are merged taking the
 /// right one's element only when the left one's goes after it, so equal
 /// elements keep their order.
-fn merge_sort<T: Clone>(mut items: Vec<T>, after: &impl Fn(&T, &T) -> bool) -> Vec<T> {
+fn merge_sort<T>(mut items: Vec<T>, after: &impl Fn(&T, &T) -> bool) -> Vec<T> {
     if items.len() <= 1 {
         return items;
     }
     let right = items.split_off(items.len() / 2);
     let (left, right) = (merge_sort(items, after), merge_sort(right, after));
     let mut merged = Vec::with_capacity(left.len() + right.len());
-    let (mut i, mut j) = (0, 0);
-    while i < left.len() && j < right.len() {
-        if after(&left[i], &right[j]) {
-            merged.push(right[j].clone());
-            j += 1;
+    let mut left = left.into_iter().peekable();
+    let mut right = right.into_iter().peekable();
+    while let (Some(a), Some(b)) = (left.peek(), right.peek()) {
+        merged.push(if after(a, b) {
+            right.next().unwrap()
         } else {
-            merged.push(left[i].clone());
-            i += 1;
-        }
+            left.next().unwrap()
+        });
     }
-    merged.extend_from_slice(&left[i..]);
-    merged.extend_from_slice(&right[j..]);
+    merged.extend(left);
+    merged.extend(right);
     merged
 }
 

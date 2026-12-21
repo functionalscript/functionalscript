@@ -333,3 +333,178 @@ fn a_view_walks_a_list_and_counts_nothing() {
     assert_eq!(CLONES.get() - before, 1);
     assert_eq!(kept.view().dot_index(Index::Element(0)).end(), n(1.0));
 }
+
+#[test]
+fn container_reads_and_known_callbacks_borrow_heap_values() {
+    let key = String::from_utf8("a dynamic property name");
+    let obj = [(
+        key.clone(),
+        String::from_utf8("a dynamic string value").to_any(),
+    )]
+    .to_object();
+    let array = [obj.to_any()].to_array();
+    let name = key.clone().to_any();
+    let callback = Function::static_function(
+        |_, args| Any::view_argument(args, 0).try_object().is_some().to_any(),
+        1,
+        [],
+        None,
+    )
+    .to_any();
+    borrowed(|| {
+        assert_eq!(array.item(0), array.argument(0));
+        assert!(array.item(0).has_entry(name.view()));
+        assert!(array.item(0).entry(name.view()).try_string().is_some());
+        let obj = array.item(0).try_object().unwrap();
+        assert!(obj.own_property(&key).unwrap().try_string().is_some());
+        assert!(
+            array
+                .view()
+                .known_dot(&crate::vm::member_functions::EVERY)
+                .end_call(|| [callback])
+                .view()
+                .to_boolean()
+        );
+    });
+}
+
+#[test]
+fn borrowed_numeric_inputs() {
+    let left = String::from_utf8("00000000000000000000000000000012").to_any();
+    let right = String::from_utf8("00000000000000000000000000000003").to_any();
+    let (a, b) = (left.view(), right.view());
+    let array = [n(1.0), n(2.0), n(3.0), n(4.0)].to_array();
+    borrowed(|| {
+        assert_eq!(a.to_number(), 12.0.into());
+        assert_eq!(a - b, n(9.0));
+        assert_eq!(a * b, n(36.0));
+        assert_eq!(a / b, n(4.0));
+        assert_eq!(a.gt(b), true.to_any());
+        assert_eq!(*array.at(b), n(4.0));
+        assert_eq!(*array.view().dot(Index::Number(b.number_value())), n(4.0));
+    });
+    assert_eq!(borrowed(|| a + b), left.clone() + right.clone());
+    assert_eq!(borrowed(|| a.bigint()), left.bigint());
+}
+
+#[test]
+fn bigint_operators_lend_their_words() {
+    use crate::vm::unstable::bigint_any_words;
+    let x = bigint_any_words(false, &[2, 3]);
+    let y = bigint_any_words(false, &[2]);
+    let (a, b) = (x.view(), y.view());
+    let observed = borrowed(|| {
+        [
+            a + b,
+            a - b,
+            a * b,
+            a / b,
+            a % b,
+            a & b,
+            a | b,
+            a ^ b,
+            a << b,
+            a >> b,
+            a.pow(b),
+            -a,
+            a.bitwise_not(),
+            a.lt(b),
+        ]
+    });
+    assert_eq!(
+        observed,
+        [
+            x.clone() + y.clone(),
+            x.clone() - y.clone(),
+            x.clone() * y.clone(),
+            x.clone() / y.clone(),
+            x.clone() % y.clone(),
+            x.clone() & y.clone(),
+            x.clone() | y.clone(),
+            x.clone() ^ y.clone(),
+            x.clone() << y.clone(),
+            x.clone() >> y.clone(),
+            x.clone().pow(y.clone()),
+            -x.clone(),
+            x.clone().bitwise_not(),
+            x.lt(y),
+        ]
+    );
+}
+
+#[test]
+fn borrowed_coercions_preserve_throws() {
+    use crate::vm::{
+        error,
+        test::{assert_throws, function::throws},
+    };
+    let object = |v| {
+        [(String::from_utf8("valueOf"), throws(v))]
+            .to_object()
+            .to_any()
+    };
+    let first = object(n(1.0));
+    let second = object(n(2.0));
+    assert_throws(|| first.view() + second.view(), n(1.0));
+    assert_throws(|| first.view() - second.view(), n(1.0));
+    assert_throws(|| first.view().gt(second.view()), n(1.0));
+    let big = BigInt::from(7u64).to_any();
+    assert_throws(
+        || big.view() * n(1.0).view(),
+        error::mixed_numeric_operands(),
+    );
+    assert_throws(|| big.view().to_number(), error::bigint_to_number());
+    assert_eq!(big.view().number_value(), 7.into());
+}
+
+#[test]
+fn native_slots_and_fold_borrow_heap_values() {
+    use crate::vm::{
+        Array,
+        unstable::{string_any, try_fold_body},
+    };
+    let text = string_any("00000000000000000000000000001234");
+    let items = [text.clone(), text.clone()].to_array();
+    let slots = Values::from(&items);
+    borrowed(|| {
+        assert_eq!(slots.get(0), Some(text.view()));
+        assert_eq!(slots.item(1), text.view());
+        assert!(slots.skip(1).eq([text.view()]));
+        assert_eq!(
+            slots.iter().map(|v| f64::from(v.to_number())).sum::<f64>(),
+            2468.0
+        );
+    });
+    let step = Function::static_function(
+        |_, args| {
+            assert_eq!(args.item(0).to_number(), 1234.0.into());
+            assert_eq!(args.item(1).to_number(), 1234.0.into());
+            [
+                false.to_any(),
+                string_any("00000000000000000000000000001234"),
+            ]
+            .to_array()
+            .to_any()
+        },
+        2,
+        Array::default(),
+        None,
+    );
+    let finish = Function::static_function(
+        |_, args| args.item(0).to_number().to_any(),
+        1,
+        Array::default(),
+        None,
+    );
+    let fold = try_fold_body();
+    let args = [
+        step.view().any(),
+        finish.view().any(),
+        items.view(),
+        text.view(),
+    ];
+    assert_eq!(
+        borrowed(|| fold.view().call_args(Values::new(&args))),
+        n(1234.0)
+    );
+}

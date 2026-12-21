@@ -1,11 +1,22 @@
 # Function Outputs
 
-- A function is written by the graph outputs, the FunctionalScript, EDAG
-  and Rust ones ([output](../../command-line/output/README.md)). JSON and DataJS have no function value,
-  so they refuse a function in the selected result, even inside an array or
-  object. A function used only during initialization or exported under an
-  unselected name does not block data output:
-  `const f = (a, b) => 1; export default [f.length];` writes `[2]` as JSON.
+```js
+const f = (a, b) => a + b;
+export default [f.length];
+```
+
+A function is written by the graph outputs ([output](../../command-line/output/README.md)):
+
+| Output | A function in the selected result |
+|--------|-----------------------------------|
+| FunctionalScript | written |
+| EDAG | written |
+| Rust | written |
+| JSON, DataJS | none: these formats have no function value |
+
+A function used only during initialization, or exported under an unselected name,
+does not block data output: `const f = (a, b) => 1; export default [f.length];`
+writes `[2]` as JSON.
 
 ## Examples
 

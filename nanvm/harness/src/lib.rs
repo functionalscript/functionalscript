@@ -89,14 +89,15 @@ impl Display for RunError {
 /// targets that cannot unwind.
 pub fn run(module: Module, export: &str, action: Action) -> Result<std::string::String, RunError> {
     catch_throw(|| {
-        let value = exports(module)
+        let exports = exports(module);
+        let value = exports
             .own_property(&String::from_utf8(export))
             .ok_or_else(|| RunError::NoExport(export.into()))?;
         match action {
-            Action::Read => value,
+            Action::Read => value.to_any(),
             Action::Call(args) => {
                 let Ref::Function(function) = value.unpack_ref() else {
-                    return Err(RunError::NotCallable(value));
+                    return Err(RunError::NotCallable(value.to_any()));
                 };
                 function.call(args)
             }
@@ -247,12 +248,15 @@ mod tests {
             noop,
             exports.own_property(&String::from_utf8("other")).unwrap()
         );
-        let make =
-            Function::try_from(exports.own_property(&String::from_utf8("make")).unwrap()).unwrap();
+        let make = exports
+            .own_property(&String::from_utf8("make"))
+            .unwrap()
+            .try_function()
+            .unwrap();
         let first = make.call(Array::default());
         let second = make.call(Array::default());
         assert_ne!(first, second);
-        for value in [noop, first, second] {
+        for value in [noop.to_any(), first, second] {
             assert_eq!(
                 value.clone().to_string(),
                 String::from_utf8("()=>undefined")
@@ -277,7 +281,10 @@ mod tests {
         );
         let exports = exports_of(function_text::module);
         let inc = exports.own_property(&String::from_utf8("inc")).unwrap();
-        assert_eq!(inc.to_string(), String::from_utf8("(...$1)=>$0[0]+$1[0]"));
+        assert_eq!(
+            inc.to_any().to_string(),
+            String::from_utf8("(...$1)=>$0[0]+$1[0]")
+        );
     }
 
     /// A read past the arguments supplied answers `undefined`, which has no

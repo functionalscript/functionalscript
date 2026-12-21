@@ -4,19 +4,30 @@ use crate::vm::{
 };
 
 impl Any {
-    pub fn known_member_present(self, descriptor: &'static MemberFunction) -> Self {
+    /// Keep a computed receiver when a chain must outlive its expression.
+    pub fn known_dot(self, descriptor: &'static MemberFunction) -> KnownProperty<'static> {
+        KnownProperty::kept(Some(self), descriptor)
+    }
+
+    pub fn option_known_dot(self, descriptor: &'static MemberFunction) -> KnownProperty<'static> {
+        KnownProperty::kept((!self.is_nullish()).then_some(self), descriptor)
+    }
+}
+
+impl<'a> ViewAny<'a> {
+    pub fn known_member_present(self, descriptor: &'static MemberFunction) -> Any {
         (!descriptor.bind(self).is_nullish()).into()
     }
 
-    pub fn known_dot(self, descriptor: &'static MemberFunction) -> KnownProperty {
-        KnownProperty(Some(descriptor.bind(self)))
+    pub fn known_dot(self, descriptor: &'static MemberFunction) -> KnownProperty<'a> {
+        KnownProperty::borrowed(Some(descriptor.bind(self)))
     }
 
-    pub fn option_known_dot(self, descriptor: &'static MemberFunction) -> KnownProperty {
+    pub fn option_known_dot(self, descriptor: &'static MemberFunction) -> KnownProperty<'a> {
         if self.is_nullish() {
-            KnownProperty(None)
+            KnownProperty::borrowed(None)
         } else {
-            KnownProperty(Some(descriptor.bind(self)))
+            KnownProperty::borrowed(Some(descriptor.bind(self)))
         }
     }
 }
@@ -206,7 +217,7 @@ mod tests {
         let method = &member_functions::TO_STRING;
         let own = |v| [(key.clone(), v)].to_object().to_any();
         let missing = own(Any::undefined());
-        assert_eq!(missing.clone().known_member_present(method), false.into());
+        assert_eq!(missing.view().known_member_present(method), false.into());
         assert_eq!(
             missing
                 .known_dot(method)

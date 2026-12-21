@@ -1,13 +1,13 @@
 use super::Array;
-use crate::common::sized_index::SizedIndex;
-use crate::vm::{Any, Function, Number, ToAny, ToArray, error, throw};
+use crate::vm::{Any, Function, Number, ToAny, Values, error, throw};
 
 /// The callback of an iteration or a fold: the argument converted to a
 /// function before any element is visited, so `[].reduce(1)` throws as
 /// JavaScript's `IsCallable` check does, even on an empty array. The throw
 /// is the one `Any::call` throws for calling what is not a function.
-pub(crate) fn callback(f: Any) -> Function {
-    Function::try_from(f).unwrap_or_else(|e| throw(e))
+pub(crate) fn callback(f: crate::vm::VAny<'_>) -> crate::vm::ViewFunction<'_> {
+    f.try_function()
+        .unwrap_or_else(|| throw(error::unexpected_type()))
 }
 
 impl Array {
@@ -18,7 +18,7 @@ impl Array {
     /// here reads `this`, so it is accepted and has no effect, as it has
     /// none on a JavaScript arrow function.
     pub(crate) fn visit(&self, f: &Function, i: u32) -> Any {
-        f.call([self.item(i), index(i), self.clone().to_any()].to_array())
+        f.call_args(Values::new(&[self.item(i), index(i).view(), self.view()]))
     }
 
     /// The first of `indices` whose callback result is, as `ToBoolean` reads
@@ -45,7 +45,7 @@ impl Array {
     pub(crate) fn fold(
         &self,
         f: &Function,
-        initial: Option<Any>,
+        initial: Option<crate::vm::VAny<'_>>,
         mut indices: impl Iterator<Item = u32>,
     ) -> Any {
         let first = match initial {
@@ -55,9 +55,22 @@ impl Array {
                 None => throw(error::reduce_of_empty_array()),
             },
         };
-        indices.fold(first, |acc, i| {
-            f.call([acc, self.item(i), index(i), self.clone().to_any()].to_array())
-        })
+        let Some(i) = indices.next() else {
+            return first.to_any();
+        };
+        let step = |acc: crate::vm::VAny<'_>, i| {
+            f.call_args(Values::new(&[
+                acc,
+                self.item(i),
+                index(i).view(),
+                self.view(),
+            ]))
+        };
+        let mut acc = step(first, i);
+        for i in indices {
+            acc = step(acc.view(), i);
+        }
+        acc
     }
 }
 
@@ -74,7 +87,7 @@ mod tests {
 
     /// `(...a) => a`: the arguments a callback was given, as an array.
     fn args() -> Function {
-        callback(identity())
+        callback(identity().view()).keep()
     }
 
     fn array() -> Array {
@@ -83,8 +96,14 @@ mod tests {
 
     #[test]
     fn not_a_function_throws() {
-        assert_throws(|| callback(1.0.to_any()), error::unexpected_type());
-        assert_throws(|| callback(Any::undefined()), error::unexpected_type());
+        assert_throws(
+            || callback(1.0.to_any().view()).keep(),
+            error::unexpected_type(),
+        );
+        assert_throws(
+            || callback(Any::undefined().view()).keep(),
+            error::unexpected_type(),
+        );
     }
 
     /// The element, its index, and the array itself.
@@ -106,7 +125,10 @@ mod tests {
             || empty.fold(&args(), None, 0..0),
             error::reduce_of_empty_array(),
         );
-        assert_eq!(empty.fold(&args(), Some(1.0.to_any()), 0..0), 1.0.to_any());
+        assert_eq!(
+            empty.fold(&args(), Some(1.0.to_any().view()), 0..0),
+            1.0.to_any()
+        );
         assert_eq!(array().fold(&args(), None, 1..2), 20.0.to_any());
     }
 }

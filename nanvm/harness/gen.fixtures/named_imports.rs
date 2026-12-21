@@ -23,7 +23,7 @@ pub fn module() -> Any {
     static LITERAL_11: StaticString = { static UNITS: [u8; 4] = *b"main"; ascii(&UNITS) };
     static FUNCTION_5: StaticFunction = StaticFunction { code: { fn fjs_5(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b374: Any = Any::rest(_args, 0).to_any();
-        _b374.view().dot(Index::Element(0)).to_any() + _b374.view().dot(Index::Element(1)).to_any()
+        _b374.view().dot(Index::Element(0)) + _b374.view().dot(Index::Element(1))
     } fjs_5 }, length: 0, text: Some(&LITERAL_0) };
     let _b5: Any = Function::from_static(&FUNCTION_5).to_any();
     let _b6: Any = {
@@ -41,11 +41,11 @@ pub fn module() -> Any {
     let _b2439: Any = Object::from_static(&OBJECT_2439).to_any();
     let _b16: Any = Function::function_with_text({ fn fjs_16(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _frame = _self.frame();
-        _frame.view(0).call_args(Values::new(&[f64_any(0x4034000000000000).view(), f64_any(0x4036000000000000).view()]))
+        _frame.item(0).call_args(Values::new(&[f64_any(0x4034000000000000).view(), f64_any(0x4036000000000000).view()]))
     } fjs_16 }, 0, [_b6], Some(String::from_static(&LITERAL_6))).to_any();
     static FUNCTION_20: StaticFunction = StaticFunction { code: { fn fjs_20(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Function::function_with_text({ fn fjs_19(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _frame = _self.frame();
-        _frame.item(0)
+        _frame.item(0).to_any()
     } fjs_19 }, 0, [Array::from_static(&ARRAY_8).to_any()], Some(String::from_static(&LITERAL_8))).to_any() } fjs_20 }, length: 0, text: Some(&LITERAL_7) };
     let _b20: Any = Function::from_static(&FUNCTION_20).to_any();
     let _b30: Any = [strict_eq(_b10.view(), _b8.view()), strict_eq(_b8.view(), _b8.view()), strict_eq(_b10.view(), _b10.view()), strict_eq(_b8.view(), _b8.view()), strict_eq(({

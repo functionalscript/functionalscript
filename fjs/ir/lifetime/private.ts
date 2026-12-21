@@ -11,8 +11,8 @@ import type { Interface, Sealed, Signature, Term, Typed } from '../types.ts'
 /**
  * A local as the pass sees it: one that its region owns, of its sealed
  * type; a borrow, a parameter that borrows or the name of an arm; a product
- * that holds a sealed value, with the locals that it was made from, which
- * it leans on; or one that holds no sealed value.
+ * that holds a sealed value, or a value that is lent, with the locals that
+ * it was made from, which it leans on; or one that holds no sealed value.
  */
 export type _Local =
     | readonly ['own', type: Sealed]
@@ -24,12 +24,13 @@ export type _Local =
 export type _Mode = 'take' | 'read'
 
 /**
- * What a label names: the function's `return`; a block, with how its
+ * What a label names: the function's `return`, with how its caller takes
+ * its value (a function that lends answers a borrow); a block, with how its
  * context takes its value; or a loop, with how a repeat gives each of its
  * parameters.
  */
 export type _Target =
-    | readonly ['return']
+    | readonly ['return', mode: _Mode]
     | readonly ['block', mode: _Mode]
     | readonly ['loop', modes: readonly _Mode[]]
 

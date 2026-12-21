@@ -37,7 +37,8 @@ Beyond those, a comment is worth writing when it names the input that breaks
 the code, the rule the change breaks, or the sentence a reader would follow to
 a wrong place. The rules no tool enforces — immutability, no `try`/`catch`, no
 regular expressions, no file-scope `@typedef`
-([fjs/AGENTS.md](../fjs/AGENTS.md)) — are held by review, so a violation is a
+([fjs/AGENTS.md](../fjs/AGENTS.md)), no quadratic loops
+([DESIGN.md §1](./DESIGN.md#1-simplicity-first)) — are held by review, so a violation is a
 finding with the rule as its link. "An implementer following this task builds
 against a module the proposal above it retired" is a finding. "This could be
 more precise" is not.

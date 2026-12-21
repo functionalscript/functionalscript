@@ -21,13 +21,13 @@ export const proof = /** @type {const} */ ({
         assertEq(compileSource('export default (a, x) => a[+x];')('output.edag.data.js'),
             'export default ["{}",[[":","default",["=>",2,[],[".",["arg",0],["Number",["+",["arg",1]]]]]]]];')
         assert(compileSource('export default (a, x) => a[+x];')('output.rs').includes(
-            'Any::view_argument(_args, 0).dot(Index::Number(Any::number_value(Any::unary_plus(Any::argument(_args, 1))))).to_any()'))
+            'Any::view_argument(_args, 0).dot(Index::Number(Any::view_argument(_args, 1).to_number().to_any().view().number_value())).to_any()'))
     },
     // The graph holds the node, and the Rust output calls NaNVM's own
     // conversion, which refuses a bigint as JavaScript does.
     graphAndRust: () => {
         assertEq(compileSource('export default a => +a;')('output.edag.data.js'), 'export default ["{}",[[":","default",["=>",1,[],["+",["arg",0]]]]]];')
-        assert(compileSource('export default a => +a;')('output.rs').includes('Any::unary_plus(Any::argument(_args, 0))'))
+        assert(compileSource('export default a => +a;')('output.rs').includes('Any::view_argument(_args, 0).to_number().to_any()'))
     },
     // A data output is the value the conversion gives, and a module whose
     // conversion throws has none.

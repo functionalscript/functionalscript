@@ -18,8 +18,8 @@ pub fn module() -> Any {
         let _b4: ViewAny<'_> = _b3.view().dot(Index::Element(1));
         let _b5: ViewAny<'_> = _b3.view().dot(Index::Element(0));
         let _b7: ViewAny<'_> = _b902.view().dot(Index::Element(0));
-        let _b8: Any = _b5.to_any() + _b7.to_any();
-        let _b9: Any = _b4.to_any() + f64_any(0x3ff0000000000000);
-        if Any::lt(_b7.to_any(), f64_any(0x0)).view().to_boolean() { [<Any as core::ops::Neg>::neg(_b8.clone()), _b9.clone()].to_array().to_any() } else { [_b8.clone(), _b9.clone(), _b7.to_any() * f64_any(0x4000000000000000)].to_array().to_any() }
+        let _b8: Any = _b5 + _b7;
+        let _b9: Any = _b4 + f64_any(0x3ff0000000000000).view();
+        if _b7.lt(f64_any(0x0).view()).view().to_boolean() { [core::ops::Neg::neg(_b8.view()), _b9.clone()].to_array().to_any() } else { [_b8.clone(), _b9.clone(), _b7 * f64_any(0x4000000000000000).view()].to_array().to_any() }
     } fjs_17 }, length: 0, text: Some(&LITERAL_1) }; StaticObject::new([(&LITERAL_0, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }
