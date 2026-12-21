@@ -1203,16 +1203,16 @@ const loopUpdate = (w, native) => {
     }
 }
 
-/** @type {(s: _Context, st: Statement) => Result<Printed<readonly string[]>, readonly unknown[]>} */
+/** A prepared instruction has exactly one Rust spelling. @type {(s: _Context, st: Statement) => Result<Printed<readonly string[]>, readonly unknown[]>} */
 const statement = (s, st) => ok(/** @type {Printed<readonly string[]>} */ (mapGet(/** @type {NonNullable<_Context['ready']>} */ (s.ready)[1], st)))
 
-/** Loops share a target and body. @type {(s: _Context, loop: readonly ['loop', LoopTarget, Block]) => Result<Printed<readonly string[]>, readonly unknown[]>} */
+/** A statement loop and a terminal loop share their lexical target and body. @type {(s: _Context, loop: readonly ['loop', LoopTarget, Block]) => Result<Printed<readonly string[]>, readonly unknown[]>} */
 const loopText = (s, loop) => map1(parts => [`'${loopLabel(s, loop[1])}: ${s.tokens.keyword('loop')} ${braced(parts)}`])(block(s, loop[2]))
 
-/** Rust binding declaration. @type {(tokens: _Tokens, name: string, mutable: boolean, value: Result<Printed<string>, readonly unknown[]>) => Result<Printed<string>, readonly unknown[]>} */
+/** One binding spelling for compiler temporaries and corpus-supplied names. @type {(tokens: _Tokens, name: string, mutable: boolean, value: Result<Printed<string>, readonly unknown[]>) => Result<Printed<string>, readonly unknown[]>} */
 const declaration = (tokens, name, mutable, value) => map1(text => `${tokens.keyword('let')} ${mutable ? `${tokens.keyword('mut')} ` : ''}${name}: Any = ${text};`)(value)
 
-/** Require a known view. @type {(s: _Context, v: Value) => Printed<string>} */
+/** The view of a value the names pass found to be seen where it lives. @type {(s: _Context, v: Value) => Printed<string>} */
 const viewOf = (s, v) => {
     const view = seen(s, v)
     assert(view !== undefined)
@@ -1226,7 +1226,7 @@ const refId = v => {
     return tag === 'ref' ? id : undefined
 }
 
-/** Match `isArray(a) ? a : [...a]`. @type {(value: Value) => BindingId | undefined} */
+/** Match `isArray(a) ? a : [...a]`. @type {typeof refId} */
 const destructureSource = value => {
     if (!(value instanceof Array)) { return undefined }
     const [tag, test, yes, no] = value
@@ -1903,7 +1903,7 @@ const kindsOf = (records, moved, snapshots, reads) => {
     }
     /** @type {PersistentMap<BindingId, readonly BindingId[]>} */
     let needs = empty
-    /** Slots with an initializer and exactly one write. @type {PersistentMap<BindingId, boolean>} */
+    /** @type {typeof moved} */
     let singleWrite = empty
     for (const [slot, values] of mapEntries(stores)) {
         const r = mapGet(all, slot)
