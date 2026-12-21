@@ -1356,6 +1356,8 @@ export const proof = {
         const local = inFunction([['define', 10, ['array', [arg]]], ['define', 12, pattern(['ref', 10])]], ['.', ['ref', 12], 0])
         assert(local.includes('destructure(_b10.view())'), local)
         const other = /** @type {const} */ (['ref', 10])
+        const finalRead = inFunction([['slot', 10, 0, true], ['write', 10, 1], ['define', 11, other]], ['ref', 11])
+        assert(!finalRead.includes('destructure('), finalRead)
         for (const value of [pattern(1), pattern(arg, other), pattern(arg, arg, other),
             pattern(arg, arg, 1), pattern(arg, ['block', { statements: [['define', 15, 1]], exit: ['yield', [arg]] }])]) {
             assert(!inFunction([['define', 10, ['array', [arg]]], ['define', 12, value]], ['ref', 12]).includes('destructure('))
