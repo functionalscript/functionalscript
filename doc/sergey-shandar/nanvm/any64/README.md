@@ -1,5 +1,8 @@
 # A 64-bit Any in the native FunctionalScript compiler
 
+See the [#4799 versus #4859 comparison](logical/README.md) for the native compiler,
+borrowed logical expressions, string equality, array indexing and demos.
+
 See the [#4799 versus #4856 comparison](loops/README.md) for the native compiler,
 array indexing, borrowed slots and demos with borrowed loop snapshots.
 
