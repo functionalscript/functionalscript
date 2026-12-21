@@ -93,7 +93,7 @@ export type _Context = Omit<Options, 'runtime'> & {
     readonly bindings: readonly (readonly [BindingId, Printed<string>, (Printed<string> | undefined)?, Printed<string>?])[]
     readonly ownership?: undefined | {
         readonly aliases: PersistentMap<BindingId, BindingId>
-        readonly moves: PersistentMap<BindingId, Statement | null>
+        readonly moves: PersistentMap<BindingId, NonNullable<_Context['owner']> | null>
     }
     /** Owned locals consumed by this statement or block result. */
     readonly takes?: PersistentMap<BindingId, boolean>
@@ -101,7 +101,7 @@ export type _Context = Omit<Options, 'runtime'> & {
     readonly moveLocal?: BindingId | undefined
     /** How many blocks of the scope enclose this point: what a deeper block declares dies before it. */
     readonly depth?: number
-    readonly owner?: Statement
+    readonly owner?: Statement | Extract<Block['exit'], readonly ['yield', unknown]>
     readonly names?: _Names
     /** The literals the enclosing scope declares as statics; absent where nothing declares them. */
     readonly literals?: Literals | undefined
@@ -114,6 +114,8 @@ export type _Names = {
     readonly staticFunctions: PersistentMap<Function, _StaticBindings>
     /** The linked built-ins a function carries in its frame, by the function's target index. */
     readonly links: PersistentMap<number, readonly StaticLink[]>
+    /** Functions that use the runtime or pass it to a nested closure. */
+    readonly runtimes: PersistentMap<number, boolean>
     /** How many values read each binding; a spelling that borrows in place is counted with the rest. */
     readonly reads: PersistentMap<BindingId, number>
     /**

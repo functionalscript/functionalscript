@@ -57,13 +57,7 @@ pub fn module() -> Any {
             let _b17: Any = [(String::from_static(&LITERAL_3), Function::function_with_text({ fn fjs_14(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
                 let _frame = _self.frame();
                 _frame.item(0).to_any()
-            } fjs_14 }, 0, [_b4113.to_any(), _frame.item(0).to_any()], Some(String::from_static(&LITERAL_4))).to_any()), (String::from_static(&LITERAL_5), Function::function_with_text({ fn fjs_15(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
-                let _frame = _self.frame();
-                f64_any(0x401c000000000000)
-            } fjs_15 }, 0, [_frame.item(0).to_any()], Some(String::from_static(&LITERAL_6))).to_any()), (String::from_static(&LITERAL_7), Function::function_with_text({ fn fjs_16(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
-                let _frame = _self.frame();
-                f64_any(0x4008000000000000)
-            } fjs_16 }, 0, [_frame.item(0).to_any()], Some(String::from_static(&LITERAL_8))).to_any())].to_object().to_any();
+            } fjs_14 }, 0, [_b4113.to_any()], Some(String::from_static(&LITERAL_4))).to_any()), (String::from_static(&LITERAL_5), Function::function_with_text({ fn fjs_15(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { f64_any(0x401c000000000000) } fjs_15 }, 0, [], Some(String::from_static(&LITERAL_6))).to_any()), (String::from_static(&LITERAL_7), Function::function_with_text({ fn fjs_16(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { f64_any(0x4008000000000000) } fjs_16 }, 0, [], Some(String::from_static(&LITERAL_8))).to_any())].to_object().to_any();
             if _b17.view().dot_index(Index::String(&LITERAL_3)).end_call_with(_frame.item(0), |call| call(Values::new(&[]))).view().to_boolean() { return _b17.view().dot_index(Index::String(&LITERAL_5)).end_call_with(_frame.item(0), |call| call(Values::new(&[]))); }
             return _b17899.view().call_args(Values::new(&[(f64_any(0x0) + _b17.view().dot_index(Index::String(&LITERAL_7)).end_call_with(_frame.item(0), |call| call(Values::new(&[])))).view()]));
         }
