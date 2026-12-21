@@ -682,9 +682,14 @@ export const proof = {
         const fold = ['tryFold', ['ref', x], ['ref', y], ['ref', rest], 0]
         const [tagged, uses] = unwrap(valueTagged(fold, options))
         const marked = unwrap(fromTagged(tagged))
-        assert(marked.some(([word, kind]) => word === 'let' && kind === 'keyword'))
         assertEq(toText(marked),
-            '{ let (fold_args, fold_body) = ([_b0.clone(), _b1.clone(), _b2.clone(), f64_any(0x0)].to_array().to_any(), runtime.view().dot_key(string_any("tryFold")).end()); fold_body.view().call(fold_args) }')
+            'call_try_fold([_b0.view(), _b1.view(), _b2.view(), f64_any(0x0).view()], runtime.view().dot_key(string_any("tryFold")).end().view())')
+        const owned = inFunction([['define', 10, ['array', []]]],
+            ['tryFold', ['ref', x], ['ref', x], ['ref', 10], ['()', ['ref', x], []]])
+        assert(owned.includes('call_try_fold([Any::view_argument(_args, 0), Any::view_argument(_args, 0), _b10.view(), '), owned)
+        const changed = inFunction([['slot', 10, ['array', []], true]],
+            ['tryFold', ['ref', x], ['ref', x], ['ref', 10], ['block', { statements: [['write', 10, 1]], exit: ['yield', [0]] }]])
+        assert(changed.includes('_b10.clone().view(), ({'), changed)
         assertStructurallySame(unwrap(plainPrinter.value(fold, options)), [toText(marked), uses])
         assertStructurallySame(valueTagged(fold, { ...options, runtime: null }),
             ['error', ['a tryFold operator with no runtime in scope', fold]])
@@ -725,7 +730,7 @@ export const proof = {
         assertEq(text(['()', sum, [sum]]),
             '(_b0.clone() + _b1.clone()).view().call_args(Values::new(&[(_b0.clone() + _b1.clone()).view()]))')
         assert(text(['+', ['Boolean', 1], b]).startsWith('({ let (boolean_value, boolean_body)'))
-        assert(text(['+', ['tryFold', a, b, a, 1], b]).startsWith('({ let (fold_args, fold_body)'))
+        assert(text(['+', ['tryFold', a, b, a, 1], b]).startsWith('call_try_fold('))
     },
     containers: () => {
         assertEq(text(['array', [0, -0]]), '[f64_any(0x0), f64_any(0x8000000000000000)].to_array().to_any()')
