@@ -72,7 +72,9 @@ mod tests {
         use crate::vm::exports;
         let object = exports(object);
         assert_eq!(
-            object.own_property(&String::from_utf8("a")),
+            object
+                .own_property(&String::from_utf8("a"))
+                .map(crate::vm::ViewAny::to_any),
             Some(1.0.to_any())
         );
         crate::vm::test::assert_throws(|| exports(throwing), String::from_utf8("boom").into());

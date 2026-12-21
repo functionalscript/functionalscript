@@ -82,7 +82,7 @@ mod tests {
             assert_eq!(*Any::view_argument(slots, 2), Any::undefined());
             assert_eq!(slots.item(1), b);
         }
-        assert_eq!(*owned.lend(1), b);
+        assert_eq!(*owned.item(1), b);
     }
 
     #[test]

@@ -17,7 +17,7 @@ operands and can require a clone at a borrowed call site.
 
 ### Proposal
 
-Use `&self` and `&Any` where an operation only reads its operands. Keep
+Use `&self` and `VAny` where an operation only reads its operands. Keep
 the representation behind the operation so storage can evolve without
 changing its callers.
 
@@ -43,7 +43,7 @@ performance claims.
       ownership contract; assess borrowed binary operators and verify errors.
 - [x] Emit direct local borrows for conditions, logical negation, `typeof`,
       and `instanceof` in the Rust serializer.
-- [ ] Compare representative workloads if claiming a performance improvement,
+- [x] Compare representative workloads if claiming a performance improvement,
       including callers that retain operands and callers that can move them.
 - [x] A call borrows its callee and its arguments: a slot of a frame or of
       the arguments is read by reference, a value is called by reference,
@@ -59,8 +59,10 @@ performance claims.
       `member_present` take `&self`, a property step holds a borrowed
       receiver until a later step of its chain makes one, and the Rust
       serializer writes the receiver of a `.` or a `?.` as a borrow.
-- [ ] A known member call borrows its receiver. `known_dot` binds the
-      receiver's payload to a member function that takes it owned.
+- [x] Lend array elements, the index and the receiver to iteration and fold
+      callbacks. Sort views of the elements and keep each output value once.
+- [x] A known member call borrows its receiver. A chain keeps a temporary
+      receiver alive while the arguments are evaluated.
 - [x] `||` and `&&` test the operand they hold. Each tested a copy of it
       ([what makes a copy](#what-makes-a-copy-and-what-reads-it)).
 - [x] `===` and `!==` borrow their operands, and one that is the condition
@@ -98,7 +100,7 @@ operands and reads after a module-level memo retain their clones.
 A call sees its callee: `call` and `call_args` are methods of a
 `ViewAny<'_>`, and the code of a function receives the function called as a
 `ViewFunction<'_>`. A slot of a frame or of the arguments has two reads.
-`item` and `Any::argument` return a value to keep. `view` and
+`Values::item` and `Any::argument` return a value to keep. `view` and
 `Any::view_argument` see it where it is held. The Rust serializer passes a
 view of a slot to a call, as its callee or as an argument, and reads the
 runtime the same way.
@@ -106,10 +108,23 @@ runtime the same way.
 Member access sees its receiver: `dot_key`, `dot_index`, their `option_`
 forms and `member_present_key` and `member_present_index` are methods of a
 `ViewAny<'_>`. A property step holds the view its chain opened on, or the
-value an earlier step made. A native built-in still takes its receiver, so a
-call of one on a receiver that is only seen copies it there. The Rust
-serializer sees a slot as a receiver and a local in place where the chain is
-a read with its key at hand.
+value an earlier step made. A known member binds a view of the receiver. Array callbacks
+borrow the element, index and receiver. A fold also borrows its initial
+accumulator until the first callback produces a new value. Sorting moves
+views through the merge and keeps each element once in the output.
+Generated `entry` and `hasEntry` borrow both arguments.
+
+The remaining copies fall into three groups.
+
+- A conversion that consumes a value, including numeric positions, string
+  operations and arithmetic, can still copy a borrowed operand. Computed
+  property keys and spread calls can also keep an operand.
+- A local read before a possible write needs a snapshot until the compiler
+  proves the write cannot affect it. This includes loop slots and arguments
+  evaluated after the receiver.
+- An escaping result, a stored element and a captured value need an owner.
+  Moving the last use can still avoid a copy. An immediate read through
+  `Values::view` or `Values::present` needs none.
 
 ### Where the clones are
 

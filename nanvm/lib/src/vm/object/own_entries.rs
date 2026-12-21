@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, HashSet, btree_map::Entry};
 use super::Object;
 use crate::{
     common::sized_index::SizedIndex,
-    vm::{Any, ContainerWrapper, IComplex, Property, String, member_access::string_to_index},
+    vm::{ContainerWrapper, IComplex, Property, String, member_access::string_to_index},
 };
 
 /// The `u32` value of `k` if ECMAScript's own-property enumeration treats it
@@ -65,7 +65,7 @@ impl OwnEntries {
     }
 
     /// The value at an offset from the current position. Panics out of bounds.
-    pub fn value_at(&self, index: u32) -> Any {
+    pub fn value_at<'a>(&'a self, index: u32) -> crate::vm::VAny<'a> {
         self.object
             .value_at(self.value_index(self.position_at(index)))
     }
@@ -89,7 +89,7 @@ impl Iterator for OwnEntries {
         let position = self.remaining.nth(n)?;
         Some((
             self.object.key_at(self.key_index(position)),
-            self.object.value_at(self.value_index(position)),
+            self.object.value_at(self.value_index(position)).to_any(),
         ))
     }
 
@@ -315,7 +315,7 @@ mod tests {
             Some((String::from_utf8("p"), Any::from(15.0)))
         );
         assert_eq!(entries.len(), 1);
-        assert_eq!(entries.value_at(0), Any::from(16.0));
+        assert_eq!(*entries.value_at(0), Any::from(16.0));
         assert_eq!(Any::from(object.clone()).object_spread().count(), 17);
         assert_eq!(
             Any::from(object).object_spread().nth(16),
@@ -378,7 +378,7 @@ mod tests {
         assert_eq!(entries.key_at(0), String::from_utf8("2"));
         assert_eq!(entries.key_at(1), String::from_utf8("10"));
         assert_eq!(entries.key_at(2), String::from_utf8("name"));
-        assert_eq!(entries.value_at(2), Any::from(true));
+        assert_eq!(*entries.value_at(2), Any::from(true));
     }
 
     const SIZE: u32 = 100_000;
