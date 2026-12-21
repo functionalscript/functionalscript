@@ -190,6 +190,30 @@ const followsOf = (first, nullable) => ({
     repeat: (_min, max, item) => max === 0 ? [] : [[item, max > 1 ? assertNotNullish(ownEntry(first, item)) : empty, true]],
 })
 
+/** @type {(name: string) => <T>(map: OrderedMap<T>) => T} */
+const get = name => map => assertNotNullish(at(name)(map))
+
+/**
+ * The rules that inherit what follows a rule, from what the rule says.
+ *
+ * @type {(said: _Follows) => readonly string[]}
+ */
+const heirsOf = said => said.filter(([, , inherits]) => inherits).map(([item]) => item)
+
+/**
+ * The follow sets with what one rule says outright about the rules it
+ * names added in.
+ *
+ * @type {(m: OrderedMap<RangeSet>, said: readonly [string, _Follows]) => OrderedMap<RangeSet>}
+ */
+const addOutright = (m, [, said]) => said.reduce(
+    /** @type {(m: OrderedMap<RangeSet>, follow: _Follow) => OrderedMap<RangeSet>} */
+    ((m, [item, symbols]) => setReduce(union)(item)(symbols)(m)),
+    m)
+
+/** @type {(tail: _Pending, name: string) => _Pending} */
+const pushPending = (tail, name) => ({ first: name, tail })
+
 /**
  * The symbols that may come right after a match of each rule named: the
  * least sets that hold what every rule says about the rules it names, in
@@ -212,21 +236,12 @@ const followMap = (ruleSet, first, nullable, names) => {
     /** @type {readonly (readonly [string, _Follows])[]} */
     const said = names.map(name => [name, matchRule(follows)(assertNotNullish(ownEntry(ruleSet, name)))])
     /** @type {OrderedMap<readonly string[]>} */
-    const heirs = fromEntriesMap(said.map(([name, f]) => [name, f.filter(([, , inherits]) => inherits).map(([item]) => item)]))
-    /** @type {(name: string) => <T>(map: OrderedMap<T>) => T} */
-    const get = name => map => assertNotNullish(at(name)(map))
-    const outright = said.reduce(
-        /** @type {(m: OrderedMap<RangeSet>, said: readonly [string, _Follows]) => OrderedMap<RangeSet>} */
-        ((m, [, f]) => f.reduce(
-            /** @type {(m: OrderedMap<RangeSet>, follow: _Follow) => OrderedMap<RangeSet>} */
-            ((m, [item, symbols]) => setReduce(union)(item)(symbols)(m)),
-            m)),
-        fromEntriesMap(names.map(name => [name, empty])))
+    const heirs = fromEntriesMap(said.map(([name, f]) => [name, heirsOf(f)]))
     /** @type {_FollowWalk} */
-    const start = { follow: outright, pending: names.reduceRight(
-        /** @type {(tail: _Pending, name: string) => _Pending} */
-        ((tail, name) => ({ first: name, tail })),
-        null) }
+    const start = {
+        follow: said.reduce(addOutright, fromEntriesMap(names.map(name => [name, empty]))),
+        pending: names.reduceRight(pushPending, null),
+    }
     let s = start
     while (s.pending !== null) {
         const { follow, pending } = s
@@ -244,7 +259,6 @@ const followMap = (ruleSet, first, nullable, names) => {
     return s.follow
 }
 
-/**
 /**
  * What a rule's own optional decision is made on: the symbols that make the
  * lookahead take one more step here rather than leave the rule. A rule that
