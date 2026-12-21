@@ -43,7 +43,7 @@ export const proof = {
         assertEq(objectType, 0x70n)
         // The three slot functions, each of its own form.
         assertEq(withArrays.functions.flatMap(([k, f]) => f.slot === undefined ? [] : [`${k}: ${f.slot}`]).join(', '),
-            'store_owned: store, load_dup: load, load_lend: lend, load_key: load, drop_owned: drop, release_items: drop')
+            'store_owned: store, load_dup: load, load_lend: lend, lend_key: lend, load_key: load, drop_owned: drop, release_items: drop')
     },
     // Both stages type every function. `item` and `host_raw_item` fail past the end, as L0's does: a forged header, a
     // capacity past what a block holds and a container that is not the IR heap's are misuses.
