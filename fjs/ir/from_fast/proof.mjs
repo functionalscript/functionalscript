@@ -93,6 +93,8 @@ import * as throws from './throws.f.js'
 import * as builds from './builds.f.js'
 import * as closures from './closures.f.js'
 import * as entryPrograms from './entries.f.js'
+import * as intrinsicPrograms from './intrinsics.f.js'
+import * as optfieldPrograms from './optfield.f.js'
 import * as refMapPrograms from './refmaps.f.js'
 import * as staticPrograms from './statics.f.js'
 import * as foldPrograms from './folds.f.js'
@@ -209,6 +211,12 @@ const fromRecords = (debug = false) => assertOk(lifetime(fromText(new URL('./rec
 
 /** The programs of the helpers `entry` and `hasEntry`, lowered as the programs are. @type {(debug?: boolean) => Module} */
 const fromEntries = (debug = false) => assertOk(lifetime(fromText(new URL('./entries.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+
+/** The programs of the helpers `charCodeAt` and `slice`, lowered as the programs are. @type {(debug?: boolean, d1?: boolean) => Module} */
+const fromIntrinsics = (debug = false, d1 = false) => assertOk(lifetime(fromText(new URL('./intrinsics.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(d1 ? { d1: {} } : { d1: false }), ...(debug ? { debug: true } : {}) })))
+
+/** The guarded calls of an own record field, lowered as the programs are. @type {(debug?: boolean) => Module} */
+const fromOptfield = (debug = false) => assertOk(lifetime(fromText(new URL('./optfield.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 
 /** The programs of the helper `refMap`, lowered as the programs are. @type {(debug?: boolean) => Module} */
 const fromRefMaps = (debug = false) => assertOk(lifetime(fromText(new URL('./refmaps.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
@@ -2092,6 +2100,14 @@ export const proof = {
     // `entry` and `hasEntry` bound to L1's bodies, called and read as values (#4613's stack).
     entriesRun: () => runPrograms(fromEntries(), entryPrograms, ['read', 'has', 'passed', 'asValue']),
     entriesRunDebug: () => runPrograms(fromEntries(true), entryPrograms, ['read', 'has', 'passed', 'asValue']),
+    // `charCodeAt` and `slice` bound to L1's bodies, called and read as values, with D1 off and on and with release and debug heaps.
+    intrinsicsRun: () => runPrograms(fromIntrinsics(), intrinsicPrograms, ['code', 'cut', 'cutFrom', 'codes', 'slices', 'own', 'asValue', 'passed', 'arity']),
+    intrinsicsRunDebug: () => runPrograms(fromIntrinsics(true), intrinsicPrograms, ['code', 'cut', 'cutFrom', 'codes', 'slices', 'own', 'asValue', 'passed', 'arity']),
+    intrinsicsRunD1: () => runPrograms(fromIntrinsics(false, true), intrinsicPrograms, ['code', 'cut', 'cutFrom', 'codes', 'slices', 'own', 'asValue', 'passed', 'arity']),
+    intrinsicsRunD1Debug: () => runPrograms(fromIntrinsics(true, true), intrinsicPrograms, ['code', 'cut', 'cutFrom', 'codes', 'slices', 'own', 'asValue', 'passed', 'arity']),
+    // An own record field's guarded call runs where the field is present and skips where it is not.
+    optfieldRun: () => runPrograms(fromOptfield(), optfieldPrograms, ['own', 'missing']),
+    optfieldRunDebug: () => runPrograms(fromOptfield(true), optfieldPrograms, ['own', 'missing']),
     // The helper `refMap` as a program calls it and reads it as a value, with release and debug heaps alike;
     // a set of a primitive key throws L1's error, as JavaScript's throws its own. A host's function is a key too,
     // at address 0, which `same` tells apart.
