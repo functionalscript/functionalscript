@@ -86,8 +86,8 @@ performance claims.
 - [x] A read of an element or of a property lends the value it finds to a
       reader that only looks at it: a `ViewAny`
       ([a value seen where it lives](#a-value-seen-where-it-lives)).
-- [ ] Extend slot borrowing across branches where every path finishes
-      reading the old value before the write.
+- [ ] Borrow loop snapshots across branches and nested calls where every path finishes
+      reading the old value before the write. Measure compiler time and retain and release calls.
 - [x] Generate borrowed inputs for arithmetic, comparisons, numeric
       conversions and computed number keys.
 - [ ] The destructuring preamble, `isArray(a) ? a : [...a]`, lends its
