@@ -454,9 +454,12 @@ const inspectionOperand = (s, v) => {
     return view === undefined ? viewTarget(s, v) : ok(view)
 }
 
-/** A view is read in place wherever it stands: nothing writes what it sees.
+/** Both kinds of local, an immutable owner and a view, can be read in
+ * place. A mutable slot holding an owned value has no entry in kinds.
  * @type {(s: _Context, v: Value) => boolean} */
-const inPlace = (s, v) => v instanceof Array && (v[0] === 'ref' ? viewBinding(s, v[1]) : seen(s, v) !== undefined)
+const inPlace = (s, v) => v instanceof Array && (v[0] === 'ref'
+    ? s.names !== undefined && mapHas(s.names.kinds, v[1])
+    : seen(s, v) !== undefined)
 
 /** An operand that is computed where it stands: what it runs can write a local slot.
  * @type {(v: unknown) => boolean} */
@@ -468,8 +471,8 @@ const computedKey = k => k instanceof Array && computed(k[1])
 
 /** The `ViewAny` of an operand an operation only reads: a call of its callee and of each argument, a member
  * access of its receiver, `===` and `!==` of both operands. A slot of the frame or of the arguments is seen where
- * it is. A local is seen in place once it is `settled`, that is, once no later operand of the operation can write
- * it; before that the view is of a copy, as it is of every other value.
+ * it is. An immutable local stays in place even before a computed operand. A mutable slot needs a
+ * snapshot until it is `settled`, when no later operand of the operation can write it.
  * @type {(s: _Context, v: Value, settled: boolean) => Result<Printed<string>, readonly unknown[]>} */
 const borrowedOperand = (s, v, settled) => settled || lentSlot(s, v) !== undefined || inPlace(s, v) ? inspectionOperand(s, v) : viewTarget(s, v)
 

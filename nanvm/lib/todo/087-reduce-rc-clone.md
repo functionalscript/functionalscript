@@ -57,10 +57,9 @@ performance claims.
       ([where the clones are](#where-the-clones-are)).
 - [x] An inspection borrows a slot: a condition, `typeof`, `!` and
       `instanceof` over a parameter or a capture read it where it is.
-- [ ] A call borrows an immutable local in place wherever it reads one. A
-      local read before a later expression operand is a copy today, since
-      that expression can write a loop's slot and the serializer does not
-      tell a slot from a definition there.
+- [x] Borrow immutable locals before computed operands in calls, member
+      access and comparisons. Keep snapshots of mutable slots. Measure
+      generated clones, retain and release calls and tokenizer time.
 - [x] Member access borrows its receiver: `dot`, `option_dot` and
       `member_present` take `&self`, a property step holds a borrowed
       receiver until a later step of its chain makes one, and the Rust
@@ -99,8 +98,9 @@ performance claims.
 Truthiness, type checks and equality read a `ViewAny<'_>`; `is_nullish`,
 `is_nan` and formatting inspect borrowed values. `defined` borrows for the
 check before returning ownership. Consuming coercions and arithmetic remain
-available for ownership transfers. The Rust serializer sees a local in place
-when an inspection reads it and evaluates other inspection operands once.
+available for ownership transfers. The Rust serializer reads immutable
+locals in place even when a later operand is computed. A mutable slot
+can still need a snapshot before that computation.
 
 Native Rust now elides top-level aliases of immutable locals and moves a final
 unconditional read into a closure frame or array. A snapshot that spans a write and a read

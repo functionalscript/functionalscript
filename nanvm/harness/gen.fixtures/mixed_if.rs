@@ -61,8 +61,8 @@ pub fn module() -> Any {
                 let _frame = _self.frame();
                 f64_any(0x4008000000000000)
             } fjs_16 }, 0, [_frame.item(0).to_any()], Some(String::from_static(&LITERAL_8))).to_any())].to_object().to_any();
-            if _b17.clone().view().dot_index(Index::String(&LITERAL_3)).end_call_with(_frame.item(0), |call| call(Values::new(&[]))).view().to_boolean() { return _b17.clone().view().dot_index(Index::String(&LITERAL_5)).end_call_with(_frame.item(0), |call| call(Values::new(&[]))); }
-            return _b16315.clone().view().call_args(Values::new(&[(f64_any(0x0) + _b17.clone().view().dot_index(Index::String(&LITERAL_7)).end_call_with(_frame.item(0), |call| call(Values::new(&[])))).view()]));
+            if _b17.view().dot_index(Index::String(&LITERAL_3)).end_call_with(_frame.item(0), |call| call(Values::new(&[]))).view().to_boolean() { return _b17.view().dot_index(Index::String(&LITERAL_5)).end_call_with(_frame.item(0), |call| call(Values::new(&[]))); }
+            return _b16315.view().call_args(Values::new(&[(f64_any(0x0) + _b17.view().dot_index(Index::String(&LITERAL_7)).end_call_with(_frame.item(0), |call| call(Values::new(&[])))).view()]));
         }
         _b16315.view().call_args(Values::new(&[f64_any(0x0).view()]))
     } fjs_27 }, 2, [runtime.clone()], Some(String::from_static(&LITERAL_1))).to_any();
