@@ -1402,6 +1402,11 @@ export const proof = {
         const spreads = inFunction([], ['object', [['...', arg], [':', 'items', ['array', [['...', arg]]]]]])
         assert(spreads.includes('spread_item_view(Any::view_argument(_args, 0))'), spreads)
         assert(spreads.includes('spread_entries_view(Any::view_argument(_args, 0))'), spreads)
+        for (const items of /** @type {const} */ ([[], [0], [arg], [['...', arg], arg]])) {
+            const otherArm = yielding([['array', items]])
+            const result = inFunction([['define', 12, ['if', ['instanceof', arg, 'Array'], yielding([arg]), otherArm]]], ['ref', 12])
+            assert(!result.includes('destructure('), result)
+        }
         const direct = inFunction([['define', 12, pattern(arg)]], ['ref', 12])
         assert(direct.includes('destructure(Any::view_argument(_args, 0))'), direct)
         assert(direct.includes('_b12.to_any()'), direct)
@@ -1416,6 +1421,8 @@ export const proof = {
             ['...', other], ['block', { statements: [['write', 10, ['array', []]]], exit: ['yield', [arg]] }],
         ]])
         assert(snapshot.includes('spread_item(_b10.clone())'), snapshot)
+        const finalRead = inFunction([['slot', 10, 0, true], ['write', 10, 1], ['define', 11, other]], ['ref', 11])
+        assert(!finalRead.includes('destructure('), finalRead)
         for (const value of [pattern(1), pattern(arg, other), pattern(arg, arg, other),
             pattern(arg, arg, 1), pattern(arg, ['block', { statements: [['define', 15, 1]], exit: ['yield', [arg]] }])]) {
             assert(!inFunction([['define', 10, ['array', [arg]]], ['define', 12, value]], ['ref', 12]).includes('destructure('))

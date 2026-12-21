@@ -61,20 +61,30 @@ const logicalLocal = (bindings, kinds, value) => {
     return true
 }
 
-/** Recognize only `isArray(a) ? a : [...a]` with three reads of the same binding.
- * @type {(value: Value) => BindingId | undefined} */
+/** @type {(v: Value) => BindingId | undefined} */
+const refId = v => {
+    if (!(v instanceof Array)) { return undefined }
+    const [tag, id] = v
+    return tag === 'ref' ? id : undefined
+}
+
+/** Match `isArray(a) ? a : [...a]`. @type {(value: Value) => BindingId | undefined} */
 export const _destructureSource = value => {
-    if (!(value instanceof Array) || value[0] !== 'if') { return undefined }
-    const test = value[1]
-    if (!(test instanceof Array) || test[0] !== 'instanceof' || test[2] !== 'Array') { return undefined }
-    const input = test[1]
-    if (!(input instanceof Array) || input[0] !== 'ref') { return undefined }
-    const yes = _thunkValue(['block', value[2]])
-    const no = _thunkValue(['block', value[3]])
-    const item = no instanceof Array && no[0] === 'array' && no[1].length === 1 ? no[1][0] : undefined
-    return yes instanceof Array && yes[0] === 'ref' && yes[1] === input[1]
-        && item instanceof Array && item[0] === '...' && item[1] instanceof Array && item[1][0] === 'ref' && item[1][1] === input[1]
-        ? input[1] : undefined
+    if (!(value instanceof Array)) { return undefined }
+    const [tag, test, yes, no] = value
+    if (tag !== 'if' || !(test instanceof Array)) { return undefined }
+    const [op, input, type] = test
+    if (op !== 'instanceof' || type !== 'Array') { return undefined }
+    const id = refId(input)
+    if (id === undefined || refId(_thunkValue(['block', yes])) !== id) { return undefined }
+    const other = _thunkValue(['block', no])
+    if (!(other instanceof Array)) { return undefined }
+    const [kind, items] = other
+    if (kind !== 'array' || items.length !== 1) { return undefined }
+    const [item] = items
+    if (!(item instanceof Array)) { return undefined }
+    const [spread, source] = item
+    return spread === '...' && refId(source) === id ? id : undefined
 }
 
 /** Count overwrites that immediately leave the snapshot's scope. Follow
@@ -125,20 +135,20 @@ const snapshotReads = (s, statements, start, previous, consumedReads) => {
         let active = inherited
         for (let i = first; i < items.length; i += 1) {
             /** @type {Statement} */
-            const st = items[Number(i)]
-            if (st[0] === 'define' && st[2] instanceof Array && st[2][0] === 'ref') {
-                active = mapSet(active, st[1], true)
-                counts = mapSet(counts, st[1], 0)
+            const [tag, target, body, alternate] = items[Number(i)]
+            if (tag === 'define' && body instanceof Array && body[0] === 'ref') {
+                active = mapSet(active, target, true)
+                counts = mapSet(counts, target, 0)
                 continue
             }
-            if (st[0] !== 'define' && st[0] !== 'if') { break }
-            const reads = consumedReads(s, st[0] === 'if' ? st[1] : st[2])
+            if (tag !== 'define' && tag !== 'if') { break }
+            const reads = consumedReads(s, tag === 'if' ? target : body)
             if (reads === undefined) { break }
             for (const id of reads) {
                 if (mapHas(active, id)) { counts = mapSet(counts, id, assertNotNullish(mapGet(counts, id)) + 1) }
             }
-            if (st[0] === 'if') {
-                paths = pushAll(/** @type {const} */ ([[st[2].statements, 0, active], [st[3].statements, 0, active]]), paths)
+            if (tag === 'if') {
+                paths = pushAll(/** @type {const} */ ([[body.statements, 0, active], [alternate.statements, 0, active]]), paths)
                 break
             }
         }
@@ -232,19 +242,21 @@ export const _kindsOf = (records, moved, snapshots, reads, consumedReads) => {
             case 'slot': { if (mapHas(needs, r[1])) { kinds = mapSet(kinds, r[1], 'view') } break }
             case 'result': { kinds = mapSet(kinds, r[1], mapHas(needs, r[3]) ? 'view' : 'place'); break }
             case 'define': {
-                const source = rootOf(r[4])
-                const site = mapGet(snapshots, r[1])
-                const candidate = site !== undefined && source !== undefined && mapGet(all, source)?.[0] === 'slot'
-                if (candidate && !mapHas(counted, r[1])) {
-                    counted = snapshotReads(r[3], site[0], site[1], counted, consumedReads)
+                const [, id, , context, value] = r
+                const source = rootOf(value)
+                const site = mapGet(snapshots, id)
+                let snapshot = false
+                if (site !== undefined && source !== undefined && mapGet(all, source)?.[0] === 'slot') {
+                    const [items, start, finalSlot] = site
+                    if (!mapHas(counted, id)) { counted = snapshotReads(context, items, start, counted, consumedReads) }
+                    snapshot = (mapGet(reads, id) === mapGet(counted, id)
+                        || finalSlot === source && mapGet(writes, source) === 1
+                        || mapGet(writes, source) === terminalWrites(items, source, independent(source)))
                 }
-                const snapshot = candidate && (mapGet(reads, r[1]) === mapGet(counted, r[1])
-                        || site[2] === source && mapGet(writes, source) === 1
-                        || mapGet(writes, source) === terminalWrites(site[0], source, independent(source)))
-                const view = mapGet(kinds, r[1]) !== 'place' && !mapHas(moved, r[1]) && (snapshot
-                    || logicalLocal(r[3].bindings, kinds, r[4])
-                    || seenFrom(r[3].bindings, kinds, source) || seenFrom(r[3].bindings, kinds, _destructureSource(r[4])))
-                kinds = mapSet(kinds, r[1], view ? 'view' : 'place')
+                const view = mapGet(kinds, id) !== 'place' && !mapHas(moved, id) && (snapshot
+                    || logicalLocal(context.bindings, kinds, value)
+                    || seenFrom(context.bindings, kinds, source) || seenFrom(context.bindings, kinds, _destructureSource(value)))
+                kinds = mapSet(kinds, id, view ? 'view' : 'place')
                 break
             }
             default: { break }
