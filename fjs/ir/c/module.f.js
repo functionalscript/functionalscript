@@ -1,7 +1,7 @@
 /**
  * The C emitter: a module that the [checker](../check/module.f.js) took, as
  * the text of one C translation unit, which clang or gcc compiles
- * ([c-backend.md](../../../doc/sasha-gil/ir/c-backend.md), slices c1 and c2a).
+ * ([c-backend.md](../../../doc/sasha-gil/ir/c-backend.md), slices c1, c2a and c2b).
  *
  * It reads the types that the checker answered, as the
  * [WASM emitter](../wasm/module.f.js) does, and maps each to what C has:
@@ -65,11 +65,28 @@
  *   own, each character that may not stand in a C name a `_`:
  *   `fjsi_test_host_read`.
  *
- * Slice c2a takes no constant, which needs `init`: a module that has one,
- * or imports an interface that has one, is refused, and so is one that
- * imports L0's `Memory`, one with a string literal, which needs the data
- * segment, one that exports a name that is no C identifier, and one with a
- * code value or a `call_ref`, with the function of the first one.
+ *   A function of the same ABI and name is one of the host: interfaces
+ *   that share the ABI must declare it alike. A constant of an interface
+ *   is an `extern const` of the same name.
+ * - **A constant of the module is a `static`** for each scalar, named
+ *   `fjsc_`, its place and its name, which `fjs_init` sets, one constant at
+ *   a time in their order, and a guarded one has a `ready` flag, which
+ *   `fjs_init` sets after it and each read tests first, trapping with
+ *   `name read before init` where it is not set. State is static, one
+ *   program in a process (c-backend.md, choice C4).
+ * - **A code value is a `uint32_t` index into `fjst_code`**, the static
+ *   table of the functions whose code a term takes, in the module's order,
+ *   beside `fjst_signature`, the number of each one's C pointer type. A
+ *   `call_ref` keeps the callee's index in a local, evaluates the
+ *   arguments, traps where the index is past the table or its function's
+ *   pointer type is not the code type's, then calls the entry cast to that
+ *   type (choice C6): the checker proves neither, and a call of a function
+ *   through a pointer of another type is undefined in C.
+ *
+ * Slice c2b takes no memory: a module that imports L0's `Memory` is
+ * refused, and so is one with a string literal, which needs the data
+ * segment, and one that exports a name that is no C identifier, with the
+ * function or the constant of the first one.
  *
  * @module
  *
@@ -77,7 +94,7 @@
  * @import { Result } from '../../types/result/types.ts'
  * @import { OrderedMap } from '../../types/ordered_map/types.ts'
  * @import { List } from '../../types/list/types.ts'
- * @import { _CType, _Callee, _Code, _Decl, _EmitTerm, _Env, _Local, _Sealed, _Sequence, _Target } from './private.ts'
+ * @import { _CType, _Callee, _Code, _Constant, _Decl, _EmitTerm, _Env, _Local, _Sealed, _Sequence, _Target } from './private.ts'
  */
 
 import { assert, assertNotNullish } from '../../asserts/module.f.js'
@@ -98,7 +115,7 @@ const wordType = t => {
         const wide = fits(32)(x) ? '32' : '64'
         return x[1] < 0n ? `int${wide}_t` : `uint${wide}_t`
     }
-    // A sum is its tag: the checker took no other scalar in this slice.
+    // A sum is its tag, and a code value its index in the table.
     return t[0] === 'f64' || t[0] === 'f64c' ? 'double' : 'uint32_t'
 }
 
@@ -368,6 +385,8 @@ const operator = (emitTerm, env, type, name, args) => {
     if (name === 'code_unit_of' || name === 'unit7_of' || name === 'id6_of' || name === 'as') { return run([type], each => operand(each, 0)) }
     // A sealed value and the bits of its carrier are one C value.
     if (name === 'unseal' || name === 'release') { return run([args[0][0]], each => operand(each, 0)) }
+    // A code value and its index in the table are one `uint32_t`.
+    if (name === 'code_bits' || name === 'code_at') { return run([args[0][0]], each => operand(each, 0)) }
     if (name === 'seal') { return run([ctype(env.sealed, type) === 'uint64_t' ? u(64) : u(32)], each => operand(each, 0)) }
     if (name === 'canon') { return run(own, each => `fjsh_canon(${operand(each, 0)})`) }
     if (name === 'from_bits') { return run([u(64)], each => `fjsh_from_bits(${operand(each, 0)})`) }
@@ -526,6 +545,40 @@ const br = (emitTerm, env, target, value) => {
     }
 }
 
+/** The C type of a pointer to a function of `params` and `result`, as a cast writes it. @type {(sealed: _Sealed, params: readonly Type[], result: Type) => string} */
+const pointerType = (sealed, params, result) => {
+    const [r = 'void'] = ctypes(sealed, result)
+    const ps = params.flatMap(x => ctypes(sealed, x))
+    return `${r} (*)(${ps.length === 0 ? 'void' : ps.join(', ')})`
+}
+
+/**
+ * A `call_ref`: the callee's index in a local, named `code`, then the
+ * arguments, then a check that the index is in the table and that its
+ * function has the code type's signature, which traps where it has not,
+ * then the call through the table's pointer, cast to that signature. The
+ * checker proves neither (c-backend.md, choice C6), and a call through a
+ * pointer of another type is undefined in C.
+ *
+ * @type {(emitTerm: _EmitTerm, env: _Env, type: Type, callee: Typed, args: readonly Typed[]) => _Code}
+ */
+const callRef = (emitTerm, env, type, callee, args) => {
+    const [of] = callee
+    // The checker takes a `call_ref` of a code value alone.
+    assert(of[0] === 'code', of)
+    const c = emitTerm(env, callee)
+    const slot = localName(env.next + c.taken, 'code')
+    const kept = seq(c, declares([[slot, 'uint32_t']]), assign(env, [slot], c.vals))
+    const { code, each } = sequence(emitTerm, after(env, kept.taken), args.map((x, k) => /** @type {const} */ ([x, of[1][Number(k)][1]])))
+    const rest = after(env, kept.taken + code.taken)
+    const pointer = pointerType(env.sealed, of[1].map(([, x]) => x), of[2])
+    const signature = at(pointer)(env.signatures)
+    const wrong = stringLiteral(`${env.where}: call_ref of no function of its type`)
+    if (signature === null || env.tableSize === 0) { return ended(seq(kept, code, lines(rest, [`fjsh_trap(${wrong});`]))) }
+    const check = lines(rest, [`if (${slot} >= UINT32_C(${env.tableSize}) || fjst_signature[${slot}] != UINT32_C(${signature})) { fjsh_trap(${wrong}); }`])
+    return seq(kept, code, check, called(rest, 'call_ref', type, `((${pointer})fjst_code[${slot}])(${each.flat().join(', ')})`))
+}
+
 /** @type {_EmitTerm} */
 const term = (env, [type, t]) => {
     switch (t[0]) {
@@ -590,7 +643,15 @@ const term = (env, [type, t]) => {
             return seq(firsts.code, declares([...declared, [cLabel, null]]), assign(env, namesOf(declared), firsts.each.flat()), lines(env, [`${cLabel}:;`]), b)
         }
         case 'br': { return br(term, env, assertNotNullish(at(t[1])(env.labels)), t[2]) }
-        // the only term left in this slice: a `trap`
+        case 'code': { return values([intLiteral('uint32_t', BigInt(assertNotNullish(at(t[1])(env.codes))))]) }
+        case 'call_ref': { return callRef(term, env, type, t[1], t[2]) }
+        case 'constant': {
+            const [, module, name] = t
+            const [names, bound, ready] = assertNotNullish(at(name)(assertNotNullish(at(module)(env.constants))))
+            const read = values(convert(env.sealed, names, bound, type))
+            return ready === null ? read : seq(lines(env, [`if (!${ready}) { fjsh_trap(${stringLiteral(`${env.where}: ${name} read before init`)}); }`]), read)
+        }
+        // the only term left: a `trap`
         default: {
             // `refusal` took no other term.
             assert(t[0] === 'trap', t)
@@ -601,59 +662,32 @@ const term = (env, [type, t]) => {
 
 // refusals
 
-/** Why slice c2a takes no value of `t`, or `null`: a code value. @type {(t: Type) => string | null} */
-const typeRefusal = t =>
-    t[0] === 'code' ? 'a code value'
-    : t[0] === 'product' || t[0] === 'sum' ? t[1].map(([, x]) => typeRefusal(x)).find(x => x !== null) ?? null
-    : null
-
 /**
- * The first construct of a typed term that slice c2a takes not, or `null`: a
- * value of a type that it takes not, a `call_ref`, whose callee is such a
- * value, a string literal, which needs the data segment, or a read of a
- * constant, which `refusal` refuses first where the module has one.
+ * The first construct of a typed term that slice c2b takes not, or `null`:
+ * a string literal, which needs the data segment.
  *
  * @type {(x: Typed) => string | null}
  */
-const refusalIn = ([type, t]) =>
-    typeRefusal(type)
-    ?? (t[0] === 'call_ref' ? 'a call_ref' : t[0] === 'lit' && typeof t[2] === 'string' ? 'a string literal' : null)
-    ?? inside(t).map(refusalIn).find(x => x !== null)
-    ?? null
-
-/** Why slice c2a takes not a function, or `null`. @type {(f: CheckedFn) => string | null} */
-const fnRefusal = f =>
-    f.params.map(([, x]) => typeRefusal(x)).find(x => x !== null) ?? typeRefusal(f.result) ?? refusalIn(f.body)
+const refusalIn = ([, t]) =>
+    t[0] === 'lit' && typeof t[2] === 'string' ? 'a string literal' : inside(t).map(refusalIn).find(x => x !== null) ?? null
 
 /**
- * Why slice c2a takes not an interface that a module imports under `name`,
- * or `null`: L0's `Memory`, whose functions are the target's instructions,
- * one with a constant, which needs `init`, or one with a function that
- * takes or answers a code value. The checker takes no function of an
- * interface that answers more than one value.
+ * Why slice c2b takes not a module, or `null`: one that imports L0's
+ * `Memory`, one that exports a name that is no C identifier, or one with a
+ * string literal.
  *
- * @type {(name: string, i: Interface) => string | null}
+ * @type {(m: Checked) => string | null}
  */
-const interfaceRefusal = (name, i) => {
-    if (i.instructions === true) { return `${name}, whose functions are the memory's instructions` }
-    const [constant] = i.constants ?? []
-    if (constant !== undefined) { return `${name}, which has the constant ${constant[0]}` }
-    const found = i.functions.find(([, f]) => f.params.some(([, x]) => typeRefusal(x) !== null) || typeRefusal(f.result) !== null)
-    return found === undefined ? null : `${name}, whose function ${found[0]} takes or answers a code value`
-}
-
-/** Why slice c2a takes not a module, or `null`. @type {(m: Checked) => string | null} */
 const refusal = m => {
-    const imported = m.imports.map(([name, x]) => {
-        const r = interfaceRefusal(name, x)
-        return r === null ? null : `the module imports ${r}`
-    }).find(x => x !== null)
-    if (imported !== undefined) { return imported }
-    if (m.constants.length > 0) { return `the module has the constant ${m.constants[0][0]}` }
+    const memory = m.imports.find(([, x]) => x.instructions === true)
+    if (memory !== undefined) { return `the module imports ${memory[0]}, whose functions are the memory's instructions` }
     const named = m.exports.find(x => !isIdentifier(x))
     if (named !== undefined) { return `the export ${named} is no C identifier` }
-    const found = m.functions.map(([name, f]) => {
-        const r = fnRefusal(f)
+    const found = [
+        ...m.constants.map(([name, c]) => /** @type {const} */ ([name, c.value])),
+        ...m.functions.map(([name, f]) => /** @type {const} */ ([name, f.body])),
+    ].map(([name, x]) => {
+        const r = refusalIn(x)
         return r === null ? null : `${name}: ${r}`
     }).find(x => x !== null)
     return found ?? null
@@ -718,7 +752,7 @@ const functionText = (env, f, head) => {
     return [`${head} {`, ...declared, ...toArray(body.stmts), ...last.map(x => `    ${x}`), '}'].join('\n')
 }
 
-/** The C name of a function of an interface: `fjsi_`, then its ABI's name and its own. @type {(abi: string, name: string) => string} */
+/** The C name of a function or a constant of an interface: `fjsi_`, then its ABI's name and its own. @type {(abi: string, name: string) => string} */
 const importName = (abi, name) => `fjsi_${sanitize(abi)}_${sanitize(name)}`
 
 /** The C head of a function: its result, its name and its parameters. @type {(sealed: _Sealed, symbol: string, f: { readonly params: readonly Param[], readonly result: Type }) => string} */
@@ -729,17 +763,44 @@ const headOf = (sealed, symbol, f) => {
     return `${result} ${symbol}(${list})`
 }
 
+/** The names of the scalars of a constant, after `prefix`: one for each. @type {(prefix: string, name: string, t: Type) => readonly string[]} */
+const constantNames = (prefix, name, t) => scalars(name, t).map(([x]) => `${prefix}${sanitize(x)}`)
+
+/** The codes that a typed term takes, as a list. @type {(x: Typed) => List<string>} */
+const codesOf = ([, t]) => t[0] === 'code' ? [t[1]] : inside(t).reduce((list, x) => concat(list)(codesOf(x)), /** @type {List<string>} */ (null))
+
+/**
+ * `init`, which evaluates each constant of the module in its order into
+ * its statics, its trap sites named for the constant, and sets a guarded
+ * constant's `ready` flag after it.
+ *
+ * @type {(env: _Env, constants: Checked['constants']) => string}
+ */
+const initText = (env, constants) => {
+    const code = constants.reduce((done, [name, c]) => {
+        const [names, , ready] = assertNotNullish(at(name)(assertNotNullish(at('self')(env.constants))))
+        const v = valueOf(term, { ...after(env, done.taken), where: name }, c.value, c.type)
+        // The checker takes no constant whose term gives no value.
+        return seq(done, v, assign(env, names, v.vals), ready === null ? none : lines(env, [`${ready} = 1;`]))
+    }, none)
+    const declared = toArray(code.locals).flatMap(([x, ct]) => ct === null ? [] : [`    ${ct} ${x} = 0;`])
+    return ['void fjs_init(void) {', ...declared, ...toArray(code.stmts), '}'].join('\n')
+}
+
 /**
  * A module that the checker took as the text of one C translation unit: the
- * prelude, a declaration of each function of an interface that it imports,
- * which the host gives, a prototype of each of its functions, then each
- * function, or why slice c2a takes not the module.
+ * prelude; a declaration of each function and constant of an interface that
+ * it imports, which the host gives; the statics of its constants, and the
+ * `ready` flag of each guarded one; a prototype of each of its functions;
+ * the table of the functions whose code it takes, with the signature of
+ * each; each function; then `fjs_init`, where it has constants. Or why
+ * slice c2b takes not the module.
  *
  * @type {(m: Checked) => Result<string, string>}
  */
 export const emit = m => {
     const why = refusal(m)
-    if (why !== null) { return error(`${why}: not in slice c2a of the C emitter`) }
+    if (why !== null) { return error(`${why}: not in slice c2b of the C emitter`) }
     const interfaces = interfacesOf(m)
     /** @type {_Sealed} */
     const sealed = fromEntries(interfaces.map(([name, x]) => /** @type {const} */ ([name, fromEntries(x.types)])))
@@ -749,7 +810,18 @@ export const emit = m => {
         params: f.params.map(([, x]) => x),
         result: f.result,
     })])))
-    const externs = m.imports.flatMap(([, x]) => x.functions.map(([name, f]) => `extern ${headOf(sealed, importName(x.abi, name), f)};`))
+    // A function of one ABI and one name is one of the host, which interfaces that share the ABI declare alike.
+    const declared = m.imports.flatMap(([, x]) => x.functions.map(([name, f]) => /** @type {const} */ ([importName(x.abi, name), f])))
+    const firsts = fromEntries(declared.toReversed())
+    const clash = declared.find(([symbol, f]) => {
+        const first = assertNotNullish(at(symbol)(firsts))
+        return pointerType(sealed, first.params.map(([, y]) => y), first.result) !== pointerType(sealed, f.params.map(([, y]) => y), f.result)
+    })
+    if (clash !== undefined) { return error(`the module imports ${clash[0]} of two types: not in the C emitter`) }
+    const externs = [
+        ...declared.filter(([symbol, f]) => at(symbol)(firsts) === f).map(([symbol, f]) => `extern ${headOf(sealed, symbol, f)};`),
+        ...m.imports.flatMap(([, x]) => (x.constants ?? []).flatMap(([name, t]) => constantNames(importName(x.abi, ''), name, t).map((y, k) => `extern const ${ctypes(sealed, t)[Number(k)]} ${y};`))),
+    ]
     const defined = definedBy(m)
     /** @type {OrderedMap<OrderedMap<_Callee>>} */
     const modules = fromEntries([
@@ -761,7 +833,53 @@ export const emit = m => {
             result: f.result,
         })])))])),
     ])
+    /** @type {OrderedMap<OrderedMap<_Constant>>} */
+    const constants = fromEntries([
+        /** @type {const} */ (['self', fromEntries(m.constants.map(([name, c], k) => /** @type {const} */ ([name, /** @type {_Constant} */ ([
+            constantNames(`fjsc_${k}_`, name, c.type),
+            c.type,
+            c.guarded === true ? `fjsr_${k}_${sanitize(name)}` : null,
+        ])])))]),
+        ...m.imports.map(([module, x]) => /** @type {const} */ ([module, fromEntries((x.constants ?? []).map(([name, t]) => /** @type {const} */ ([name, /** @type {_Constant} */ ([
+            constantNames(importName(x.abi, ''), name, t),
+            t,
+            null,
+        ])])))])),
+    ])
+    const statics = m.constants.flatMap(([name, c]) => {
+        const [names, , ready] = assertNotNullish(at(name)(assertNotNullish(at('self')(constants))))
+        const ts = ctypes(sealed, c.type)
+        return [...names.map((x, k) => `static ${ts[Number(k)]} ${x} = 0;`), ...(ready === null ? [] : [`static uint32_t ${ready} = 0;`])]
+    })
+    // The functions whose code a term takes, in the module's order, each once.
+    const taken = fromEntries(toArray([...m.functions.map(([, f]) => f.body), ...m.constants.map(([, c]) => c.value)].reduce(
+        (list, x) => concat(list)(codesOf(x)), /** @type {List<string>} */ (null))).map(x => /** @type {const} */ ([x, true])))
+    const referenced = m.functions.filter(([name]) => at(name)(taken) !== null)
+    const pointers = referenced.map(([, f]) => pointerType(sealed, f.params.map(([, x]) => x), f.result))
+    // Each pointer type of the table's functions, numbered from 0 in the order that it first stands.
+    const { numbered: signatures } = pointers.reduce(
+        ({ numbered, count }, x) => at(x)(numbered) === null ? { numbered: setReplace(x)(count)(numbered), count: count + 1 } : { numbered, count },
+        { numbered: /** @type {OrderedMap<number>} */ (empty), count: 0 })
     const heads = m.functions.map(([name, f]) => `${at(name)(exported) !== null ? '' : 'static '}${headOf(sealed, assertNotNullish(at(name)(own)).symbol, f)}`)
-    const bodies = m.functions.map(([name, f], k) => functionText({ locals: noLocals, labels: noLabels, next: 0, modules, sealed, where: name, indent: '    ' }, f, heads[Number(k)]))
-    return ok([prelude, '', ...(externs.length === 0 ? [] : [...externs, '']), ...heads.map(x => `${x};`), '', bodies.join('\n\n'), ''].join('\n'))
+    const table = referenced.length === 0 ? [] : [
+        `static void (*const fjst_code[${referenced.length}])(void) = { ${referenced.map(([name]) => `(void (*)(void))${assertNotNullish(at(name)(own)).symbol}`).join(', ')} };`,
+        `static const uint32_t fjst_signature[${referenced.length}] = { ${pointers.map(x => `UINT32_C(${at(x)(signatures)})`).join(', ')} };`,
+        '',
+    ]
+    /** @type {_Env} */
+    const env = {
+        locals: noLocals, labels: noLabels, next: 0, modules, sealed, constants, where: '', indent: '    ',
+        codes: fromEntries(referenced.map(([name], k) => /** @type {const} */ ([name, k]))), signatures, tableSize: referenced.length,
+    }
+    const bodies = m.functions.map(([name, f], k) => functionText({ ...env, where: name }, f, heads[Number(k)]))
+    return ok([
+        prelude, '',
+        ...(externs.length === 0 ? [] : [...externs, '']),
+        ...(statics.length === 0 ? [] : [...statics, '']),
+        ...heads.map(x => `${x};`), '',
+        ...table,
+        bodies.join('\n\n'),
+        ...(m.constants.length === 0 ? [] : ['', initText(env, m.constants)]),
+        '',
+    ].join('\n'))
 }

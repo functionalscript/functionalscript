@@ -400,6 +400,15 @@ functions that the host defines; **c2b** constants and `init`, `code` and
 literals, `start` and the data segment (C3). The checker still takes no
 result of more than one value, so no part needs a `struct` result (C5).
 
+c2b: a constant of the module is a `static` per scalar, which `fjs_init`
+sets in order, with a `ready` flag where it is guarded; a constant of an
+interface is an `extern const`. A code value indexes `fjst_code`, the
+functions whose code the module takes, and every `call_ref`, release
+builds included, checks the index and the signature number in
+`fjst_signature` before it calls. `fjs/ir/c/proof.mjs` runs `guarded`,
+`trapSites` and its own `pointers` (out-of-range and wrong-signature
+`code_at` calls included) against WASM.
+
 The earlier rough estimate was 2–3 weeks to M3. c1–c4 are about a week of
 emitter and host work. c5–c7 depend on lowering time: building the
 compiler takes about 1.5 hours of lowering on Node per attempt (the
