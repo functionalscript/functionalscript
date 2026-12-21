@@ -8,10 +8,10 @@
  */
 
 /** Strings that differ from `'frame'` in length, in one unit, in kind, or not at all. */
-const near = ['frame', 'fram', 'framf', 'frames', '', 'é€😀', 'Frame']
+const near = /** @type {const} */ (['frame', 'fram', 'framf', 'frames', '', 'é€😀', 'Frame'])
 
 /** Values of every kind beside the strings. */
-const kinds = [undefined, null, true, 0, NaN, 5n, [], {}, ['frame']]
+const kinds = /** @type {const} */ ([undefined, null, true, 0, NaN, 5n, [], {}, ['frame']])
 
 /** A literal on the right. @type {(x: unknown) => boolean} */
 export const right = x => x === 'frame'
