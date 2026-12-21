@@ -6,6 +6,7 @@
 
 import type { OrderedMap } from '../../types/ordered_map/types.ts'
 import type { Type, Typed } from '../types.ts'
+import type { List } from '../../types/list/types.ts'
 
 /** The C type of a scalar: a word of a range, by its width and signedness, or a `double`. */
 export type _CType = 'uint32_t' | 'int32_t' | 'uint64_t' | 'int64_t' | 'double'
@@ -26,9 +27,15 @@ export type _Decl = readonly [name: string, type: _CType | null]
  * arm, a `block`, a `loop` or a function.
  */
 export type _Code = {
-    readonly stmts: readonly string[]
+    /** The statements, each a line at its indent, as a list flattened once at the end of a function. */
+    readonly stmts: List<string>
     readonly vals: readonly string[]
-    readonly locals: readonly _Decl[]
+    /** The names that the statements declare, as a list flattened once. */
+    readonly locals: List<_Decl>
+    /** How many names `locals` holds. */
+    readonly taken: number
+    /** How many statements `stmts` holds. */
+    readonly size: number
     readonly dead: boolean
 }
 
@@ -63,6 +70,8 @@ export type _Env = {
     readonly next: number
     readonly functions: OrderedMap<_Callee>
     readonly where: string
+    /** The indent of the statements written here. */
+    readonly indent: string
 }
 
 /** The terms of a sequence as one: their statements and values, and the values of each. */

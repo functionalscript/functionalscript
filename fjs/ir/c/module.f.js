@@ -65,6 +65,7 @@
  * @import { Checked, CheckedFn, Int, OpName, Type, Typed, TypedArm } from '../types.ts'
  * @import { Result } from '../../types/result/types.ts'
  * @import { OrderedMap } from '../../types/ordered_map/types.ts'
+ * @import { List } from '../../types/list/types.ts'
  * @import { _CType, _Code, _Decl, _EmitTerm, _Env, _Local, _Sequence, _Target } from './private.ts'
  */
 
@@ -73,6 +74,8 @@ import { bitsOf } from '../../types/number/module.f.js'
 import { isNegativeZero } from '../../types/number/is_negative_zero/module.f.js'
 import { at, empty, fromEntries, setReplace } from '../../types/ordered_map/module.f.js'
 import { error, ok } from '../../types/result/module.f.js'
+import { concat } from '../../types/list/module.f.js'
+import { toArray } from '../../types/list/alt/module.f.js'
 import { asInt, compareIn, equal, fits, i, inside, never, u } from '../module.f.js'
 
 // types
@@ -157,17 +160,40 @@ const stringLiteral = s => `"${s.split('').map(c => c === '"' || c === '\\' ? `\
 
 // code
 
-/** @type {(stmts: readonly string[], vals: readonly string[], locals: readonly _Decl[]) => _Code} */
-const live = (stmts, vals, locals) => ({ stmts, vals, locals, dead: false })
+/** No code: no statement, no value and no name. @type {_Code} */
+const none = { stmts: null, vals: [], locals: null, taken: 0, size: 0, dead: false }
 
-/** Statements that no path runs past. @type {(stmts: readonly string[], locals: readonly _Decl[]) => _Code} */
-const dead = (stmts, locals) => ({ stmts, vals: [], locals, dead: true })
+/** Statements, each a line of C at `env`'s indent. @type {(env: _Env, lines: readonly string[]) => _Code} */
+const lines = (env, ls) => ({ ...none, stmts: ls.map(x => `${env.indent}${x}`), size: ls.length })
 
-/** Statements, indented one level. @type {(stmts: readonly string[]) => readonly string[]} */
-const indent = stmts => stmts.map(x => `    ${x}`)
+/** Names that a function declares. @type {(decls: readonly _Decl[]) => _Code} */
+const declares = decls => ({ ...none, locals: decls, taken: decls.length })
 
-/** Assignments of values to locals, in their order. @type {(names: readonly string[], vals: readonly string[]) => readonly string[]} */
-const assign = (names, vals) => names.map((x, k) => `${x} = ${vals[Number(k)]};`)
+/** Values, of no statement. @type {(vals: readonly string[]) => _Code} */
+const values = vals => ({ ...none, vals })
+
+/**
+ * Codes one after another: their statements and names in their order, and
+ * the values of the last, which says whether a path runs past them. The
+ * statements and names are lists, concatenated without a copy, which
+ * `functionText` flattens once.
+ *
+ * @type {(...codes: readonly _Code[]) => _Code}
+ */
+const seq = (...codes) => codes.reduce((a, b) => ({
+    stmts: concat(a.stmts)(b.stmts),
+    vals: b.vals,
+    locals: concat(a.locals)(b.locals),
+    taken: a.taken + b.taken,
+    size: a.size + b.size,
+    dead: b.dead,
+}), none)
+
+/** A code that no path runs past, with no value. @type {(c: _Code) => _Code} */
+const ended = c => ({ ...c, vals: [], dead: true })
+
+/** Assignments of values to locals, in their order. @type {(env: _Env, names: readonly string[], vals: readonly string[]) => _Code} */
+const assign = (env, names, vals) => lines(env, names.map((x, k) => `${x} = ${vals[Number(k)]};`))
 
 /** An expression as `to`, from `from`: a cast where the two differ. @type {(from: _CType, to: _CType, x: string) => string} */
 const cast = (from, to, x) => from === to ? x : `(${to})${x}`
@@ -182,6 +208,19 @@ const convert = (vals, from, to) => {
 /** The env of the terms after `taken` more names. @type {(env: _Env, taken: number) => _Env} */
 const after = (env, taken) => ({ ...env, next: env.next + taken })
 
+/** The env of the statements one level in, as an arm's are. @type {(env: _Env) => _Env} */
+const deeper = env => ({ ...env, indent: `${env.indent}    ` })
+
+/**
+ * The first number of each group of `sizes`, numbered in order from `start`
+ * on, by a list that grows at its head and is turned once.
+ *
+ * @type {(start: number, sizes: readonly number[]) => readonly number[]}
+ */
+const offsets = (start, sizes) => toArray(sizes.reduce(
+    ({ from, list }, n) => ({ from: from + n, list: { first: from, tail: list } }),
+    { from: start, list: /** @type {List<number>} */ (null) }).list).toReversed()
+
 /**
  * Terms in their order, each as a value of the type beside it, their
  * statements one after another, and the values of each. None is dead: the
@@ -191,12 +230,16 @@ const after = (env, taken) => ({ ...env, next: env.next + taken })
  *
  * @type {(value: (env: _Env, x: Typed, to: Type) => _Code, env: _Env, parts: readonly (readonly [Typed, Type])[]) => _Sequence}
  */
-const sequenceBy = (value, env, parts) => parts.reduce(
-    ({ code, each }, [x, to]) => {
-        const c = value(after(env, code.locals.length), x, to)
-        return { code: live([...code.stmts, ...c.stmts], [...code.vals, ...c.vals], [...code.locals, ...c.locals]), each: [...each, c.vals] }
-    },
-    { code: live([], [], []), each: /** @type {readonly (readonly string[])[]} */ ([]) })
+const sequenceBy = (value, env, parts) => {
+    const { code, each } = parts.reduce(
+        (done, [x, to]) => {
+            const c = value(after(env, done.code.taken), x, to)
+            return { code: seq(done.code, c), each: { first: c.vals, tail: done.each } }
+        },
+        { code: none, each: /** @type {List<readonly string[]>} */ (null) })
+    const all = toArray(each).toReversed()
+    return { code: { ...code, vals: all.flat() }, each: all }
+}
 
 /**
  * A term as a value of `to`, a type that holds the term's: a literal is
@@ -206,7 +249,7 @@ const sequenceBy = (value, env, parts) => parts.reduce(
  * @type {(emitTerm: _EmitTerm, env: _Env, x: Typed, to: Type) => _Code}
  */
 const valueOf = (emitTerm, env, [type, t], to) => {
-    if (t[0] === 'lit') { return live([], [literal(to, /** @type {bigint | number} */ (t[2]))], []) }
+    if (t[0] === 'lit') { return values([literal(to, /** @type {bigint | number} */ (t[2]))]) }
     if (t[0] === 'make') {
         // The checker types a `make` as a product, which only a product of the same fields holds.
         assert(to[0] === 'product', to)
@@ -214,7 +257,7 @@ const valueOf = (emitTerm, env, [type, t], to) => {
         return sequenceBy((e, x, y) => valueOf(emitTerm, e, x, y), env, t[1].map(([, x], j) => /** @type {const} */ ([x, fields[Number(j)][1]]))).code
     }
     const c = emitTerm(env, [type, t])
-    return c.dead ? c : live(c.stmts, convert(c.vals, type, to), c.locals)
+    return c.dead ? c : { ...c, vals: convert(c.vals, type, to) }
 }
 
 /**
@@ -226,18 +269,18 @@ const valueOf = (emitTerm, env, [type, t], to) => {
 const sequence = (emitTerm, env, parts) => sequenceBy((e, x, to) => valueOf(emitTerm, e, x, to), env, parts)
 
 /**
- * A call after the statements of its arguments: its result in a fresh
- * local named for the function, where it has one. The checker takes a
- * function of one value at most, so no result is a `struct` in this slice.
+ * A call: its result in a fresh local named for the function, where it has
+ * one. The checker takes a function of one value at most, so no result is
+ * a `struct` in this slice.
  *
- * @type {(env: _Env, name: string, result: Type, stmts: readonly string[], call: string) => _Code}
+ * @type {(env: _Env, name: string, result: Type, call: string) => _Code}
  */
-const called = (env, name, result, stmts, call) => {
-    if (equal(result, never)) { return dead([...stmts, `${call};`], []) }
-    const c = ctypes(result)
-    if (c.length === 0) { return live([...stmts, `${call};`], [], []) }
+const called = (env, name, result, call) => {
+    if (equal(result, never)) { return ended(lines(env, [`${call};`])) }
+    const [c] = ctypes(result)
+    if (c === undefined) { return lines(env, [`${call};`]) }
     const local = localName(env.next, name)
-    return live([...stmts, `${local} = ${call};`], [local], [[local, c[0]]])
+    return seq(declares([[local, c]]), lines(env, [`${local} = ${call};`]), values([local]))
 }
 
 // operators
@@ -292,7 +335,7 @@ const operator = (emitTerm, env, type, name, args) => {
     /** The operands as values of `types`, then `f` of their expressions. @type {(types: readonly Type[], f: (each: readonly (readonly string[])[]) => string) => _Code} */
     const run = (types, f) => {
         const { code, each } = sequence(emitTerm, env, args.map((x, k) => /** @type {const} */ ([x, types[Number(k)]])))
-        return live(code.stmts, [f(each)], code.locals)
+        return { ...code, vals: [f(each)] }
     }
     const own = args.map(([t]) => t)
     if (name === 'trunc_sat') {
@@ -348,26 +391,22 @@ const operator = (emitTerm, env, type, name, args) => {
  */
 const match = (emitTerm, env, type, operand, arms) => {
     const c = emitTerm(env, operand)
-    const rest = after(env, c.locals.length)
-    if (arms.length === 1) {
-        const b = valueOf(emitTerm, rest, arms[0][2], type)
-        return { ...b, stmts: [...c.stmts, ...b.stmts], locals: [...c.locals, ...b.locals] }
-    }
+    const rest = after(env, c.taken)
+    if (arms.length === 1) { return seq(c, valueOf(emitTerm, rest, arms[0][2], type)) }
     const [[, , yes], [, , no]] = arms[0][0].includes('true') ? arms : [arms[1], arms[0]]
     const [cond] = c.vals
-    const a = valueOf(emitTerm, rest, yes, type)
-    const b = valueOf(emitTerm, after(rest, a.locals.length), no, type)
-    const taken = [...c.locals, ...a.locals, ...b.locals]
-    if (!a.dead && !b.dead && a.stmts.length === 0 && b.stmts.length === 0) {
-        return live(c.stmts, a.vals.map((x, k) => `(${cond} ? ${x} : ${b.vals[Number(k)]})`), taken)
+    const inner = deeper(rest)
+    const a = valueOf(emitTerm, inner, yes, type)
+    const b = valueOf(emitTerm, after(inner, a.taken), no, type)
+    if (!a.dead && !b.dead && a.size === 0 && b.size === 0) {
+        return { ...seq(c, a, b), vals: a.vals.map((x, k) => `(${cond} ? ${x} : ${b.vals[Number(k)]})`) }
     }
-    const results = localsOf(env.next + taken.length, 'match', type)
+    const results = localsOf(env.next + c.taken + a.taken + b.taken, 'match', type)
     const names = namesOf(results)
-    /** An arm's statements, then its values into the match's locals. @type {(x: _Code) => readonly string[]} */
-    const arm = x => indent(x.dead ? x.stmts : [...x.stmts, ...assign(names, x.vals)])
-    const stmts = [...c.stmts, `if (${cond}) {`, ...arm(a), '} else {', ...arm(b), '}']
-    const locals = [...taken, ...results]
-    return a.dead && b.dead ? dead(stmts, locals) : live(stmts, names, locals)
+    /** An arm's statements, then its values into the match's locals. @type {(x: _Code) => _Code} */
+    const arm = x => x.dead ? { ...x, dead: false } : seq(x, assign(inner, names, x.vals))
+    const all = seq(c, lines(rest, [`if (${cond}) {`]), arm(a), lines(rest, ['} else {']), arm(b), lines(rest, ['}']), declares(results))
+    return a.dead && b.dead ? ended(all) : { ...all, vals: names }
 }
 
 /** A `return` of a function's value, or of none. @type {(vals: readonly string[]) => string} */
@@ -379,12 +418,12 @@ const br = (emitTerm, env, target, value) => {
         case 'block': {
             const [, label, results, type] = target
             const v = valueOf(emitTerm, env, value, type)
-            return dead([...v.stmts, ...assign(results, v.vals), `goto ${label};`], v.locals)
+            return ended(seq(v, assign(env, results, v.vals), lines(env, [`goto ${label};`])))
         }
         case 'return': {
             const [, type] = target
             const v = valueOf(emitTerm, env, value, type)
-            return dead([...v.stmts, returned(v.vals)], v.locals)
+            return ended(seq(v, lines(env, [returned(v.vals)])))
         }
         default: {
             const [, label, params] = target
@@ -397,13 +436,16 @@ const br = (emitTerm, env, target, value) => {
             // A value that is its parameter's own needs no local; every other one is computed before any parameter is set.
             const changed = names.flatMap((x, k) => vals[Number(k)] === x ? [] : [/** @type {const} */ ([x, vals[Number(k)], k])])
             const ctypesOf = params.flatMap(([, x]) => ctypes(x))
-            const temps = changed.map(([x, , k], j) => /** @type {_Decl} */ ([localName(env.next + code.locals.length + j, `next.${x}`), ctypesOf[Number(k)]]))
-            return dead([
-                ...code.stmts,
-                ...changed.map(([, v], j) => `${temps[Number(j)][0]} = ${v};`),
-                ...changed.map(([x], j) => `${x} = ${temps[Number(j)][0]};`),
-                `goto ${label};`,
-            ], [...code.locals, ...temps])
+            const temps = changed.map(([x, , k], j) => /** @type {_Decl} */ ([localName(env.next + code.taken + j, `next.${x}`), ctypesOf[Number(k)]]))
+            return ended(seq(
+                code,
+                declares(temps),
+                lines(env, [
+                    ...changed.map(([, v], j) => `${temps[Number(j)][0]} = ${v};`),
+                    ...changed.map(([x], j) => `${x} = ${temps[Number(j)][0]};`),
+                    `goto ${label};`,
+                ]),
+            ))
         }
     }
 }
@@ -414,23 +456,22 @@ const term = (env, [type, t]) => {
         case 'lit': { return valueOf(term, env, [type, t], type) }
         case 'get': {
             const [names, bound] = assertNotNullish(at(t[1])(env.locals))
-            return live([], convert(names, bound, type), [])
+            return values(convert(names, bound, type))
         }
         case 'let': {
             const [, name, value, body] = t
             const v = term(env, value)
-            const holds = localsOf(env.next + v.locals.length, name, value[0])
+            const holds = localsOf(env.next + v.taken, name, value[0])
             const names = namesOf(holds)
-            const b = term({ ...after(env, v.locals.length + holds.length), locals: setReplace(name)(/** @type {_Local} */ ([names, value[0]]))(env.locals) }, body)
-            return { ...b, stmts: [...v.stmts, ...assign(names, v.vals), ...b.stmts], locals: [...v.locals, ...holds, ...b.locals] }
+            const b = term({ ...after(env, v.taken + holds.length), locals: setReplace(name)(/** @type {_Local} */ ([names, value[0]]))(env.locals) }, body)
+            return seq(v, declares(holds), assign(env, names, v.vals), b)
         }
         case 'op': { return operator(term, env, type, t[1], t[2]) }
         case 'call': {
             const [, , name, args] = t
             const callee = assertNotNullish(at(name)(env.functions))
             const { code, each } = sequence(term, env, args.map((x, k) => /** @type {const} */ ([x, callee.params[Number(k)]])))
-            const c = called(after(env, code.locals.length), name, callee.result, code.stmts, `${callee.symbol}(${each.flat().join(', ')})`)
-            return { ...c, locals: [...code.locals, ...c.locals] }
+            return seq(code, called(after(env, code.taken), name, callee.result, `${callee.symbol}(${each.flat().join(', ')})`))
         }
         case 'make': { return sequence(term, env, t[1].map(([, x]) => /** @type {const} */ ([x, x[0]]))).code }
         case 'field': {
@@ -441,12 +482,11 @@ const term = (env, [type, t]) => {
             const k = of[1].findIndex(([f]) => f === name)
             const start = of[1].slice(0, k).flatMap(([, f]) => ctypes(f)).length
             const c = term(env, e)
-            return live(c.stmts, c.vals.slice(start, start + ctypes(type).length), c.locals)
+            return { ...c, vals: c.vals.slice(start, start + ctypes(type).length) }
         }
         case 'variant': {
             const [, sum, name, payload] = t
-            const c = term(env, payload)
-            return live(c.stmts, [intLiteral('uint32_t', BigInt(sum[1].findIndex(([k]) => k === name)))], c.locals)
+            return { ...term(env, payload), vals: [intLiteral('uint32_t', BigInt(sum[1].findIndex(([k]) => k === name)))] }
         }
         case 'match': { return match(term, env, type, t[1], t[2]) }
         case 'block': {
@@ -456,33 +496,29 @@ const term = (env, [type, t]) => {
             const cLabel = `L${env.next + results.length}_${sanitize(label)}`
             const inner = { ...after(env, results.length + 1), labels: setReplace(label)(/** @type {_Target} */ (['block', cLabel, names, type]))(env.labels) }
             const b = valueOf(term, inner, body, type)
-            const stmts = [...b.stmts, ...(b.dead ? [] : assign(names, b.vals)), `${cLabel}:;`]
-            const locals = [...results, /** @type {_Decl} */ ([cLabel, null]), ...b.locals]
-            return equal(type, never) ? dead(stmts, locals) : live(stmts, names, locals)
+            const all = seq(declares([...results, [cLabel, null]]), b, b.dead ? none : assign(env, names, b.vals), lines(env, [`${cLabel}:;`]))
+            return equal(type, never) ? ended(all) : { ...all, vals: names }
         }
         case 'loop': {
             const [, label, params, body] = t
             const firsts = sequence(term, env, params.map(([, x, first]) => /** @type {const} */ ([first, x])))
-            const base = env.next + firsts.code.locals.length
-            const own = params.reduce(
-                (done, [k, x]) => [...done, localsOf(base + done.flat().length, k, x)],
-                /** @type {readonly (readonly _Decl[])[]} */ ([]))
+            const groups = params.map(([k, x]) => scalars(k, x))
+            const firstOf = offsets(env.next + firsts.code.taken, groups.map(g => g.length))
+            const own = params.map(([k, x], j) => localsOf(firstOf[Number(j)], k, x))
             const slots = params.map(([, x], j) => /** @type {_Local} */ ([namesOf(own[Number(j)]), x]))
             const declared = own.flat()
-            const cLabel = `L${base + declared.length}_${sanitize(label)}`
+            const cLabel = `L${env.next + firsts.code.taken + declared.length}_${sanitize(label)}`
             const locals = params.reduce((ls, [k], j) => setReplace(k)(slots[Number(j)])(ls), env.locals)
-            const inner = { ...env, locals, next: base + declared.length + 1, labels: setReplace(label)(/** @type {_Target} */ (['loop', cLabel, slots]))(env.labels) }
+            const inner = { ...after(env, firsts.code.taken + declared.length + 1), locals, labels: setReplace(label)(/** @type {_Target} */ (['loop', cLabel, slots]))(env.labels) }
             const b = valueOf(term, inner, body, type)
-            const stmts = [...firsts.code.stmts, ...assign(namesOf(declared), firsts.each.flat()), `${cLabel}:;`, ...b.stmts]
-            const all = [...firsts.code.locals, ...declared, /** @type {_Decl} */ ([cLabel, null]), ...b.locals]
-            return b.dead ? dead(stmts, all) : live(stmts, b.vals, all)
+            return seq(firsts.code, declares([...declared, [cLabel, null]]), assign(env, namesOf(declared), firsts.each.flat()), lines(env, [`${cLabel}:;`]), b)
         }
         case 'br': { return br(term, env, assertNotNullish(at(t[1])(env.labels)), t[2]) }
         // the only term left in this slice: a `trap`
         default: {
             // `refusal` took no other term.
             assert(t[0] === 'trap', t)
-            return dead([`fjsh_trap(${stringLiteral(`${env.where}: ${t[1]}`)});`], [])
+            return ended(lines(env, [`fjsh_trap(${stringLiteral(`${env.where}: ${t[1]}`)});`]))
         }
     }
 }
@@ -565,9 +601,11 @@ export const prelude = [
  *
  * @type {(f: CheckedFn) => readonly (readonly _Decl[])[]}
  */
-const paramsOf = f => f.params.reduce(
-    (done, [k, x]) => [...done, scalars(k, x).map(([s, y], j) => /** @type {_Decl} */ ([`p${done.flat().length + j}_${sanitize(s)}`, ctype(y)]))],
-    /** @type {readonly (readonly _Decl[])[]} */ ([]))
+const paramsOf = f => {
+    const groups = f.params.map(([k, x]) => scalars(k, x))
+    const firstOf = offsets(0, groups.map(g => g.length))
+    return groups.map((g, j) => g.map(([n, y], k) => /** @type {_Decl} */ ([`p${firstOf[Number(j)] + k}_${sanitize(n)}`, ctype(y)])))
+}
 
 /** @type {OrderedMap<_Local>} */
 const noLocals = empty
@@ -580,10 +618,10 @@ const functionText = (env, f, head) => {
     const params = paramsOf(f)
     const locals = fromEntries(f.params.map(([k, x], j) => /** @type {const} */ ([k, /** @type {_Local} */ ([namesOf(params[Number(j)]), x])])))
     const body = valueOf(term, { ...env, locals, labels: setReplace('return')(/** @type {_Target} */ (['return', f.result]))(noLabels) }, f.body, f.result)
-    const declared = body.locals.flatMap(([x, ct]) => ct === null ? [] : [`${ct} ${x} = 0;`])
+    const declared = toArray(body.locals).flatMap(([x, ct]) => ct === null ? [] : [`    ${ct} ${x} = 0;`])
     // A `void` function ends with no `return`, and one whose body ends on no path tells C so.
     const last = ctypes(f.result).length === 0 ? [] : body.dead ? ['__builtin_unreachable();'] : [returned(body.vals)]
-    return [`${head} {`, ...indent([...declared, ...body.stmts, ...last]), '}'].join('\n')
+    return [`${head} {`, ...declared, ...toArray(body.stmts), ...last.map(x => `    ${x}`), '}'].join('\n')
 }
 
 /**
@@ -595,8 +633,9 @@ const functionText = (env, f, head) => {
 export const emit = m => {
     const why = refusal(m)
     if (why !== null) { return error(`${why}: not in slice c1 of the C emitter`) }
+    const exported = fromEntries(m.exports.map(x => /** @type {const} */ ([x, true])))
     const callees = m.functions.map(([name, f], k) => /** @type {const} */ ([name, {
-        symbol: m.exports.includes(name) ? `fjs_${name}` : `f${k}_${sanitize(name)}`,
+        symbol: at(name)(exported) !== null ? `fjs_${name}` : `f${k}_${sanitize(name)}`,
         params: f.params.map(([, x]) => x),
         result: f.result,
     }]))
@@ -607,9 +646,9 @@ export const emit = m => {
         const [result = 'void'] = ctypes(f.result)
         const params = paramsOf(f).flat()
         const list = params.length === 0 ? 'void' : params.map(([x, ct]) => `${ct} ${x}`).join(', ')
-        return `${m.exports.includes(name) ? '' : 'static '}${result} ${symbol}(${list})`
+        return `${at(name)(exported) !== null ? '' : 'static '}${result} ${symbol}(${list})`
     }
     const heads = m.functions.map(([name, f]) => headOf(name, f))
-    const bodies = m.functions.map(([name, f], k) => functionText({ locals: noLocals, labels: noLabels, next: 0, functions, where: name }, f, heads[Number(k)]))
+    const bodies = m.functions.map(([name, f], k) => functionText({ locals: noLocals, labels: noLabels, next: 0, functions, where: name, indent: '    ' }, f, heads[Number(k)]))
     return ok([prelude, '', ...heads.map(x => `${x};`), '', bodies.join('\n\n'), ''].join('\n'))
 }
