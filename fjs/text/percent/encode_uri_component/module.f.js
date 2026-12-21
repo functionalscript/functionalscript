@@ -6,11 +6,9 @@
  * @module
  *
  * @import { EncodeUriComponent } from './types.ts'
- * @import { List } from '../../../types/list/types.ts'
  */
 
 import { charCodeAt } from '../../../js/intrinsic/module.f.js'
-import { toArray } from '../../../types/list/alt/module.f.js'
 
 /** The uppercase digits used by every percent escape. */
 const digits = /** @type {const} */ ('0123456789ABCDEF')
@@ -61,15 +59,12 @@ const unescaped = code =>
  */
 export const encodeUriComponent = value => {
     const text = String(value)
-    // the pieces, newest first, joined once at the end: adding each to the
-    // result so far would copy it again at every scalar
-    /** @type {List<string>} */
-    let pieces = null
+    let result = ''
     let index = 0
     while (index < text.length) {
         const [scalar, width] = scalarAt(text, index)
-        pieces = { first: unescaped(scalar) ? text[Number(index)] : escapeScalar(scalar), tail: pieces }
+        result = result + (unescaped(scalar) ? text[Number(index)] : escapeScalar(scalar))
         index = index + width
     }
-    return toArray(pieces).toReversed().join('')
+    return result
 }
