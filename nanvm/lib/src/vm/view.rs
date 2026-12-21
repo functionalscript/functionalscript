@@ -186,11 +186,7 @@ impl<'a> ViewAny<'a> {
         match self.0.type_() {
             Type::Undefined | Type::Null => throw(error::nullish_to_object()),
             Type::Array => match indexed_key(length, key) {
-                Indexed::Element(i) => {
-                    // SAFETY: an array points at `length` values.
-                    let items = unsafe { self.items::<ViewAny<'a>>(length as usize) };
-                    items[i as usize]
-                }
+                Indexed::Element(i) => self.try_array().expect("an array").item(i),
                 Indexed::Length => number(length),
                 Indexed::Absent => UNDEFINED,
             },
@@ -216,6 +212,17 @@ impl<'a> ViewAny<'a> {
             }
             Type::Boolean | Type::Number | Type::BigInt => UNDEFINED,
         }
+    }
+}
+
+impl<'a> View<'a, Array> {
+    /// Lend an element for the lifetime of the array's owner.
+    /// Panics if the index is out of bounds.
+    #[inline]
+    pub fn item(self, index: u32) -> ViewAny<'a> {
+        // SAFETY: an array points at len values held by its owner for 'a.
+        let items = unsafe { self.any().items::<ViewAny<'a>>(self.0.len() as usize) };
+        items[index as usize]
     }
 }
 
@@ -446,6 +453,8 @@ mod tests {
         assert_eq!(string.item(1), 0x62);
         let array = list.view().try_array().unwrap();
         assert_eq!(array.as_slice().len(), 2);
+        let item = list.view().try_array().unwrap().item(1);
+        assert_eq!(item, text.view());
         assert!(
             object
                 .view()

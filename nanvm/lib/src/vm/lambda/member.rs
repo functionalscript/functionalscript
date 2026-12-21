@@ -243,7 +243,7 @@ mod tests {
         [(
             String::from_utf8("dot"),
             Function::static_function(
-                |self_, _| self_.frame().item(0),
+                |self_, _| self_.frame().item(0).to_any(),
                 2,
                 [value].to_array(),
                 None,
@@ -551,7 +551,7 @@ mod tests {
         let answering: Any = [(
             String::from_utf8("dot"),
             Function::static_function(
-                |self_, _| self_.frame().item(0),
+                |self_, _| self_.frame().item(0).to_any(),
                 2,
                 [seven()].to_array(),
                 None,

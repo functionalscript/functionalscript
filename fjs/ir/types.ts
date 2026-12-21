@@ -228,6 +228,12 @@ export type Param = readonly [name: string, type: Type, mode?: 'own']
  *
  * `root` marks a function of the Heap's root table that a slot function
  * may hold an owner in ({@link Root}).
+ *
+ * `lends` marks a function whose result is borrowed from its borrowed
+ * arguments, as an item read through a container is
+ * ([type-system.md: Parameter modes](../../doc/sasha-gil/ir/type-system.md#parameter-modes-and-what-a-call-returns)):
+ * the caller uses it while what those arguments lean on lives, and copies
+ * it where it keeps it. Such a function owns no parameter.
  */
 export type Signature = {
     readonly params: readonly Param[]
@@ -236,6 +242,7 @@ export type Signature = {
     readonly fails?: boolean
     readonly counts?: 'dup' | 'drop' | 'new'
     readonly root?: Root
+    readonly lends?: true
 }
 
 /**
@@ -270,20 +277,23 @@ export type Hints = {
  * (containers.md, choice 5, in PR #4286):
  * `store` moves an owned value into a slot, as `Memory.store64(a,
  * release(v))`; `load` answers a new owner of the value that a slot holds,
- * as `seal(t, self.dup(Memory.load64(a)))`; `drop` gives up the owner that a
- * slot holds, as `self.drop(Memory.load64(a))`. Bits carry no ownership, so
+ * as `seal(t, self.dup(Memory.load64(a)))`; `lend` answers the value that a
+ * slot holds, borrowed, as `seal(t, Memory.load64(a))` in a function that
+ * `lends`; `drop` gives up the owner that a slot holds, as
+ * `self.drop(Memory.load64(a))`. Bits carry no ownership, so
  * the checker takes these forms only in a function that the mark names,
  * and the module keeps each slot's owner once.
  */
-export type Slot = 'store' | 'load' | 'drop'
+export type Slot = 'store' | 'load' | 'lend' | 'drop'
 
 /**
  * A function: its parameters, its result, a body that the label `return`
  * leaves, and, if it has one, its inline hint. `counts` is the same mark as
  * on a {@link Signature}: a linked body that answers a new owner (Heap's
  * `alloc`) keeps it so only a `seal` takes its bits. `slot` marks a slot
- * function ({@link Slot}), and `root` a function of the Heap's root table
- * ({@link Root}). `extractsCodeUnits` marks a string-unit extractor whose
+ * function ({@link Slot}), `root` a function of the Heap's root table
+ * ({@link Root}), and `lends` one whose result is borrowed
+ * ({@link Signature}). `extractsCodeUnits` marks a string-unit extractor whose
  * body may use `code_unit_of` / `unit7_of` / `id6_of` on any subtype of the
  * brand's width ([addressless.md](../../doc/sasha-gil/ir/addressless.md)).
  */
@@ -295,6 +305,7 @@ export type FunctionOf<T> = {
     readonly counts?: 'dup' | 'drop' | 'new'
     readonly slot?: Slot
     readonly root?: Root
+    readonly lends?: true
     readonly extractsCodeUnits?: true
 }
 

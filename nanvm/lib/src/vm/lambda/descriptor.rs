@@ -98,11 +98,11 @@ impl Bound<'_> {
 }
 
 pub(super) fn to_string<T: crate::vm::any::Shaped>(receiver: View<'_, T>, args: &[Any]) -> Any {
-    super::method::to_string_radix(receiver.any(), argument(args, 0).to_any())
+    super::method::to_string_radix(receiver.any(), argument(args, 0))
 }
 
 pub(super) fn scalar_to_string<T: Into<Any>>(receiver: T, args: &[Any]) -> Any {
-    super::method::to_string_radix(receiver.into().view(), argument(args, 0).to_any())
+    super::method::to_string_radix(receiver.into().view(), argument(args, 0))
 }
 
 /// Fixed argument lists borrow a stack array; spread lists lend their VM storage.

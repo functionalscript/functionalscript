@@ -1,8 +1,6 @@
 use super::Array;
-use crate::{
-    common::sized_index::SizedIndex,
-    vm::{Any, position::relative},
-};
+use crate::vm::VAny;
+use crate::{common::sized_index::SizedIndex, vm::position::relative};
 
 impl Array {
     /// `Array.prototype.lastIndexOf(x, from)`
@@ -15,7 +13,7 @@ impl Array {
     /// `[1, 1].lastIndexOf(1)` is `1`. A [`relative`] `from` past the end
     /// starts at the end, and one before the start finds nothing. An empty
     /// array answers before `from` is converted.
-    pub(crate) fn last_index_of(&self, x: crate::vm::VAny<'_>, from: Option<Any>) -> Option<u32> {
+    pub(crate) fn last_index_of(&self, x: VAny<'_>, from: Option<VAny<'_>>) -> Option<u32> {
         let len = self.length();
         if len == 0 {
             return None;
@@ -58,14 +56,14 @@ mod tests {
     fn passed_undefined_is_zero() {
         let undefined: Any = Any::undefined();
         assert_eq!(
-            array().last_index_of(1.0.to_any().view(), Some(undefined)),
+            array().last_index_of(1.0.to_any().view(), Some(undefined.view())),
             Some(0)
         );
     }
 
     #[test]
     fn from_a_position() {
-        let at = |from: f64| array().last_index_of(1.0.to_any().view(), Some(from.to_any()));
+        let at = |from: f64| array().last_index_of(1.0.to_any().view(), Some(from.to_any().view()));
         assert_eq!(at(1.0), Some(0));
         assert_eq!(at(9.0), Some(2));
         assert_eq!(at(-2.0), Some(0));
@@ -78,11 +76,11 @@ mod tests {
     fn empty_answers_before_converting() {
         let one: Any = bigint_any(1);
         assert_eq!(
-            Array::default().last_index_of(1.0.to_any().view(), Some(one.clone())),
+            Array::default().last_index_of(1.0.to_any().view(), Some(one.clone().view())),
             None
         );
         assert_throws(
-            || array().last_index_of(1.0.to_any().view(), Some(one)),
+            || array().last_index_of(1.0.to_any().view(), Some(one.view())),
             error::bigint_to_number(),
         );
     }

@@ -1,7 +1,8 @@
 use super::Array;
+use crate::vm::VAny;
 use crate::{
     common::sized_index::SizedIndex,
-    vm::{Any, ToArray, position::relative_range},
+    vm::{ToArray, position::relative_range},
 };
 
 impl Array {
@@ -9,7 +10,7 @@ impl Array {
     /// (<https://tc39.es/ecma262/#sec-array.prototype.slice>): a new array of
     /// the elements from `start` up to, not including, `end`, the
     /// [`relative_range`] they name. An empty range is `[]`.
-    pub(crate) fn slice(&self, start: Any, end: Any) -> Array {
+    pub(crate) fn slice(&self, start: VAny<'_>, end: VAny<'_>) -> Array {
         let range = relative_range(start, end, self.length());
         range.map(|i| self.item(i).to_any()).to_array()
     }
@@ -24,7 +25,10 @@ mod tests {
         [1.0.to_any(), 2.0.to_any(), 3.0.to_any()].to_array()
     }
     fn slice(start: f64, end: Any) -> Vec<Any> {
-        array().slice(start.to_any(), end).into_iter().collect()
+        array()
+            .slice(start.to_any().view(), end.view())
+            .into_iter()
+            .collect()
     }
 
     #[test]

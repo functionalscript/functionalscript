@@ -285,14 +285,14 @@ const argRead = (s, k, lend = false) => cat([`Any::${lend ? 'view_argument' : 'a
 
 /** Slot `k` of the frame of the function being called: read as a value to keep, or lent to a reader that only looks at it.
  * @type {(s: _Context, k: number, lend?: boolean) => string} */
-const frameSlot = (s, k, lend = false) => `_frame.${lend ? 'view' : 'item'}(${s.tokens.number(`${k}`)})`
+const frameSlot = (s, k, lend = false) => `_frame.item(${s.tokens.number(`${k}`)})${lend ? '' : '.to_any()'}`
 
 /** Argument `k` seen where the call holds it: a `ViewAny`, which counts no reference.
  * @type {(s: _Context, k: number) => Printed<string>} */
 const argView = (s, k) => cat(['Any::view_argument(_args, ', s.tokens.number(`${k}`), ')'])
 
 /** Slot `k` of the frame, seen where the frame holds it. @type {(s: _Context, k: number) => Printed<string>} */
-const frameView = (s, k) => code(`_frame.view(${s.tokens.number(`${k}`)})`)
+const frameView = (s, k) => code(`_frame.item(${s.tokens.number(`${k}`)})`)
 
 /**
  * A bigint through an i64 literal where it fits, or its sign and words.
@@ -472,6 +472,26 @@ const computedKey = k => k instanceof Array && computed(k[1])
  * it; before that the view is of a copy, as it is of every other value.
  * @type {(s: _Context, v: Value, settled: boolean) => Result<Printed<string>, readonly unknown[]>} */
 const borrowedOperand = (s, v, settled) => settled || lentSlot(s, v) !== undefined || inPlace(s, v) ? inspectionOperand(s, v) : viewTarget(s, v)
+
+/** Borrow only where at least one operand is a place. Two computed
+ * values can move straight into the owned operation.
+ * @type {(s: _Context, v: Value) => boolean} */
+const placeOperand = (s, v) => s.native === true && v instanceof Array && (seen(s, v) !== undefined || v[0] === 'ref' && (!s.bindings.some(([id]) => id === v[1]) || lentSlot(s, v) !== undefined))
+
+/** @type {typeof op1Rust} */
+const unaryView = {
+    '+': a => cat([`${a}.to_number()`, toAny]),
+    '-': a => `core::ops::Neg::neg(${a})`,
+    '~': a => `${a}.bitwise_not()`,
+    Number: a => cat([`${a}.number_value()`, toAny]),
+    BigInt: a => `${a}.bigint()`,
+    String: a => cat([`${a}.string_value()`, toAny]),
+}
+
+/** @type {{readonly [name: string]: string | undefined}} */
+const binaryView = {
+    '**': 'pow', '>>>': 'unsigned_right_shift', '<': 'lt', '>': 'gt', '<=': 'le', '>=': 'ge',
+}
 
 /** A value that is `===` or `!==`. The two only look at their operands.
  * @type {(v: Value) => readonly [string, Value, Value] | undefined} */
@@ -801,7 +821,7 @@ const key = (s, operand) => {
     const k = compiledKey(operand)
     if (typeof k === 'string') { return ok(propertyName(s, k)) }
     if (typeof k === 'number') { return ok(cat([vm('Index'), `::Element(${s.tokens.number(`${k}`)})`])) }
-    return flat(map1(v => cat([vm('Index'), `::Number(Any::number_value(${v}))`]))(expression(s, k[1])))
+    return flat(map1(v => cat([vm('Index'), `::Number(${v}.number_value())`]))(inspectionOperand(s, k[1])))
 }
 
 /** A lazy demand reuses its callable. Other operands need a thunk. @type {(s: _Context, v: Value) => Result<Printed<string>, readonly unknown[]>} */
@@ -890,10 +910,10 @@ const operation = (s, n) => {
         }
         if (tag === 'Math.trunc' || tag === 'Math.floor' || tag === 'Math.abs' || tag === 'Math.sqrt' || tag === 'Math.ceil' || tag === 'Math.clz32') {
             const method = tag.slice(5)
-            return ok(cat([staticFunction(s), '(', nativeCode(s, tag, [argRead(s, 0), `.to_number().${method}().to_any()`]), ', 1, [], ', represented(s, staticText(tag)), ')', toAny]))
+            return ok(cat([staticFunction(s), '(', nativeCode(s, tag, [argView(s, 0), `.to_number().${method}().to_any()`]), ', 1, [], ', represented(s, staticText(tag)), ')', toAny]))
         }
         if (tag === 'Math.imul') {
-            return ok(cat([staticFunction(s), '(', nativeCode(s, tag, [argRead(s, 0), '.to_number().imul(', argRead(s, 1), '.to_number()).to_any()']), ', 2, [], ', represented(s, staticText(tag)), ')', toAny]))
+            return ok(cat([staticFunction(s), '(', nativeCode(s, tag, [argView(s, 0), '.to_number().imul(', argView(s, 1), '.to_number()).to_any()']), ', 2, [], ', represented(s, staticText(tag)), ')', toAny]))
         }
         if (tag === 'Math.max' || tag === 'Math.min') {
             const method = tag.slice(5)
@@ -999,6 +1019,17 @@ const operation = (s, n) => {
         }
         default: {
             const lazy = tag === '&&' || tag === '||' || tag === '??' || tag === '?:'
+            const unary = entry(unaryView, tag)
+            if (n.length === 2 && unary !== undefined && placeOperand(s, n[1])) {
+                return flat(map1(unary)(inspectionOperand(s, n[1])))
+            }
+            const method = entry(binaryView, tag)
+            if (n.length === 3 && (infix(tag, 3) || method !== undefined) && (placeOperand(s, n[1]) || placeOperand(s, n[2]))) {
+                const [left, right] = comparedOperands(s, n[1], n[2])
+                return method === undefined
+                    ? flat(map3((fn, a, b) => fn(a, b))(op2(tag), left, right))
+                    : map2((a, b) => `${a}.${method}(${b})`)(left, right)
+            }
             const group = infix(tag, n.length) || tag === 'String'
             const eager = (/** @type {Value} */ v) => group ? grouped(s, v) : expression(s, v)
             const rest = (/** @type {Value} */ v) => lazy ? thunk(s, v) : eager(v)
@@ -1079,6 +1110,24 @@ const memo = (s, m) => map1((/** @type {readonly string[]} */ body) => [
 const definedMember = st => st[0] === 'define' && st[2] instanceof Array && st[2][0] === 'function' && st[2][1].group !== undefined
     ? st[2][1] : null
 
+/** A snapshot can borrow an owned slot when every use is a direct
+ * operand in the following straight-line calculations. Stop at any write,
+ * nested evaluation region or value that could carry the borrow onward.
+ * @type {(statements: readonly Statement[], i: number, id: BindingId) => number} */
+const snapshotReads = (statements, i, id) => {
+    let count = 0
+    for (let j = i + 1; j < statements.length; j += 1) {
+        const st = statements[Number(j)]
+        if (st[0] !== 'define' || !(st[2] instanceof Array)) { break }
+        const v = st[2]
+        if (!(infix(v[0], v.length) || entry(binaryView, v[0]) !== undefined || v.length === 2 && entry(unaryView, v[0]) !== undefined)) { break }
+        const inputs = v.slice(1)
+        if (inputs.some(computed)) { break }
+        count += inputs.filter(a => a instanceof Array && a[0] === 'ref' && a[1] === id).length
+    }
+    return count
+}
+
 /** The local a statement stores whole, where the statements before it in the list declare that local.
  * @type {(statements: readonly Statement[], i: number) => BindingId | undefined} */
 const stored = (statements, i) => {
@@ -1122,11 +1171,11 @@ const groupDeclaration = (s, groupName, members) => {
     ]))(all(held)))
 }
 
-/** Fold a straight-line read/compute/write of the private loop slot. Only
- * move the old value if exactly one eager operand consumes it. Operands with
+/** Fold a straight-line read/compute/write of the private loop slot. An eager
+ * operator can read the old value twice before the assignment. Operands with
  * their own evaluation regions keep the ordinary snapshot spelling.
- * @type {(w: While) => Value | undefined} */
-const loopUpdate = w => {
+ * @type {(w: While, native?: boolean) => Value | undefined} */
+const loopUpdate = (w, native) => {
     const { statements, exit } = w.body
     const [read, compute, write] = statements
     if (statements.length !== 3 || exit[0] !== 'yield' || exit[1].length !== 0
@@ -1146,6 +1195,7 @@ const loopUpdate = w => {
         }
         case '+': case '-': case '*': case '/': case '%': case '&': case '|': case '^': case '<<': case '>>': {
             if (value.length === 2) { return snapshot(value[1]) ? [value[0], source] : undefined }
+            if (native && snapshot(value[1]) && snapshot(value[2])) { return [value[0], source, source] }
             if (snapshot(value[1]) && !(value[2] instanceof Array)) { return [value[0], source, value[2]] }
             return snapshot(value[2]) && !(value[1] instanceof Array) ? [value[0], value[1], source] : undefined
         }
@@ -1171,7 +1221,9 @@ const viewOf = (s, v) => {
 
 /** A local that is a view of `value`. @type {(s: _Context, id: BindingId, mutable: boolean, value: Value) => Printed<readonly string[]>} */
 const viewDeclaration = (s, id, mutable, value) => {
-    const [text, uses] = cat([`${s.tokens.keyword('let')} ${mutable ? `${s.tokens.keyword('mut')} ` : ''}${binding(s, id)}: `, vm('ViewAny'), "<'_> = ", viewOf(s, value), ';'])
+    const source = value instanceof Array && value[0] === 'ref' && seen(s, value) === undefined
+        ? code(`${binding(s, value[1])}.view()`) : viewOf(s, value)
+    const [text, uses] = cat([`${s.tokens.keyword('let')} ${mutable ? `${s.tokens.keyword('mut')} ` : ''}${binding(s, id)}: `, vm('ViewAny'), "<'_> = ", source, ';'])
     return [[text], uses]
 }
 
@@ -1259,7 +1311,7 @@ const flattened = b => {
     }
 }
 
-/** A typeof guard may inspect the slot in place when its snapshot is the only
+/** A comparison or typeof guard may inspect the slot in place when its snapshot is the only
  * declaration and the comparison's other operand is a literal string.
  * @type {(condition: Value) => Value} */
 const loopCondition = condition => {
@@ -1268,7 +1320,17 @@ const loopCondition = condition => {
     const read = statements[0]
     const test = exit[0] === 'yield' && exit[1].length === 1 ? exit[1][0] : undefined
     if (statements.length !== 1 || read?.[0] !== 'define' || !(read[2] instanceof Array) || read[2][0] !== 'ref'
-        || !(test instanceof Array) || (test[0] !== '===' && test[0] !== '!==') || typeof test[2] !== 'string') { return condition }
+        || !(test instanceof Array)) { return condition }
+    switch (test[0]) {
+        case '===': case '!==': case '<': case '<=': case '>': case '>=': {
+            if (test[1] instanceof Array && test[1][0] === 'ref' && test[1][1] === read[1] && !(test[2] instanceof Array)) {
+                return [test[0], read[2], test[2]]
+            }
+            break
+        }
+        default: { return condition }
+    }
+    if ((test[0] !== '===' && test[0] !== '!==') || typeof test[2] !== 'string') { return condition }
     const operand = test[1]
     return operand instanceof Array && operand[0] === 'typeof' && operand[1] instanceof Array
         && operand[1][0] === 'ref' && operand[1][1] === read[1] ? [test[0], ['typeof', read[2]], test[2]] : condition
@@ -1423,7 +1485,7 @@ const children = task => {
                 case 'loop': { return loopTasks(s, st) }
                 case 'while': {
                     const repeated = { ...s, moduleInit: false }
-                    const update = loopUpdate(st[1])
+                    const update = loopUpdate(st[1], s.native)
                     return [valueTask(repeated, st[1].initial), valueTask(repeated, loopCondition(st[1].condition)), update === undefined
                         ? blockTask(repeated, st[1].body) : valueTask({ ...repeated, moveLocal: st[1].slot }, update)]
                 }
@@ -1691,9 +1753,9 @@ const constantCaptures = (s, known, fn) => {
  * the frame, a constant, a local declared no deeper than the slot, the slot itself, or another such slot. A
  * value rooted in what one round of a loop declares dies with the round, and the slot keeps a copy.
  *
- * @type {(records: readonly _Record[], moved: PersistentMap<BindingId, boolean>) => _Names['kinds']}
+ * @type {(records: readonly _Record[], moved: PersistentMap<BindingId, boolean>, snapshots: PersistentMap<BindingId, boolean>) => _Names['kinds']}
  */
-const kindsOf = (records, moved) => {
+const kindsOf = (records, moved, snapshots) => {
     /** @type {PersistentMap<BindingId, Exclude<_Record, readonly ['write', ...unknown[]]>>} */
     let declared = empty
     /** @type {PersistentMap<BindingId, List<readonly [_Context, Value]>>} */
@@ -1748,7 +1810,9 @@ const kindsOf = (records, moved) => {
             case 'slot': { if (mapHas(needs, r[1])) { kinds = mapSet(kinds, r[1], 'view') } break }
             case 'result': { kinds = mapSet(kinds, r[1], mapHas(needs, r[3]) ? 'view' : 'place'); break }
             case 'define': {
-                const view = mapGet(kinds, r[1]) !== 'place' && !mapHas(moved, r[1]) && seenFrom(r[3].bindings, kinds, rootOf(r[4]))
+                const source = rootOf(r[4])
+                const snapshot = source !== undefined && mapHas(snapshots, r[1]) && mapGet(all, source)?.[0] === 'slot'
+                const view = mapGet(kinds, r[1]) !== 'place' && !mapHas(moved, r[1]) && (snapshot || seenFrom(r[3].bindings, kinds, source))
                 kinds = mapSet(kinds, r[1], view ? 'view' : 'place')
                 break
             }
@@ -1782,6 +1846,8 @@ const namesOf = root => {
     let records = null
     /** Each `define` that stores a local of its own statement list whole, with that local. @type {List<readonly [BindingId, BindingId]>} */
     let heirs = null
+    /** @type {List<readonly [BindingId, number]>} */
+    let snapshots = null
     while (pending !== null) {
         /** @type {NonNullable<Stack<_Task | _ContainerVisit>>} */
         const { top, rest } = pending
@@ -1810,7 +1876,7 @@ const namesOf = root => {
                     found = [
                         ...(w.mutable ? context.moduleInit ? [] : [/** @type {const} */ (['slot', w.slot, depth, context, w.initial])] : [/** @type {const} */ (['place', w.slot, depth])]),
                         // A folded update computes the slot from itself: a value of its own.
-                        ...(loopUpdate(w) === undefined ? [] : [/** @type {const} */ (['write', w.slot, context, 0])]),
+                        ...(loopUpdate(w, context.native) === undefined ? [] : [/** @type {const} */ (['write', w.slot, context, 0])]),
                         ['result', w.result, depth, w.slot],
                     ]
                 }
@@ -1821,6 +1887,10 @@ const namesOf = root => {
                 const { statements } = flattened(top.block)
                 for (let i = 0; i < statements.length; i += 1) {
                     const st = statements[Number(i)]
+                    if (st[0] === 'define' && st[2] instanceof Array && st[2][0] === 'ref') {
+                        const count = snapshotReads(statements, i, st[1])
+                        if (count > 0) { snapshots = { first: [st[1], count], tail: snapshots } }
+                    }
                     const local = stored(statements, i)
                     if (st[0] === 'define' && local !== undefined) { heirs = { first: [st[1], local], tail: heirs } }
                 }
@@ -1879,7 +1949,8 @@ const namesOf = root => {
     // A `define` that takes the one read of a local is that value moved, which is cheaper than a view of it.
     const currentReads = reads
     const moved = fromValues(listToArray(heirs).flatMap(([id, local]) => mapGet(currentReads, local) === 1 ? [id] : []))
-    const kinds = kindsOf(listToArray(records).toReversed(), moved)
+    const borrowed = fromValues(listToArray(snapshots).flatMap(([id, n]) => mapGet(currentReads, id) === n ? [id] : []))
+    const kinds = kindsOf(listToArray(records).toReversed(), moved, borrowed)
     return {
         literals, staticFunctions, staticBindings, containers, links, reads, kinds,
         bindings: identityNames(setValues(fromValues(listToArray(bindings).toReversed().flat())), '_b', bindingIndex),

@@ -13,7 +13,7 @@ pub fn run() {
     check("double", || {
         ({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::number(f64::from_bits(0x3ff0000000000000)), StaticAny::number(f64::from_bits(0x4000000000000000))]); Array::from_static(&VALUE).to_any() }).view().known_dot(&member_functions::MAP).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_4(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _b174: Any = Any::rest(_args, 0).to_any();
-            _b174.view().dot(Index::Element(0)).to_any() * f64_any(0x4000000000000000)
+            _b174.view().dot(Index::Element(0)) * f64_any(0x4000000000000000).view()
         } fjs_4 }, length: 0, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() }])
     }, [f64_any(0x4000000000000000), f64_any(0x4010000000000000)].to_array().to_any());
     static LITERAL_1: StaticString = { static UNITS: [u8; 11] = *b"(...$0)=>$0"; ascii(&UNITS) };
@@ -26,7 +26,7 @@ pub fn run() {
     check("empty", || {
         ({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }).view().known_dot(&member_functions::MAP).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_4(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _b174: Any = Any::rest(_args, 0).to_any();
-            _b174.view().dot(Index::Element(0)).to_any() * f64_any(0x4000000000000000)
+            _b174.view().dot(Index::Element(0)) * f64_any(0x4000000000000000).view()
         } fjs_4 }, length: 0, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() }])
     }, Array::default().to_any());
     static LITERAL_2: StaticString = { static UNITS: [u8; 16] = *b"(...$0)=>$0[0].x"; ascii(&UNITS) };

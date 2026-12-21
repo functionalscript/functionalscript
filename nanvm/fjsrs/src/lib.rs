@@ -181,7 +181,7 @@ mod tests {
                     f64::from(Number::try_from(length).unwrap()) + if named { 10.0 } else { 0.0 };
                 let end = [VmString::from_utf8("error").into(), code.to_any()].to_array();
                 Function::static_function(
-                    |this, _| this.frame().item(0),
+                    |this, _| this.frame().item(0).to_any(),
                     0,
                     [end.to_any()].to_array(),
                     None,
@@ -231,7 +231,7 @@ mod tests {
             None,
         );
         let main = Function::static_function(
-            |this, _| this.frame().item(0),
+            |this, _| this.frame().item(0).to_any(),
             1,
             [end.to_any()].to_array(),
             None,
