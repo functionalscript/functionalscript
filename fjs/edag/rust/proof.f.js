@@ -118,7 +118,7 @@ export const proof = {
         ]))
         const source = scope.lines.join('\n')
         assert(source.includes('builtin_object_is.clone()'), source)
-        assert(source.includes('_frame.item(0)'), source)
+        assert(source.includes('_frame.item(0).to_any()'), source)
         assert(source.includes('builtin_number_is_nan()'), source)
         assert(!source.includes('static_read'), source)
         /** @type {Group} */
@@ -127,7 +127,7 @@ export const proof = {
             { id: 'Object.is', local: 'builtin_object_is', direct: false },
         ])).lines.join('\n')
         assert(grouped.includes('Function::function_group(') && grouped.includes('builtin_object_is.clone()'), grouped)
-        assert(grouped.includes('_frame.item(0)'), grouped)
+        assert(grouped.includes('_frame.item(0).to_any()'), grouped)
     },
     groupMemberTextAndBinding: () => {
         /** @type {Group} */
@@ -152,7 +152,7 @@ export const proof = {
         assertStructurallySame(printedWithout(['Boolean', 0]),
             ['error', ['a Boolean operator with no runtime in scope; the core may not use what it defines', ['Boolean', 0]]])
         const captured = scoped(['=>', 1, [], ['Boolean', ['arg', 0]]]).join('\n')
-        assert(captured.includes('_frame.view(0).dot_index(Index::String(&LITERAL_1))'))
+        assert(captured.includes('_frame.item(0).dot_index(Index::String(&LITERAL_1))'))
         assert(captured.includes('[runtime.clone()]'))
     },
     // A non-tail call still reads the closure's `self_` as a Function.
@@ -349,13 +349,13 @@ export const proof = {
     sharedInRegion: () => {
         /** @type {Exp} */
         const x = ['-', 5, 2]
-        assertStructurallySame(scoped(['?:', true, ['?:', ['<', x, 1], x, 2], 3]), ["if true.to_any().view().to_boolean() {","    let _b0: Any = f64_any(0x4014000000000000) - f64_any(0x4000000000000000);","    if Any::lt(_b0.clone(), f64_any(0x3ff0000000000000)).view().to_boolean() { _b0.clone() } else { f64_any(0x4000000000000000) }","} else { f64_any(0x4008000000000000) }"])
+        assertStructurallySame(scoped(['?:', true, ['?:', ['<', x, 1], x, 2], 3]), ["if true.to_any().view().to_boolean() {","    let _b0: Any = f64_any(0x4014000000000000) - f64_any(0x4000000000000000);","    if _b0.view().lt(f64_any(0x3ff0000000000000).view()).view().to_boolean() { _b0.clone() } else { f64_any(0x4000000000000000) }","} else { f64_any(0x4008000000000000) }"])
         /** @type {Exp} */
         const y = ['-', 7, 1]
-        assertStructurallySame(scoped(['?:', true, ['?:', ['<', y, 1], ['?:', ['>', y, 0], y, 4], 2], 3]), ["if true.to_any().view().to_boolean() {","    let _b0: Any = f64_any(0x401c000000000000) - f64_any(0x3ff0000000000000);","    if Any::lt(_b0.clone(), f64_any(0x3ff0000000000000)).view().to_boolean() { if Any::gt(_b0.clone(), f64_any(0x0)).view().to_boolean() { _b0.clone() } else { f64_any(0x4010000000000000) } } else { f64_any(0x4000000000000000) }","} else { f64_any(0x4008000000000000) }"])
+        assertStructurallySame(scoped(['?:', true, ['?:', ['<', y, 1], ['?:', ['>', y, 0], y, 4], 2], 3]), ["if true.to_any().view().to_boolean() {","    let _b0: Any = f64_any(0x401c000000000000) - f64_any(0x3ff0000000000000);","    if _b0.view().lt(f64_any(0x3ff0000000000000).view()).view().to_boolean() { if _b0.view().gt(f64_any(0x0).view()).view().to_boolean() { _b0.clone() } else { f64_any(0x4010000000000000) } } else { f64_any(0x4000000000000000) }","} else { f64_any(0x4008000000000000) }"])
         /** @type {Exp} */
         const z = ['-', 9, 1]
-        assertStructurallySame(scoped(['?:', ['<', z, 1], z, 2]), ["let _b0: Any = f64_any(0x4022000000000000) - f64_any(0x3ff0000000000000);","if Any::lt(_b0.clone(), f64_any(0x3ff0000000000000)).view().to_boolean() { _b0.clone() } else { f64_any(0x4000000000000000) }"])
+        assertStructurallySame(scoped(['?:', ['<', z, 1], z, 2]), ["let _b0: Any = f64_any(0x4022000000000000) - f64_any(0x3ff0000000000000);","if _b0.view().lt(f64_any(0x3ff0000000000000).view()).view().to_boolean() { _b0.clone() } else { f64_any(0x4000000000000000) }"])
     },
     /**
      * A static function as a value — `Object.is` — is read from the
@@ -373,7 +373,7 @@ export const proof = {
         assertStructurallySame(scoped(['Object.is']), ['use nanvm_lib::vm::known_strings::STATIC as LITERAL_0;', 'static LITERAL_1: StaticString = { static UNITS: [u8; 9] = *b"Object.is"; ascii(&UNITS) };', 'static_read_keys(runtime.view(), String::from_static(&LITERAL_0), String::from_static(&LITERAL_1))'])
         // a function reading a static holds the runtime in its frame, one
         // slot after its own, and reads the static through it
-        assertStructurallySame(scoped(['=>', 0, [], ['Object.is']]), ["static LITERAL_0: StaticString = { static UNITS: [u8; 13] = *b\"()=>Object.is\"; ascii(&UNITS) };","use nanvm_lib::vm::known_strings::STATIC as LITERAL_1;","static LITERAL_2: StaticString = { static UNITS: [u8; 9] = *b\"Object.is\"; ascii(&UNITS) };","Function::function_with_text({ fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {","    let _frame = _self.frame();","    static_read_keys(_frame.view(0), String::from_static(&LITERAL_1), String::from_static(&LITERAL_2))","} fjs_1 }, 0, [runtime.clone()], Some(String::from_static(&LITERAL_0))).to_any()"])
+        assertStructurallySame(scoped(['=>', 0, [], ['Object.is']]), ["static LITERAL_0: StaticString = { static UNITS: [u8; 13] = *b\"()=>Object.is\"; ascii(&UNITS) };","use nanvm_lib::vm::known_strings::STATIC as LITERAL_1;","static LITERAL_2: StaticString = { static UNITS: [u8; 9] = *b\"Object.is\"; ascii(&UNITS) };","Function::function_with_text({ fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {","    let _frame = _self.frame();","    static_read_keys(_frame.item(0), String::from_static(&LITERAL_1), String::from_static(&LITERAL_2))","} fjs_1 }, 0, [runtime.clone()], Some(String::from_static(&LITERAL_0))).to_any()"])
         assertStructurallySame(scoped(['&&', true, ['Object.is']]), ['use nanvm_lib::vm::known_strings::STATIC as LITERAL_0;', 'static LITERAL_1: StaticString = { static UNITS: [u8; 9] = *b"Object.is"; ascii(&UNITS) };', 'Any::logical_and(true.to_any(), || static_read_keys(runtime.view(), String::from_static(&LITERAL_0), String::from_static(&LITERAL_1)))'])
         // a thunk's answer is the static's read where the scope binds
         // nothing, or binds other temporaries; a shared static bound before
@@ -801,10 +801,10 @@ export const proof = {
         frame: () => {
             assertEq(
                 printed(['=>', 0, [1], ['frame', 0]]),
-                "Function::static_function({ fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {\n    let _frame = _self.frame();\n    _frame.item(0)\n} fjs_1 }, 0, [f64_any(0x3ff0000000000000)], Some(\"()=>$0\")).to_any()")
+                "Function::static_function({ fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {\n    let _frame = _self.frame();\n    _frame.item(0).to_any()\n} fjs_1 }, 0, [f64_any(0x3ff0000000000000)], Some(\"()=>$0\")).to_any()")
             assertEq(
                 printed(['=>', 0, [['[]', []], ['{}', []]], ['[]', [['frame', 1], ['frame', 0]]]]),
-                "{\n    let _b0: Any = Array::default().to_any();\n    let _b1: Any = Object::default().to_any();\n    Function::static_function({ fn fjs_5(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {\n        let _frame = _self.frame();\n        [_frame.item(1), _frame.item(0)].to_array().to_any()\n    } fjs_5 }, 0, [_b0.clone(), _b1.clone()], Some(\"()=>[$1,$0]\")).to_any()\n}")
+                "{\n    let _b0: Any = Array::default().to_any();\n    let _b1: Any = Object::default().to_any();\n    Function::static_function({ fn fjs_5(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {\n        let _frame = _self.frame();\n        [_frame.item(1).to_any(), _frame.item(0).to_any()].to_array().to_any()\n    } fjs_5 }, 0, [_b0.clone(), _b1.clone()], Some(\"()=>[$1,$0]\")).to_any()\n}")
             assertEq(
                 printed(['=>', 0, [], 1]),
                 "Function::static_function({ fn fjs_0(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { f64_any(0x3ff0000000000000) } fjs_0 }, 0, [], Some(\"()=>1\")).to_any()")
@@ -814,7 +814,7 @@ export const proof = {
             const read = ['.', ['{}', []], 'a']
             assertStructurallySame(
                 scoped(['[]', [['=>', 0, [read], ['frame', 0]], read]]),
-                ["static LITERAL_0: StaticString = { static UNITS: [u8; 1] = *b\"a\"; ascii(&UNITS) };","static LITERAL_1: StaticString = { static UNITS: [u8; 6] = *b\"()=>$0\"; ascii(&UNITS) };","let _b1: Any = ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }).view().dot_index(Index::String(&LITERAL_0)).end();","[Function::function_with_text({ fn fjs_3(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {","    let _frame = _self.frame();","    _frame.item(0)","} fjs_3 }, 0, [_b1.clone()], Some(String::from_static(&LITERAL_1))).to_any(), _b1.clone()].to_array().to_any()"])
+                ["static LITERAL_0: StaticString = { static UNITS: [u8; 1] = *b\"a\"; ascii(&UNITS) };","static LITERAL_1: StaticString = { static UNITS: [u8; 6] = *b\"()=>$0\"; ascii(&UNITS) };","let _b1: Any = ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }).view().dot_index(Index::String(&LITERAL_0)).end();","[Function::function_with_text({ fn fjs_3(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {","    let _frame = _self.frame();","    _frame.item(0).to_any()","} fjs_3 }, 0, [_b1.clone()], Some(String::from_static(&LITERAL_1))).to_any(), _b1.clone()].to_array().to_any()"])
         },
         /**
          * A nested function captures through its parent: the inner frame
@@ -826,7 +826,7 @@ export const proof = {
         nestedFrame: () => {
             assertEq(
                 printed(['=>', 0, [['[]', []]], ['=>', 0, [['frame', 0]], ['frame', 0]]]),
-                "{\n    let _b0: Any = Array::default().to_any();\n    Function::static_function({ fn fjs_4(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {\n        let _frame = _self.frame();\n        Function::static_function({ fn fjs_3(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {\n            let _frame = _self.frame();\n            _frame.item(0)\n        } fjs_3 }, 0, [_frame.item(0)], Some(\"()=>$0\")).to_any()\n    } fjs_4 }, 0, [_b0.clone()], Some(\"()=>()=>$0\")).to_any()\n}")
+                "{\n    let _b0: Any = Array::default().to_any();\n    Function::static_function({ fn fjs_4(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {\n        let _frame = _self.frame();\n        Function::static_function({ fn fjs_3(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {\n            let _frame = _self.frame();\n            _frame.item(0).to_any()\n        } fjs_3 }, 0, [_frame.item(0).to_any()], Some(\"()=>$0\")).to_any()\n    } fjs_4 }, 0, [_b0.clone()], Some(\"()=>()=>$0\")).to_any()\n}")
         },
         /**
          * A slot the frame does not have is refused, as the JavaScript
@@ -1034,7 +1034,7 @@ export const proof = {
     },
     /**
      * A numeric literal in `a[Number(…)]` can be precomputed. For a dynamic
-     * operand, `Any::number_value` runs after the receiver and before the
+     * operand, `ViewAny::number_value` runs after the receiver and before the
      * access. Inside a region the cast and its operand are one thunk,
      * which the guard runs or skips.
      */
@@ -1042,7 +1042,7 @@ export const proof = {
         /** The key is an operation, so it is a binding of its own, then the cast. */
         dot: () => assertStructurallySame(
             scoped(['.', ['{}', []], ['Number', ['+', 1]]]),
-            ['({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }).view().dot_index(Index::Number(Any::number_value(Any::unary_plus(f64_any(0x3ff0000000000000))))).end()']),
+            ['({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }).view().dot_index(Index::Number(Any::unary_plus(f64_any(0x3ff0000000000000)).view().number_value())).end()']),
         /** A numeric literal uses its precomputed index. */
         literalOperand: () => assertStructurallySame(
             scoped(['.', ['{}', []], ['Number', 1]]),
@@ -1054,7 +1054,7 @@ export const proof = {
         /** Under `?.` the key is a thunk that casts, its operand inside it. */
         optionDot: () => assertStructurallySame(
             scoped(['?.', ['{}', []], ['Number', ['+', 1]]]),
-            ['({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }).view().option_dot_index(|| Index::Number(Any::number_value(Any::unary_plus(f64_any(0x3ff0000000000000))))).end()']),
+            ['({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }).view().option_dot_index(|| Index::Number(Any::unary_plus(f64_any(0x3ff0000000000000)).view().number_value())).end()']),
         /** A value-only thunk can use the same precomputed index. */
         optionDotLiteral: () => assertStructurallySame(
             scoped(['?.', ['{}', []], ['Number', 1]]),
@@ -1062,7 +1062,7 @@ export const proof = {
         /** A `|.` step's key is lazy too. */
         step: () => assertStructurallySame(
             scoped(['?.', ['{}', []], 'a', ['|.', ['Number', ['+', 2]]]]),
-            ['static LITERAL_0: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };','({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }).view().option_dot_index(|| Index::String(&LITERAL_0)).dot_index(|| Index::Number(Any::number_value(Any::unary_plus(f64_any(0x4000000000000000))))).end()']),
+            ['static LITERAL_0: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };','({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }).view().option_dot_index(|| Index::String(&LITERAL_0)).dot_index(|| Index::Number(Any::unary_plus(f64_any(0x4000000000000000)).view().number_value())).end()']),
     },
     /** Empty EDAG sequences retain the evaluator's undefined result. */
     emptySequence: () => assertEq(printed([',', []]), 'Nullish::Undefined.to_any()'),
@@ -1077,7 +1077,7 @@ export const proof = {
         assertEq(printedWith([[x, 'shared_x']])(['[]', [['=>', 0, [], x], x]]), `[${made(1)}, shared_x].to_array().to_any()`)
         assertEq(printedWith([[x, 'shared_x']])(['[]', [x, ['=>', 0, [], x]]]), `[shared_x, ${made(2)}].to_array().to_any()`)
         assertEq(printed(['arg', 2]), 'args.argument(2)')
-        assertEq(printed(['frame', 1]), 'Function::frame(self_).item(1)')
+        assertEq(printed(['frame', 1]), 'Function::frame(self_).item(1).to_any()')
         assertEq(printed(['rest']), 'rest.clone().to_any()')
         assertEq(printed(['self']), 'self_.clone().to_any()')
         assertEq(unwrap(bindingLine([], 'value')(['[]', []])), 'let value: Any = Array::default().to_any();')

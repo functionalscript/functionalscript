@@ -9,71 +9,76 @@ const at = (a, i) => {
 export default at([1, 2, 3], 2);
 ```
 
-A call written as a statement, `f(x);`, is evaluated where it stands and its
-value discarded, as in JavaScript. In a pure language the one thing a
-discarded call can do is fail, which makes the statement the assertion
-form: `assert(i < a.length, "out of range");` is nothing where the
-assertion holds, and the assertion's failure where it does not.
+A call written as a statement, `f(x);`, is evaluated where it stands and its value
+discarded, as in JavaScript. In a pure language the one thing a discarded call can
+do is fail, which makes the statement the assertion form:
+`assert(i < a.length, "out of range");` is nothing where the assertion holds, and
+the assertion's failure where it does not.
 
-It stands wherever a `const` does: at the module level, before the exports
-and among the exported `const`s, in a function's body, in a guard's block,
-in a loop's block and in a case's block. It is ended as every statement is,
-by `;` or where JavaScript inserts one
-([module structure](../../modules/README.md)), so `f(1) f(2)` on one line is
-refused at the second `f`, as JavaScript refuses it.
+## Where It Stands
 
-**It is a `const` nothing can read.** `f(x);` is `const _ = f(x);`, where `_`
-is a name no statement can read: the two are one AST, and the call is
-anchored as an unread `const` is, at the root of its block
-([the anchoring rule](../../operators/anchoring/README.md)). In the EDAG that is the `,`
-node, the graph the comma operator makes of a discarded operand
-([comma](../../operators/comma/README.md)), so `f(x); return y;` and
-`return (f(x), y);` are one graph. A guard's block and a case's block are
-block roots of their own, so `if (c) { assert(a); return 1; }` establishes
-`assert(a)` only where `c` is truthy, as JavaScript does
-([bodies and guards](../../control-flow/guards/README.md)). The FunctionalScript
-writer spells the anchor as a `const` of its block, as it spells every
-anchor: `assert(a);` comes back as `const $1=assert($0);`.
+It stands wherever a `const` does:
 
-The value is any call: of a name, `f(x);`; of a member, `o.f(x);`; a
-guarded call, `f?.(x);` and `o.f?.(x);`; a chain whose last step is a call,
-`o?.f(x).g(y);`; a call of a call, `f(x)(y);`; and a static function's,
-`Object.is(a, b);`. Any other value is refused at the statement's name
-(`unexpected token`): an operator's result discarded, `x;`, `x.y;`,
-`f(x).y;` or `f(x) + 1;`, is almost always a mistake, and a read made only
-for its failure is spelled as a `const` or a comma operand. The
-conversions, `Number(x);` and `String(x);`, are refused the same way: each
-is an operator, not a call
-([operators and functions](../../principles/README.md#operators-and-functions)).
+- at the module level, before the exports and among the exported `const`s;
+- in a function's body;
+- in a guard's block, a loop's block and a case's block.
+
+It is ended as every statement is, by `;` or where JavaScript inserts one
+([module structure](../../modules/README.md)).
+
+## What It Calls
+
+The value is any call:
+
+| Call | Example |
+|------|---------|
+| of a name | `f(x);` |
+| of a member | `o.f(x);` |
+| guarded | `f?.(x);`, `o.f?.(x);` |
+| a chain whose last step is a call | `o?.f(x).g(y);` |
+| a call of a call | `f(x)(y);` |
+| a static function's | `Object.is(a, b);` |
+| led by an array | `[f][0](x);` |
+
 A result meant to be used and forgotten, `xs.concat(ys);` written for
-`return xs.concat(ys);`, compiles: the meaning is JavaScript's, and such a
-warning is a linter's, which ESLint's `no-unused-expressions`, exempting
-calls, does not give by default.
+`return xs.concat(ys);`, compiles: the meaning is JavaScript's, and such a warning
+is a linter's. ESLint's `no-unused-expressions`, exempting calls, does not give it
+by default.
 
-**The statement begins with a name**: an identifier, or `from` or `as`,
-the words a statement may begin with where it is no keyword's. A statement
-opening with anything else is not read. `(`, `[` and a backtick would
-continue the statement before it where no `;` ends it — JavaScript reads
-`f` on one line and `(g)(x)` on the next as `f(g)(x)`, and a backtick there
-as the tagged template `` f`x` ``, which the grammar refuses at its head —
-so the grammar could not tell them from a new statement with one symbol,
-and `(0, o.f)(x);`, `(f(x));` and `` `a`.trim(); `` are refused, never
-split into a statement JavaScript would not see. A prefix opens an
-operator's result, refused as any is. A literal continues nothing before
-it, so a call on one, `"a".trim();`, has no such hazard; it is left out
-because no module calls a member of a constant for its failure, and
-whether to admit it is open.
-A reserved word, `var`, `for` or `else`, begins no statement either, and
-is refused at the word. The comma spells the detached call where a value stands,
+## It Is a `const` Nothing Can Read
+
+`f(x);` is `const _ = f(x);`, where `_` is a name no statement can read. The two
+are one AST, and the call is anchored as an unread `const` is, at the root of its
+block ([the anchoring rule](../../operators/anchoring/README.md)).
+
+- **In the EDAG** that is the `,` node, the graph the comma operator makes of a
+  discarded operand ([comma](../../operators/comma/README.md)), so
+  `f(x); return y;` and `return (f(x), y);` are one graph.
+- **A guard's or a case's block** is a block root of its own, so
+  `if (c) { assert(a); return 1; }` establishes `assert(a)` only where `c` is
+  truthy, as JavaScript does ([bodies and guards](../../control-flow/guards/README.md)).
+- **The FunctionalScript writer** spells the anchor as a `const` of its block, as
+  it spells every anchor: `assert(a);` comes back as `const $1=assert($0);`.
+
+## How a Statement Begins
+
+A call statement begins with a name (an identifier, or `from` or `as`, the words
+a statement may begin with where they are no keyword's) or with `[`.
+
+A `[` on a new line continues the statement before it, as JavaScript reads it:
+
+| Source | Reads as |
+|--------|----------|
+| `f()`, then `[0](x)` on the next line | one expression |
+| `f();`, then `[0](x)` on the next line | two statements |
+
+Where a value stands, the comma spells the detached call:
 `const r = (0, o.f)(x);`.
 
-`"use strict";`, JavaScript's directive, stays refused as it was: a module
-is strict already, so it does nothing, and whether to admit it as the
-nothing it is is a question of its own, open.
+## Assignments
 
-The one assignment the language has, to a loop's variable in its block,
-`x = value;`, is the statement it was ([loops](../../control-flow/loops/README.md));
-anywhere else an assignment is refused at its `=`.
+An assignment, `x = value;`, is a statement of its own: it rebinds a `let`
+variable ([variables](../../bindings/variables/README.md)).
 
 ## Examples
 

@@ -22,6 +22,6 @@ pub fn module() -> Any {
     [(String::from_static(&LITERAL_5), Function::function_with_text({ fn fjs_10(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _frame = _self.frame();
         let _b468: Any = Any::rest(_args, 0).to_any();
-        _frame.view(0).call_args(Values::new(&[_frame.view(1), [String::from_static(&LITERAL_1).to_any(), String::from_static(&LITERAL_7).to_any()].to_array().to_any().view().dot_index(Index::Number(Any::number_value(_b468.view().dot(Index::Element(0)).to_any()))).end().view()]))
+        _frame.item(0).call_args(Values::new(&[_frame.item(1), [String::from_static(&LITERAL_1).to_any(), String::from_static(&LITERAL_7).to_any()].to_array().to_any().view().dot_index(Index::Number(_b468.view().dot(Index::Element(0)).number_value())).end().view()]))
     } fjs_10 }, 0, [_b0.clone(), _b1.clone()], Some(String::from_static(&LITERAL_6))).to_any())].to_object().to_any()
 }

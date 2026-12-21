@@ -18,13 +18,14 @@ impl Primitive {
             Self::Nullish(Nullish::Undefined) => Number::NAN,
             Self::Boolean(value) => value.into(),
             Self::Number(value) => value,
-            Self::String(value) => {
-                let text: std::string::String = value.into();
-                string_to_number(&text).into()
-            }
+            Self::String(value) => read_string(&value),
             Self::BigInt(_) => throw(error::bigint_to_number()),
         }
     }
+}
+
+pub(super) fn read_string(value: &crate::vm::String) -> Number {
+    string_to_number(&std::string::String::from(value)).into()
 }
 
 /// `StringToNumber`: the literal [`scan`] finds, read as an `f64`. The

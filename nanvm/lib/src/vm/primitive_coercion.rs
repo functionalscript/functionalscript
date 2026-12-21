@@ -89,7 +89,11 @@ impl Any {
             Ok(p) => return p,
             Err(value) => value,
         };
-        match value.unpack_ref() {
+        value.convert_object(preferred_type)
+    }
+
+    pub(super) fn convert_object(&self, preferred_type: ToPrimitivePreferredType) -> Primitive {
+        match self.unpack_ref() {
             Ref::Object(o) => {
                 ordinary_to_primitive(preferred_type, [VALUE_OF, TO_STRING], |m| obj_method(o, m))
             }

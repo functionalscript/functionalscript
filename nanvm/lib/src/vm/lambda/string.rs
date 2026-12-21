@@ -60,15 +60,15 @@ pub(super) fn string() -> [Named; 22] {
 }
 
 pub(super) fn at(s: crate::vm::ViewString<'_>, args: &[Any]) -> Any {
-    s.at(argument(args, 0).to_any())
+    s.at(argument(args, 0))
 }
 
 pub(super) fn char_at(s: crate::vm::ViewString<'_>, args: &[Any]) -> Any {
-    s.char_at(argument(args, 0).to_any()).to_any()
+    s.char_at(argument(args, 0)).to_any()
 }
 
 pub(super) fn char_code_at(s: crate::vm::ViewString<'_>, args: &[Any]) -> Any {
-    s.char_code_at(argument(args, 0).to_any()).to_any()
+    s.char_code_at(argument(args, 0)).to_any()
 }
 
 pub(super) fn is_well_formed(s: crate::vm::ViewString<'_>, _: &[Any]) -> Any {
@@ -88,51 +88,41 @@ pub(super) fn to_upper_case(s: crate::vm::ViewString<'_>, _: &[Any]) -> Any {
 }
 
 pub(super) fn includes(s: crate::vm::ViewString<'_>, args: &[Any]) -> Any {
-    s.includes(argument(args, 0).to_any(), argument(args, 1).to_any())
-        .to_any()
+    s.includes(argument(args, 0), argument(args, 1)).to_any()
 }
 
 pub(super) fn index_of(s: crate::vm::ViewString<'_>, args: &[Any]) -> Any {
-    let found = s.index_of(argument(args, 0).to_any(), argument(args, 1).to_any());
+    let found = s.index_of(argument(args, 0), argument(args, 1));
     index_or_minus_one(found)
 }
 
 pub(super) fn last_index_of(s: crate::vm::ViewString<'_>, args: &[Any]) -> Any {
-    let found = s.last_index_of(argument(args, 0).to_any(), argument(args, 1).to_any());
+    let found = s.last_index_of(argument(args, 0), argument(args, 1));
     index_or_minus_one(found)
 }
 
 pub(super) fn ends_with(s: crate::vm::ViewString<'_>, args: &[Any]) -> Any {
-    s.ends_with(argument(args, 0).to_any(), argument(args, 1).to_any())
-        .to_any()
+    s.ends_with(argument(args, 0), argument(args, 1)).to_any()
 }
 
 pub(super) fn slice(s: crate::vm::ViewString<'_>, args: &[Any]) -> Any {
-    s.slice(argument(args, 0).to_any(), argument(args, 1).to_any())
-        .to_any()
+    s.slice(argument(args, 0), argument(args, 1)).to_any()
 }
 
 pub(super) fn substring(s: crate::vm::ViewString<'_>, args: &[Any]) -> Any {
-    s.substring(argument(args, 0).to_any(), argument(args, 1).to_any())
-        .to_any()
+    s.substring(argument(args, 0), argument(args, 1)).to_any()
 }
 
 pub(super) fn repeat(s: crate::vm::ViewString<'_>, args: &[Any]) -> Any {
-    s.repeat(argument(args, 0).to_any()).to_any()
+    s.repeat(argument(args, 0)).to_any()
 }
 
 pub(super) fn pad_start(s: crate::vm::ViewString<'_>, args: &[Any]) -> Any {
-    s.pad(argument(args, 0).to_any(), argument(args, 1).to_any(), true)
-        .to_any()
+    s.pad(argument(args, 0), argument(args, 1), true).to_any()
 }
 
 pub(super) fn pad_end(s: crate::vm::ViewString<'_>, args: &[Any]) -> Any {
-    s.pad(
-        argument(args, 0).to_any(),
-        argument(args, 1).to_any(),
-        false,
-    )
-    .to_any()
+    s.pad(argument(args, 0), argument(args, 1), false).to_any()
 }
 
 pub(super) fn trim(s: crate::vm::ViewString<'_>, _: &[Any]) -> Any {

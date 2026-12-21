@@ -635,6 +635,37 @@ export const viaL1 = (lowerValue, scope, name, fits, vs, native, wrap = x => x) 
     return (native !== null && numbered(name, types) ? numberPath(pure, scope, xs[1], types, native, slow) : null) ?? ok(slow(xs[1]))
 }
 
+/**
+ * `===`, or `!==` where `negated`, of a value and a string literal, in a
+ * program that links L1's native rows: a value of `any` is matched once,
+ * and only a string is compared, by the native row `stringEqual`, which
+ * answers at once for one box. Any other kind is not the literal. A value
+ * of another type is L1's `strictEquals`, as `===` of it is. `null` where
+ * neither operand is a string literal or the module imports no `Native`.
+ *
+ * @type {(lowerValue: _LowerValue, scope: _Scope, a: Value, b: Value, negated: boolean) => Result<Term, string> | null}
+ */
+export const stringIs = (lowerValue, scope, a, b, negated) => {
+    const k = typeof b === 'string' ? 1 : typeof a === 'string' ? 0 : -1
+    const f = l1Of(scope, 'strictEquals')
+    if (k < 0 || f === null || !scope.ir.imports.some(([m]) => m === 'Native')) { return null }
+    return settled(lowerValue, scope, [a, b], (s, xs) => {
+        const [x, c] = [assertNotNullish(xs[Number(1 - k)]), assertNotNullish(xs[Number(k)])]
+        const typed = typeOf(s.ir)(x)
+        if (typed[0] === 'error') { return typed }
+        const t = typed[1]
+        /** The answer, negated where `!==`. @type {(y: Term) => Term} */
+        const answer = y => negated ? not(y) : y
+        if (equal(t, string)) { return ok(answer(call('Native', 'stringEqual', [x, c]))) }
+        if (t[0] === 'sealed' && isAny(t)) {
+            // The arm's binder is read by the row alone, so one name serves every match of the function.
+            return ok(answer((t[3] ?? kinds).includes('string') ? match(x, [[['string'], '#string', call('Native', 'stringEqual', [get('#string'), c])], [null, null, false_]]) : false_))
+        }
+        const y = asAny(t, x)
+        return y === null ? refuse(s)(`strictEquals of ${show(t)} and a string is not in this slice`) : ok(answer(call('self', f, [y, assertNotNullish(asAny(string, c))])))
+    })
+}
+
 /** A record of pure fields as a Containers object, which a term may build at each of its uses. */
 export const objectOfRecord = recordObject(true)
 

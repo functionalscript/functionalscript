@@ -14,6 +14,11 @@ returned or threw.
 
 The compiler demo has no programs for this page yet: its accepted and refused examples are a follow-up.
 
+### What Is Refused
+
+- **`f.name`** is refused at the key of `.`, valid JavaScript refused by design
+  ([built-in names](../../property-access/built-in-names/README.md)).
+
 ### Links
 
 - The identity of a function group is designed in [function groups](../../design/function-groups.md).
