@@ -1203,36 +1203,46 @@ const loopUpdate = (w, native) => {
     }
 }
 
-/** A prepared instruction has exactly one Rust spelling. @type {(s: _Context, st: Statement) => Result<Printed<readonly string[]>, readonly unknown[]>} */
+/** @type {(s: _Context, st: Statement) => Result<Printed<readonly string[]>, readonly unknown[]>} */
 const statement = (s, st) => ok(/** @type {Printed<readonly string[]>} */ (mapGet(/** @type {NonNullable<_Context['ready']>} */ (s.ready)[1], st)))
 
-/** A statement loop and a terminal loop share their lexical target and body. @type {(s: _Context, loop: readonly ['loop', LoopTarget, Block]) => Result<Printed<readonly string[]>, readonly unknown[]>} */
+/** Loops share a target and body. @type {(s: _Context, loop: readonly ['loop', LoopTarget, Block]) => Result<Printed<readonly string[]>, readonly unknown[]>} */
 const loopText = (s, loop) => map1(parts => [`'${loopLabel(s, loop[1])}: ${s.tokens.keyword('loop')} ${braced(parts)}`])(block(s, loop[2]))
 
-/** One binding spelling for compiler temporaries and corpus-supplied names. @type {(tokens: _Tokens, name: string, mutable: boolean, value: Result<Printed<string>, readonly unknown[]>) => Result<Printed<string>, readonly unknown[]>} */
+/** Rust binding declaration. @type {(tokens: _Tokens, name: string, mutable: boolean, value: Result<Printed<string>, readonly unknown[]>) => Result<Printed<string>, readonly unknown[]>} */
 const declaration = (tokens, name, mutable, value) => map1(text => `${tokens.keyword('let')} ${mutable ? `${tokens.keyword('mut')} ` : ''}${name}: Any = ${text};`)(value)
 
-/** The view of a value the names pass found to be seen where it lives. @type {(s: _Context, v: Value) => Printed<string>} */
+/** Require a known view. @type {(s: _Context, v: Value) => Printed<string>} */
 const viewOf = (s, v) => {
     const view = seen(s, v)
     assert(view !== undefined)
     return view
 }
 
-/** Recognize only `isArray(a) ? a : [...a]` with three reads of the same binding.
- * @type {(value: Value) => BindingId | undefined} */
+/** @type {(v: Value) => BindingId | undefined} */
+const refId = v => {
+    if (!(v instanceof Array)) { return undefined }
+    const [tag, id] = v
+    return tag === 'ref' ? id : undefined
+}
+
+/** Match `isArray(a) ? a : [...a]`. @type {(value: Value) => BindingId | undefined} */
 const destructureSource = value => {
-    if (!(value instanceof Array) || value[0] !== 'if') { return undefined }
-    const test = value[1]
-    if (!(test instanceof Array) || test[0] !== 'instanceof' || test[2] !== 'Array') { return undefined }
-    const input = test[1]
-    if (!(input instanceof Array) || input[0] !== 'ref') { return undefined }
-    const yes = thunkValue(['block', value[2]])
-    const no = thunkValue(['block', value[3]])
-    const item = no instanceof Array && no[0] === 'array' && no[1].length === 1 ? no[1][0] : undefined
-    return yes instanceof Array && yes[0] === 'ref' && yes[1] === input[1]
-        && item instanceof Array && item[0] === '...' && item[1] instanceof Array && item[1][0] === 'ref' && item[1][1] === input[1]
-        ? input[1] : undefined
+    if (!(value instanceof Array)) { return undefined }
+    const [tag, test, yes, no] = value
+    if (tag !== 'if' || !(test instanceof Array)) { return undefined }
+    const [op, input, type] = test
+    if (op !== 'instanceof' || type !== 'Array') { return undefined }
+    const id = refId(input)
+    if (id === undefined || refId(thunkValue(['block', yes])) !== id) { return undefined }
+    const other = thunkValue(['block', no])
+    if (!(other instanceof Array)) { return undefined }
+    const [kind, items] = other
+    if (kind !== 'array' || items.length !== 1) { return undefined }
+    const [item] = items
+    if (!(item instanceof Array)) { return undefined }
+    const [spread, source] = item
+    return spread === '...' && refId(source) === id ? id : undefined
 }
 
 /** A local that is a view of `value`. @type {(s: _Context, id: BindingId, mutable: boolean, value: Value) => Printed<readonly string[]>} */
@@ -1804,17 +1814,17 @@ const consumedReads = (s, value) => {
 /** Derived views expire before a write that ends the iteration.
  * @type {(statements: readonly Statement[], i: number, id: BindingId, slot: BindingId) => boolean} */
 const destructuredBeforeContinue = (statements, i, id, slot) => {
-    const next = statements.at(i + 1)
-    const last = statements.at(-1)
-    if (next?.[0] !== 'define' || destructureSource(next[2]) !== id || last?.[0] !== 'if') { return false }
+    const [tag, , value] = statements.at(i + 1) ?? []
+    const [last, , yes, no] = statements.at(-1) ?? []
+    if (tag !== 'define' || destructureSource(value) !== id || last !== 'if') { return false }
     /** @type {Stack<Block>} */
-    let paths = pushAll([last[2], last[3]], null)
+    let paths = pushAll([yes, no], null)
     while (paths !== null) {
         /** @type {NonNullable<Stack<Block>>} */
         const { top, rest } = paths
-        const end = top.statements.at(-1)
-        if (end?.[0] === 'write' && end[1] === slot && top.exit[0] === 'continue') { return true }
-        paths = end?.[0] === 'if' ? pushAll([end[2], end[3]], rest) : rest
+        const [end, target, left, right] = top.statements.at(-1) ?? []
+        if (end === 'write' && target === slot && top.exit[0] === 'continue') { return true }
+        paths = end === 'if' ? pushAll([left, right], rest) : rest
     }
     return false
 }
