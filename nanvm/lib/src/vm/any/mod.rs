@@ -17,6 +17,7 @@ mod neg;
 mod not;
 mod nullish_coalescing;
 mod object_spread;
+mod operand;
 mod option_call;
 mod or;
 mod partial_eq;
@@ -297,10 +298,7 @@ impl Any {
     /// The result of `Number(value)` for a computed property key. Unlike
     /// `ToNumber`, the explicit cast also accepts a BigInt.
     pub fn number_value(self) -> Number {
-        match self.to_numeric() {
-            Numeric::Number(n) => n,
-            Numeric::BigInt(b) => b.to_number(),
-        }
+        self.view().number_value()
     }
 
     /// `BigInt(value)`: ordinary primitive conversion with the number hint,
@@ -441,11 +439,7 @@ impl Any {
     }
 
     pub fn to_number(self) -> Number {
-        if self.is_function() {
-            // Function source produces NaN even when its text is unavailable.
-            return Number::NAN;
-        }
-        self.coerce(ToPrimitivePreferredType::Number, Primitive::into_number)
+        self.view().to_number()
     }
 
     pub fn to_numeric(self) -> Numeric {

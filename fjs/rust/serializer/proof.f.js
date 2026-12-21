@@ -212,8 +212,8 @@ export const proof = {
             ...fn, self: null, rest: null, captures: [{ binding: captured, value: ['ref', y] }], body: yielding([body]),
         }])
         const fixed = called(['()', ['ref', captured], [['ref', x], ['+', ['ref', x]], ['ref', captured]]])
-        assert(fixed.includes('_frame.view(0).call_args(Values::new(&[Any::view_argument(_args, 0), Any::unary_plus('), fixed)
-        assert(fixed.includes('Any::argument(_args, 0)') && fixed.includes(', _frame.view(0)]))'), fixed)
+        assert(fixed.includes('_frame.view(0).call_args(Values::new(&[Any::view_argument(_args, 0), Any::view_argument(_args, 0).to_number()'), fixed)
+        assert(!fixed.includes('Any::argument(_args, 0)') && fixed.includes(', _frame.view(0)]))'), fixed)
         const spread = called(['()', ['ref', captured], [['...', ['ref', x]]]])
         assert(spread.includes('_frame.view(0).call('), spread)
         const kept = called(['array', [['ref', captured], ['ref', x]]])
@@ -271,7 +271,7 @@ export const proof = {
             body: yielding([['array', [['.', ['ref', 9], 'a', ['|()', []]], ['.', ['ref', x], ['Number', made]]]]]),
         }])
         // A property of a slot read by itself is seen where the slot holds it, and copied where it is kept.
-        assert(slots.includes('_frame.view(0).dot_index(') && slots.includes('Any::view_argument(_args, 0).dot(Index::Number(Any::number_value('), slots)
+        assert(slots.includes('_frame.view(0).dot_index(') && slots.includes('Any::view_argument(_args, 0).dot(Index::Number(') && slots.includes('.number_value()'), slots)
     },
     /**
      * `===` and `!==` only read their operands, so both are borrowed. A slot
@@ -527,7 +527,7 @@ export const proof = {
         assertEq(shared.split('Index::String(&LITERAL_0)').length, 3)
         assert(shared.includes('String::from_static(&LITERAL_0).to_any()'))
         const computed = /** @type {const} */ (['Number', 1n])
-        const key = 'Index::Number(Any::number_value(BigInt::from_static(&LITERAL_0).to_any()))'
+        const key = 'Index::Number(BigInt::from_static(&LITERAL_0).to_any().view().number_value())'
         const optional = print([], ['?.', null, computed, ['|.', computed]])
         assert(optional.includes(`Nullish::Null.to_any().view().option_dot_index(|| ${key}).dot_index(|| ${key}).end()`), optional)
         assert(print([], ['memberPresent', null, computed]).includes(`Nullish::Null.to_any().view().member_present_index(${key}, runtime.view())`))
@@ -1246,6 +1246,33 @@ export const proof = {
             assert(unwrap(scope(body, options)).lines.join('\n').includes('while'))
         }
     },
+    borrowedOperands: () => {
+        const parameter = /** @type {const} */ (['ref', x])
+        const code = inFunction([], ['array', [
+            ['-', parameter, 1], ['<', parameter, 2], ['.', parameter, ['Number', parameter]],
+            ['Number', parameter], ['BigInt', parameter], ['String', parameter], ['~', parameter],
+        ]])
+        assert(!code.includes('Any::argument('), code)
+        assert(code.includes('Index::Number(Any::view_argument(_args, 0).number_value())'), code)
+        assert(code.includes('Any::view_argument(_args, 0) - '), code)
+        assert(code.includes('.bitwise_not()'), code)
+        const supplied = unwrap(scope(yielding([['-', parameter, 1]]), options, [{ binding: x, text: 'supplied()' }]))
+        assert(supplied.lines.join(' ').includes('supplied()'), supplied)
+        // The last read of the snapshot precedes the write.
+        /** @type {Block['statements']} */
+        const reads = [
+            ['slot', 10, ['+', 1], true],
+            ['define', 14, ['!', ['ref', 10]]],
+            ['define', 11, ['ref', 10]],
+            ['define', 12, ['-', ['ref', 11], 1]],
+            ['define', 13, ['*', ['ref', 11], 2]],
+            ['write', 10, ['ref', 12]],
+        ]
+        const safe = inFunction(reads, ['ref', 13])
+        assert(safe.includes("let _b11: ViewAny<'_> = _b10.view();"), safe)
+        const live = inFunction(reads, ['ref', 11])
+        assert(live.includes('let _b11: Any = _b10.clone();'), live)
+    },
     loopOwnership: () => {
         const target = /** @type {const} */ ({ kind: 'loop', index: 1 })
         const slot = /** @type {const} */ (['ref', x])
@@ -1258,23 +1285,26 @@ export const proof = {
         }]], ['ref', 3])
         const current = /** @type {const} */ (['ref', 4])
         for (const value of /** @type {readonly Value[]} */ ([
-            ['()', current, []], ['()', current, [1]], ['-', current], ['+', current, 1], ['-', 1, current],
+            ['()', current, []], ['()', current, [1]], ['-', current], ['+', current, 1], ['-', 1, current], ['+', current, current],
         ])) { assert(!rendered(value).includes('.clone()'), value) }
-        // Both operands need the old state, or a later argument reads it again.
+        // Retain the snapshot across a call or when storing both values.
         for (const value of /** @type {readonly Value[]} */ ([
-            ['+', current, current], ['()', current, [current]], ['array', [current, current]],
+            ['()', current, [current]], ['array', [current, current]], ['+', current, ['()', current, []]],
         ])) { assert(rendered(value).includes('.clone()'), value) }
         for (const value of /** @type {readonly Value[]} */ ([1, ['-', 1]])) {
             assert(rendered(value).includes('.clone()'), value)
         }
         assert(rendered(['-', current], true).includes('.clone()'))
+        for (const guard of /** @type {readonly Value[]} */ ([
+            ['!', snapshot], ['<', 1, snapshot], ['===', ['!', snapshot], 'function'],
+        ])) { assert(rendered(['-', current], guard).includes('.clone()'), guard) }
         const throwingGuard = /** @type {const} */ (['block', { statements: [], exit: ['throw', false] }])
         const guarded = print([['while', {
             target, slot: x, initial: false, mutable: false, result: y, condition: throwingGuard, body: yielding([]),
         }]], ['ref', y])
         assert(guarded.includes('Any::throw(false.to_any())'))
         assert(rendered(['-', current], ['!==', ['typeof', snapshot], 'string']).includes('.typeof_()'))
-        assert(rendered(['-', current], ['===', snapshot, 'function']).includes('.clone()'))
+        assert(!rendered(['-', current], ['===', snapshot, 'function']).includes('.clone()'))
     },
     chains: () => {
         /** @type {readonly Value[]} */

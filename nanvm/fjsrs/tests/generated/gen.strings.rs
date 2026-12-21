@@ -23,7 +23,7 @@ pub fn module() -> Any {
     static LITERAL_3: StaticString = { static UNITS: [u8; 10] = *b"($0)=>!!$0"; ascii(&UNITS) };
     static LITERAL_4: StaticString = { static UNITS: [u8; 31] = *b"function is() { [native code] }"; ascii(&UNITS) };
     let (runtime, builtin_object_is) = {
-        static FUNCTION_10: StaticFunction = StaticFunction { code: { fn fjs_10(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::logical_and(strict_eq(Any::view_argument(_args, 0), f64_any(0x0).view()), || Any::lt(f64_any(0x3ff0000000000000) / Any::argument(_args, 0), f64_any(0x0))) } fjs_10 }, length: 1, text: Some(&LITERAL_0) };
+        static FUNCTION_10: StaticFunction = StaticFunction { code: { fn fjs_10(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::logical_and(strict_eq(Any::view_argument(_args, 0), f64_any(0x0).view()), || Any::lt(f64_any(0x3ff0000000000000).view() / Any::view_argument(_args, 0), f64_any(0x0))) } fjs_10 }, length: 1, text: Some(&LITERAL_0) };
         let _b10: Any = Function::from_static(&FUNCTION_10).to_any();
         static FUNCTION_13: StaticFunction = StaticFunction { code: { fn fjs_13(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { strict_ne(Any::view_argument(_args, 0), Any::view_argument(_args, 0)) } fjs_13 }, length: 1, text: Some(&LITERAL_1) };
         let _b13: Any = Function::from_static(&FUNCTION_13).to_any();

@@ -280,7 +280,7 @@ mod tests {
     /// past `2³² − 1` code units: refused, counted without building it.
     #[test]
     fn too_long_is_refused_before_it_is_built() {
-        let wide: String = s("a").repeat(92_681.0.to_any());
+        let wide: String = s("a").repeat(92_681.0.to_any().view());
         assert_throws(
             || wide.replace_all(a(""), a("$`")),
             error::string_too_long(),
@@ -292,7 +292,7 @@ mod tests {
     /// length, not copied.
     #[test]
     fn too_long_answers_are_refused_before_they_are_copied() {
-        let wide: String = s("a").repeat(65_536.0.to_any());
+        let wide: String = s("a").repeat(65_536.0.to_any().view());
         let itself =
             Function::static_function(|_, args| args.item(2), 0, [].to_array(), None).to_any();
         assert_throws(|| wide.replace_all(a(""), itself), error::string_too_long());

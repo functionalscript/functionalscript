@@ -74,7 +74,7 @@ pub fn module() -> Any {
         let _b64: Any = _b63.view().dot(Index::Element(0)).to_any();
         let _b67: Any = if _b64.view().strict_eq(Nullish::Undefined.to_any().view()) { f64_any(0x4010000000000000) } else { _b64.clone() };
         let _b68: Any = _b63.view().dot(Index::Element(1)).to_any();
-        let _b72: Any = if _b68.view().strict_eq(Nullish::Undefined.to_any().view()) { _b67.clone() + f64_any(0x3ff0000000000000) } else { _b68.clone() };
+        let _b72: Any = if _b68.view().strict_eq(Nullish::Undefined.to_any().view()) { _b67.view() + f64_any(0x3ff0000000000000).view() } else { _b68.clone() };
         let _b73: Any = _b63.clone().view().known_dot(&member_functions::SLICE).end_call(|| [f64_any(0x4008000000000000)]);
         static FUNCTION_75: StaticFunction = StaticFunction { code: { fn fjs_75(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_5).to_any()) } fjs_75 }, length: 0, text: Some(&LITERAL_4) };
         let _b75: Any = Function::from_static(&FUNCTION_75).to_any();

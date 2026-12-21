@@ -108,7 +108,7 @@ pub fn module() -> Any {
         let _b39: Any = builtin_object_values.clone();
         let _b40: Any = _b39.view().dot(Index::String(&LITERAL_25)).to_any();
         let _b41: Any = builtin_object_values.clone();
-        let _b42: Any = _b41.clone().to_string().to_any();
+        let _b42: Any = _b41.view().string_value().to_any();
         let _b43: Any = [_b32.clone(), _b34.clone(), _b36.clone(), _b38.clone(), _b40.clone(), _b42.clone()].to_array().to_any();
         let _b44: Any = _b5.view().dot(Index::Element(0)).to_any();
         let _b45: Any = strict_eq(_b44.view(), _b1.view());
@@ -117,7 +117,7 @@ pub fn module() -> Any {
         let _b48: Any = strict_eq(_b46.view(), _b47.view());
         let _b49: Any = _b5.view().dot(Index::Element(2)).to_any();
         let _b55: Any = [{ static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_26, StaticAny::number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() }, (f64_any(0x0) * f64_any(0x4024000000000000)) + f64_any(0x3ff0000000000000)].to_array().to_any();
-        let _b59: Any = [f64_any(0x0), (_b55.view().dot(Index::Element(1)).to_any() * f64_any(0x4024000000000000)) + f64_any(0x4000000000000000)].to_array().to_any();
+        let _b59: Any = [f64_any(0x0), (_b55.view().dot(Index::Element(1)) * f64_any(0x4024000000000000).view()) + f64_any(0x4000000000000000)].to_array().to_any();
         [(String::from_static(&LITERAL_27), [_b17.clone(), _b18.clone(), _b20.clone(), _b22.clone(), _b25.clone(), _b27.clone(), _b43.clone(), [_b45.clone(), _b48.clone(), strict_eq(_b49.view(), _b3.view())].to_array().to_any(), [_b0.clone().view().call_args(Values::new(&[_b55.view().dot(Index::Element(0)), _b59.view().dot(Index::Element(0))])), _b59.view().dot(Index::Element(1)).to_any()].to_array().to_any()].to_array().to_any())].to_object().to_any()
     }), (String::from_static(&LITERAL_28), {
         static OBJECT_69: StaticObject<1> = StaticObject::new([(&LITERAL_5, StaticAny::number(f64::from_bits(0x401c000000000000)))]);

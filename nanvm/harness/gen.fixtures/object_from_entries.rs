@@ -44,7 +44,7 @@ pub fn module() -> Any {
                 let _b8594: Any = _b9992.clone();
                 let _b8595: Any = _b9993.clone();
                 let _b8596: Any = _b9994.clone();
-                if Any::lt(_b8596.clone(), Any::view_argument(_args, 0).dot(Index::String(&LITERAL_2)).to_any()).view().to_boolean() {
+                if _b8596.clone().view().lt(Any::view_argument(_args, 0).dot(Index::String(&LITERAL_2))).view().to_boolean() {
                     let _b49: Any = if _b8596.view().strict_eq(_b8595.view()) { [{
                         let _b9996: ViewAny<'_> = _b8593.view();
                         let _b9997: ViewAny<'_> = _b8594.view();
@@ -61,7 +61,7 @@ pub fn module() -> Any {
                                 let _b29: Any = spread_object([spread_entries(_b4338.dot(Index::String(&LITERAL_4)).to_any()), spread_entries(_b4339.clone())]);
                                 let _b10003: ViewAny<'_> = _b4338.dot(Index::String(&LITERAL_5));
                                 let _b10004: Any = _b29;
-                                let _b10005: Any = _b4340.clone() * f64_any(0x4000000000000000);
+                                let _b10005: Any = _b4340.view() * f64_any(0x4000000000000000).view();
                                 _b9999 = _b10003;
                                 _b10000 = _b10004;
                                 _b10001 = _b10005;
@@ -75,11 +75,11 @@ pub fn module() -> Any {
                         let _b4357: Any = _b10002;
                         let _b40: Any = _b4357;
                         [(String::from_static(&LITERAL_4), _b40.view().dot(Index::Element(1)).to_any()), (String::from_static(&LITERAL_3), _b40.view().dot(Index::Element(2)).to_any()), (String::from_static(&LITERAL_5), _b40.view().dot(Index::Element(0)).to_any())].to_object().to_any()
-                    }, Object::default().to_any(), _b8595.clone() + f64_any(0x4020000000000000)].to_array().to_any() } else { [_b8593.clone(), _b8594.clone(), _b8595.clone()].to_array().to_any() };
-                    let _b51: ViewAny<'_> = Any::view_argument(_args, 0).dot(Index::Number(Any::number_value(_b8596.clone())));
+                    }, Object::default().to_any(), _b8595.view() + f64_any(0x4020000000000000).view()].to_array().to_any() } else { [_b8593.clone(), _b8594.clone(), _b8595.clone()].to_array().to_any() };
+                    let _b51: ViewAny<'_> = Any::view_argument(_args, 0).dot(Index::Number(_b8596.view().number_value()));
                     let _b9984: Any = if Any::logical_or(strict_eq(_b51, Nullish::Null.to_any().view()), || Any::logical_and(strict_ne(_b51.typeof_().view(), String::from_static(&LITERAL_6).to_any().view()), || strict_ne(_b51.typeof_().view(), String::from_static(&LITERAL_7).to_any().view()))).view().to_boolean() { Any::throw(String::from_static(&LITERAL_8).to_any()) } else { Array::default().to_any() };
                     let _b65: Any = spread_object([spread_entries(_b49.view().dot(Index::Element(1)).to_any()), property_item((_b51.dot(Index::Element(0)).to_any()).to_string(), _b51.dot(Index::Element(1)).to_any())]);
-                    let _b66: Any = _b8596.clone() + f64_any(0x3ff0000000000000);
+                    let _b66: Any = _b8596.view() + f64_any(0x3ff0000000000000).view();
                     let _b10007: ViewAny<'_> = _b49.view().dot(Index::Element(0));
                     let _b10008: Any = _b65;
                     let _b10009: ViewAny<'_> = _b49.view().dot(Index::Element(2));

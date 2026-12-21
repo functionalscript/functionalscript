@@ -1,10 +1,8 @@
 use super::Array;
+use crate::vm::VAny;
 use crate::{
     common::sized_index::SizedIndex,
-    vm::{
-        Any,
-        position::{clamped, relative},
-    },
+    vm::position::{clamped, relative},
 };
 
 impl Array {
@@ -14,7 +12,7 @@ impl Array {
     /// found. `from` is a [`relative`] position clamped into the array, `0`
     /// for `undefined`. An empty array answers `false` before `from` is
     /// converted, so a bigint `from` throws only on a non-empty one.
-    pub(crate) fn includes(&self, x: crate::vm::VAny<'_>, from: Any) -> bool {
+    pub(crate) fn includes(&self, x: VAny<'_>, from: VAny<'_>) -> bool {
         let len = self.length();
         if len == 0 {
             return false;
@@ -36,26 +34,29 @@ mod tests {
     }
     #[test]
     fn finds_by_same_value_zero() {
-        assert!(array().includes(3.0.to_any().view(), Any::undefined()));
-        assert!(array().includes(f64::NAN.to_any().view(), Any::undefined()));
-        assert!(!array().includes(2.0.to_any().view(), Any::undefined()));
-        assert!(!array().includes(Any::from(String::from_utf8("1")).view(), Any::undefined()));
+        assert!(array().includes(3.0.to_any().view(), Any::undefined().view()));
+        assert!(array().includes(f64::NAN.to_any().view(), Any::undefined().view()));
+        assert!(!array().includes(2.0.to_any().view(), Any::undefined().view()));
+        assert!(!array().includes(
+            Any::from(String::from_utf8("1")).view(),
+            Any::undefined().view()
+        ));
     }
 
     #[test]
     fn from_a_position() {
-        assert!(!array().includes(1.0.to_any().view(), 1.0.to_any()));
-        assert!(array().includes(3.0.to_any().view(), (-1.0f64).to_any()));
-        assert!(array().includes(1.0.to_any().view(), (-9.0f64).to_any()));
-        assert!(!array().includes(3.0.to_any().view(), 3.0.to_any()));
+        assert!(!array().includes(1.0.to_any().view(), 1.0.to_any().view()));
+        assert!(array().includes(3.0.to_any().view(), (-1.0f64).to_any().view()));
+        assert!(array().includes(1.0.to_any().view(), (-9.0f64).to_any().view()));
+        assert!(!array().includes(3.0.to_any().view(), 3.0.to_any().view()));
     }
 
     #[test]
     fn empty_answers_before_converting() {
         let one: Any = bigint_any(1);
-        assert!(!Array::default().includes(1.0.to_any().view(), one.clone()));
+        assert!(!Array::default().includes(1.0.to_any().view(), one.clone().view()));
         assert_throws(
-            || array().includes(1.0.to_any().view(), one),
+            || array().includes(1.0.to_any().view(), one.view()),
             error::bigint_to_number(),
         );
     }

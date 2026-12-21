@@ -13,7 +13,7 @@ pub fn module() -> Any {
     static LITERAL_1: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
     static LITERAL_2: StaticString = { static UNITS: [u8; 32] = *b"(...$1)=>[$0.length,$0($1[0],1)]"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::LENGTH as LITERAL_3;
-    static FUNCTION_3: StaticFunction = StaticFunction { code: { fn fjs_3(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::argument(_args, 0) + Any::argument(_args, 1) } fjs_3 }, length: 2, text: Some(&LITERAL_0) };
+    static FUNCTION_3: StaticFunction = StaticFunction { code: { fn fjs_3(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::view_argument(_args, 0) + Any::view_argument(_args, 1) } fjs_3 }, length: 2, text: Some(&LITERAL_0) };
     let _b3: Any = Function::from_static(&FUNCTION_3).to_any();
     { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_10(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b468: Any = Any::rest(_args, 0).to_any();

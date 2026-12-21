@@ -1,8 +1,9 @@
 use super::Array;
+use crate::vm::VAny;
 use crate::{
     common::sized_index::SizedIndex,
     vm::{
-        Any, ToArray, error,
+        ToArray, error,
         position::{in_range, relative},
         throw,
     },
@@ -14,7 +15,7 @@ impl Array {
     /// element at `index` replaced by `value`. `index` is a [`relative`]
     /// position, unclamped: one outside the array is a `RangeError`, before
     /// anything is copied.
-    pub(crate) fn with(&self, index: Any, value: crate::vm::VAny<'_>) -> Array {
+    pub(crate) fn with(&self, index: VAny<'_>, value: VAny<'_>) -> Array {
         let len = self.length();
         let Some(k) = in_range(relative(index, len), len) else {
             throw(error::invalid_index());
@@ -38,7 +39,7 @@ mod tests {
 
     fn with(index: f64) -> Vec<Any> {
         let a: Array = [1.0.to_any(), 2.0.to_any()].to_array();
-        a.with(index.to_any(), 0.0.to_any().view())
+        a.with(index.to_any().view(), 0.0.to_any().view())
             .into_iter()
             .collect()
     }

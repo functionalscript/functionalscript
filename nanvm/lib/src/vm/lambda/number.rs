@@ -31,24 +31,24 @@ pub(super) fn number() -> [Named; 3] {
 }
 
 /// A digit count: `ToIntegerOrInfinity` of it, or `None` when `undefined`.
-fn digits(v: Any) -> Option<f64> {
-    v.defined().map(Any::to_integer_or_infinity)
+fn digits(v: crate::vm::VAny<'_>) -> Option<f64> {
+    v.defined().map(crate::vm::VAny::to_integer_or_infinity)
 }
 
 /// An `undefined` count is `0`, which `ToIntegerOrInfinity` answers too.
 pub(super) fn to_fixed(n: Number, args: &[Any]) -> Any {
-    let f = digits(argument(args, 0).to_any()).unwrap_or(0.0);
+    let f = digits(argument(args, 0)).unwrap_or(0.0);
     n.to_fixed(f).to_any()
 }
 
 pub(super) fn to_exponential(n: Number, args: &[Any]) -> Any {
-    let f = digits(argument(args, 0).to_any());
+    let f = digits(argument(args, 0));
     n.to_exponential(f).to_any()
 }
 
 /// An `undefined` precision is `ToString`.
 pub(super) fn to_precision(n: Number, args: &[Any]) -> Any {
-    match digits(argument(args, 0).to_any()) {
+    match digits(argument(args, 0)) {
         None => n.to_any().to_string().to_any(),
         Some(p) => n.to_precision(p).to_any(),
     }

@@ -349,13 +349,13 @@ export const proof = {
     sharedInRegion: () => {
         /** @type {Exp} */
         const x = ['-', 5, 2]
-        assertStructurallySame(scoped(['?:', true, ['?:', ['<', x, 1], x, 2], 3]), ["if true.to_any().view().to_boolean() {","    let _b0: Any = f64_any(0x4014000000000000) - f64_any(0x4000000000000000);","    if Any::lt(_b0.clone(), f64_any(0x3ff0000000000000)).view().to_boolean() { _b0.clone() } else { f64_any(0x4000000000000000) }","} else { f64_any(0x4008000000000000) }"])
+        assertStructurallySame(scoped(['?:', true, ['?:', ['<', x, 1], x, 2], 3]), ["if true.to_any().view().to_boolean() {","    let _b0: Any = f64_any(0x4014000000000000) - f64_any(0x4000000000000000);","    if _b0.view().lt(f64_any(0x3ff0000000000000).view()).view().to_boolean() { _b0.clone() } else { f64_any(0x4000000000000000) }","} else { f64_any(0x4008000000000000) }"])
         /** @type {Exp} */
         const y = ['-', 7, 1]
-        assertStructurallySame(scoped(['?:', true, ['?:', ['<', y, 1], ['?:', ['>', y, 0], y, 4], 2], 3]), ["if true.to_any().view().to_boolean() {","    let _b0: Any = f64_any(0x401c000000000000) - f64_any(0x3ff0000000000000);","    if Any::lt(_b0.clone(), f64_any(0x3ff0000000000000)).view().to_boolean() { if Any::gt(_b0.clone(), f64_any(0x0)).view().to_boolean() { _b0.clone() } else { f64_any(0x4010000000000000) } } else { f64_any(0x4000000000000000) }","} else { f64_any(0x4008000000000000) }"])
+        assertStructurallySame(scoped(['?:', true, ['?:', ['<', y, 1], ['?:', ['>', y, 0], y, 4], 2], 3]), ["if true.to_any().view().to_boolean() {","    let _b0: Any = f64_any(0x401c000000000000) - f64_any(0x3ff0000000000000);","    if _b0.view().lt(f64_any(0x3ff0000000000000).view()).view().to_boolean() { if _b0.view().gt(f64_any(0x0).view()).view().to_boolean() { _b0.clone() } else { f64_any(0x4010000000000000) } } else { f64_any(0x4000000000000000) }","} else { f64_any(0x4008000000000000) }"])
         /** @type {Exp} */
         const z = ['-', 9, 1]
-        assertStructurallySame(scoped(['?:', ['<', z, 1], z, 2]), ["let _b0: Any = f64_any(0x4022000000000000) - f64_any(0x3ff0000000000000);","if Any::lt(_b0.clone(), f64_any(0x3ff0000000000000)).view().to_boolean() { _b0.clone() } else { f64_any(0x4000000000000000) }"])
+        assertStructurallySame(scoped(['?:', ['<', z, 1], z, 2]), ["let _b0: Any = f64_any(0x4022000000000000) - f64_any(0x3ff0000000000000);","if _b0.view().lt(f64_any(0x3ff0000000000000).view()).view().to_boolean() { _b0.clone() } else { f64_any(0x4000000000000000) }"])
     },
     /**
      * A static function as a value — `Object.is` — is read from the
@@ -1034,7 +1034,7 @@ export const proof = {
     },
     /**
      * A numeric literal in `a[Number(…)]` can be precomputed. For a dynamic
-     * operand, `Any::number_value` runs after the receiver and before the
+     * operand, `ViewAny::number_value` runs after the receiver and before the
      * access. Inside a region the cast and its operand are one thunk,
      * which the guard runs or skips.
      */
@@ -1042,7 +1042,7 @@ export const proof = {
         /** The key is an operation, so it is a binding of its own, then the cast. */
         dot: () => assertStructurallySame(
             scoped(['.', ['{}', []], ['Number', ['+', 1]]]),
-            ['({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }).view().dot_index(Index::Number(Any::number_value(Any::unary_plus(f64_any(0x3ff0000000000000))))).end()']),
+            ['({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }).view().dot_index(Index::Number(Any::unary_plus(f64_any(0x3ff0000000000000)).view().number_value())).end()']),
         /** A numeric literal uses its precomputed index. */
         literalOperand: () => assertStructurallySame(
             scoped(['.', ['{}', []], ['Number', 1]]),
@@ -1054,7 +1054,7 @@ export const proof = {
         /** Under `?.` the key is a thunk that casts, its operand inside it. */
         optionDot: () => assertStructurallySame(
             scoped(['?.', ['{}', []], ['Number', ['+', 1]]]),
-            ['({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }).view().option_dot_index(|| Index::Number(Any::number_value(Any::unary_plus(f64_any(0x3ff0000000000000))))).end()']),
+            ['({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }).view().option_dot_index(|| Index::Number(Any::unary_plus(f64_any(0x3ff0000000000000)).view().number_value())).end()']),
         /** A value-only thunk can use the same precomputed index. */
         optionDotLiteral: () => assertStructurallySame(
             scoped(['?.', ['{}', []], ['Number', 1]]),
@@ -1062,7 +1062,7 @@ export const proof = {
         /** A `|.` step's key is lazy too. */
         step: () => assertStructurallySame(
             scoped(['?.', ['{}', []], 'a', ['|.', ['Number', ['+', 2]]]]),
-            ['static LITERAL_0: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };','({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }).view().option_dot_index(|| Index::String(&LITERAL_0)).dot_index(|| Index::Number(Any::number_value(Any::unary_plus(f64_any(0x4000000000000000))))).end()']),
+            ['static LITERAL_0: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };','({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }).view().option_dot_index(|| Index::String(&LITERAL_0)).dot_index(|| Index::Number(Any::unary_plus(f64_any(0x4000000000000000)).view().number_value())).end()']),
     },
     /** Empty EDAG sequences retain the evaluator's undefined result. */
     emptySequence: () => assertEq(printed([',', []]), 'Nullish::Undefined.to_any()'),

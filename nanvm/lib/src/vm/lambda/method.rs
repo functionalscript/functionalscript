@@ -146,16 +146,16 @@ pub(super) fn index_or_minus_one(found: Option<u32>) -> Any {
 /// conversion refuses it. Every other type's `toString` ignores its
 /// arguments, as JavaScript's does.
 pub(super) fn to_string(receiver: crate::vm::ViewAny<'_>, args: Array) -> Any {
-    to_string_radix(receiver, args.argument(0).to_any())
+    to_string_radix(receiver, args.argument(0))
 }
 
-pub(super) fn to_string_radix(receiver: crate::vm::ViewAny<'_>, arg: Any) -> Any {
+pub(super) fn to_string_radix(receiver: crate::vm::ViewAny<'_>, arg: crate::vm::VAny<'_>) -> Any {
     let radix = match receiver.unpack_ref() {
         Ref::Number(_) | Ref::BigInt(_) => radix(arg),
         _ => 10,
     };
     if radix == 10 {
-        return receiver.to_any().to_string().to_any();
+        return receiver.string_value().to_any();
     }
     match receiver.unpack_ref() {
         Ref::Number(n) => n.to_radix_string(radix).to_any(),
@@ -168,7 +168,7 @@ pub(super) fn to_string_radix(receiver: crate::vm::ViewAny<'_>, arg: Any) -> Any
 /// of it, which must be `2` to `36` or is the `RangeError` JavaScript
 /// throws — checked before the number is looked at, so `NaN.toString(1)`
 /// throws too.
-fn radix(radix: Any) -> u32 {
+fn radix(radix: crate::vm::VAny<'_>) -> u32 {
     let Some(radix) = radix.defined() else {
         return 10;
     };
@@ -181,26 +181,26 @@ fn radix(radix: Any) -> u32 {
 
 /// `Array.prototype.at`, `vm/array/at.rs`.
 pub(super) fn array_at(receiver: crate::vm::ViewArray<'_>, args: &[Any]) -> Any {
-    receiver.at(argument(args, 0).to_any()).to_any()
+    receiver.at(argument(args, 0)).to_any()
 }
 
 /// `Array.prototype.includes`, `vm/array/includes.rs`.
 pub(super) fn array_includes(receiver: crate::vm::ViewArray<'_>, args: &[Any]) -> Any {
     receiver
-        .includes(argument(args, 0), argument(args, 1).to_any())
+        .includes(argument(args, 0), argument(args, 1))
         .to_any()
 }
 
 /// `Array.prototype.indexOf`, `vm/array/index_of.rs`.
 pub(super) fn array_index_of(receiver: crate::vm::ViewArray<'_>, args: &[Any]) -> Any {
-    let found = receiver.index_of(argument(args, 0), argument(args, 1).to_any());
+    let found = receiver.index_of(argument(args, 0), argument(args, 1));
     index_or_minus_one(found)
 }
 
 /// `Array.prototype.slice`, `vm/array/slice.rs`.
 pub(super) fn array_slice(receiver: crate::vm::ViewArray<'_>, args: &[Any]) -> Any {
     receiver
-        .slice(argument(args, 0).to_any(), argument(args, 1).to_any())
+        .slice(argument(args, 0), argument(args, 1))
         .to_any()
 }
 
@@ -215,8 +215,8 @@ pub(super) fn array_to_reversed(receiver: crate::vm::ViewArray<'_>, _: &[Any]) -
 pub(super) fn array_to_spliced(receiver: crate::vm::ViewArray<'_>, args: &[Any]) -> Any {
     receiver
         .to_spliced(
-            args.first().cloned(),
-            args.get(1).cloned(),
+            args.first().map(Any::view),
+            args.get(1).map(Any::view),
             args.get(2..).unwrap_or_default(),
         )
         .to_any()
@@ -224,9 +224,7 @@ pub(super) fn array_to_spliced(receiver: crate::vm::ViewArray<'_>, args: &[Any])
 
 /// `Array.prototype.with`, `vm/array/with.rs`.
 pub(super) fn array_with(receiver: crate::vm::ViewArray<'_>, args: &[Any]) -> Any {
-    receiver
-        .with(argument(args, 0).to_any(), argument(args, 1))
-        .to_any()
+    receiver.with(argument(args, 0), argument(args, 1)).to_any()
 }
 
 /// `Array.prototype.every`, `vm/array/every.rs`.
@@ -297,9 +295,8 @@ pub(super) fn array_reduce_right(receiver: crate::vm::ViewArray<'_>, args: &[Any
 pub(super) fn array_flat(receiver: crate::vm::ViewArray<'_>, args: &[Any]) -> Any {
     let a = receiver;
     let depth = argument(args, 0)
-        .to_any()
         .defined()
-        .map_or(1.0, Any::to_integer_or_infinity);
+        .map_or(1.0, crate::vm::VAny::to_integer_or_infinity);
     a.flat(depth).to_any()
 }
 
@@ -344,7 +341,7 @@ pub(super) fn array_join(receiver: crate::vm::ViewArray<'_>, args: &[Any]) -> An
 /// `Array.prototype.lastIndexOf`, `vm/array/last_index_of.rs`: the one of
 /// the three whose position is read only when passed.
 pub(super) fn array_last_index_of(receiver: crate::vm::ViewArray<'_>, args: &[Any]) -> Any {
-    let found = receiver.last_index_of(argument(args, 0), args.get(1).cloned());
+    let found = receiver.last_index_of(argument(args, 0), args.get(1).map(Any::view));
     index_or_minus_one(found)
 }
 

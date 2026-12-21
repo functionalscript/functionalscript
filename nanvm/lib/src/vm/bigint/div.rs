@@ -7,7 +7,16 @@ impl Div for BigInt {
 
     /// The quotient of [`BigInt::div_mod`].
     fn div(self, rhs: Self) -> Self::Output {
-        self.div_mod(rhs).0
+        (&self).div(&rhs)
+    }
+}
+
+impl Div for &BigInt {
+    type Output = BigInt;
+
+    /// The quotient of [`BigInt::div_mod`].
+    fn div(self, rhs: Self) -> Self::Output {
+        self.divide(rhs).0
     }
 }
 
