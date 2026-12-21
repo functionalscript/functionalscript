@@ -6,7 +6,7 @@
 
 import type { OrderedMap } from '../../../types/ordered_map/types.ts'
 import type { Result } from '../../../types/result/types.ts'
-import type { Interface, Signature, Type, Typed } from '../../types.ts'
+import type { Interface, Signature, Slot, Type, Typed } from '../../types.ts'
 
 /**
  * A value as the check sees it: of a type that holds no sealed value; owned,
@@ -61,6 +61,10 @@ export type _Env = {
     readonly imports: OrderedMap<Interface>
     readonly locals: OrderedMap<_Local>
     readonly labels: OrderedMap<_Label>
+    /** The slot mark of the function whose body the term is in, `null` in any other function and in a constant. */
+    readonly slot: Slot | null
+    /** Whether the function lends its result, which its end then borrows. */
+    readonly lends: boolean
 }
 
 /** Walk one term from the owned locals alive before it, as its context takes its value. */

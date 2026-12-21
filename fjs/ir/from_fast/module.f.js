@@ -202,7 +202,7 @@ import { show } from '../print/module.f.js'
 import { fromUnitTerm, localOf, paramsOf, tags, viewFunctions, viewTerm } from './view/module.f.js'
 import { lengthOf, logicalChoice } from '../../js/ast/module.f.js'
 import { closuresOf, member } from './group/module.f.js'
-import { aligned, anyOf, globals, binary, bind, bindAll, boxedFor, boxedParts, boxes, breaks, calleeOf, calling, choiceOf, comparable, completes, condition, count, exceeds, exitTerm, firstCast, framedRecord, holding, indexed, left, local, loopTerm, loose, meaning, nameOf, narrow, objectOfRecord, outlinedCall, padded, pickedOf, readsLocal, recordsIn, same, sameTerm, sequence, spreadBy, spreadObject, spreadRecords, unary, unwrapped, viaL1, yieldsNone } from './flow/module.f.js'
+import { aligned, anyOf, globals, binary, bind, bindAll, boxedFor, boxedParts, boxes, breaks, calleeOf, calling, choiceOf, comparable, completes, condition, count, exceeds, exitTerm, firstCast, framedRecord, holding, indexed, left, local, loopTerm, loose, meaning, nameOf, narrow, objectOfRecord, outlinedCall, padded, pickedOf, readsLocal, recordsIn, same, sameTerm, sequence, spreadBy, spreadObject, spreadRecords, stringIs, unary, unwrapped, viaL1, yieldsNone } from './flow/module.f.js'
 import { boundHelpers, boundStatics, helperBodies, helperLength } from './bind/module.f.js'
 
 /** The static functions that are operators of the IR. @type {(id: string) => OpName | null} */
@@ -1477,8 +1477,8 @@ const value = (scope, v) => {
         case '<=': { return viaL1(value, scope, 'lessThanOrEqual', numeric, [v[1], v[2]], inOrder(le)) ?? binary(value, scope, le, v[1], v[2]) }
         case '>': { return viaL1(value, scope, 'greaterThan', numeric, [v[1], v[2]], flipped(lt)) ?? swapped(value, scope, lt, v[1], v[2]) }
         case '>=': { return viaL1(value, scope, 'greaterThanOrEqual', numeric, [v[1], v[2]], flipped(le)) ?? swapped(value, scope, le, v[1], v[2]) }
-        case '===': { return viaL1(value, scope, 'strictEquals', comparable, [v[1], v[2]], (xs, ts) => ok(sameTerm(xs[0], xs[1], ts, false))) ?? same(value, scope, v[1], v[2], false) }
-        case '!==': { return viaL1(value, scope, 'strictEquals', comparable, [v[1], v[2]], (xs, ts) => ok(sameTerm(xs[0], xs[1], ts, true)), not) ?? same(value, scope, v[1], v[2], true) }
+        case '===': { return stringIs(value, scope, v[1], v[2], false) ?? viaL1(value, scope, 'strictEquals', comparable, [v[1], v[2]], (xs, ts) => ok(sameTerm(xs[0], xs[1], ts, false))) ?? same(value, scope, v[1], v[2], false) }
+        case '!==': { return stringIs(value, scope, v[1], v[2], true) ?? viaL1(value, scope, 'strictEquals', comparable, [v[1], v[2]], (xs, ts) => ok(sameTerm(xs[0], xs[1], ts, true)), not) ?? same(value, scope, v[1], v[2], true) }
         case 'in': {
             // The common runtime's `in` of a key the parser admits: a call of L1's body of the key and the operand.
             const f = l1Of(scope, 'inOperator')

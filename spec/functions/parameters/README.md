@@ -1,64 +1,101 @@
 # Parameters
 
-- Fixed names bind positional arguments; missing arguments are `undefined`.
-  Extra arguments are permitted. The rest parameter is the array of arguments
-  after the fixed prefix. Each invocation has its own rest array, and repeated
-  reads within it return the same array. Parameters may shadow outer names,
-  but must be distinct and cannot collide with body declarations. Each one,
-  fixed or rest, is a name by the
-  [binding rule](../../bindings/constants/README.md): `(eval) => 1` and
-  `(...let) => 1` are refused, while `(from, then) => [from, then]` is a
-  function.
-- A **default**, `= value` after a fixed parameter, a name or a pattern,
-  is the parameter's value where its argument is `undefined` — missing, or
-  passed as `undefined` — and the argument where it is anything else,
-  `null` included. The default is evaluated only where it is taken, at
-  each call: `(a = {}) => a` answers a fresh object at each call, and
-  `(a = null.x) => a` throws only when called without `a`. Where it is
-  taken, it is evaluated at the call, before the body, whether or not the
-  body goes on to read the parameter: `(a, b = null.x) => a === 5 ? b : a`
-  throws when called without `b`, `f(6)` included, as JavaScript's does,
-  the parameter being an entry of the body as a `const` is. It is resolved
-  in the function's own scope, before the body: it reads the scopes
-  around the function, through the function's frame as the body does,
-  the function itself, and the parameters before it, `(a, b = a) => b`.
-  A read of a later parameter or of the parameter itself, which JavaScript
-  throws on when the default is taken, is refused rather than read from a
-  scope around the function: `const not found` where no scope around binds
-  the name, and `capture shadowed` at the parameter where one does, a read
-  inside a function the default writes included. A body `const` that
-  shadows a name a default read is refused the same way, `capture
-  shadowed`, as one that shadows a name the body read is. A parameter
-  from the first default on is read as the argument it is, past the
-  function's `length`, so the graph needs no node of its own: `(a = 5) =>
-  a` is `(a = undefined) => a === undefined ? 5 : a`, the outputs writing
-  that lowered form, and a default of `undefined` is no test at all. Before
-  a rest parameter it is the same parameter, and the rest array is the
-  arguments after it, as JavaScript's is: `(a = 5, ...r) => …` is
-  `(a = undefined, ...r) => …` with the test, the graph's function saying
-  how many such parameters stand before its rest array.
-- `f.length` is the number of fixed parameters, including unused ones and
-  counting a pattern as one, before the first parameter with a default,
-  as JavaScript's is: `((a, b = 1, c) => 0).length` is `1`. A default
-  inside a destructuring pattern does not end the count:
-  `(({ a = 5 }) => a).length` is `1`, while a default on the whole
-  parameter, `(({ a = 5 } = {}) => a).length`, is `0`. The first form
-  still throws for an omitted or `null` argument; the second permits an
-  omitted argument and still throws for `null`
-  ([destructuring](../../bindings/destructuring/README.md)). Rest
-  adds zero. A function has **at most 16** fixed parameters, every one
-  written counted, defaulted or not: a 17th is a
-  compile error, and an EDAG function whose `length` is above 16 is refused by
-  every writer. Wider data reads better as an array or an object, and a rest
-  parameter still takes any number of arguments.
-- An **empty parameter list** binds no name at all, so a body written under
-  one cannot reach its arguments: the arguments array is named by the
-  parameter and by nothing else, and a word the list does not spell is
-  unbound here exactly as any other unbound word is. Nothing else
-  distinguishes the two lists. `() => 1` and `(...args) => 1` denote the one
-  function, the one node `['=>', 0, [], 1]` — though each arrow written is
-  a function of its own (below) — and a body `const` may take the name a
-  parameter would have taken, there being no parameter to collide with.
+```js
+const f = (x, y = 10, ...rest) => [x, y, rest.length];
+```
+
+## Fixed and Rest Parameters
+
+- **Fixed names bind positional arguments.** A missing argument is `undefined`,
+  and extra arguments are permitted.
+- **The rest parameter** is the array of arguments after the fixed prefix. Each
+  invocation has its own rest array, and repeated reads within it return the same
+  array.
+- **Parameters may shadow outer names.** They are distinct from one another and
+  from the body's declarations.
+- **Each one, fixed or rest, is a name** by the
+  [binding rule](../../bindings/constants/README.md): `(from, then) => [from, then]`
+  is a function.
+
+## Defaults
+
+A default, `= value`, may follow a fixed parameter, a name or a pattern:
+
+| Argument | The parameter is |
+|----------|------------------|
+| missing, or passed as `undefined` | the default |
+| anything else, `null` included | the argument |
+
+### When a Default Is Evaluated
+
+The default is evaluated only where it is taken, at each call, before the body,
+whether or not the body goes on to read the parameter. The parameter is an entry
+of the body, as a `const` is:
+
+| Function | Behaviour |
+|----------|-----------|
+| `(a = {}) => a` | a fresh object at each call |
+| `(a = null.x) => a` | throws only when called without `a` |
+| `(a, b = null.x) => a === 5 ? b : a` | throws when called without `b`, `f(6)` included, as JavaScript's does |
+
+### What a Default Reads
+
+A default is resolved in the function's own scope, before the body. It reads:
+
+- the scopes around the function, through the function's frame as the body does;
+- the function itself;
+- the parameters before it: `(a, b = a) => b`.
+
+### Lowering
+
+A parameter from the first default on is read as the argument it is, past the
+function's `length`, so the graph needs no node of its own:
+
+| Source | Lowered form, which the outputs write |
+|--------|----------------------------------------|
+| `(a = 5) => a` | `(a = undefined) => a === undefined ? 5 : a` |
+| `(a = 5, ...r) => …` | `(a = undefined, ...r) => …` with the test |
+
+- A default of `undefined` is no test at all.
+- Before a rest parameter it is the same parameter, and the rest array is the
+  arguments after it, as JavaScript's is. The graph's function says how many such
+  parameters stand before its rest array.
+
+## `length`
+
+`f.length` is the number of fixed parameters before the first parameter with a
+default, as JavaScript's is. Unused parameters count, a pattern counts as one, and
+rest adds zero:
+
+| Function | `length` |
+|----------|----------|
+| `(a, b = 1, c) => 0` | `1` |
+| `({ a = 5 }) => a` | `1`: a default inside a pattern does not end the count |
+| `({ a = 5 } = {}) => a` | `0` |
+
+The first pattern form throws for an omitted or `null` argument. The second
+permits an omitted argument and still throws for `null`
+([destructuring](../../bindings/destructuring/README.md)).
+
+### At Most 16
+
+A function has **at most 16** fixed parameters, every one written counted,
+defaulted or not. Wider data reads better as an array or an object, and a rest
+parameter still takes any number of arguments.
+
+## An Empty Parameter List
+
+An empty parameter list binds no name at all, so a body written under one cannot
+reach its arguments: the arguments array is named by the parameter and by nothing
+else.
+
+Nothing else tells the two lists apart:
+
+- `() => 1` and `(...args) => 1` denote one function, the one node
+  `['=>', 0, [], 1]`, though each arrow written is a function of its own
+  ([names and identity](../names-and-identity/README.md));
+- a body `const` may take the name a parameter would have taken, there being no
+  parameter to collide with.
 
 ## Examples
 

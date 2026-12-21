@@ -814,7 +814,7 @@ export const proof = {
             '    Lin.peek(Lin.it)',
         ]),
         // A string literal is a borrow, as a constant is: a term that takes one over takes a dup of it, and one that reads it
-        // reads it as it is. A let owns its value, so it takes a dup of one.
+        // reads it as it is. A let binds one as it is, a borrow, which a use that keeps it copies.
         literals: () => constantsGolden(withConstants([
             ['s', { type: string, value: lit(string, 'a') }],
         ], [
@@ -833,14 +833,12 @@ export const proof = {
             '    String.length("")',
             '',
             'fn h() -> any.only(string) =',
-            '    let t = Any.dup("é")',
-            '    let $0 = String.concat(t, t)',
-            '    let $1 = Any.drop(t)',
-            '    $0',
+            '    let t = "é"',
+            '    String.concat(t, t)',
             '',
             'fn k() -> any.only(string) =',
-            '    let t = Any.dup("😀")',
-            '    t',
+            '    let t = "😀"',
+            '    Any.dup(t)',
         ]),
         linear: () => golden(module_([], f64, let_('r', open, r => let_('x', peek(r), x => let_('d', close(r), () => x)))), [
             'fn f() -> f64 =',
