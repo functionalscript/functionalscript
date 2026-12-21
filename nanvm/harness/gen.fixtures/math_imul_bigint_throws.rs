@@ -25,5 +25,5 @@ pub fn module() -> Any {
     static LITERAL_4: StaticString = { static UNITS: [u8; 37] = *b"()=>{throw \"must not convert right\";}"; ascii(&UNITS) };
     static LITERAL_5: StaticString = { static UNITS: [u8; 22] = *b"must not convert right"; ascii(&UNITS) };
     let _b0: Any = builtin_math_imul.clone();
-    [(String::from_static(&LITERAL_1), _b0.clone().view().call_args(Values::new(&[BigInt::from_static(&LITERAL_2).to_any().view(), ({ static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_2(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_5).to_any()) } fjs_2 }, length: 0, text: Some(&LITERAL_4) }; StaticObject::new([(&LITERAL_3, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }).view()])))].to_object().to_any()
+    [(String::from_static(&LITERAL_1), _b0.view().call_args(Values::new(&[BigInt::from_static(&LITERAL_2).to_any().view(), ({ static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_2(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_5).to_any()) } fjs_2 }, length: 0, text: Some(&LITERAL_4) }; StaticObject::new([(&LITERAL_3, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }).view()])))].to_object().to_any()
 }
