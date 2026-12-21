@@ -70,7 +70,7 @@ export const _destructureSource = value => {
  * @type {(statements: readonly Statement[], i: number, id: BindingId, slot: BindingId) => boolean} */
 const destructuredBeforeContinue = (statements, i, id, slot) => {
     const [tag, , value] = statements.at(i + 1) ?? []
-    const [last, , yes, no] = statements.at(-1) ?? []
+    const [last, , yes, no] = assertNotNullish(statements.at(-1))
     if (tag !== 'define' || _destructureSource(value) !== id || last !== 'if') { return false }
     /** @type {Stack<Block>} */
     let paths = pushAll([yes, no], null)
