@@ -121,7 +121,6 @@ const written = (sources, writes, results) => {
     return sources.flatMap((source, index) => sortedGet(writing, source) !== null ? [/** @type {const} */ ([source, reference(results[Number(index)])])] : [])
 }
 
-
 /**
  * Up to this many versions an environment keeps no tree: a lookup reads
  * them, newest first. Past it the tree is built once and kept.
@@ -348,7 +347,6 @@ const allReferences = foldNodes(
  */
 const references = root => firstEach(toArray(allReferences(root)).toReversed())
 
-
 /**
  * An established read carries no evaluation or identity of its own.
  * @param {Statement} statement
@@ -432,9 +430,6 @@ const unchangedValue = (value, environment, next) => ({ value, environment, stat
 
 /** Updated outer identities, in declaration order, independently of their immutable versions. @type {(before: Environment, after: Environment, context: Context) => readonly BindingId[]} */
 const changedSources = (before, after, context) => changedIn(before, writtenSince(after, before), context)
-
-
-
 
 /** Normal completion supplies its expression value and current outer versions together. @type {(value: _Evaluated, sources: readonly BindingId[]) => Block} */
 const valueResults = (value, sources) => ({ statements: value.statements,

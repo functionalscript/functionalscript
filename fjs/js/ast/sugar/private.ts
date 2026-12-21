@@ -3,12 +3,9 @@
 import type { Binding, BindingId, BindingScope, Block, FunctionTarget, LoopTarget, Operator, Statement, Value } from '../types.ts'
 import type { SourceBlock, SourceValue } from './source.ts'
 import type { PersistentMap } from '../../../types/map/types.ts'
-import type { Tree } from '../../../types/btree/types/types.ts'
 import type { List } from '../../../types/list/types.ts'
 import type { Task } from '../task/types.ts'
-import type { Environment, _ById, _Stack } from './types.ts'
-
-export type { Environment, _ById, _Stack }
+import type { Environment } from './types.ts'
 
 /**
  * A map from binding identities that is built once and only read: its
