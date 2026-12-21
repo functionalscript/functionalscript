@@ -193,12 +193,12 @@ const steps = (heapModule, arrayModule) => {
         assertEq(a.item(n, 0), num(3.375))
         a.forget(n)
     })
-    // a long string held twice, read back, and outliving its array
+    // a long string held twice, read back, which `item` lends, and kept to outlive its array
     clean(() => {
         const s = long()
         assert(isIrStringBits(s))
         const twice = arrayOf(2, [a.keep(s), a.keep(s)])
-        const x = a.item(twice, 1)
+        const x = a.keep(a.item(twice, 1))
         assertEq(x, s)
         a.forget(twice)
         assertEq(length(x), 7)
@@ -239,15 +239,11 @@ const steps = (heapModule, arrayModule) => {
         const src = arrayOf(2, [s, num(3)])
         const both = a.array_seal(a.array_append(a.array_append(a.array_begin(0), src), src))
         assertEq(a.length(both), 4)
-        const [x, y] = [a.item(both, 2), a.item(src, 0)]
-        assertEq(x, y)
-        a.forget(x)
-        a.forget(y)
+        // `item` lends: nothing drops what it answers
+        assertEq(a.item(both, 2), a.item(src, 0))
         assertEq(a.item(both, 3), num(3))
         a.forget(src)
-        const z = a.item(both, 0)
-        assertEq(length(z), 7)
-        a.forget(z)
+        assertEq(length(a.item(both, 0)), 7)
         a.forget(both)
     })
     // a caught throw: the recount, which the outer `leave` runs after a nested `recover` (the host's own call is
@@ -265,9 +261,7 @@ const steps = (heapModule, arrayModule) => {
         brackets.recover()
         brackets.leave()
         brackets.enter()
-        const x = a.item(kept, 0)
-        assertEq(length(x), 7)
-        a.forget(x)
+        assertEq(length(a.item(kept, 0)), 7)
         a.forget(brackets.unroot(handle))
     })
     // an array of the host's is misuse (S2: every value that a host hands in is copied into the IR), and an IR array
@@ -367,9 +361,7 @@ const steps = (heapModule, arrayModule) => {
         brackets.recover()
         brackets.leave()
         brackets.enter()
-        const s = a.item(kept, 0)
-        assertEq(length(s), 7)
-        a.forget(s)
+        assertEq(length(a.item(kept, 0)), 7)
         a.forget(brackets.unroot(handle))
     })
     // an object of the host's is misuse for `find`, `key`, `length` and `item` (S2)
