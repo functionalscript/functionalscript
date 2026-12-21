@@ -3,7 +3,7 @@
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
     Any, Array, Function, Index, StaticAny, StaticArray, StaticFunction, StaticString, String,
-    ToAny, ToArray, ToObject, Values, ViewFunction, ascii,
+    ToAny, ToArray, ToObject, Values, ViewAny, ViewFunction, ascii,
 };
 
 #[rustfmt::skip]
@@ -49,8 +49,8 @@ pub fn module() -> Any {
             let _b3977: Any = _b3976.clone();
             Any::logical_and(_b3977.view().lt(Any::view_argument(_args, 0)), || _b3977.view().ge(f64_any(0x0).view()))
         }).view().to_boolean() {
-            let _b3811: Any = _b3976.clone();
-            let _b3978: Any = if (_b3811.view() % f64_any(0x4000000000000000).view()).view().strict_eq(f64_any(0x0).view()) { _b3811.view() + f64_any(0x3ff0000000000000).view() } else { _b3811.view() + f64_any(0x4008000000000000).view() };
+            let _b3811: ViewAny<'_> = _b3976.view();
+            let _b3978: Any = if (_b3811 % f64_any(0x4000000000000000).view()).view().strict_eq(f64_any(0x0).view()) { _b3811 + f64_any(0x3ff0000000000000).view() } else { _b3811 + f64_any(0x4008000000000000).view() };
             _b3976 = _b3978;
         }
         let _b3812: Any = _b3976;

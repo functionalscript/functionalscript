@@ -86,8 +86,9 @@ performance claims.
 - [x] A read of an element or of a property lends the value it finds to a
       reader that only looks at it: a `ViewAny`
       ([a value seen where it lives](#a-value-seen-where-it-lives)).
-- [ ] Borrow loop snapshots across branches and nested calls where every path finishes
-      reading the old value before the write. Measure compiler time and retain and release calls.
+- [x] Borrow loop snapshots across branches and nested calls where every
+      path finishes reading the old value before the write. Measure
+      tokenizer time and retain and release calls.
 - [x] Generate borrowed inputs for arithmetic, comparisons, numeric
       conversions and computed number keys.
 - [ ] The destructuring preamble, `isArray(a) ? a : [...a]`, lends its
@@ -130,10 +131,12 @@ The Rust serializer lends a known place to numeric coercions, computed
 number keys, comparisons and arithmetic. Two computed operands can still
 move. A loop guard comparing the slot to a literal can read it directly,
 as can a single update like `x = x + x`. For a named snapshot, the
-serializer counts the direct uses in consecutive eager calculations and
-compares that count with all reads of the binding. It stops at a write,
-nested evaluation or possible escape. A later use keeps the snapshot
-owned.
+serializer counts the reads consumed by calculations and fixed calls,
+including calls nested in larger expressions. It follows each branch
+separately, stopping at a write or nested statement block and leaving
+the code after a join uncounted. The snapshot borrows only when that
+count accounts for every read. A later use or escaping alias keeps the
+snapshot owned.
 
 The remaining copies fall into three groups.
 

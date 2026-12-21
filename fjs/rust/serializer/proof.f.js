@@ -1285,6 +1285,31 @@ export const proof = {
         const live = inFunction(reads, ['ref', 11])
         assert(live.includes('let _b11: Any = _b10.clone();'), live)
     },
+    branchSnapshots: () => {
+        const read = /** @type {const} */ (['ref', 11])
+        const callee = /** @type {const} */ (['ref', x])
+        const call = /** @type {const} */ (['()', callee, [read, ['()', callee, []]]])
+        /** @type {Block['statements']} */
+        const start = [['slot', 10, ['array', []], true], ['define', 14, ['!', ['ref', 10]]], ['define', 11, ['ref', 10]]]
+        /** @type {(statements: Block['statements']) => Block} */
+        const arm = statements => ({ statements, exit: ['yield', []] })
+        /** @type {(yes: Block, no: Block, end?: Value) => string} */
+        const render = (yes, no, end = 0) => inFunction([...start, ['if', callee, yes, no]], end)
+        const first = arm([
+            ['define', 15, ['if', callee, yielding([1]), yielding([2])]],
+            ['define', 12, ['object', [[':', 'result', call]]]],
+            ['write', 10, 1],
+        ])
+        const second = arm([['if', callee, arm([['define', 13, ['()', callee, [read]]], ['write', 10, 2]]), yielding([])]])
+        const safe = render(first, second)
+        assert(safe.includes("let _b11: ViewAny<'_> = _b10.view();"), safe)
+        assert(safe.includes('Values::new(&[_b11, '), safe)
+        assert(!safe.includes('_b11.clone()'), safe)
+        const owned = 'let _b11: Any = _b10.clone();'
+        assert(render(first, arm([['write', 10, 2], ['define', 13, call]])).includes(owned))
+        assert(render(first, second, read).includes(owned))
+        assert(render(first, arm([['define', 13, ['block', { statements: [['write', 10, 2]], exit: ['yield', [call]] }]]])).includes(owned))
+    },
     loopOwnership: () => {
         const target = /** @type {const} */ ({ kind: 'loop', index: 1 })
         const slot = /** @type {const} */ (['ref', x])
