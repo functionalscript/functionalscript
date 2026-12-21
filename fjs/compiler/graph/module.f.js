@@ -80,7 +80,8 @@
  * @import { SourceCase, SourceSwitch } from '../../js/ast/sugar/source.ts'
  * @import { ResolvedModule } from '../parser/types.ts'
  * @import { Tags } from './types.ts'
- * @import { _Binding, _Chain, _Child, _Definition, _DefinitionTask, _Stack } from './private.ts'
+ * @import { _Binding, _Chain, _Child, _Definition, _DefinitionTask } from './private.ts'
+ * @import { Stack } from '../../types/stack_walk/types.ts'
  */
 
 import { helperIds, staticIds } from '../../edag/module.f.js'
@@ -92,7 +93,7 @@ import { entry, hasEntry } from '../../types/object/entry/module.f.js'
 import { assertNotNullish } from '../../asserts/module.f.js'
 import { fromEntries, mapGet } from '../../types/map/module.f.js'
 import { operatorOperands } from '../../js/ast/module.f.js'
-import { toArray } from '../../types/list/alt/module.f.js'
+import { fromBottom, pushAll } from '../../types/stack_walk/module.f.js'
 
 // The operator tag groups `fjs/js/ast/types.ts` names, read here rather
 // than reconstructed from the compiler's own runtime schemas: a drawing is
@@ -299,16 +300,6 @@ export const operatorShape = ({ array, object }) => other => {
 }
 
 /**
- * Push tasks in front of a stack, the first of them on top.
- *
- * @type {(tasks: readonly _DefinitionTask[], rest: _Stack<_DefinitionTask>) => _Stack<_DefinitionTask>}
- */
-const pushTasks = (tasks, rest) => tasks.reduceRight(
-    /** @type {(tail: _Stack<_DefinitionTask>, first: _DefinitionTask) => _Stack<_DefinitionTask>} */
-    ((tail, first) => ({ first, tail })),
-    rest)
-
-/**
  * Every binding a module defines, in the order its definitions are
  * written, each with the edges its node draws: a `define`'s value, lazy
  * where the binding is, and a capture's value from the enclosing
@@ -374,20 +365,20 @@ const definitions = ({ parameters, body }) => {
     // Expand depth first without borrowing the host call stack. Tasks retain
     // the order of definitions, including captures before their values.
     // Both are stacks: a task's expansion is pushed in front of the rest,
-    // and the definitions found are reversed once at the end.
-    let pending = pushTasks([...parameters.map(bare), ...block(body)], null)
-    /** @type {_Stack<_Definition>} */
+    // and the definitions found are read back once, in push order.
+    let pending = pushAll([...parameters.map(bare), ...block(body)], null)
+    /** @type {Stack<_Definition>} */
     let found = null
     while (pending !== null) {
-        const task = pending.first
-        pending = pending.tail
+        const task = pending.top
+        pending = pending.rest
         if ('definition' in task) {
-            found = { first: task.definition, tail: found }
+            found = { top: task.definition, rest: found }
         } else {
-            pending = pushTasks(task.expand(), pending)
+            pending = pushAll(task.expand(), pending)
         }
     }
-    return toArray(found).toReversed()
+    return fromBottom(found)
 }
 
 /**
