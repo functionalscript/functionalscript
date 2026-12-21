@@ -199,6 +199,19 @@ export const proof = {
         ]])
         assert(updated.includes('_b0.clone().view().call_args(Values::new(&[_b0.clone().view(), ({'), updated)
     },
+    immutableOperands: () => {
+        const local = /** @type {const} */ (['ref', y])
+        const computed = /** @type {const} */ (['()', ['ref', x], []])
+        const code = inFunction([['define', y, computed]], ['array', [
+            ['()', local, [local, computed]],
+            ['.', local, 'slice', ['|()', [computed]]],
+            ['===', local, computed],
+        ]])
+        assert(code.includes('_b1.view().call_args(Values::new(&[_b1.view(), '), code)
+        assert(code.includes('_b1.view().known_dot(&member_functions::SLICE)'), code)
+        assert(code.includes('strict_eq(_b1.view(), '), code)
+        assert(!code.includes('_b1.clone()'), code)
+    },
     /**
      * A call only reads its callee and its arguments. A slot of the frame or
      * of the arguments is lent to it, whatever a later operand does, and what
@@ -250,9 +263,8 @@ export const proof = {
     },
     /**
      * A member access only reads its receiver, and its chain holds the
-     * receiver until it ends. A slot is lent to it. A local is read in place
-     * where nothing the chain runs can write it: the key is at hand and no
-     * step follows the read. Anywhere else a local is a copy.
+     * receiver until it ends. An unclassified reference needs a snapshot
+     * when the key or a later step could write it.
      */
     aMemberAccessBorrowsItsReceiver: () => {
         /** @type {Value} */
@@ -275,8 +287,8 @@ export const proof = {
     },
     /**
      * `===` and `!==` only read their operands, so both are borrowed. A slot
-     * is lent, whatever the right operand does. A local is read in place,
-     * unless the right operand is computed after it, and then it is a copy.
+     * is lent, whatever the right operand does. An unclassified reference
+     * is copied when the right operand still has to be computed.
      * As the condition of an `if`, a comparison is `Any`'s own `eq` or `ne`:
      * a Rust `bool`, with no `Any` made of it.
      */

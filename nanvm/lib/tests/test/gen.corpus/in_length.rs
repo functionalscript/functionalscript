@@ -31,29 +31,29 @@ pub fn run() {
     };
     check("emptyArray", compare_in(|| { ({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }).view().in_(&String::from_static(&LITERAL_7)) }, || {
         let _b1: Any = rt.view().dot_index(Index::String(&LITERAL_0)).end();
-        _b1.clone().view().call_args(Values::new(&[String::from_static(&LITERAL_7).to_any().view(), ({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }).view()]))
+        _b1.view().call_args(Values::new(&[String::from_static(&LITERAL_7).to_any().view(), ({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }).view()]))
     }), true.to_any());
     check("array", compare_in(|| { ({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::number(f64::from_bits(0x3ff0000000000000)), StaticAny::number(f64::from_bits(0x4000000000000000))]); Array::from_static(&VALUE).to_any() }).view().in_(&String::from_static(&LITERAL_7)) }, || {
         let _b1: Any = rt.view().dot_index(Index::String(&LITERAL_0)).end();
-        _b1.clone().view().call_args(Values::new(&[String::from_static(&LITERAL_7).to_any().view(), ({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::number(f64::from_bits(0x3ff0000000000000)), StaticAny::number(f64::from_bits(0x4000000000000000))]); Array::from_static(&VALUE).to_any() }).view()]))
+        _b1.view().call_args(Values::new(&[String::from_static(&LITERAL_7).to_any().view(), ({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::number(f64::from_bits(0x3ff0000000000000)), StaticAny::number(f64::from_bits(0x4000000000000000))]); Array::from_static(&VALUE).to_any() }).view()]))
     }), true.to_any());
     static LITERAL_8: StaticString = { static UNITS: [u8; 13] = *b"()=>undefined"; ascii(&UNITS) };
     check("function", compare_in(|| { ({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_8) }; Function::from_static(&VALUE).to_any() }).view().in_(&String::from_static(&LITERAL_7)) }, || {
         let _b1: Any = rt.view().dot_index(Index::String(&LITERAL_0)).end();
-        _b1.clone().view().call_args(Values::new(&[String::from_static(&LITERAL_7).to_any().view(), ({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_3(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_3 }, length: 0, text: Some(&LITERAL_8) }; Function::from_static(&VALUE).to_any() }).view()]))
+        _b1.view().call_args(Values::new(&[String::from_static(&LITERAL_7).to_any().view(), ({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_3(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_3 }, length: 0, text: Some(&LITERAL_8) }; Function::from_static(&VALUE).to_any() }).view()]))
     }), true.to_any());
     check("emptyObject", compare_in(|| { ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }).view().in_(&String::from_static(&LITERAL_7)) }, || {
         let _b1: Any = rt.view().dot_index(Index::String(&LITERAL_0)).end();
-        _b1.clone().view().call_args(Values::new(&[String::from_static(&LITERAL_7).to_any().view(), ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }).view()]))
+        _b1.view().call_args(Values::new(&[String::from_static(&LITERAL_7).to_any().view(), ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }).view()]))
     }), false.to_any());
     static LITERAL_9: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };
     check("object", compare_in(|| { ({ static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_9, StaticAny::number(f64::from_bits(0x3ff0000000000000)))]); Object::from_static(&VALUE).to_any() }).view().in_(&String::from_static(&LITERAL_7)) }, || {
         let _b1: Any = rt.view().dot_index(Index::String(&LITERAL_0)).end();
-        _b1.clone().view().call_args(Values::new(&[String::from_static(&LITERAL_7).to_any().view(), ({ static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_9, StaticAny::number(f64::from_bits(0x3ff0000000000000)))]); Object::from_static(&VALUE).to_any() }).view()]))
+        _b1.view().call_args(Values::new(&[String::from_static(&LITERAL_7).to_any().view(), ({ static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_9, StaticAny::number(f64::from_bits(0x3ff0000000000000)))]); Object::from_static(&VALUE).to_any() }).view()]))
     }), false.to_any());
     check("arrayLikeObject", compare_in(|| { ({ static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_7, StaticAny::number(f64::from_bits(0x0)))]); Object::from_static(&VALUE).to_any() }).view().in_(&String::from_static(&LITERAL_7)) }, || {
         let _b1: Any = rt.view().dot_index(Index::String(&LITERAL_0)).end();
-        _b1.clone().view().call_args(Values::new(&[String::from_static(&LITERAL_7).to_any().view(), ({ static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_7, StaticAny::number(f64::from_bits(0x0)))]); Object::from_static(&VALUE).to_any() }).view()]))
+        _b1.view().call_args(Values::new(&[String::from_static(&LITERAL_7).to_any().view(), ({ static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_7, StaticAny::number(f64::from_bits(0x0)))]); Object::from_static(&VALUE).to_any() }).view()]))
     }), true.to_any());
     static LITERAL_10: StaticString = { static UNITS: [u8; 3] = *b"abc"; ascii(&UNITS) };
     check_throws("string", compare_in(|| { String::from_static(&LITERAL_10).to_any().view().in_(&String::from_static(&LITERAL_7)) }, || {
