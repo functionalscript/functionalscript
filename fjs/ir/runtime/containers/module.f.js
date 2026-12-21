@@ -68,9 +68,9 @@
  * @import { Fn, Interface, Module, Sealed, Term } from '../../types.ts'
  */
 
-import { container, memory, object, string } from '../../l0/module.f.js'
+import { container, func, memory, object, string } from '../../l0/module.f.js'
 import {
-    add, and, bool, call, cast, eq, false_, fn, i, if_, int, le, let_, loop, lt, make, mayFail, misuse, n, ne, next, only, or, own, seal, shl,
+    add, and, bool, call, cast, code, eq, false_, fn, i, if_, int, le, let_, loop, lt, make, mayFail, misuse, n, ne, next, only, or, own, seal, shl,
     shr, signature, slot, sub, throw_, trap, true_, u, unit, unseal,
 } from '../../module.f.js'
 import { any, heapModules, stringNibbles } from '../any/module.f.js'
@@ -221,7 +221,12 @@ const grown = (cap, need) => let_('twice', shl(cap, n(1n)), d => let_('wide', if
  * answers the builder with its items pushed; and `array_seal`, which
  * answers the builder as the array. A builder is the array's own owned
  * box (choice 7), so nothing is linear, and a builder that a failure
- * leaves behind is dropped as any value is.
+ * leaves behind is dropped as any value is. Where Any holds function
+ * values too, a function is built as an array is, in its own block, with
+ * no frame array (M2B): `function_begin(c, n, length, text)`, a function
+ * of the code `c` with room for `n` captures and none yet, and
+ * `function_push`, which takes it and a capture and answers it, the
+ * capture in the next slot of its frame.
  *
  * @type {Interface}
  */
@@ -236,6 +241,8 @@ export const iface = {
         ['object_begin', signature([['n', index]], object)],
         ['object_push', mayFail(signature([own('b', object), own('k', string), own('v', any)], object))],
         ['object_seal', signature([own('b', object)], object)],
+        ['function_begin', signature([['c', code([['borrow', func], ['borrow', array]], any)], ['n', index], ['length', index], own('text', only(any, 'string', 'undefined'))], func)],
+        ['function_push', signature([own('f', func), own('v', any)], func)],
     ],
 }
 
