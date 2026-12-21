@@ -177,6 +177,7 @@ const latestOf = (latest, versions, count, pair) => latest !== undefined
 
 /** @type {(environment: Environment, pair: readonly [BindingId, Value]) => Environment} */
 const extendedBy = (environment, pair) => {
+    /** @type {_Stack<readonly [BindingId, Value]>} */
     const versions = { first: pair, tail: environment.versions }
     const count = environment.count + 1
     return { versions, count, latest: latestOf(environment.latest, versions, count, pair) }
