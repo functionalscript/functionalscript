@@ -28,9 +28,15 @@ export type _Stack<T> = null | { readonly first: T, readonly tail: _Stack<T> }
  * first, how many there are, and each binding's latest version. An
  * environment only ever grows from the one it was made from, so what a
  * region wrote is its newest entries.
+ *
+ * `latest` is `undefined` while the environment is small: a lookup then
+ * reads the few versions themselves, newest first, which is cheaper than a
+ * tree. Once the environment grows past a fixed size the tree is built,
+ * and from then on it is kept up to date, so a lookup never reads more
+ * than that fixed number of versions.
  */
 export type Environment = {
     readonly versions: _Stack<readonly [BindingId, Value]>
     readonly count: number
-    readonly latest: _ById<Value>
+    readonly latest: _ById<Value> | undefined
 }

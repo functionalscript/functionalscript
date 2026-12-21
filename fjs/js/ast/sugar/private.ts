@@ -10,12 +10,18 @@ import type { Environment, _ById, _Stack } from './types.ts'
 
 export type { Environment, _ById, _Stack }
 
+/**
+ * A map from binding identities that is built once and only read: its
+ * entries sorted by identity, each once, found by halving.
+ */
+export type _Sorted<T> = readonly (readonly [BindingId, T])[]
+
 export type Context = {
     readonly bindings: readonly Binding[]
     /** Each of `bindings` by its identity. */
-    readonly facts: _ById<Binding>
+    readonly facts: _Sorted<Binding>
     /** Each binding's place among all the module's, in declaration order. */
-    readonly order: _ById<number>
+    readonly order: _Sorted<number>
     /** Each source function's facts by its target. */
     readonly scopes: PersistentMap<FunctionTarget, BindingScope>
     readonly groups: readonly (readonly BindingId[])[]

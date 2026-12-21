@@ -12,7 +12,7 @@
  * @import { ExpansionPlan, SourceBlock, SourceExit, SourceForOf, SourceFunction, SourceLoop, SourceOperator, SourceStatement, SourceSwitch, SourceValue } from './source.ts'
  * @import { Environment, Module, _ById, _Stack } from './types.ts'
  * @import { Task } from '../task/types.ts'
- * @import { Context, Established, _Evaluated, _EvaluatedValues, Normalized, _NormalizeBlock, _StateTask, _Recipes, _Established, Results, Work } from './private.ts'
+ * @import { Context, Established, _Sorted, _Evaluated, _EvaluatedValues, Normalized, _NormalizeBlock, _StateTask, _Recipes, _Established, Results, Work } from './private.ts'
  * @import { Sign } from '../../../types/function/compare/types.ts'
  * @import { List } from '../../../types/list/types.ts'
  */
@@ -30,10 +30,10 @@ import { fromEntries, mapEntries, mapGet, mapHas } from '../../../types/map/modu
 import { findValue } from '../../../types/btree/find/module.f.js'
 import { set as btreeSet } from '../../../types/btree/set/module.f.js'
 import { remove as btreeRemove } from '../../../types/btree/remove/module.f.js'
-import { cmp } from '../../../types/function/compare/module.f.js'
+import { bsearch, cmp } from '../../../types/function/compare/module.f.js'
 import { fromValues, has } from '../../../types/set/module.f.js'
 import { toArray } from '../../../types/list/alt/module.f.js'
-import { concat, next as nextOf } from '../../../types/list/module.f.js'
+import { concat } from '../../../types/list/module.f.js'
 import { generate } from '../../../types/array/generate/module.f.js'
 import { entry } from '../../../types/object/entry/module.f.js'
 
@@ -69,14 +69,30 @@ const idFrom = entries => entries.reduce(
     ((map, [id, value]) => idSet(map, id, value)),
     null)
 
-/** Binding identities as a set. @type {(ids: readonly BindingId[]) => _ById<true>} */
-const idSetOf = ids => idFrom(ids.map(id => /** @type {const} */ ([id, true])))
+/**
+ * A map that is built once and only read, sorted by identity: of repeated
+ * identities the last entry wins, as with `idSet`.
+ *
+ * @type {<T>(entries: readonly (readonly [BindingId, T])[]) => _Sorted<T>}
+ */
+const sortedFrom = entries => entries
+    .toSorted(([a], [b]) => a - b)
+    .filter(([id], k, sorted) => k === sorted.length - 1 || sorted[Number(k + 1)][0] !== id)
+
+/** @type {<T>(map: _Sorted<T>, id: BindingId) => readonly [BindingId, T] | null} */
+const sortedGet = (map, id) => {
+    const place = bsearch(map.length)(middle => cmp(id)(map[Number(middle)][0]))
+    return place < map.length && map[Number(place)][0] === id ? map[Number(place)] : null
+}
+
+/** Binding identities as a set that is only read. @type {(ids: readonly BindingId[]) => _Sorted<true>} */
+const sortedSetOf = ids => sortedFrom(ids.map(id => /** @type {const} */ ([id, true])))
 
 /** A binding's facts, where the context knows it. @type {(context: Context, id: BindingId) => Binding | undefined} */
-const factOf = (context, id) => idGet(context.facts, id)?.[1]
+const factOf = (context, id) => sortedGet(context.facts, id)?.[1]
 
 /** @type {(context: Context, id: BindingId) => number} */
-const placeOf = (context, id) => /** @type {readonly [BindingId, number]} */ (idGet(context.order, id))[1]
+const placeOf = (context, id) => /** @type {readonly [BindingId, number]} */ (sortedGet(context.order, id))[1]
 
 /**
  * Known bindings, once each, in the order they are declared: sorted by
@@ -96,35 +112,75 @@ const inOrder = (context, ids) => ids.toSorted((a, b) => placeOf(context, a) - p
 const restricted = (context, kept) => {
     const ids = inOrder(context, kept.filter(id => factOf(context, id) !== undefined))
     const facts = ids.map(id => /** @type {Binding} */ (factOf(context, id)))
-    return { ...context, bindings: facts, facts: idFrom(facts.map(fact => /** @type {const} */ ([fact.id, fact]))) }
+    return { ...context, bindings: facts, facts: sortedFrom(facts.map(fact => /** @type {const} */ ([fact.id, fact]))) }
 }
 
 /** The new versions of the sources a loop writes. @type {(sources: readonly BindingId[], writes: readonly BindingId[], results: readonly BindingId[]) => readonly (readonly [BindingId, Value])[]} */
 const written = (sources, writes, results) => {
-    const writing = idSetOf(writes)
-    return sources.flatMap((source, index) => idGet(writing, source) !== null ? [/** @type {const} */ ([source, reference(results[Number(index)])])] : [])
+    const writing = sortedSetOf(writes)
+    return sources.flatMap((source, index) => sortedGet(writing, source) !== null ? [/** @type {const} */ ([source, reference(results[Number(index)])])] : [])
 }
 
 
+/**
+ * Up to this many versions an environment keeps no tree: a lookup reads
+ * them, newest first. Past it the tree is built once and kept.
+ *
+ * @type {number}
+ */
+const smallEnvironment = 64
+
+/** A binding's latest version, newest first among the few there are. @type {(versions: _Stack<readonly [BindingId, Value]>, id: BindingId) => readonly [BindingId, Value] | null} */
+const scanned = (versions, id) => {
+    let rest = versions
+    while (rest !== null) {
+        if (rest.first[0] === id) { return rest.first }
+        rest = rest.tail
+    }
+    return null
+}
+
+/** A binding's latest version, or `null` before it has one. @type {(environment: Environment, id: BindingId) => readonly [BindingId, Value] | null} */
+export const _versionOf = (environment, id) => environment.latest === undefined
+    ? scanned(environment.versions, id)
+    : idGet(environment.latest, id)
+
 /** The latest immutable version of one original source declaration. @type {(environment: Environment, id: BindingId) => Value} */
 const lookup = (environment, id) => {
-    const version = idGet(environment.latest, id)
+    const version = _versionOf(environment, id)
     assert(version !== null, 'uninitialized source binding')
     return /** @type {readonly [BindingId, Value]} */ (version)[1]
 }
 
 /** Whether a source binding has a version yet. @type {(environment: Environment, id: BindingId) => boolean} */
-const holds = (environment, id) => idGet(environment.latest, id) !== null
+const holds = (environment, id) => _versionOf(environment, id) !== null
 
 /** Of the bindings written, the outer ones the context knows, in declaration order. @type {(before: Environment, writes: readonly BindingId[], context: Context) => readonly BindingId[]} */
 const changedIn = (before, writes, context) => inOrder(context, writes
     .filter(id => factOf(context, id) !== undefined && holds(before, id)))
 
 /** No source binding has a version yet. @type {Environment} */
-export const _noEnvironment = { versions: null, count: 0, latest: null }
+export const _noEnvironment = { versions: null, count: 0, latest: undefined }
+
+/**
+ * The tree after one more version: none while the environment is small;
+ * built from all the versions, oldest first, once it outgrows that; else
+ * the old tree with the new version set.
+ *
+ * @type {(latest: _ById<Value> | undefined, versions: _Stack<readonly [BindingId, Value]>, count: number, pair: readonly [BindingId, Value]) => _ById<Value> | undefined}
+ */
+const latestOf = (latest, versions, count, pair) => latest !== undefined
+    ? idSet(latest, pair[0], pair[1])
+    : count <= smallEnvironment
+    ? undefined
+    : idFrom(toArray(versions).toReversed())
 
 /** @type {(environment: Environment, pair: readonly [BindingId, Value]) => Environment} */
-const extendedBy = (environment, pair) => ({ versions: { first: pair, tail: environment.versions }, count: environment.count + 1, latest: idSet(environment.latest, pair[0], pair[1]) })
+const extendedBy = (environment, pair) => {
+    const versions = { first: pair, tail: environment.versions }
+    const count = environment.count + 1
+    return { versions, count, latest: latestOf(environment.latest, versions, count, pair) }
+}
 
 /** New versions, appended in order: one step each, nothing copied. @type {(environment: Environment, pairs: readonly (readonly [BindingId, Value])[]) => Environment} */
 export const _extended = (environment, pairs) => pairs.reduce(extendedBy, environment)
@@ -164,7 +220,7 @@ export const _without = (environment, id) => {
     }
     assert(versions !== null, 'the binding has no version')
     /** @type {Environment} */
-    const below = { versions: /** @type {NonNullable<_Stack<readonly [BindingId, Value]>>} */ (versions).tail, count: environment.count - 1 - count, latest: idRemove(environment.latest, id) }
+    const below = { versions: /** @type {NonNullable<_Stack<readonly [BindingId, Value]>>} */ (versions).tail, count: environment.count - 1 - count, latest: environment.latest === undefined ? undefined : idRemove(environment.latest, id) }
     return _extended(below, toArray(above))
 }
 
@@ -175,33 +231,49 @@ const byIdThenPlace = ([a, i], [b, j]) => a - b || i - j
 const byPlace = ([, i], [, j]) => i - j
 
 /**
- * Each binding once, where it first occurs: sorted by identity, a repeat is
- * next to its first occurrence, and the firsts are put back in place.
+ * Up to this many identities, a search of the few before is cheaper than
+ * two sorts; the work it does is bounded by this number squared.
+ *
+ * @type {number}
+ */
+const smallList = 32
+
+/**
+ * Each binding once, where it first occurs. A short list is searched; a
+ * longer one is sorted by identity, so a repeat is next to its first
+ * occurrence, and the firsts are put back in place.
  *
  * @type {(ids: readonly BindingId[]) => readonly BindingId[]}
  */
-const firstEach = ids => ids
+const firstEach = ids => ids.length <= smallList
+    ? ids.filter((id, place) => ids.indexOf(id) === place)
+    : ids
     .map((id, place) => /** @type {const} */ ([id, place]))
     .toSorted(byIdThenPlace)
     .filter(([id], k, sorted) => k === 0 || sorted[Number(k - 1)][0] !== id)
     .toSorted(byPlace)
     .map(([id]) => id)
 
+/** Events on top of a stack, the first on top. @type {(events: readonly BindingEvent[], below: _Stack<BindingEvent>) => _Stack<BindingEvent>} */
+const pushedOver = (events, below) => events.reduceRight(
+    /** @type {(stack: _Stack<BindingEvent>, event: BindingEvent) => _Stack<BindingEvent>} */
+    ((stack, event) => ({ first: event, tail: stack })),
+    below)
+
 /** Source regions retain their function; only ordinary functions add scopes. @type {(root: BindingScope) => readonly BindingScope[]} */
 const scopesOf = root => {
     /** @type {_Stack<BindingScope>} */
     let scopes = null
-    /** @type {List<BindingEvent>} */
-    let pending = [['function', root]]
-    let step = nextOf(pending)
-    while (step !== null) {
-        const event = step.first
-        // nested events go in front of the rest: a lazy concatenation, so
-        // nothing the walk has yet to read is copied
-        pending = event[0] === 'function' ? concat(event[1].events)(step.tail)
-            : event[0] === 'region' ? concat(event[1])(step.tail) : step.tail
+    /** @type {_Stack<BindingEvent>} */
+    let pending = { first: ['function', root], tail: null }
+    while (pending !== null) {
+        /** @type {BindingEvent} */
+        const event = pending.first
+        // nested events go on top of the rest, first on top: each event is
+        // pushed once, and nothing the walk has yet to read is copied
+        pending = event[0] === 'function' ? pushedOver(event[1].events, pending.tail)
+            : event[0] === 'region' ? pushedOver(event[1], pending.tail) : pending.tail
         if (event[0] === 'function') { scopes = { first: event[1], tail: scopes } }
-        step = nextOf(pending)
     }
     return toArray(scopes).toReversed()
 }
@@ -215,19 +287,17 @@ const eventFacts = events => {
     let found = null
     /** @type {_Stack<BindingId>} */
     let writes = null
-    /** @type {List<BindingEvent>} */
-    let pending = events
-    let step = nextOf(pending)
-    while (step !== null) {
-        const event = step.first
-        pending = event[0] === 'function' ? concat(event[1].events)(step.tail)
-            : event[0] === 'region' ? concat(event[1])(step.tail) : step.tail
+    let pending = pushedOver(events, null)
+    while (pending !== null) {
+        /** @type {BindingEvent} */
+        const event = pending.first
+        pending = event[0] === 'function' ? pushedOver(event[1].events, pending.tail)
+            : event[0] === 'region' ? pushedOver(event[1], pending.tail) : pending.tail
         if (event[0] !== 'function' && event[0] !== 'region') {
             const id = event[1]
             if (event[0] !== 'initialize') { found = { first: id, tail: found } }
             if (event[0] === 'write') { writes = { first: id, tail: writes } }
         }
-        step = nextOf(pending)
     }
     return { references: firstEach(toArray(found).toReversed()), writes: firstEach(toArray(writes).toReversed()) }
 }
@@ -242,12 +312,12 @@ const eventFacts = events => {
 const captureSources = (context, fn) => {
     const scope = assertNotNullish(mapGet(context.scopes, fn.target), 'missing source function facts')
     const scopes = scopesOf(scope)
-    const own = idSetOf(scopes.flatMap(scope => scope.bindings))
+    const own = sortedSetOf(scopes.flatMap(scope => scope.bindings))
     const targets = fromValues(scopes.map(scope => scope.target))
     /** @type {(id: BindingId) => boolean} */
     const eligible = id => {
         const fact = factOf(context, id)
-        return fact !== undefined && id !== fn.self && idGet(own, id) === null && fact.capturedBy.some(target => has(target)(targets))
+        return fact !== undefined && id !== fn.self && sortedGet(own, id) === null && fact.capturedBy.some(target => has(target)(targets))
     }
     return eventFacts(scope.events).references.filter(eligible)
 }
@@ -1202,8 +1272,8 @@ const normalizedBlock = (source, environment, context, next, retained = []) => {
             const otherwise = normalizedBlock(statement[3], inner, context, branch.next, outer)
             hasLoopExit = hasLoopExit || branch.hasLoopExit || otherwise.hasLoopExit
             hasFunctionExit = hasFunctionExit || branch.hasFunctionExit || otherwise.hasFunctionExit
-            const writes = idSetOf([...(branch.normal ? writtenSince(branch.environment, inner) : []), ...(otherwise.normal ? writtenSince(otherwise.environment, inner) : [])])
-            const sources = outer.filter(id => idGet(writes, id) !== null)
+            const writes = sortedSetOf([...(branch.normal ? writtenSince(branch.environment, inner) : []), ...(otherwise.normal ? writtenSince(otherwise.environment, inner) : [])])
+            const sources = outer.filter(id => sortedGet(writes, id) !== null)
             const results = bindings(otherwise.next, sources.length)
             count = otherwise.next + sources.length
             statements = concat(statements)([['if', results, test.value,
@@ -1270,8 +1340,8 @@ export const tryNormalize = (resolved, imports) => {
     const environment = _extended(_noEnvironment, resolved.imports.flatMap((imported, i) => imported.binding === null ? [] : [/** @type {const} */ ([imported.binding, reference(established[Number(representatives[Number(i)])])])]))
     const scopes = scopesOf(resolved.scope)
     /** @type {Context} */
-    const context = { bindings: resolved.bindings, facts: idFrom(resolved.bindings.map(fact => /** @type {const} */ ([fact.id, fact]))),
-        order: idFrom(resolved.bindings.map((fact, place) => /** @type {const} */ ([fact.id, place]))),
+    const context = { bindings: resolved.bindings, facts: sortedFrom(resolved.bindings.map(fact => /** @type {const} */ ([fact.id, fact]))),
+        order: sortedFrom(resolved.bindings.map((fact, place) => /** @type {const} */ ([fact.id, place]))),
         scopes: fromEntries(scopes.map(scope => /** @type {const} */ ([scope.target, scope]))), groups: resolved.groups ?? [], loop: null, breakRegion: null,
         writes: sourceWrites(resolved.body, fromEntries(scopes.map(scope => /** @type {const} */ ([scope.target, eventFacts(scope.events).writes])))) }
     const nodes = mapEntries(context.writes).map(([node]) => node)
