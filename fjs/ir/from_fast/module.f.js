@@ -1892,7 +1892,7 @@ const lowerAvoiding = (signatures, runtime, avoided) => ({ statements, exit }, i
     // function values, in the IR heap, through `Arrays` (no-Rust 7d3; the opt-outs went in S2).
     const irArrays = runtime !== null
     // D1 over the same FAST, before any function is lowered: which literals of a program must be objects.
-    const d1 = runtime?.d1 ?? false
+    const d1 = runtime?.d1 ?? {}
     const represented = l1 === null || d1 === false ? null : represent({ statements, exit }, d1.depth, d1.budget)
     /** @type {(done: readonly _Lowered[]) => (v: Value) => Result<_Meaning, string>} */
     const moduleIn = done => ofModule(interfaces, captureIn(done))
