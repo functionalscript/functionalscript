@@ -21,6 +21,9 @@
  * - **`numberToString` takes a float and answers an owned string**, the
  *   decimal spelling of the float, which object spread uses as an index
  *   key. The caller owns the string, as it owns what L0 makes.
+ * - **`stringEqual` takes two strings and answers whether they hold the
+ *   same units**: `===` of two strings. One box is equal at once, so a
+ *   string compared with the literal it was made of costs no unit loop.
  * - **`stringToNumber` takes a string and answers a float**, the number its
  *   text spells, and **`stringToBigInt`** the bigint, of which a program's
  *   bigint literal is made (which may fail past NaNVM's size limit). **`bigintToString` takes a bigint and answers an owned
@@ -66,6 +69,7 @@ export const native = {
         ['numberSqrt', signature([['a', f64]], f64)],
         ['numberToString', signature([['n', f64]], string)],
         ['stringToNumber', signature([['s', string]], f64)],
+        ['stringEqual', signature([['a', string], ['b', string]], bool)],
         ['stringToBigInt', mayFail(signature([['s', string]], bigint))],
         ['bigintToString', signature([['b', bigint]], string)],
         ['bigintAdd', mayFail(signature(big2, bigint))],
