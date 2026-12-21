@@ -5,7 +5,7 @@
  */
 
 import type { OrderedMap } from '../../types/ordered_map/types.ts'
-import type { Type, Typed } from '../types.ts'
+import type { SealedDef, Type, Typed } from '../types.ts'
 import type { List } from '../../types/list/types.ts'
 
 /** The C type of a scalar: a word of a range, by its width and signedness, or a `double`. */
@@ -52,6 +52,9 @@ export type _Target =
     | readonly ['loop', label: string, params: readonly _Local[]]
     | readonly ['return', type: Type]
 
+/** The sealed types that a module's terms name: by the module that names each, then by its name. */
+export type _Sealed = OrderedMap<OrderedMap<SealedDef>>
+
 /** A function of the module: its C name, its parameters' types and its result. */
 export type _Callee = {
     readonly symbol: string
@@ -68,7 +71,10 @@ export type _Env = {
     readonly locals: OrderedMap<_Local>
     readonly labels: OrderedMap<_Target>
     readonly next: number
-    readonly functions: OrderedMap<_Callee>
+    /** The functions that a term may call, by their module, `self` or an interface's name, then by their names. */
+    readonly modules: OrderedMap<OrderedMap<_Callee>>
+    /** The sealed types that the module's terms name, by their module, then by their names. */
+    readonly sealed: _Sealed
     readonly where: string
     /** The indent of the statements written here. */
     readonly indent: string
