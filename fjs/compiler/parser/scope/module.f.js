@@ -7,21 +7,40 @@
  * @import { BindingEvent, BindingId, BindingScope } from '../../../js/ast/types.ts'
  * @import { List } from '../../../types/list/types.ts'
  * @import { BindingOrigin } from '../types.ts'
- * @import { _DeclarationKind, _Env, _Plan, _Scope } from './types.ts'
+ * @import { PersistentSet } from '../../../types/set/types.ts'
+ * @import { _DeclarationKind, _Env, _Log, _Plan, _Scope } from './types.ts'
  */
 
-import { concat, reverse } from '../../../types/list/module.f.js'
+import { concat, reverse, take } from '../../../types/list/module.f.js'
 import { toArray } from '../../../types/list/alt/module.f.js'
 import { empty, setReplace } from '../../../types/ordered_map/module.f.js'
+import { add, empty as noIds, has, values } from '../../../types/set/module.f.js'
 import { assertNotNullish } from '../../../asserts/module.f.js'
 import { nameOf } from '../syntax/module.f.js'
 
+/** The empty log. @type {_Log<never>} */
+export const _noLog = { newest: null, length: 0 }
+
+/** A log with `items` appended, in their order: one cons of the reversed batch, never a copy of the log. @type {<T>(log: _Log<T>, items: readonly T[]) => _Log<T>} */
+export const _logged = (log, items) => items.length === 0 ? log : { newest: concat(items.toReversed())(log.newest), length: log.length + items.length }
+
+/** An outer log with an inner one appended: a concatenation, never a copy. @type {<T>(outer: _Log<T>, inner: _Log<T>) => _Log<T>} */
+export const _logMerged = (outer, inner) => inner.length === 0 ? outer : { newest: concat(inner.newest)(outer.newest), length: outer.length + inner.length }
+
+/** The entries appended since the log had `start` entries, in order: as many steps as there are of them. @type {<T>(log: _Log<T>, start: number) => readonly T[]} */
+export const _logSince = (log, start) => toArray(take(log.length - start)(log.newest)).toReversed()
+
+/** Every entry, in order. @type {<T>(log: _Log<T>) => readonly T[]} */
+export const _logArray = log => _logSince(log, 0)
+
+/** The ids with `ids` added, in their order. @type {(set: PersistentSet<BindingId>, ids: readonly BindingId[]) => PersistentSet<BindingId>} */
+export const _withIds = (set, ids) => ids.reduce((s, id) => add(id)(s), set)
 
 /** @type {(scope: _Scope, events: readonly BindingEvent[]) => _Scope} */
-export const _traced = (scope, events) => ({ ...scope, trace: { ...scope.trace, events: concat(scope.trace.events)(events), count: scope.trace.count + events.length } })
+export const _traced = (scope, events) => ({ ...scope, trace: { ...scope.trace, events: _logged(scope.trace.events, events) } })
 
 /** Materialize ordered evidence once at a source function or region boundary. @type {(scope: _Scope) => BindingScope} */
-export const _completedTrace = scope => ({ target: scope.trace.target, bindings: scope.trace.bindings, events: toArray(scope.trace.events) })
+export const _completedTrace = scope => ({ target: scope.trace.target, bindings: values(scope.trace.bindings), events: _logArray(scope.trace.events) })
 
 /** @type {(plan: _Plan, kind: _DeclarationKind) => readonly BindingOrigin[]} */
 export const _planOrigins = (plan, kind) => {
@@ -39,7 +58,7 @@ export const _planOrigins = (plan, kind) => {
 }
 
 /** Declare before initialization without making the name readable in its TDZ. @type {(scope: _Scope, plan: _Plan, kind: _DeclarationKind) => _Scope} */
-export const _declared = (scope, plan, kind) => ({ ...scope, trace: { ...scope.trace, bindings: [...scope.trace.bindings, ...plan.ids] }, sourceOrigins: [...scope.sourceOrigins, ..._planOrigins(plan, kind)] })
+export const _declared = (scope, plan, kind) => ({ ...scope, trace: { ...scope.trace, bindings: _withIds(scope.trace.bindings, plan.ids) }, sourceOrigins: _logged(scope.sourceOrigins, _planOrigins(plan, kind)) })
 
 /** Whether a declaration's names are variables, which an assignment may rebind: a `let`'s and a parameter's. @type {(kind: _DeclarationKind) => boolean} */
 export const _isVariable = kind => kind !== 'const'
@@ -53,14 +72,14 @@ export const _initialized = (scope, plan) => _traced({
 /** @type {() => _Scope} */
 export const _moduleScope = () => ({
     names: empty, origins: empty, count: 0, parameters: [], rest: null, enclosing: null, outer: null,
-    self: null, selfBinding: null, selfVariable: false, captures: [], region: false, inFunction: false, blockCall: false,
-    trace: { target: { kind: 'function', index: 0 }, bindings: [], events: null, count: 0 }, sourceOrigins: [],
+    self: null, selfBinding: null, selfVariable: false, captures: null, region: false, inFunction: false, blockCall: false,
+    trace: { target: { kind: 'function', index: 0 }, bindings: noIds, events: _noLog }, sourceOrigins: _noLog,
 })
 
 /** A lexical region shares its source function target. @type {(outer: _Scope, names: _Env, enclosing: List<_Env>) => _Scope} */
 export const _regionScope = (outer, names, enclosing) => ({
-    names, origins: empty, count: 0, parameters: [], rest: null, enclosing, outer, self: null, selfBinding: null, selfVariable: false, captures: [], region: true, inFunction: outer.inFunction, blockCall: false,
-    trace: { target: outer.trace.target, bindings: [], events: null, count: 0 }, sourceOrigins: [],
+    names, origins: empty, count: 0, parameters: [], rest: null, enclosing, outer, self: null, selfBinding: null, selfVariable: false, captures: null, region: true, inFunction: outer.inFunction, blockCall: false,
+    trace: { target: outer.trace.target, bindings: noIds, events: _noLog }, sourceOrigins: _noLog,
 })
 
 /**
@@ -79,12 +98,12 @@ export const _restoredScope = (scope, held) => {
     const trace = _completedTrace(scope)
     /** @type {BindingEvent} */
     const event = scope.region ? ['region', trace.events] : ['function', trace]
-    const kept = scope.captures.filter(capture => capture.escaped || !trace.bindings.includes(capture.id))
+    const kept = toArray(scope.captures).filter(capture => capture.escaped || !has(capture.id)(scope.trace.bindings))
     return {
-        ..._traced({ ...outer, trace: scope.region ? { ...outer.trace, bindings: [...outer.trace.bindings, ...trace.bindings] } : outer.trace }, [event]),
-        sourceOrigins: [...outer.sourceOrigins, ...scope.sourceOrigins],
-        ...(scope.groups === undefined ? {} : { groups: [...outer.groups ?? [], ...scope.groups] }),
-        captures: [...outer.captures, ...(held ? kept.map(capture => ({ ...capture, escaped: true })) : kept)],
+        ..._traced({ ...outer, trace: scope.region ? { ...outer.trace, bindings: _withIds(outer.trace.bindings, trace.bindings) } : outer.trace }, [event]),
+        sourceOrigins: _logMerged(outer.sourceOrigins, scope.sourceOrigins),
+        ...(scope.groups === undefined ? {} : { groups: concat(outer.groups ?? null)(scope.groups) }),
+        captures: concat(outer.captures)(held ? kept.map(capture => ({ ...capture, escaped: true })) : kept),
     }
 }
 

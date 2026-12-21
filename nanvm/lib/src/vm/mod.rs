@@ -58,7 +58,9 @@ pub use crate::vm::{
     },
     string::{String, to_string::ToString},
     throw::catch_throw,
-    view::{View, ViewAny, ViewArray, ViewBigInt, ViewFunction, ViewObject, ViewString},
+    view::{
+        View, ViewAny, ViewAny as VAny, ViewArray, ViewBigInt, ViewFunction, ViewObject, ViewString,
+    },
 };
 
 /// The whole runtime as a value, for this crate's tests: a compiled module

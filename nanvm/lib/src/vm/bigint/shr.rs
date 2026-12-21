@@ -32,14 +32,22 @@ impl Shr for BigInt {
     type Output = Self;
 
     fn shr(self, rhs: Self) -> Self::Output {
+        (&self).shr(&rhs)
+    }
+}
+
+impl Shr for &BigInt {
+    type Output = BigInt;
+
+    fn shr(self, rhs: Self) -> Self::Output {
         // A negative shift amount is a left shift by its magnitude.
         if rhs.sign() == Sign::Negative {
-            return self << -rhs;
+            return self << &-rhs;
         }
 
         let sign = self.sign();
-        let (word_shift, bit_shift) = match self.shift_amount(&rhs) {
-            ShiftAmount::Noop => return self,
+        let (word_shift, bit_shift) = match self.shift_amount(rhs) {
+            ShiftAmount::Noop => return self.clone(),
             // `rhs` alone (>= 2^64) already exceeds any representable
             // `self`'s bit length.
             ShiftAmount::TooWide => return shifted_to_extreme(sign),
@@ -72,7 +80,7 @@ impl Shr for BigInt {
             add_one(&mut value);
         }
 
-        Self::normalize_new(sign, value)
+        BigInt::normalize_new(sign, value)
     }
 }
 

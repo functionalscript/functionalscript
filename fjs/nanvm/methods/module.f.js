@@ -186,7 +186,7 @@ export const generate = () => {
                 const slot = type.toLowerCase()
                 const body = `${slot}_${id}`
                 const adapter = entry(typedMembers, body) !== undefined ? `common::${body}`
-                    : isToString ? 'descriptor::to_string'
+                    : isToString ? type === 'Number' || type === 'Boolean' ? 'descriptor::scalar_to_string' : 'descriptor::to_string'
                     : type === 'Array' ? `method::array_${id}` : `${slot}::${id}`
                 return `        ${slot}: Some(${adapter}),`
             })

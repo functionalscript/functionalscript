@@ -71,7 +71,7 @@ fn parse_digits(digits: &str, radix: u32) -> Option<BigInt> {
     let base: BigInt = (radix as u64).into();
     let mut magnitude = BigInt::default();
     for value in digits.bytes().filter_map(digit) {
-        magnitude = magnitude.mul_add(base.clone(), u64::from(value));
+        magnitude = magnitude.mul_add(&base, u64::from(value));
     }
     Some(magnitude)
 }

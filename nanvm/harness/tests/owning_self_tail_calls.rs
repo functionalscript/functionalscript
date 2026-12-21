@@ -9,7 +9,13 @@ fn exports() -> Object {
 }
 
 fn function(exports: &Object, name: &str) -> Function {
-    Function::try_from(exports.own_property(&String::from_utf8(name)).unwrap()).unwrap()
+    Function::try_from(
+        exports
+            .own_property(&String::from_utf8(name))
+            .unwrap()
+            .to_any(),
+    )
+    .unwrap()
 }
 
 #[test]

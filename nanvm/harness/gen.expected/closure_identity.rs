@@ -19,7 +19,7 @@ pub fn module() -> Any {
         let _b299: Any = Any::rest(_args, 0).to_any();
         Function::function_with_text({ fn fjs_3(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _frame = _self.frame();
-            _frame.view(0).dot(Index::Element(0)).to_any()
+            _frame.item(0).dot(Index::Element(0)).to_any()
         } fjs_3 }, 0, [_b299.clone()], Some(String::from_static(&LITERAL_1))).to_any()
     } fjs_4 }, length: 0, text: Some(&LITERAL_0) };
     let _b4: Any = Function::from_static(&FUNCTION_4).to_any();
@@ -27,7 +27,7 @@ pub fn module() -> Any {
         let _b740: Any = Any::rest(_args, 0).to_any();
         Function::function_with_text({ fn fjs_10(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _frame = _self.frame();
-            _frame.view(0).dot(Index::Element(0)).to_any()
+            _frame.item(0).dot(Index::Element(0)).to_any()
         } fjs_10 }, 0, [_b740.clone()], Some(String::from_static(&LITERAL_1))).to_any()
     } fjs_11 }, length: 0, text: Some(&LITERAL_0) };
     let _b11: Any = Function::from_static(&FUNCTION_11).to_any();
@@ -36,7 +36,7 @@ pub fn module() -> Any {
         let _b6: Any = _b4.view().call_args(Values::new(&[f64_any(0x3ff0000000000000).view()]));
         static OBJECT_13: StaticObject<1> = { static ITEM_0: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x3ff0000000000000))]); StaticObject::new([(&LITERAL_3, StaticAny::array(&ITEM_0))]) };
         let _b13: Any = Object::from_static(&OBJECT_13).to_any();
-        let _b15: Any = _b11.clone().view().call_args(Values::new(&[_b13.view().dot(Index::String(&LITERAL_3))]));
+        let _b15: Any = _b11.view().call_args(Values::new(&[_b13.view().dot(Index::String(&LITERAL_3))]));
         [(String::from_static(&LITERAL_4), [_b5.view().call_args(Values::new(&[])), _b6.view().call_args(Values::new(&[])), strict_eq(_b5.view(), _b6.view()), strict_eq(_b5.view(), _b5.view()), strict_eq(_b15.view().call_args(Values::new(&[])).view(), _b13.view().dot(Index::String(&LITERAL_3))), strict_eq(_b15.view().call_args(Values::new(&[])).view(), _b15.view().call_args(Values::new(&[])).view())].to_array().to_any())].to_object().to_any()
     }), (String::from_static(&LITERAL_5), { static VALUE: StaticArray<6> = StaticArray::new([StaticAny::number(f64::from_bits(0x3ff0000000000000)), StaticAny::number(f64::from_bits(0x3ff0000000000000)), StaticAny::boolean(false), StaticAny::boolean(true), StaticAny::boolean(true), StaticAny::boolean(true)]); Array::from_static(&VALUE).to_any() })].to_object().to_any()
 }

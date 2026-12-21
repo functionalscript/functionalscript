@@ -1,7 +1,7 @@
 import { assert, assertEq } from '../../../../asserts/module.f.js'
 import {
     bigintAdd, bigintDivide, bigintEquals, bigintLess, bigintMultiply, bigintNegate, bigintSubtract,
-    bigintToString, numberRemainder, numberToString, stringToNumber,
+    bigintToString, numberRemainder, numberToString, stringEqual, stringToNumber,
     numberShiftRight, numberAnd, numberOr, numberXor, numberShiftLeft, numberUnsignedShiftRight, bigintRemainder, bigintShiftRight, bigintAnd, bigintOr, bigintXor, bigintNot, numberToBigInt, stringParseBigInt, bigintToNumber, stringToBigInt,
     numberSqrt,
 } from './module.f.js'
@@ -52,6 +52,12 @@ export const proof = {
         assertEq(numberToString(1e21), '1e+21')
         assertEq(numberToString(NaN), 'NaN')
         assertEq(numberToString(-Infinity), '-Infinity')
+    },
+    // `stringEqual` is `===` of two strings; any other kind throws.
+    stringEqual: () => {
+        assertEq(stringEqual('ab', 'ab'), true)
+        assertEq(stringEqual('ab', 'a'), false)
+        assertEq(stringEqual('', ''), true)
     },
     // `stringToNumber` is `Number` of a string.
     stringToNumber: () => {
@@ -114,6 +120,8 @@ export const proof = {
         assertEq(bigintLess(1n, Infinity), 1)
     },
     throw: {
+        // a non-string operand of `stringEqual`
+        stringEqual: () => { stringEqual('a', 1) },
         bigintAddFirst: () => { bigintAdd(1, 1n) },
         bigintSubtractSecond: () => { bigintSubtract(1n, 1) },
         bigintMultiply: () => { bigintMultiply(1, 1) },

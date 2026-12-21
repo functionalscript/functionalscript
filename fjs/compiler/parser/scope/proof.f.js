@@ -8,9 +8,11 @@
 
 import { assert, assertEq, assertStructurallySame } from '../../../asserts/module.f.js'
 import { at, empty, setReplace } from '../../../types/ordered_map/module.f.js'
+import { toArray } from '../../../types/list/alt/module.f.js'
+import { values } from '../../../types/set/module.f.js'
 import {
-    _completedTrace, _declared, _initialized, _isVariable, _moduleScope,
-    _planOrigins, _regionScope, _restoredScope, _traced,
+    _completedTrace, _declared, _initialized, _isVariable, _logArray, _logged, _logMerged, _logSince,
+    _moduleScope, _noLog, _planOrigins, _regionScope, _restoredScope, _traced, _withIds,
 } from './module.f.js'
 
 /** A source binding of a given number. @type {(index: number) => BindingId} */
@@ -31,6 +33,22 @@ const capture = (id, escaped, written) => ({
 })
 
 export const proof = {
+    // A log appends a batch or another log in one step, and hands back the
+    // entries appended since any length it had, in order, in as many steps.
+    logsAppendWithoutCopies: () => {
+        const ab = _logged(_logged(_noLog, []), ['a', 'b'])
+        assertEq(_logged(ab, []), ab)
+        const abc = _logged(ab, ['c'])
+        assertEq(abc.length, 3)
+        assertStructurallySame(_logArray(abc), ['a', 'b', 'c'])
+        assertStructurallySame(_logSince(abc, 1), ['b', 'c'])
+        assertStructurallySame(_logSince(abc, 3), [])
+        const merged = _logMerged(abc, _logged(_noLog, ['d', 'e']))
+        assertEq(_logMerged(merged, _noLog), merged)
+        assertStructurallySame(_logArray(merged), ['a', 'b', 'c', 'd', 'e'])
+        assertStructurallySame(_logSince(merged, 2), ['c', 'd', 'e'])
+        assertStructurallySame(values(_withIds(_withIds(_moduleScope().trace.bindings, [3, 1]), [2])), [3, 1, 2])
+    },
     nestedGroupsAreRestoredWithTheirEnclosingScope: () => {
         const a = [sourceBinding(0), sourceBinding(1)]
         const b = [sourceBinding(2), sourceBinding(3)]
@@ -38,8 +56,9 @@ export const proof = {
         const inner = { ..._regionScope(root, empty, null), groups: [a] }
         const first = _restoredScope(inner, false)
         const second = _restoredScope({ ..._regionScope(first, empty, null), groups: [b] }, false)
-        assertEq(second.groups?.[0], a)
-        assertEq(second.groups?.[1], b)
+        const groups = toArray(second.groups ?? null)
+        assertEq(groups[0], a)
+        assertEq(groups[1], b)
     },
     bindingsAreFreshAndTraceBatchesKeepSourceOrder: () => {
         const first = sourceBinding(0)
@@ -61,9 +80,9 @@ export const proof = {
             target: root.trace.target, bindings: [], events: [['initialize', first], ['read', first], ['write', second]],
         })
         assertEq(written.trace.target, root.trace.target)
-        assertEq(written.trace.count, 3)
-        assertEq(initialized.trace.count, 2)
-        assertEq(root.trace.count, 0)
+        assertEq(written.trace.events.length, 3)
+        assertEq(initialized.trace.events.length, 2)
+        assertEq(root.trace.events.length, 0)
         assertStructurallySame(_completedTrace(root).events, [])
     },
     originsDistinguishHiddenReadsAndNamedDeclarations: () => {
@@ -93,8 +112,8 @@ export const proof = {
         const preceding = namedPlan('left', 10)
         const root = _declared(_moduleScope(), preceding, 'let')
         const declared = _declared(root, plan, 'const')
-        assertStructurallySame(declared.trace.bindings, [...preceding.ids, ...ids])
-        assertStructurallySame(declared.sourceOrigins, [...root.sourceOrigins, ..._planOrigins(plan, 'const')])
+        assertStructurallySame(values(declared.trace.bindings), [...preceding.ids, ...ids])
+        assertStructurallySame(_logArray(declared.sourceOrigins), [..._logArray(root.sourceOrigins), ..._planOrigins(plan, 'const')])
         assertEq(at('left')(declared.names), null)
         assertEq(at('right')(declared.names), null)
         assertStructurallySame(_completedTrace(declared).events, [])
@@ -120,7 +139,7 @@ export const proof = {
         assertStructurallySame(_completedTrace(initialized).events, [
             ['initialize', previous.ids[0]], ['initialize', replacement.ids[0]],
         ])
-        assertEq(initialized.trace.count, 2)
+        assertEq(initialized.trace.events.length, 2)
         /** @type {_Plan} */
         const vacant = { reads: [], ids: [], names: [], metadata: token('empty', 1).metadata }
         const unchanged = _initialized(initialized, vacant)
@@ -149,9 +168,9 @@ export const proof = {
         assertEq(region.selfBinding, null)
         assertEq(region.selfVariable, false)
         assertEq(region.blockCall, false)
-        assertEq(region.trace.count, 0)
-        assertStructurallySame(region.captures, [])
-        assertStructurallySame(region.sourceOrigins, [])
+        assertEq(region.trace.events.length, 0)
+        assertStructurallySame(toArray(region.captures), [])
+        assertStructurallySame(_logArray(region.sourceOrigins), [])
         assertStructurallySame(_completedTrace(region).events, [])
     },
     restoringRegionsKeepsEscapedCapturesAndOutwardEvidence: () => {
@@ -172,15 +191,16 @@ export const proof = {
         const restored = _restoredScope(region, false)
         assertEq(restored.outer, outer.outer)
         assertEq(restored.trace.target, outer.trace.target)
-        assertStructurallySame(restored.trace.bindings, [...outerPlan.ids, ...localPlan.ids])
-        assertStructurallySame(restored.sourceOrigins, [...outer.sourceOrigins, ...region.sourceOrigins])
+        assertStructurallySame(values(restored.trace.bindings), [...outerPlan.ids, ...localPlan.ids])
+        assertStructurallySame(_logArray(restored.sourceOrigins), [..._logArray(outer.sourceOrigins), ..._logArray(region.sourceOrigins)])
         assertStructurallySame(_completedTrace(restored).events, [
             ['initialize', outerPlan.ids[0]], ['region', [['initialize', localPlan.ids[0]], ['read', external]]],
         ])
-        assertEq(restored.trace.count, outer.trace.count + 1)
-        assertStructurallySame(restored.captures, [preceding, escaped, outward])
-        assertEq(restored.captures[1], escaped)
-        assertEq(restored.captures[2], outward)
+        assertEq(restored.trace.events.length, outer.trace.events.length + 1)
+        const restoredCaptures = toArray(restored.captures)
+        assertStructurallySame(restoredCaptures, [preceding, escaped, outward])
+        assertEq(restoredCaptures[1], escaped)
+        assertEq(restoredCaptures[2], outward)
         assertStructurallySame(outer.captures, [preceding])
     },
     restoringFunctionsKeepsTheirBindingsSeparateAndMarksHeldCaptures: () => {
@@ -205,14 +225,15 @@ export const proof = {
         assertStructurallySame(_completedTrace(immediate).events, [
             ['initialize', outerPlan.ids[0]], ['function', _completedTrace(fn)],
         ])
-        assertStructurallySame(immediate.captures, [preceding, escaped, outward])
+        assertStructurallySame(toArray(immediate.captures), [preceding, escaped, outward])
         const held = _restoredScope(fn, true)
-        assertStructurallySame(held.captures, [preceding, escaped, { ...outward, escaped: true }])
-        assertEq(held.captures[0], preceding)
-        assertEq(held.captures[2].id, external)
-        assertEq(held.captures[2].refusal, outward.refusal)
+        const heldCaptures = toArray(held.captures)
+        assertStructurallySame(heldCaptures, [preceding, escaped, { ...outward, escaped: true }])
+        assertEq(heldCaptures[0], preceding)
+        assertEq(heldCaptures[2].id, external)
+        assertEq(heldCaptures[2].refusal, outward.refusal)
         assertEq(outward.escaped, false)
-        assertStructurallySame(held.sourceOrigins, [...outer.sourceOrigins, ...fn.sourceOrigins])
+        assertStructurallySame(_logArray(held.sourceOrigins), [..._logArray(outer.sourceOrigins), ..._logArray(fn.sourceOrigins)])
     },
     throw: {
         aRootScopeCannotBeRestoredWithoutItsOwner: () => { _restoredScope(_moduleScope(), false) },

@@ -58,8 +58,11 @@ whatever the registry calls latest.
 
 Three principles outrank everything else. **Always prefer simplicity and quality
 over optimization** — never optimize prematurely, and never at the cost of
-simplicity. **Maximize signal-to-noise** — make the high-level structure obvious;
-put details and edge cases at the leaves, not in the main flow. **The API is the
+simplicity; but never write quadratic code either, not even the first time:
+the right complexity class is chosen when the code is written, not after a
+measurement exposes it ([DESIGN.md §1](./doc/DESIGN.md#1-simplicity-first)).
+**Maximize signal-to-noise** — make the high-level structure obvious; put
+details and edge cases at the leaves, not in the main flow. **The API is the
 most important part of quality** — if a new version can have a better, simpler
 API, change it; breaking changes are the right call whenever they improve the
 API. The full set, which governs both code bases, is [DESIGN.md](./doc/DESIGN.md).

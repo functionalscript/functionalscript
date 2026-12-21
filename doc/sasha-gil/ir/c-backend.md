@@ -1,0 +1,413 @@
+# The C backend of Code IR
+
+Proposed (2026-12-21, nothing decided). The owner chose C as the second
+backend after WASM. This note is its design. The choice and the
+measurement behind it are in [second-backend.md](./second-backend.md).
+It says where the emitter plugs in and how each IR construct becomes C,
+then covers memory, traps, calls, the host in C, the toolchain, risks and
+tests. It ends with open choices (C1–C10), each with a recommendation,
+and an order of PRs. No code is written until the owner picks the choices.
+
+Facts about the IR come from main at `d741ecc`.
+
+## Goal and milestones
+
+The goal is a C translation of any checked program that computes the
+same bits as its WASM translation, at native speed, built by an ordinary C
+compiler. Three milestones, each a witness that compares answers:
+
+| Milestone | Witness |
+| --- | --- |
+| M1: every emitter proof program and the benchmark run as C | same result bits as WASM on V8, for each program |
+| M2: a CLI program (effects) runs as C | same output and exit code as on Node |
+| M3: the compiler built through C compiles `fjs/stable.f.js` | output byte-identical to Node, as the WASM self-compile was ([compiler-wasm.md](./compiler-wasm.md)) |
+
+M3 is "self-compile via C". The compiler being built is the FJS CLI of
+`fjs/stable.f.js`, the same program the WASM self-compile built.
+
+## Where the emitter plugs in
+
+The pipeline stays as it is up to the checked module
+([compilation guide](../../../fjs/ir/guide/compilation.md)): lower, link
+the runtime, inline, lifetime, check. The WASM emitter then turns
+`Checked` into the AST of `fjs/media/wasm`. A C emitter would sit beside
+it:
+
+```
+normalized FAST -> lower -> link -> inline -> lifetime -> check
+                                                           |-> emit (WASM AST) -> binary writer
+                                                           '-> emitC (C files) -> cc
+```
+
+- **Code:** `fjs/ir/c/module.f.js`, written in FJS, like the WASM
+  emitter. It answers text (a list of files), so the compiler stays pure
+  and can still build itself.
+- **Driver:** `doc/sasha-gil/ir/compiler-wasm.mjs` gets `--target c`.
+  It writes the C files and runs nothing. A separate build script, or
+  the person, runs `cc`.
+- **Shared with WASM:** scalar words and signedness (`width`, `signed`,
+  `compareIn`), the literal and site collection, and the layout numbers
+  (data, scratch, table entries). These move from `fjs/ir/wasm` to a
+  target-neutral module the two emitters import, one export at a time,
+  as each slice needs them (choice C1).
+
+## How each construct becomes C
+
+The rules follow the WASM emitter's module comment, one for one, so the
+two outputs can be compared construct by construct.
+
+| IR | WASM today | C |
+| --- | --- | --- |
+| range in 32 bits | `i32`, `_s`/`_u` by sign | `uint32_t` or `int32_t` |
+| range in 64 bits | `i64` | `uint64_t` or `int64_t` |
+| `add`, `sub`, `mul` | the word's, modulo its size | the same, always computed in the **unsigned** word and cast back, so signed overflow, which is UB in C, never occurs |
+| shifts, `div`, `rem` | the instruction | unsigned shifts, a signed `>>` written as an explicit arithmetic shift; `div` and `rem` keep the checker's guards |
+| comparison | in the word `compareIn` picks | the same word and signedness, via explicit casts |
+| `f64`, `f64c` | `f64` | `double`; bits read and written with `memcpy` into `uint64_t`; `canon` as in WASM |
+| `trunc_sat` | saturating truncation, then `select`s | a helper that tests the bounds first: an out-of-range `double` to integer cast is UB in C |
+| `bool` | `i32` 0/1 | `uint32_t` 0/1 (not `_Bool`, to keep one carrier) |
+| product | one local per field, multi-value results | one C local per field, named for it; a multi-value result is a `struct` per result shape (choice C5) |
+| sealed type | its carrier | its carrier, `uint64_t` for `any` |
+| `let` | a local | a local |
+| `match` of `bool` | `if` | `if`/`else` |
+| `match` of a sealed type | `kind` call, `if` chain | `kind` call, `if` chain, or `switch` where the arms are many |
+| `block`, `br` | `block`, `br` | a label after the block; `br` assigns the block's result locals and `goto`s the label |
+| `loop` with parameters | `loop` over locals | locals; a `br` to the loop computes every next value into temporaries, assigns them, then `goto`s the head |
+| `call` | `call` | a direct C call |
+| `code(f)`, `call_ref` | `i32` table index, `call_indirect` | `uint32_t` index into a static table of function pointers, cast to the signature at the call (choice C6) |
+| `trap` | `unreachable` | a call of a `noreturn` trap function (see [Traps](#traps-and-throws)) |
+| constant | global, set by `init` | static variable, set by `init` |
+| string literal | global, set by start; static blocks in the data segment | static variable set by start, static blocks in a `static const` array copied into memory at start |
+| L0 `Memory` loads and stores | `i64.load` and the like | `memcpy` from `mem + offset` (choice C3 for checks) |
+| `memory.grow`, `size`, `copy` | the instructions | see [Memory](#memory) |
+
+**The IR is a tree of expressions; C needs statements.** The emitter
+writes each term into named destination locals (A-normal form): a
+`match`, `block` or `loop` assigns its result locals on each path, and an
+operator's operands become locals first where they hold control flow.
+C leaves the order in which a call's arguments and most operators'
+operands are evaluated unspecified, while the WASM emitter's `sequence`
+evaluates them in order (and a proof in `fjs/ir/wasm/proof.f.js` relies
+on the callee being evaluated before the arguments). So an operand that
+may trap, fail, call a function or touch Memory is bound to a temporary
+first, in order. Only pure operands (locals, literals, arithmetic that
+cannot trap) stay nested C expressions. This is the one structural
+difference from the WASM emitter, which leaves values on the stack.
+
+**Floating point must not change bits.** The build uses `-ffp-contract=off`
+(no fused multiply-add) and no `-ffast-math`. Otherwise a number in the
+compiler's output could differ from Node's, and M3 compares bytes.
+
+## Where C can beat WASM
+
+The [measurement](./second-backend.md#measurement-wasm2c-and-clang-2026-12-20)
+gave about 2.5× over V8 with wasm2c, which keeps WASM's shape. These are
+the gains that only an emitter of our own can take, roughly in order of
+expected size. None is measured yet. Each is either in a slice below or
+listed under "later".
+
+1. **No crossing into the host.** On V8 every import call crosses between
+   WASM and JavaScript, and every `i64` turns into a `BigInt` on the way.
+   In C, the `fn_*` rows, admission and readers are plain C calls, and
+   the effect runner reads results in place. callMany, all host calls,
+   and the compiler's effects gain most (c4, c5).
+2. **The IR's types become facts for the C compiler.** The checker knows
+   the exact range of every integer, which arm of a sum a value is in
+   after a `match`, and which functions cannot fail. C can say all of
+   this. `__builtin_assume` (clang) or `if (!(lo <= x && x <= hi))
+   __builtin_unreachable()` passes ranges on, so the optimizer drops
+   redundant checks and narrows arithmetic. A trap function marked
+   `noreturn` and `cold` moves every failing path out of the hot code. WASM
+   carries only the word width, and V8 has to rediscover the rest (c1 for
+   `cold`, ranges as a later slice, measured before it is kept).
+3. **Heap blocks as structs.** Heap and the runtime modules declare their
+   block layouts. The emitter can describe a block as a C `struct` with
+   its alignment, so a field read is one load at a constant offset that
+   clang can combine and keep in registers, instead of `memcpy` of a
+   computed address. This needs care with C's aliasing rules: the buffer
+   is read only through `memcpy` or through one `struct` type per block
+   kind, and the build uses `-fno-strict-aliasing` until a proof shows
+   that it is not needed (later).
+4. **Products and records stay in registers.** A product is already one
+   local per field, and a product result is a small `struct` that clang
+   and gcc return in registers. V8 supports multi-value too, but its
+   register allocator is a JIT's. The gain here is in the optimizer, not
+   in a new form (c2).
+5. **Constants known at compile time.** A literal, a static string block
+   and every constant that `init` computes from literals alone can be a C
+   initializer, so clang folds it. In WASM they are mutable globals that
+   `start` and `init` set, which the optimizer cannot see through (c2 for
+   literals, constants later).
+6. **Whole-program optimization.** clang sees every function at once:
+   inlining past the IR's own inline pass, constant propagation across
+   calls, dead code removal, and, later, LTO across the split files and
+   profile-guided optimization from a benchmark run. V8 optimizes one
+   function at a time, and only the hot ones.
+7. **`match` dispatch.** A `match` of a sealed type with many arms can be
+   a `switch` that clang turns into a jump table, or a computed `goto`
+   (later).
+8. **Wider operations.** `__builtin_clz`, `popcount`, and when ranges grow
+   past 64 bits, `unsigned __int128` multiply and add with carry for the
+   bigint limbs. WASM has the first two, but not the last (later, needs
+   choice C7's compiler list).
+9. **No JIT warm-up.** Ahead-of-time code is fast from the first call.
+   V8 starts in Liftoff and tiers up. This matters for short CLI runs
+   and for the compiler's start-up (instantiate + init took 32 s for the
+   reference compiler under V8).
+
+What does not change: the runtime's own algorithms. On 6 of 9 benchmark
+programs plain JavaScript is still faster than the native build, because
+the time goes into the NaN box, the heap and property lookups. Items 2
+and 3 help there. The rest of that gap is runtime work, and it helps every
+backend.
+
+## Memory
+
+The IR's addresses are `i32` offsets into one linear memory, as in WASM.
+In C the memory is one buffer, `uint8_t *mem`, with its size in pages. A
+reference stays an offset, so the NaN box and every runtime module stay
+unchanged ([pointer-width.md](./pointer-width.md#decision), option A).
+
+- **Loads and stores** are `memcpy` of 1, 2, 4 or 8 bytes. clang and gcc
+  turn each into one instruction. The C backend requires a little-endian
+  host, checked by a static assertion.
+- **`grow`** reserves address space once and commits pages as the program
+  grows (choice C3). Because the IR keeps offsets and never pointers,
+  even a `realloc` that moves the buffer would be correct; reserving
+  just avoids the copy.
+- **Bounds.** The [wasm2c measurement](./second-backend.md#measurement-wasm2c-and-clang-2026-12-20)
+  showed that an explicit check on each access costs most of the native
+  gain, while guard pages cost nothing. With 32-bit offsets, reserving 4
+  GiB plus a guard region makes every offset either inside the memory or a
+  hardware fault. So release builds get memory safety equal to WASM's at
+  no cost, on 64-bit hosts with `mmap` or `VirtualAlloc`. Debug builds add
+  explicit checks that trap with a reason (choice C3).
+- **`copy`** checks the whole source and destination ranges against the
+  current size first, in release builds too, then calls `memmove`. WASM's
+  `memory.copy` checks both ranges before it writes anything, and traps on
+  an out-of-range offset even when the length is zero. Guard pages alone
+  would let `memmove` write part of the destination before the fault, and
+  would not catch a zero-length copy. The check is one compare per copy,
+  not per byte.
+
+## Traps and throws
+
+In WASM a trap unwinds to the host, and the host then asks
+`heap.has_thrown`, takes the thrown value, and calls `heap.recover_to`,
+which recounts from the roots ([host-contract.md](./host-contract.md)
+R7). Nothing in the program needs destructors, so in C the host's entry
+only has to regain control.
+
+- **Recommended: `setjmp` at each host entry, `longjmp` from the trap
+  function.** Each export that the host calls is wrapped: push a
+  `jmp_buf` on a small stack, `setjmp`, call the body, pop. A trap
+  stores its site code (debug) and `longjmp`s to the innermost entry.
+  Nested entries, a host callback that calls back into the program, push
+  their own `jmp_buf`. The cost is one `setjmp` per entry call, not per
+  IR call.
+- **Alternative: a failure flag.** The checker already marks each
+  function that may fail (`CheckedFn.fails`). The emitter could return
+  normally from a trap with a flag set, and test the flag after each call
+  of a function that may fail. This is portable and needs no
+  `setjmp`, but it costs a branch after every such call, and most
+  runtime calls may fail.
+- **Trap reasons.** A debug build keeps the site table, the `fjs.traps` section of
+  [host-contract.md R8](./host-contract.md#5-rules), as a static C array,
+  and the trap function stores the code in `trap_reason` before it
+  jumps, as the WASM debug build does. A release build stores nothing.
+- **Hardware faults** in release (a guard-page hit) become a trap through
+  a signal handler that `siglongjmp`s, or, more simply at first, end the
+  process with a message (choice C2).
+
+## Calls and the function table
+
+- **Direct calls** are C calls. Every IR function becomes a C function
+  with fixed-width parameters, and a product result returns a `struct`.
+- **`code` values cross the heap.** A function block of the IR heap
+  stores its code's table index, so `code(f)` stays a `uint32_t` index,
+  with the same `table_base` arithmetic as WASM. The table is a static
+  array of `void (*)(void)`, filled at compile time, and `call_ref` casts
+  the entry to the signature that the checker gave it. The checker does
+  not prove that the entry exists or has that signature: `code_at` only
+  bounds its index to `u(31)` (`codeAtType` in the checker), and WASM's
+  `call_indirect` checks both at run time today. So every `call_ref`,
+  release builds included, checks the index against the table's size and
+  a signature id stored per entry, and traps on a mismatch. That is one
+  compare per indirect call. Dropping it would need a proof of the entry.
+- **Tail calls.** None are needed today: the WASM emitter emits no
+  `return_call`, and loops are explicit. If the IR gets a tail call form
+  later (mutual recursion that is not a loop, or a state machine of
+  functions), C spells it `[[clang::musttail]] return f(...)`. clang has
+  had it since clang 13. GCC 15 accepts the same attribute, with fixes
+  still landing in 15.x ([second-backend.md](./second-backend.md#c-recommended)).
+  Both refuse to compile a call they cannot make a tail call, so the
+  guarantee is checked at build time. WASM's twin is `return_call`.
+- **Stack.** The C stack replaces V8's. Deep recursion in the compiler
+  (recursive descent and the FAST passes) needs a large stack: the host
+  runs the program on a thread with a stack size it sets (for example
+  256 MiB), and the default is an option of the host, not of the program
+  (Bun already needed a deeper stack than Node: compiler-wasm.md,
+  "Self-compile").
+
+## State: globals, init and start
+
+WASM keeps the memory, the table and the globals in an instance. In C:
+
+- **Recommended: static state, one program per process.** Memory base and
+  size, constants, literals and `trap_reason` are `static` variables of
+  the generated code. This is the simplest form and the fastest, and the
+  compiler and CLI need nothing more.
+- **Alternative: an instance struct** passed to every function, as wasm2c
+  does, which allows several programs in one process.
+- `start` (literals) and `init` (constants) become C functions that the
+  host calls once, in that order, as the loader does today.
+  `data_base`, `table_base` and the layout numbers become compile-time
+  constants of the generated code: there is no loader to choose them.
+
+## The host in C
+
+Today's JavaScript host does three jobs; the C host does the same three,
+as a small library next to the generated code (`fjs/ir/c/host/`).
+
+1. **The contract imports** ([host-contract.md §3](./host-contract.md#3-imports-what-a-host-provides)).
+   `memory`, `table`, `data_base`, `table_base` become the static state
+   above. The six `fn_*` rows take host functions, which in C are C
+   callbacks registered by the embedder. The compiler's CLI hands the
+   program no host function (its options are plain data), so for M1 and
+   M3 these rows can trap with "no host functions in this host". Real
+   callbacks come in their own slice.
+2. **Admission and readers.** A C API over the program's `any.*` exports:
+   build an IR value from C data (numbers, UTF-8 strings converted to
+   UTF-16, arrays, objects, bigints through `big_alloc`), and read a
+   result (kind, length, units, items, keys, bigint limbs). This mirrors
+   `admitHostObjects` and `irReader` in
+   [host/js/module.mjs](../../../fjs/ir/host/js/module.mjs), with the
+   same ownership rules: a deep copy at entry (D9), `take`, `forget`,
+   `hold` and `unroot`.
+3. **The effect runner.** The CLI's `main` answers an effect: a command,
+   its payload, and a continuation that is an IR function. The C host
+   reads the command, performs it, admits the answer, calls the
+   continuation through `any.host_call`, and gives back each step as
+   `compiler-wasm.run.mjs` does (one root per step, #4801). Only the
+   commands that the compile run uses are needed for M3. Those are
+   file reads and writes, directory reads, module resolution and logging,
+   to be counted from a JS run before the slice starts. Each is a small
+   POSIX function. Windows (clang or MinGW gcc) would need Win32 versions, which are not planned yet.
+
+The embedder sees one generated header, `program.h`: `fjs_start`,
+`fjs_init`, each entry as `uint64_t f(uint64_t, ...)`, and the host
+library's admission, reader and effect functions.
+
+## Output size, compile time and the toolchain
+
+- **Size.** wasm2c turned 116 KB of `.wasm` into 1.38 MB of C. At the
+  same ratio the 29.9 MB reference compiler would be about 350 MB of C.
+  Our own emitter writes less, since it has no instance struct or stack
+  machine to spell, but the order of magnitude stands.
+- **Split into files.** The emitter writes the functions into N
+  translation units plus one shared header of prototypes, types and
+  externs, so `make -j` or a script compiles them in parallel (choice C9).
+  Hot runtime functions that are inlined today stay inlined: the IR's
+  inline pass runs before the emitter, so C needs no LTO for them.
+- **Huge functions.** V8 refuses a function body over 7,654,321 bytes.
+  clang has no such limit, but its -O2 passes grow faster than linear on
+  very large functions. The adaptive inline bound (decided 2026-12-17)
+  gets a C-specific threshold in bytes of C, measured in the M3 slice,
+  and stays a command-line option.
+- **Compilers.** clang and gcc, both supported; MSVC is not planned
+  (choice C7, decided). C11 plus what both accept (`noreturn`,
+  `__builtin_expect`, `__builtin_assume` behind a macro, `musttail`).
+  When the IR admits ranges past 64 bits, `unsigned __int128` is
+  available on both. Until the c4 benchmark picks a default, clang is the
+  reference, since it beat gcc on 6 of 9 programs under wasm2c.
+
+## Tests
+
+- **Golden text proofs** in `fjs/ir/c/proof.f.js`, written in FJS: for each
+  construct, the C that the emitter writes for a small checked module, as
+  the WASM proofs print WAT today. They need no C compiler and run on
+  every CI job.
+- **Run proofs** in a host `proof.mjs`: emit C, compile it with the system
+  compiler, run it, and compare result bits with the same module on V8.
+  This runs an external tool, so it needs the owner's approval first
+  (AGENTS.md §6; choice C8).
+- **Three-way witnesses** at each milestone: the benchmark programs give
+  the same bits as JS = WASM = C (M1), a CLI program the same output (M2),
+  the compile of `fjs/stable.f.js` the same bytes (M3).
+- **Debug builds** turn on memory checks, trap reasons and the
+  table-signature check, and are what the run proofs use. A release build
+  is checked only at the milestones.
+- **clang against gcc.** The run proofs build with both. The C the
+  emitter writes has no undefined behavior by construction, so two
+  compilers that disagree on a result point at a place where it does.
+- **wasm2c as a free differential check:** the same module through
+  `emit` and wasm2c is a second C translation, so a mismatch between our
+  C and wasm2c's points at one of the two emitters.
+
+## Open choices
+
+| # | Choice | Options | Recommended |
+| --- | --- | --- | --- |
+| C1 | What the C emitter reads | **A** the checked IR, as a second emitter, sharing target-neutral helpers with WASM; **B** the WASM AST, as our own wasm2c; **C** first split the WASM emitter into a shared low level and two spellings ([type-system.md](./type-system.md#emitting-wasm-and-rust-from-the-same-module)) | **A**: it reads the same types as WASM and needs no refactor first. B stays WASM-shaped (wasm2c already is that witness). C is the long-run form, and can grow out of A's shared module when a third target comes |
+| C2 | Traps and throws | **A** `setjmp` per host entry, `longjmp` from the trap; **B** a failure flag tested after each call that may fail; **C** abort the process, no recovery | **A**: it is the WASM model, costs one `setjmp` per entry, and keeps R7 recovery. B, if A proves slow |
+| C3 | Memory bounds | **A** reserved 4 GiB plus guard pages in release, explicit checks in debug; **B** explicit checks always; **C** no checks in release | **A**: safe like WASM at no cost (the measurement); B is the fallback for 32-bit hosts. C trades safety for nothing, given A |
+| C4 | Program state | **A** static, one program per process; **B** an instance struct | **A**: simpler and faster; nothing needs two programs in one process yet |
+| C5 | Product results | **A** a `struct` per result shape; **B** out-parameters | **A**: clang and gcc return small structs in registers |
+| C6 | `call_ref` | **A** a static table of function pointers, cast at the call, index and signature checked in every build; **B** a `switch` dispatch per signature | **A**: one indirect call, as `call_indirect` |
+| C7 | Compilers | **A** clang and gcc on Linux and macOS, MSVC later; **B** MSVC from the start | **Decided (owner, 2026-12-21): clang and gcc, both supported; MSVC is not planned.** Two compilers also check each other (see [Tests](#tests)). The default compiler is picked by the c4 benchmark: clang 20+ against gcc 15, at `-O2` and `-O3`, with and without `-march=native` |
+| C8 | Run proofs in CI | **A** run proofs that call the system C compiler, required on jobs that have one; **B** golden text proofs only | **A**, with the owner's approval (AGENTS.md §6): golden text alone cannot show that the C computes the right bits |
+| C9 | Output files | **A** N translation units plus a header, N an option; **B** one file | **A**: one 350 MB file cannot build in parallel |
+| C10 | Host functions (`fn_*`) | **A** trap until a slice adds C callbacks; **B** C callbacks from the first host slice | **A**: neither the benchmark (except callMany) nor the compiler CLI hands the program a host function |
+
+## Order of work
+
+One stacked PR per slice, each with its proofs. The estimate assumes the
+owner picks the recommended options.
+
+| Slice | Content | Done when |
+| --- | --- | --- |
+| c1 | Emitter skeleton: integer ranges, `f64`, `bool`, `let`, operators, `match` of `bool`, `block`/`br`, `loop`, direct calls, `trap` as abort; golden text proofs; the shared helpers module | the first-slice WASM emitter proofs have C twins with the same answers |
+| c2 | Struct results (once the checker takes them), sealed types and `kind`, `code`/`call_ref` table, constants and `init`, literals, start and the data segment, L0 `Memory` and the reserved buffer | every emitter proof program runs as C |
+| c3 | `setjmp`/`longjmp` entries, throws, `has_thrown`/`take_thrown`/`recover_to`, debug trap reasons, debug memory and signature checks; the recovery proofs ported | the recovery and trap-text proofs pass on C |
+| c4 | C host library: admission, readers, `program.h`; the benchmark runner in C | M1: benchmark bits equal V8's; timings beside V8 and wasm2c |
+| c5 | Effect runner for the CLI's commands, step release, large stack thread | M2: a small CLI program gives the same output as on Node |
+| c6 | Driver `--target c`, multi-file output, build script, C size threshold for adaptive inlining | M3 stage 1: the compiler builds through C and initializes |
+| c7 | Compile `fjs/stable.f.js` with the C-built compiler | M3: byte-identical to Node |
+| later | `fn_*` callbacks (callMany), instance struct if needed, wide integers | as needed |
+
+Status of c1 (2026-12-21): the emitter is
+[`fjs/ir/c`](../../../fjs/ir/c/module.f.js), with golden text proofs.
+Products inside a body came with it, since a product is its fields'
+values; the checker takes no parameter and no result of more than one
+value yet, so no `struct` result is needed. Shift counts need no mask: the
+checker's ranges keep a count below its word's width. `sqrt` and `fabs`
+are `__builtin_sqrt` and `__builtin_fabs`, which still call libm at `-O0`,
+so a build links `-lm`. Checked outside CI on the modules of the WASM
+emitter's proofs that c1 takes (`samples`, `corners`, `bits`, `narrowing`,
+and the scalar functions of `loops` and `records`) and the proof's own
+`extras`: 5,100 calls, each with the same answer from V8 running the WASM
+emitter's code and from the C built by clang 18 and gcc 13 at `-O0` and
+`-O2`, traps included.
+
+The earlier rough estimate was 2–3 weeks to M3. c1–c4 are about a week of
+emitter and host work. c5–c7 depend on lowering time: building the
+compiler takes about 1.5 hours of lowering on Node per attempt (the
+reference self-compile, 2026-12-19), so each fix found at M3 costs at
+least that much, and M3 is the riskiest part of the estimate.
+
+## Risks
+
+- **Lowering time, not C, dominates M3.** Each stage-1 build lowers the
+  whole compiler first. The C build itself should be minutes on many
+  cores. The wasm2c ratio suggests compile times of tens of minutes
+  single-threaded at this size, not measured yet.
+- **Undefined behavior slips in.** Every arithmetic rule above avoids UB
+  by construction, and debug run proofs add `-fsanitize=undefined` to
+  catch what the rules miss.
+- **Bit-exact floats.** The IR reaches floats only through operations
+  that WASM has, and those (`sqrt`, `floor`, `ceil`, `trunc`, `nearest`,
+  the four arithmetic ones) are exactly rounded in C too, given
+  `-ffp-contract=off`. A C library call with its own rounding, such as
+  `pow`, must stay out of the emitter.
+- **Stack depth** in the compiler under C differs from V8; c5 makes the
+  stack size an option and c7 records what the compile needs.

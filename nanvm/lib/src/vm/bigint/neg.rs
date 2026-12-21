@@ -5,10 +5,17 @@ use crate::{common::sized_index::SizedIndex, vm::BigInt};
 impl Neg for BigInt {
     type Output = Self;
     fn neg(self) -> Self::Output {
+        (&self).neg()
+    }
+}
+
+impl Neg for &BigInt {
+    type Output = BigInt;
+    fn neg(self) -> Self::Output {
         if self.is_zero() {
-            self
+            BigInt::default()
         } else {
-            Self::unchecked_new(self.sign().flip(), self.index_iter())
+            BigInt::unchecked_new(self.sign().flip(), (0..self.length()).map(|i| self.item(i)))
         }
     }
 }

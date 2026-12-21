@@ -1,6 +1,6 @@
 use crate::{
-    common::sized_index::SizedIndex,
     sign::Sign,
+    vm::IContainer,
     vm::{BigInt, error, throw},
 };
 
@@ -18,10 +18,14 @@ impl BigInt {
     /// Throws a `RangeError` for a negative exponent or a power longer
     /// than `MAX_WORDS` words.
     pub fn pow(self, rhs: Self) -> Self {
+        self.power(&rhs)
+    }
+
+    pub(crate) fn power(&self, rhs: &Self) -> Self {
         if rhs.sign() == Sign::Negative {
             throw(error::negative_exponent());
         }
-        let exponent: Vec<u64> = rhs.index_iter().collect();
+        let exponent = rhs.0.items();
         // The word count times 64 overcounts: only bits up to the top word's
         // own highest set bit are ever meaningful. Squaring `base` beyond
         // that point would still be correct (the skipped bits are all zero,
@@ -34,13 +38,13 @@ impl BigInt {
         };
 
         let mut result = Self::from(1u64);
-        let mut base = self;
+        let mut base = std::borrow::Cow::Borrowed(self);
         for bit in 0..bit_len {
             if (exponent[(bit / 64) as usize] >> (bit % 64)) & 1 != 0 {
-                result = result * base.clone();
+                result = &result * &*base;
             }
             if bit + 1 < bit_len {
-                base = base.clone() * base;
+                base = std::borrow::Cow::Owned(&*base * &*base);
             }
         }
         result

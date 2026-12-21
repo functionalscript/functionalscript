@@ -4,7 +4,7 @@ use crate::harness::*;
 use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::{f64_any, string_any};
 use nanvm_lib::vm::{
-    BigInt, Nullish, StaticBigInt, StaticString, String, ToAny, ascii, member_functions,
+    BigInt, Nullish, StaticBigInt, StaticString, String, ToAny, Values, ascii, member_functions,
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
@@ -15,15 +15,15 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
     static LITERAL_0: StaticString = { static UNITS: [u8; 6] = *b"abcdef"; ascii(&UNITS) };
-    check("range", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::SUBSTRING).end_call(|| [f64_any(0x3ff0000000000000), f64_any(0x4010000000000000)]) }, string_any("bcd"));
-    check("swapped", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::SUBSTRING).end_call(|| [f64_any(0x4010000000000000), f64_any(0x3ff0000000000000)]) }, string_any("bcd"));
+    check("range", || { String::from_static(&LITERAL_0).to_any().view().known_dot(&member_functions::SUBSTRING).end_call_with(|call| call(Values::new(&[f64_any(0x3ff0000000000000).view(), f64_any(0x4010000000000000).view()]))) }, string_any("bcd"));
+    check("swapped", || { String::from_static(&LITERAL_0).to_any().view().known_dot(&member_functions::SUBSTRING).end_call_with(|call| call(Values::new(&[f64_any(0x4010000000000000).view(), f64_any(0x3ff0000000000000).view()]))) }, string_any("bcd"));
     static LITERAL_1: StaticString = { static UNITS: [u8; 3] = *b"abc"; ascii(&UNITS) };
-    check("negativeIsZero", || { Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::SUBSTRING).end_call(|| [f64_any(0xbff0000000000000), f64_any(0x4000000000000000)]) }, string_any("ab"));
-    check("nanIsZero", || { Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::SUBSTRING).end_call(|| [f64_any(0x7ff8000000000000), f64_any(0x4000000000000000)]) }, string_any("ab"));
-    check("undefinedEnd", || { Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::SUBSTRING).end_call(|| [f64_any(0x3ff0000000000000), Nullish::Undefined.to_any()]) }, string_any("bc"));
-    check("nullEnd", || { Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::SUBSTRING).end_call(|| [f64_any(0x4000000000000000), Nullish::Null.to_any()]) }, string_any("ab"));
-    check("pastTheEnd", || { Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::SUBSTRING).end_call(|| [f64_any(0x3ff0000000000000), f64_any(0x4022000000000000)]) }, string_any("bc"));
-    check("noArgument", || { Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::SUBSTRING).end_call(|| []) }, string_any("abc"));
+    check("negativeIsZero", || { String::from_static(&LITERAL_1).to_any().view().known_dot(&member_functions::SUBSTRING).end_call_with(|call| call(Values::new(&[f64_any(0xbff0000000000000).view(), f64_any(0x4000000000000000).view()]))) }, string_any("ab"));
+    check("nanIsZero", || { String::from_static(&LITERAL_1).to_any().view().known_dot(&member_functions::SUBSTRING).end_call_with(|call| call(Values::new(&[f64_any(0x7ff8000000000000).view(), f64_any(0x4000000000000000).view()]))) }, string_any("ab"));
+    check("undefinedEnd", || { String::from_static(&LITERAL_1).to_any().view().known_dot(&member_functions::SUBSTRING).end_call_with(|call| call(Values::new(&[f64_any(0x3ff0000000000000).view(), Nullish::Undefined.to_any().view()]))) }, string_any("bc"));
+    check("nullEnd", || { String::from_static(&LITERAL_1).to_any().view().known_dot(&member_functions::SUBSTRING).end_call_with(|call| call(Values::new(&[f64_any(0x4000000000000000).view(), Nullish::Null.to_any().view()]))) }, string_any("ab"));
+    check("pastTheEnd", || { String::from_static(&LITERAL_1).to_any().view().known_dot(&member_functions::SUBSTRING).end_call_with(|call| call(Values::new(&[f64_any(0x3ff0000000000000).view(), f64_any(0x4022000000000000).view()]))) }, string_any("bc"));
+    check("noArgument", || { String::from_static(&LITERAL_1).to_any().view().known_dot(&member_functions::SUBSTRING).end_call_with(|call| call(Values::new(&[]))) }, string_any("abc"));
     static LITERAL_2: StaticBigInt = { static WORDS: [u64; 0] = []; bigint(Sign::Positive, &WORDS) };
-    check_throws("bigint", || { Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::SUBSTRING).end_call(|| [BigInt::from_static(&LITERAL_2).to_any()]) });
+    check_throws("bigint", || { String::from_static(&LITERAL_1).to_any().view().known_dot(&member_functions::SUBSTRING).end_call_with(|call| call(Values::new(&[BigInt::from_static(&LITERAL_2).to_any().view()]))) });
 }

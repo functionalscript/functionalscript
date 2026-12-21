@@ -13,6 +13,6 @@ pub fn module() -> Any {
     static LITERAL_2: StaticString = { static UNITS: [u8; 20] = *b"(...$0)=>$0[0]+$0[1]"; ascii(&UNITS) };
     { static VALUE: StaticObject<2> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_5(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b218: Any = Any::rest(_args, 0).to_any();
-        _b218.view().dot(Index::Element(0)).to_any() + _b218.view().dot(Index::Element(1)).to_any()
+        _b218.view().dot(Index::Element(0)) + _b218.view().dot(Index::Element(1))
     } fjs_5 }, length: 0, text: Some(&LITERAL_2) }; StaticObject::new([(&LITERAL_0, StaticAny::nullish(Nullish::Undefined)), (&LITERAL_1, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }

@@ -2,7 +2,7 @@
 
 use nanvm_lib::vm::unstable::{f64_any, spread_array, spread_item};
 use nanvm_lib::vm::{
-    Any, Constructor, Nullish, Object, StaticAny, StaticObject, StaticString, ToAny, ascii,
+    Any, Constructor, Nullish, Object, StaticAny, StaticObject, StaticString, ToAny, Values, ascii,
     member_functions,
 };
 
@@ -10,6 +10,6 @@ use nanvm_lib::vm::{
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
     static LITERAL_0: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
-    let _b244: Any = Any::known_dot(if Nullish::Null.to_any().view().instanceof_(Constructor::Array).view().to_boolean() { Nullish::Null.to_any() } else { spread_array([spread_item(Nullish::Null.to_any())]) }, &member_functions::SLICE).end_call(|| [f64_any(0x0)]);
+    let _b244: Any = (if Nullish::Null.to_any().view().instanceof_(Constructor::Array).view().to_boolean() { Nullish::Null.to_any() } else { spread_array([spread_item(Nullish::Null.to_any())]) }).view().known_dot(&member_functions::SLICE).end_call_with(|call| call(Values::new(&[f64_any(0x0).view()])));
     { static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_0, StaticAny::number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() }
 }

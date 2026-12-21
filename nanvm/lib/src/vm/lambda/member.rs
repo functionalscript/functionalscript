@@ -3,21 +3,20 @@ use std::borrow::Cow;
 
 use super::method::{Method, is_name, method, native_method};
 use crate::vm::{
-    Any, Array, Function, Index, Number, String, ToArray, ViewAny,
+    Any, Index, Number, String, Values, ViewAny,
     member_access::{non_nullish_receiver, undefined_if_absent},
-    throw,
 };
 
 /// Generated scopes carry an `Index`. Hosts and expressions without a
 /// literal table may supply an owned string in an `Any`. Only a method
 /// fallback needs the key as a VM value.
 pub trait PropertyKey {
-    fn own(&self, receiver: &Any) -> Option<Any>;
+    fn own<'a>(&self, receiver: &'a Any) -> Option<ViewAny<'a>>;
     fn value(&self) -> Cow<'_, Any>;
 }
 
 impl PropertyKey for Index {
-    fn own(&self, receiver: &Any) -> Option<Any> {
+    fn own<'a>(&self, receiver: &'a Any) -> Option<ViewAny<'a>> {
         match receiver.unpack_ref() {
             Ref::Array(a) => a.member_index(*self),
             Ref::String(s) => s.member_index(*self),
@@ -37,12 +36,22 @@ impl PropertyKey for Index {
 }
 
 impl PropertyKey for Any {
-    fn own(&self, receiver: &Any) -> Option<Any> {
+    fn own<'a>(&self, receiver: &'a Any) -> Option<ViewAny<'a>> {
+        self.view().own(receiver)
+    }
+
+    fn value(&self) -> Cow<'_, Any> {
+        Cow::Borrowed(self)
+    }
+}
+
+impl PropertyKey for ViewAny<'_> {
+    fn own<'a>(&self, receiver: &'a Any) -> Option<ViewAny<'a>> {
         match receiver.unpack_ref() {
-            Ref::Array(a) => a.member_access(self),
-            Ref::String(s) => s.member_access(self),
-            Ref::Object(o) => o.member_access(self),
-            Ref::Function(f) => f.member_access(self),
+            Ref::Array(a) => a.member_access(*self),
+            Ref::String(s) => s.member_access(*self),
+            Ref::Object(o) => o.member_access(*self),
+            Ref::Function(f) => f.member_access(*self),
             _ => None,
         }
     }
@@ -69,8 +78,8 @@ impl PropertyKey for Any {
 ///
 /// The receiver is seen where it lives, and a read only looks at it: the
 /// caller holds the one a chain opens on, and the chain itself the value a
-/// step before this one made (`OptionPropertyLambda`). A native built-in
-/// takes the receiver, so a call of one is where its copy is made.
+/// step before this one made (`OptionPropertyLambda`). Native built-ins
+/// borrow the receiver and arguments for the duration of the call.
 pub(crate) struct Member<'a, K> {
     receiver: ViewAny<'a>,
     key: K,
@@ -80,8 +89,8 @@ impl<'a, K: PropertyKey> Member<'a, K> {
     /// Native entries admit their own names. Runtime-only methods come
     /// from the shared interpreter inventory, paired with their receiver
     /// type's prototype by the existing methods generator.
-    fn admits(&self, key: &Any) -> bool {
-        if method(&self.receiver, key).is_some() {
+    fn admits(&self, key: ViewAny<'_>) -> bool {
+        if method(self.receiver, key).is_some() {
             return true;
         }
         let type_name = match self.receiver.unpack_ref() {
@@ -126,7 +135,7 @@ impl<'a, K: PropertyKey> Member<'a, K> {
     /// function is called and thrown for, never passed over for a built-in:
     /// `"a"[0]()` and `f.length()` are the `TypeError` JavaScript throws,
     /// and `"a"[0]?.()` throws too, since the character is not nullish.
-    fn own(&self) -> Option<Any> {
+    fn own(&self) -> Option<ViewAny<'_>> {
         self.key.own(&self.receiver)
     }
 
@@ -147,7 +156,7 @@ impl<'a, K: PropertyKey> Member<'a, K> {
     /// native beside a body is unreachable: substituting a native for a
     /// body, which DESIGN.md §13 allows a VM, is a measured change to this
     /// order, not an entry in the table.
-    fn body(&self, runtime: ViewAny<'_>, key: &Any) -> Option<Any> {
+    fn body(&self, runtime: ViewAny<'_>, key: ViewAny<'_>) -> Option<Any> {
         // Runtime overrides do not add names to a receiver's prototype.
         if !self.admits(key) {
             return None;
@@ -155,10 +164,9 @@ impl<'a, K: PropertyKey> Member<'a, K> {
         let Ref::Object(object) = runtime.unpack_ref() else {
             return None;
         };
-        let dot =
-            object.member_access(&String::from_static(&crate::vm::known_strings::DOT).into())?;
-        let dot = Function::try_from(dot).ok()?;
-        dot.call([Any::clone(&self.receiver), key.clone()].to_array())
+        let dot = object.own_property(&String::from_static(&crate::vm::known_strings::DOT))?;
+        let dot = dot.try_function()?;
+        dot.call_args(crate::vm::Values::new(&[self.receiver, key]))
             .defined()
     }
 
@@ -172,7 +180,8 @@ impl<'a, K: PropertyKey> Member<'a, K> {
             Some(v) => v.is_nullish(),
             None => {
                 let key = self.key.value();
-                self.body(runtime, &key).is_none() && method(&self.receiver, &key).is_none()
+                self.body(runtime, key.view()).is_none()
+                    && method(self.receiver, key.view()).is_none()
             }
         }
     }
@@ -183,18 +192,16 @@ impl<'a, K: PropertyKey> Member<'a, K> {
     /// for the receiver, called with the arguments, else the receiver
     /// type's native built-in of the name with the receiver, for a name
     /// without a body, else the `TypeError` for calling `undefined`, as
-    /// JavaScript throws on a type without the method. The arguments are
-    /// the array a call spreads, and a value that is no array throws on
-    /// every path, through `Array::try_from` as `Any::call` throws,
-    /// before a built-in sees them.
-    pub(crate) fn call(self, runtime: ViewAny<'_>, args: Any) -> Any {
+    /// JavaScript throws on a type without the method. Fixed arguments and
+    /// validated spread arrays both lend their slots through `Values`.
+    pub(crate) fn call(&self, runtime: ViewAny<'_>, args: Values<'_>) -> Any {
         self.call_with(|m, key| m.body(runtime, key), method, args)
     }
 
     /// An explicit native call checks the own property or element first,
     /// then the native implementations, including the array reductions.
     /// Intrinsic helpers such as `slice(s, a, b)` use this entry point.
-    pub(crate) fn call_native(self, args: Any) -> Any {
+    pub(crate) fn call_native(&self, args: Values<'_>) -> Any {
         self.call_with(|_, _| None, native_method, args)
     }
 
@@ -203,24 +210,21 @@ impl<'a, K: PropertyKey> Member<'a, K> {
     /// so an own property is answered before the runtime is, and a runtime
     /// whose `dot` throws never reaches a receiver that shadows the name.
     fn call_with(
-        self,
-        body: impl FnOnce(&Self, &Any) -> Option<Any>,
-        fallback: impl FnOnce(&Any, &Any) -> Option<Method>,
-        args: Any,
+        &self,
+        body: impl FnOnce(&Self, ViewAny<'_>) -> Option<Any>,
+        fallback: impl FnOnce(ViewAny<'_>, ViewAny<'_>) -> Option<Method>,
+        args: Values<'_>,
     ) -> Any {
         if let Some(callee) = self.own() {
-            return callee.view().call(args);
+            return callee.call_args(args);
         }
         let key = self.key.value();
-        if let Some(f) = body(&self, &key) {
-            return f.view().call(args);
+        if let Some(f) = body(self, key.view()) {
+            return f.view().call_args(args);
         }
-        match fallback(&self.receiver, &key) {
-            Some(f) => f(
-                self.receiver.to_any(),
-                Array::try_from(args).unwrap_or_else(|e| throw(e)),
-            ),
-            None => Any::undefined().view().call(args),
+        match fallback(self.receiver, key.view()) {
+            Some(f) => f(self.receiver, args),
+            None => Any::undefined().view().call_args(args),
         }
     }
 }
@@ -243,7 +247,7 @@ mod tests {
         [(
             String::from_utf8("dot"),
             Function::static_function(
-                |self_, _| self_.frame().item(0),
+                |self_, _| self_.frame().item(0).to_any(),
                 2,
                 [value].to_array(),
                 None,
@@ -551,7 +555,7 @@ mod tests {
         let answering: Any = [(
             String::from_utf8("dot"),
             Function::static_function(
-                |self_, _| self_.frame().item(0),
+                |self_, _| self_.frame().item(0).to_any(),
                 2,
                 [seven()].to_array(),
                 None,

@@ -1,10 +1,8 @@
 use super::{Array, create::create};
+use crate::vm::VAny;
 use crate::{
     common::sized_index::SizedIndex,
-    vm::{
-        Any,
-        position::{clamped, relative},
-    },
+    vm::position::{clamped, relative},
 };
 
 impl Array {
@@ -19,23 +17,28 @@ impl Array {
     /// clamped to what remains — so `toSpliced(0)` empties the array where
     /// `toSpliced(0, undefined)` removes nothing. A result past the length
     /// limit is the `RangeError` [`create`] throws.
-    pub(crate) fn to_spliced(&self, start: Option<Any>, skip: Option<Any>, items: Array) -> Array {
+    pub(crate) fn to_spliced<'a>(
+        &self,
+        start: Option<VAny<'_>>,
+        skip: Option<VAny<'_>>,
+        items: impl ExactSizeIterator<Item = VAny<'a>>,
+    ) -> Array {
         let len = self.length();
-        let undefined = Any::undefined;
-        let from = clamped(relative(start.clone().unwrap_or_else(undefined), len), len);
+        let passed = start.is_some();
+        let from = start.map_or(0, |v| clamped(relative(v, len), len));
         let remaining = len - from;
-        let skip = match (start, skip) {
-            (None, _) => 0,
-            (Some(_), None) => remaining,
-            (Some(_), Some(skip)) => clamped(skip.to_integer_or_infinity(), remaining),
+        let skip = match (passed, skip) {
+            (false, _) => 0,
+            (true, None) => remaining,
+            (true, Some(skip)) => clamped(skip.to_integer_or_infinity(), remaining),
         };
-        let new_len = u64::from(len - skip) + u64::from(items.length());
+        let new_len = u64::from(len - skip) + items.len() as u64;
         create(
             new_len,
             (0..from)
-                .map(|i| self.item(i))
-                .chain(items)
-                .chain((from + skip..len).map(|i| self.item(i))),
+                .map(|i| self.item(i).to_any())
+                .chain(items.map(VAny::to_any))
+                .chain((from + skip..len).map(|i| self.item(i).to_any())),
         )
     }
 }
@@ -48,7 +51,13 @@ mod tests {
     fn spliced(start: Option<Any>, skip: Option<Any>, items: &[f64]) -> Vec<Any> {
         let a: Array = [1.0.to_any(), 2.0.to_any(), 3.0.to_any()].to_array();
         let items: Array = items.iter().map(|v| (*v).to_any()).to_array();
-        a.to_spliced(start, skip, items).into_iter().collect()
+        a.to_spliced(
+            start.as_ref().map(Any::view),
+            skip.as_ref().map(Any::view),
+            items.as_slice().iter().map(Any::view),
+        )
+        .into_iter()
+        .collect()
     }
     fn n(v: f64) -> Option<Any> {
         Some(v.to_any())

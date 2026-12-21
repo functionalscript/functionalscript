@@ -3,7 +3,7 @@
 use nanvm_lib::vm::unstable::{f64_any, strict_eq};
 use nanvm_lib::vm::{
     Any, Array, Nullish, StaticAny, StaticArray, StaticString, String, ToAny, ToArray, ToObject,
-    ascii, member_functions,
+    Values, ascii, member_functions,
 };
 
 #[rustfmt::skip]
@@ -14,6 +14,6 @@ pub fn module() -> Any {
     [(String::from_static(&LITERAL_0), {
         static ARRAY_0: StaticArray<3> = StaticArray::new([StaticAny::number(f64::from_bits(0x4024000000000000)), StaticAny::number(f64::from_bits(0x4034000000000000)), StaticAny::number(f64::from_bits(0x403e000000000000))]);
         let _b0: Any = Array::from_static(&ARRAY_0).to_any();
-        [Any::known_dot(_b0.clone(), &member_functions::AT).end_call(|| [f64_any(0x0)]), Any::known_dot(_b0.clone(), &member_functions::AT).end_call(|| [f64_any(0xbff0000000000000)]), strict_eq(Any::known_dot(_b0.clone(), &member_functions::AT).end_call(|| [f64_any(0x4008000000000000)]).view(), Nullish::Undefined.to_any().view()), strict_eq(Any::known_dot(_b0.clone(), &member_functions::AT).end_call(|| [f64_any(0xc010000000000000)]).view(), Nullish::Undefined.to_any().view()), Any::known_dot(_b0.clone(), &member_functions::AT).end_call(|| [f64_any(0x3ffb333333333333)]), Any::known_dot(_b0.clone(), &member_functions::AT).end_call(|| [String::from_static(&LITERAL_1).to_any()]), Any::known_dot(_b0.clone(), &member_functions::AT).end_call(|| [])].to_array().to_any()
+        [_b0.view().known_dot(&member_functions::AT).end_call_with(|call| call(Values::new(&[f64_any(0x0).view()]))), _b0.view().known_dot(&member_functions::AT).end_call_with(|call| call(Values::new(&[f64_any(0xbff0000000000000).view()]))), strict_eq(_b0.view().known_dot(&member_functions::AT).end_call_with(|call| call(Values::new(&[f64_any(0x4008000000000000).view()]))).view(), Nullish::Undefined.to_any().view()), strict_eq(_b0.view().known_dot(&member_functions::AT).end_call_with(|call| call(Values::new(&[f64_any(0xc010000000000000).view()]))).view(), Nullish::Undefined.to_any().view()), _b0.view().known_dot(&member_functions::AT).end_call_with(|call| call(Values::new(&[f64_any(0x3ffb333333333333).view()]))), _b0.view().known_dot(&member_functions::AT).end_call_with(|call| call(Values::new(&[String::from_static(&LITERAL_1).to_any().view()]))), _b0.view().known_dot(&member_functions::AT).end_call_with(|call| call(Values::new(&[])))].to_array().to_any()
     })].to_object().to_any()
 }

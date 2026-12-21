@@ -20,7 +20,7 @@ import { firstMap, mapping, parser, parserRuleSet } from './module.f.js'
 import { generate } from '../../types/array/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 
-const { keys } = Object
+const { keys, fromEntries } = Object
 
 /**
  * The metadata of a code point in a text parse with nothing to say about it:
@@ -45,6 +45,24 @@ const cps = s => toArray(stringToCodePointList(s)).map(sym)
 
 /** @type {(a: string) => readonly ['set', number, number]} */
 const one = a => ['set', c(a), c(a) + 1]
+
+/**
+ * A chain of `n` rules, each a `y` and then the next, whose last is an
+ * optional `x`, followed in the document by `end`: what follows the chain
+ * reaches its option only through every rule of it, one inheritance at a
+ * time, so the follow analysis has to carry a set `n` rules deep.
+ *
+ * @type {(n: number, end: string) => RuleSet}
+ */
+const chain = (n, end) => fromEntries([
+    ['document', ['sequence', 'r0', 'end', 'eof']],
+    ['end', one(end)],
+    ['x', one('x')],
+    ['y', one('y')],
+    ['eof', ['set', -1, 0]],
+    ...generate(n, i => [`r${i}`, ['sequence', 'y', `r${i + 1}`]]),
+    [`r${n}`, ['repeat', 0, 1, 'x']],
+])
 
 /**
  * A hand-written grammar over every rule kind: an integer with an optional
@@ -788,6 +806,13 @@ export const proof = {
         // too, whatever it is.
         assertStructurallySame(parserRuleSet({ start: ['repeat', 0, 0, 'dead'], dead: ['sequence', 'dead'] }, 'start')([]), ['ok', [[], 0]])
     },
+    // What follows the chain is carried to its last rule, three hundred
+    // rules deep, and decides the option there: `z` does not clash with it.
+    followChain: () => {
+        const p = parserRuleSet(chain(300, 'z'), 'document')
+        assertEq(unwrap(p(cps(`${'y'.repeat(300)}xz`)))[1], 302)
+        assertEq(unwrap(p(cps(`${'y'.repeat(300)}z`)))[1], 301)
+    },
     throw: {
         // A set that is no grammar is refused as `validate` refuses it, and
         // a grammar that is not LL(1) as `firstMap` does — before any input.
@@ -806,6 +831,8 @@ export const proof = {
         firstFollowConflictRepeat: () => parser([repeatFrom0('x'), 'x']),
         firstFollowConflictVariant: () => parser([{ a: 'x', n: '' }, 'x']),
         firstFollowConflictNested: () => parser([['y', option('x')], 'x']),
+        // The same, three hundred rules deep.
+        firstFollowConflictChain: () => parserRuleSet(chain(300, 'x'), 'document'),
         firstFollowConflictRounds: () => parser(times(2)(option('x'))),
         // A repetition with a round to spare decides on its item too,
         // though it must match once and so is no nullable rule.

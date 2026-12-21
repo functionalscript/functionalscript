@@ -13,13 +13,15 @@ impl Primitive {
             Self::Number(value) => {
                 BigInt::from_integral(value).unwrap_or_else(|| throw(error::number_to_bigint()))
             }
-            Self::String(value) => {
-                let text: std::string::String = value.into();
-                string_to_bigint(&text).unwrap_or_else(|| throw(error::string_to_bigint()))
-            }
+            Self::String(value) => read_string(&value),
             Self::BigInt(value) => value,
         }
     }
+}
+
+pub(super) fn read_string(value: &crate::vm::String) -> BigInt {
+    string_to_bigint(&std::string::String::from(value))
+        .unwrap_or_else(|| throw(error::string_to_bigint()))
 }
 
 #[cfg(test)]

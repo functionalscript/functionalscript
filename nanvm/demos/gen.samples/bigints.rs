@@ -22,6 +22,6 @@ pub fn module() -> Any {
     static LITERAL_5: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000002]; bigint(Sign::Positive, &WORDS) };
     { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_8(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b362: Any = Any::rest(_args, 0).to_any();
-        [[BigInt::from_static(&LITERAL_2).to_any(), BigInt::from_static(&LITERAL_3).to_any(), BigInt::from_static(&LITERAL_4).to_any()].to_array().to_any().view().dot_index(Index::Number(Any::number_value(_b362.view().dot(Index::Element(0)).to_any()))).end() * BigInt::from_static(&LITERAL_5).to_any(), BigInt::from_static(&LITERAL_3).to_any().view().typeof_()].to_array().to_any()
+        [[BigInt::from_static(&LITERAL_2).to_any(), BigInt::from_static(&LITERAL_3).to_any(), BigInt::from_static(&LITERAL_4).to_any()].to_array().to_any().view().dot_index(Index::Number(_b362.view().dot(Index::Element(0)).number_value())).end() * BigInt::from_static(&LITERAL_5).to_any(), BigInt::from_static(&LITERAL_3).to_any().view().typeof_()].to_array().to_any()
     } fjs_8 }, length: 0, text: Some(&LITERAL_1) }; StaticObject::new([(&LITERAL_0, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }

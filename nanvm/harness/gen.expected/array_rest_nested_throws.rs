@@ -3,7 +3,7 @@
 use nanvm_lib::vm::unstable::{f64_any, spread_array, spread_item};
 use nanvm_lib::vm::{
     Any, Array, Constructor, Index, Nullish, Object, StaticAny, StaticArray, StaticObject,
-    StaticString, String, ToAny, ToObject, ascii, member_functions,
+    StaticString, String, ToAny, ToObject, Values, ascii, member_functions,
 };
 
 #[rustfmt::skip]
@@ -18,7 +18,7 @@ pub fn module() -> Any {
         let _b3: Any = if _b0.view().instanceof_(Constructor::Array).view().to_boolean() { _b0.clone() } else { spread_array([spread_item(_b0.clone())]) };
         let _b4: Any = _b3.view().dot(Index::Element(0)).to_any();
         let _b691: Any = (if _b4.view().instanceof_(Constructor::Array).view().to_boolean() { _b4.clone() } else { spread_array([spread_item(_b4.clone())]) }).view().dot_index(Index::Element(0)).end();
-        let _b692: Any = Any::known_dot(_b3.clone(), &member_functions::SLICE).end_call(|| [f64_any(0x3ff0000000000000)]);
+        let _b692: Any = _b3.view().known_dot(&member_functions::SLICE).end_call_with(|call| call(Values::new(&[f64_any(0x3ff0000000000000).view()])));
         { static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_1, StaticAny::number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() }
     }), (String::from_static(&LITERAL_2), Nullish::Undefined.to_any())].to_object().to_any()
 }

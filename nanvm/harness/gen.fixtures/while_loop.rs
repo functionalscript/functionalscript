@@ -3,7 +3,7 @@
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
     Any, Function, Index, StaticFunction, StaticString, String, ToAny, ToArray, ToObject, Values,
-    ViewFunction, ascii,
+    ViewAny, ViewFunction, ascii,
 };
 
 #[rustfmt::skip]
@@ -20,8 +20,8 @@ pub fn module() -> Any {
         let mut _b3825: Any = f64_any(0x0);
         '_loop8: while ({
             let _b3826: Any = _b3825.clone();
-            Any::lt(_b3826.clone(), Any::argument(_args, 0))
-        }).view().to_boolean() { _b3825 = _b3825 + f64_any(0x3ff0000000000000); }
+            _b3826.view().lt(Any::view_argument(_args, 0))
+        }).view().to_boolean() { _b3825 = _b3825.view() + f64_any(0x3ff0000000000000).view(); }
         let _b725: Any = _b3825;
         _b725
     } fjs_10 }, length: 1, text: Some(&LITERAL_0) };
@@ -30,11 +30,11 @@ pub fn module() -> Any {
         let mut _b3830: Any = [f64_any(0x0), f64_any(0x0)].to_array().to_any();
         '_loop25: while ({
             let _b3831: Any = _b3830.clone();
-            Any::lt(_b3831.view().dot(Index::Element(0)).to_any(), Any::argument(_args, 0))
+            _b3831.view().dot(Index::Element(0)).lt(Any::view_argument(_args, 0))
         }).view().to_boolean() {
             let _b2118: Any = _b3830.clone();
-            let _b19: Any = _b2118.view().dot(Index::Element(0)).to_any() + f64_any(0x3ff0000000000000);
-            let _b3832: Any = [_b19.clone(), _b2118.view().dot(Index::Element(1)).to_any() + _b19.clone()].to_array().to_any();
+            let _b19: Any = _b2118.view().dot(Index::Element(0)) + f64_any(0x3ff0000000000000).view();
+            let _b3832: Any = [_b19.clone(), _b2118.view().dot(Index::Element(1)) + _b19.view()].to_array().to_any();
             _b3830 = _b3832;
         }
         let _b2119: Any = _b3830;
@@ -45,10 +45,10 @@ pub fn module() -> Any {
         let mut _b3835: Any = f64_any(0x0);
         '_loop44: while ({
             let _b3836: Any = _b3835.clone();
-            Any::logical_and(Any::lt(_b3836.clone(), Any::argument(_args, 0)), || Any::ge(_b3836.clone(), f64_any(0x0)))
+            Any::logical_and(_b3836.view().lt(Any::view_argument(_args, 0)), || _b3836.view().ge(f64_any(0x0).view()))
         }).view().to_boolean() {
-            let _b3676: Any = _b3835.clone();
-            let _b3837: Any = if (_b3676.clone() % f64_any(0x4000000000000000)).view().strict_eq(f64_any(0x0).view()) { _b3676.clone() + f64_any(0x3ff0000000000000) } else { _b3676.clone() + f64_any(0x4008000000000000) };
+            let _b3676: ViewAny<'_> = _b3835.view();
+            let _b3837: Any = if (_b3676 % f64_any(0x4000000000000000).view()).view().strict_eq(f64_any(0x0).view()) { _b3676 + f64_any(0x3ff0000000000000).view() } else { _b3676 + f64_any(0x4008000000000000).view() };
             _b3835 = _b3837;
         }
         let _b3677: Any = _b3835;

@@ -20,7 +20,7 @@ pub fn module() -> Any {
     let _b6: Any = Function::from_static(&FUNCTION_6).to_any();
     { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_15(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b768: Any = Any::rest(_args, 0).to_any();
-        let _b878: Any = Function::from_static(&FUNCTION_6).to_any().view().call_args(Values::new(&[Any::ge(_b768.view().dot(Index::Element(0)).to_any(), f64_any(0x0)).view(), String::from_static(&LITERAL_3).to_any().view()]));
-        _b768.view().dot(Index::Element(0)).to_any() + f64_any(0x4000000000000000)
+        let _b878: Any = Function::from_static(&FUNCTION_6).to_any().view().call_args(Values::new(&[_b768.view().dot(Index::Element(0)).ge(f64_any(0x0).view()).view(), String::from_static(&LITERAL_3).to_any().view()]));
+        _b768.view().dot(Index::Element(0)) + f64_any(0x4000000000000000).view()
     } fjs_15 }, length: 0, text: Some(&LITERAL_2) }; StaticObject::new([(&LITERAL_1, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }

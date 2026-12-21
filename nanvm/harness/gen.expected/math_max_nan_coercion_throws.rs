@@ -21,7 +21,7 @@ pub fn module() -> Any {
     static LITERAL_5: StaticString = { static UNITS: [u8; 24] = *b"max conversion after NaN"; ascii(&UNITS) };
     static LITERAL_6: StaticString = { static UNITS: [u8; 8] = *b"expected"; ascii(&UNITS) };
     let _b0: Any = builtin_math_max.clone();
-    [(String::from_static(&LITERAL_1), [(String::from_static(&LITERAL_2), _b0.clone().view().call_args(Values::new(&[f64_any(0x4000000000000000).view(), f64_any(0x7ff8000000000000).view(), ({ static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_2(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_5).to_any()) } fjs_2 }, length: 0, text: Some(&LITERAL_4) }; StaticObject::new([(&LITERAL_3, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }).view()])))].to_object().to_any()), (String::from_static(&LITERAL_6), Nullish::Undefined.to_any())].to_object().to_any()
+    [(String::from_static(&LITERAL_1), [(String::from_static(&LITERAL_2), _b0.view().call_args(Values::new(&[f64_any(0x4000000000000000).view(), f64_any(0x7ff8000000000000).view(), ({ static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_2(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_5).to_any()) } fjs_2 }, length: 0, text: Some(&LITERAL_4) }; StaticObject::new([(&LITERAL_3, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }).view()])))].to_object().to_any()), (String::from_static(&LITERAL_6), Nullish::Undefined.to_any())].to_object().to_any()
 }
 
 #[rustfmt::skip]

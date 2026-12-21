@@ -400,6 +400,11 @@ node fjs/fjs.mjs compile fjs/stable.f.js js.f.js
 cmp wasm.f.js js.f.js
 ```
 
+With `--trap-reasons` as well, the saved binary is a debug build: a trap of
+it, in `init`, `main` or a step of its effect, reads as its site,
+`where: reason`, in both scripts ([host-contract.md
+R8](host-contract.md#5-rules)). It is slower, so a timed run leaves it out.
+
 The runner passes the binary the stable CLI's options as plain data: the
 arguments, the environment and the repository root (its streams and test
 context are host objects, which no program owns). So `INIT_CWD` still picks
@@ -416,8 +421,8 @@ entries until the program ends. The stage-3 binary (built from the stage-1
 bundle) has 2,855 constant roots and ran out after about 1,170 steps; with
 the release its live roots stay at 2,858.
 
-The whole compiler lowers only with D1 (#4746), which the probe asks for;
-without it the lowering refuses a record literal that an array holds
+The whole compiler lowers only with D1 (#4746), which is the lowering's
+default; without it (`d1: false`) the lowering refuses a record literal that an array holds
 (`rust/serializer`'s `stepTask`). Every member function that the compiler
 calls has its L1 body: a missing one is a refusal, never a dynamic call
 that throws when it runs.

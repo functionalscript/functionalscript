@@ -16,6 +16,11 @@
 //   node doc/sasha-gil/ir/benchmark.run.mjs table B arena  times with the release arena in place of the paged heap
 //   node --cpu-prof doc/sasha-gil/ir/benchmark.run.mjs one <program> [A|B]
 //                                                    one program, 3 s, to profile
+//
+// `--trap-reasons` anywhere among the arguments emits the programs as a debug
+// build: a trap reads as its site, `where: reason` (host-contract.md R8). Its
+// times are not release times: a store before each trap's `unreachable`
+// slows 6 of 10 programs by 3 to 7%.
 
 import { readFileSync } from 'node:fs'
 import { assertOk } from '../../../fjs/asserts/module.f.js'
@@ -42,11 +47,13 @@ const fromText = (url, table, runtime) => {
     return assertOk(lower(table, runtime)(fast, imports))
 }
 
-/** Checked, emitted and compiled, or a throw of the checker's reason. */
+const reasons = process.argv.includes('--trap-reasons')
+
+/** Checked, emitted (a debug build with `--trap-reasons`) and compiled, or a throw of the checker's reason. */
 const compile = m => {
     const [tag, checked] = check(m)
     if (tag !== 'ok') { throw new Error(checked) }
-    return new WebAssembly.Module(new Uint8Array(write(emit(checked))))
+    return new WebAssembly.Module(new Uint8Array(write(emit(checked, true, reasons))))
 }
 
 const l1 = assertOk(readL1())
@@ -73,7 +80,7 @@ const cases = [
     ['bigSum', [1_000n, 1n]],
 ]
 
-const argv = process.argv.slice(2)
+const argv = process.argv.slice(2).filter(a => a !== '--trap-reasons')
 const mode = argv[0] ?? 'table'
 const emitArg = argv.find(a => a === 'A' || a === 'B')
 const emitLabel = emitArg ?? 'A'
@@ -112,10 +119,15 @@ const tallied = (make, tally) => (values, d, e, se, sc) => {
 /** The program `name` on a host that `make` makes, with `args` as its first values: a call of it, which takes and drops its result. */
 const onHost = (make, name, args, se = stringEmit) => {
     // the arguments are admitted into the IR heap, as a program's inputs are (D9), so it reads them with no import
-    const { exports, host: h, first } = loadAdmitting((values, l) => make(values, l.data, l.entries, se, l.scratch))(untyped, args)
+    const { exports, host: h, first, trapped } = loadAdmitting((values, l) => make(values, l.data, l.entries, se, l.scratch))(untyped, args)
     const dropResult = h.dropResult ?? h.imports.drop
+    // only a debug build pays for the catch, so release times stay as they were
+    const program = exports[name]
+    const run = !reasons ? program : (...xs) => {
+        try { return program(...xs) } catch (e) { throw trapped(e) }
+    }
     return () => {
-        const r = exports[name](...first)
+        const r = run(...first)
         const v = h.take(r)
         dropResult(r)
         return v

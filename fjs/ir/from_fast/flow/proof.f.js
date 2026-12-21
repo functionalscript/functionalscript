@@ -17,9 +17,10 @@
 
 import { assertEq, assertStructurallySame } from '../../../asserts/module.f.js'
 import { error, ok } from '../../../types/result/module.f.js'
-import { any, l0 } from '../../l0/module.f.js'
-import { f64, f64c, false_, get, let_, lit, loop, make, product, true_, u } from '../../module.f.js'
-import { aligned, choiceOf, count, completes, framedRecord, holding, loose, meaning, nameOf, recordsIn, unwrapped } from './module.f.js'
+import { any, l0, string } from '../../l0/module.f.js'
+import { native } from '../../native/module.f.js'
+import { bool, call, f64, f64c, false_, get, let_, lit, loop, make, match, not, only, product, signature, true_, u } from '../../module.f.js'
+import { aligned, choiceOf, count, completes, framedRecord, holding, loose, meaning, nameOf, recordsIn, stringIs, unwrapped } from './module.f.js'
 import { proof as lowering } from '../proof.f.js'
 import { proof as programs } from '../program.proof.f.js'
 import { proof as lowered } from '../lowered.proof.f.js'
@@ -45,6 +46,23 @@ const scope = {
     closureOf: () => null,
 }
 
+/** A program's scope that links L1's `strictEquals` and the native rows, with locals of `any`, a number of it, a float and a record. @type {_Scope} */
+const linked = {
+    ...scope,
+    ir: {
+        name: 'f',
+        locals: [['#1', any], ['#2', only(any, 'number')], ['#3', f64], ['#4', product([])]],
+        functions: [['l1.strictEquals', signature([['a', any], ['b', any]], bool)]],
+        imports: [...l0, ['Native', native]],
+    },
+}
+
+/** A string literal as itself, and `['ref', k]` as local `#k`. @type {_LowerValue} */
+const literalOrLocal = (_, v) => typeof v === 'string' ? ok(lit(string, v)) : ok(get(`#${/** @type {readonly unknown[]} */ (v)[1]}`))
+
+/** `===` of a value of `any` and `'a'`: matched once, a string by the row. */
+const isA = match(get('#1'), [[['string'], '#string', call('Native', 'stringEqual', [get('#string'), lit(string, 'a')])], [null, null, false_]])
+
 /** A condition that lowers to `t`, whatever the value. @type {(t: Term) => _LowerValue} */
 const lowersTo = t => () => ok(t)
 
@@ -57,6 +75,20 @@ export const proof = {
     lowered,
     outlines,
     // A condition that lowers to a constant picks its arm, and the other arm is not lowered.
+    // `===` and `!==` of a string literal: a value of `any` is matched once; a string is the row's; another kind is never it.
+    stringIs: () => {
+        assertEq(stringIs(literalOrLocal, linked, ['ref', 1], ['ref', 2], false), null)
+        assertEq(stringIs(literalOrLocal, scope, ['ref', 1], 'a', false), null)
+        assertEq(stringIs(literalOrLocal, { ...linked, ir: { ...linked.ir, imports: l0 } }, ['ref', 1], 'a', false), null)
+        assertStructurallySame(stringIs(literalOrLocal, linked, ['ref', 1], 'a', false), ok(isA))
+        assertStructurallySame(stringIs(literalOrLocal, linked, 'a', ['ref', 1], true), ok(not(isA)))
+        assertStructurallySame(stringIs(literalOrLocal, linked, ['ref', 2], 'a', false), ok(false_))
+        assertStructurallySame(stringIs(literalOrLocal, linked, 'b', 'a', false), ok(call('Native', 'stringEqual', [lit(string, 'b'), lit(string, 'a')])))
+        const three = stringIs(literalOrLocal, linked, ['ref', 3], 'a', false)
+        assertEq(three?.[0], 'ok')
+        assertEq(stringIs(literalOrLocal, linked, ['ref', 4], 'a', false)?.[0], 'error')
+        assertEq(stringIs(literalOrLocal, linked, ['ref', 9], 'a', false)?.[0], 'error')
+    },
     constantChoice: () => {
         const one = () => ok(lit(f64c, 1))
         assertStructurallySame(choiceOf(lowersTo(true_), scope, 0, one, unlowered), ok(lit(f64c, 1)))

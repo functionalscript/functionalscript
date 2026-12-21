@@ -4,7 +4,7 @@ use crate::harness::*;
 use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::{f64_any, string_any};
 use nanvm_lib::vm::{
-    BigInt, Nullish, StaticBigInt, StaticString, String, ToAny, ascii, member_functions,
+    BigInt, Nullish, StaticBigInt, StaticString, String, ToAny, Values, ascii, member_functions,
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
@@ -16,22 +16,22 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 pub fn run() {
     static LITERAL_0: StaticString = { static UNITS: [u8; 1] = *b"5"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::ZERO as LITERAL_1;
-    check("zeros", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::PAD_START).end_call(|| [f64_any(0x4008000000000000), String::from_static(&LITERAL_1).to_any()]) }, string_any("005"));
+    check("zeros", || { String::from_static(&LITERAL_0).to_any().view().known_dot(&member_functions::PAD_START).end_call_with(|call| call(Values::new(&[f64_any(0x4008000000000000).view(), String::from_static(&LITERAL_1).to_any().view()]))) }, string_any("005"));
     static LITERAL_2: StaticString = { static UNITS: [u8; 3] = *b"abc"; ascii(&UNITS) };
     static LITERAL_3: StaticString = { static UNITS: [u8; 2] = *b"xy"; ascii(&UNITS) };
-    check("cut", || { Any::known_dot(String::from_static(&LITERAL_2).to_any(), &member_functions::PAD_START).end_call(|| [f64_any(0x4020000000000000), String::from_static(&LITERAL_3).to_any()]) }, string_any("xyxyxabc"));
+    check("cut", || { String::from_static(&LITERAL_2).to_any().view().known_dot(&member_functions::PAD_START).end_call_with(|call| call(Values::new(&[f64_any(0x4020000000000000).view(), String::from_static(&LITERAL_3).to_any().view()]))) }, string_any("xyxyxabc"));
     static LITERAL_4: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };
-    check("spaces", || { Any::known_dot(String::from_static(&LITERAL_4).to_any(), &member_functions::PAD_START).end_call(|| [f64_any(0x4008000000000000)]) }, string_any("  a"));
-    check("undefinedFill", || { Any::known_dot(String::from_static(&LITERAL_4).to_any(), &member_functions::PAD_START).end_call(|| [f64_any(0x4008000000000000), Nullish::Undefined.to_any()]) }, string_any("  a"));
-    check("nullFill", || { Any::known_dot(String::from_static(&LITERAL_4).to_any(), &member_functions::PAD_START).end_call(|| [f64_any(0x4008000000000000), Nullish::Null.to_any()]) }, string_any("nua"));
+    check("spaces", || { String::from_static(&LITERAL_4).to_any().view().known_dot(&member_functions::PAD_START).end_call_with(|call| call(Values::new(&[f64_any(0x4008000000000000).view()]))) }, string_any("  a"));
+    check("undefinedFill", || { String::from_static(&LITERAL_4).to_any().view().known_dot(&member_functions::PAD_START).end_call_with(|call| call(Values::new(&[f64_any(0x4008000000000000).view(), Nullish::Undefined.to_any().view()]))) }, string_any("  a"));
+    check("nullFill", || { String::from_static(&LITERAL_4).to_any().view().known_dot(&member_functions::PAD_START).end_call_with(|call| call(Values::new(&[f64_any(0x4008000000000000).view(), Nullish::Null.to_any().view()]))) }, string_any("nua"));
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_5;
-    check("emptyFill", || { Any::known_dot(String::from_static(&LITERAL_4).to_any(), &member_functions::PAD_START).end_call(|| [f64_any(0x4014000000000000), String::from_static(&LITERAL_5).to_any()]) }, string_any("a"));
+    check("emptyFill", || { String::from_static(&LITERAL_4).to_any().view().known_dot(&member_functions::PAD_START).end_call_with(|call| call(Values::new(&[f64_any(0x4014000000000000).view(), String::from_static(&LITERAL_5).to_any().view()]))) }, string_any("a"));
     static LITERAL_6: StaticString = { static UNITS: [u8; 1] = *b"x"; ascii(&UNITS) };
-    check("shorter", || { Any::known_dot(String::from_static(&LITERAL_2).to_any(), &member_functions::PAD_START).end_call(|| [f64_any(0x4000000000000000), String::from_static(&LITERAL_6).to_any()]) }, string_any("abc"));
-    check("negative", || { Any::known_dot(String::from_static(&LITERAL_2).to_any(), &member_functions::PAD_START).end_call(|| [f64_any(0xbff0000000000000), String::from_static(&LITERAL_6).to_any()]) }, string_any("abc"));
-    check("noArgument", || { Any::known_dot(String::from_static(&LITERAL_2).to_any(), &member_functions::PAD_START).end_call(|| []) }, string_any("abc"));
+    check("shorter", || { String::from_static(&LITERAL_2).to_any().view().known_dot(&member_functions::PAD_START).end_call_with(|call| call(Values::new(&[f64_any(0x4000000000000000).view(), String::from_static(&LITERAL_6).to_any().view()]))) }, string_any("abc"));
+    check("negative", || { String::from_static(&LITERAL_2).to_any().view().known_dot(&member_functions::PAD_START).end_call_with(|call| call(Values::new(&[f64_any(0xbff0000000000000).view(), String::from_static(&LITERAL_6).to_any().view()]))) }, string_any("abc"));
+    check("noArgument", || { String::from_static(&LITERAL_2).to_any().view().known_dot(&member_functions::PAD_START).end_call_with(|call| call(Values::new(&[]))) }, string_any("abc"));
     static LITERAL_7: StaticString = { static UNITS: [u8; 1] = *b"7"; ascii(&UNITS) };
-    check("numberFill", || { Any::known_dot(String::from_static(&LITERAL_7).to_any(), &member_functions::PAD_START).end_call(|| [f64_any(0x4008000000000000), f64_any(0x0)]) }, string_any("007"));
+    check("numberFill", || { String::from_static(&LITERAL_7).to_any().view().known_dot(&member_functions::PAD_START).end_call_with(|call| call(Values::new(&[f64_any(0x4008000000000000).view(), f64_any(0x0).view()]))) }, string_any("007"));
     static LITERAL_8: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000003]; bigint(Sign::Positive, &WORDS) };
-    check_throws("bigintLength", || { Any::known_dot(String::from_static(&LITERAL_4).to_any(), &member_functions::PAD_START).end_call(|| [BigInt::from_static(&LITERAL_8).to_any()]) });
+    check_throws("bigintLength", || { String::from_static(&LITERAL_4).to_any().view().known_dot(&member_functions::PAD_START).end_call_with(|call| call(Values::new(&[BigInt::from_static(&LITERAL_8).to_any().view()]))) });
 }

@@ -3,7 +3,7 @@
 use nanvm_lib::vm::unstable::{f64_any, spread_array, spread_item};
 use nanvm_lib::vm::{
     Any, Constructor, Nullish, Object, StaticAny, StaticObject, StaticString, String, ToAny,
-    ToObject, ascii, member_functions,
+    ToObject, Values, ascii, member_functions,
 };
 
 #[rustfmt::skip]
@@ -13,7 +13,7 @@ pub fn module() -> Any {
     static LITERAL_1: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
     static LITERAL_2: StaticString = { static UNITS: [u8; 8] = *b"expected"; ascii(&UNITS) };
     [(String::from_static(&LITERAL_0), {
-        let _b338: Any = Any::known_dot(if Nullish::Null.to_any().view().instanceof_(Constructor::Array).view().to_boolean() { Nullish::Null.to_any() } else { spread_array([spread_item(Nullish::Null.to_any())]) }, &member_functions::SLICE).end_call(|| [f64_any(0x0)]);
+        let _b338: Any = (if Nullish::Null.to_any().view().instanceof_(Constructor::Array).view().to_boolean() { Nullish::Null.to_any() } else { spread_array([spread_item(Nullish::Null.to_any())]) }).view().known_dot(&member_functions::SLICE).end_call_with(|call| call(Values::new(&[f64_any(0x0).view()])));
         { static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_1, StaticAny::number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() }
     }), (String::from_static(&LITERAL_2), Nullish::Undefined.to_any())].to_object().to_any()
 }
