@@ -258,6 +258,8 @@ const functionsOf = (block, holder) => [
     ['load_dup', slot('load', fn([['a', address]], any, a => seal(any, call('self', 'dup', [memoryOf('load64', [a])]))))],
     // The item in the slot at `a`, lent: the block that holds it keeps owning it, and a caller that keeps it copies it.
     ['load_lend', slot('lend', lends(fn([['a', address]], any, a => seal(any, memoryOf('load64', [a])))))],
+    // The key in the slot at `a` of an object's block, lent: the block keeps owning it while the caller reads it.
+    ['lend_key', slot('lend', lends(fn([['a', address]], string, a => seal(string, memoryOf('load64', [a])))))],
     // A new owner of the key in the slot at `a` of an object's block.
     ['load_key', slot('load', fn([['a', address]], string, a => seal(string, call('self', 'dup', [memoryOf('load64', [a])]))))],
     // The owner in the slot at `a`, given up, before the slot takes another.
@@ -306,7 +308,7 @@ const functionsOf = (block, holder) => [
         misuse('not a value')))],
     ['array_seal', fn([own('b', array)], array, b => b)],
     // Whether the key in the slot at `a` has the units of `k`.
-    ['same_key', fn([['a', address], ['k', string]], bool, (a, k) => let_('key', call('self', 'load_key', [a]), key =>
+    ['same_key', fn([['a', address], ['k', string]], bool, (a, k) => let_('key', call('self', 'lend_key', [a]), key =>
         let_('size', call('String', 'length', [key]), size => if_(ne(size, call('String', 'length', [k])), false_,
             loop('unit', [['u', index, n(0n)]], u_ => if_(lt(u_, size),
                 if_(eq(call('String', 'unit', [key, u_]), call('String', 'unit', [k, u_])), next('unit', [['u', add(u_, n(1n))]]), false_),
@@ -337,7 +339,7 @@ const functionsOf = (block, holder) => [
     // The words move as they are, so no owner changes.
     ['place_index', fn([own('o', object), ['j', items], ['kv', indexValue]], object, (o, j, kv) => let_('p', call('Heap', 'check', [block(unseal(o))]), p =>
         let_('at', loop('before', [['i', keySlot, n(0n)]], i => if_(lt(i, j),
-            let_('iv', call('self', 'index_value', [call('self', 'load_key', [slotOf(p, i)])]), iv =>
+            let_('iv', call('self', 'index_value', [call('self', 'lend_key', [slotOf(p, i)])]), iv =>
                 if_(if_(le(n(0n), iv), lt(iv, kv), false_), next('before', [['i', add(i, n(2n))]]), i)),
             j)), at => let_('gap', sub(j, at), gap => if_(lt(n(0n), gap),
             let_('kw', memoryOf('load64', [slotOf(p, j)]), kw => let_('vw', memoryOf('load64', [slotOf(p, add(j, n(1n)))]), vw =>
