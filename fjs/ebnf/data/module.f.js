@@ -15,18 +15,20 @@
  * @import { StringSet } from '../../types/string_set/types.ts'
  * @import { DataRule, Rule as FRule, Thunk } from '../types.ts'
  * @import { EmptyTag, EmptyTagMap, GrammarData, Rule, RuleNameMap, RuleSet, RuleVisitor, Sequence, Terminal, Variant } from './types.ts'
- * @import { _Lower, _Lowered, _State } from './private.ts'
+ * @import { OrderedMap } from '../../types/ordered_map/types.ts'
+ * @import { _How, _Lower, _Lowered, _Stack, _State, _Use } from './private.ts'
  */
 
 import { assert } from '../../asserts/module.f.js'
 import { codePoints } from '../../text/utf16/module.f.js'
-import { fixpoint } from '../../types/function/module.f.js'
 import { definedEntries, isObject, structurallySame } from '../../types/object/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 import { fromUndefined } from '../../types/nullable/module.f.js'
 import { intersection, isRangeSet, rangeSet } from '../../types/range_set/module.f.js'
 import { contains, empty as noStrings, set as stringSetAdd } from '../../types/string_set/module.f.js'
 import { empty as emptyMap, mapGet, mapSet } from '../../types/map/module.f.js'
+import { toArray } from '../../types/list/alt/module.f.js'
+import { at, empty as emptyOrdered, setReplace } from '../../types/ordered_map/module.f.js'
 
 const { isSafeInteger, MAX_SAFE_INTEGER } = Number
 const { entries, fromEntries, keys, is: sameValue } = Object
@@ -81,56 +83,140 @@ export const matchRule = v => rule => {
  */
 export const _nullable = map => item => entry(map, item) !== undefined
 
+/** @type {_How} */
+const all = { kind: 'all' }
+
+/** @type {_How} */
+const one = { kind: 'one' }
+
 /**
- * The nullability of one rule, given that of the rules it names.
+ * How a rule uses each rule it names: a sequence needs all its items, a
+ * repeat its one item, and a variant names a branch by its place and tag.
+ * A name that is no string names no rule.
  *
- * @type {(nullable: (item: string) => boolean) => RuleVisitor<EmptyTag>}
+ * @type {RuleVisitor<readonly (readonly [unknown, _How])[]>}
  */
-const emptyTagVisitor = nullable => ({
-    set: () => undefined,
-    sequence: items => items.every(nullable) ? true : undefined,
-    // A variant's tag is its last nullable branch's, the one a dispatch
-    // miss selects.
-    variant: branches => definedEntries(branches)
-        .filter(([, item]) => nullable(item))
-        .at(-1)
-        ?.[0],
-    // A repetition is a sequence of items, not a choice, so it carries no
-    // tag of its own; zero rounds match whatever the item does.
-    repeat: (min, _max, item) => min === 0 || nullable(item) ? true : undefined,
-})
-
-/** @type {(map: EmptyTagMap) => (rule: Rule) => EmptyTag} */
-const emptyTagOf = map => matchRule(emptyTagVisitor(_nullable(map)))
-
-/** @type {(ruleSet: RuleSet) => (map: EmptyTagMap) => EmptyTagMap} */
-const emptyTagStep = ruleSet => map => {
-    const of = emptyTagOf(map)
-    return fromEntries(entries(ruleSet).map(([name, rule]) => [name, of(rule)]))
+const uses = {
+    set: () => [],
+    sequence: items => items.map(item => [item, all]),
+    variant: branches => definedEntries(branches).map(([tag, item], place) => [item, { kind: 'branch', place, tag }]),
+    repeat: (_min, _max, item) => [[item, one]],
 }
 
+/** How many items a sequence still waits for, before any is nullable. @type {RuleVisitor<number>} */
+const needs = {
+    set: () => 0,
+    sequence: items => items.length,
+    variant: () => 0,
+    repeat: () => 0,
+}
+
+/** @type {(tail: _Stack<string>, name: string) => _Stack<string>} */
+const pushName = (tail, name) => ({ first: name, tail })
+
+/** The tag of a rule so far: none until one is found. @type {(tags: OrderedMap<EmptyTag>) => (name: string) => EmptyTag} */
+const tagOf = tags => name => at(name)(tags) ?? undefined
+
+/** @type {(name: string, tag: EmptyTag) => (tags: OrderedMap<EmptyTag>) => OrderedMap<EmptyTag>} */
+const setTag = (name, tag) => setReplace(name)(tag)
+
+/** @type {(name: string, use: _Use) => (m: OrderedMap<_Stack<_Use>>) => OrderedMap<_Stack<_Use>>} */
+const addUse = (name, use) => m => setReplace(name)(/** @type {_Stack<_Use>} */ ({ first: use, tail: at(name)(m) ?? null }))(m)
+
 /**
- * Whether two maps agree on every rule named — each read as an own entry,
- * and compared by `===`, which an `EmptyTag` is decided by.
+ * The uses of each rule, a stack per name; a rule named twice is used twice.
  *
- * @type {(names: readonly string[]) => (a: EmptyTagMap, b: EmptyTagMap) => boolean}
+ * @type {(m: OrderedMap<_Stack<_Use>>, rule: readonly [string, Rule]) => OrderedMap<_Stack<_Use>>}
  */
-const sameTags = names => (a, b) => names.every(name => entry(a, name) === entry(b, name))
+const addUses = (m, [user, rule]) => matchRule(uses)(rule).reduce(
+    /** @type {(m: OrderedMap<_Stack<_Use>>, use: readonly [unknown, _How]) => OrderedMap<_Stack<_Use>>} */
+    ((m, [item, how]) => typeof item === 'string' ? addUse(item, { user, how })(m) : m),
+    m)
+
+/**
+ * A rule's tag from its own shape alone, before any rule it names is known
+ * to be nullable: an empty sequence and a repeat from zero match empty, with
+ * no tag; a set never does, and a variant waits for a nullable branch.
+ *
+ * @type {RuleVisitor<EmptyTag>}
+ */
+const shapeOnly = {
+    set: () => undefined,
+    sequence: items => items.length === 0 ? true : undefined,
+    variant: () => undefined,
+    repeat: min => min === 0 ? true : undefined,
+}
 
 /**
  * Computes, for every rule in the set, whether it can match empty input, by
  * the standard nullable-set fixpoint: a sequence is nullable iff all of its
- * items are, a variant iff at least one branch is (its tag is that
+ * items are, a variant iff at least one branch is (its tag is the last such
  * branch's), a repeat iff its `min` is `0` or its item is nullable, and a
- * set never. Rules may reference each other cyclically, so this starts every
- * rule as non-nullable and relaxes every rule, one round at a time, until a
- * full round changes nothing. A round only ever grows the nullable set or
- * moves a variant's tag to a later nullable branch, both bounded, so this
- * always terminates.
+ * set never. A name that is no string is never nullable.
+ *
+ * Rules may reference each other cyclically, so this is the least solution,
+ * found the way Horn clauses are: every rule starts from its own shape; a
+ * rule found nullable is visited once, and each use of it is read once. A
+ * sequence counts down the items it still waits for, a repeat is nullable at
+ * once, and a variant keeps its latest nullable branch. A variant whose tag
+ * moves stays nullable, so the rules that use it learn nothing new. The work
+ * is linear in the size of the set.
  *
  * @type {(ruleSet: RuleSet) => EmptyTagMap}
  */
-export const emptyTagMap = ruleSet => fixpoint(emptyTagStep(ruleSet), sameTags(keys(ruleSet)))({})
+export const emptyTagMap = ruleSet => {
+    const names = keys(ruleSet)
+    const rules = entries(ruleSet)
+    const usesOf = rules.reduce(addUses, emptyOrdered)
+    /** @type {OrderedMap<EmptyTag>} */
+    let tags = emptyOrdered
+    /** @type {OrderedMap<number>} */
+    let waiting = emptyOrdered
+    /** @type {OrderedMap<number>} */
+    let latest = emptyOrdered
+    /** @type {_Stack<string>} */
+    let found = null
+    for (const [name, rule] of rules) {
+        const tag = matchRule(shapeOnly)(rule)
+        if (tag !== undefined) {
+            tags = setTag(name, tag)(tags)
+            found = pushName(found, name)
+        }
+        waiting = setReplace(name)(matchRule(needs)(rule))(waiting)
+    }
+    while (found !== null) {
+        let use = at(found.first)(usesOf) ?? null
+        found = found.tail
+        while (use !== null) {
+            const { user, how } = use.first
+            use = use.tail
+            const was = tagOf(tags)(user) !== undefined
+            if (how.kind === 'all') {
+                // every rule's count is set before the walk
+                const left = /** @type {number} */ (at(user)(waiting)) - 1
+                waiting = setReplace(user)(left)(waiting)
+                if (left === 0) {
+                    tags = setTag(user, true)(tags)
+                    found = pushName(found, user)
+                }
+            } else if (how.kind === 'one') {
+                if (!was) {
+                    tags = setTag(user, true)(tags)
+                    found = pushName(found, user)
+                }
+            } else {
+                const place = at(user)(latest)
+                if (place === null || how.place > place) {
+                    latest = setReplace(user)(how.place)(latest)
+                    tags = setTag(user, how.tag)(tags)
+                    if (!was) { found = pushName(found, user) }
+                }
+            }
+        }
+    }
+    const tagIn = tagOf(tags)
+    return fromEntries(names.map(name => [name, tagIn(name)]))
+}
 
 /**
  * EOF's number: the one symbol below the domain, so it can be told from
@@ -264,15 +350,20 @@ const freshName = taken => hint => freshFrom(taken, hint)(0)
 const childHint = (parent, key) => parent === '' ? key : `${parent}.${key}`
 
 /** @type {(state: _State, name: string, fr: FRule) => _State} */
-const register = ({ names, taken, ruleSet }, name, fr) => ({
+const register = ({ names, taken, rules }, name, fr) => ({
     names: mapSet(names, fr, name),
     taken: stringSetAdd(name)(taken),
-    ruleSet,
+    rules,
 })
 
-/** @type {(state: _State, name: string, rule: Rule) => _State} */
-const emit = ({ names, taken, ruleSet }, name, rule) =>
-    ({ names, taken, ruleSet: { ...ruleSet, [name]: rule } })
+/**
+ * Emits a rule: one more entry consed on the stack, so a grammar of n rules
+ * is emitted in n steps rather than n copies of the set so far.
+ *
+ * @type {(state: _State, name: string, rule: Rule) => _State}
+ */
+const emit = ({ names, taken, rules }, name, rule) =>
+    ({ names, taken, rules: { first: [name, rule], tail: rules } })
 
 /**
  * One symbol, and the top ordinary symbol is the open tail; EOF is `null`,
@@ -285,17 +376,23 @@ const symbolTerminal = n => {
     return n === MAX_SAFE_INTEGER ? ['set', n] : ['set', n, n + 1]
 }
 
-/** @type {(lowerRule: _Lower, parent: string) => (acc: _Lowered<readonly Entry<string>[]>, child: Entry<FRule>) => _Lowered<readonly Entry<string>[]>} */
+/** @type {(lowerRule: _Lower, parent: string) => (acc: _Lowered<_Stack<Entry<string>>>, child: Entry<FRule>) => _Lowered<_Stack<Entry<string>>>} */
 const lowerChild = (lowerRule, parent) => ([state, done], [key, child]) => {
     const [next, name] = lowerRule(state, childHint(parent, key), child)
-    return [next, [...done, [key, name]]]
+    return [next, { first: [key, name], tail: done }]
 }
 
-/** @type {(lowerRule: _Lower, state: _State, parent: string, children: readonly Entry<FRule>[]) => _Lowered<readonly Entry<string>[]>} */
+/**
+ * The children lowered in order. The names are consed as they come and
+ * turned into an array once, so a rule of n children costs n steps.
+ *
+ * @type {(lowerRule: _Lower, state: _State, parent: string, children: readonly Entry<FRule>[]) => _Lowered<readonly Entry<string>[]>}
+ */
 const lowerChildren = (lowerRule, state, parent, children) => {
-    /** @type {_Lowered<readonly Entry<string>[]>} */
-    const init = [state, []]
-    return children.reduce(lowerChild(lowerRule, parent), init)
+    /** @type {_Lowered<_Stack<Entry<string>>>} */
+    const init = [state, null]
+    const [next, done] = children.reduce(lowerChild(lowerRule, parent), init)
+    return [next, toArray(done).toReversed()]
 }
 
 /**
@@ -413,7 +510,7 @@ const lower = (state, hint, fr) => {
 const noNames = emptyMap
 
 /** @type {_State} */
-const initial = { names: noNames, taken: noStrings, ruleSet: {} }
+const initial = { names: noNames, taken: noStrings, rules: null }
 
 /**
  * Lowers a front-end rule into a rule set, validated, with its entry and the
@@ -429,7 +526,9 @@ const initial = { names: noNames, taken: noStrings, ruleSet: {} }
  * @type {(fr: FRule) => GrammarData}
  */
 export const toData = fr => {
-    const [{ names, ruleSet }, entry] = lower(initial, '', fr)
+    const [{ names, rules }, entry] = lower(initial, '', fr)
+    /** @type {RuleSet} */
+    const ruleSet = fromEntries(toArray(rules).toReversed())
     validate(ruleSet, entry)
     return [ruleSet, entry, names]
 }

@@ -458,11 +458,20 @@ export const hint = ({ inline }, f) => ({ ...f, inline })
  * A slot function of a module that defines a counted type
  * ([types.ts, `Slot`](./types.ts)): `slot('store', fn(...))` may move an
  * owned value into a word of memory, `slot('load', fn(...))` answer a new
- * owner of one, and `slot('drop', fn(...))` give one up.
+ * owner of one, `slot('lend', lends(fn(...)))` lend one, and
+ * `slot('drop', fn(...))` give one up.
  *
  * @type {(kind: Slot, f: Fn) => Fn}
  */
 export const slot = (kind, f) => ({ ...f, slot: kind })
+
+/**
+ * A function whose result is borrowed from its borrowed arguments
+ * ([types.ts, `Signature`](./types.ts)).
+ *
+ * @type {(f: Fn) => Fn}
+ */
+export const lends = f => ({ ...f, lends: true })
 
 /**
  * A string-unit extractor: its body may use `code_unit_of` / `unit7_of` /
