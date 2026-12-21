@@ -9,7 +9,7 @@
  */
 
 import { assert, assertEq, assertError, assertOk } from '../../asserts/module.f.js'
-import { call_ref, code, codeOf, f64, fn, let_, lit, own, sealed, signature, u, unit } from '../module.f.js'
+import { add, call, call_ref, code, codeOf, f64, fn, let_, lit, own, sealed, signature, u, unit } from '../module.f.js'
 import { check } from '../check/module.f.js'
 import { addressing, loops } from '../testlib.f.js'
 import { hosted, modules } from './testlib.f.js'
@@ -873,10 +873,10 @@ export const proof = {
         '}',
     ])),
     hosted: () => assertEq(body(hosted), lines([
-        'extern uint32_t fjsi_test_host_kind(uint64_t p0_v);',
-        'extern uint64_t fjsi_test_host_make(void);',
-        'extern double fjsi_test_host_read(uint64_t p0_v, uint32_t p1_k);',
-        'extern void fjsi_test_host_close(uint64_t p0_v);',
+        'extern uint32_t fjsi_12_test_3a_host_kind(uint64_t p0_v);',
+        'extern uint64_t fjsi_12_test_3a_host_make(void);',
+        'extern double fjsi_12_test_3a_host_read(uint64_t p0_v, uint32_t p1_k);',
+        'extern void fjsi_12_test_3a_host_close(uint64_t p0_v);',
         '',
         'double fjs_first(uint32_t p0_k);',
         '',
@@ -887,20 +887,28 @@ export const proof = {
         '    double v3_read = 0;',
         '    double v4_match = 0;',
         '    double v5_a = 0;',
-        '    v0_make = fjsi_test_host_make();',
+        '    v0_make = fjsi_12_test_3a_host_make();',
         '    v1_v = v0_make;',
-        '    v2_v_kind = fjsi_test_host_kind(v1_v);',
+        '    v2_v_kind = fjsi_12_test_3a_host_kind(v1_v);',
         '    if (v2_v_kind == UINT32_C(0)) {',
-        '        v3_read = fjsi_test_host_read(v1_v, p0_k);',
+        '        v3_read = fjsi_12_test_3a_host_read(v1_v, p0_k);',
         '        v4_match = v3_read;',
         '    } else {',
         '        v4_match = 0.0;',
         '    }',
         '    v5_a = v4_match;',
-        '    fjsi_test_host_close(v1_v);',
+        '    fjsi_12_test_3a_host_close(v1_v);',
         '    return v5_a;',
         '}',
     ])),
+    distinctNames: () => {
+        const t = text({
+            imports: [['A', { abi: 'test', types: [], functions: [['a-b', signature([], f64)], ['a_b', signature([], f64)]] }]],
+            functions: [['g', fn([], f64, () => add(call('A', 'a-b', []), call('A', 'a_b', [])))]],
+            exports: [],
+        })
+        assert(t.includes('extern double fjsi_4_test_a_2d_b(void);') && t.includes('extern double fjsi_4_test_a_5f_b(void);'), t)
+    },
     refusals: {
         memory: () => assertEq(refused(addressing), 'the module imports Memory, whose functions are the memory\'s instructions: not in slice c2a of the C emitter'),
         importedConstant: () => assertEq(refused(loops), 'the module imports Any, which has the constant undefined: not in slice c2a of the C emitter'),
