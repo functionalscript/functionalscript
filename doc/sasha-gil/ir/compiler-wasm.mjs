@@ -121,8 +121,8 @@ const bodySizes = w => {
  */
 const compileRound = (round, limits, made, halved) => {
     const lowered = take('lower', lowerMade({}, { ...runtime, inlineLimit: name => limits.get(name) ?? inlineLimit, reuse: name => halved.has(name) ? undefined : made.get(name) })(fast))
-    // The program asks for D1 (a lowering has none unless its runtime names it); what D1 decided for its object
-    // literals: sites, literals, objects, products, truncations, budget, steps.
+    // The program lowers with D1, the lowering's default; what D1 decided for its object literals:
+    // sites, literals, objects, products, truncations, budget, steps.
     mark('D1', lowered.d1)
     const all = new Map([...made, ...lowered.made])
     const checked = take('check', check(take('lifetime', lifetime(lowered.module))))
