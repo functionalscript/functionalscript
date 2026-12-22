@@ -38,9 +38,9 @@ its proofs. F3 is not done first: once most folds are loops, a faster L1
 `tryFold` matters only for the ones left. After F2, count the compiler's
 folds that still reach L1's `tryFold`; if almost none do, F3 is dropped.
 
-On main at `17b18a1`, the compiler (`fjs/stable.f.js`) has 130 `tryFold`
+On main at `17b18a1`, the compiler (`fjs/stable.f.js`) has 107 `tryFold`
 nodes in its FAST. The recovery as it is today turns 59 of them into
-loops and leaves 71, in about 9 s over the 5 MB FAST (4 passes, each
+loops and leaves 48, in about 9 s over the 5 MB FAST (4 passes, each
 linear in the tree).
 
 ## Measurement
