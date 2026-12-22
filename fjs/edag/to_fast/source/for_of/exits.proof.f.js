@@ -11,6 +11,7 @@ import { assert, assertEq, assertStructurallySame } from '../../../../asserts/mo
 import { _sourceForOf, forOfLoops } from './module.f.js'
 import { countNodes, someBlock } from '../../../../js/ast/control/module.f.js'
 import { structurallySame } from '../../../../types/object/structurally_same/module.f.js'
+import { generate } from '../../../../types/array/generate/module.f.js'
 
 /** @type {BindingId} */
 const given = 0
@@ -180,6 +181,15 @@ export const proof = /** @type {const} */ ({
         const terminal = program({ use: value => ({ statements: [], exit: ['loop', { target: loop, parameters: [answer], initial: [['+', work, value]], results: [], body: { statements: [], exit: ['continue', loop, [ref(answer)]] } }] }) })
         stays(terminal)
         stays(program({ tuple: array([0, 1]), use: value => ({ statements: [define(answer, ['+', work, value])], exit: ['yield', [ref(answer)]] }) }))
+    },
+    // No depth of blocks or of conditionals in an arm is too deep: the arms wait on no stack of the host.
+    deep: () => {
+        /** @type {(wrap: (inner: Block) => Block) => Block} */
+        const nest = wrap => generate(5000, () => null).reduce(wrap, yielding(iteration(true, 9)))
+        const blocks = loopIn(recovered(program({ round: nest(inner => yielding(['block', inner])) })))
+        assertEq(someBlock(block => structurallySame(block.exit, ['break', blocks.target, [9]]))(blocks.body), true)
+        const conditionals = loopIn(recovered(program({ round: nest(inner => yielding(['if', ref(item), yielding(iteration(true, 8)), inner])) })))
+        assertEq(countNodes(node => !(node instanceof Array) && node !== null && typeof node === 'object' && node.exit[0] === 'break')(conditionals.body), 5002)
     },
     // Anything else stays the fold it is.
     refusals: () => {
