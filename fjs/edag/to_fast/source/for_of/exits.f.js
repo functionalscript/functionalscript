@@ -31,6 +31,17 @@ const established = value => !(value instanceof Array) || value[0] === 'ref'
 const guarded = input => ['if', ['instanceof', input, 'Array'], { statements: [], exit: ['yield', [input]] }, { statements: [], exit: ['yield', [['array', [['...', input]]]]] }]
 
 /**
+ * A conditional whose arms are being read: the statements before it, its
+ * test, its first arm's end once read, its second arm, and the
+ * conditionals around it.
+ *
+ * @typedef {{ readonly before: List<Statement>, readonly test: Value, readonly yes: Block | null, readonly no: Block, readonly rest: _Waiting | null }} _Waiting
+ */
+
+/** A block of the statements `before`, then `more`, that exits by `exit`. @type {(before: List<Statement>, more: readonly Statement[], exit: Block['exit']) => Block} */
+const ending = (before, more, exit) => ({ statements: toArray(concat(before)(more)), exit })
+
+/**
  * The ends of an arm of the shared step, with the binding after those it
  * makes, or null where an arm is read otherwise. An arm yields one
  * iteration, `[stop, state]`: a conditional or a block yields one at each
@@ -46,36 +57,68 @@ const ended = (target, advance, arity, completing) => {
         ? [{ statements: [], exit: ['continue', target, [advance, .../** @type {readonly Value[]} */ (state[1])]] }, next]
         : [{ statements: [['define', next, state, 'required']], exit: ['continue', target, [advance, ...generate(arity, k => /** @type {Value} */ (['.', ref(next), k]))]] }, next + 1]
     // A block value's statements join the ones before it as a list, made an array once at each end, so
-    // nested blocks are not copied once per level.
-    /** @type {(arm: Block, next: BindingId, prefix: List<Statement>) => readonly [Block, BindingId] | null} */
-    const of = (arm, next, prefix) => {
-        const { exit } = arm
-        const before = concat(prefix)(arm.statements)
-        /** @type {(more: readonly Statement[], exit: Block['exit']) => Block} */
-        const ending = (more, exit) => ({ statements: toArray(concat(before)(more)), exit })
-        if (exit[0] === 'throw') { return [ending([], exit), next] }
-        const value = exit[0] === 'yield' && exit[1].length === 1 ? exit[1][0] : null
-        if (!(value instanceof Array)) { return null }
-        if (value[0] === 'block') { return of(value[1], next, before) }
-        if (value[0] === 'if') {
-            const yes = of(value[2], next, null)
-            const no = yes === null ? null : of(value[3], yes[1], null)
-            return yes === null || no === null ? null : [ending([['if', [], value[1], yes[0], no[0]]], ['yield', []]), no[1]]
+    // nested blocks are not copied once per level. The arms of a conditional wait on a stack of their own,
+    // not on the host's, so no depth of blocks and conditionals is too deep.
+    return (first, from) => {
+        let arm = first
+        let next = from
+        /** @type {List<Statement>} */
+        let prefix = null
+        /** @type {_Waiting | null} */
+        let waiting = null
+        while (true) {
+            const { exit } = arm
+            const before = concat(prefix)(arm.statements)
+            const value = exit[0] === 'yield' && exit[1].length === 1 ? exit[1][0] : null
+            /** @type {readonly [Block, BindingId] | null} */
+            let end = null
+            if (exit[0] === 'throw') {
+                end = [ending(before, [], exit), next]
+            } else if (!(value instanceof Array)) {
+                return null
+            } else if (value[0] === 'block') {
+                arm = value[1]
+                prefix = before
+            } else if (value[0] === 'if') {
+                waiting = { before, test: value[1], yes: null, no: value[3], rest: waiting }
+                arm = value[2]
+                prefix = null
+            } else if (value[0] === 'array' && value[1].length === 2 && typeof value[1][0] === 'boolean' && !isSpread(value[1][1])) {
+                const [stop, state] = /** @type {readonly [boolean, Value]} */ (value[1])
+                if (completing || stop) {
+                    end = [ending(before, [], ['break', target, [state]]), next]
+                } else {
+                    const [on, after] = goingOn(state, next)
+                    end = [ending(before, on.statements, on.exit), after]
+                }
+            } else {
+                /** @type {Statement} */
+                const iteration = ['define', next, value, 'required']
+                const answer = /** @type {Value} */ (['.', ref(next), 1])
+                if (completing) {
+                    end = [ending(before, [iteration], ['break', target, [answer]]), next + 1]
+                } else {
+                    const [on, after] = goingOn(answer, next + 1)
+                    end = [ending(before, [iteration, ['if', [], ['.', ref(next), 0], { statements: [], exit: ['break', target, [answer]] }, on]], ['yield', []]), after]
+                }
+            }
+            // an end closes each conditional whose second arm it ends, and opens the second arm of the one after
+            while (end !== null) {
+                if (waiting === null) { return end }
+                const { before, test, yes, no, rest } = waiting
+                if (yes === null) {
+                    waiting = { before, test, yes: end[0], no, rest }
+                    arm = no
+                    next = end[1]
+                    prefix = null
+                    end = null
+                } else {
+                    end = [ending(before, [['if', [], test, yes, end[0]]], ['yield', []]), end[1]]
+                    waiting = rest
+                }
+            }
         }
-        if (value[0] === 'array' && value[1].length === 2 && typeof value[1][0] === 'boolean' && !isSpread(value[1][1])) {
-            const [stop, state] = /** @type {readonly [boolean, Value]} */ (value[1])
-            if (completing || stop) { return [ending([], ['break', target, [state]]), next] }
-            const [on, after] = goingOn(state, next)
-            return [ending(on.statements, on.exit), after]
-        }
-        /** @type {Statement} */
-        const iteration = ['define', next, value, 'required']
-        const answer = /** @type {Value} */ (['.', ref(next), 1])
-        if (completing) { return [ending([iteration], ['break', target, [answer]]), next + 1] }
-        const [on, after] = goingOn(answer, next + 1)
-        return [ending([iteration, ['if', [], ['.', ref(next), 0], { statements: [], exit: ['break', target, [answer]] }, on]], ['yield', []]), after]
     }
-    return (arm, next) => of(arm, next, null)
 }
 
 /**
