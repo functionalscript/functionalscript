@@ -1363,6 +1363,12 @@ const helperCode = (id, body, how) => {
     return fn([['#self', func], ['#args', array]], any, assertNotNullish(asAny(body.result, call('self', `l1.${name}`, args))))
 }
 
+/** A boolean operand as it is, which `Boolean` of it is. @type {(t: Type, x: Term) => Term | null} */
+const booleanItself = (t, x) => equal(t, bool) ? x : null
+
+/** A float operand as it is, which `+` of it is. @type {(t: Type, x: Term) => Term | null} */
+const floatItself = (t, x) => isFloat(t) ? x : null
+
 /** @type {_LowerValue} */
 const value = (scope, v) => {
     const no = refuse(scope)
@@ -1394,10 +1400,8 @@ const value = (scope, v) => {
         }
         // `+x`: a float as it is, and L1's `toNumber` of the operand boxed, which throws for a bigint as `+` does.
         case '+': {
-            /** @type {(t: Type, x: Term) => Term | null} */
-            const itself = (t, x) => isFloat(t) ? x : null
             return v.length === 3 ? viaL1(value, scope, 'add', numeric, [v[1], v[2]], inOrder(add)) ?? binary(value, scope, add, v[1], v[2])
-                : viaL1(value, scope, 'toNumber', ts => ts.every(isFloat), [v[1]], (xs, ts) => pickedOf(scope, '+', ts[0], xs[0], itself)) ?? unary(value, scope, '+', v[1], itself)
+                : viaL1(value, scope, 'toNumber', ts => ts.every(isFloat), [v[1]], (xs, ts) => pickedOf(scope, '+', ts[0], xs[0], floatItself)) ?? unary(value, scope, '+', v[1], floatItself)
         }
         case '!': {
             /** @type {(t: Type, x: Term) => Term | null} */
@@ -1436,9 +1440,7 @@ const value = (scope, v) => {
         }
         // `Boolean(x)`: a boolean as it is, and L1's `toBoolean` of the operand boxed, as `!` reads it.
         case 'Boolean': {
-            /** @type {(t: Type, x: Term) => Term | null} */
-            const itself = (t, x) => equal(t, bool) ? x : null
-            return viaL1(value, scope, 'toBoolean', boolean, [v[1]], (xs, ts) => pickedOf(scope, 'Boolean', ts[0], xs[0], itself)) ?? unary(value, scope, 'Boolean', v[1], itself)
+            return viaL1(value, scope, 'toBoolean', boolean, [v[1]], (xs, ts) => pickedOf(scope, 'Boolean', ts[0], xs[0], booleanItself)) ?? unary(value, scope, 'Boolean', v[1], booleanItself)
         }
         // `BigInt(x)`: L1's conversion, of the operand boxed.
         case 'BigInt': { return viaL1(value, scope, 'bigInt', null, [v[1]], null) ?? no('BigInt is not in this slice') }
