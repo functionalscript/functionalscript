@@ -78,6 +78,8 @@ string is always UTF-16. Whether these two need anything is undecided.
 - [x] Declare the items of `StaticArray` as `ViewAny<'static>`.
 - [x] Let go of a value in one function of its bytes, `internal_drop`,
       which `Any`'s `Drop` calls and which recurs into a block.
+- [x] Let go of a value of a known type by that type's function, with
+      no type to find: the typed values and an object's keys.
 - [x] Update the [storage](../src/vm/storage/README.md) document.
 - [ ] Decide whether strings and bigints need anything.
 

@@ -26,9 +26,14 @@ is never read as owners to be dropped. A constant is never freed.
 
 `internal_drop` is two tests, inlined wherever a value dies: whether the
 value is counted, and whether its reference was the last. Only the last
-one calls `destroy`, which lets go of what the block holds in one loop for
-every type and frees it. A value nested in another takes one frame of
-`destroy` for each level, 48 bytes on x86-64.
+one makes a call, to `destroy`, which finds what the block is by its type.
+A value whose type is known where it dies has no type to find:
+`drop_string`, `drop_bigint`, `drop_array`, `drop_object` and
+`drop_function` are the same two tests and then that type's own code.
+`String`, `BigInt`, `Array`, `Object` and `Function` drop by theirs, and so
+does the key of an object's property, which is most often a constant and
+then costs its one test. A value nested in another takes one frame for
+each level, 48 bytes on x86-64.
 
 An array points at its items, each a value. Reading its length reads the
 value alone. An item of a constant array is itself a constant, and loading

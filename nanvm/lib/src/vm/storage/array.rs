@@ -4,12 +4,29 @@ use crate::vm::{
     internal::value::{Internal, Ownership, Type, collect},
     storage::values,
 };
+use core::mem::ManuallyDrop;
 
 /// An array's items, one value after another: a constant's and a counted
 /// array's alike are read as views.
 #[derive(Clone)]
 #[repr(transparent)]
-pub struct Array(Any);
+pub struct Array(ManuallyDrop<Any>);
+
+/// A value known to be an array is let go of as one, with no type to find.
+impl Drop for Array {
+    #[inline]
+    fn drop(&mut self) {
+        // SAFETY: the value is an array, holds one reference to what it
+        // points at, and gives it up here; the `Any` inside does not drop.
+        unsafe { crate::vm::storage::drop_array(self.0.internal()) };
+    }
+}
+
+impl Array {
+    const fn of(value: Any) -> Self {
+        Self(ManuallyDrop::new(value))
+    }
+}
 
 // SAFETY: transparent over an `Any`, which every constructor makes an array.
 unsafe impl Typed for Array {
@@ -19,13 +36,13 @@ unsafe impl Typed for Array {
 impl Array {
     /// An array constant as a value. `v` is an array.
     pub(in crate::vm) const fn constant(v: StaticAny) -> Self {
-        Self(v.load())
+        Self::of(v.load())
     }
 
     pub(in crate::vm) fn from_items(items: impl IntoIterator<Item = Any>) -> Self {
         let Ok((data, len)) = collect(items.into_iter().map(Ok::<_, core::convert::Infallible>));
         // SAFETY: a new block of `len` values, kept once.
-        Self(unsafe {
+        Self::of(unsafe {
             Any::from_internal(Internal::pointer(Ownership::Dyn, Type::Array, 0, len, data))
         })
     }

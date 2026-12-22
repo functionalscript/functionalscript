@@ -3,6 +3,7 @@ use crate::vm::{
     any::Typed,
     internal::value::{Internal, Ownership, Type, collect},
 };
+use core::mem::ManuallyDrop;
 
 /// One own property where an object holds it: its key and then its value,
 /// seen. A constant's slot and a counted object's are this one type.
@@ -26,7 +27,23 @@ const _: () = assert!(size_of::<Owned>() == size_of::<Slot<'_>>());
 /// An object's own properties in VM enumeration order, one [`Slot`] after another.
 #[derive(Clone)]
 #[repr(transparent)]
-pub struct Object(Any);
+pub struct Object(ManuallyDrop<Any>);
+
+/// A value known to be an object is let go of as one, with no type to find.
+impl Drop for Object {
+    #[inline]
+    fn drop(&mut self) {
+        // SAFETY: the value is an object, holds one reference to what it
+        // points at, and gives it up here; the `Any` inside does not drop.
+        unsafe { crate::vm::storage::drop_object(self.0.internal()) };
+    }
+}
+
+impl Object {
+    const fn of(value: Any) -> Self {
+        Self(ManuallyDrop::new(value))
+    }
+}
 
 // SAFETY: transparent over an `Any`, which every constructor makes an object.
 unsafe impl Typed for Object {
@@ -57,7 +74,7 @@ impl IComplex for Object {
 impl Object {
     /// An object constant as a value. `v` is an object.
     pub(in crate::vm) const fn constant(v: StaticAny) -> Self {
-        Self(v.load())
+        Self::of(v.load())
     }
 
     pub(in crate::vm) fn from_properties(properties: impl IntoIterator<Item = Property>) -> Self {
@@ -66,7 +83,7 @@ impl Object {
             .map(|(key, value)| Ok::<_, core::convert::Infallible>(Owned { key, value }));
         let Ok((data, len)) = collect(slots);
         // SAFETY: a new block of `len` slots, kept once.
-        Self(unsafe {
+        Self::of(unsafe {
             Any::from_internal(Internal::pointer(
                 Ownership::Dyn,
                 Type::Object,

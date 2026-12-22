@@ -5,6 +5,8 @@ mod values;
 
 pub use values::Values;
 
+use core::mem::ManuallyDrop;
+
 use crate::vm::{
     Any, Array, StaticFunction, String, ViewFunction,
     any::Typed,
@@ -140,7 +142,23 @@ pub(in crate::vm) unsafe fn drop_members(v: Internal) -> usize {
 /// A callable value identified by its static descriptor or its closure group and index.
 #[derive(Clone)]
 #[repr(transparent)]
-pub struct Function(Any);
+pub struct Function(ManuallyDrop<Any>);
+
+/// A value known to be a function is let go of as one, with no type to find.
+impl Drop for Function {
+    #[inline]
+    fn drop(&mut self) {
+        // SAFETY: the value is a function, holds one reference to what it
+        // points at, and gives it up here; the `Any` inside does not drop.
+        unsafe { crate::vm::storage::drop_function(self.0.internal()) };
+    }
+}
+
+impl Function {
+    const fn of(value: Any) -> Self {
+        Self(ManuallyDrop::new(value))
+    }
+}
 
 // SAFETY: transparent over an `Any`, which every constructor makes a function.
 unsafe impl Typed for Function {
@@ -209,7 +227,7 @@ impl Function {
                 .cast::<[Entry; N]>()
                 .write(entries);
             frame.move_to(data.cast());
-            Self(Any::from_internal(v))
+            Self::of(Any::from_internal(v))
         }
     }
 
@@ -244,12 +262,12 @@ impl Function {
         unsafe {
             assert!(index < entries(v).len());
             retain(v.ptr());
-            Self(Any::from_internal(v.with_index(index as u16)))
+            Self::of(Any::from_internal(v.with_index(index as u16)))
         }
     }
 
     pub const fn from_static(descriptor: &'static StaticFunction) -> Self {
-        Self(crate::vm::StaticAny::function(descriptor).load())
+        Self::of(crate::vm::StaticAny::function(descriptor).load())
     }
 
     pub fn frame(&self) -> Values<'_> {
