@@ -80,6 +80,45 @@ export const proof = {
         // a binding declared twice collides with itself
         same(collisions(block([['define', one, 0, 'required'], ['define', one, 0, 'required']])), [1])
     },
+    // past the short-list bound the same order and the same collisions
+    long: () => {
+        /** @type {(n: number, make: (i: number) => Block['statements'][number]) => Block['statements']} */
+        const statementsOf = (n, make) => n === 0 ? [] : [...statementsOf(n - 1, make), make(n - 1)]
+        const statements = statementsOf(40, i => ['define', id(i), i, 'required'])
+        const tree = block(statements)
+        same(indices(tree), statements.map(statement => statement[1]))
+        same(collisions(tree), [])
+        same(after(tree), 40)
+        const repeated = block([
+            ...statements,
+            ['define', id(3), 0, 'required'],
+            ['define', id(7), 0, 'required'],
+            ['define', id(3), 0, 'required'],
+        ])
+        same(collisions(repeated), [3, 7])
+        // a non-number is not looked up in the tree: `cmp` would call it
+        // equal to every number
+        const odd = block([
+            ...statements,
+            ['define', /** @type {BindingId} */ (/** @type {unknown} */ (undefined)), 0, 'required'],
+            ['define', /** @type {BindingId} */ (/** @type {unknown} */ (undefined)), 0, 'required'],
+        ])
+        same(collisions(odd), [/** @type {BindingId} */ (/** @type {unknown} */ (undefined))])
+        /** @type {(n: number, body: Block) => Block} */
+        const nest = (n, body) => n === 0 ? body
+            : nest(n - 1, block([['define', id(100 + n - 1), fn({ parameters: [id(n - 1)], body }), 'required']]))
+        const nested = nest(40, block([]))
+        same(indices(nested).length, 80)
+        /** @type {(n: number, body: Block) => Block} */
+        const nestBlocks = (n, body) => n === 0 ? body
+            : nestBlocks(n - 1, block([['block', [], body], ['define', id(n - 1), 0, 'required']]))
+        const blocks = nestBlocks(40, block([]))
+        same(indices(blocks), statementsOf(40, i => ['define', id(i), 0, 'required']).map(statement => statement[1]))
+        same(indices(nested).slice(0, 4), [100, 0, 101, 1])
+        same(indices(nested).slice(-2), [139, 39])
+        same(collisions(nested), [])
+        same(after(nested), 140)
+    },
     // the first number after everything declared or read, in the tree and
     // in the functions it makes; negative indices leave it at zero
     after: () => {
