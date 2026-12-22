@@ -1,5 +1,5 @@
 import { assertEq, assertStructurallySame } from '../../asserts/module.f.js'
-import { add, among, either, has, holding, inOrder, list, none, noRow, of, put, rowOf, take, takenSince, without } from './module.f.js'
+import { add, among, changedSince, either, has, holding, inOrder, list, newSince, none, noRow, of, put, rowOf, take, without } from './module.f.js'
 import { generate } from '../../types/array/module.f.js'
 
 export const proof = /** @type {const} */ ({
@@ -44,11 +44,23 @@ export const proof = /** @type {const} */ ({
         assertEq(take(r, 'x'), r)
         assertStructurallySame(among(put(t, 'a'), of(['a', 'b', 'x'])), ['b', 'a'])
     },
-    // What was taken since an earlier row, the last first, with what came and went meanwhile.
-    taken: () => {
+    // Two sets of a few names join in the order of the first, then the second.
+    joinsInOrder: () => {
+        assertStructurallySame(list(either(of(['b', 'a']), of(['c', 'a', 'd']))), ['b', 'a', 'c', 'd'])
+        const a = of(['a'])
+        assertEq(either(a, of(['a'])), a)
+    },
+    // What changed since an earlier row, the last first, with what came and went meanwhile.
+    changed: () => {
         const from = take(rowOf(['a', 'b', 'c', 'd']), 'a')
         const now = take(take(put(take(from, 'c'), 'e'), 'e'), 'b')
-        assertStructurallySame([takenSince(now, from), takenSince(from, from), takenSince(from, noRow)], [['b', 'e', 'c'], [], ['a']])
+        assertStructurallySame([changedSince(now, from), changedSince(from, from), changedSince(from, noRow)], [['b', 'e', 'e', 'c'], [], ['a', 'd', 'c', 'b', 'a']])
+    },
+    // What a row holds that the row it was made from does not, by name: a name taken and put again is not new.
+    newcomers: () => {
+        const from = rowOf(['a', 'b'])
+        const now = put(put(take(put(from, 'x'), 'a'), 'y'), 'a')
+        assertStructurallySame([inOrder(now), newSince(now, from), newSince(from, from), newSince(take(now, 'x'), from)], [['b', 'x', 'y', 'a'], ['x', 'y'], [], ['y']])
     },
     // A row past a few names answers as one of a few does.
     longRow: () => {
@@ -57,8 +69,13 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame([inOrder(r), r.size], [xs, 100])
         const t = put(take(take(r, 'n50'), 'n7'), 'n50')
         assertStructurallySame(inOrder(t), [...xs.filter(x => x !== 'n50' && x !== 'n7'), 'n50'])
-        assertStructurallySame([holding(t, 'n7'), holding(t, 'n8'), takenSince(t, r)], [false, true, ['n7', 'n50']])
+        assertStructurallySame([holding(t, 'n7'), holding(t, 'n8'), changedSince(t, r)], [false, true, ['n50', 'n7', 'n50']])
         assertStructurallySame(among(t, of(['n50', 'n3', 'n98', 'n7', 'z'])), ['n98', 'n3', 'n50'])
+        assertStructurallySame([newSince(put(put(t, 'p'), 'q'), r), newSince(t, r), newSince(put(take(put(t, 'p'), 'n3'), 'n3'), r)], [['p', 'q'], [], ['p']])
         assertEq(inOrder(xs.reduce(take, t)).length, 0)
+        // a row grown past a few names keeps the places that its names came at
+        const start = rowOf(['a', 'b', 'c'])
+        const grown = xs.reduce(put, take(start, 'b'))
+        assertStructurallySame([inOrder(grown), newSince(grown, start).length, newSince(put(grown, 'b'), start).length], [['a', 'c', ...xs], 100, 100])
     },
 })

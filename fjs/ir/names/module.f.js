@@ -7,18 +7,24 @@
  * and a larger one is a tree.
  *
  * A row is such a set that keeps its names in the order in which they came,
- * and notes each name taken from it, so that what was taken since an
- * earlier row is found without a walk of either.
+ * and notes each name put in it or taken from it, so that what changed
+ * since an earlier row is found without a walk of either.
  *
  * @module
  * @import { List } from '../../types/list/types.ts'
- * @import { Names, Row } from './types.ts'
+ * @import { Sign } from '../../types/function/compare/types.ts'
+ * @import { TNode } from '../../types/btree/types/types.ts'
+ * @import { Names, Row, Slot } from './types.ts'
  */
 
 import { contains, fromValues, remove, set, values } from '../../types/string_set/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
 import { concat } from '../../types/list/module.f.js'
-import { empty as noMap, fromEntries, mapDelete, mapEntries, mapGet, mapHas, mapSet } from '../../types/map/module.f.js'
+import { values as slots } from '../../types/btree/module.f.js'
+import { remove as removeSlot } from '../../types/btree/remove/module.f.js'
+import { set as setSlot } from '../../types/btree/set/module.f.js'
+import { cmp } from '../../types/function/compare/module.f.js'
+import { at, remove as removePlace, setReplace } from '../../types/ordered_map/module.f.js'
 
 /** How many names a set holds as a plain list, where a search of the list is faster than of a tree. @type {number} */
 const few = 16
@@ -49,36 +55,73 @@ export const list = names => names.few !== null ? names.few : toArray(values(nam
 /** The set of some names. @type {(xs: readonly string[]) => Names} */
 export const of = xs => xs.reduce(add, none)
 
-/** The names of either set: the smaller one's are added to the larger. @type {(a: Names, b: Names) => Names} */
-export const either = (a, b) => a.size === 0 ? b : b.size === 0 ? a : a.size < b.size ? list(a).reduce(add, b) : list(b).reduce(add, a)
+/**
+ * The names of either set: the smaller one's are added to the larger. Two
+ * sets of a few names give `a`'s, then those of `b` that `a` has not, where
+ * that is a few too.
+ *
+ * @type {(a: Names, b: Names) => Names}
+ */
+export const either = (a, b) => {
+    if (a.size === 0) { return b }
+    if (b.size === 0) { return a }
+    if (a.few !== null && b.few !== null) {
+        const { few: mine } = a
+        const more = b.few.filter(x => !mine.includes(x))
+        if (more.length === 0) { return a }
+        if (mine.length + more.length <= few) { return { few: [...mine, ...more], set: null, size: mine.length + more.length } }
+    }
+    return a.size < b.size ? list(a).reduce(add, b) : list(b).reduce(add, a)
+}
 
 // rows
 
 /** The row of no name. @type {Row} */
-export const noRow = { few: [], places: noMap, size: 0, next: 0, gone: null }
+export const noRow = { few: [], seqs: [], places: null, order: null, size: 0, next: 0, log: null }
+
+/** Where the slot of a place is, from a slot. @type {(place: number) => (slot: Slot) => Sign} */
+const byPlace = place => ([other]) => cmp(place)(other)
 
 /** Whether a row holds a name. @type {(row: Row, x: string) => boolean} */
-export const holding = (row, x) => row.few !== null ? row.few.includes(x) : mapHas(row.places, x)
+export const holding = (row, x) => {
+    if (row.few !== null) { return row.few.includes(x) }
+    const place = at(x)(row.places)
+    return place !== null && place !== undefined
+}
 
 /** A row with one name more, after the others; a name that it holds stays where it is. @type {(row: Row, x: string) => Row} */
 export const put = (row, x) => {
     if (holding(row, x)) { return row }
     const size = row.size + 1
-    if (row.few !== null && size <= few) { return { ...row, few: [...row.few, x], size } }
-    /** @type {readonly (readonly [string, number])[]} */
-    const entries = row.few !== null ? row.few.map((y, k) => [y, k]) : []
-    const map = row.few !== null ? fromEntries(entries) : row.places
-    const next = row.few !== null ? row.few.length : row.next
-    return { few: null, places: mapSet(map, x, next), size, next: next + 1, gone: row.gone }
+    const next = row.next + 1
+    /** @type {Row['log']} */
+    const log = [x, row.log]
+    if (row.few !== null && size <= few) { return { ...row, few: [...row.few, x], seqs: [...row.seqs, row.next], size, next, log } }
+    // past a few names, each goes to the trees with the place that it came at
+    const { seqs } = row
+    const places = row.few === null ? row.places : row.few.reduce((m, y, k) => setReplace(y)(seqs[Number(k)])(m), row.places)
+    const order = row.few === null ? row.order : row.few.reduce(
+        /** @type {(t: Row['order'], y: string, k: number) => Row['order']} */
+        (t, y, k) => setSlot(byPlace(seqs[Number(k)]))(() => /** @type {const} */ ([seqs[Number(k)], y]))(t),
+        row.order)
+    /** @type {Slot} */
+    const slot = [row.next, x]
+    return { few: null, seqs: [], places: setReplace(x)(row.next)(places), order: setSlot(byPlace(row.next))(() => slot)(order), size, next, log }
 }
 
-/** A row without a name, which it notes as taken. @type {(row: Row, x: string) => Row} */
-export const take = (row, x) => !holding(row, x) ? row
-    : row.few !== null ? { ...row, few: row.few.filter(y => y !== x), size: row.size - 1, gone: [x, row.gone] }
-    : { ...row, places: mapDelete(row.places, x), size: row.size - 1, gone: [x, row.gone] }
+/** A row without a name. @type {(row: Row, x: string) => Row} */
+export const take = (row, x) => {
+    if (row.few !== null) {
+        const k = row.few.indexOf(x)
+        return k < 0 ? row : { ...row, few: row.few.filter((_, j) => j !== k), seqs: row.seqs.filter((_, j) => j !== k), size: row.size - 1, log: [x, row.log] }
+    }
+    const place = at(x)(row.places)
+    return place === null || place === undefined ? row
+        : { ...row, places: removePlace(x)(row.places), order: removeSlot(byPlace(place))(row.order), size: row.size - 1, log: [x, row.log] }
+}
 
 /** The names of a row, in the order in which they came. @type {(row: Row) => readonly string[]} */
-export const inOrder = row => row.few !== null ? row.few : mapEntries(row.places).map(([x]) => x)
+export const inOrder = row => row.few !== null ? row.few : toArray(slots(row.order)).map(([, x]) => x)
 
 /** The row of some names, in their order. @type {(xs: readonly string[]) => Row} */
 export const rowOf = xs => xs.reduce(put, noRow)
@@ -86,27 +129,59 @@ export const rowOf = xs => xs.reduce(put, noRow)
 /** The names of a set that a row holds, in the row's order. @type {(row: Row, names: Names) => readonly string[]} */
 export const among = (row, names) => {
     if (row.few !== null) { return row.few.filter(x => has(names, x)) }
-    /** @type {readonly (readonly [number, string])[]} */
+    /** @type {readonly Slot[]} */
     const found = list(names).flatMap(x => {
-        const k = mapGet(row.places, x)
-        return k === undefined ? [] : [/** @type {const} */ ([k, x])]
+        const place = at(x)(row.places)
+        return place === null || place === undefined ? [] : [/** @type {const} */ ([place, x])]
     })
     return found.toSorted(([a], [b]) => a - b).map(([, x]) => x)
 }
 
 /**
- * The names taken from a row since it was the row `from`, which it was made
- * from, the last taken first. A name put and taken since is among them.
+ * The names put in a row or taken from it since it was the row `from`,
+ * which it was made from, the last one first. A name is there once for
+ * each time.
  *
  * @type {(row: Row, from: Row) => readonly string[]}
  */
-export const takenSince = (row, from) => {
+export const changedSince = (row, from) => {
     /** @type {List<string>} */
     let names = null
-    let gone = row.gone
-    while (gone !== null && gone !== from.gone) {
-        names = concat(names)([gone[0]])
-        gone = gone[1]
+    let { log } = row
+    while (log !== null && log !== from.log) {
+        names = concat(names)([log[0]])
+        log = log[1]
+    }
+    return toArray(names)
+}
+
+/** The slot of the last place in a tree of slots. @type {(node: TNode<Slot>) => Slot} */
+const newest = node => {
+    switch (node.length) {
+        case 1: { return node[0] }
+        case 2: { return node[1] }
+        case 3: { return newest(node[2]) }
+        default: { return newest(node[4]) }
+    }
+}
+
+/**
+ * The names of a row that `from`, which it was made from, does not hold,
+ * in the row's order: they came since, so only the names that came since
+ * are looked at.
+ *
+ * @type {(row: Row, from: Row) => readonly string[]}
+ */
+export const newSince = (row, from) => {
+    if (row.few !== null) { return row.few.filter(x => !holding(from, x)) }
+    /** @type {List<string>} */
+    let names = null
+    let { order } = row
+    while (order !== null) {
+        const [place, x] = newest(order)
+        if (place < from.next) { break }
+        if (!holding(from, x)) { names = concat([x])(names) }
+        order = removeSlot(byPlace(place))(order)
     }
     return toArray(names)
 }

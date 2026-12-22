@@ -96,7 +96,7 @@ import { definedBy, equal, fieldName, freshName, interfacesOf, isCopy, isLocalNa
 import { quote, show } from '../print/module.f.js'
 import { concat } from '../../types/list/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
-import { add, among, either, has, holding, inOrder, list, none, noRow, of, of as of_, put, rowOf, take, takenSince, without } from '../names/module.f.js'
+import { add, among, changedSince, either, has, holding, inOrder, list, none, noRow, of, of as of_, put, rowOf, take, without } from '../names/module.f.js'
 import { empty as noRefs } from '../../types/ref_map/module.f.js'
 
 /** No name. @type {readonly string[]} */
@@ -920,7 +920,7 @@ const matchStep = (go, env, mode, operand, arms, owned, live, n) => {
     const steps = toArray(walked)
     // An arm that completes leaves what the operand left but what it consumed, which is what it took since.
     const open = steps.flatMap(([[, , body], s]) => completes(body) ? [s.owned] : [])
-    const consumed = open.length < 2 ? none : open.reduce((r, o1) => takenSince(o1, from).reduce((r1, x) => holding(from, x) ? add(r1, x) : r1, r), none)
+    const consumed = open.length < 2 ? none : open.reduce((r, o1) => changedSince(o1, from).reduce((r1, x) => holding(from, x) && !holding(o1, x) ? add(r1, x) : r1, r), none)
     const left = open.length === 0 ? from : open.length === 1 ? open[0] : list(consumed).reduce(take, from)
     /** @type {List<readonly [readonly string[] | null, string | null, Term]>} */
     let written = null
