@@ -2,7 +2,8 @@
 
 use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::{
-    destructure, f64_any, spread_array, spread_item, strict_eq, strict_ne, value_item,
+    call_try_fold, destructure, f64_any, spread_array, spread_item, strict_eq, strict_ne,
+    value_item,
 };
 use nanvm_lib::vm::{
     Any, Array, BigInt, Constructor, Function, Index, Nullish, StaticAny, StaticArray,
@@ -1501,13 +1502,13 @@ pub fn module() -> Any {
                         [false.to_any(), [_b1689, _b1693.view().dot(Index::Element(0)).to_any(), _b1697].to_array().to_any()].to_array().to_any()
                     } else { [true.to_any(), [_b1684.to_any(), _b1685.to_any(), _b1686.to_any()].to_array().to_any()].to_array().to_any() }
                 } fjs_1706 }, 3, [_frame.item(0).to_any(), _frame.item(2).to_any()], Some(String::from_static(&LITERAL_211))).to_any();
-                let _b1723: Any = { let (fold_args, fold_body) = ([Function::function_with_text({ fn fjs_1711(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
+                let _b1723: Any = call_try_fold([Function::function_with_text({ fn fjs_1711(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
                     let _frame = _self.frame();
                     _frame.item(0).call_args(Values::new(&[true.to_any().view(), Any::view_argument(_args, 0), Any::view_argument(_args, 1)]))
-                } fjs_1711 }, 2, [_b1706.clone(), _frame.item(2).to_any()], Some(String::from_static(&LITERAL_212))).to_any(), Function::function_with_text({ fn fjs_1717(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
+                } fjs_1711 }, 2, [_b1706.clone(), _frame.item(2).to_any()], Some(String::from_static(&LITERAL_212))).to_any().view(), Function::function_with_text({ fn fjs_1717(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
                     let _frame = _self.frame();
                     _frame.item(0).call_args(Values::new(&[false.to_any().view(), Nullish::Undefined.to_any().view(), Any::view_argument(_args, 0)])).view().dot_index(Index::Element(1)).end()
-                } fjs_1717 }, 1, [_b1706.clone(), _frame.item(2).to_any()], Some(String::from_static(&LITERAL_213))).to_any(), if _b3160790.view().instanceof_(Constructor::Array).view().to_boolean() { _b3160790.clone() } else { spread_array([spread_item(_b3160790.clone())]) }, [BigInt::from_static(&LITERAL_32).to_any(), BigInt::from_static(&LITERAL_33).to_any(), BigInt::from_static(&LITERAL_33).to_any()].to_array().to_any()].to_array().to_any(), _frame.item(2).dot_index(Index::String(&LITERAL_4)).end()); fold_body.view().call(fold_args) };
+                } fjs_1717 }, 1, [_b1706.clone(), _frame.item(2).to_any()], Some(String::from_static(&LITERAL_213))).to_any().view(), (if _b3160790.view().instanceof_(Constructor::Array).view().to_boolean() { _b3160790.clone() } else { spread_array([spread_item(_b3160790.clone())]) }).view(), [BigInt::from_static(&LITERAL_32).to_any(), BigInt::from_static(&LITERAL_33).to_any(), BigInt::from_static(&LITERAL_33).to_any()].to_array().to_any().view()], _frame.item(2).dot_index(Index::String(&LITERAL_4)).end().view());
                 ({
                     let _b1725: Any = _frame.item(1).call_args(Values::new(&[_b1723.view().dot(Index::Element(1))]));
                     _b1725.view().call_args(Values::new(&[_b1723.view().dot(Index::Element(0))]))
