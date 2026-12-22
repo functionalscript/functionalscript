@@ -377,12 +377,15 @@ export const proof = /** @type {const} */ ({
             assertStructurallySame(loop[1].initial, [0, ref(start[1])])
         }
         // A conditional source that is not the guard may give a string, which the fold iterates by character and a
-        // loop would index by unit: there the fold stays, under a name too.
+        // loop would index by unit: the loop reads the guard of its value, which is named first, under a name too.
         const either = /** @type {Value} */ (['if', ref(given), yielding('ab'), yielding('')])
-        const conditional = using(either, fold[4])
-        assertEq(forOfLoops(conditional), conditional)
-        const underName = using(ref(local), fold[4], [define(local, either)])
-        assertEq(forOfLoops(underName), underName)
+        const [made, admitted, conditional, ...more] = forOfLoops(using(either, fold[4])).statements
+        assert(made?.[0] === 'define' && admitted?.[0] === 'define' && conditional?.[0] === 'loop' && more.length === 0)
+        assertStructurallySame(made[2], either)
+        assertStructurallySame(admitted[2], ['if', ['instanceof', ref(made[1]), 'Array'], yielding(ref(made[1])), yielding(array([['...', ref(made[1])]]))])
+        const underName = forOfLoops(using(ref(local), fold[4], [define(local, either)])).statements
+        assertStructurallySame(underName.map(statement => statement[0]), ['define', 'define', 'loop'])
+        assertStructurallySame(underName[1]?.[2], ['if', ['instanceof', ref(local), 'Array'], yielding(ref(local)), yielding(array([['...', ref(local)]]))])
         // The source must be evaluated once, before any following required work.
         stays(using(['()', source, []], fold[4]))
         const work = define(local + 1, ['()', source, []])
