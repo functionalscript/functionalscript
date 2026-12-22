@@ -534,6 +534,8 @@ that leaves its function.
 - [`bind/proof.f.js`](./bind/proof.f.js) holds the binding tables: a
   static's body and length, a helper's length from the EDAG, and the L1
   body each helper names, `sliceMethod` for `slice`.
+- [`bound/proof.f.js`](./bound/proof.f.js) holds the lifted code and the
+  frame of a helper or a static that a program binds.
 - [`proof.f.js`](./proof.f.js) holds the IR of each form, lowered from
   text, the L0 view's, loops, inlined functions, records, `%` and native
   rows among them, and FAST written by hand for the forms that no text
