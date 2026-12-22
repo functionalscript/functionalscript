@@ -393,11 +393,14 @@ const stranded = (env, ts, results) => strandedBy(ts, results, x => waysOf(env, 
 /** A scope with one more label, or with a new meaning for one in it. @type {(env: _Env, name: string, l: _Label) => _Env} */
 const labelled = (env, name, l) => ({ ...env, labels: setReplace(name)(l)(env.labels) })
 
-/** The owned locals that a local is, or that its fields are. @type {(env: _Env, name: string) => readonly string[]} */
-const ownedUnder = (env, name) => {
+/** Some owned locals, then those that a local is or that its fields are, each added once. @type {(env: _Env, found: List<string>, name: string) => List<string>} */
+const ownedAfter = (env, found, name) => {
     const l = assertNotNullish(at(name)(env.locals))
-    return l[0] === 'own' ? [name] : l[0] === 'parts' ? l[1].flatMap(k => ownedUnder(env, partOf(name, k))) : []
+    return l[0] === 'own' ? concat(found)([name]) : l[0] === 'parts' ? l[1].reduce((r, k) => ownedAfter(env, r, partOf(name, k)), found) : found
 }
+
+/** The owned locals that a local is, or that its fields are. @type {(env: _Env, name: string) => readonly string[]} */
+const ownedUnder = (env, name) => toArray(ownedAfter(env, [], name))
 
 /**
  * The value of a local that a context takes over whole, every owned field
