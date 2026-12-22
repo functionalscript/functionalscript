@@ -242,8 +242,10 @@ const inlineTerms = (lowerValue, scope, f, xs, resolve, callbacks = [], end = nu
         inlining: [f, ...scope.inlining],
         returnTo,
     }
-    const body = end === null ? block(lowerValue, inner, f.body, ['return']) : sequence(statement, lowerValue, block, inner, end[0], ['return'], end[1])
-    return okThen(left(scope, returnTo, 'an inlined function whose returns before the end of its body'))(body)
+    const ended = okThen(left(scope, returnTo, 'an inlined function whose returns before the end of its body'))
+    if (end === null) { return ended(block(lowerValue, inner, f.body, ['return'])) }
+    const [statements, rest] = end
+    return ended(sequence(statement, lowerValue, block, inner, statements, ['return'], rest))
 }
 
 /**
@@ -896,7 +898,9 @@ const answering = (scope, v) => {
     if (m === null || (m[0] !== 'inline' && m[0] !== 'module' && (m[0] !== 'closure' || m[3] !== undefined)) || items.some(isSpread)) { return null }
     const [, f] = m
     const a = f.rest !== null || scope.inlining.includes(f) ? null : answered(f)
-    return a === null ? null : [f, m[0] === 'module' ? scope.module : local(scope), /** @type {readonly Value[]} */ (items), a[0], a[1]]
+    if (a === null) { return null }
+    const [statements, answer] = a
+    return [f, m[0] === 'module' ? scope.module : local(scope), /** @type {readonly Value[]} */ (items), statements, answer]
 }
 
 /**
