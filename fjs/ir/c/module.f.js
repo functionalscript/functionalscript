@@ -772,15 +772,34 @@ const maxPages = 0x1_0000
  * GiB of addresses and a guard page past them, none of which a process may
  * touch, and `fjsm_grow` lets it touch more pages, so an address past the
  * memory, read or written by up to 8 bytes, is a fault of the hardware, as
- * it is a trap in WASM, with no check in the code. `copy` checks both of
+ * it is a trap in WASM, with no check in the code: `fjsm_reserve`
+ * installs a handler of `SIGSEGV` and `SIGBUS` that traps, as `fjsh_trap`
+ * does, where the fault's address is in the reserved addresses, and hands
+ * any other fault to the handler that was there before it (choice C2,
+ * guard pages A). A stack overflow is such a fault, which c5 settles.
+ * A C compiler may drop a load whose value nothing uses, and with it the
+ * fault, where WASM traps: a debug build checks each address first, and
+ * that check stays.
+ * `copy` checks both of
  * its ranges first, as WASM's does, since `memmove` would write some bytes
  * before a fault, and would not fault where it copies none.
  */
 export const memoryPrelude = [
+    '#include <signal.h>',
     '#include <sys/mman.h>',
     '',
     'static uint8_t *fjsm_memory = 0;',
     'static uint32_t fjsm_pages = 0;',
+    'static struct sigaction fjsm_before[2];',
+    '__attribute__((unused)) static void fjsm_fault(int s, siginfo_t *info, void *context) {',
+    '    uint8_t *a = (uint8_t *)info->si_addr;',
+    `    if (fjsm_memory != 0 && a >= fjsm_memory && a < fjsm_memory + ((size_t)${maxPages} + 1) * ${pageBytes}) { fjsh_trap("memory: out of bounds"); }`,
+    '    struct sigaction *before = &fjsm_before[s == SIGBUS];',
+    '    if (before->sa_flags & SA_SIGINFO) { before->sa_sigaction(s, info, context); return; }',
+    '    if (before->sa_handler != SIG_DFL && before->sa_handler != SIG_IGN) { before->sa_handler(s); return; }',
+    '    // The fault is no access of the memory: the handler before ours takes it, here the default one, when the access runs again.',
+    '    sigaction(s, before, 0);',
+    '}',
     `__attribute__((unused)) static int32_t fjsm_grow(uint32_t n) {`,
     '    uint32_t old = fjsm_pages;',
     `    if ((uint64_t)old + n > UINT64_C(${maxPages})) { return -1; }`,
@@ -792,6 +811,12 @@ export const memoryPrelude = [
     `    void *p = mmap(0, ((size_t)${maxPages} + 1) * ${pageBytes}, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);`,
     '    if (p == MAP_FAILED) { fjsh_trap("memory: no addresses to reserve"); }',
     '    fjsm_memory = (uint8_t *)p;',
+    '    struct sigaction fault;',
+    '    memset(&fault, 0, sizeof fault);',
+    '    fault.sa_sigaction = fjsm_fault;',
+    '    fault.sa_flags = SA_SIGINFO | SA_NODEFER;',
+    '    sigemptyset(&fault.sa_mask);',
+    '    if (sigaction(SIGSEGV, &fault, &fjsm_before[0]) != 0 || sigaction(SIGBUS, &fault, &fjsm_before[1]) != 0) { fjsh_trap("memory: no handler of faults"); }',
     '    if (fjsm_grow(pages) < 0) { fjsh_trap("memory: no pages to start with"); }',
     '}',
     '__attribute__((unused)) static inline uint32_t fjsm_size(void) { return fjsm_pages; }',

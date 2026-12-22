@@ -96,9 +96,7 @@ const printed = (t, x) => isFloat(t) ? `shown(${x});` : ctype(t).startsWith('u')
  */
 const driver = (text, start, init, cases) => [
     text,
-    '#include <signal.h>',
     'static sigjmp_buf trapped;',
-    'static void caught(int s) { (void)s; siglongjmp(trapped, 1); }',
     'static void shown(double x) { if (x != x) { printf("nan"); } else { printf("%llx", (unsigned long long)fjsh_to_bits(x)); } }',
     'static void one(int k) {',
     '    switch (k) {',
@@ -110,8 +108,6 @@ const driver = (text, start, init, cases) => [
     '}',
     'int main(void) {',
     '    fjs_catch = &trapped;',
-    '    signal(SIGSEGV, caught);',
-    '    signal(SIGBUS, caught);',
     ...(start ? ['    fjs_start();'] : []),
     ...(init ? ['    if (sigsetjmp(trapped, 1) != 0) { printf("init trap\\n"); return 0; }', '    fjs_init();'] : []),
     `    for (volatile int k = 0; k < ${cases.length}; k++) {`,
@@ -171,23 +167,57 @@ const runs = m => () => {
         return casesOf(params.map(t => inputs(t, bounded.includes(name)))).map(args => /** @type {const} */ ([name, params, results, args]))
     })
     const expected = wasmAnswers(m, cases)
+    const text = assertOk(emit(checked))
+    for (const [cc, out] of ranBy(driver(text, text.includes('\nvoid fjs_start(void) {'), checked.constants.length > 0, cases))) {
+        const answers = out.split('\n').slice(0, -1)
+        cases.forEach(([name, , , args], k) => assert.equal(answers[k], expected[k], `${cc}: ${name}(${args.join(', ')})`))
+    }
+}
+
+/** What a C program writes, built by each compiler, which it ends with status 0. @type {(source: string) => readonly (readonly [string, string])[]} */
+const ranBy = source => {
     const dir = mkdtempSync(join(tmpdir(), 'fjs-c-'))
     try {
-        const source = join(dir, 'm.c')
-        const text = assertOk(emit(checked))
-        writeFileSync(source, driver(text, text.includes('\nvoid fjs_start(void) {'), checked.constants.length > 0, cases))
-        for (const cc of compilers) {
+        const file = join(dir, 'm.c')
+        writeFileSync(file, source)
+        return compilers.map(cc => {
             const exe = join(dir, cc)
-            const built = spawnSync(cc, ['-std=gnu11', '-O2', '-ffp-contract=off', '-w', source, '-o', exe, '-lm'], { encoding: 'utf8' })
+            const built = spawnSync(cc, ['-std=gnu11', '-O2', '-ffp-contract=off', '-w', file, '-o', exe, '-lm'], { encoding: 'utf8' })
             assert.equal(built.status, 0, built.stderr)
             const ran = spawnSync(exe, [], { encoding: 'utf8' })
             assert.equal(ran.status, 0, ran.stderr)
-            const answers = ran.stdout.split('\n').slice(0, -1)
-            cases.forEach(([name, , , args], k) => assert.equal(answers[k], expected[k], `${cc}: ${name}(${args.join(', ')})`))
-        }
+            return /** @type {const} */ ([cc, ran.stdout])
+        })
     } finally {
         rmSync(dir, { recursive: true, force: true })
     }
 }
 
-export const proof = Object.fromEntries(Object.entries(modules).map(([name, m]) => [name, runs(m)]))
+/**
+ * The handler of faults that `fjs_start` installs takes a fault in the
+ * memory's addresses as a trap, and hands any other to the handler that
+ * the host installed before: here one that writes `theirs` and ends.
+ */
+const faults = () => {
+    const text = assertOk(emit(assertOk(check(modules.outside))))
+    const source = [
+        text,
+        '#include <unistd.h>',
+        'static sigjmp_buf trapped;',
+        'static void theirs(int s) { (void)s; printf("theirs\\n"); fflush(stdout); _exit(0); }',
+        'int main(void) {',
+        '    signal(SIGSEGV, theirs);',
+        '    signal(SIGBUS, theirs);',
+        '    fjs_start();',
+        '    fjs_catch = &trapped;',
+        '    if (sigsetjmp(trapped, 1) == 0) { printf("%u\\n", fjs_read32(UINT32_C(0xfffffffe))); } else { printf("%s\\n", fjs_trap_reason); }',
+        '    *(volatile int *)0 = 1;',
+        '    printf("no fault\\n");',
+        '    return 0;',
+        '}',
+        '',
+    ].join('\n')
+    for (const [cc, out] of ranBy(source)) { assert.equal(out, 'memory: out of bounds\ntheirs\n', cc) }
+}
+
+export const proof = { ...Object.fromEntries(Object.entries(modules).map(([name, m]) => [name, runs(m)])), faults }
