@@ -1457,6 +1457,24 @@ export const proof = {
         assert(code(['ref', 11]).includes(ownedSnapshot))
         assert(code(['array', [['ref', 12]]]).includes(ownedSnapshot))
     },
+    sharedTerminalWrites: () => {
+        const loop = /** @type {const} */ ({ kind: 'loop', index: 1 })
+        const ids = generate(64, i => i + 20)
+        const writes = /** @type {Block} */ ({ statements: [['write', 10, 0]], exit: ['continue', loop] })
+        const code = inFunction([
+            ['slot', 10, ['array', []], true],
+            ['slot', 11, ['array', []], true],
+            ['loop', loop, { statements: [
+                ...ids.map(id => /** @type {const} */ (['define', id, ['ref', 10]])),
+                ['define', 12, ['ref', 11]],
+                ['define', 13, ['array', [...ids.map(id => /** @type {const} */ (['ref', id])), ['ref', 12]]]],
+                ['write', 11, 1],
+                ['if', ['ref', x], writes, { statements: [['if', ['ref', x], writes, writes]], exit: ['yield', []] }],
+            ], exit: ['yield', []] }],
+        ], 0)
+        assertEq(code.split('= _b10.view();').length, ids.length + 1)
+        assert(code.includes('let _b12: Any = _b11.clone();'), code)
+    },
     sharedSnapshotScan: () => {
         const many = inFunction([
             ['slot', 10, ['array', []], true],
