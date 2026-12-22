@@ -1206,10 +1206,19 @@ export const proof = {
             'export const f = (a, b) => { let t = 0; for (const x of a) { let i = 0; while (i < x) { if (i > 5) { break } i = i + 1 } if (i > b) { return i } t = t + i } return t }\n',
             'export const f = a => { let t = 0; for (const x of a) { for (const y of x) { if (y) { return t } t = t + 1 } } return t }\n',
         ]) { assertEq(print(withoutLinkedAny(assertOk(over({}, loop, programRuntime)))).includes('tryFold'), false) }
-        // A fold that is not the first work of its statement stays one, and the lowering refuses it.
+        // A fold that is not the first work of its statement is named before it, after what the statement makes
+        // first, unless a step between those operands can fail: a spread into an array, a method's member read,
+        // or a computed key. Then it stays a fold, and the lowering refuses it.
+        const sum = '(() => { let t = 0; for (const x of a) { t = t + x } return t })()'
         for (const text of [
             'export const f = (a, o) => { let t = o; for (const x of a) { t = { ...t, [x]: 1 } } return { ...t, z: 1 } }\n',
-            'export const f = (a, g) => g(1, (() => { let t = 0; for (const x of a) { t = t + x } return t })())\n',
+            `export const f = (a, g) => g(1, ${sum})\n`,
+            `export const f = (a, o) => ({ k: o.k, v: ${sum} })\n`,
+        ]) { assertEq(print(withoutLinkedAny(assertOk(over({}, text, programRuntime)))).includes('tryFold'), false) }
+        for (const text of [
+            `export const f = (a, b) => [...b, ${sum}]\n`,
+            `export const f = (a, o) => o.m(1, ${sum})\n`,
+            `export const f = (a, o) => ({ [o]: 1, v: ${sum} })\n`,
         ]) { assertEq(assertError(over({}, text, programRuntime)), 'f: tryFold is not in this slice') }
     },
     // `in`, which a program binds to L1's body, and refuses without it.
