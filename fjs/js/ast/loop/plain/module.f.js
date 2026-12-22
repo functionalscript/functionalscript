@@ -8,11 +8,164 @@
  * @import { ScalarLoop } from '../types.ts'
  * @import { PlainLoop } from './types.ts'
  * @import { Task } from '../../task/types.ts'
+ * @import { BindingId } from '../../types.ts'
+ * @import { Stack } from '../../../../types/stack_walk/types.ts'
+ * @import { TNode, Tree } from '../../../../types/btree/types/types.ts'
+ * @import { PersistentMap } from '../../../../types/map/types.ts'
  */
 
 import { freeBindings } from '../../control/module.f.js'
 import { run } from '../../task/module.f.js'
 import { terminalTree } from '../terminal/module.f.js'
+import { fromBottom, fromTop } from '../../../../types/stack_walk/module.f.js'
+import { contains } from '../../../../types/btree/find/module.f.js'
+import { remove as btreeRemove } from '../../../../types/btree/remove/module.f.js'
+import { set as btreeSet } from '../../../../types/btree/set/module.f.js'
+import { cmp } from '../../../../types/function/compare/module.f.js'
+import { empty as emptyMap, mapGet, mapSet } from '../../../../types/map/module.f.js'
+
+/**
+ * Up to this many bindings, a scan of the few there are is cheaper than a
+ * tree; the work it does is bounded by this number squared.
+ *
+ * @type {number}
+ */
+const smallList = 32
+
+/** @type {(ids: readonly BindingId[], id: BindingId, tree: Tree<BindingId>) => boolean} */
+const hasId = (ids, id, tree) => tree === null || typeof id !== 'number'
+    ? ids.includes(id)
+    : contains(cmp(id))(tree)
+
+/** @type {(tree: Tree<BindingId>, id: BindingId) => Tree<BindingId>} */
+const remember = (tree, id) => typeof id !== 'number' ? tree : btreeSet(cmp(id))(() => id)(tree)
+
+/**
+ * Grow a definition list. While it stays short, the array holds it; past
+ * {@link smallList}, the stack holds it with the first definition at the bottom.
+ *
+ * @type {(items: readonly Definition[], stack: Stack<Definition>, definition: Definition) => readonly [readonly Definition[], Stack<Definition>]}
+ */
+const appendDefinition = (items, stack, definition) => {
+    if (stack === null && items.length < smallList) { return [[...items, definition], null] }
+    let next = stack
+    if (next === null) {
+        for (const item of items) { next = { top: item, rest: next } }
+    }
+    return [items, { top: definition, rest: next }]
+}
+
+/** @type {(ids: readonly BindingId[]) => Tree<BindingId>} */
+const treeOf = ids => {
+    /** @type {Tree<BindingId>} */
+    let tree = null
+    for (const id of ids) { tree = remember(tree, id) }
+    return tree
+}
+
+/** @type {{ readonly ids: readonly BindingId[], readonly tree: Tree<BindingId> }} */
+const noTaken = { ids: [], tree: null }
+
+/** @type {(taken: { readonly ids: readonly BindingId[], readonly tree: Tree<BindingId> }, id: BindingId) => boolean} */
+const takenHas = (taken, id) => hasId(taken.ids, id, taken.tree)
+
+/** @type {(taken: { readonly ids: readonly BindingId[], readonly tree: Tree<BindingId> }, id: BindingId) => { readonly ids: readonly BindingId[], readonly tree: Tree<BindingId> }} */
+const take = (taken, id) => {
+    if (takenHas(taken, id)) { return taken }
+    if (taken.tree === null && taken.ids.length < smallList) {
+        return { ids: [...taken.ids, id], tree: null }
+    }
+    const tree = taken.tree === null ? treeOf(taken.ids) : taken.tree
+    return {
+        ids: typeof id !== 'number' ? [...taken.ids, id] : taken.ids,
+        tree: remember(tree, id),
+    }
+}
+
+/** @type {(prefix: readonly Definition[]) => PersistentMap<BindingId, Stack<number>>} */
+const indexPrefix = prefix => {
+    /** @type {PersistentMap<BindingId, Stack<number>>} */
+    let index = emptyMap
+    for (let i = 0; i < prefix.length; i += 1) {
+        const definition = prefix[Number(i)]
+        const previous = mapGet(index, definition[1])
+        index = mapSet(index, definition[1], { top: i, rest: previous === undefined ? null : previous })
+    }
+    return index
+}
+
+/** The greatest index a non-empty tree of indices holds. @type {(tree: TNode<number>) => number} */
+const greatest = tree => {
+    let node = tree
+    while (node.length === 3 || node.length === 5) {
+        node = /** @type {TNode<number>} */ (node[Number(node.length - 1)])
+    }
+    return node.length === 1 ? node[0] : node[1]
+}
+
+/**
+ * The definitions a reverse walk of `prefix` copies for `starts`, skipping
+ * bindings already taken. Each definition is offered once, when its binding
+ * becomes needed, and the walk always takes the latest offered index still
+ * earlier than the definitions it has not yet passed.
+ *
+ * @type {(prefix: readonly Definition[], index: PersistentMap<BindingId, Stack<number>>, starts: readonly BindingId[], taken: { readonly ids: readonly BindingId[], readonly tree: Tree<BindingId> }) => readonly Definition[]}
+ */
+const selectPrefix = (prefix, index, starts, taken) => {
+    /** @type {(id: BindingId, bound: number, pending: Tree<number>) => Tree<number>} */
+    const offer = (id, bound, pending) => {
+        if (takenHas(taken, id)) { return pending }
+        let places = mapGet(index, id)
+        let next = pending
+        while (places !== undefined && places !== null) {
+            const at = places.top
+            places = places.rest
+            if (at < bound) { next = btreeSet(cmp(at))(() => at)(next) }
+        }
+        return next
+    }
+    /** @type {(id: BindingId, bound: number, needed: readonly BindingId[], neededTree: Tree<BindingId>, pending: Tree<number>) => readonly [readonly BindingId[], Tree<BindingId>, Tree<number>]} */
+    const need = (id, bound, needed, neededTree, pending) => {
+        if (hasId(needed, id, neededTree)) { return [needed, neededTree, pending] }
+        const offered = offer(id, bound, pending)
+        if (neededTree === null && needed.length < smallList) {
+            return [[...needed, id], null, offered]
+        }
+        const tree = neededTree === null ? treeOf(needed) : neededTree
+        return [
+            typeof id !== 'number' ? [...needed, id] : needed,
+            remember(tree, id),
+            offered,
+        ]
+    }
+    /** @type {readonly BindingId[]} */
+    let needed = []
+    /** @type {Tree<BindingId>} */
+    let neededTree = null
+    /** @type {Tree<number>} */
+    let pending = null
+    for (const id of starts) {
+        const step = need(id, prefix.length, needed, neededTree, pending)
+        needed = step[0]
+        neededTree = step[1]
+        pending = step[2]
+    }
+    /** @type {Stack<Definition>} */
+    let selected = null
+    while (pending !== null) {
+        const at = greatest(pending)
+        pending = btreeRemove(cmp(at))(pending)
+        const definition = prefix[Number(at)]
+        selected = { top: definition, rest: selected }
+        for (const id of freeBindings({ statements: [], exit: ['yield', [definition[2]]] })) {
+            const step = need(id, at, needed, neededTree, pending)
+            needed = step[0]
+            neededTree = step[1]
+            pending = step[2]
+        }
+    }
+    return selected === null ? [] : fromTop(selected)
+}
 
 /**
  * Fixed numeric reads preserve established values. Named properties can mint
@@ -33,6 +186,9 @@ const projection = value => {
  * @type {(prefix: readonly Definition[], block: Block) => readonly Definition[]}
  */
 const prefixFor = (prefix, block) => {
+    if (prefix.length > smallList) {
+        return selectPrefix(prefix, indexPrefix(prefix), freeBindings(block), noTaken)
+    }
     let needed = freeBindings(block)
     /** @type {readonly Definition[]} */
     let selected = []
@@ -45,21 +201,40 @@ const prefixFor = (prefix, block) => {
 }
 
 /**
+ * The same copies, leaving out bindings `taken` already holds. A short
+ * prefix keeps the scan; a longer one reads the index.
+ *
+ * @type {(prefix: readonly Definition[], block: Block, taken: { readonly ids: readonly BindingId[], readonly tree: Tree<BindingId> }, index: PersistentMap<BindingId, Stack<number>> | null) => readonly Definition[]}
+ */
+const prefixForUsesFrom = (prefix, block, taken, index) => {
+    /** @type {readonly Definition[]} */
+    let selected = []
+    /** @type {Stack<Definition>} */
+    let stacked = null
+    let held = taken
+    const places = prefix.length <= smallList ? null : index
+    for (const id of freeBindings(block)) {
+        const current = held
+        const copied = places === null
+            ? prefixFor(prefix.filter(definition => !takenHas(current, definition[1])), { statements: [], exit: ['yield', [['ref', id]]] })
+            : selectPrefix(prefix, places, [id], current)
+        for (const definition of copied) {
+            const grown = appendDefinition(selected, stacked, definition)
+            selected = grown[0]
+            stacked = grown[1]
+            held = take(held, definition[1])
+        }
+    }
+    return stacked === null ? selected : fromBottom(stacked)
+}
+
+/**
  * Independent copies follow the body's first reads, while each read keeps its
  * transitive prerequisites in dependency order. The condition has already
  * established these projections; its own required prefix stays unchanged.
  * @type {(prefix: readonly Definition[], block: Block) => readonly Definition[]}
  */
-const prefixForUses = (prefix, block) => {
-    /** @type {readonly Definition[]} */
-    let selected = []
-    for (const id of freeBindings(block)) {
-        const s = selected
-        const remaining = prefix.filter(definition => !s.some(previous => previous[1] === definition[1]))
-        selected = [...selected, ...prefixFor(remaining, { statements: [], exit: ['yield', [['ref', id]]] })]
-    }
-    return selected
-}
+const prefixForUses = (prefix, block) => prefixForUsesFrom(prefix, block, noTaken, null)
 
 /**
  * Copies read values already established by the condition. Keep them beside
@@ -68,15 +243,34 @@ const prefixForUses = (prefix, block) => {
  * @type {(prefix: readonly Definition[], step: ScalarLoop['step']) => ScalarLoop['step']}
  */
 const withPrefix = (prefix, step) => {
-    let remaining = prefix
+    let held = noTaken
     /** @type {readonly Definition[]} */
     let statements = []
+    /** @type {Stack<Definition>} */
+    let stacked = null
+    const places = prefix.length <= smallList ? null : indexPrefix(prefix)
     for (const statement of step.statements) {
-        const needed = prefixForUses(remaining, { statements: [statement], exit: ['yield', []] })
-        statements = [...statements, ...needed, statement]
-        remaining = remaining.filter(definition => !needed.some(required => required[1] === definition[1]))
+        const current = held
+        const needed = prefix.length <= smallList
+            ? prefixForUses(prefix.filter(definition => !takenHas(current, definition[1])), { statements: [statement], exit: ['yield', []] })
+            : prefixForUsesFrom(prefix, { statements: [statement], exit: ['yield', []] }, current, places)
+        for (const definition of needed) {
+            const grown = appendDefinition(statements, stacked, definition)
+            statements = grown[0]
+            stacked = grown[1]
+            held = take(held, definition[1])
+        }
+        const grown = appendDefinition(statements, stacked, statement)
+        statements = grown[0]
+        stacked = grown[1]
     }
-    return { statements: [...statements, ...remaining], exit: step.exit }
+    for (const definition of prefix) {
+        if (takenHas(held, definition[1])) { continue }
+        const grown = appendDefinition(statements, stacked, definition)
+        statements = grown[0]
+        stacked = grown[1]
+    }
+    return { statements: stacked === null ? statements : fromBottom(stacked), exit: step.exit }
 }
 
 /**
