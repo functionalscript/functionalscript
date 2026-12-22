@@ -16,9 +16,36 @@ JavaScript and as WebAssembly, and shows what each call returned or threw.
 The syntax AST retains the written declaration group. Source resolution
 expands it into individual declarations before FAST normalization.
 
+### What Is Refused
+
+Errors in both languages (any broken JavaScript program is a broken
+FunctionalScript program):
+
+- **A word JavaScript reserves in a module:** `const if = 1;`, `const export = 1;`,
+  `const let = 1;`, `const await = 1;`.
+- **`eval` and `arguments`,** which strict code may not bind: `const eval = 1;`,
+  `(arguments) => 1`.
+- **A name declared twice,** imported or constant.
+- **A trailing comma** after a declaration list.
+
+Valid JavaScript, refused by design:
+
+- **`undefined`, `NaN` and `Infinity` as names,** although a JavaScript module may
+  bind them, so that each denotes its value wherever a value stands.
+- **`Array`, `BigInt`, `Boolean`, `Math`, `Number`, `Object`, `String` and
+  `encodeURIComponent` as names** (reserved under
+  [global names](../../todo/2365-global-names.md); the list is `reservedGlobals` in
+  [`fjs/js/keywords`](../../../fjs/js/keywords/module.f.js)).
+- **`then` as an export's name,** and only there
+  ([exporting a value](../../modules/exports/README.md)).
+- **A name read before its declaration.** An ordinary function that only refers
+  forward to a later declaration is a compile error; only a
+  [function group](./README.md#function-groups) refers forward.
+- **`var`,** which is not part of the language.
+
 ### Links
 
-`Array`, `Boolean`, `Number`, `Object` and `String` are reserved under
+The reserved global names are listed under
 [global names](../../todo/2365-global-names.md). A DataJS document writes shared
 values in its [normalized form](../../datajs/README.md#normalized-form).
 

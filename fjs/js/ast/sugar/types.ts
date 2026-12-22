@@ -6,7 +6,9 @@
  * @module
  */
 
-import type { BindingId, Block } from '../types.ts'
+import type { BindingId, Block, Value } from '../types.ts'
+import type { Tree } from '../../../types/btree/types/types.ts'
+import type { Stack } from '../../../types/stack_walk/types.ts'
 
 export type { ExpansionPlan, SourceBlock, SourceExit, SourceForOf, SourceFunction, SourceImport, SourceLoop, SourceModule, SourceOperator, SourceParameter, SourceStatement, SourceValue } from './source.ts'
 
@@ -14,4 +16,26 @@ export type { ExpansionPlan, SourceBlock, SourceExit, SourceForOf, SourceFunctio
 export type Module = {
     readonly parameters: readonly BindingId[]
     readonly body: Block
+}
+
+/** A map from binding identities, ordered by them: one tree, numbers compared. */
+export type _ById<T> = Tree<readonly [BindingId, T]>
+
+
+/**
+ * The versions of source bindings established so far: every entry, newest
+ * first, how many there are, and each binding's latest version. An
+ * environment only ever grows from the one it was made from, so what a
+ * region wrote is its newest entries.
+ *
+ * `latest` is `undefined` while the environment is small: a lookup then
+ * reads the few versions themselves, newest first, which is cheaper than a
+ * tree. Once the environment grows past a fixed size the tree is built,
+ * and from then on it is kept up to date, so a lookup never reads more
+ * than that fixed number of versions.
+ */
+export type Environment = {
+    readonly versions: Stack<readonly [BindingId, Value]>
+    readonly count: number
+    readonly latest: _ById<Value> | undefined
 }
