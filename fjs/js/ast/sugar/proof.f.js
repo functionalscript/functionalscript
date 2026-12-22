@@ -14,7 +14,8 @@ import { memo } from '../../../edag/host/memo/module.f.js'
 import { toData } from '../../../edag/host/module.f.js'
 import { read } from '../../../edag/host/property/module.f.js'
 import runtimeEdag from '../../runtime/gen.edag.js'
-import { normalize as normalizeModule } from './module.f.js'
+import { normalize as normalizeModule, _extended, _noEnvironment, _versionOf, _without } from './module.f.js'
+import { fromTop } from '../../../types/stack_walk/module.f.js'
 import { collisions, declared } from '../unique/module.f.js'
 import { generate } from '../../../types/array/module.f.js'
 
@@ -55,6 +56,35 @@ const fn = source => {
 }
 
 export const proof = {
+    // A generated binding's version is dropped from the middle of an
+    // environment: the versions after it keep their order, and the count
+    // drops by one.
+    environmentWithout: () => {
+        const environment = _extended(_noEnvironment, [[1, 'a'], [2, 'b'], [3, 'c'], [4, 'd']])
+        const dropped = _without(environment, 2)
+        assertEq(dropped.count, 3)
+        assertStructurallySame(fromTop(dropped.versions), [[4, 'd'], [3, 'c'], [1, 'a']])
+        assertEq(_without(dropped, 4).count, 2)
+    },
+    // Past the small size an environment keeps a tree of latest versions;
+    // a version dropped from a large environment leaves the rest in order.
+    largeEnvironmentWithout: () => {
+        /** @type {number} */
+        const n = 100
+        const environment = _extended(_noEnvironment, generate(n, i => /** @type {const} */ ([i, `v${i}`])))
+        assert(environment.latest !== undefined)
+        const dropped = _without(environment, 50)
+        assertEq(dropped.count, n - 1)
+        assert(dropped.latest !== undefined)
+        assertEq(fromTop(dropped.versions).length, n - 1)
+        assertEq(_versionOf(dropped, 50), null)
+        assertEq(_versionOf(dropped, 70)?.[1], 'v70')
+        assertEq(_versionOf(_extended(dropped, [[70, 'w70']]), 70)?.[1], 'w70')
+    },
+    throw: {
+        // a binding with no version cannot be dropped
+        environmentWithoutUnknown: () => _without(_extended(_noEnvironment, [[1, 'a']]), 2),
+    },
     // One count runs through a normalization: two patterns in one function,
     // a logical operator, functions inside functions with parameters, and
     // the versions an assignment in a branch or a loop makes each have an index no

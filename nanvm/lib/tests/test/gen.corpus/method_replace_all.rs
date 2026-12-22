@@ -28,7 +28,7 @@ pub fn run() {
     check("positions", || {
         String::from_static(&LITERAL_0).to_any().view().known_dot(&member_functions::REPLACE_ALL).end_call_with(|call| call(Values::new(&[String::from_static(&LITERAL_1).to_any().view(), ({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _b54: Any = Any::rest(_args, 0).to_any();
-            _b54.clone()
+            _b54
         } fjs_1 }, length: 0, text: Some(&LITERAL_10) }; Function::from_static(&VALUE).to_any() }).view()])))
     }, string_any("aX,1,aXbXbX,3,aXbX"));
     static LITERAL_11: StaticString = { static UNITS: [u8; 2] = *b"$`"; ascii(&UNITS) };
