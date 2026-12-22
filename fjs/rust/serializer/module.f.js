@@ -1013,7 +1013,7 @@ const operation = (s, n) => {
         case 'tryFold': {
             if (s.runtime === null) { return error(['a tryFold operator with no runtime in scope', n]) }
             const [, step, complete, source, initial] = n
-            const values = [step, complete, source, initial]
+            const values = /** @type {readonly Value[]} */ ([step, complete, source, initial])
             const last = values.findLastIndex(computed)
             const args = all(values.map((v, i) => borrowedOperand(s, v, i >= last)))
             return flat(map1((/** @type {readonly string[]} */ items) => cat([
