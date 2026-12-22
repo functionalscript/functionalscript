@@ -111,7 +111,7 @@
           "if": "steps.init.outputs.hit-rust != 'true'"
         },
         {
-          "run": "test \"$(mise exec -- node --version)\" = \"v26.15.0\"",
+          "run": "test \"$(mise exec -- node --version)\" = \"v26.15.1\"",
           "shell": "bash"
         },
         {
@@ -236,12 +236,12 @@
           "if": "steps.init.outputs.hit-rust != 'true'"
         },
         {
-          "run": "test \"$(mise exec -- node --version)\" = \"v26.15.0\"",
+          "run": "test \"$(mise exec -- node --version)\" = \"v26.15.1\"",
           "shell": "bash",
           "if": "steps.init.outputs.hit-rust != 'true' || steps.init.outputs.hit-suite != 'true'"
         },
         {
-          "run": "test \"$(mise exec -- wasmtime --version | cut -d' ' -f1,2)\" = \"wasmtime 51.0.1\"",
+          "run": "test \"$(mise exec -- wasmtime --version | cut -d' ' -f1,2)\" = \"wasmtime 51.0.2\"",
           "shell": "bash",
           "if": "steps.init.outputs.hit-rust != 'true'"
         },
@@ -483,7 +483,7 @@
           "if": "steps.init.outputs.hit-rust != 'true'"
         },
         {
-          "run": "test \"$(mise exec -- node --version)\" = \"v26.15.0\"",
+          "run": "test \"$(mise exec -- node --version)\" = \"v26.15.1\"",
           "shell": "bash"
         },
         {
@@ -588,7 +588,7 @@
           "if": "steps.init.outputs.hit-rust != 'true'"
         },
         {
-          "run": "test \"$(mise exec -- node --version)\" = \"v26.15.0\"",
+          "run": "test \"$(mise exec -- node --version)\" = \"v26.15.1\"",
           "shell": "bash",
           "if": "steps.init.outputs.hit-rust != 'true' || steps.init.outputs.hit-suite != 'true'"
         },
@@ -705,7 +705,7 @@
           "continue-on-error": true
         },
         {
-          "run": "test \"$(mise exec -- node --version)\" = \"v26.15.0\"",
+          "run": "test \"$(mise exec -- node --version)\" = \"v26.15.1\"",
           "shell": "bash",
           "if": "steps.init.outputs.hit-rust != 'true'"
         },
@@ -827,7 +827,7 @@
           "continue-on-error": true
         },
         {
-          "run": "test \"$(mise exec -- node --version)\" = \"v26.15.0\"",
+          "run": "test \"$(mise exec -- node --version)\" = \"v26.15.1\"",
           "shell": "bash",
           "if": "steps.init.outputs.hit-rust != 'true' || steps.init.outputs.hit-suite != 'true'"
         },
@@ -1031,7 +1031,7 @@
           "continue-on-error": true
         },
         {
-          "run": "test \"$(mise exec -- bun --version)\" = \"1.4.5\"",
+          "run": "test \"$(mise exec -- bun --version)\" = \"1.5.0\"",
           "shell": "bash",
           "if": "steps.init.outputs.hit-suite != 'true'"
         },
@@ -1225,11 +1225,11 @@
           "continue-on-error": true
         },
         {
-          "run": "test \"$(mise exec -- node --version)\" = \"v26.15.0\"",
+          "run": "test \"$(mise exec -- node --version)\" = \"v26.15.1\"",
           "shell": "bash"
         },
         {
-          "run": "test \"$(mise exec -- tsc --version)\" = \"Version 7.0.2\"",
+          "run": "test \"$(mise exec -- tsc --version)\" = \"Version 7.1.2\"",
           "shell": "bash",
           "if": "steps.init.outputs.hit-tsc != 'true'"
         },
@@ -1359,7 +1359,7 @@
           "continue-on-error": true
         },
         {
-          "run": "test \"$(mise exec -- node --version)\" = \"v26.15.0\"",
+          "run": "test \"$(mise exec -- node --version)\" = \"v26.15.1\"",
           "shell": "bash",
           "if": "steps.init.outputs.hit-self-compile != 'true'"
         },
@@ -1448,7 +1448,7 @@
           }
         },
         {
-          "run": "test \"$(mise exec -- node --version)\" = \"v26.15.0\"",
+          "run": "test \"$(mise exec -- node --version)\" = \"v26.15.1\"",
           "shell": "bash"
         },
         {
@@ -1508,7 +1508,7 @@
           "uses": "actions/setup-node@v7.2.0",
           "with": {
             "package-manager-cache": "false",
-            "node-version": "26.15.0"
+            "node-version": "26.15.1"
           }
         },
         {
@@ -1527,7 +1527,7 @@
           "working-directory": "${{ runner.temp }}/consumer"
         },
         {
-          "run": "npm install \"typescript@7.0.2\"",
+          "run": "npm install \"typescript@7.1.2\"",
           "working-directory": "${{ runner.temp }}/consumer"
         },
         {
@@ -1619,11 +1619,11 @@
           }
         },
         {
-          "run": "test \"$(mise exec -- node --version)\" = \"v26.15.0\"",
+          "run": "test \"$(mise exec -- node --version)\" = \"v26.15.1\"",
           "shell": "bash"
         },
         {
-          "run": "test \"$(mise exec -- tsc --version)\" = \"Version 7.0.2\"",
+          "run": "test \"$(mise exec -- tsc --version)\" = \"Version 7.1.2\"",
           "shell": "bash"
         },
         {
