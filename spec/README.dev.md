@@ -3,7 +3,9 @@
 ### Not supported yet
 
 Features the parser does not recognize yet, type annotations in comments among
-them, are not supported yet. Loose equality (`== !=`) is not waiting for support:
+them, are not supported yet. TypeScript-only syntax, mutation of a value's
+contents, classes and general forward references remain outside the implemented
+language. Loose equality (`== !=`) is not waiting for support:
 it stays refused ([loose equality](./operators/dev/loose-equality/README.md)).
 Each page's development notes list what it refuses, under *What Is Refused*
 ([page guide](./design/spec-pages.md)).

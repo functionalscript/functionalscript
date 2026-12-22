@@ -74,7 +74,5 @@ output.
 | [Built-ins](./built-ins/README.md) | Pure array, string and numeric member functions, including callbacks and function text ([member functions](./built-ins/member-functions/README.md)); `Object.is`, `entries`, `keys`, `values` and `fromEntries`, the `Number` predicates and its four constants (`MAX_SAFE_INTEGER`, `MIN_SAFE_INTEGER`, `MAX_VALUE`, `MIN_VALUE`), twelve `Math` functions, `String.fromCharCode` and `encodeURIComponent` ([static functions](./built-ins/static-functions/README.md)); the reference map, `empty`, which finds a reference in `O(log n)` ([reference map](./built-ins/reference-map/README.md)) |
 | [Command line](./command-line/README.md) | JSON/DataJS evaluation; FunctionalScript, EDAG and Rust graph output; import linking and the authored `.f.js` check |
 
-The pages in the contents give the restrictions and executor-specific limits for
-each feature. This overview records compiler support. TypeScript-only syntax,
-mutation of a value's contents, classes and general forward references remain
-outside the implemented language.
+The pages in the contents give the details and executor-specific limits of each
+feature.
