@@ -13,6 +13,30 @@ expression graph (EDAG), the Rust and the WebAssembly that Rust builds to.
 Its Run button calls the default export with `-5`, `0` and `7`, as
 JavaScript and as WebAssembly, and shows what each call returned or threw.
 
+### What Is Refused
+
+Valid JavaScript, refused by design:
+
+- **A bare object literal as an expression body,** `() => { a: 1 }`: JavaScript
+  reads the `{` as a block, so the spelling is refused rather than read another
+  way.
+- **`return` with its operand on the next line.** JavaScript returns `undefined`
+  there; FunctionalScript inserts no `;` at a newline as such.
+- **A `;` after a guard's `}`:** the empty statement the language refuses
+  ([module structure](../../modules/README.md)).
+- **A word the block before a guard has read from an enclosing scope, bound again
+  after the guard** (`capture shadowed`), whether read in a statement before the
+  guard, in the condition or in the guard's block: in JavaScript every such read
+  would have named the later `const` before its declaration.
+
+Errors in both languages:
+
+- **A body `const` written twice, or taking a parameter's name** (`duplicate id`).
+  After a guard, a name the block has bound (a parameter, a `const` before the
+  guard, or one after an earlier guard) is bound again in the same block.
+- **`throw;` with no value,** and a line break between `throw` and its value,
+  which JavaScript's restricted production forbids.
+
 ### Links
 
 - A body `const` may shadow an outer name as in JavaScript; the [no-shadowing](../../todo/3150-shadowing.md) proposal covers the rest.

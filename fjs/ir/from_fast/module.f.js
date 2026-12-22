@@ -202,7 +202,7 @@ import { show } from '../print/module.f.js'
 import { fromUnitTerm, localOf, paramsOf, tags, viewFunctions, viewTerm } from './view/module.f.js'
 import { lengthOf, logicalChoice } from '../../js/ast/module.f.js'
 import { closuresOf, member } from './group/module.f.js'
-import { aligned, anyOf, globals, binary, bind, bindAll, boxedFor, boxedParts, boxes, breaks, calleeOf, calling, choiceOf, comparable, completes, condition, count, exceeds, exitTerm, firstCast, framedRecord, holding, indexed, left, local, loopTerm, loose, meaning, nameOf, narrow, objectOfRecord, outlinedCall, padded, pickedOf, readsLocal, recordsIn, same, sameTerm, sequence, spreadBy, spreadObject, spreadRecords, stringIs, unary, unwrapped, viaL1, yieldsNone } from './flow/module.f.js'
+import { aligned, anyOf, globals, binary, bind, bindAll, boxedFor, boxedParts, boxes, breaks, calleeOf, calling, choiceOf, builtOf, codeParams, fixedCall, fixedOf, madeOf, comparable, completes, condition, count, exceeds, exitTerm, firstCast, framedRecord, holding, indexed, left, local, loopTerm, loose, meaning, nameOf, narrow, objectOfRecord, outlinedCall, padded, pickedOf, readsLocal, recordsIn, same, sameTerm, sequence, spreadBy, spreadObject, spreadRecords, stringIs, unary, unwrapped, viaL1, yieldsNone } from './flow/module.f.js'
 import { boundHelpers, boundStatics, helperBodies, helperLength } from './bind/module.f.js'
 
 /** The static functions that are operators of the IR. @type {(id: string) => OpName | null} */
@@ -754,9 +754,11 @@ const fieldOf = (x, key) => {
  * An item is a value of `any`, or a float or boolean boxed as one. A
  * spread is `spreadArray`'s in a program, and refused elsewhere.
  *
- * @type {(lowerValue: _LowerValue, scope: _Scope, items: readonly Item<Value>[]) => Result<Term, string>}
+ * `build`, where given, builds something else of the boxed items.
+ *
+ * @type {(lowerValue: _LowerValue, scope: _Scope, items: readonly Item<Value>[], build?: (xs: readonly Term[]) => Term) => Result<Term, string>}
  */
-const arrayOf = (lowerValue, scope, items) => {
+const arrayOf = (lowerValue, scope, items, build) => {
     const no = refuse(scope)
     if (!scope.ir.imports.some(([k]) => k === 'Containers')) { return no('an array is a value that Containers builds, which a module lowered without the runtime does not import') }
     const vs = items.flatMap(item => isSpread(item) ? [] : [item])
@@ -774,7 +776,7 @@ const arrayOf = (lowerValue, scope, items) => {
         }))
         if (boxed[0] === 'error') { return boxed }
         const how = arrayBuilderOf(s.ir.imports)
-        return ok(how.seal(boxed[1].reduce((b, x) => how.put(b, x), how.begin(n(BigInt(boxed[1].length)))), 'array'))
+        return ok(build?.(boxed[1]) ?? how.seal(boxed[1].reduce((b, x) => how.put(b, x), how.begin(n(BigInt(boxed[1].length)))), 'array'))
     })
 }
 
@@ -842,7 +844,8 @@ const callOf = (lowerValue, scope, lowered, callee, items) => {
         if (boxed[0] === 'error') { return boxed }
         // A call's arguments are an array of the IR heap, as the module's other arrays are.
         const how = arrayBuilderOf(s.ir.imports)
-        return ok(c[1](how.seal(boxed[1].reduce((b, x) => how.put(b, x), how.begin(n(BigInt(boxed[1].length)))), 'args')))
+        const slow = () => c[1](how.seal(boxed[1].reduce((b, x) => how.put(b, x), how.begin(n(BigInt(boxed[1].length)))), 'args'))
+        return ok(fixedCall(s, f, ft, boxed[1], slow) ?? slow())
     }))
 }
 
@@ -898,19 +901,17 @@ const inlinedCallback = (lowerValue, s, name, f, o, held, slow) => {
     return mapOk(/** @type {(y: Term) => Term} */ (y => match(o, [[['array'], a, arm], [null, other, y]])))(r)
 }
 
-/** The methods that L1 has an operation for, each called with one argument: `o.name(x)` is `l1.name(o, x)`. @type {readonly string[]} */
+/** The methods that L1 has an operation for, each of the receiver and one argument: `o.name(x)` is `l1.name(o, x)`. @type {readonly string[]} */
 const methods = ['charCodeAt', 'at', 'every', 'filter']
 
 /**
- * A call `o.name(x)` of a method in {@link methods}, in a program that
- * links L1: L1's operation `name` of the receiver and the argument, each
- * boxed as `any`, which calls the receiver's own member where it has no
- * body for its kind. JavaScript reads `o.name`, which throws for
- * `undefined` and `null`, before it reads `x`, so a receiver that may be
- * one passes L1's `requireObjectCoercible` first where `x` is no literal,
- * binding or arrow function, which make nothing that can throw. A
- * receiver that is no value of `any`, a record say, reads and calls its
- * member as any other callee does.
+ * A call `o.name(...)` of a method in {@link methods}, in a program that
+ * links L1. A string or an array takes L1's body of one argument,
+ * `undefined` where the call omitted it, extras dropped. Any other
+ * receiver calls its own member with the arguments as passed. JavaScript
+ * reads `o.name` before the arguments, so a receiver that may be
+ * `undefined` or `null` passes `requireObjectCoercible` first where an
+ * argument can throw. A record reads and calls its member as any callee.
  *
  * @type {(lowerValue: _LowerValue, scope: _Scope, receiver: Value, name: string, items: readonly Item<Value>[]) => Result<Term, string>}
  */
@@ -934,17 +935,36 @@ const methodCall = (lowerValue, scope, receiver, name, items) => {
             const apply = (u, y) => mapOk(/** @type {(a: Term) => Term} */ (a => call('self', member, [y, a])))(spreadArray(lowerValue, u, items, 'an argument of a member function'))
             return pureArgs || !held.some(k => k === 'undefined' || k === 'null') ? apply(s, o) : pure(s, call('self', 'l1.requireObjectCoercible', [o]), apply)
         }
-        const [v] = items
-        if (items.length !== 1 || isSpread(v)) { return refuse(s)(`a call of the method ${name} with other than one argument is not in this slice`) }
-        const quiet = !(v instanceof Array) || v[0] === 'ref' || v[0] === 'function' || !held.some(k => k === 'undefined' || k === 'null')
-        /** The argument, boxed, where `y` stands for the receiver. @type {(s: _Scope, y: Term) => Result<Term, string>} */
-        const then = (u, y) => settled(lowerValue, u, [v], (w, [a]) => {
-            const at = typeOf(w.ir)(a)
-            if (at[0] === 'error') { return at }
-            const b = asAny(at[1], a)
-            return b === null ? refuse(w)(`the argument of the method ${name} is ${show(at[1])}`) : ok(call('self', `l1.${name}`, [y, b]))
-        })
-        const f = v instanceof Array && v[0] === 'function' ? v[1] : null
+        const spreads = items.some(isSpread)
+        const given = items.flatMap(item => isSpread(item) ? [] : [item])
+        const [v, ...rest] = given
+        const quiet = !spreads && given.every(item => !(item instanceof Array) || item[0] === 'ref' || item[0] === 'function') || !held.some(k => k === 'undefined' || k === 'null')
+        const body = /** @type {readonly string[]} */ (name === 'at' ? ['array', 'string'] : name === 'charCodeAt' ? ['string'] : ['array'])
+        /** The first item of `args`, or `undefined` where the call passed none. @type {(args: Term) => Term} */
+        const firstOf = args => if_(lt(n(0n), call('Containers', 'length', [args])), call('Containers', 'item', [args, n(0n)]), constant('Any', 'undefined'))
+        /** L1's body of a kind that has it, else the own member with `a` as passed. @type {(w: _Scope, y: Term, a: Term) => Result<Term, string>} */
+        const applied = (w, y, a) => {
+            const builtin = call('self', `l1.${name}`, [y, firstOf(a)])
+            const own = call('self', 'l1.call', [call('self', 'l1.get', [y, lit(string, name)]), a])
+            const kindsOf = (/** @type {{ readonly 1: { readonly 3?: readonly string[] } }} */ (typeOf(w.ir)(y)))[1][3] ?? kinds
+            return ok(kindsOf.every(k => body.includes(k)) ? builtin
+                : kindsOf.some(k => body.includes(k)) ? match(y, [[body, null, builtin], [null, null, own]])
+                : own)
+        }
+        /** The argument, boxed, extras evaluated and dropped, where `y` stands for the receiver. @type {(s: _Scope, y: Term) => Result<Term, string>} */
+        const then = (u, y) => {
+            if (!spreads && rest.length === 0 && v !== undefined) {
+                return settled(lowerValue, u, [v], (w, [a]) => {
+                    const at = typeOf(w.ir)(a)
+                    if (at[0] === 'error') { return at }
+                    const b = asAny(at[1], a)
+                    return b === null ? refuse(w)(`the argument of the method ${name} is ${show(at[1])}`) : ok(call('self', `l1.${name}`, [y, b]))
+                })
+            }
+            return okThen(/** @type {(args: Term) => Result<Term, string>} */ (args =>
+                pure(u, args, (w, a) => applied(w, y, a))))(spreadArray(lowerValue, u, items, `an argument of the method ${name}`))
+        }
+        const f = !spreads && rest.length === 0 && v instanceof Array && v[0] === 'function' ? v[1] : null
         if (f !== null && (name === 'every' || name === 'filter') && f.rest === null && f.self === null && f.parameters.length <= 3 && isAny(t[1]) && held.includes('array')) {
             const inlined = inlinedCallback(lowerValue, s, name, f, o, held, then)
             if (inlined !== null) { return inlined }
@@ -1085,10 +1105,11 @@ const ofModule = (imports, capture) => v => {
 /**
  * A function of FAST as a value, in a program
  * ([slice 11b](../todo/slices.md#decisions-for-slice-11-2026-11-20)):
- * `make_function` of its lifted code, the frame of its captures that read
- * values of the function around it, each lowered where it stands and boxed,
- * as the items of an array literal are, its count of parameters as its
- * length, which counts no rest parameter, and no text. Outside a program
+ * `function_begin` of its lifted code, then a `function_push` of each of
+ * its captures that read values of the function around it, each lowered
+ * where it stands and boxed, as the items of an array literal are (M2B),
+ * its count of parameters as its length, which counts no rest parameter,
+ * and no text. Outside a program
  * it is refused; a member of a group that a function defines is made with
  * its group (`defineGroup`), and one of the module is its own constant.
  *
@@ -1098,10 +1119,8 @@ const lift = (lowerValue, scope, f) => {
     const no = refuse(scope)
     const c = scope.closureOf(f)
     if (c === null) { return no('a function as a value is not in this slice') }
-    // the frame is an array of the IR heap, as every array that a module over a runtime builds (S2)
-    const frame = arrayOf(lowerValue, scope, c.frame.map(({ value: v }) => v))
-    if (frame[0] === 'error') { return frame }
-    return ok(call('Functions', 'make_function', [codeOf(c.code), frame[1], n(BigInt(lengthOf(f))), constant('Any', 'undefined')]))
+    // The function's block is built in place in the IR heap: a slot per capture, with no frame array (M2B).
+    return arrayOf(lowerValue, scope, c.frame.map(({ value: v }) => v), builtOf(fixedOf(scope.ir.imports, f, c.group), codeOf(c.code), n(BigInt(lengthOf(f)))))
 }
 
 /**
@@ -1576,10 +1595,11 @@ const lowerClosure = ({ functions, imports, constants, prepared, closureOf, fram
     const self = get('#self')
     const args = get('#args')
     const g = c.group
+    const p = fixedOf(imports, f, g)
     /** @type {readonly Term[]} */
     const items = [
         ...c.frame.map((_, k) => g === undefined ? call('Functions', 'frame', [self, n(BigInt(k))]) : call('Containers', 'item', [get('#group'), n(BigInt(g.offset + k))])),
-        ...f.parameters.map((_, j) => if_(
+        ...f.parameters.map((_, j) => p !== null ? get(`#a${j}`) : if_(
             lt(n(BigInt(j)), call('Containers', 'length', [args])),
             call('Containers', 'item', [args, n(BigInt(j))]),
             constant('Any', 'undefined'),
@@ -1587,8 +1607,7 @@ const lowerClosure = ({ functions, imports, constants, prepared, closureOf, fram
     ]
     const names = items.map((_, k) => `#${k}`)
     const restName = `#${items.length}`
-    /** @type {readonly Param[]} */
-    const params = [['#self', func], ['#args', array]]
+    const params = codeParams(p)
     /** @type {readonly (readonly [BindingId, _Meaning])[]} */
     const bindings = [
         ...(f.self === null ? [] : [/** @type {const} */ ([f.self, ['local', '#self']])]),
@@ -1902,7 +1921,7 @@ const lowerAvoiding = (signatures, runtime, avoided) => ({ statements, exit }, i
         functions: [
             ...[...own, ...outlines].map(([key, , s]) => /** @type {const} */ ([key, s])),
             ...(l1 === null ? [] : l1.functions.map(([k, f]) => /** @type {const} */ ([linkedName(k), signature(f.params, f.result)]))),
-            ...closures.map(([, { code }]) => /** @type {const} */ ([code, signature([['#self', func], ['#args', array]], any)])),
+            ...closures.map(([f, { code, group }]) => /** @type {const} */ ([code, signature(codeParams(fixedOf(interfaces, f, group)), any)])),
             ...helpersBound.map(([id]) => /** @type {const} */ ([helperCodeOf(id), signature([['#self', func], ['#args', array]], any)])),
         ],
         imports: interfaces,
@@ -1918,14 +1937,9 @@ const lowerAvoiding = (signatures, runtime, avoided) => ({ statements, exit }, i
     /** The constants that the lowering made, and the next, which reads those. @type {(done: readonly _Lowered[], definition: readonly [BindingId, Value], k: number) => readonly _Lowered[]} */
     // Each function of the module that it does not export has one value, a constant that `init` makes, where a term reads it.
     /** @type {readonly (readonly [string, ConstantOf<Term>])[]} */
-    const sharedConstants = closures.flatMap(([f, { code, shared: name }]) => name === null ? [] : [/** @type {const} */ ([name, {
+    const sharedConstants = closures.flatMap(([f, { code, shared: name, group }]) => name === null ? [] : [/** @type {const} */ ([name, {
         type: func,
-        value: call('Functions', 'make_function', [
-            codeOf(code),
-            frames.seal(frames.begin(n(0n)), 'array'),
-            n(BigInt(lengthOf(f))),
-            constant('Any', 'undefined'),
-        ]),
+        value: madeOf(fixedOf(interfaces, f, group), codeOf(code), frames.seal(frames.begin(n(0n)), 'array'), n(BigInt(lengthOf(f)))),
     }])])
     const helperConstants = helpersBound.map(([id]) => /** @type {const} */ ([helperValueOf(id), {
         type: func,

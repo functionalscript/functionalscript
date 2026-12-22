@@ -19,7 +19,7 @@ pub fn module() -> Any {
     use nanvm_lib::vm::known_strings::LENGTH as LITERAL_7;
     static FUNCTION_1: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b154: Any = Any::rest(_args, 0).to_any();
-        _b154.clone()
+        _b154
     } fjs_1 }, length: 0, text: Some(&LITERAL_0) };
     let _b1: Any = Function::from_static(&FUNCTION_1).to_any();
     static ARRAY_2: StaticArray<3> = StaticArray::new([StaticAny::number(f64::from_bits(0x3ff0000000000000)), StaticAny::number(f64::from_bits(0x4000000000000000)), StaticAny::number(f64::from_bits(0x4008000000000000))]);
@@ -39,7 +39,7 @@ pub fn module() -> Any {
     let _b15: Any = Function::from_static(&FUNCTION_15).to_any();
     static FUNCTION_27: StaticFunction = StaticFunction { code: { fn fjs_27(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b2364: Any = Any::rest(_args, 1).to_any();
-        _b2364.clone()
+        _b2364
     } fjs_27 }, length: 1, text: Some(&LITERAL_5) };
     let _b27: Any = Function::from_static(&FUNCTION_27).to_any();
     [(String::from_static(&LITERAL_6), [_b10.view().dot(Index::String(&LITERAL_7)).to_any(), _b13.view().dot(Index::String(&LITERAL_7)).to_any(), _b15.view().dot(Index::String(&LITERAL_7)).to_any(), _b10.view().call_args(Values::new(&[f64_any(0x3ff0000000000000).view(), f64_any(0x4000000000000000).view(), f64_any(0x4008000000000000).view(), f64_any(0x4010000000000000).view()])), _b13.view().call_args(Values::new(&[f64_any(0x3ff0000000000000).view(), f64_any(0x4000000000000000).view(), f64_any(0x4008000000000000).view(), f64_any(0x4010000000000000).view()])), strict_eq(_b10.view().call_args(Values::new(&[])).view(), Nullish::Undefined.to_any().view()), strict_eq(_b13.view().call_args(Values::new(&[f64_any(0x3ff0000000000000).view()])).view(), Nullish::Undefined.to_any().view()), _b15.view().call_args(Values::new(&[f64_any(0x3ff0000000000000).view(), f64_any(0x4000000000000000).view(), f64_any(0x4008000000000000).view()])), _b27.view().call_args(Values::new(&[])).view().dot_index(Index::String(&LITERAL_7)).end(), _b27.view().call_args(Values::new(&[f64_any(0x3ff0000000000000).view()])).view().dot_index(Index::String(&LITERAL_7)).end(), _b27.view().call_args(Values::new(&[f64_any(0x3ff0000000000000).view(), Nullish::Undefined.to_any().view()])).view().dot_index(Index::String(&LITERAL_7)).end(), _b27.view().call_args(Values::new(&[Nullish::Undefined.to_any().view(), Nullish::Undefined.to_any().view(), Nullish::Undefined.to_any().view()])).view().dot_index(Index::String(&LITERAL_7)).end(), _b3.clone(), strict_eq(_b3.view(), _b2.view()), strict_eq(_b3.view().dot(Index::Element(0)), _b2.view().dot(Index::Element(0))), _b8.clone(), strict_eq(_b8.view(), _b3.view()), strict_ne(_b1.view().call_args(Values::new(&[])).view(), _b1.view().call_args(Values::new(&[])).view()), _b7.view().call_args(Values::new(&[])).view().dot_index(Index::String(&LITERAL_7)).end()].to_array().to_any())].to_object().to_any()

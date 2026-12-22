@@ -76,15 +76,15 @@ pub fn module() -> Any {
         let mut _b10777: Any = _b10775.to_any();
         let mut _b10778: Any = Nullish::Undefined.to_any();
         '_loop79: loop {
-            let _b9488: Any = _b10776.clone();
+            let _b9488: ViewAny<'_> = _b10776.view();
             let _b9489: Any = _b10777.clone();
-            if _b9488.view().strict_eq(f64_any(0x0).view()) {
+            if _b9488.strict_eq(f64_any(0x0).view()) {
                 let _b10779: ViewAny<'_> = _b9489.view();
                 _b10778 = _b10779.to_any();
                 break '_loop79;
             } else {
-                let _b73: Any = if _b9488.view().gt(f64_any(0x0).view()).view().to_boolean() { _b9489.view() + f64_any(0x3ff0000000000000).view() } else { _b9489.clone() };
-                let _b10780: Any = _b9488.view() - f64_any(0x3ff0000000000000).view();
+                let _b73: Any = if _b9488.gt(f64_any(0x0).view()).view().to_boolean() { _b9489.view() + f64_any(0x3ff0000000000000).view() } else { _b9489.clone() };
+                let _b10780: Any = _b9488 - f64_any(0x3ff0000000000000).view();
                 let _b10781: Any = _b73;
                 _b10776 = _b10780;
                 _b10777 = _b10781;

@@ -9,9 +9,11 @@
  * @import { FilledRefMap, Function as EdagFunction } from '../../value/types.ts'
  * @import { Invoke } from '../call/types.ts'
  * @import { Result } from '../../../types/result/types.ts'
+ * @import { List } from '../../../types/list/types.ts'
  */
 
 import { assertOk } from '../../../asserts/module.f.js'
+import { toArray } from '../../../types/list/alt/module.f.js'
 import { ok, error } from '../../../types/result/module.f.js'
 import { entry, hasEntry } from '../../../types/object/entry/module.f.js'
 import { functionText as rendered } from '../../../compiler/serializer/module.f.js'
@@ -84,15 +86,16 @@ const objectToPrimitive = (value, hint, invoke) => {
 
 /** Array join: a nullish element is empty text, and a conversion failure stops the join. @type {(values: Values, separator: string, invoke: Invoke) => Result<string, Value>} */
 export const join = (values, separator, invoke) => {
-    let text = ''
-    let prefix = ''
+    // the parts, newest first, joined once at the end: adding each to the
+    // text so far would copy that text again at every element
+    /** @type {List<string>} */
+    let parts = null
     for (const element of values) {
         const result = element === null || element === undefined ? ok('') : toString(element, invoke)
         if (result[0] === 'error') { return result }
-        text += prefix + result[1]
-        prefix = separator
+        parts = { first: result[1], tail: parts }
     }
-    return ok(text)
+    return ok(toArray(parts).toReversed().join(separator))
 }
 
 /** @type {(value: Value, hint: 'number' | 'string', invoke: Invoke) => Result<Primitive, Value>} */
