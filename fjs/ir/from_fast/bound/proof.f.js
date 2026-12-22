@@ -20,7 +20,7 @@ const text = f => print(/** @type {Module} */ ({ imports: [], functions: [['h', 
 /** A signature of the given `any` parameters and `result`. @type {(params: readonly string[], result: Signature['result']) => Signature} */
 const ofAny = (params, result) => signature(params.map(k => /** @type {const} */ ([k, any])), result)
 
-export const proof = {
+export const proof = /** @type {const} */ ({
     names: () => {
         assertEq(helperCodeOf('slice'), '#helper.slice')
         assertEq(helperValueOf('refMap'), '#helper.refMap.value')
@@ -56,4 +56,4 @@ export const proof = {
             helperCode('entry', ofAny(['o', 'k'], ['product', []]), nanvmArrays)
         },
     },
-}
+})

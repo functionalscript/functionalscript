@@ -231,10 +231,10 @@ const fromNumberAt = (debug = false) => {
 }
 
 /** The JavaScript originals of {@link fromNumberAt}: both throw. */
-const numberAt = {
+const numberAt = /** @type {const} */ ({
     missing: () => /** @type {{ at: () => unknown }} */ (/** @type {unknown} */ (1.5)).at(),
     extra: () => /** @type {{ at: (i: number, extra: number) => unknown }} */ (/** @type {unknown} */ (1.5)).at(0, 9),
-}
+})
 
 /** The guarded calls of an own record field, lowered as the programs are. @type {(debug?: boolean) => Module} */
 const fromOptfield = (debug = false) => assertOk(lifetime(fromText(new URL('./optfield.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
