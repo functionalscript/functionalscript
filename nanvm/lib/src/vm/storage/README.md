@@ -13,6 +13,15 @@ value. A literal is identified by the address of its units, so the program
 holds them in a `static` of their own.
 [String storage](./string.rs) · [Bigint storage](./bigint.rs)
 
+A block that holds values is described once, by what a reader sees: an
+array's items and a function's captured values are `ViewAny`, and an
+object's properties are `Slot`, a `ViewString` key and a `ViewAny` value.
+`StaticArray` and `StaticObject` hold those types at `'static`, so a
+constant's block and a counted one are one layout under one name. A counted
+block also owns what it holds. Only building and freeing it say so: owned
+values are moved in, and `release_values` drops them when nothing keeps the
+block. A constant is never freed. [Blocks](./mod.rs)
+
 An array points at its items, each a value. Reading its length reads the
 value alone. An item of a constant array is itself a constant, and loading
 it copies sixteen bytes. [Array storage](./array.rs)

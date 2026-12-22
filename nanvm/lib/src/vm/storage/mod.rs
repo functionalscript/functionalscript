@@ -14,9 +14,40 @@ pub(super) use object::Object;
 pub(super) use string::String;
 
 use crate::vm::{
-    Any, function,
+    Any, ViewAny, function,
     internal::value::{Internal, Type, free},
 };
+
+/// The `count` values a block holds, seen where it holds them: the items of
+/// an array and the captured values of a function. A constant's block and a
+/// counted one are these same views; a counted block also owns them, which
+/// only [`release_values`] acts on.
+///
+/// # Safety
+///
+/// `v` points at `count` values that nothing frees during `'a`.
+pub(super) unsafe fn values<'a>(v: Internal, count: usize) -> &'a [ViewAny<'a>] {
+    // SAFETY: by the caller's contract; a view is the bytes of a value.
+    unsafe { v.items(count) }
+}
+
+/// Gives up the `count` values a counted block owns: the one place the
+/// views a block holds are owners.
+///
+/// # Safety
+///
+/// `data` points at `count` values of a counted block that nothing keeps,
+/// and nothing reads them again.
+pub(super) unsafe fn release_values(data: *const u8, count: usize) {
+    // SAFETY: by the caller's contract; each value was moved into the block
+    // as an owner, and is dropped as one.
+    unsafe {
+        core::ptr::drop_in_place(core::ptr::slice_from_raw_parts_mut(
+            data.cast_mut().cast::<Any>(),
+            count,
+        ));
+    }
+}
 
 /// Drops the `count` values a block holds and frees it.
 ///
@@ -26,10 +57,7 @@ use crate::vm::{
 unsafe fn drop_values(v: Internal, count: usize) {
     // SAFETY: by the caller's contract.
     unsafe {
-        core::ptr::drop_in_place(core::ptr::slice_from_raw_parts_mut(
-            v.ptr().cast_mut().cast::<Any>(),
-            count,
-        ));
+        release_values(v.ptr(), count);
         free(v.ptr(), count * size_of::<Any>());
     }
 }
