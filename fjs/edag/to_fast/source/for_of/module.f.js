@@ -117,6 +117,9 @@ const callOf = (id, value) => {
     return null
 }
 
+/** Whether a node is a block that exits by a `break` of a loop. @type {(target: _Helper['target']) => (node: Value | Block) => boolean} */
+const leaves = target => node => node !== null && typeof node === 'object' && !(node instanceof Array) && node.exit[0] === 'break' && node.exit[1] === target
+
 /**
  * A block whose helper at `index` is dissolved into the loop it is, or
  * null where a reading fails. The helper is read once, as the callee of a
@@ -146,7 +149,9 @@ const dissolved = (values, asSource) => (block, index, { id, target, test, curso
     const site = calls.flatMap((made, place) => made === null ? [] : [{ made, place }])[0]
     const items = rest.statements.flatMap(statement => statement[0] === 'define' && structurallySame(test, ['<', ref(cursor), ['.', ref(statement[1]), 'length']]) ? [statement[1]] : [])[0]
     const guard = rest.statements.findIndex(statement => statement[0] === 'define' && statement[1] === items)
-    if (site === undefined) { return null }
+    // A round that leaves the loop early hands it the helper's answer, an array, where the loop's end hands
+    // its variables: the helper stays.
+    if (site === undefined || countNodes(leaves(target))(round) !== 0) { return null }
     const { made, place } = site
     if (items === undefined || guard >= place || reads(id)(rest) !== 1 || made[2].length !== 1
         || rest.statements.slice(guard + 1, place).some(statement => statement[0] !== 'define')) { return null }
