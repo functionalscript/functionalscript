@@ -908,9 +908,9 @@ const literalsOf = ([type, t]) => t[0] === 'lit' && typeof t[2] === 'string'
  * eight-aligned and a run of units for a maker is not, as the WASM
  * emitter's are.
  *
- * @type {(interfaces: readonly (readonly [string, Interface])[], m: Checked) => { readonly literals: readonly _Literal[], readonly bytes: readonly number[] }}
+ * @type {(interfaces: readonly (readonly [string, Interface])[], sealed: _Sealed, m: Checked) => { readonly literals: readonly _Literal[], readonly bytes: readonly number[] }}
  */
-const literalsIn = (interfaces, m) => {
+const literalsIn = (interfaces, sealed, m) => {
     const written = toArray([...m.functions.map(([, f]) => f.body), ...m.constants.map(([, c]) => c.value)].reduce(
         (list, x) => concat(list)(literalsOf(x)), /** @type {List<readonly [Type, string]>} */ (null)))
     const keys = written.map(([t, v]) => literalKey(t, v))
@@ -920,8 +920,7 @@ const literalsIn = (interfaces, m) => {
     const shapes = unique.map(([type, v]) => {
         // `literalKey` took only a sealed type, whose interface names its maker.
         const [, module, name] = /** @type {Sealed} */ (type)
-        const i = assertNotNullish(at(module)(byName))
-        const literal = assertNotNullish(assertNotNullish(i.types.find(([k]) => k === name))[1].literal)
+        const literal = assertNotNullish(assertNotNullish(at(name)(assertNotNullish(at(module)(sealed)))).literal)
         const units = toArray(stringToList(v))
         const { encoding } = literal
         const tag = encoding?.shortTags[Number(units.length)]
@@ -1058,7 +1057,7 @@ export const emit = (m, debug = false) => {
     })])))
     // A function of one ABI and one name is one of the host, which interfaces that share the ABI declare alike.
     const hosted = m.imports.filter(([, x]) => x.instructions !== true)
-    const literals = literalsIn(interfaces, m)
+    const literals = literalsIn(interfaces, sealed, m)
     // A function that makes a literal of the data segment is the host's too, of the address and the count of its units.
     const makers = literals.literals.flatMap(({ maker, type }) => maker === null ? [] : [/** @type {const} */ ([maker, { params: [/** @type {Param} */ (['p', u(32)]), /** @type {Param} */ (['n', u(32)])], result: type }])])
     const declared = [...hosted.flatMap(([, x]) => x.functions.map(([name, f]) => /** @type {const} */ ([importName(x.abi, name), f]))), ...makers]
