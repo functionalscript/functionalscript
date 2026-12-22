@@ -19,19 +19,19 @@ pub fn module() -> Any {
         let mut _b1103: Any = _b1101;
         let mut _b1104: Any = Nullish::Undefined.to_any();
         '_loop16: loop {
-            let _b869: Any = _b1102.clone();
+            let _b869: ViewAny<'_> = _b1102.view();
             let _b870: ViewAny<'_> = _b1103.view();
             if _b870.lt(_b1097.view().dot(Index::String(&LITERAL_1))).view().to_boolean() {
                 let _b1105: Any = {
                     let _b7: ViewAny<'_> = _b1097.view().dot(Index::Number(_b870.number_value()));
-                    if _b7.instanceof_(Constructor::Array).view().to_boolean() { spread_array([spread_item(_b869.clone()), spread_item(_b7.to_any())]) } else { spread_array([spread_item(_b869.clone()), value_item(_b7.to_any())]) }
+                    if _b7.instanceof_(Constructor::Array).view().to_boolean() { spread_array([spread_item(_b869.to_any()), spread_item(_b7.to_any())]) } else { spread_array([spread_item(_b869.to_any()), value_item(_b7.to_any())]) }
                 };
                 let _b1106: Any = _b870 + f64_any(0x3ff0000000000000).view();
                 _b1102 = _b1105;
                 _b1103 = _b1106;
                 continue '_loop16;
             } else {
-                let _b1107: ViewAny<'_> = _b869.view();
+                let _b1107: ViewAny<'_> = _b869;
                 _b1104 = _b1107.to_any();
                 break '_loop16;
             }

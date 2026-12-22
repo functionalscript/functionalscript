@@ -1,10 +1,10 @@
 /**
  * Which function locals can borrow a view from their owners.
  * @module
- * @import { Statement, Value } from '../../js/ast/prepare/types.ts'
+ * @import { Block, Statement, Value } from '../../js/ast/prepare/types.ts'
  * @import { BindingId } from '../../js/ast/types.ts'
  * @import { _Context, _Names, _Record } from './types.ts'
- * @import { _Branch, _Counts, _SnapshotPath, _TerminalPath, _Terminals } from './private.ts'
+ * @import { _Counts, _SnapshotPath, _TerminalPath, _Terminals } from './private.ts'
  * @import { List } from '../../types/list/types.ts'
  * @import { Stack } from '../../types/stack_walk/types.ts'
  * @import { PersistentMap } from '../../types/map/types.ts'
@@ -66,39 +66,66 @@ export const _destructureSource = value => {
     return spread === '...' && refId(source) === id ? id : undefined
 }
 
-/** Visit both arms before recording the final count for this branch.
- * @type {(branch: _Branch, counts: _Counts, rest: Stack<_TerminalPath>) => Stack<_TerminalPath>} */
-const pushBranch = (branch, counts, rest) => {
-    const [, , yes, no] = branch
-    return pushAll(/** @type {readonly _TerminalPath[]} */ ([[yes], [no], [branch, counts]]), rest)
+/** Visit both arms of every conditional, then save the counts for this block.
+ * @type {(block: Block, items: readonly Statement[], counts: _Counts, rest: Stack<_TerminalPath>) => Stack<_TerminalPath>} */
+const branches = (block, items, counts, rest) => {
+    /** @type {readonly _TerminalPath[]} */
+    const children = items.flatMap(([tag, , yes, no]) => tag === 'if' ? [/** @type {const} */ ([yes]), /** @type {const} */ ([no])] : [])
+    return pushAll(children, { top: [block, counts], rest })
 }
 
-/** Follow only final branches, never nested loops. Save the running counts
- * before and after each subtree so a slot lookup excludes sibling writes.
- * Flattening copies statement lists but preserves the final statement.
- * @type {(branch: _Branch, previous: _Terminals) => _Terminals} */
-const terminalWrites = (branch, previous) => {
-    let paths = pushBranch(branch, empty, null)
+/** Resolve aliases once in declaration order. An owned computation ends
+ * the chain. A borrowed slot or unknown source blocks all earlier writes.
+ * @type {(records: readonly _Record[], borrowed: PersistentMap<BindingId, readonly BindingId[]>) => PersistentMap<BindingId, BindingId | 'owned'>} */
+const writeSources = (records, borrowed) => {
+    /** @type {PersistentMap<BindingId, BindingId | 'owned'>} */
+    let sources = empty
+    for (const [tag, id, , , value] of records) {
+        if (tag === 'slot' && !mapHas(borrowed, id)) { sources = mapSet(sources, id, id) }
+        if (tag !== 'define') { continue }
+        const root = rootOf(value) ?? _destructureSource(value)
+        const source = root === undefined ? 'owned' : mapGet(sources, root)
+        if (source !== undefined) { sources = mapSet(sources, id, source) }
+    }
+    return sources
+}
+
+/** Count terminal writes in descendant arms, never crossing a nested loop.
+ * Record the prefix after the block's own suffix so only its parent can
+ * count those writes. Key by block because flattening copies statement lists.
+ * @type {(root: Block, statements: readonly Statement[], sources: ReturnType<typeof writeSources>, previous: _Terminals, flatten: (block: Block) => Block) => _Terminals} */
+const terminalWrites = (root, statements, sources, previous, flatten) => {
+    let paths = branches(root, statements, empty, null)
     /** @type {_Counts} */
     let counts = empty
     let terminals = previous
     while (paths !== null) {
         /** @type {NonNullable<Stack<_TerminalPath>>} */
         const { top, rest } = paths
-        paths = rest
-        if (top.length === 2) {
-            const [key, before] = top
-            terminals = mapSet(terminals, key, [before, counts])
+        const [block, before] = top
+        if (before !== undefined) {
+            terminals = mapSet(terminals, block, [before, counts])
+            paths = rest
             continue
         }
-        const [block] = top
-        const last = block.statements.at(-1)
-        if (last === undefined) { continue }
-        const [end, slot] = last
-        if (end === 'write' && block.exit[0] === 'continue') {
-            counts = mapSet(counts, slot, (mapGet(counts, slot) ?? 0) + 1)
+        const { statements: items, exit } = flatten(block)
+        if (exit[0] === 'continue') {
+            /** @type {PersistentMap<BindingId, boolean>} */
+            let blocked = empty
+            for (let i = items.length - 1; i >= 0; i -= 1) {
+                const [tag, slot, value] = items[Number(i)]
+                if (tag !== 'write') { break }
+                if (!mapHas(blocked, slot)) {
+                    counts = mapSet(counts, slot, (mapGet(counts, slot) ?? 0) + 1)
+                    blocked = mapSet(blocked, slot, true)
+                }
+                const id = refId(value)
+                const source = id === undefined ? undefined : mapGet(sources, id)
+                if (source === undefined) { break }
+                if (source !== 'owned') { blocked = mapSet(blocked, source, true) }
+            }
         }
-        if (end === 'if') { paths = pushBranch(last, counts, rest) }
+        paths = branches(block, items, counts, rest)
     }
     return terminals
 }
@@ -149,9 +176,9 @@ const snapshotReads = (s, statements, start, previous, consumedReads) => {
  * the frame, a constant, a local declared no deeper than the slot, the slot itself, or another such slot. A
  * value rooted in what one round of a loop declares dies with the round, and the slot keeps a copy.
  *
- * @type {(records: readonly _Record[], moved: PersistentMap<BindingId, boolean>, snapshots: PersistentMap<BindingId, readonly [readonly Statement[], number]>, reads: _Names['reads'], consumedReads: _ConsumedReads) => _Names['kinds']}
+ * @type {(records: readonly _Record[], moved: PersistentMap<BindingId, boolean>, snapshots: PersistentMap<BindingId, readonly [readonly Statement[], number, BindingId | undefined, Block]>, reads: _Names['reads'], consumedReads: _ConsumedReads, flatten: (block: Block) => Block) => _Names['kinds']}
  */
-export const _kindsOf = (records, moved, snapshots, reads, consumedReads) => {
+export const _kindsOf = (records, moved, snapshots, reads, consumedReads, flatten) => {
     /** @type {PersistentMap<BindingId, Exclude<_Record, readonly ['write', ...unknown[]]>>} */
     let declared = empty
     /** @type {PersistentMap<BindingId, List<readonly [_Context, Value]>>} */
@@ -201,6 +228,8 @@ export const _kindsOf = (records, moved, snapshots, reads, consumedReads) => {
         if (lost.length === 0) { break }
         needs = fromEntries(mapEntries(current).filter(([, slots]) => slots.every(id => mapHas(current, id))))
     }
+    /** @type {ReturnType<typeof writeSources> | undefined} */
+    let sources = undefined
     /** @type {_Names['kinds']} */
     let kinds = empty
     /** @type {_Names['reads']} */
@@ -218,16 +247,17 @@ export const _kindsOf = (records, moved, snapshots, reads, consumedReads) => {
                 const site = mapGet(snapshots, id)
                 let snapshot = false
                 if (site !== undefined && source !== undefined && mapGet(all, source)?.[0] === 'slot') {
-                    const [items, start] = site
+                    const [items, start, finalSlot, block] = site
                     if (!mapHas(counted, id)) { counted = snapshotReads(context, items, start, counted, consumedReads) }
                     snapshot = mapGet(reads, id) === mapGet(counted, id)
+                        || finalSlot === source && mapGet(writes, source) === 1
                     if (!snapshot) {
-                        const last = items.at(-1)
-                        if (last !== undefined && last[0] === 'if') {
-                            if (!mapHas(terminals, last)) { terminals = terminalWrites(last, terminals) }
-                            const [before, after] = assertNotNullish(mapGet(terminals, last))
-                            snapshot = mapGet(writes, source) === (mapGet(after, source) ?? 0) - (mapGet(before, source) ?? 0)
+                        if (!mapHas(terminals, block)) {
+                            if (sources === undefined) { sources = writeSources(records, needs) }
+                            terminals = terminalWrites(block, items, sources, terminals, flatten)
                         }
+                        const [before, after] = assertNotNullish(mapGet(terminals, block))
+                        snapshot = mapGet(writes, source) === (mapGet(after, source) ?? 0) - (mapGet(before, source) ?? 0)
                     }
                 }
                 const view = mapGet(kinds, id) !== 'place' && !mapHas(moved, id) && (snapshot

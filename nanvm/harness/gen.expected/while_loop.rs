@@ -34,9 +34,9 @@ pub fn module() -> Any {
             let _b3972: Any = _b3971.clone();
             _b3972.view().dot(Index::Element(0)).lt(Any::view_argument(_args, 0))
         }).view().to_boolean() {
-            let _b2196: Any = _b3971.clone();
-            let _b19: Any = _b2196.view().dot(Index::Element(0)) + f64_any(0x3ff0000000000000).view();
-            let _b3973: Any = [_b19.clone(), _b2196.view().dot(Index::Element(1)) + _b19.view()].to_array().to_any();
+            let _b2196: ViewAny<'_> = _b3971.view();
+            let _b19: Any = _b2196.dot(Index::Element(0)) + f64_any(0x3ff0000000000000).view();
+            let _b3973: Any = [_b19.clone(), _b2196.dot(Index::Element(1)) + _b19.view()].to_array().to_any();
             _b3971 = _b3973;
         }
         let _b2197: Any = _b3971;
