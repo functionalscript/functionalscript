@@ -66,18 +66,19 @@ output.
 
 ## Implemented Features
 
-| Area | Supported today |
+| Chapter | Supported today |
 | --- | --- |
-| Modules | Default, named and combined imports; JSON import attributes; local and exported `const`, `let` and assignments; call statements; module-level loops and blocks; named and default exports; terminal `throw` |
-| Literals | JSON values, `undefined`, `NaN`, infinities and arbitrary-width bigints; decimal, hexadecimal, binary and octal integers; numeric separators; single- and double-quoted strings; untagged template literals |
-| Containers | Dense arrays, object literals, shorthand members, string and number literal keys, computed keys, trailing commas, array/call spread and object spread |
-| Expressions | Grouping; arithmetic, strict comparison, bitwise and lazy operators; `?:`, unary `+` and `-`, `!`, `typeof`, `instanceof Array`, `in`, the comma operator; `Number(...)`, `String(...)`, `Boolean(...)` and `BigInt(...)` |
-| Properties | Own-property reads with identifier, string and number literal keys; computed keys through `Number(...)` or unary `+`; optional reads and calls; the `entry` and `hasEntry` helpers |
-| Bindings | `const` and `let`; object and array destructuring with rest and defaults; compound and logical assignments |
-| Functions | Arrow functions, 0–16 fixed parameters with defaults, optional rest, closures, self recursion and function groups, body constants, `let` variables and assignments, `return`, `throw`, ordinary and method calls, call statements |
-| Control flow | Terminating `if` guards and `if`/`else` that join back into the body; `while`, `do…while`, classic `for` and `for…of` loops over any number of variables, with `break` and `continue`; `switch`; standalone blocks |
-| Built-ins | Pure array, string and numeric member functions, including callbacks and function text ([member functions](./built-ins/member-functions/README.md)); `Object.is`, `entries`, `keys`, `values` and `fromEntries`, the `Number` predicates and its four constants (`MAX_SAFE_INTEGER`, `MIN_SAFE_INTEGER`, `MAX_VALUE`, `MIN_VALUE`), twelve `Math` functions, `String.fromCharCode` and `encodeURIComponent` ([static functions](./built-ins/static-functions/README.md)); the reference map, `empty`, which finds a reference in `O(log n)` ([reference map](./built-ins/reference-map/README.md)) |
-| Compiler | JSON/DataJS evaluation; FunctionalScript, EDAG and Rust graph output; import linking and the authored `.f.js` check |
+| [Lexical grammar](./lexical/README.md) | Spaces, tabs, LF and CR; line and block comments; ASCII identifiers, with reserved words allowed as keys and property names; JSON string escapes in double quotes, plus `\'`, `\xHH` and `\v` in single quotes; braced `\u{…}` escapes |
+| [Values](./values/README.md) | JSON values, `undefined`, `NaN`, infinities and arbitrary-width bigints; decimal, hexadecimal, binary and octal integers; numeric separators; single- and double-quoted strings; untagged template literals; dense arrays, object literals, shorthand members, string and number literal keys, computed keys, trailing commas, array and object spread |
+| [Modules](./modules/README.md) | Default, named and combined imports; JSON import attributes; local and exported `const`, `let` and assignments; call statements; module-level loops and blocks; named and default exports; terminal `throw` |
+| [Bindings](./bindings/README.md) | `const` and `let`; object and array destructuring with rest and defaults; compound and logical assignments |
+| [Operators](./operators/README.md) | Grouping; arithmetic, strict comparison, bitwise and lazy operators; `?:`, unary `+` and `-`, `!`, `typeof`, `instanceof Array`, `in`, the comma operator |
+| [Conversions](./conversions/README.md) | `Number(...)`, `String(...)`, `Boolean(...)` and `BigInt(...)` |
+| [Property access](./property-access/README.md) | Own-property reads with identifier, string and number literal keys; computed keys through `Number(...)` or unary `+`; optional reads and calls; the `entry` and `hasEntry` helpers |
+| [Functions](./functions/README.md) | Arrow functions, 0–16 fixed parameters with defaults, optional rest, closures, self recursion and function groups, body constants, `let` variables and assignments, `return`, `throw`, ordinary and method calls, call statements; call spread |
+| [Control flow](./control-flow/README.md) | Terminating `if` guards and `if`/`else` that join back into the body; `while`, `do…while`, classic `for` and `for…of` loops over any number of variables, with `break` and `continue`; `switch`; standalone blocks |
+| [Built-ins](./built-ins/README.md) | Pure array, string and numeric member functions, including callbacks and function text ([member functions](./built-ins/member-functions/README.md)); `Object.is`, `entries`, `keys`, `values` and `fromEntries`, the `Number` predicates and its four constants (`MAX_SAFE_INTEGER`, `MIN_SAFE_INTEGER`, `MAX_VALUE`, `MIN_VALUE`), twelve `Math` functions, `String.fromCharCode` and `encodeURIComponent` ([static functions](./built-ins/static-functions/README.md)); the reference map, `empty`, which finds a reference in `O(log n)` ([reference map](./built-ins/reference-map/README.md)) |
+| [Command line](./command-line/README.md) | JSON/DataJS evaluation; FunctionalScript, EDAG and Rust graph output; import linking and the authored `.f.js` check |
 
 The pages in the contents give the restrictions and executor-specific limits for
 each feature. This overview records compiler support. TypeScript-only syntax,
