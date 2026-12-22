@@ -203,8 +203,9 @@ export const proseSpans = autolinks => text => {
         if (c === '<') {
             // Only an autolink looks for its `>`: a `<` of prose has none to
             // find, and each would scan the rest of the text.
-            const close = autolinks && autolinkSchemes.some(scheme => text.startsWith(scheme, i + 1)) ? text.indexOf('>', i) : -1
-            const target = text.slice(i + 1, close === -1 ? i + 1 : close)
+            const inner = i + 1
+            const close = autolinks && autolinkSchemes.some(scheme => text.startsWith(scheme, inner)) ? text.indexOf('>', inner) : -1
+            const target = text.slice(inner, close === -1 ? inner : close)
             if (target !== '' && !target.includes(' ') && !target.includes('<')) {
                 out = { top: ['link', [['text', target]], target], rest: withText(out, text.slice(start, i)) }
                 start = close + 1
