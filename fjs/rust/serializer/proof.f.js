@@ -1416,6 +1416,25 @@ export const proof = {
         assertEq(code.split('= _b10.view();').length, ids.length + 1)
         assert(code.includes('let _b12: Any = _b11.clone();'), code)
     },
+    nestedTerminalWrites: () => {
+        const loop = /** @type {const} */ ({ kind: 'loop', index: 1 })
+        const depth = 64
+        const write = /** @type {Block} */ ({ statements: [['write', 10, 0]], exit: ['continue', loop] })
+        /** @type {Block} */
+        let body = write
+        for (let i = 0; i < depth; i += 1) {
+            const id = 11 + 2 * i
+            body = arm([
+                ['define', id, ['ref', 10]],
+                ['define', id + 1, ['array', [['ref', id]]]],
+                ['if', ['ref', x], i === 1 ? write : yielding([]), body],
+            ])
+        }
+        const code = inFunction([['slot', 10, ['array', []], true], ['loop', loop, body]], 0)
+        // Only the innermost snapshot excludes the write in its sibling.
+        assert(code.includes(ownedSnapshot), code)
+        assertEq(code.split('= _b10.view();').length, depth)
+    },
     sharedSnapshotScan: () => {
         const many = inFunction([
             ['slot', 10, ['array', []], true],
