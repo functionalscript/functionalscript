@@ -49,7 +49,15 @@
  *   `to_bits` and `from_bits` copy the bits with `memcpy`, and `canon`
  *   gives the one NaN for every NaN.
  * - **A `trap` calls `fjsh_trap`** with the text of its site,
- *   `where: reason`, which prints it and aborts, in this slice.
+ *   `where: reason`, which keeps it in `fjs_trap_reason` and jumps to
+ *   the host's catch point, `fjs_catch` (choice C2 A): before each call into
+ *   the program, the host sets `fjs_catch` to a `sigjmp_buf` of its own that
+ *   it `sigsetjmp`ed, and sets the one before back after the call, so a
+ *   host function that calls into the program again catches that entry's
+ *   traps itself. Nothing between the trap and the catch point has
+ *   anything to clean up: the host recovers the heap from its roots, as it
+ *   does for WASM. A host function fails by `fjs_fail`, which traps the
+ *   same way. With no catch point set, a trap prints its text and aborts.
  *
  * A function of the module is `static` unless the module exports it, and an
  * export keeps its name after `fjs_`, so a host calls `fjs_max`. The C
@@ -718,7 +726,8 @@ const refusal = m => {
 
 /**
  * The prelude of every translation unit: the C headers it needs, a note of
- * how to compile it, and the helpers that the functions call.
+ * how to compile it, the catch point of traps, `fjs_fail`, and the helpers
+ * that the functions call.
  */
 export const prelude = [
     '/* Written by fjs/ir/c. Compile with -ffp-contract=off, so that a float operator rounds as WASM\'s does. */',
@@ -726,11 +735,17 @@ export const prelude = [
     '#include <stdio.h>',
     '#include <stdlib.h>',
     '#include <string.h>',
+    '#include <setjmp.h>',
     '',
-    '__attribute__((noreturn, cold, unused)) static void fjsh_trap(const char *where) {',
-    '    fprintf(stderr, "trap: %s\\n", where);',
+    'sigjmp_buf *fjs_catch = 0;',
+    'const char *fjs_trap_reason = 0;',
+    '__attribute__((noreturn, cold)) static void fjsh_trap(const char *where) {',
+    '    fjs_trap_reason = where;',
+    '    if (fjs_catch != 0) { siglongjmp(*fjs_catch, 1); }',
+    '    fprintf(stderr, "trap with no catch: %s\\n", where);',
     '    abort();',
     '}',
+    '__attribute__((noreturn, cold)) void fjs_fail(const char *why) { fjsh_trap(why); }',
     '__attribute__((unused)) static inline uint64_t fjsh_to_bits(double x) { uint64_t b; memcpy(&b, &x, sizeof b); return b; }',
     '__attribute__((unused)) static inline double fjsh_from_bits(uint64_t b) { double x; memcpy(&x, &b, sizeof x); return x; }',
     '__attribute__((unused)) static inline double fjsh_canon(double x) { return x != x ? fjsh_from_bits(UINT64_C(0x7ff8000000000000)) : x; }',

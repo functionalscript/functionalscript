@@ -11,8 +11,8 @@
  * has, at `-O2`. The answers are compared with those of the module that
  * the [WASM emitter](../wasm/module.f.js) writes, run by the host's engine,
  * which [`../wasm/proof.mjs`](../wasm/proof.mjs) proves against JavaScript
- * twins. A trap is an answer too: the driver catches `fjsh_trap`'s `abort`
- * and writes `trap`. A host with neither compiler runs nothing here, and
+ * twins. A trap is an answer too: the driver is the host, whose catch
+ * point, `fjs_catch`, takes each trap, and writes `trap`. A host with neither compiler runs nothing here, and
  * neither does Windows, whose C runtime has no `sigsetjmp`.
  *
  * @import { Module, Type } from '../types.ts'
@@ -96,7 +96,6 @@ const printed = (t, x) => isFloat(t) ? `shown(${x});` : ctype(t).startsWith('u')
  */
 const driver = (text, start, init, cases) => [
     text,
-    '#include <setjmp.h>',
     '#include <signal.h>',
     'static sigjmp_buf trapped;',
     'static void caught(int s) { (void)s; siglongjmp(trapped, 1); }',
@@ -110,7 +109,7 @@ const driver = (text, start, init, cases) => [
     '    }',
     '}',
     'int main(void) {',
-    '    signal(SIGABRT, caught);',
+    '    fjs_catch = &trapped;',
     '    signal(SIGSEGV, caught);',
     '    signal(SIGBUS, caught);',
     ...(start ? ['    fjs_start();'] : []),
