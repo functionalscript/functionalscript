@@ -13,6 +13,24 @@ It shows the expression graph (EDAG), Rust and WebAssembly output. Run calls the
 default export with `5` and `100`, as JavaScript and WebAssembly, and returns
 `[8, 3]` and `[128, 7]`.
 
+### What Is Refused
+
+Valid JavaScript, refused by design:
+
+- **A case whose path reaches its closing brace without an exit:** no case falls
+  through to another.
+- **A held function capturing a binding reassigned anywhere in its scope,** even
+  after the capture or in an unreachable loop
+  ([variables](../../bindings/variables/README.md)).
+
+Errors in both languages:
+
+- **An assignment to a constant.** JavaScript throws a `TypeError` at run time;
+  this compiler refuses it where it is written (`assignment to const`).
+- **`break` or `continue` across an ordinary nested function boundary:** a nested
+  function's body cannot break or continue a loop in the enclosing function.
+- **`return` in a module body,** a module loop included.
+
 ### Links
 
 - The [structured loop construction contract](../../../fjs/edag/from_fast/loops.md) owns helper construction, completion propagation and graph identities.

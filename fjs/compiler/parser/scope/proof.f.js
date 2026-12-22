@@ -56,8 +56,9 @@ export const proof = {
         const inner = { ..._regionScope(root, empty, null), groups: [a] }
         const first = _restoredScope(inner, false)
         const second = _restoredScope({ ..._regionScope(first, empty, null), groups: [b] }, false)
-        assertEq(second.groups?.[0], a)
-        assertEq(second.groups?.[1], b)
+        const groups = toArray(second.groups ?? null)
+        assertEq(groups[0], a)
+        assertEq(groups[1], b)
     },
     bindingsAreFreshAndTraceBatchesKeepSourceOrder: () => {
         const first = sourceBinding(0)

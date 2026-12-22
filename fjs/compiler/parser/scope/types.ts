@@ -9,6 +9,7 @@
 import type { List } from '../../../types/list/types.ts'
 import type { OrderedMap } from '../../../types/ordered_map/types.ts'
 import type { PersistentSet } from '../../../types/set/types.ts'
+import type { PersistentMap } from '../../../types/map/types.ts'
 import type { BindingEvent, BindingId, FunctionTarget } from '../../../js/ast/types.ts'
 import type { SourceParameter } from '../../../js/ast/sugar/source.ts'
 import type { PatternPlan } from '../../../js/ast/sugar/pattern/types.ts'
@@ -39,12 +40,18 @@ export type _FunctionRun = {
     readonly end: number
     readonly names: _Env
     readonly ids: readonly BindingId[]
-    readonly edges: readonly { readonly from: number; readonly to: number; readonly metadata: ParseError['metadata'] }[]
+    /** Each member's place in the run, by its identity. */
+    readonly places: PersistentMap<BindingId, number>
+    /** The members' references to one another, as their members closed. */
+    readonly edges: List<_RunEdge>
 }
+
+/** A reference from one member of a run to another, by their places. */
+export type _RunEdge = { readonly from: number; readonly to: number; readonly metadata: ParseError['metadata'] }
 
 export type _Scope = {
     readonly run?: _FunctionRun | undefined
-    readonly groups?: readonly (readonly BindingId[])[]
+    readonly groups?: List<readonly BindingId[]>
     readonly names: _Env
     readonly origins: OrderedMap<BindingId>
     readonly trace: _Trace
