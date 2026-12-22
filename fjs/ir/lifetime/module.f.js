@@ -397,6 +397,24 @@ const viewOf = (env, e) => {
     return ['view', leaning(env, reads), e[0], reads]
 }
 
+/** Whether some names hold a name, or what it is a field of. @type {(names: Names, x: string) => boolean} */
+const holdsAt = (names, x) => has(names, x) || (x.includes('[') && holdsAt(names, x.slice(0, x.lastIndexOf('['))))
+
+/**
+ * Why a value that is lent cannot be: the first of the locals `names`, which
+ * the function owns and drops before the value is given, that the value is
+ * read from, where its type is a counted one. A function that lends answers
+ * a borrow, and none of its own value, which no caller would drop.
+ *
+ * @type {(env: _Env, value: Typed, names: readonly string[]) => Result<null, string>}
+ */
+const lendable = (env, value, names) => {
+    if (!counted(env, value[0])) { return ok(null) }
+    const reads = leaning(env, lentFrom(env, value))
+    const x = names.find(y => holdsAt(reads, y))
+    return x === undefined ? ok(null) : no(env, `the function lends its result, which is read from ${x}, a value that it owns`)
+}
+
 /** The name that a read of a local or of a field of one names, then the names that it is a field of, innermost first. @type {(t: Term) => readonly string[]} */
 const chainOf = t => {
     if (t[0] === 'get') { return [t[1]] }
@@ -881,6 +899,8 @@ const letStep = (go, env, x, e, body, mode, owned, live, n) => {
     const { term: rest, owned: o2, n: n2 } = b[1]
     const left = mine.filter(k => holding(o2, k))
     if (!completes(body) || left.length === 0) { return ok({ term: ['let', x, init, rest], owned: o2, n: n2 }) }
+    const l = mode === 'read' ? lendable(inner, body, left) : ok(null)
+    if (l[0] === 'error') { return l }
     const d = after(inner, rest, left, n2)
     return d[0] === 'error' ? d : ok({ term: ['let', x, init, d[1][0]], owned: left.reduce(take, o2), n: d[1][1] })
 }
@@ -1016,6 +1036,8 @@ const brStep = (go, env, label, value, owned, n) => {
     const transfer = xs => ['br', label, target[0] === 'loop' ? ['make', next.map(([f], j) => [f, xs[Number(j)]])] : xs[0]]
     const leaving = [...inOrder(o), ...ownedWithin(env, frame.depth)]
     if (leaving.length === 0) { return ok({ term: transfer(terms), owned: o, n: n1 }) }
+    const l = target[1] === 'read' ? lendable(env, value, leaving) : ok(null)
+    if (l[0] === 'error') { return l }
     const drops = okList(leaving.map(x => dropOf(env, x)))
     if (drops[0] === 'error') { return drops }
     const [held, lets, n2] = holdAll(env, terms, n1)
