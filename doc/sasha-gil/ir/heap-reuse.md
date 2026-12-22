@@ -1,7 +1,8 @@
 # Reusing heap blocks for new values
 
-2026-12-22. Status: a count and a proposal. Nothing here is decided and no
-compiler or runtime code changed.
+2026-12-22. Status: a count and a proposal; no compiler or runtime code
+changed. **Decided by Sasha on 2026-12-22: choice 1, stop here** and reduce
+allocations instead. The steps below stay as a record for a later look.
 
 **Bottom line:** the count says this lever is small on the compiler's own
 run. Of 720 million allocations of arrays, objects and closures, 53 million
