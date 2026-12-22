@@ -138,16 +138,28 @@ const defineIds = statements => statements.flatMap(statement => statement[0] ===
  * `scope` with the group peers this block declares: a helper may scan a
  * slice of a block, and only peers declared in that slice are local to its
  * member initializers. A short peer list is added to the scope; a longer one
- * is kept as a tree so each member does not copy the peers again.
+ * is the tree {@link peerExtra} built once for the group.
  *
  * @type {(scope: LargeBound, peers: readonly BindingId[], extra: ById<true> | undefined) => LargeBound}
  */
 const withPeers = (scope, peers, extra) => extra === undefined
     ? withIds(scope, peers)
-    : { ...scope, extra: scope.extra === undefined ? extra : peers.reduce(
+    : { ...scope, extra }
+
+/**
+ * The peer tree of a long group. A nested group keeps the peers its incoming
+ * scope already held, united once rather than once per member.
+ *
+ * @type {(scope: LargeBound, peers: readonly BindingId[]) => ById<true> | undefined}
+ */
+const peerExtra = (scope, peers) => {
+    if (peers.length <= smallList) { return undefined }
+    const own = idFrom(peers)
+    return scope.extra === undefined ? own : peers.reduce(
         /** @type {(map: ById<true>, id: BindingId) => ById<true>} */
         ((map, id) => idSet(map, id, true)),
-        scope.extra) }
+        scope.extra)
+}
 
 /**
  * The peers of `group` declared in `statements`.
@@ -313,9 +325,7 @@ const blockTasks = (block, context) => {
             if (group !== undefined) {
                 const known = mapGet(cached, group)
                 const peers = known === undefined ? peersOf(group, block.statements, declared) : known[0]
-                const extra = known === undefined
-                    ? peers.length <= smallList ? undefined : idFrom(peers)
-                    : known[1]
+                const extra = known === undefined ? peerExtra(scope, peers) : known[1]
                 if (known === undefined) { cached = mapSet(cached, group, [peers, extra]) }
                 bound = withPeers(scope, peers, extra)
             }
