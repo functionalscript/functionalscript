@@ -908,7 +908,9 @@ const literalsIn = (interfaces, m) => {
 }
 
 /**
- * `fjs_start`, which the host calls once before `fjs_init`: it reserves
+ * `fjs_start`, which the host calls once before `fjs_init`, and which every
+ * module has, so that no host asks whether it does. Where the module has
+ * a memory, it reserves
  * the memory and lets the program touch as many pages as hold the data
  * segment at `data_base`, at least one, copies the segment there, and sets
  * each string literal's static: by its maker, or to its bits, ORed with
@@ -979,8 +981,9 @@ const initText = (env, constants) => {
  * it imports, which the host gives; the statics of its constants, and the
  * `ready` flag of each guarded one; a prototype of each of its functions;
  * the table of the functions whose code it takes, with the signature of
- * each; each function; then `fjs_init`, where it has constants. Or why
- * slice c2b takes not the module.
+ * each; each function; `fjs_start`, which every module has, empty where
+ * it has no memory; then `fjs_init`, where it has constants. Or why the C
+ * emitter takes not the module.
  *
  * @type {(m: Checked) => Result<string, string>}
  */
@@ -1080,7 +1083,7 @@ export const emit = m => {
         ...heads.map(x => `${x};`), '',
         ...table,
         bodies.join('\n\n'),
-        ...(memory ? ['', startText(sealed, made, bytes)] : []),
+        '', memory ? startText(sealed, made, bytes) : 'void fjs_start(void) {\n}',
         ...(m.constants.length === 0 ? [] : ['', initText(env, m.constants)]),
         '',
     ].join('\n'))
