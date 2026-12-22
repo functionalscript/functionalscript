@@ -17,6 +17,12 @@ import { contains } from '../../../types/btree/find/module.f.js'
 import { set as btreeSet } from '../../../types/btree/set/module.f.js'
 import { cmp } from '../../../types/function/compare/module.f.js'
 
+/** @type {(tree: Tree<BindingId>, id: BindingId) => boolean} */
+const holds = (tree, id) => contains(cmp(id))(tree)
+
+/** @type {(tree: Tree<BindingId>, id: BindingId) => Tree<BindingId>} */
+const remember = (tree, id) => btreeSet(cmp(id))(() => id)(tree)
+
 /**
  * Up to this many bindings, a scan or a copy of the few there are is cheaper
  * than a stack or a set; the work it does is bounded by this number squared.
@@ -164,10 +170,6 @@ export const collisions = root => {
         const repeated = indices.filter((index, i) => indices.indexOf(index) !== i)
         return repeated.filter((index, i) => repeated.indexOf(index) === i)
     }
-    /** @type {(tree: Tree<BindingId>, id: BindingId) => boolean} */
-    const holds = (tree, id) => contains(cmp(id))(tree)
-    /** @type {(tree: Tree<BindingId>, id: BindingId) => Tree<BindingId>} */
-    const remember = (tree, id) => btreeSet(cmp(id))(() => id)(tree)
     /** @type {Tree<BindingId>} */
     let seen = null
     /** @type {Tree<BindingId>} */

@@ -3,6 +3,7 @@
  */
 
 import { assertStructurallySame as same } from '../../../asserts/module.f.js'
+import { generate } from '../../../types/array/generate/module.f.js'
 import { after, collisions, declared } from './module.f.js'
 
 /** @type {(index: number) => BindingId} */
@@ -24,6 +25,17 @@ const fn = parts => ['function', {
 
 /** The indices a tree declares, in order. @type {(root: Value | Block) => readonly number[]} */
 const indices = declared
+
+/** `n` statements, built without copying a growing array. @type {(n: number, make: (i: number) => Block['statements'][number]) => Block['statements']} */
+const statementsOf = (n, make) => generate(n, make)
+
+/** `n` nested functions around `body`. @type {(n: number, body: Block) => Block} */
+const nest = (n, body) => n === 0 ? body
+    : nest(n - 1, block([['define', id(100 + n - 1), fn({ parameters: [id(n - 1)], body }), 'required']]))
+
+/** `n` nested blocks, each declaring `n - 1` down to `0`. @type {(n: number, body: Block) => Block} */
+const nestBlocks = (n, body) => n === 0 ? body
+    : nestBlocks(n - 1, block([['block', [], body], ['define', id(n - 1), 0, 'required']]))
 
 export const proof = {
     // a primitive and an operator declare nothing
@@ -82,8 +94,6 @@ export const proof = {
     },
     // past the short-list bound the same order and the same collisions
     long: () => {
-        /** @type {(n: number, make: (i: number) => Block['statements'][number]) => Block['statements']} */
-        const statementsOf = (n, make) => n === 0 ? [] : [...statementsOf(n - 1, make), make(n - 1)]
         const statements = statementsOf(40, i => ['define', id(i), i, 'required'])
         const tree = block(statements)
         same(indices(tree), statements.map(statement => statement[1]))
@@ -104,14 +114,8 @@ export const proof = {
             ['define', /** @type {BindingId} */ (/** @type {unknown} */ (undefined)), 0, 'required'],
         ])
         same(collisions(odd), [/** @type {BindingId} */ (/** @type {unknown} */ (undefined))])
-        /** @type {(n: number, body: Block) => Block} */
-        const nest = (n, body) => n === 0 ? body
-            : nest(n - 1, block([['define', id(100 + n - 1), fn({ parameters: [id(n - 1)], body }), 'required']]))
         const nested = nest(40, block([]))
         same(indices(nested).length, 80)
-        /** @type {(n: number, body: Block) => Block} */
-        const nestBlocks = (n, body) => n === 0 ? body
-            : nestBlocks(n - 1, block([['block', [], body], ['define', id(n - 1), 0, 'required']]))
         const blocks = nestBlocks(40, block([]))
         same(indices(blocks), statementsOf(40, i => ['define', id(i), 0, 'required']).map(statement => statement[1]))
         same(indices(nested).slice(0, 4), [100, 0, 101, 1])
