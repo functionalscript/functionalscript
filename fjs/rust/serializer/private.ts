@@ -19,6 +19,8 @@ export type _Definition = _Container | { readonly kind: 'Function'; readonly fn:
 export type _Descriptor = { readonly id: BindingId; readonly definition: _Definition }
 export type _StaticBindings = PersistentMap<BindingId, _StaticValue>
 
+export type _SnapshotPath = readonly [statements: readonly Statement[], start: number, active: PersistentMap<BindingId, boolean>]
+
 /** A `define` of a module initializer with the lines it spells. */
 export type _Define = readonly [statement: readonly ['define', BindingId, Value], text: readonly string[]]
 

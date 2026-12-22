@@ -38,7 +38,16 @@ impl String {
     /// (<https://tc39.es/ecma262/#sec-string.prototype.iswellformed>): no
     /// surrogate is unpaired.
     pub(crate) fn is_well_formed(&self) -> bool {
-        char::decode_utf16(self.clone()).all(|c| c.is_ok())
+        use super::code_unit::{is_high_surrogate, is_low_surrogate};
+        let mut units = self.code_units();
+        while let Some(unit) = units.next() {
+            if is_low_surrogate(unit)
+                || (is_high_surrogate(unit) && !units.next().is_some_and(is_low_surrogate))
+            {
+                return false;
+            }
+        }
+        true
     }
 
     /// `String.prototype.toWellFormed()`
@@ -46,7 +55,7 @@ impl String {
     /// unpaired surrogate replaced by U+FFFD, every other unit kept. The
     /// result has the receiver's length, so it cannot pass the limit.
     pub(crate) fn to_well_formed(&self) -> String {
-        char::decode_utf16(self.clone())
+        char::decode_utf16(self.code_units())
             .flat_map(|c| {
                 let mut buffer = [0u16; 2];
                 let units: &[u16] = match c {
@@ -91,6 +100,8 @@ mod tests {
     fn well_formed() {
         assert!(s(&[0xD83D, 0xDE00]).is_well_formed());
         assert!(!s(&[0x61, 0xD800]).is_well_formed());
+        assert!(!s(&[0xD800, 0x61]).is_well_formed());
+        assert!(!s(&[0xD800, 0xD800, 0xDC00]).is_well_formed());
         assert!(!s(&[0xDC00, 0xD800]).is_well_formed());
         assert_eq!(
             s(&[0x61, 0xD800, 0x62, 0xDC00]).to_well_formed(),

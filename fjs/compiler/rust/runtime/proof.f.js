@@ -233,8 +233,8 @@ export const proof = {
             "Function::function_with_text({ fn object_entries(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::entries(Any::argument(_args, 0)) } object_entries }, 1, [], Some(",
             '*b"function entries() { [native code] }"',
             '*b"($0)=>$0===0&&1/$0<0"',
-            `&member_functions::SLICE).end_call(|| [Any::argument(_args, 1), Any::argument(_args, 2)])`,
-            `&member_functions::CHAR_CODE_AT).end_call(|| [Any::argument(_args, 1)])`,
+            `&member_functions::SLICE).end_call_with(|call| call(Values::new(&[Any::view_argument(_args, 1), Any::view_argument(_args, 2)])))`,
+            `&member_functions::CHAR_CODE_AT).end_call_with(|call| call(Values::new(&[Any::view_argument(_args, 1)])))`,
             '*b"Object.is"',
             '*b"Math.fround"',
             'known_strings::STARTS_WITH as ',
@@ -348,7 +348,7 @@ export const proof = {
             'let (runtime, builtin_object_is) = {',
             '"function is() { [native code] }"',
             'builtin_object_is.clone()',
-            `&member_functions::CONCAT).end_call(`,
+            `&member_functions::CONCAT).end_call_with(`,
             `runtime.view().dot_index(${propertyIndex(rust, 'Boolean')}).end()`,
         ]) {
             assert(rust.includes(line), line)
@@ -433,7 +433,7 @@ export const proof = {
         const read = assertOk(generateRuntime(module(object([['Object.f', fn(0, [['Object.entries']], ['frame', 0])]]))))
         assert(read.includes('Any::entries('))
         const slice = assertOk(generateRuntime(module(object([['Object.f', fn(1, [['slice']], ['()', ['frame', 0], [['arg', 0], 1]])]]))))
-        assert(slice.includes('&member_functions::SLICE).end_call('))
+        assert(slice.includes('&member_functions::SLICE).end_call_with('))
     },
     /**
      * Refused before the backend sees the module: a module that is no

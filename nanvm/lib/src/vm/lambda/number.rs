@@ -4,17 +4,17 @@
 
 use super::descriptor::argument;
 use super::method::Named;
-use crate::vm::{Any, Number, ToAny, known_strings};
+use crate::vm::{Any, Number, ToAny, Values, known_strings};
 
 fn call_typed(
     receiver: crate::vm::ViewAny<'_>,
-    args: crate::vm::Array,
-    method: fn(Number, &[Any]) -> Any,
+    args: Values<'_>,
+    method: fn(Number, Values<'_>) -> Any,
 ) -> Any {
     let crate::vm::Ref::Number(n) = receiver.unpack_ref() else {
         unreachable!("number method")
     };
-    method(n, args.as_slice())
+    method(n, args)
 }
 
 /// `Number.prototype`'s.
@@ -36,18 +36,18 @@ fn digits(v: crate::vm::VAny<'_>) -> Option<f64> {
 }
 
 /// An `undefined` count is `0`, which `ToIntegerOrInfinity` answers too.
-pub(super) fn to_fixed(n: Number, args: &[Any]) -> Any {
+pub(super) fn to_fixed(n: Number, args: Values<'_>) -> Any {
     let f = digits(argument(args, 0)).unwrap_or(0.0);
     n.to_fixed(f).to_any()
 }
 
-pub(super) fn to_exponential(n: Number, args: &[Any]) -> Any {
+pub(super) fn to_exponential(n: Number, args: Values<'_>) -> Any {
     let f = digits(argument(args, 0));
     n.to_exponential(f).to_any()
 }
 
 /// An `undefined` precision is `ToString`.
-pub(super) fn to_precision(n: Number, args: &[Any]) -> Any {
+pub(super) fn to_precision(n: Number, args: Values<'_>) -> Any {
     match digits(argument(args, 0)) {
         None => n.to_any().to_string().to_any(),
         Some(p) => n.to_precision(p).to_any(),

@@ -3,9 +3,8 @@
 use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::{f64_any, strict_eq, strict_ne};
 use nanvm_lib::vm::{
-    Any, Array, BigInt, Function, Index, Nullish, Object, StaticBigInt, StaticFunction,
-    StaticObject, StaticString, String, ToAny, ToArray, ToObject, Values, ViewAny, ViewFunction,
-    ascii,
+    Any, BigInt, Function, Index, Nullish, Object, StaticBigInt, StaticFunction, StaticObject,
+    StaticString, String, ToAny, ToArray, ToObject, Values, ViewAny, ViewFunction, ascii,
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
@@ -63,7 +62,7 @@ pub fn module() -> Any {
         let _frame = _self.frame();
         let _b35: Any = _frame.item(0).call_args(Values::new(&[Any::view_argument(_args, 0), [f64_any(0x4008000000000000)].to_array().to_any().view(), [f64_any(0x401c000000000000)].to_array().to_any().view()]));
         let _b38: Any = _frame.item(0).call_args(Values::new(&[Any::view_argument(_args, 0), [f64_any(0x4008000000000000)].to_array().to_any().view(), [f64_any(0x401c000000000000)].to_array().to_any().view()]));
-        [strict_eq(_b35.view().dot(Index::Element(0)), _b35.view().dot(Index::Element(1))), strict_eq(_b35.clone().view().dot_index(Index::Element(2)).end_call(_frame.item(1), || Array::default().to_any()).view(), _b35.view().dot(Index::Element(0))), strict_eq(_b35.view().dot(Index::Element(0)).dot_index(Index::Element(1)).end_call(_frame.item(1), || Array::default().to_any()).view(), _b35.view().dot(Index::Element(0)).dot(Index::Element(0))), strict_ne(_b35.view().dot(Index::Element(0)), _b38.view().dot(Index::Element(0))), _b35.view().dot(Index::Element(0)).dot(Index::Element(0)).dot(Index::Element(0)).to_any()].to_array().to_any()
+        [strict_eq(_b35.view().dot(Index::Element(0)), _b35.view().dot(Index::Element(1))), strict_eq(_b35.view().dot_index(Index::Element(2)).end_call_with(_frame.item(1), |call| call(Values::new(&[]))).view(), _b35.view().dot(Index::Element(0))), strict_eq(_b35.view().dot(Index::Element(0)).dot_index(Index::Element(1)).end_call_with(_frame.item(1), |call| call(Values::new(&[]))).view(), _b35.view().dot(Index::Element(0)).dot(Index::Element(0))), strict_ne(_b35.view().dot(Index::Element(0)), _b38.view().dot(Index::Element(0))), _b35.view().dot(Index::Element(0)).dot(Index::Element(0)).dot(Index::Element(0)).to_any()].to_array().to_any()
     } fjs_58 }, 1, [_b30, runtime.clone()], Some(String::from_static(&LITERAL_4))).to_any();
     static FUNCTION_66: StaticFunction = StaticFunction { code: { fn fjs_66(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b9888: Any = f64_any(0x0);

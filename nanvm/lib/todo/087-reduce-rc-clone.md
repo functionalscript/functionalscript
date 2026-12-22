@@ -31,6 +31,9 @@ performance claims.
 
 ### Tasks
 
+- [x] Pass borrowed arguments to native members and generated member calls.
+      Measure time and retain and release counts.
+
 - [x] Borrow Values slots, tryFold inputs and state, reference map lookups
       and native Math arguments. Measure retain and release calls and time.
 
@@ -54,10 +57,9 @@ performance claims.
       ([where the clones are](#where-the-clones-are)).
 - [x] An inspection borrows a slot: a condition, `typeof`, `!` and
       `instanceof` over a parameter or a capture read it where it is.
-- [ ] A call borrows an immutable local in place wherever it reads one. A
-      local read before a later expression operand is a copy today, since
-      that expression can write a loop's slot and the serializer does not
-      tell a slot from a definition there.
+- [x] Borrow immutable locals before computed operands in calls, member
+      access and comparisons. Keep snapshots of mutable slots. Measure
+      generated clones, retain and release calls and tokenizer time.
 - [x] Member access borrows its receiver: `dot`, `option_dot` and
       `member_present` take `&self`, a property step holds a borrowed
       receiver until a later step of its chain makes one, and the Rust
@@ -83,8 +85,9 @@ performance claims.
 - [x] A read of an element or of a property lends the value it finds to a
       reader that only looks at it: a `ViewAny`
       ([a value seen where it lives](#a-value-seen-where-it-lives)).
-- [ ] Extend slot borrowing across branches where every path finishes
-      reading the old value before the write.
+- [x] Borrow loop snapshots across branches and nested calls where every
+      path finishes reading the old value before the write. Measure
+      tokenizer time and retain and release calls.
 - [x] Generate borrowed inputs for arithmetic, comparisons, numeric
       conversions and computed number keys.
 - [ ] The destructuring preamble, `isArray(a) ? a : [...a]`, lends its
@@ -95,8 +98,9 @@ performance claims.
 Truthiness, type checks and equality read a `ViewAny<'_>`; `is_nullish`,
 `is_nan` and formatting inspect borrowed values. `defined` borrows for the
 check before returning ownership. Consuming coercions and arithmetic remain
-available for ownership transfers. The Rust serializer sees a local in place
-when an inspection reads it and evaluates other inspection operands once.
+available for ownership transfers. The Rust serializer reads immutable
+locals in place even when a later operand is computed. A mutable slot
+can still need a snapshot before that computation.
 
 Native Rust now elides top-level aliases of immutable locals and moves a final
 unconditional read into a closure frame or array. A snapshot that spans a write and a read
@@ -113,7 +117,11 @@ runtime the same way.
 Member access sees its receiver: `dot_key`, `dot_index`, their `option_`
 forms and `member_present_key` and `member_present_index` are methods of a
 `ViewAny<'_>`. A property step holds the view its chain opened on, or the
-value an earlier step made. A known member binds a view of the receiver. Array callbacks
+value an earlier step made. A known member binds a view of the receiver.
+Native member calls take `Values`. Generated fixed arguments borrow their
+owners inside the call closure, so temporary results live through dispatch.
+A spread lends its array storage. Dynamic callers can lend a key with
+`dot_view` or `option_dot_view`. Array callbacks
 borrow the element, index and receiver. A fold also borrows its initial
 accumulator until the first callback produces a new value. Sorting moves
 views through the merge and keeps each element once in the output.
@@ -123,10 +131,12 @@ The Rust serializer lends a known place to numeric coercions, computed
 number keys, comparisons and arithmetic. Two computed operands can still
 move. A loop guard comparing the slot to a literal can read it directly,
 as can a single update like `x = x + x`. For a named snapshot, the
-serializer counts the direct uses in consecutive eager calculations and
-compares that count with all reads of the binding. It stops at a write,
-nested evaluation or possible escape. A later use keeps the snapshot
-owned.
+serializer counts the reads consumed by calculations and fixed calls,
+including calls nested in larger expressions. It follows each branch
+separately, stopping at a write or nested statement block and leaving
+the code after a join uncounted. The snapshot borrows only when that
+count accounts for every read. A later use or escaping alias keeps the
+snapshot owned.
 
 The remaining copies fall into three groups.
 

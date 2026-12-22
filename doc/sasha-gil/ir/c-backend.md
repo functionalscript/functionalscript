@@ -367,13 +367,27 @@ owner picks the recommended options.
 | Slice | Content | Done when |
 | --- | --- | --- |
 | c1 | Emitter skeleton: integer ranges, `f64`, `bool`, `let`, operators, `match` of `bool`, `block`/`br`, `loop`, direct calls, `trap` as abort; golden text proofs; the shared helpers module | the first-slice WASM emitter proofs have C twins with the same answers |
-| c2 | Products and struct results, sealed types and `kind`, `code`/`call_ref` table, constants and `init`, literals, start and the data segment, L0 `Memory` and the reserved buffer | every emitter proof program runs as C |
+| c2 | Struct results (once the checker takes them), sealed types and `kind`, `code`/`call_ref` table, constants and `init`, literals, start and the data segment, L0 `Memory` and the reserved buffer | every emitter proof program runs as C |
 | c3 | `setjmp`/`longjmp` entries, throws, `has_thrown`/`take_thrown`/`recover_to`, debug trap reasons, debug memory and signature checks; the recovery proofs ported | the recovery and trap-text proofs pass on C |
 | c4 | C host library: admission, readers, `program.h`; the benchmark runner in C | M1: benchmark bits equal V8's; timings beside V8 and wasm2c |
 | c5 | Effect runner for the CLI's commands, step release, large stack thread | M2: a small CLI program gives the same output as on Node |
 | c6 | Driver `--target c`, multi-file output, build script, C size threshold for adaptive inlining | M3 stage 1: the compiler builds through C and initializes |
 | c7 | Compile `fjs/stable.f.js` with the C-built compiler | M3: byte-identical to Node |
 | later | `fn_*` callbacks (callMany), instance struct if needed, wide integers | as needed |
+
+Status of c1 (2026-12-21): the emitter is
+[`fjs/ir/c`](../../../fjs/ir/c/module.f.js), with golden text proofs.
+Products inside a body came with it, since a product is its fields'
+values; the checker takes no parameter and no result of more than one
+value yet, so no `struct` result is needed. Shift counts need no mask: the
+checker's ranges keep a count below its word's width. `sqrt` and `fabs`
+are `__builtin_sqrt` and `__builtin_fabs`, which still call libm at `-O0`,
+so a build links `-lm`. Checked outside CI on the modules of the WASM
+emitter's proofs that c1 takes (`samples`, `corners`, `bits`, `narrowing`,
+and the scalar functions of `loops` and `records`) and the proof's own
+`extras`: 5,100 calls, each with the same answer from V8 running the WASM
+emitter's code and from the C built by clang 18 and gcc 13 at `-O0` and
+`-O2`, traps included.
 
 The earlier rough estimate was 2–3 weeks to M3. c1–c4 are about a week of
 emitter and host work. c5–c7 depend on lowering time: building the

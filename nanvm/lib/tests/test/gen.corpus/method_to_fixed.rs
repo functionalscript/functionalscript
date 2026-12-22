@@ -3,7 +3,7 @@
 use crate::harness::*;
 use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::{f64_any, string_any};
-use nanvm_lib::vm::{BigInt, StaticBigInt, ToAny, member_functions};
+use nanvm_lib::vm::{BigInt, StaticBigInt, ToAny, Values, member_functions};
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
     // SAFETY: this generated program declares one constant for each literal value.
@@ -12,27 +12,27 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
-    check("half", || { f64_any(0x3fe0000000000000).view().known_dot(&member_functions::TO_FIXED).end_call(|| [f64_any(0x0)]) }, string_any("1"));
-    check("twoAndAHalf", || { f64_any(0x4004000000000000).view().known_dot(&member_functions::TO_FIXED).end_call(|| [f64_any(0x0)]) }, string_any("3"));
-    check("tie", || { f64_any(0x3ff4000000000000).view().known_dot(&member_functions::TO_FIXED).end_call(|| [f64_any(0x3ff0000000000000)]) }, string_any("1.3"));
-    check("belowTheDecimal", || { f64_any(0x3ff0147ae147ae14).view().known_dot(&member_functions::TO_FIXED).end_call(|| [f64_any(0x4000000000000000)]) }, string_any("1.00"));
-    check("belowTheTie", || { f64_any(0x3ff7333333333333).view().known_dot(&member_functions::TO_FIXED).end_call(|| [f64_any(0x3ff0000000000000)]) }, string_any("1.4"));
-    check("negative", || { f64_any(0xbff8000000000000).view().known_dot(&member_functions::TO_FIXED).end_call(|| [f64_any(0x0)]) }, string_any("-2"));
-    check("negativeTie", || { f64_any(0xc004000000000000).view().known_dot(&member_functions::TO_FIXED).end_call(|| [f64_any(0x0)]) }, string_any("-3"));
-    check("negativeToZero", || { f64_any(0xbfb999999999999a).view().known_dot(&member_functions::TO_FIXED).end_call(|| [f64_any(0x0)]) }, string_any("-0"));
-    check("negativeZero", || { f64_any(0x8000000000000000).view().known_dot(&member_functions::TO_FIXED).end_call(|| [f64_any(0x4000000000000000)]) }, string_any("0.00"));
-    check("smallNegative", || { f64_any(0xbe7ad7f29abcaf48).view().known_dot(&member_functions::TO_FIXED).end_call(|| [f64_any(0x4000000000000000)]) }, string_any("-0.00"));
-    check("noArgument", || { f64_any(0x3ff8000000000000).view().known_dot(&member_functions::TO_FIXED).end_call(|| []) }, string_any("2"));
-    check("exact", || { f64_any(0x3fb999999999999a).view().known_dot(&member_functions::TO_FIXED).end_call(|| [f64_any(0x4039000000000000)]) }, string_any("0.1000000000000000055511151"));
-    check("large", || { f64_any(0x4415af1d78b58c40).view().known_dot(&member_functions::TO_FIXED).end_call(|| [f64_any(0x4000000000000000)]) }, string_any("100000000000000000000.00"));
-    check("tooLarge", || { f64_any(0x444b1ae4d6e2ef50).view().known_dot(&member_functions::TO_FIXED).end_call(|| [f64_any(0x4000000000000000)]) }, string_any("1e+21"));
-    check("tiny", || { f64_any(0x3e7ad7f29abcaf48).view().known_dot(&member_functions::TO_FIXED).end_call(|| [f64_any(0x4024000000000000)]) }, string_any("0.0000001000"));
-    check("nan", || { f64_any(0x7ff8000000000000).view().known_dot(&member_functions::TO_FIXED).end_call(|| [f64_any(0x4000000000000000)]) }, string_any("NaN"));
-    check("infinity", || { f64_any(0x7ff0000000000000).view().known_dot(&member_functions::TO_FIXED).end_call(|| [f64_any(0x4000000000000000)]) }, string_any("Infinity"));
-    check("hundred", || { f64_any(0x3ff0000000000000).view().known_dot(&member_functions::TO_FIXED).end_call(|| [f64_any(0x4059000000000000)]) }, string_any("1.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"));
-    check_throws("tooManyDigits", || { f64_any(0x3ff0000000000000).view().known_dot(&member_functions::TO_FIXED).end_call(|| [f64_any(0x4059400000000000)]) });
-    check_throws("negativeDigits", || { f64_any(0x3ff0000000000000).view().known_dot(&member_functions::TO_FIXED).end_call(|| [f64_any(0xbff0000000000000)]) });
-    check_throws("infinityTooManyDigits", || { f64_any(0x7ff0000000000000).view().known_dot(&member_functions::TO_FIXED).end_call(|| [f64_any(0x4059400000000000)]) });
+    check("half", || { f64_any(0x3fe0000000000000).view().known_dot(&member_functions::TO_FIXED).end_call_with(|call| call(Values::new(&[f64_any(0x0).view()]))) }, string_any("1"));
+    check("twoAndAHalf", || { f64_any(0x4004000000000000).view().known_dot(&member_functions::TO_FIXED).end_call_with(|call| call(Values::new(&[f64_any(0x0).view()]))) }, string_any("3"));
+    check("tie", || { f64_any(0x3ff4000000000000).view().known_dot(&member_functions::TO_FIXED).end_call_with(|call| call(Values::new(&[f64_any(0x3ff0000000000000).view()]))) }, string_any("1.3"));
+    check("belowTheDecimal", || { f64_any(0x3ff0147ae147ae14).view().known_dot(&member_functions::TO_FIXED).end_call_with(|call| call(Values::new(&[f64_any(0x4000000000000000).view()]))) }, string_any("1.00"));
+    check("belowTheTie", || { f64_any(0x3ff7333333333333).view().known_dot(&member_functions::TO_FIXED).end_call_with(|call| call(Values::new(&[f64_any(0x3ff0000000000000).view()]))) }, string_any("1.4"));
+    check("negative", || { f64_any(0xbff8000000000000).view().known_dot(&member_functions::TO_FIXED).end_call_with(|call| call(Values::new(&[f64_any(0x0).view()]))) }, string_any("-2"));
+    check("negativeTie", || { f64_any(0xc004000000000000).view().known_dot(&member_functions::TO_FIXED).end_call_with(|call| call(Values::new(&[f64_any(0x0).view()]))) }, string_any("-3"));
+    check("negativeToZero", || { f64_any(0xbfb999999999999a).view().known_dot(&member_functions::TO_FIXED).end_call_with(|call| call(Values::new(&[f64_any(0x0).view()]))) }, string_any("-0"));
+    check("negativeZero", || { f64_any(0x8000000000000000).view().known_dot(&member_functions::TO_FIXED).end_call_with(|call| call(Values::new(&[f64_any(0x4000000000000000).view()]))) }, string_any("0.00"));
+    check("smallNegative", || { f64_any(0xbe7ad7f29abcaf48).view().known_dot(&member_functions::TO_FIXED).end_call_with(|call| call(Values::new(&[f64_any(0x4000000000000000).view()]))) }, string_any("-0.00"));
+    check("noArgument", || { f64_any(0x3ff8000000000000).view().known_dot(&member_functions::TO_FIXED).end_call_with(|call| call(Values::new(&[]))) }, string_any("2"));
+    check("exact", || { f64_any(0x3fb999999999999a).view().known_dot(&member_functions::TO_FIXED).end_call_with(|call| call(Values::new(&[f64_any(0x4039000000000000).view()]))) }, string_any("0.1000000000000000055511151"));
+    check("large", || { f64_any(0x4415af1d78b58c40).view().known_dot(&member_functions::TO_FIXED).end_call_with(|call| call(Values::new(&[f64_any(0x4000000000000000).view()]))) }, string_any("100000000000000000000.00"));
+    check("tooLarge", || { f64_any(0x444b1ae4d6e2ef50).view().known_dot(&member_functions::TO_FIXED).end_call_with(|call| call(Values::new(&[f64_any(0x4000000000000000).view()]))) }, string_any("1e+21"));
+    check("tiny", || { f64_any(0x3e7ad7f29abcaf48).view().known_dot(&member_functions::TO_FIXED).end_call_with(|call| call(Values::new(&[f64_any(0x4024000000000000).view()]))) }, string_any("0.0000001000"));
+    check("nan", || { f64_any(0x7ff8000000000000).view().known_dot(&member_functions::TO_FIXED).end_call_with(|call| call(Values::new(&[f64_any(0x4000000000000000).view()]))) }, string_any("NaN"));
+    check("infinity", || { f64_any(0x7ff0000000000000).view().known_dot(&member_functions::TO_FIXED).end_call_with(|call| call(Values::new(&[f64_any(0x4000000000000000).view()]))) }, string_any("Infinity"));
+    check("hundred", || { f64_any(0x3ff0000000000000).view().known_dot(&member_functions::TO_FIXED).end_call_with(|call| call(Values::new(&[f64_any(0x4059000000000000).view()]))) }, string_any("1.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"));
+    check_throws("tooManyDigits", || { f64_any(0x3ff0000000000000).view().known_dot(&member_functions::TO_FIXED).end_call_with(|call| call(Values::new(&[f64_any(0x4059400000000000).view()]))) });
+    check_throws("negativeDigits", || { f64_any(0x3ff0000000000000).view().known_dot(&member_functions::TO_FIXED).end_call_with(|call| call(Values::new(&[f64_any(0xbff0000000000000).view()]))) });
+    check_throws("infinityTooManyDigits", || { f64_any(0x7ff0000000000000).view().known_dot(&member_functions::TO_FIXED).end_call_with(|call| call(Values::new(&[f64_any(0x4059400000000000).view()]))) });
     static LITERAL_0: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Positive, &WORDS) };
-    check_throws("bigint", || { f64_any(0x3ff0000000000000).view().known_dot(&member_functions::TO_FIXED).end_call(|| [BigInt::from_static(&LITERAL_0).to_any()]) });
+    check_throws("bigint", || { f64_any(0x3ff0000000000000).view().known_dot(&member_functions::TO_FIXED).end_call_with(|call| call(Values::new(&[BigInt::from_static(&LITERAL_0).to_any().view()]))) });
 }

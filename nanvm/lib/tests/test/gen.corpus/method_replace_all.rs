@@ -12,26 +12,26 @@ pub fn run() {
     static LITERAL_0: StaticString = { static UNITS: [u8; 4] = *b"aXbX"; ascii(&UNITS) };
     static LITERAL_1: StaticString = { static UNITS: [u8; 1] = *b"X"; ascii(&UNITS) };
     static LITERAL_2: StaticString = { static UNITS: [u8; 1] = *b"-"; ascii(&UNITS) };
-    check("all", || { String::from_static(&LITERAL_0).to_any().view().known_dot(&member_functions::REPLACE_ALL).end_call(|| [String::from_static(&LITERAL_1).to_any(), String::from_static(&LITERAL_2).to_any()]) }, string_any("a-b-"));
+    check("all", || { String::from_static(&LITERAL_0).to_any().view().known_dot(&member_functions::REPLACE_ALL).end_call_with(|call| call(Values::new(&[String::from_static(&LITERAL_1).to_any().view(), String::from_static(&LITERAL_2).to_any().view()]))) }, string_any("a-b-"));
     static LITERAL_3: StaticString = { static UNITS: [u8; 4] = *b"$&$&"; ascii(&UNITS) };
-    check("template", || { String::from_static(&LITERAL_0).to_any().view().known_dot(&member_functions::REPLACE_ALL).end_call(|| [String::from_static(&LITERAL_1).to_any(), String::from_static(&LITERAL_3).to_any()]) }, string_any("aXXbXX"));
+    check("template", || { String::from_static(&LITERAL_0).to_any().view().known_dot(&member_functions::REPLACE_ALL).end_call_with(|call| call(Values::new(&[String::from_static(&LITERAL_1).to_any().view(), String::from_static(&LITERAL_3).to_any().view()]))) }, string_any("aXXbXX"));
     static LITERAL_4: StaticString = { static UNITS: [u8; 2] = *b"ab"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_5;
-    check("emptyPattern", || { String::from_static(&LITERAL_4).to_any().view().known_dot(&member_functions::REPLACE_ALL).end_call(|| [String::from_static(&LITERAL_5).to_any(), String::from_static(&LITERAL_2).to_any()]) }, string_any("-a-b-"));
+    check("emptyPattern", || { String::from_static(&LITERAL_4).to_any().view().known_dot(&member_functions::REPLACE_ALL).end_call_with(|call| call(Values::new(&[String::from_static(&LITERAL_5).to_any().view(), String::from_static(&LITERAL_2).to_any().view()]))) }, string_any("-a-b-"));
     static LITERAL_6: StaticString = { static UNITS: [u8; 3] = *b"aaa"; ascii(&UNITS) };
     static LITERAL_7: StaticString = { static UNITS: [u8; 2] = *b"aa"; ascii(&UNITS) };
     static LITERAL_8: StaticString = { static UNITS: [u8; 1] = *b"b"; ascii(&UNITS) };
-    check("nonOverlapping", || { String::from_static(&LITERAL_6).to_any().view().known_dot(&member_functions::REPLACE_ALL).end_call(|| [String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_8).to_any()]) }, string_any("ba"));
+    check("nonOverlapping", || { String::from_static(&LITERAL_6).to_any().view().known_dot(&member_functions::REPLACE_ALL).end_call_with(|call| call(Values::new(&[String::from_static(&LITERAL_7).to_any().view(), String::from_static(&LITERAL_8).to_any().view()]))) }, string_any("ba"));
     static LITERAL_9: StaticString = { static UNITS: [u8; 1] = *b"z"; ascii(&UNITS) };
-    check("none", || { String::from_static(&LITERAL_4).to_any().view().known_dot(&member_functions::REPLACE_ALL).end_call(|| [String::from_static(&LITERAL_9).to_any(), String::from_static(&LITERAL_2).to_any()]) }, string_any("ab"));
+    check("none", || { String::from_static(&LITERAL_4).to_any().view().known_dot(&member_functions::REPLACE_ALL).end_call_with(|call| call(Values::new(&[String::from_static(&LITERAL_9).to_any().view(), String::from_static(&LITERAL_2).to_any().view()]))) }, string_any("ab"));
     static LITERAL_10: StaticString = { static UNITS: [u8; 11] = *b"(...$0)=>$0"; ascii(&UNITS) };
     check("positions", || {
-        String::from_static(&LITERAL_0).to_any().view().known_dot(&member_functions::REPLACE_ALL).end_call(|| [String::from_static(&LITERAL_1).to_any(), { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
+        String::from_static(&LITERAL_0).to_any().view().known_dot(&member_functions::REPLACE_ALL).end_call_with(|call| call(Values::new(&[String::from_static(&LITERAL_1).to_any().view(), ({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _b54: Any = Any::rest(_args, 0).to_any();
             _b54.clone()
-        } fjs_1 }, length: 0, text: Some(&LITERAL_10) }; Function::from_static(&VALUE).to_any() }])
+        } fjs_1 }, length: 0, text: Some(&LITERAL_10) }; Function::from_static(&VALUE).to_any() }).view()])))
     }, string_any("aX,1,aXbXbX,3,aXbX"));
     static LITERAL_11: StaticString = { static UNITS: [u8; 2] = *b"$`"; ascii(&UNITS) };
-    check("before", || { String::from_static(&LITERAL_0).to_any().view().known_dot(&member_functions::REPLACE_ALL).end_call(|| [String::from_static(&LITERAL_1).to_any(), String::from_static(&LITERAL_11).to_any()]) }, string_any("aabaXb"));
-    check("empty", || { String::from_static(&LITERAL_5).to_any().view().known_dot(&member_functions::REPLACE_ALL).end_call(|| [String::from_static(&LITERAL_5).to_any(), String::from_static(&LITERAL_2).to_any()]) }, string_any("-"));
+    check("before", || { String::from_static(&LITERAL_0).to_any().view().known_dot(&member_functions::REPLACE_ALL).end_call_with(|call| call(Values::new(&[String::from_static(&LITERAL_1).to_any().view(), String::from_static(&LITERAL_11).to_any().view()]))) }, string_any("aabaXb"));
+    check("empty", || { String::from_static(&LITERAL_5).to_any().view().known_dot(&member_functions::REPLACE_ALL).end_call_with(|call| call(Values::new(&[String::from_static(&LITERAL_5).to_any().view(), String::from_static(&LITERAL_2).to_any().view()]))) }, string_any("-"));
 }

@@ -681,7 +681,7 @@ pub fn module() -> Any {
                         _frame.item(0).to_any()
                     } fjs_663 }, 0, [_b782612.clone()], Some(String::from_static(&LITERAL_11))).to_any()), spread_item(_b782612.clone())])].to_array().to_any() };
                     if _b675.view().dot(Index::Element(0)).strict_ne(String::from_static(&LITERAL_3).to_any().view()) { if _b675.view().dot(Index::Element(0)).strict_eq(String::from_static(&LITERAL_2).to_any().view()) {
-                        let _b693: Any = Function::function_with_text({ fn slice(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::view_argument(_args, 0).known_dot(&member_functions::SLICE).end_call(|| [Any::argument(_args, 1), Any::argument(_args, 2)]) } slice }, 3, [], Some(String::from_static(&LITERAL_16))).to_any();
+                        let _b693: Any = Function::function_with_text({ fn slice(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::view_argument(_args, 0).known_dot(&member_functions::SLICE).end_call_with(|call| call(Values::new(&[Any::view_argument(_args, 1), Any::view_argument(_args, 2)]))) } slice }, 3, [], Some(String::from_static(&LITERAL_16))).to_any();
                         let _b1135106: Any = [String::from_static(&LITERAL_4).to_any(), f64_any(0x0), {
                             let _b690: Any = spread_array([spread_item(_b675.view().dot(Index::Element(1)).to_any())]);
                             [_b690.view().dot(Index::Element(0)).to_any(), _b690.view().dot(Index::Element(1)).to_any(), _b693.view().call_args(Values::new(&[_b690.view(), f64_any(0x4000000000000000).view()]))].to_array().to_any()
@@ -711,7 +711,7 @@ pub fn module() -> Any {
                 let _b1133547: Any = spread_array([value_item(_b708.view().dot(Index::Element(2)).dot(Index::Element(0)).to_any()), value_item(_b708.view().dot(Index::Element(2)).dot(Index::Element(1)).to_any()), spread_item(_b708.view().dot(Index::Element(2)).dot(Index::Element(2)).to_any())]);
                 let _b1135111: ViewAny<'_> = _b1133547.view().dot(Index::Element(0));
                 let _b1135112: ViewAny<'_> = _b1133547.view().dot(Index::Element(1));
-                let _b1135113: Any = Function::function_with_text({ fn slice(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::view_argument(_args, 0).known_dot(&member_functions::SLICE).end_call(|| [Any::argument(_args, 1), Any::argument(_args, 2)]) } slice }, 3, [], Some(String::from_static(&LITERAL_16))).to_any().view().call_args(Values::new(&[_b1133547.view(), f64_any(0x4000000000000000).view()]));
+                let _b1135113: Any = Function::function_with_text({ fn slice(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::view_argument(_args, 0).known_dot(&member_functions::SLICE).end_call_with(|call| call(Values::new(&[Any::view_argument(_args, 1), Any::view_argument(_args, 2)]))) } slice }, 3, [], Some(String::from_static(&LITERAL_16))).to_any().view().call_args(Values::new(&[_b1133547.view(), f64_any(0x4000000000000000).view()]));
                 _b1135091 = _b1135111.to_any();
                 _b1135092 = _b1135112.to_any();
                 _b1135093 = _b1135113;
@@ -745,8 +745,8 @@ pub fn module() -> Any {
                 } else {
                     let _b747: Any = if _b853760.view().dot(Index::Element(0)).strict_eq(f64_any(0x0).view()) { [String::from_static(&LITERAL_1).to_any(), _b853760.view().dot(Index::Element(1)).to_any()].to_array().to_any() } else { [String::from_static(&LITERAL_2).to_any(), [_b853760.view().dot(Index::Element(0)) - f64_any(0x3ff0000000000000).view(), _b853760.view().dot(Index::Element(1)) + f64_any(0x3ff0000000000000).view()].to_array().to_any()].to_array().to_any() };
                     if _b747.view().dot(Index::Element(0)).strict_ne(String::from_static(&LITERAL_3).to_any().view()) { if _b747.view().dot(Index::Element(0)).strict_eq(String::from_static(&LITERAL_2).to_any().view()) {
-                        let _b761: Any = Function::function_with_text({ fn slice(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::view_argument(_args, 0).known_dot(&member_functions::SLICE).end_call(|| [Any::argument(_args, 1), Any::argument(_args, 2)]) } slice }, 3, [], Some(String::from_static(&LITERAL_16))).to_any();
-                        let _b1135126: Any = [String::from_static(&LITERAL_4).to_any(), f64_any(0x0), [_b761.clone().view().call_args(Values::new(&[spread_array([spread_item(_b747.view().dot(Index::Element(1)).to_any())]).view(), f64_any(0x0).view()]))].to_array().to_any()].to_array().to_any();
+                        let _b761: Any = Function::function_with_text({ fn slice(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::view_argument(_args, 0).known_dot(&member_functions::SLICE).end_call_with(|call| call(Values::new(&[Any::view_argument(_args, 1), Any::view_argument(_args, 2)]))) } slice }, 3, [], Some(String::from_static(&LITERAL_16))).to_any();
+                        let _b1135126: Any = [String::from_static(&LITERAL_4).to_any(), f64_any(0x0), [_b761.view().call_args(Values::new(&[spread_array([spread_item(_b747.view().dot(Index::Element(1)).to_any())]).view(), f64_any(0x0).view()]))].to_array().to_any()].to_array().to_any();
                         _b1135123 = _b1135126;
                         break '_loop773;
                     } else {
@@ -770,7 +770,7 @@ pub fn module() -> Any {
                 break '_loop791;
             } else {
                 let _b1133613: Any = spread_array([spread_item(_b778.view().dot(Index::Element(2)).dot(Index::Element(0)).to_any())]);
-                let _b1135131: Any = Function::function_with_text({ fn slice(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::view_argument(_args, 0).known_dot(&member_functions::SLICE).end_call(|| [Any::argument(_args, 1), Any::argument(_args, 2)]) } slice }, 3, [], Some(String::from_static(&LITERAL_16))).to_any().view().call_args(Values::new(&[_b1133613.view(), f64_any(0x0).view()]));
+                let _b1135131: Any = Function::function_with_text({ fn slice(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::view_argument(_args, 0).known_dot(&member_functions::SLICE).end_call_with(|call| call(Values::new(&[Any::view_argument(_args, 1), Any::view_argument(_args, 2)]))) } slice }, 3, [], Some(String::from_static(&LITERAL_16))).to_any().view().call_args(Values::new(&[_b1133613.view(), f64_any(0x0).view()]));
                 _b1135117 = _b1135131;
                 continue '_loop791;
             }

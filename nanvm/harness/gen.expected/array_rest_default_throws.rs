@@ -23,7 +23,7 @@ pub fn module() -> Any {
         let _b6: Any = if _b3.view().instanceof_(Constructor::Array).view().to_boolean() { _b3.clone() } else { spread_array([spread_item(_b3.clone())]) };
         let _b7: Any = _b6.view().dot(Index::Element(0)).to_any();
         let _b907: Any = if _b7.view().strict_eq(Nullish::Undefined.to_any().view()) { _b1.view().call_args(Values::new(&[])) } else { _b7.clone() };
-        let _b908: Any = _b6.clone().view().known_dot(&member_functions::SLICE).end_call(|| [f64_any(0x3ff0000000000000)]);
+        let _b908: Any = _b6.view().known_dot(&member_functions::SLICE).end_call_with(|call| call(Values::new(&[f64_any(0x3ff0000000000000).view()])));
         { static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_3, StaticAny::number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() }
     }), (String::from_static(&LITERAL_4), Nullish::Undefined.to_any())].to_object().to_any()
 }

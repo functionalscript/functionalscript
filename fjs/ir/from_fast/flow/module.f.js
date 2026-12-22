@@ -565,22 +565,34 @@ const mostFixed = arities.length - 1
 const fixing = imports => imports.some(([k, i]) => k === 'Arrays' && i.functions.some(([name]) => name === 'call_0'))
 
 /**
- * The arity of the fixed code of a function of `parameters`, `rest` and
- * `group` (M4): one whose code takes its arguments one by one, not as an
+ * The arity of the fixed code of a function `f` of `group` (M4): one whose code takes its arguments one by one, not as an
  * array; or `null` for one of a group, of a rest parameter or of more than
  * three parameters, and in a module that imports no `Arrays` that makes one.
  *
- * @type {(imports: readonly (readonly [string, Interface])[], parameters: readonly unknown[], rest: unknown, group: unknown) => number | null}
+ * @type {(imports: readonly (readonly [string, Interface])[], f: { readonly parameters: readonly unknown[], readonly rest: unknown }, group: unknown) => number | null}
  */
-export const fixedOf = (imports, parameters, rest, group) => group === undefined && rest === null && parameters.length <= mostFixed && fixing(imports) ? parameters.length : null
+export const fixedOf = (imports, { parameters, rest }, group) => group === undefined && rest === null && parameters.length <= mostFixed && fixing(imports) ? parameters.length : null
 
 /** The parameters of a lifted code: `#self` and `#args`, or `#self` and one `#aj` for each of `p`, fixed. @type {(p: number | null) => readonly (readonly [string, Type])[]} */
 export const codeParams = p => [['#self', func], ...p === null ? /** @type {const} */ ([['#args', only(any, 'array')]]) : arities.slice(0, p).map(j => /** @type {const} */ ([`#a${j}`, any]))]
 
-/** A function value of code `c`, `frame` and `length`, of no text: `make_fixed_p` of a fixed code of `p` parameters, else `make_function`. @type {(p: number | null, c: Term, frame: Term, length: Term) => Term} */
+/** The row of `Arrays` that begins a function in place: `fixed_begin_p` for a fixed code of `p` parameters, else `function_begin`. @type {(p: number | null) => string} */
+const begunOf = p => p === null ? 'function_begin' : `fixed_begin_${p}`
+
+/**
+ * A function value of code `c`, fixed of `p` parameters or not, and
+ * `length`, of no text, built in place from its captures `xs`: a slot per
+ * capture, with no frame array (M2B).
+ *
+ * @type {(p: number | null, c: Term, length: Term) => (xs: readonly Term[]) => Term}
+ */
+export const builtOf = (p, c, length) => xs => xs.reduce((g, x) => call('Arrays', 'function_push', [g, x]),
+    call('Arrays', begunOf(p), [c, n(BigInt(xs.length)), length, constant('Any', 'undefined')]))
+
+/** A function value of code `c`, the empty frame `frame` and `length`, of no text: `fixed_begin_p` of no captures for a fixed code of `p` parameters, else `make_function`. @type {(p: number | null, c: Term, frame: Term, length: Term) => Term} */
 export const madeOf = (p, c, frame, length) => p === null
     ? call('Functions', 'make_function', [c, frame, length, constant('Any', 'undefined')])
-    : call('Arrays', `make_fixed_${p}`, [c, frame, length, constant('Any', 'undefined')])
+    : call('Arrays', begunOf(p), [c, n(0n), length, constant('Any', 'undefined')])
 
 /**
  * The call of a callee `f` of type `ft`, a term that does nothing, on the

@@ -26,8 +26,8 @@
  *   (no-Rust 7b1). `text` and Functions' `length` read a function of
  *   either heap: a host's function stays the host's. `frame` reads a
  *   function of the IR heap; a host function has no frame a program reads.
- * - **A code of at most three parameters may be fixed** (M4): `make_fixed_p`
- *   makes a function whose code takes `(self, a0, ..., a(p-1))`, all
+ * - **A code of at most three parameters may be fixed** (M4): `fixed_begin_p`
+ *   begins a function whose code takes `(self, a0, ..., a(p-1))`, all
  *   borrowed, and marks its code word with bit 53 and `p` in bits 54 and 55
  *   (bit 52 marks a member of a group). `call_k` calls a function on `k`
  *   arguments with no array of them where its code is fixed, `undefined`
@@ -121,26 +121,20 @@ const isHolder = b => if_(isIrContainerTerm(b), true_, isIrFunctionTerm(b))
 const codeWord = (p, body) => let_('code_word', memoryOf('load64', [slotOf(p, n(1n))]), body)
 
 /**
- * The body of `make_function` and of each `make_fixed`: a new function of
- * the code `c`, with `flags` in its code word.
+ * The body of `function_begin` and of each `fixed_begin`: a new function of
+ * the code `c`, with `flags` in its code word, built in place.
  *
- * @type {(flags: Term) => (c: Term, frame: Term, length: Term, t: Term) => Term}
+ * @type {(flags: Term) => (c: Term, k: Term, length: Term, t: Term) => Term}
  */
-const madeOf = flags => (c, frame, length, t) =>
-        if_(le(length, n(mostLength)),
-            let_('slots', call('self', 'length', [frame]), k => if_(le(k, n(most - before)), let_('count', add(k, n(before)), count =>
-                let_('made', seal(func, or(n(IR_FUNCTION), call('Heap', 'alloc', [n(functionType), add(n(16n), shl(count, n(3n)))]))), f =>
-                    let_('q', blockTerm(unseal(f)), q =>
-                        let_('header', memoryOf('store64', [q, header(count, count)]), () =>
-                            let_('parked', memoryOf('store64', [past(q, n(8n)), n(0n)]), () =>
-                                let_('texted', call('self', 'store_owned', [slotOf(q, n(0n)), t]), () =>
-                                    let_('coded', memoryOf('store64', [slotOf(q, n(1n)), or(flags, or(shl(length, n(32n)), code_bits(c)))]), () =>
-                                        let_('framed', loop('capture', [['j', index, n(0n)]], j => if_(lt(j, k),
-                                            let_('captured', call('self', 'item', [frame, j]), x =>
-                                                let_('stored', call('self', 'store_owned', [slotOf(q, add(j, n(before))), x]), () =>
-                                                    next('capture', [['j', add(j, n(1n))]]))),
-                                            make([]))), () => f)))))))), misuse('out of memory'))),
-            misuse('not a value'))
+const begunOf = flags => (c, k, length, t) =>
+        if_(le(length, n(mostLength)), if_(le(k, n(most - before)), let_('room', add(k, n(before)), room =>
+            let_('begun', seal(func, or(n(IR_FUNCTION), call('Heap', 'alloc', [n(functionType), add(n(16n), shl(room, n(3n)))]))), f =>
+                let_('bq', blockTerm(unseal(f)), q =>
+                    let_('bheader', memoryOf('store64', [q, header(room, n(before))]), () =>
+                        let_('bparked', memoryOf('store64', [past(q, n(8n)), n(0n)]), () =>
+                            let_('btexted', call('self', 'store_owned', [slotOf(q, n(0n)), t]), () =>
+                                let_('bcoded', memoryOf('store64', [slotOf(q, n(1n)), or(flags, or(shl(length, n(32n)), code_bits(c)))]), () => f))))))),
+            misuse('out of memory')), misuse('not a value'))
 
 /**
  * The functions of the function values of the IR heap, of the box check
@@ -155,11 +149,35 @@ const functionsOf = block => [
     ['load_text', slot('load', fn([['a', address]], text, a => seal(text, call('self', 'dup', [memoryOf('load64', [a])]))))],
     // A new function of the code `c`, which `call` calls, an owner of each item of `frame`, an array of the IR heap,
     // in its slots, its `length` and its text.
-    ['make_function', fn([['c', functionCode], own('frame', array), ['length', index], own('text', text)], func, madeOf(n(0n)))],
-    // A new function as `make_function` makes one, of fixed code of `p` parameters, which `call` and each `call_k`
+    ['make_function', fn([['c', functionCode], own('frame', array), ['length', index], own('text', text)], func, (c, frame, length, t) =>
+        if_(le(length, n(mostLength)),
+            let_('slots', call('self', 'length', [frame]), k => if_(le(k, n(most - before)), let_('count', add(k, n(before)), count =>
+                let_('made', seal(func, or(n(IR_FUNCTION), call('Heap', 'alloc', [n(functionType), add(n(16n), shl(count, n(3n)))]))), f =>
+                    let_('q', blockTerm(unseal(f)), q =>
+                        let_('header', memoryOf('store64', [q, header(count, count)]), () =>
+                            let_('parked', memoryOf('store64', [past(q, n(8n)), n(0n)]), () =>
+                                let_('texted', call('self', 'store_owned', [slotOf(q, n(0n)), t]), () =>
+                                    let_('coded', memoryOf('store64', [slotOf(q, n(1n)), or(shl(length, n(32n)), code_bits(c))]), () =>
+                                        let_('framed', loop('capture', [['j', index, n(0n)]], j => if_(lt(j, k),
+                                            let_('captured', call('self', 'item', [frame, j]), x =>
+                                                let_('stored', call('self', 'store_owned', [slotOf(q, add(j, n(before))), x]), () =>
+                                                    next('capture', [['j', add(j, n(1n))]]))),
+                                            make([]))), () => f)))))))), misuse('out of memory'))),
+            misuse('not a value')))],
+    // A new function of the code `c`, its `length` and its text, built in place as an array is (M2B): room for `k`
+    // captures and none yet, so its count of slots is the text and the code word alone until `function_push`.
+    ['function_begin', fn([['c', functionCode], ['k', index], ['length', index], own('text', text)], func, begunOf(n(0n)))],
+    // A function begun as `function_begin` begins one, of fixed code of `p` parameters, which `call` and each `call_k`
     // call on its arguments one by one (M4).
-    ...arities.map(p => /** @type {const} */ ([`make_fixed_${p}`, fn([['c', fixedCode(p)], own('frame', array), ['length', index], own('text', text)], func,
-        madeOf(n(FIXED | BigInt(p) << 54n)))])),
+    ...arities.map(p => /** @type {const} */ ([`fixed_begin_${p}`, fn([['c', fixedCode(p)], ['k', index], ['length', index], own('text', text)], func,
+        begunOf(n(FIXED | BigInt(p) << 54n)))])),
+    // The function `f` that `function_begin` began, with the capture `v` in the next slot of its frame. A function
+    // whose frame is full is misuse.
+    ['function_push', fn([own('f', func), own('v', any)], func, (f, v) => let_('fp', call('Heap', 'check', [block(unseal(f))]), p =>
+        sizes(p, (count, room) => if_(lt(count, room),
+            let_('pushed', call('self', 'store_owned', [slotOf(p, count), v]), () =>
+                let_('fcounted', memoryOf('store32', [p, add(count, n(1n))]), () => f)),
+            misuse('a full frame')))))],
     // A new function of member `m` of a group (functions.md, B2 of #4631): the code `c` of the member, its `length`,
     // and in its one frame slot an owner of `group`, the array of the group's captures, which each member of the
     // group shares. Its code word keeps `m` in bits 48 to 50 and a 1 in bit 52, so `member_same` and `member_address` tell one
@@ -258,7 +276,7 @@ const holds = holdsOf(isHolder, {
     imports: [],
     functions: functionsOf,
     members: true,
-    exports: ['make_function', ...arities.map(p => `make_fixed_${p}`), ...arities.map(k => `call_${k}`), 'make_member', 'frame', 'text', 'function_length', 'call', 'throw', 'host_call', 'host_frame_length', 'host_frame_item'],
+    exports: ['make_function', 'function_begin', ...arities.map(p => `fixed_begin_${p}`), 'function_push', ...arities.map(k => `call_${k}`), 'make_member', 'frame', 'text', 'function_length', 'call', 'throw', 'host_call', 'host_frame_length', 'host_frame_item'],
 }, v => call('self', 'throw', [v]))
 
 /** Any's modules where the IR heap holds function values: release and debug. */

@@ -7,7 +7,7 @@
  * @import { Block, Function as PreparedFunction, Memo, Statement, Value, While } from '../../js/ast/prepare/types.ts'
  * @import { BindingId, FunctionTarget, LoopTarget, Entry, Item, Key, Step, Operator } from '../../js/ast/types.ts'
  * @import { Literals, Printed, Printer, StaticLink, Use, Uses } from './types.ts'
- * @import { _BlockMode, _Context, _Tokens, _Descriptor, _Define, _Definition, _Container, _ContainerItem, _ContainerLiteral, _ContainerVisit, _StaticBindings, _StaticValue, _Frame, _Names, _Output, _Record, _Seen, _Task } from './private.ts'
+ * @import { _BlockMode, _Context, _Tokens, _Descriptor, _Define, _Definition, _Container, _ContainerItem, _ContainerLiteral, _ContainerVisit, _StaticBindings, _StaticValue, _Frame, _Names, _Output, _Record, _Seen, _SnapshotPath, _Task } from './private.ts'
  * @import { Result } from '../../types/result/types.ts'
  * @import { List } from '../../types/list/types.ts'
  * @import { Stack } from '../../types/stack_walk/types.ts'
@@ -454,9 +454,12 @@ const inspectionOperand = (s, v) => {
     return view === undefined ? viewTarget(s, v) : ok(view)
 }
 
-/** A view is read in place wherever it stands: nothing writes what it sees.
+/** Both kinds of local, an immutable owner and a view, can be read in
+ * place. A mutable slot holding an owned value has no entry in kinds.
  * @type {(s: _Context, v: Value) => boolean} */
-const inPlace = (s, v) => v instanceof Array && (v[0] === 'ref' ? viewBinding(s, v[1]) : seen(s, v) !== undefined)
+const inPlace = (s, v) => v instanceof Array && (v[0] === 'ref'
+    ? s.names !== undefined && mapHas(s.names.kinds, v[1])
+    : seen(s, v) !== undefined)
 
 /** An operand that is computed where it stands: what it runs can write a local slot.
  * @type {(v: unknown) => boolean} */
@@ -468,8 +471,8 @@ const computedKey = k => k instanceof Array && computed(k[1])
 
 /** The `ViewAny` of an operand an operation only reads: a call of its callee and of each argument, a member
  * access of its receiver, `===` and `!==` of both operands. A slot of the frame or of the arguments is seen where
- * it is. A local is seen in place once it is `settled`, that is, once no later operand of the operation can write
- * it; before that the view is of a copy, as it is of every other value.
+ * it is. An immutable local stays in place even before a computed operand. A mutable slot needs a
+ * snapshot until it is `settled`, when no later operand of the operation can write it.
  * @type {(s: _Context, v: Value, settled: boolean) => Result<Printed<string>, readonly unknown[]>} */
 const borrowedOperand = (s, v, settled) => settled || lentSlot(s, v) !== undefined || inPlace(s, v) ? inspectionOperand(s, v) : viewTarget(s, v)
 
@@ -870,14 +873,28 @@ const descriptor = key => cat(['&', vm('member_functions'), `::${snakeCase(key).
 const knownReceiver = (s, method, receiver, key) =>
     map2((v, d) => `${v}.${method}(${d})`)(borrowedOperand(s, receiver, method === 'known_member_present'), ok(descriptor(key)))
 
+/** Keep temporary owners in the closure until the member returns. A later
+ * computation can overwrite a slot, so use the same snapshots as a direct call.
+ * @type {(s: _Context, method: string, items: readonly Item<Value>[], known: boolean, prefix: string) => Result<Printed<string>, readonly unknown[]>} */
+const memberCall = (s, method, items, known, prefix) => {
+    const spread = hasSpread(items)
+    const values = /** @type {readonly Value[]} */ (items)
+    if (s.native && !spread) {
+        const last = values.findLastIndex(computed)
+        const args = all(values.map((v, i) => borrowedOperand(s, v, i >= last)))
+        return flat(map1((/** @type {readonly string[]} */ args) => cat([`.${method}_with(${prefix}|call| call(`, vm('Values'), `::new(&[${args.join(', ')}])))`]))(args))
+    }
+    const thunk = known && !spread
+        ? map1((/** @type {readonly string[]} */ args) => `|| [${args.join(', ')}]`)(all(values.map(v => expression(s, v))))
+        : argumentThunk(s, items)
+    return map1(args => `.${method}(${prefix}${args})`)(thunk)
+}
+
 /** @type {(s: _Context, step: _MemberCall, property: boolean) => Result<Printed<string>, readonly unknown[]>} */
 const knownStep = (s, step, property) => {
     const terminal = step[0] === '|!()' || step[0] === '|()' && property
     const method = terminal ? 'end_call' : step[0] === '|()' ? 'call' : 'option_call'
-    const items = step[1]
-    const args = hasSpread(items) ? argumentThunk(s, items)
-        : map1((/** @type {readonly string[]} */ values) => `|| [${values.join(', ')}]`)(all(items.map(v => expression(s, /** @type {Value} */ (v)))))
-    return map2((a, rest) => `.${method}(${a})${rest}`)(args, terminal ? plain('') : steps(s, step[2], false, false))
+    return map2((call, rest) => call + rest)(memberCall(s, method, step[1], true, ''), terminal ? plain('') : steps(s, step[2], false, false))
 }
 
 /** An immutable object's own literal key wins before runtime member dispatch.
@@ -941,10 +958,10 @@ const operation = (s, n) => {
             ]))
         }
         const length = helperLength(id)
-        const args = generate(length - 1, k => argRead(s, k + 1))
+        const args = generate(length - 1, k => argView(s, k + 1))
         const native = id === 'entry' ? [argView(s, 0), '.entry(', argView(s, 1), ').to_any()']
             : id === 'hasEntry' ? [argView(s, 0), '.has_entry(', argView(s, 1), ').to_any()']
-            : [argView(s, 0), '.known_dot(', descriptor(id), ').end_call(|| [', ...args.flatMap((x, k) => k === 0 ? [x] : [', ', x]), '])']
+            : [argView(s, 0), '.known_dot(', descriptor(id), ').end_call_with(|call| call(', vm('Values'), '::new(&[', ...args.flatMap((x, k) => k === 0 ? [x] : [', ', x]), '])))']
         return ok(cat([staticFunction(s), '(', nativeCode(s, id, native), ', ', s.tokens.number(`${length}`), ', [], ', represented(s, helperText(_helperText(id)('helper'))), ')', toAny]))
     }
     switch (tag) {
@@ -987,7 +1004,7 @@ const operation = (s, n) => {
                 : map2((v, args) => `Any::option_call(${v}, ${args})`)(expression(s, n[1]), argumentThunk(s, /** @type {readonly (Value | readonly ['...', Value])[]} */ (n[2])))
             const args = ownCallArgs(s, n)
             if (args !== undefined) {
-                return map2((start, thunk) => `${start}.end_call_native(${thunk})`)(open, argumentThunk(s, args))
+                return map2((start, call) => start + call)(open, memberCall(s, 'end_call_native', args, false, ''))
             }
             return map2((start, rest) => `${start}${rest}`)(open, steps(s, step, tag === '.', tag !== '?.()'))
         }
@@ -1090,8 +1107,9 @@ const stepsReady = (s, step, property, member) => {
     if (member && s.runtime === null) { return error(['a member call with no runtime in scope; the core may not use what it defines', step]) }
     const terminal = step[0] === '|!()' || (step[0] === '|()' && property)
     const method = terminal ? 'end_call' : step[0] === '|()' ? 'call' : 'option_call'
-    return map2((args, rest) => `.${method}(${member ? `${runtimeExpr(s, true)}, ` : ''}${args})${rest}`)(
-        argumentThunk(s, step[1]), terminal ? plain('') : steps(s, step[2], false, false))
+    const call = member ? memberCall(s, method, step[1], false, `${runtimeExpr(s, true)}, `)
+        : map1(args => `.${method}(${args})`)(argumentThunk(s, step[1]))
+    return map2((call, rest) => call + rest)(call, terminal ? plain('') : steps(s, step[2], false, false))
 }
 
 /** Borrowed trait objects keep memo dependency diamonds out of closure types. @type {(s: _Context, m: Memo) => Result<Printed<readonly string[]>, readonly unknown[]>} */
@@ -1109,24 +1127,6 @@ const memo = (s, m) => map1((/** @type {readonly string[]} */ body) => [
  * @type {(st: Statement) => PreparedFunction | null} */
 const definedMember = st => st[0] === 'define' && st[2] instanceof Array && st[2][0] === 'function' && st[2][1].group !== undefined
     ? st[2][1] : null
-
-/** A snapshot can borrow an owned slot when every use is a direct
- * operand in the following straight-line calculations. Stop at any write,
- * nested evaluation region or value that could carry the borrow onward.
- * @type {(statements: readonly Statement[], i: number, id: BindingId) => number} */
-const snapshotReads = (statements, i, id) => {
-    let count = 0
-    for (let j = i + 1; j < statements.length; j += 1) {
-        const st = statements[Number(j)]
-        if (st[0] !== 'define' || !(st[2] instanceof Array)) { break }
-        const v = st[2]
-        if (!(infix(v[0], v.length) || entry(binaryView, v[0]) !== undefined || v.length === 2 && entry(unaryView, v[0]) !== undefined)) { break }
-        const inputs = v.slice(1)
-        if (inputs.some(computed)) { break }
-        count += inputs.filter(a => a instanceof Array && a[0] === 'ref' && a[1] === id).length
-    }
-    return count
-}
 
 /** The local a statement stores whole, where the statements before it in the list declare that local.
  * @type {(statements: readonly Statement[], i: number) => BindingId | undefined} */
@@ -1747,15 +1747,79 @@ const constantCaptures = (s, known, fn) => {
     return size(captures) === slots.length && !bodyNeedsRuntime({ ...s, captures }, fn) ? captures : null
 }
 
-/**
- * Which locals are views. A `define` is one where its value is seen where it lives. A mutable slot is one
- * where every value stored in it is, and is rooted in what outlives the slot: a slot of the arguments or of
- * the frame, a constant, a local declared no deeper than the slot, the slot itself, or another such slot. A
- * value rooted in what one round of a loop declares dies with the round, and the slot keeps a copy.
- *
- * @type {(records: readonly _Record[], moved: PersistentMap<BindingId, boolean>, snapshots: PersistentMap<BindingId, boolean>) => _Names['kinds']}
+/** Only consuming operations end a borrow. Nested statements may write slots.
+ * @type {(s: _Context, value: Value) => readonly BindingId[] | undefined} */
+const consumedReads = (s, value) => {
+    /** @type {Stack<_Task>} */
+    let pending = { top: valueTask(s, value), rest: null }
+    /** @type {List<BindingId>} */
+    let reads = null
+    while (pending !== null) {
+        /** @type {NonNullable<Stack<_Task>>} */
+        const { top, rest } = pending
+        if (top.kind === 'block') {
+            const { statements, exit } = top.block
+            if (statements.length !== 0 || exit[0] === 'loop') { return undefined }
+        }
+        const inputs = children(top)
+        if (top.kind === 'value' && top.value instanceof Array) {
+            const [op, , args] = top.value
+            if (op === '()' && !hasSpread(args) || infix(op, top.value.length) || entry(binaryView, op) !== undefined || top.value.length === 2 && entry(unaryView, op) !== undefined) {
+                for (const input of inputs) {
+                    if (input.kind === 'value' && input.value instanceof Array) {
+                        const [tag, id] = input.value
+                        if (tag === 'ref') { reads = { first: id, tail: reads } }
+                    }
+                }
+            }
+        }
+        pending = pushAll(inputs, rest)
+    }
+    return listToArray(reads)
+}
+
+/** Share one scan across snapshots. Arms inherit active IDs until a write or join.
+ * @type {(s: _Context, statements: readonly Statement[], start: number, previous: _Names['reads']) => _Names['reads']}
  */
-const kindsOf = (records, moved, snapshots) => {
+const snapshotReads = (s, statements, start, previous) => {
+    let counts = previous
+    /** @type {Stack<_SnapshotPath>} */
+    let paths = { top: [statements, start, empty], rest: null }
+    while (paths !== null) {
+        /** @type {NonNullable<Stack<_SnapshotPath>>} */
+        const { top, rest } = paths
+        /** @type {_SnapshotPath} */
+        const [items, first, inherited] = top
+        paths = rest
+        /** @type {PersistentMap<BindingId, boolean>} */
+        let active = inherited
+        for (let i = first; i < items.length; i += 1) {
+            /** @type {Statement} */
+            const [tag, target, body, alternate] = items[Number(i)]
+            if (tag === 'define' && body instanceof Array && body[0] === 'ref') {
+                active = mapSet(active, target, true)
+                counts = mapSet(counts, target, 0)
+                continue
+            }
+            if (tag !== 'define' && tag !== 'if') { break }
+            const reads = consumedReads(s, tag === 'if' ? target : body)
+            if (reads === undefined) { break }
+            for (const id of reads) {
+                if (mapHas(active, id)) { counts = mapSet(counts, id, assertNotNullish(mapGet(counts, id)) + 1) }
+            }
+            if (tag === 'if') {
+                paths = pushAll(/** @type {const} */ ([[body.statements, 0, active], [alternate.statements, 0, active]]), paths)
+                break
+            }
+        }
+    }
+    return counts
+}
+
+/** A slot can borrow only when all stored values outlive it, including across loop iterations.
+ * @type {(records: readonly _Record[], moved: PersistentMap<BindingId, boolean>, snapshots: PersistentMap<BindingId, readonly [readonly Statement[], number]>, reads: _Names['reads']) => _Names['kinds']}
+ */
+const kindsOf = (records, moved, snapshots, reads) => {
     /** @type {PersistentMap<BindingId, Exclude<_Record, readonly ['write', ...unknown[]]>>} */
     let declared = empty
     /** @type {PersistentMap<BindingId, List<readonly [_Context, Value]>>} */
@@ -1766,9 +1830,8 @@ const kindsOf = (records, moved, snapshots) => {
         if (store !== undefined) { stores = mapSet(stores, r[1], { first: store, tail: mapGet(stores, r[1]) ?? null }) }
     }
     const all = declared
-    /** What a stored value is rooted in: `true` for what outlives the slot, `false` for what does not or is
-     * no view, and a slot for a view of that slot. A `define` one round declares is followed to its value.
-     * @type {(slot: BindingId, depth: number, context: _Context, value: Value) => BindingId | boolean} */
+    /** Return a slot dependency or whether the root outlives the slot.
+ * @type {(slot: BindingId, depth: number, context: _Context, value: Value) => BindingId | boolean} */
     const rooted = (slot, depth, context, value) => {
         let c = context
         let v = value
@@ -1804,16 +1867,25 @@ const kindsOf = (records, moved, snapshots) => {
     }
     /** @type {_Names['kinds']} */
     let kinds = empty
+    /** @type {_Names['reads']} */
+    let counted = empty
     for (const r of records) {
         switch (r[0]) {
             case 'place': { kinds = mapSet(kinds, r[1], 'place'); break }
             case 'slot': { if (mapHas(needs, r[1])) { kinds = mapSet(kinds, r[1], 'view') } break }
             case 'result': { kinds = mapSet(kinds, r[1], mapHas(needs, r[3]) ? 'view' : 'place'); break }
             case 'define': {
-                const source = rootOf(r[4])
-                const snapshot = source !== undefined && mapHas(snapshots, r[1]) && mapGet(all, source)?.[0] === 'slot'
-                const view = mapGet(kinds, r[1]) !== 'place' && !mapHas(moved, r[1]) && (snapshot || seenFrom(r[3].bindings, kinds, source))
-                kinds = mapSet(kinds, r[1], view ? 'view' : 'place')
+                const [, id, , context, value] = r
+                const source = rootOf(value)
+                const site = mapGet(snapshots, id)
+                let snapshot = false
+                if (site !== undefined && source !== undefined && mapGet(all, source)?.[0] === 'slot') {
+                    const [items, start] = site
+                    if (!mapHas(counted, id)) { counted = snapshotReads(context, items, start, counted) }
+                    snapshot = mapGet(reads, id) === mapGet(counted, id)
+                }
+                const view = mapGet(kinds, id) !== 'place' && !mapHas(moved, id) && (snapshot || seenFrom(context.bindings, kinds, source))
+                kinds = mapSet(kinds, id, view ? 'view' : 'place')
                 break
             }
             default: { break }
@@ -1846,8 +1918,9 @@ const namesOf = root => {
     let records = null
     /** Each `define` that stores a local of its own statement list whole, with that local. @type {List<readonly [BindingId, BindingId]>} */
     let heirs = null
-    /** @type {List<readonly [BindingId, number]>} */
-    let snapshots = null
+    /** Scan a copied local's uses only once we know it reads a mutable slot.
+     * @type {PersistentMap<BindingId, readonly [readonly Statement[], number]>} */
+    let snapshots = empty
     while (pending !== null) {
         /** @type {NonNullable<Stack<_Task | _ContainerVisit>>} */
         const { top, rest } = pending
@@ -1886,13 +1959,12 @@ const namesOf = root => {
                 if (top.callable !== undefined && top.callable.rest !== null) { records = { first: ['place', top.callable.rest, depth + 1], tail: records } }
                 const { statements } = flattened(top.block)
                 for (let i = 0; i < statements.length; i += 1) {
-                    const st = statements[Number(i)]
-                    if (st[0] === 'define' && st[2] instanceof Array && st[2][0] === 'ref') {
-                        const count = snapshotReads(statements, i, st[1])
-                        if (count > 0) { snapshots = { first: [st[1], count], tail: snapshots } }
+                    const [tag, id, value] = statements[Number(i)]
+                    if (tag === 'define' && value instanceof Array && value[0] === 'ref') {
+                        snapshots = mapSet(snapshots, id, [statements, i])
                     }
                     const local = stored(statements, i)
-                    if (st[0] === 'define' && local !== undefined) { heirs = { first: [st[1], local], tail: heirs } }
+                    if (tag === 'define' && local !== undefined) { heirs = { first: [id, local], tail: heirs } }
                 }
             }
         }
@@ -1949,8 +2021,7 @@ const namesOf = root => {
     // A `define` that takes the one read of a local is that value moved, which is cheaper than a view of it.
     const currentReads = reads
     const moved = fromValues(listToArray(heirs).flatMap(([id, local]) => mapGet(currentReads, local) === 1 ? [id] : []))
-    const borrowed = fromValues(listToArray(snapshots).flatMap(([id, n]) => mapGet(currentReads, id) === n ? [id] : []))
-    const kinds = kindsOf(listToArray(records).toReversed(), moved, borrowed)
+    const kinds = kindsOf(listToArray(records).toReversed(), moved, snapshots, reads)
     return {
         literals, staticFunctions, staticBindings, containers, links, reads, kinds,
         bindings: identityNames(setValues(fromValues(listToArray(bindings).toReversed().flat())), '_b', bindingIndex),
