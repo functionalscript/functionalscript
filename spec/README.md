@@ -11,11 +11,6 @@ compiles to a supported output. Source admission, program evaluation and output
 serialization are separate steps: the parser may accept a program whose
 evaluation fails, or whose result a particular output cannot represent.
 
-Features the parser does not recognize yet — among them the remaining unary
-operator (`+`) and type annotations in comments — are not supported yet. Loose
-equality (`== !=`) is not waiting for support: it stays refused
-([operators](./operators/README.md)).
-
 The compiler accepts values ([supported value types](./values/README.md)),
 the [constants](./bindings/constants/README.md) and
 [imports](./modules/imports/README.md) that share them,
@@ -42,8 +37,7 @@ as DataJS or JSON ([output](./command-line/output/README.md)).
 ## Contents
 
 The specification is a tree of small pages, one per feature. Each page says
-what is accepted and what is refused and cites the ECMAScript section it
-narrows. Pages that have example programs show them with the compiler's real
+what is accepted and cites the ECMAScript section it narrows. Pages that have example programs show them with the compiler's real
 output.
 
 - [Principles](./principles/README.md): compatibility, purity, failure
