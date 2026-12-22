@@ -49,9 +49,9 @@
  * @import { ErrorToken, JsToken, JsTokenWithMetadata, TokenMetadata, TokenPosition } from '../../ebnf/lib/js/types.ts'
  * @import { StateScan } from '../../types/function/operator/types.ts'
  * @import { List } from '../../types/list/types.ts'
- * @import { _Cursor, _Failure, _Kind, _Lexed, _Lexeme, _TemplateContext, _EscapeDecode, _Trivia } from './private.ts'
+ * @import { _Cursor, _Failure, _Kind, _Lexed, _Lexeme, _TemplateContext, _Templates, _EscapeDecode, _Trivia } from './private.ts'
  */
-import { assert, assertNotNullish } from '../../asserts/module.f.js'
+import { assertNotNullish } from '../../asserts/module.f.js'
 import { items, variant } from '../../ebnf/ast/module.f.js'
 import { parser } from '../../ebnf/ll1/module.f.js'
 import { lineTerminators, mergeTrivia, templateContinuation, token } from '../../ebnf/lib/js/module.f.js'
@@ -176,6 +176,9 @@ export const _positions = path => cp => {
     return [...toArray(stateScan(step)(/** @type {_Cursor} */ ([start, undefined]))(cp)), advance(start)(undefined)(cp)]
 }
 
+/** The innermost open substitution, if any. @type {(templates: _Templates) => _TemplateContext | undefined} */
+const innermost = templates => templates === null ? undefined : templates.first
+
 /**
  * Reads the whole input one token at a time, the parser resumed where the
  * last token ended, until a token the grammar refuses. A token's text is
@@ -191,10 +194,11 @@ const lex = path => cp => {
     let pos = 0
     /** @type {TokenMetadata} */
     let metadata = { path, line: 1, column: 1 }
-    /** @type {readonly _TemplateContext[]} */
-    let templates = []
+    // the open substitutions, innermost first
+    /** @type {_Templates} */
+    let templates = null
     while (pos < cp.length) {
-        const active = templates.at(-1)
+        const active = innermost(templates)
         const continuation = active !== undefined && active.braces === 0 && cp[Number(pos)] === one('}')
         const match = continuation ? parseTemplateContinuation(symbols, pos) : parseToken(symbols, pos)
         const previous = pos === 0 ? undefined : cp[Number(pos - 1)]
@@ -213,23 +217,22 @@ const lex = path => cp => {
             ? /** @type {const} */ ([templateClosed(items(node)[1]) ? 'templateTail' : 'templateMiddle', true])
             : kindOf(node)
         if (kind === 'templateHead') {
-            templates = [...templates, { braces: 0, start: metadata }]
-        } else if (kind === 'templateTail') {
-            templates = templates.slice(0, -1)
-        } else if (active !== undefined && kind === 'operator') {
+            templates = { first: { braces: 0, start: metadata }, tail: templates }
+        } else if (kind === 'templateTail' && templates !== null) {
+            templates = templates.tail
+        } else if (active !== undefined && templates !== null && kind === 'operator') {
             if (text[0] === one('{')) {
-                templates = [...templates.slice(0, -1), { ...active, braces: active.braces + 1 }]
+                templates = { first: { ...active, braces: active.braces + 1 }, tail: templates.tail }
             } else if (text[0] === one('}')) {
-                templates = [...templates.slice(0, -1), { ...active, braces: active.braces - 1 }]
+                templates = { first: { ...active, braces: active.braces - 1 }, tail: templates.tail }
             }
         }
         lexemes = concat(lexemes)([{ kind, text, start: metadata, closed: ok }])
         metadata = advance(metadata)(previous)(text)
         pos = end
     }
-    if (templates.length !== 0) {
-        const active = templates[Number(templates.length - 1)]
-        assert(active !== undefined)
+    if (templates !== null) {
+        const active = templates.first
         return { lexemes: toArray(lexemes), failure: { number: false, start: active.start, at: metadata }, final: metadata }
     }
     return { lexemes: toArray(lexemes), failure: null, final: metadata }

@@ -16,7 +16,7 @@ import { withArrays } from '../containers/module.f.js'
 import { checkedWithFunctions, functionType, IR_FUNCTION, mostLength, withFunctions } from './module.f.js'
 
 /** The exports that Any's module adds where it holds function values. */
-const added = /** @type {const} */ ('make_function,make_member,frame,text,function_length,call,throw,host_call,host_frame_length,host_frame_item')
+const added = /** @type {const} */ ('make_function,function_begin,fixed_begin_0,fixed_begin_1,fixed_begin_2,fixed_begin_3,function_push,call_0,call_1,call_2,call_3,make_member,frame,text,function_length,call,throw,host_call,host_frame_length,host_frame_item')
 
 export const proof = /** @type {const} */ ({
     // Any's module that holds function values reuses L0's Functions from bigint's imports (the host's functions'
@@ -49,7 +49,7 @@ export const proof = /** @type {const} */ ({
             return owned.functions.filter(([k]) => added.split(',').includes(k)).map(([k, { fails }]) => `${k}: ${fails}`).join(', ')
         }
         /** @type {string} */
-        const want = 'make_function: true, make_member: false, frame: false, text: false, host_frame_length: false, host_frame_item: true, function_length: false, throw: true, call: true, host_call: true'
+        const want = 'make_function: true, function_begin: false, fixed_begin_0: false, fixed_begin_1: false, fixed_begin_2: false, fixed_begin_3: false, function_push: false, make_member: false, frame: false, text: false, host_frame_length: false, host_frame_item: true, function_length: false, throw: true, call: true, call_0: true, call_1: true, call_2: true, call_3: true, host_call: true'
         assertEq(failing(withFunctions), want)
         assertEq(failing(checkedWithFunctions), want)
     },
