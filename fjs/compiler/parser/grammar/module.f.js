@@ -1551,7 +1551,7 @@ export const moduleStatement = /** @type {const} */ ({ block: loopBlock, const: 
  * and optionally the rest of this rule again — or a `throw`, which stands
  * where `export default` would and ends the module as it ends a block: a
  * module is a function ([spec: a module is a
- * function](../../../../spec/modules/README.md#a-module-is-a-function)), so its
+ * function](../../../../spec/modules/module-function/README.md)), so its
  * body may end in the terminator a function's may, in place of what it
  * would return. `export` and `throw` decide the two in one symbol.
  *
