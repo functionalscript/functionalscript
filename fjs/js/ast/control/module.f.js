@@ -51,8 +51,10 @@ const idGet = (map, id) => findValue(byId(id))(map)
 /** Whether `map` holds `id`. A non-number is never a binding: `cmp` answers equal for `undefined` against every number. @type {(map: ById<true>, id: BindingId) => boolean} */
 const idHas = (map, id) => typeof id === 'number' && idGet(map, id) !== null
 
-/** @type {<T>(map: ById<T>, id: BindingId, value: T) => ById<T>} */
-const idSet = (map, id, value) => btreeSet(byId(id))(() => /** @type {const} */ ([id, value]))(map)
+/** A non-number is left out: `cmp` answers equal for `undefined` against every number, so inserting one would replace a numeric entry. @type {<T>(map: ById<T>, id: BindingId, value: T) => ById<T>} */
+const idSet = (map, id, value) => typeof id === 'number'
+    ? btreeSet(byId(id))(() => /** @type {const} */ ([id, value]))(map)
+    : map
 
 /** @type {(ids: readonly BindingId[]) => ById<true>} */
 const idFrom = ids => ids.reduce(
@@ -142,7 +144,10 @@ const defineIds = statements => statements.flatMap(statement => statement[0] ===
  */
 const withPeers = (scope, peers, extra) => extra === undefined
     ? withIds(scope, peers)
-    : { ...scope, extra }
+    : { ...scope, extra: scope.extra === undefined ? extra : peers.reduce(
+        /** @type {(map: ById<true>, id: BindingId) => ById<true>} */
+        ((map, id) => idSet(map, id, true)),
+        scope.extra) }
 
 /**
  * The peers of `group` declared in `statements`.
@@ -352,6 +357,8 @@ export const freeBindings = (block, bound = []) => {
     let stacked = null
     /** @type {ById<true> | undefined} */
     let seen = undefined
+    /** Non-number free refs already emitted once the free list left the array. @type {Stack<BindingId>} */
+    let other = null
     let listing = true
     while (pending !== null) {
         const { first: task, tail: rest } = /** @type {Link<Task>} */ (pending)
@@ -360,17 +367,23 @@ export const freeBindings = (block, bound = []) => {
         if (value === null || typeof value !== 'object') { pending = rest; continue }
         if (value[0] === 'ref') {
             const id = value[1]
-            const already = listing ? listedFree.includes(id) : idHas(/** @type {ById<true>} */ (seen), id)
+            const already = listing ? listedFree.includes(id)
+                : typeof id === 'number' ? idHas(/** @type {ById<true>} */ (seen), id)
+                : holdsStack(other, id)
             if (!holds(task.bound, id) && !already) {
                 if (listing && listedFree.length < smallList) { listedFree = [...listedFree, id] }
                 else {
                     if (listing) {
                         listing = false
-                        for (const free of listedFree) { stacked = { top: free, rest: stacked } }
+                        for (const free of listedFree) {
+                            stacked = { top: free, rest: stacked }
+                            if (typeof free !== 'number') { other = { top: free, rest: other } }
+                        }
                         seen = idFrom(listedFree)
                     }
                     stacked = { top: id, rest: stacked }
-                    seen = idSet(/** @type {ById<true>} */ (seen), id, true)
+                    if (typeof id === 'number') { seen = idSet(/** @type {ById<true>} */ (seen), id, true) }
+                    else { other = { top: id, rest: other } }
                 }
             }
             pending = rest

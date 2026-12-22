@@ -456,6 +456,43 @@ export const proof = {
             statements: generate(70, i => /** @type {const} */ (['define', i, 0, 'required'])),
             exit: ['yield', [['ref', /** @type {BindingId} */ (/** @type {unknown} */ (undefined))]]],
         }), [/** @type {BindingId} */ (/** @type {unknown} */ (undefined))])
+        const odd = /** @type {BindingId} */ (/** @type {unknown} */ (undefined))
+        identities(freeBindings(yielding(['array', [
+            ...generate(31, i => /** @type {Value} */ (['ref', i])),
+            ['ref', odd],
+            ...generate(31, i => /** @type {Value} */ (['ref', i])),
+            ['ref', 31],
+            ['ref', 32],
+            ['ref', 32],
+            ['ref', odd],
+        ]])), [...generate(31, i => i), odd, 31, 32])
+        identities(freeBindings(yielding(['array', [
+            ...generate(33, i => /** @type {Value} */ (['ref', i])),
+            ['ref', odd],
+            ['ref', odd],
+            ['ref', 33],
+        ]])), [...generate(33, i => i), odd, 33])
+        const innerGroup = generate(40, i => i + 100)
+        /** @type {(peer: BindingId) => Value} */
+        const innerMember = peer => ['function', {
+            group: innerGroup, target, parameters: [], rest: null, self: null,
+            captures: [{ binding: local, value: ['ref', peer] }],
+            body: returning(['ref', local]),
+        }]
+        identities(freeBindings({
+            statements: [
+                ['define', 0, ['function', {
+                    group, target, parameters: [], rest: null, self: null,
+                    captures: [{ binding: local, value: ['block', {
+                        statements: innerGroup.map(id => /** @type {const} */ (['define', id, innerMember(id === 100 ? 1 : 100), 'required'])),
+                        exit: ['yield', []],
+                    }] }],
+                    body: returning(['ref', local]),
+                }], 'required'],
+                ...group.slice(1).map(id => /** @type {const} */ (['define', id, 0, 'required'])),
+            ],
+            exit: ['yield', []],
+        }), [])
         const rebuilt = mapValues(value => value)({ statements: generate(40, i => /** @type {const} */ (['define', i, i, 'required'])), exit: ['yield', []] })
         assertEq(rebuilt.statements.length, 40)
         const changedWide = mapValues(value => value === 0 ? 1 : value)({ statements: generate(40, i => /** @type {const} */ (['define', i, 0, 'required'])), exit: ['yield', [0]] })
