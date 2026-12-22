@@ -26,7 +26,7 @@ import {
     bigintAdd, bigintAnd, bigintDivide, bigintEquals, bigintLess, bigintMultiply, bigintNegate, bigintNot, bigintOr,
     bigintRemainder, bigintShiftRight, bigintSubtract, bigintToNumber, bigintToString, bigintXor, numberAnd, numberOr,
     numberRemainder, numberShiftLeft, numberShiftRight, numberSqrt, numberToBigInt, numberToString,
-    numberUnsignedShiftRight, numberXor, stringEqual, stringParseBigInt, stringToNumber,
+    numberUnsignedShiftRight, numberXor, stringBefore, stringEqual, stringParseBigInt, stringToNumber,
 } from '../native/module.f.js'
 import { error } from '../error/module.f.js'
 
@@ -71,20 +71,12 @@ export const toBoolean = v => {
 export const stringEquals = (a, b) => stringEqual(asString(a), asString(b))
 
 /**
- * Whether string `a` sorts before string `b`: `<` on two strings, unit by
- * unit, a proper prefix first. Each operand must be a string.
+ * Whether string `a` sorts before string `b`: `<` on two strings, by the
+ * native row `stringBefore`. Each operand must be a string.
  *
  * @type {(a: unknown, b: unknown) => boolean}
  */
-export const stringLess = (a, b) => {
-    const na = length(asString(a))
-    const nb = length(asString(b))
-    let i = 0
-    while (i < na && i < nb && unit(a, i) === unit(b, i)) {
-        i = i + 1
-    }
-    return i < na && i < nb ? unit(a, i) < unit(b, i) : na < nb
-}
+export const stringLess = (a, b) => stringBefore(asString(a), asString(b))
 
 /**
  * [`IsStrictlyEqual`](https://tc39.es/ecma262/#sec-isstrictlyequal), the

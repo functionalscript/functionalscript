@@ -24,6 +24,9 @@
  * - **`stringEqual` takes two strings and answers whether they hold the
  *   same units**: `===` of two strings. One box is equal at once, so a
  *   string compared with the literal it was made of costs no unit loop.
+ * - **`stringBefore` takes two strings and answers whether the first sorts
+ *   before the second**: `<` of two strings, unit by unit, a proper prefix
+ *   first.
  * - **`stringToNumber` takes a string and answers a float**, the number its
  *   text spells, and **`stringToBigInt`** the bigint, of which a program's
  *   bigint literal is made (which may fail past NaNVM's size limit). **`bigintToString` takes a bigint and answers an owned
@@ -70,6 +73,7 @@ export const native = {
         ['numberToString', signature([['n', f64]], string)],
         ['stringToNumber', signature([['s', string]], f64)],
         ['stringEqual', signature([['a', string], ['b', string]], bool)],
+        ['stringBefore', signature([['a', string], ['b', string]], bool)],
         ['stringToBigInt', mayFail(signature([['s', string]], bigint))],
         ['bigintToString', signature([['b', bigint]], string)],
         ['bigintAdd', mayFail(signature(big2, bigint))],

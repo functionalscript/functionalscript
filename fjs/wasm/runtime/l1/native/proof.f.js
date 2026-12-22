@@ -1,7 +1,7 @@
 import { assert, assertEq } from '../../../../asserts/module.f.js'
 import {
     bigintAdd, bigintDivide, bigintEquals, bigintLess, bigintMultiply, bigintNegate, bigintSubtract,
-    bigintToString, numberRemainder, numberToString, stringEqual, stringToNumber,
+    bigintToString, numberRemainder, numberToString, stringBefore, stringEqual, stringToNumber,
     numberShiftRight, numberAnd, numberOr, numberXor, numberShiftLeft, numberUnsignedShiftRight, bigintRemainder, bigintShiftRight, bigintAnd, bigintOr, bigintXor, bigintNot, numberToBigInt, stringParseBigInt, bigintToNumber, stringToBigInt,
     numberSqrt,
 } from './module.f.js'
@@ -58,6 +58,16 @@ export const proof = {
         assertEq(stringEqual('ab', 'ab'), true)
         assertEq(stringEqual('ab', 'a'), false)
         assertEq(stringEqual('', ''), true)
+    },
+    // `stringBefore` is `<` of two strings: by the first unit that differs, a proper prefix first.
+    stringBefore: () => {
+        assertEq(stringBefore('ab', 'ac'), true)
+        assertEq(stringBefore('ac', 'ab'), false)
+        assertEq(stringBefore('a', 'ab'), true)
+        assertEq(stringBefore('ab', 'a'), false)
+        assertEq(stringBefore('ab', 'ab'), false)
+        assertEq(stringBefore('', 'a'), true)
+        assertEq(stringBefore('\uFFFF', '\u{10000}'), false)
     },
     // `stringToNumber` is `Number` of a string.
     stringToNumber: () => {
@@ -122,6 +132,8 @@ export const proof = {
     throw: {
         // a non-string operand of `stringEqual`
         stringEqual: () => { stringEqual('a', 1) },
+        // a non-string operand of `stringBefore`
+        stringBefore: () => { stringBefore('a', 1) },
         bigintAddFirst: () => { bigintAdd(1, 1n) },
         bigintSubtractSecond: () => { bigintSubtract(1n, 1) },
         bigintMultiply: () => { bigintMultiply(1, 1) },

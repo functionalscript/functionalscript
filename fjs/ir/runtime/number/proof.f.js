@@ -28,7 +28,7 @@ export const proof = {
         assertEq(rows.filter(k => !names.includes(k)).join(), '')
         assertEq(rows.filter(k => native.functions.find(([j]) => j === k) === undefined).join(), '')
         assertEq(imports.length, 0)
-        assertEq(rows.join(), 'numberRemainder,numberShiftRight,numberShiftLeft,numberUnsignedShiftRight,numberAnd,numberOr,numberXor,numberSqrt,numberToString,stringToNumber,stringEqual')
+        assertEq(rows.join(), 'numberRemainder,numberShiftRight,numberShiftLeft,numberUnsignedShiftRight,numberAnd,numberOr,numberXor,numberSqrt,numberToString,stringToNumber,stringEqual,stringBefore')
     },
     // Remainder, bit and square root rows type alone; none may fail.
     typed: () => {

@@ -2,7 +2,8 @@
  * Number rows of `fjs:l1-native` in the IR
  * ([number-rows-in-ir.md](../../todo/number-rows-in-ir.md)): `%`, `>>`, `<<`,
  * `>>>`, `&`, `|`, `^`, `Math.sqrt`,
- * `numberToString`, `stringToNumber` and `stringEqual` (`===` of two strings),
+ * `numberToString`, `stringToNumber`, `stringEqual` (`===` of two strings) and
+ * `stringBefore` (`<` of two strings),
  * written over `f64` so `linkAny` redirects each `Native.*` call of the
  * same name. `%` is the musl / fdlibm bit-at-a-time remainder loop. The
  * bit operators go through ECMAScript `ToInt32` / `ToUint32`. Integer
@@ -26,7 +27,7 @@ import { blockTerm } from '../box/module.f.js'
 import { pack } from '../string/short.f.js'
 
 /** The rows this module answers in place of NaNVM's. @type {readonly string[]} */
-export const rows = ['numberRemainder', 'numberShiftRight', 'numberShiftLeft', 'numberUnsignedShiftRight', 'numberAnd', 'numberOr', 'numberXor', 'numberSqrt', 'numberToString', 'stringToNumber', 'stringEqual']
+export const rows = ['numberRemainder', 'numberShiftRight', 'numberShiftLeft', 'numberUnsignedShiftRight', 'numberAnd', 'numberOr', 'numberXor', 'numberSqrt', 'numberToString', 'stringToNumber', 'stringEqual', 'stringBefore']
 
 /**
  * Rows that need no Heap / Memory / Native: typed and compiled alone.
@@ -40,7 +41,7 @@ export const aloneRows = ['numberRemainder', 'numberShiftRight', 'numberShiftLef
  * @type {readonly string[]}
  */
 export const heapNames = [
-    'numberToString', 'stringToNumber', 'stringEqual', 'num_int_string',
+    'numberToString', 'stringToNumber', 'stringEqual', 'stringBefore', 'num_int_string',
     'num_times', 'num_scale', 'num_prefix', 'num_tail', 'num_bound', 'num_reduce', 'num_interval', 'num_body', 'num_render', 'num_float',
     'num_above', 'num_search', 'num_exponent', 'num_decimal_end', 'num_decimal', 'num_radix', 'num_general',
     'num_trim_lo', 'num_trim_hi', 'num_is_infinity', 'num_digits_f64',
@@ -662,4 +663,15 @@ export const functions = (_block) => [
                     loop('qe', [['qi', u(31), n(0n)]], i => if_(lt(i, len),
                         if_(eq(call('String', 'unit', [a, i]), call('String', 'unit', [b, i])), next('qe', [['qi', at(add(i, n(1n)))]]), false_),
                         true_))))))],
+    // `<` of two strings: the first unit that differs decides; with none, the shorter string is first.
+    ['stringBefore', fn([['a', string], ['b', string]], bool, (a, b) =>
+        let_('bn', call('String', 'length', [a]), na =>
+            let_('bm', call('String', 'length', [b]), nb =>
+                loop('bf', [['bi', u(31), n(0n)]], i => if_(lt(i, na),
+                    if_(lt(i, nb),
+                        let_('bx', call('String', 'unit', [a, i]), x =>
+                            let_('by', call('String', 'unit', [b, i]), y =>
+                                if_(eq(x, y), next('bf', [['bi', at(add(i, n(1n)))]]), lt(x, y)))),
+                        false_),
+                    lt(i, nb))))))],
 ]
