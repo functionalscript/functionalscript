@@ -11,16 +11,27 @@ import { _sourceForOf, forOfLoops } from './module.f.js'
 import { countNodes, someBlock } from '../../../../js/ast/control/module.f.js'
 import { structurallySame } from '../../../../types/object/structurally_same/module.f.js'
 
+/** @type {BindingId} */
 const given = 0
+/** @type {BindingId} */
 const shared = 1
+/** @type {BindingId} */
 const active = 2
+/** @type {BindingId} */
 const item = 3
+/** @type {BindingId} */
 const state = 4
+/** @type {BindingId} */
 const total = 5
+/** @type {BindingId} */
 const answer = 6
+/** @type {BindingId} */
 const named = 7
+/** @type {BindingId} */
 const other = 8
+/** @type {BindingId} */
 const stepping = 9
+/** @type {BindingId} */
 const completing = 10
 
 /** @type {(id: BindingId) => Value} */
