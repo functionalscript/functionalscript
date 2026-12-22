@@ -20,7 +20,7 @@ import { error, ok } from '../../../types/result/module.f.js'
 import { any, l0, string } from '../../l0/module.f.js'
 import { native } from '../../native/module.f.js'
 import { bool, call, f64, f64c, false_, get, let_, lit, loop, make, match, not, only, product, signature, true_, u } from '../../module.f.js'
-import { aligned, choiceOf, count, completes, framedRecord, holding, loose, meaning, nameOf, recordsIn, stringIs, unwrapped } from './module.f.js'
+import { aligned, calledOf, choiceOf, count, completes, framedRecord, holding, loose, meaning, nameOf, recordsIn, stringIs, unwrapped } from './module.f.js'
 import { proof as lowering } from '../proof.f.js'
 import { proof as programs } from '../program.proof.f.js'
 import { proof as lowered } from '../lowered.proof.f.js'
@@ -165,6 +165,11 @@ export const proof = {
         const outer = make([['a', inner], ['b', lit(f64, 2)]])
         assertEq(recordsIn(outer).length, 2)
         assertEq(recordsIn(lit(f64, 1)).length, 0)
+    },
+    // Outside a program, a function of fixed code is called as its value: `slow`'s call.
+    calledOf: () => {
+        assertStructurallySame(calledOf(scope, ['code', '#f0', '#v0'], [], () => ok(true_)), ok(true_))
+        assertStructurallySame(calledOf(scope, ['function', 'g', null], [true_], () => ok(true_)), ok(call('self', 'g', [true_])))
     },
     meaning: () => {
         assertStructurallySame(meaning(scope, 1), ['local', '#1'])

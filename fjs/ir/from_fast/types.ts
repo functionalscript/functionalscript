@@ -26,6 +26,8 @@ export type _Meaning =
     | readonly ['local', name: string]
     | readonly ['term', Term]
     | readonly ['function', name: string, shared: string | null]
+    /** A function of fixed code `code` whose one value is the constant `shared`: a call of it calls the code. */
+    | readonly ['code', code: string, shared: string]
     | readonly ['inline', FastFunction]
     | readonly ['closure', FastFunction, name: string]
     | readonly ['module', FastFunction]
