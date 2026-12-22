@@ -428,6 +428,18 @@ export const proof = {
         ),
         // A field of a product that is never made has no value to own or to borrow.
         productStuck: () => fine(overL0([], string, field(stuck(['product', [['x', string]]]), 'x'))),
+        // The exits of the parts of a term are all the term's: two to one block, to a block that only the second part
+        // leaves for, and where the first part leaves for fewer blocks than the second.
+        exitsMeet: () => {
+            fine(overL0([['b', bool]], f64, block('L', f64, if_(b, br('L', one), br('L', zero)))))
+            fine(overL0([['b', bool]], f64, block('A', f64, block('B', f64, add(if_(b, br('A', one), one), if_(b, br('B', zero), one))))))
+            fine(overL0([['b', bool]], f64, block('A', f64, block('B', f64, add(if_(b, br('A', one), one), if_(b, br('A', zero), if_(b, br('B', zero), one)))))))
+        },
+        // The second of two parts is walked from what the first leaves, and no part after one that never completes.
+        partsInOrder: () => {
+            assertEq(why(overL0([['a', string]], unit, let_('t', concat(a, a), t => both(t, t)), [pair])), 'f: t is used after it was consumed')
+            fine(overL0([], f64, field(make([['a', stuck(f64)], ['b', one], ['c', one]]), 'a')))
+        },
         // A name that a match, a loop or a function binds is a local's, as a let's is.
         localNames: () => {
             const message = "f: a local is named p[x], and a name with [ is a field's"
