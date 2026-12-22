@@ -385,6 +385,11 @@ export const proof = {
             why(overL0([['a', string]], f64, let_('p', make([['x', concat(a, a)], ['n', one]]), () => one))),
             'f: p[x] is left over',
         ),
+        // A field that may leave the product strands what a field before it owns.
+        productStrands: () => assertEq(
+            why(overL0([['a', string], ['b', bool]], f64, block('L', f64, let_('p', make([['x', concat(a, a)], ['y', if_(b, br('L', one), one)]]), p => let_('u', drop(field(p, 'x')), () => field(p, 'y')))))),
+            'f: a product: the field y may leave before the product takes the field x over: bind it first',
+        ),
         // Two paths of fields never share a name, whatever their keys hold.
         productPaths: () => assertEq(
             why(overL0([['a', string]], unit, let_('p', make([['x', make([['y', concat(a, a)]])], ['x][y', concat(a, a)]]), p => drop(field(field(p, 'x'), 'y'))))),
