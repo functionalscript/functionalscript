@@ -742,10 +742,10 @@ export const prelude = [
     '__attribute__((unused)) static inline uint64_t fjsh_clamp_u64(uint64_t v, uint64_t lo, uint64_t hi) { return v < lo ? lo : v > hi ? hi : v; }',
 ].join('\n')
 
-/** The bytes of a page of the memory, as WASM's. */
+/** The bytes of a page of the memory, as WASM's. @type {number} */
 const pageBytes = 0x1_0000
 
-/** The pages that the memory may grow to: 4 GiB, all that a `u(32)` address reaches. */
+/** The pages that the memory may grow to: 4 GiB, all that a `u(32)` address reaches. @type {number} */
 const maxPages = 0x1_0000
 
 /**
@@ -835,7 +835,7 @@ const importName = (abi, name) => {
     return `fjsi_${a.length}_${a}_${encoded(name)}`
 }
 
-/** Where the data segment starts in the memory: past 256 bytes, which no address of a literal shares with `0`, as the counting host's does. */
+/** Where the data segment starts in the memory: past 256 bytes, which no address of a literal shares with `0`, as the counting host's does. @type {number} */
 const dataBase = 0x100
 
 /** The string literals of a typed term, each with its type, as a list. @type {(x: Typed) => List<readonly [Type, string]>} */
