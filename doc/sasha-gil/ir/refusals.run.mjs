@@ -192,5 +192,7 @@ for (const [, text, id] of examples) {
 }
 for (const [id, area, files, inputs] of [...witnesses, ...arityWitnesses]) {
     if (!wanted(id)) { continue }
+    // A witness that is only compiled proves nothing about its answers.
+    if (inputs.length === 0) { throw new Error(`${id}: a witness has no inputs`) }
     console.log(JSON.stringify({ id, area, ...await run(place(id, files), `${id}.f.js`, '(a, b) => f(a, b)', inputs) }))
 }
