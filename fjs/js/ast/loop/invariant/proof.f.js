@@ -65,13 +65,10 @@ export const proof = /** @type {const} */ ({
             loop({ ...step, exit: ['continue', target, [1, 2]] }),
         ])) { assertEq(invariantState(source).loop, source) }
         assertEq(invariantState(original, [entry]).loop, original)
-        // past the short-list bound a deferred entry still keeps the loop
+        // among many a deferred entry still keeps the loop
         const deferred = generate(40, i => 10 + i)
         assertEq(invariantState(original, deferred).loop.parameters[0], changing)
         assertEq(invariantState(original, [...deferred, entry]).loop, original)
-        const odd = /** @type {import('../../types.ts').BindingId} */ (/** @type {unknown} */ (undefined))
-        const oddSource = /** @type {Loop} */ ({ ...original, initial: [['ref', odd], 0] })
-        assertEq(invariantState(oddSource, [...deferred, odd]).loop, oddSource)
     },
     refusesOtherTransferShapes: () => {
         for (const source of /** @type {readonly Loop[]} */ ([

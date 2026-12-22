@@ -191,7 +191,7 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(ends(target)({ statements: [], exit: ['yield', []] }), [])
         assertStructurallySame(ends(target)({ ...nested, exit: ['yield', [1]] }), [])
         assertStructurallySame(ends(target)(mapEnds(target, ([value]) => [value, 0])(nested)).map(end => end.exit[2]), [[1, 0], [2, 0]])
-        // past the short-list bound the ends stay in the same order
+        // many ends stay in the same order
         /** @type {(n: number) => Block} */
         const many = n => n === 0 ? again(1) : decided(many(n - 1), again(2))
         assertEq(ends(target)(many(40)).length, 41)

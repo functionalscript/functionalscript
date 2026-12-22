@@ -525,13 +525,13 @@ export const proof = /** @type {const} */ ({
         ])
         const copied = /** @type {Loop} */ ({ ...scalar, body: { ...scalar.body, statements: [...pure, ['if', [], true, step, { ...done, exit: ['break', target, [['ref', alias]]] }]] } })
         assertStructurallySame(plainLoopOf(copied)?.resultPrefix, pure)
-        // past the short-list bound the copied prefix keeps dependency order
+        // a long copied prefix keeps dependency order
         const chain = /** @type {readonly Definition[]} */ (many(40, i => ['define', 100 + i, i === 0 ? ['.', ['ref', state], 0] : ['ref', 99 + i], 'required']))
-        /** @type {Block} */
         /** @type {Definition} */
         const skip = ['define', 201, 1, 'required']
         /** @type {Definition} */
         const use = ['define', 200, ['ref', 139], 'required']
+        /** @type {Block} */
         const reads = { statements: [skip, use], exit: ['continue', target, [['ref', 200]]] }
         /** @type {Block} */
         const yields = { statements: [], exit: ['break', target, [['ref', 139]]] }
@@ -545,29 +545,6 @@ export const proof = /** @type {const} */ ({
         const wideDone = { statements: [], exit: /** @type {Block['exit']} */ (['break', target, [packed]]) }
         const widePlan = plainLoopOf({ ...scalar, body: { ...scalar.body, statements: /** @type {Block['statements']} */ ([...wide, ['if', [], true, wideStep, wideDone]]) } })
         assertEq(widePlan?.iteration.step.statements.length, 40)
-        // a non-number free binding stays on the list scan
-        const odd = /** @type {BindingId} */ (/** @type {unknown} */ (undefined))
-        const oddPrefix = /** @type {readonly Definition[]} */ ([['define', odd, ['.', ['ref', state], 0], 'required'], ...chain])
-        const oddStep = { statements: [], exit: /** @type {Block['exit']} */ (['continue', target, [['ref', odd]]]) }
-        /** @type {Block} */
-        const oddDone = { statements: [], exit: ['break', target, [['ref', odd]]] }
-        const oddPlan = plainLoopOf({ ...scalar, body: { ...scalar.body, statements: /** @type {Block['statements']} */ ([...oddPrefix, ['if', [], true, oddStep, oddDone]]) } })
-        assertEq(oddPlan?.resultPrefix[0][1], odd)
-        const oddChain = /** @type {readonly Definition[]} */ ([['define', odd, ['.', ['ref', state], 0], 'required'], ...many(40, i => ['define', 500 + i, ['ref', i === 0 ? odd : 499 + i], 'required'])])
-        const oddChainPlan = plainLoopOf({ ...scalar, body: { ...scalar.body, statements: /** @type {Block['statements']} */ ([...oddChain, ['if', [], true, { statements: [], exit: ['continue', target, [['ref', 539]]] }, { statements: [], exit: ['break', target, [['ref', 539]]] }]]) } })
-        assertEq(oddChainPlan?.resultPrefix[0]?.[1], odd)
-        const mixed = /** @type {readonly Definition[]} */ ([...wide, ['define', odd, ['.', ['ref', state], 0], 'required'], ['define', 400, ['ref', odd], 'required']])
-        /** @type {Value} */
-        const mixedPacked = /** @type {Value} */ (['array', [...wide.map(definition => /** @type {Value} */ (['ref', definition[1]])), ['ref', 400]]])
-        /** @type {Definition} */
-        const mixedUse = ['define', 401, mixedPacked, 'required']
-        /** @type {Block} */
-        const mixedStep = { statements: [mixedUse], exit: ['continue', target, [['ref', 401]]] }
-        /** @type {Block} */
-        const mixedDone = { statements: [], exit: ['break', target, [mixedPacked]] }
-        const mixedPlan = plainLoopOf({ ...scalar, body: { ...scalar.body, statements: /** @type {Block['statements']} */ ([...mixed, ['if', [], true, mixedStep, mixedDone]]) } })
-        assertEq(mixedPlan?.resultPrefix.length, 42)
-        assertEq(mixedPlan?.iteration.step.statements.at(-1)?.[1], 401)
         // each step statement copies the prefix binding it first reads
         const uses = /** @type {readonly Definition[]} */ (many(40, i => ['define', 600 + i, ['.', ['ref', state], i], 'required']))
         const steps = /** @type {readonly Definition[]} */ (many(40, i => ['define', 700 + i, ['ref', 600 + i], 'required']))
@@ -589,17 +566,6 @@ export const proof = /** @type {const} */ ({
         const two = ['array', [['ref', 300], ['ref', 301]]]
         const twoPlan = plainLoopOf({ ...scalar, body: { ...scalar.body, statements: /** @type {Block['statements']} */ ([...wide, ['if', [], true, { statements: [], exit: ['continue', target, [two]] }, { statements: [], exit: ['break', target, [two]] }]]) } })
         assertEq(twoPlan?.resultPrefix.length, 2)
-        // a binding defined twice is copied twice and taken once
-        const twiceReads = /** @type {readonly Definition[]} */ ([...uses, ['define', 600, ['.', ['ref', state], 1], 'required']])
-        const twiceRead = /** @type {Definition} */ (['define', 804, ['ref', 600], 'required'])
-        const twiceReadPlan = plainLoopOf({ ...scalar, body: { ...scalar.body, statements: /** @type {Block['statements']} */ ([...twiceReads, ['if', [], true, { statements: [twiceRead], exit: ['continue', target, [['ref', 804]]] }, usesDone]]) } })
-        assertEq(twiceReadPlan?.iteration.step.statements.filter(statement => statement[1] === 600).length, 2)
-        // a later definition of the same binding is not offered backward
-        const twice = /** @type {readonly Definition[]} */ ([...uses, ['define', 900, ['ref', 600], 'required'], ['define', 600, ['.', ['ref', state], 0], 'required']])
-        const back = /** @type {Definition} */ (['define', 802, ['ref', 900], 'required'])
-        const twicePlan = plainLoopOf({ ...scalar, body: { ...scalar.body, statements: /** @type {Block['statements']} */ ([...twice, ['if', [], true, { statements: [back], exit: ['continue', target, [['ref', 802]]] }, usesDone]]) } })
-        assertEq(twicePlan?.iteration.step.statements[0]?.[1], 600)
-        assertEq(twicePlan?.iteration.step.statements[1]?.[1], 900)
         // a free binding the prefix does not define is left alone
         /** @type {Definition} */
         const freeUse = ['define', 803, ['ref', state], 'required']

@@ -14,7 +14,7 @@
 
 import { countNodes, exitValues, foldNodes, mapValues, reads, rebuild, someBlock } from '../../control/module.f.js'
 import { fromBottom, pushAll } from '../../../../types/stack_walk/module.f.js'
-import { add, empty, has } from '../../../../types/set/module.f.js'
+import { add, empty, has, values } from '../../../../types/set/module.f.js'
 import { done, run } from '../../task/module.f.js'
 import { structurallySame } from '../../../../types/object/structurally_same/module.f.js'
 import { ok, unwrap } from '../../../../types/result/module.f.js'
@@ -43,63 +43,20 @@ const guarded = value => {
         ? [source] : null
 }
 
-/**
- * Up to this many targets, a copy or a scan of the few there are is cheaper
- * than a stack or a set; the work it does is bounded by this number squared.
- *
- * @type {number}
- */
-const smallList = 32
-
-/**
- * A growing list. While it stays short, `items` holds it; past
- * {@link smallList}, `stack` holds it with the first item at the bottom.
- *
- * @template T
- * @typedef {{ readonly items: readonly T[] | null, readonly stack: Stack<T>, readonly length: number }} _Bag
- */
-
-/** @type {<T>() => _Bag<T>} */
-const noBag = () => ({ items: [], stack: null, length: 0 })
-
-/** @type {<T>(bag: _Bag<T>, items: readonly T[]) => _Bag<T>} */
-const pushBag = (bag, items) => {
-    if (items.length === 0) { return bag }
-    const length = bag.length + items.length
-    if (bag.stack === null && length <= smallList) {
-        return { items: [.../** @type {readonly any[]} */ (bag.items), ...items], stack: null, length }
-    }
-    let stack = bag.stack
-    if (stack === null) {
-        for (const item of /** @type {readonly any[]} */ (bag.items)) {
-            stack = { top: item, rest: stack }
-        }
-    }
-    for (const item of items) { stack = { top: item, rest: stack } }
-    return { items: null, stack, length }
-}
-
-/** @type {<T>(bag: _Bag<T>) => readonly T[]} */
-const bagItems = bag => bag.stack === null ? /** @type {readonly any[]} */ (bag.items) : fromBottom(bag.stack)
-
-/** @type {readonly [_Bag<LoopTarget>, _Bag<LoopTarget>]} */
-const noTargets = [noBag(), noBag()]
+/** @type {readonly [PersistentSet<LoopTarget>, PersistentSet<LoopTarget>]} */
+const noTargets = [empty, empty]
 
 /** The loops a tree holds and the loops its transfers name. */
-/** @type {(root: Value | Block) => readonly [readonly LoopTarget[], readonly LoopTarget[]]} */
-const targets = root => {
-    const [held, named] = foldNodes(
-        /** @type {(found: readonly [_Bag<LoopTarget>, _Bag<LoopTarget>], node: Value | Block) => readonly [_Bag<LoopTarget>, _Bag<LoopTarget>]} */
-        (([held, named], node) => {
-            if (node === null || typeof node !== 'object' || node instanceof Array) { return [held, named] }
-            const { statements, exit } = node
-            return [
-                pushBag(held, [...statements.flatMap(statement => statement[0] === 'loop' ? [statement[1].target] : []), ...exit[0] === 'loop' ? [exit[1].target] : []]),
-                exit[0] === 'break' || exit[0] === 'continue' ? pushBag(named, [exit[1]]) : named,
-            ]
-        }), noTargets)(root)
-    return [bagItems(held), bagItems(named)]
-}
+const targets = foldNodes(
+    /** @type {(found: readonly [PersistentSet<LoopTarget>, PersistentSet<LoopTarget>], node: Value | Block) => readonly [PersistentSet<LoopTarget>, PersistentSet<LoopTarget>]} */
+    (([held, named], node) => {
+        if (node === null || typeof node !== 'object' || node instanceof Array) { return [held, named] }
+        const { statements, exit } = node
+        return [
+            [...statements, exit].reduce((all, part) => part[0] === 'loop' ? add(part[1].target)(all) : all, held),
+            exit[0] === 'break' || exit[0] === 'continue' ? add(exit[1])(named) : named,
+        ]
+    }), noTargets)
 
 /**
  * The blocks a round ends at: those that exit by a `continue` of its
@@ -113,19 +70,19 @@ const targets = root => {
 export const ends = target => round => {
     /** @type {Stack<Block>} */
     let pending = { top: round, rest: null }
-    /** @type {_Bag<Block>} */
-    let found = noBag()
+    /** @type {Stack<Block>} */
+    let found = null
     while (pending !== null) {
         /** @type {Block} */
         const block = pending.top
         pending = pending.rest
         const { statements, exit } = block
         const last = statements.at(-1)
-        found = exit[0] === 'continue' && exit[1] === target ? pushBag(found, [block]) : found
+        found = exit[0] === 'continue' && exit[1] === target ? { top: block, rest: found } : found
         pending = last !== undefined && last[0] === 'if' && last[1].length === 0 && structurallySame(exit, ['yield', []])
             ? pushAll([last[3], last[4]], pending) : pending
     }
-    return bagItems(found)
+    return fromBottom(found)
 }
 
 /**
@@ -150,15 +107,7 @@ const transfers = target => countNodes(node => node !== null && typeof node === 
 /** Whether a round of a loop can leave it: by an owning return, or by a transfer to a loop that is neither the round's own nor held by it. @type {(target: LoopTarget, round: Block) => boolean} */
 const leaves = (target, round) => {
     const [held, named] = targets(round)
-    if (someBlock(({ exit }) => exit[0] === 'return')(round)) { return true }
-    if (held.length <= smallList) { return named.some(to => to !== target && !held.includes(to)) }
-    /** @type {PersistentSet<LoopTarget>} */
-    let heldSet = empty
-    for (const item of held) { heldSet = add(item)(heldSet) }
-    for (const to of named) {
-        if (to !== target && !has(to)(heldSet)) { return true }
-    }
-    return false
+    return someBlock(({ exit }) => exit[0] === 'return')(round) || values(named).some(to => to !== target && !has(to)(held))
 }
 
 /**
