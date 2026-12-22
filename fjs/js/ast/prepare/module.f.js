@@ -23,8 +23,7 @@
  * @import { _Block, _BlockTask, _Completion, _Context, _Facts, _Flow, _Flows, _Loop, _Node, _Prepared, _Snapshot, _Statement, _Statements, _Task, _Value, _ValueTask, _Values, _Visit } from './private.ts'
  * @import { Stack } from '../../../types/stack_walk/types.ts'
  * @import { List } from '../../../types/list/types.ts'
- * @import { Tree } from '../../../types/btree/types/types.ts'
- * @import { _Bag } from './private.ts'
+ * @import { PersistentMap } from '../../../types/map/types.ts'
  * @import { PersistentSet } from '../../../types/set/types.ts'
  */
 
@@ -38,9 +37,6 @@ import { bind, call, done, run } from '../task/module.f.js'
 import { assert, assertNotNullish } from '../../../asserts/module.f.js'
 import { toArray } from '../../../types/list/alt/module.f.js'
 import { fromBottom, pushAll } from '../../../types/stack_walk/module.f.js'
-import { contains } from '../../../types/btree/find/module.f.js'
-import { set as btreeSet } from '../../../types/btree/set/module.f.js'
-import { cmp } from '../../../types/function/compare/module.f.js'
 import { _freshSelfFrom, normalizeLazyReturnsFrom } from '../memo/module.f.js'
 import { _inlineLoop, _inlineOnce, _inlineOnceIn } from './inline/module.f.js'
 import { _immutableJoin } from './joins/module.f.js'
@@ -48,162 +44,7 @@ import { _recoverOnePassJoin } from './one_pass/module.f.js'
 import { returningRoot } from '../../../edag/from_fast/loop/module.f.js'
 import { generate } from '../../../types/array/generate/module.f.js'
 import { empty as emptyMap, mapGet, mapSet } from '../../../types/map/module.f.js'
-import { add, empty as emptySet, values as setValues } from '../../../types/set/module.f.js'
-
-/**
- * Up to this many items, a copy or a scan of the few there are is cheaper
- * than a stack or a tree; the work it does is bounded by this number squared.
- *
- * @type {number}
- */
-const smallList = 32
-
-/**
- * @template T
- * @returns {_Bag<T>}
- */
-const noBag = () => ({ items: [], stack: null, length: 0, tree: null })
-
-/**
- * @template T
- * @param {_Bag<T>} bag
- * @returns {readonly T[]}
- */
-const bagItems = bag => bag.stack === null ? /** @type {readonly T[]} */ (bag.items) : fromBottom(bag.stack)
-
-/** @type {(tree: Tree<number>, item: unknown) => Tree<number>} */
-const remember = (tree, item) => typeof item !== 'number' || Number.isNaN(item) ? tree : btreeSet(cmp(item))(() => item)(tree)
-
-/** @type {(items: readonly unknown[]) => Tree<number>} */
-const treeOf = items => {
-    /** @type {Tree<number>} */
-    let tree = null
-    for (const item of items) { tree = remember(tree, item) }
-    return tree
-}
-
-/**
- * @template T
- * @param {_Bag<T>} bag
- * @param {readonly T[]} items
- * @returns {_Bag<T>}
- */
-const pushBag = (bag, items) => {
-    if (items.length === 0) { return bag }
-    const length = bag.length + items.length
-    if (bag.stack === null && length <= smallList) {
-        return { items: [.../** @type {readonly T[]} */ (bag.items), ...items], stack: null, length, tree: null }
-    }
-    let stack = bag.stack
-    if (stack === null) {
-        for (const item of /** @type {readonly T[]} */ (bag.items)) {
-            stack = { top: item, rest: stack }
-        }
-    }
-    for (const item of items) { stack = { top: item, rest: stack } }
-    let tree = bag.tree
-    // A pair or a loop is not a number, so that bag never builds a tree.
-    // Rebuilding one from the stack on every later push would copy the list.
-    if (tree === null && bag.stack === null) {
-        const held = /** @type {readonly T[]} */ (bag.items)
-        if (held.every(item => typeof item === 'number' && !Number.isNaN(item))
-            && items.every(item => typeof item === 'number' && !Number.isNaN(item))) {
-            tree = treeOf(held)
-            for (const item of items) { tree = remember(tree, item) }
-        }
-    } else if (tree !== null) {
-        for (const item of items) { tree = remember(tree, item) }
-    }
-    return { items: null, stack, length, tree }
-}
-
-/**
- * @template T
- * @param {_Bag<T>} bag
- * @param {(item: T) => boolean} pred
- * @returns {boolean}
- */
-const bagSome = (bag, pred) => {
-    if (bag.stack === null) {
-        for (const item of /** @type {readonly T[]} */ (bag.items)) {
-            if (pred(item)) { return true }
-        }
-        return false
-    }
-    /** @type {Stack<T>} */
-    let stack = bag.stack
-    while (stack !== null) {
-        if (pred(stack.top)) { return true }
-        stack = stack.rest
-    }
-    return false
-}
-
-/** @type {(bag: _Bag<BindingId>, id: BindingId) => boolean} */
-const bagHas = (bag, id) => bag.tree === null || typeof id !== 'number' || Number.isNaN(id)
-    ? bagSome(bag, item => item === id || typeof item === 'number' && typeof id === 'number' && Number.isNaN(item) && Number.isNaN(id))
-    : contains(cmp(id))(bag.tree)
-
-/** Slot writes were matched with `===`, which does not treat `NaN` as written. @type {(bag: _Bag<BindingId>, id: BindingId) => boolean} */
-const bagWrote = (bag, id) => bag.tree === null || typeof id !== 'number' || Number.isNaN(id)
-    ? bagSome(bag, item => item === id)
-    : contains(cmp(id))(bag.tree)
-
-/**
- * @template T
- * @param {_Bag<T>} bag
- * @returns {T | undefined}
- */
-const bagLast = bag => bag.stack === null ? /** @type {readonly T[]} */ (bag.items).at(-1) : bag.stack.top
-
-/** The first pair whose binding is `id`. @type {(bag: _Bag<readonly [BindingId, BindingId]>, id: BindingId) => BindingId | undefined} */
-const bagRead = (bag, id) => {
-    if (bag.stack === null) {
-        for (const [from, to] of /** @type {readonly (readonly [BindingId, BindingId])[]} */ (bag.items)) {
-            if (from === id) { return to }
-        }
-        return undefined
-    }
-    /** @type {BindingId | undefined} */
-    let found = undefined
-    /** @type {Stack<readonly [BindingId, BindingId]>} */
-    let stack = bag.stack
-    while (stack !== null) {
-        const [from, to] = stack.top
-        if (from === id) { found = to }
-        stack = stack.rest
-    }
-    return found
-}
-
-/** The first loop whose target is `target`. @type {(bag: _Bag<_Loop>, target: LoopTarget) => _Loop | undefined} */
-const bagLoop = (bag, target) => {
-    if (bag.stack === null) {
-        for (const loop of /** @type {readonly _Loop[]} */ (bag.items)) {
-            if (loop.target === target) { return loop }
-        }
-        return undefined
-    }
-    /** @type {_Loop | undefined} */
-    let found = undefined
-    /** @type {Stack<_Loop>} */
-    let stack = bag.stack
-    while (stack !== null) {
-        if (stack.top.target === target) { found = stack.top }
-        stack = stack.rest
-    }
-    return found
-}
-
-/** @type {(...lists: readonly (readonly LoopTarget[])[]) => readonly LoopTarget[]} */
-const unionTargets = (...lists) => {
-    /** @type {PersistentSet<LoopTarget>} */
-    let set = emptySet
-    for (const list of lists) {
-        for (const target of list) { set = add(target)(set) }
-    }
-    return setValues(set)
-}
+import { add, empty as emptySet, fromValues as setFromValues, has, values as setValues } from '../../../types/set/module.f.js'
 
 /** @type {(node: _Node) => _Facts} */
 const facts = node => {
@@ -252,15 +93,9 @@ const facts = node => {
 
 /** Only reached sequential children contribute an outward break. @type {(children: readonly _Completion[]) => _Completion} */
 const sequential = children => {
-    let normal = true
-    /** @type {PersistentSet<LoopTarget>} */
-    let breaks = emptySet
-    for (const child of children) {
-        if (!normal) { break }
-        for (const target of child.breaks) { breaks = add(target)(breaks) }
-        normal = child.normal
-    }
-    return { normal, breaks: setValues(breaks) }
+    const last = children.findIndex(child => !child.normal)
+    const reached = last === -1 ? children : children.slice(0, last + 1)
+    return { normal: last === -1, breaks: setValues(setFromValues(reached.flatMap(child => child.breaks))) }
 }
 
 /**
@@ -276,24 +111,24 @@ const completion = (node, children) => {
         const body = children[Number(children.length - 1)]
         return {
             normal: body.breaks.includes(node[1].target),
-            breaks: unionTargets(initial.breaks, body.breaks.filter(target => target !== node[1].target)),
+            breaks: setValues(setFromValues([...initial.breaks, ...body.breaks.filter(target => target !== node[1].target)])),
         }
     }
     if (node[0] === 'value' || node[0] === 'statement' && node[1][0] === 'define') {
-        return { normal: true, breaks: node[0] === 'statement' && node[1][3] === 'lazy' ? [] : unionTargets(...children.map(child => child.breaks)) }
+        return { normal: true, breaks: node[0] === 'statement' && node[1][3] === 'lazy' ? [] : setValues(setFromValues(children.flatMap(child => child.breaks))) }
     }
     if (node[0] === 'statement' && node[1][0] === 'if') {
         const [condition, then, otherwise] = children
         return {
             normal: then.normal || otherwise.normal,
-            breaks: unionTargets(condition.breaks, then.breaks, otherwise.breaks),
+            breaks: setValues(setFromValues([...condition.breaks, ...then.breaks, ...otherwise.breaks])),
         }
     }
     const reached = sequential(children)
     if (node[0] !== 'exit' || node[1][0] === 'yield') { return reached }
     return {
         normal: false,
-        breaks: node[1][0] === 'break' ? unionTargets(reached.breaks, [node[1][1]]) : reached.breaks,
+        breaks: node[1][0] === 'break' ? setValues(setFromValues([...reached.breaks, node[1][1]])) : reached.breaks,
     }
 }
 
@@ -326,9 +161,7 @@ const flows = (root, known = emptyMap) => {
         const [, node, own] = visit
         let next = own.ids.reduce((next, id) => Math.max(next, id + 1), 0)
         let returns = own.returns
-        /** @type {PersistentSet<LoopTarget>} */
-        let loops = emptySet
-        for (const target of own.loops) { loops = add(target)(loops) }
+        let loops = setFromValues(own.loops)
         /** @type {List<_Flow>} */
         let children = null
         for (let index = 0; index < own.children.length; index += 1) {
@@ -340,12 +173,12 @@ const flows = (root, known = emptyMap) => {
             // region owns the boundary; capture and initial expressions do not.
             if (node[0] !== 'function' || index !== 0) {
                 returns ||= child.top.returns
-                const added = node[0] === 'loop' && index === 0 ? child.top.loops.filter(target => target !== node[1].target) : child.top.loops
-                for (const target of added) { loops = add(target)(loops) }
+                for (const target of child.top.loops) {
+                    if (node[0] !== 'loop' || index !== 0 || target !== node[1].target) { loops = add(target)(loops) }
+                }
             }
         }
-        const loopList = setValues(loops)
-        const flow = /** @type {_Flow} */ ({ next, returns, loops: loopList, ...completion(node, toArray(children)) })
+        const flow = /** @type {_Flow} */ ({ next, returns, loops: setValues(loops), ...completion(node, toArray(children)) })
         results = { top: flow, rest: results }
         entries = { first: [node[1], flow], tail: entries }
     }
@@ -358,19 +191,19 @@ const flows = (root, known = emptyMap) => {
 /** @type {(next: number, count: number) => readonly BindingId[]} */
 const fresh = (next, count) => generate(count, index => next + index)
 
-/** The slots this region writes, including nested blocks and not nested functions. @type {(block: Block) => _Bag<BindingId>} */
-const writtenSlots = block => {
+/** The slots the statements of a region physically write, those of its nested regions included. @type {(block: Block) => PersistentSet<BindingId>} */
+const written = block => {
+    /** @type {PersistentSet<BindingId>} */
+    let slots = emptySet
     /** @type {Stack<Block>} */
     let work = { top: block, rest: null }
-    /** @type {_Bag<BindingId>} */
-    let written = noBag()
     while (work !== null) {
         /** @type {Block} */
         const current = work.top
         work = work.rest
         for (const statement of current.statements) {
             switch (statement[0]) {
-                case 'write': { written = pushBag(written, [statement[1]]); break }
+                case 'write': { slots = add(statement[1])(slots); break }
                 case 'block': { work = { top: statement[1], rest: work }; break }
                 case 'if': { work = pushAll([statement[2], statement[3]], work); break }
                 case 'loop': { work = { top: statement[2], rest: work }; break }
@@ -379,18 +212,32 @@ const writtenSlots = block => {
         }
         if (current.exit[0] === 'loop') { work = { top: current.exit[2], rest: work } }
     }
-    return written
+    return slots
 }
 
 /** Slot mutability is a common preparation fact, including zero-transition loops. @type {(block: Block) => Block} */
 const withSlots = block => {
-    const written = writtenSlots(block)
+    if (!block.statements.some(statement => statement[0] === 'slot')) { return block }
+    const slots = written(block)
     return {
         ...block,
         statements: block.statements.map(statement => statement[0] === 'slot'
-            ? ['slot', statement[1], statement[2], bagWrote(written, statement[1])]
+            ? ['slot', statement[1], statement[2], has(statement[1])(slots)]
             : statement),
     }
+}
+
+/** The bindings a region reads others as, with the pairs added. @type {(reads: PersistentMap<BindingId, BindingId>, pairs: readonly (readonly [BindingId, BindingId])[]) => PersistentMap<BindingId, BindingId>} */
+const reading = (reads, pairs) => pairs.reduce((all, [from, to]) => mapSet(all, from, to), reads)
+
+/** The enclosing loop a transfer names, found from the innermost out. @type {(loops: Stack<_Loop>, target: LoopTarget) => _Loop | null} */
+const loopOf = (loops, target) => {
+    let rest = loops
+    while (rest !== null) {
+        if (rest.top.target === target) { return rest.top }
+        rest = rest.rest
+    }
+    return null
 }
 
 /** @type {(node: _Node, context: _Context) => boolean} */
@@ -459,34 +306,35 @@ const constructorTask = value => call(() => {
         }))
     }
     const input = operatorOperands(value)
-    /** @type {(index: number, values: _Bag<Value>, statements: _Bag<Statement>) => _Task<{ readonly value: Value, readonly statements: readonly Statement[] }>} */
-    const each = (index, values, statements) => call(() => {
+    /** @typedef {{ readonly value: Value, readonly statements: readonly Statement[] }} _Exposed */
+    /** @type {(index: number, exposed: Stack<_Exposed>) => _Task<_Exposed>} */
+    const each = (index, exposed) => call(() => {
         if (index === input.length) {
-            const items = bagItems(values)
+            const results = fromBottom(exposed)
             return done({
-                value: items.every((item, index) => item === input[Number(index)]) ? value : mapOperator((_, index) => items[Number(index)])(value),
-                statements: bagItems(statements),
+                value: results.every((result, index) => result.value === input[Number(index)]) ? value : mapOperator((_, index) => results[Number(index)].value)(value),
+                statements: results.flatMap(result => result.statements),
             })
         }
         return bind(['?.', '&&', '||', '??'].includes(value[0]) && index !== 0 || value[0] === '.' && value.length === 4 && index >= 1 + (value[2] instanceof Array ? 1 : 0)
             ? done({ value: input[Number(index)], statements: [] }) : constructorTask(input[Number(index)]), result =>
-            each(index + 1, pushBag(values, [result.value]), pushBag(statements, result.statements)))
+            each(index + 1, { top: result, rest: exposed }))
     })
-    return each(0, noBag(), noBag())
+    return each(0, null)
 })
 
 /** Source-packed steps expose total recipes before projection placement can drift. @type {(statements: readonly Statement[]) => _Task<readonly Statement[]>} */
 const packedStatements = statements => {
-    /** @type {(index: number, output: _Bag<Statement>) => _Task<readonly Statement[]>} */
+    /** @type {(index: number, output: Stack<readonly Statement[]>) => _Task<readonly Statement[]>} */
     const each = (index, output) => call(() => {
-        if (index === statements.length) { return done(bagItems(output)) }
+        if (index === statements.length) { return done(fromBottom(output).flat()) }
         const statement = statements[Number(index)]
         return statement[0] === 'define'
-            ? bind(constructorTask(statement[2]), value => each(index + 1, pushBag(output, [...value.statements,
-                value.value === statement[2] ? statement : ['define', statement[1], value.value]])))
-            : each(index + 1, pushBag(output, [statement]))
+            ? bind(constructorTask(statement[2]), value => each(index + 1, { top: [...value.statements,
+                value.value === statement[2] ? statement : ['define', statement[1], value.value]], rest: output }))
+            : each(index + 1, { top: [statement], rest: output })
     })
-    return each(0, noBag())
+    return each(0, null)
 }
 
 /** @type {(prepareValue: _ValueTask, input: readonly NormalValue[], context: _Context, snapshots?: readonly _Snapshot[]) => _Task<_Values & { readonly statements: readonly Statement[] }>} */
@@ -500,18 +348,9 @@ const values = (prepareValue, input, context, snapshots = []) => {
         const lastPrelude = prepared.findLastIndex(result => result.statements.length !== 0)
         if (lastPrelude === -1) { return done({ value: prepared.map(result => result.value), statements: [], next }) }
         const temporaries = fresh(next, lastPrelude)
-        /** @type {_Bag<Statement>} */
-        let statements = noBag()
-        for (let index = 0; index < prepared.length; index += 1) {
-            const result = prepared[Number(index)]
-            statements = pushBag(statements, result.statements)
-            if (index < lastPrelude) {
-                statements = pushBag(statements, [['define', temporaries[Number(index)], snapshot(result.value, snapshots[Number(index)])]])
-            }
-        }
         return done({
             value: prepared.map((result, index) => index < lastPrelude ? ['ref', temporaries[Number(index)]] : result.value),
-            statements: bagItems(statements),
+            statements: prepared.flatMap((result, index) => [...result.statements, ...index < lastPrelude ? [/** @type {Statement} */ (['define', temporaries[Number(index)], snapshot(result.value, snapshots[Number(index)])])] : []]),
             next: next + temporaries.length,
         })
     })
@@ -521,7 +360,7 @@ const values = (prepareValue, input, context, snapshots = []) => {
 /** The context of a function prepared alone, for its code or for its text. @type {(value: NormalFunction, text: boolean) => _Context} */
 const alone = (value, text) => {
     const summary = flows(['function', value])
-    return { sourceLoops: false, sourceBranchTarget: null, flows: summary, owner: null, next: assertNotNullish(mapGet(summary, value)).next, memos: noBag(), loops: noBag(), yields: null, reads: noBag(), slots: [], text }
+    return { sourceLoops: false, sourceBranchTarget: null, flows: summary, owner: null, next: assertNotNullish(mapGet(summary, value)).next, memos: emptySet, loops: null, yields: null, reads: emptyMap, slots: [], text }
 }
 
 /** @type {(prepareBlock: _BlockTask, prepareValue: _ValueTask, input: NormalFunction, context: _Context) => _Task<_Prepared<PreparedFunction> & { readonly statements: readonly Statement[] }>} */
@@ -555,7 +394,7 @@ const functionValue = (prepareBlock, prepareValue, source, context) => call(() =
     const local = { ...context, flows: summary, next: Math.max(afterLazy + 2, assertNotNullish(mapGet(summary, normalized)).next) }
     return bind(values(prepareValue, value.captures.map(capture => capture.value), local), prepared => {
     const captures = value.captures.map((capture, index) => ({ binding: capture.binding, value: prepared.value[Number(index)] }))
-    return bind(prepareBlock(normalized, { ...local, sourceBranchTarget, owner: value.target, next: prepared.next, memos: noBag(), loops: noBag(), yields: null, reads: noBag(), slots: [] }), body => {
+    return bind(prepareBlock(normalized, { ...local, sourceBranchTarget, owner: value.target, next: prepared.next, memos: emptySet, loops: null, yields: null, reads: emptyMap, slots: [] }), body => {
         // Source functions require a terminal return even after a loop that
         // cannot complete. Retaining its result keeps invocation roots exact.
         const last = body.value.statements.at(-1)
@@ -618,7 +457,7 @@ const statementTask = (prepareBlock, prepareValue, statement, context) => call((
                 return bind(prepareValue(scalar.condition, {
                     ...context,
                     next: initial.next + 2,
-                    reads: pushBag(context.reads, [[loop.parameters[0], conditionParameter]]),
+                    reads: reading(context.reads, [[loop.parameters[0], conditionParameter]]),
                 }), condition => {
                     const mutable = !(scalar.next instanceof Array && scalar.next[0] === 'ref' && scalar.next[1] === loop.parameters[0])
                     return bind(prepareBlock({ statements: scalar.step.statements, exit: ['yield', mutable ? [scalar.next] : []] }, {
@@ -667,7 +506,7 @@ const statementTask = (prepareBlock, prepareValue, statement, context) => call((
                 return bind(prepareValue(conditionBlock, {
                     ...context,
                     next: initial.next + bindings.length,
-                    reads: pushBag(context.reads, loop.parameters.map((parameter, index) => /** @type {const} */ ([parameter, conditionParameters[Number(index)]]))),
+                    reads: reading(context.reads, loop.parameters.map((parameter, index) => /** @type {const} */ ([parameter, conditionParameters[Number(index)]]))),
                 }), condition => {
                     const mutable = hasState ? packed || !(iteration.next instanceof Array && iteration.next[0] === 'ref' && iteration.next[1] === loop.parameters[0]) : iteration.next !== undefined
                     const step = /** @type {NormalBlock} */ ({ statements: iteration.step.statements, exit: ['yield', mutable ? [iteration.next] : []] })
@@ -697,7 +536,7 @@ const statementTask = (prepareBlock, prepareValue, statement, context) => call((
                         return bind(prepareValue(resultBlock, {
                             ...context,
                             next: body.next,
-                            reads: pushBag(context.reads, loop.parameters.map((parameter, index) => /** @type {const} */ ([parameter, finalParameters[Number(index)]]))),
+                            reads: reading(context.reads, loop.parameters.map((parameter, index) => /** @type {const} */ ([parameter, finalParameters[Number(index)]]))),
                         }), result => bind(context.sourceLoops && loop.parameters.length === 1
                             && plain.result instanceof Array && plain.result[0] === 'block'
                             ? constructorTask(result.value) : done({ value: result.value, statements: [] }), exposed => done({
@@ -725,7 +564,7 @@ const statementTask = (prepareBlock, prepareValue, statement, context) => call((
             return bind(prepareBlock(loop.body, {
                 ...context,
                 next: initial.next + temporaries.length + parameters.length + resultCount,
-                loops: pushBag(context.loops, [{ target: loop.target, parameters: empty ? [] : parameters, results, packed }]),
+                loops: { top: { target: loop.target, parameters: empty ? [] : parameters, results, packed }, rest: context.loops },
                 yields: null,
             }), body => {
                 const block = /** @type {Block} */ ({
@@ -845,8 +684,8 @@ const forOfTask = (prepareBlock, prepareValue, loop, after, context) => call(() 
         const summary = flows(['block', body], context.flows)
         return bind(prepareBlock(body, {
             ...context, flows: summary, next: entry.next, yields: null,
-            loops: ended.length === 0 ? context.loops : pushBag(context.loops, [{ target: loop.target, parameters: slots, results: [], packed: false, round: variables }]),
-            reads: pushBag(context.reads, variables.flatMap((variable, k) => direct[Number(k)] ? [/** @type {const} */ ([variable, slots[Number(k)]])] : [])),
+            loops: ended.length === 0 ? context.loops : { top: { target: loop.target, parameters: slots, results: [], packed: false, round: variables }, rest: context.loops },
+            reads: reading(context.reads, variables.flatMap((variable, k) => direct[Number(k)] ? [/** @type {const} */ ([variable, slots[Number(k)]])] : [])),
             slots: places.flatMap(written => written.flatMap(({ result }, k) => result === null ? [] : [/** @type {const} */ ([result, slots[Number(k)]])])),
         }), prepared => {
             const exit = prepared.value.exit
@@ -885,8 +724,8 @@ const prepareValueWith = prepareBlock => {
         if (!(value instanceof Array)) { return done({ value, statements: [], next: context.next }) }
         switch (value[0]) {
             case 'ref': {
-                const id = bagRead(context.reads, value[1]) ?? value[1]
-                return done({ value: [bagHas(context.memos, id) ? 'demand' : 'ref', id], statements: [], next: context.next })
+                const id = mapGet(context.reads, value[1]) ?? value[1]
+                return done({ value: [has(id)(context.memos) ? 'demand' : 'ref', id], statements: [], next: context.next })
             }
             case 'function': {
                 return bind(functionValue(prepareBlock, prepareValue, value[1], context), result => done({ value: ['function', result.value], statements: result.statements, next: result.next }))
@@ -942,7 +781,7 @@ const prepareValueWith = prepareBlock => {
                     && (memberCall ? input : input.slice(1)).some(child => nonlocalValue(child, context))) {
                     if (context.owner !== null || memberCall) {
                         const [destination] = fresh(context.next, 1)
-                        const lifted = liftValueReturns(operation, destination, context.owner, memberCall ? bagItems(context.loops).map(loop => loop.target) : [], context.next + 1)
+                        const lifted = liftValueReturns(operation, destination, context.owner, memberCall ? fromBottom(context.loops).map(loop => loop.target) : [], context.next + 1)
                         if (lifted.statement !== null) {
                             const summary = flows(['statement', lifted.statement], context.flows)
                             return bind(statementValue(prepareBlock, prepareValue, lifted.statement, {
@@ -975,7 +814,7 @@ const exitValue = (prepareBlock, prepareValue, exit, context) => call(/** @retur
         return bind(values(prepareValue, exit[1], context), result => done({ value: { statements: result.statements, exit: ['yield', result.value] }, next: result.next }))
     }
     if (exit[0] === 'continue' || exit[0] === 'break') {
-        const loop = assertNotNullish(bagLoop(context.loops, exit[1]), ['FAST transfer outside its loop', exit[1]])
+        const loop = assertNotNullish(loopOf(context.loops, exit[1]), ['FAST transfer outside its loop', exit[1]])
         const { round } = loop
         if (round !== undefined) {
             // a `for…of` round writes the variables an end changes where source does
@@ -1011,7 +850,7 @@ const nothing = { statements: [], exit: ['yield', []] }
  */
 const closed = (statements, context) => {
     const last = statements[Number(statements.length - 1)]
-    return bagLast(context.loops)?.round !== undefined && last[0] === 'if'
+    return context.loops?.top.round !== undefined && last[0] === 'if'
         ? { statements: [...statements.slice(0, -1), ['if', last[1], last[2], nothing], ...last[3].statements], exit: last[3].exit }
         : { statements, exit: ['yield', []] }
 }
@@ -1036,7 +875,7 @@ const prepareBlock = (block, context) => {
         return bind(statementValue(prepareBlock, prepareValue, statement, current), result => result.normal ? each(index + 1, {
             ...current,
             next: result.next,
-            memos: statement[0] === 'define' && statement[3] === 'lazy' ? pushBag(current.memos, [statement[1]]) : current.memos,
+            memos: statement[0] === 'define' && statement[3] === 'lazy' ? add(statement[1])(current.memos) : current.memos,
         }, { head: previous, tail: result.value }) : done({
             value: withSlots(closed([...toArray(previous), ...result.value], current)), next: result.next,
         }))
@@ -1056,7 +895,7 @@ export const prepare = (source, { sourceLoops = false } = {}) => {
     // A function the block defines and uses once is no function of code output.
     const block = sourceLoops ? source : _inlineOnceIn(source)
     const summary = flows(['block', block])
-    return run(prepareBlock(block, { sourceLoops, sourceBranchTarget: null, flows: summary, owner: null, next: assertNotNullish(mapGet(summary, block)).next, memos: noBag(), loops: noBag(), yields: null, reads: noBag(), slots: [], text: false })).value
+    return run(prepareBlock(block, { sourceLoops, sourceBranchTarget: null, flows: summary, owner: null, next: assertNotNullish(mapGet(summary, block)).next, memos: emptySet, loops: null, yields: null, reads: emptyMap, slots: [], text: false })).value
 }
 
 /**

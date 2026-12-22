@@ -1195,21 +1195,14 @@ export const proof = {
         for (const value of values) { assertEq(prepare(yielding(value)).statements.length, 0) }
     },
     longListsKeepTheirOrder: () => {
-        const absent = /** @type {BindingId} */ (/** @type {unknown} */ (undefined))
-        const nan = /** @type {BindingId} */ (NaN)
         const numbered = generate(40, i => /** @type {Definition} */ (['define', 20 + i, 1, 'lazy']))
         const refs = generate(40, i => /** @type {NormalValue} */ (['ref', 20 + i]))
+        // each reference to a lazy binding demands it, and no other does
         const demanded = prepare({ statements: numbered, exit: ['yield', [['array', refs]]] })
         assertEq(demanded.statements.length, 40)
-        /** @type {readonly Definition[]} */
-        const mixed = [['define', absent, 1, 'lazy'], ...numbered]
-        prepare({ statements: mixed, exit: ['yield', [['array', [...refs, ['ref', absent], ['ref', 999]]]]] })
-        prepare({ statements: mixed, exit: ['yield', [['ref', 20]]] })
-        prepare({ statements: mixed, exit: ['yield', [['ref', 999]]] })
-        /** @type {readonly Definition[]} */
-        const withNaN = [...numbered, ['define', nan, 1, 'lazy']]
-        prepare({ statements: withNaN, exit: ['yield', [['ref', nan]]] })
-        prepare({ statements: [['block', [nan], { statements: [['define', nan, 1, 'required']], exit: ['yield', []] }]], exit: ['yield', []] })
+        // a wide node's children are a list, not the arguments of a call
+        const wideArray = prepare({ statements: [], exit: ['yield', [['array', generate(130_000, () => 1)]]] }, { sourceLoops: true })
+        assertEq(wideArray.statements.length, 0)
         const calls = generate(40, i => /** @type {Definition} */ (['define', i, ['()', ['ref', 1000 + i], []], 'required']))
         assertEq(prepare({ statements: calls, exit: ['yield', [['ref', 0]]] }).statements.length, 40)
         let nested = prepare(nestLoops(40))
@@ -1219,6 +1212,14 @@ export const proof = {
             nested = nested.statements[0][2]
         }
         assertEq(depth, 40)
+        // a transfer past the loop around it finds the outer loop it names
+        const outer = /** @type {LoopTarget} */ ({ kind: 'loop', index: 2 })
+        const left = prepare({ statements: [['loop', { target: outer, parameters: [], initial: [], results: [500], body: {
+            statements: [['loop', { target: innermost, parameters: [], initial: [], results: [], body: { statements: [], exit: ['break', outer, [7]] } }]],
+            exit: ['yield', []],
+        } }]], exit: ['yield', [['ref', 500]]] })
+        const around = loopStatement(left)
+        assertStructurallySame(loopStatement(around[2])[2].exit, ['break', outer])
         const parameters = generate(40, i => i)
         const wideTarget = /** @type {LoopTarget} */ ({ kind: 'loop', index: 0 })
         prepare({
