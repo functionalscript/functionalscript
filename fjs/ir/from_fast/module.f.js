@@ -752,9 +752,11 @@ const fieldOf = (x, key) => {
  * An item is a value of `any`, or a float or boolean boxed as one. A
  * spread is `spreadArray`'s in a program, and refused elsewhere.
  *
- * @type {(lowerValue: _LowerValue, scope: _Scope, items: readonly Item<Value>[]) => Result<Term, string>}
+ * `build`, where given, builds something else of the boxed items.
+ *
+ * @type {(lowerValue: _LowerValue, scope: _Scope, items: readonly Item<Value>[], build?: (xs: readonly Term[]) => Term) => Result<Term, string>}
  */
-const arrayOf = (lowerValue, scope, items) => {
+const arrayOf = (lowerValue, scope, items, build) => {
     const no = refuse(scope)
     if (!scope.ir.imports.some(([k]) => k === 'Containers')) { return no('an array is a value that Containers builds, which a module lowered without the runtime does not import') }
     const vs = items.flatMap(item => isSpread(item) ? [] : [item])
@@ -772,7 +774,7 @@ const arrayOf = (lowerValue, scope, items) => {
         }))
         if (boxed[0] === 'error') { return boxed }
         const how = arrayBuilderOf(s.ir.imports)
-        return ok(how.seal(boxed[1].reduce((b, x) => how.put(b, x), how.begin(n(BigInt(boxed[1].length)))), 'array'))
+        return ok(build?.(boxed[1]) ?? how.seal(boxed[1].reduce((b, x) => how.put(b, x), how.begin(n(BigInt(boxed[1].length)))), 'array'))
     })
 }
 
@@ -1100,10 +1102,11 @@ const ofModule = (imports, capture) => v => {
 /**
  * A function of FAST as a value, in a program
  * ([slice 11b](../todo/slices.md#decisions-for-slice-11-2026-11-20)):
- * `make_function` of its lifted code, the frame of its captures that read
- * values of the function around it, each lowered where it stands and boxed,
- * as the items of an array literal are, its count of parameters as its
- * length, which counts no rest parameter, and no text. Outside a program
+ * `function_begin` of its lifted code, then a `function_push` of each of
+ * its captures that read values of the function around it, each lowered
+ * where it stands and boxed, as the items of an array literal are (M2B),
+ * its count of parameters as its length, which counts no rest parameter,
+ * and no text. Outside a program
  * it is refused; a member of a group that a function defines is made with
  * its group (`defineGroup`), and one of the module is its own constant.
  *
@@ -1113,10 +1116,12 @@ const lift = (lowerValue, scope, f) => {
     const no = refuse(scope)
     const c = scope.closureOf(f)
     if (c === null) { return no('a function as a value is not in this slice') }
-    // the frame is an array of the IR heap, as every array that a module over a runtime builds (S2)
-    const frame = arrayOf(lowerValue, scope, c.frame.map(({ value: v }) => v))
-    if (frame[0] === 'error') { return frame }
-    return ok(call('Functions', 'make_function', [codeOf(c.code), frame[1], n(BigInt(lengthOf(f))), constant('Any', 'undefined')]))
+    // The function's block is built in the IR heap, as every array that a module over a runtime builds is (S2), in
+    // place: a slot per capture, with no frame array (M2B).
+    /** @type {(xs: readonly Term[]) => Term} */
+    const built = xs => xs.reduce((g, x) => call('Arrays', 'function_push', [g, x]),
+        call('Arrays', 'function_begin', [codeOf(c.code), n(BigInt(xs.length)), n(BigInt(lengthOf(f))), constant('Any', 'undefined')]))
+    return arrayOf(lowerValue, scope, c.frame.map(({ value: v }) => v), built)
 }
 
 /**
