@@ -224,6 +224,20 @@ const sequence = (walk, env, alive, ts) => {
 }
 
 /**
+ * Where a part of a sequence leaves it, as `leaving` says, after a part
+ * before it gave an owned value: the first part that owns, and the first
+ * that leaves after it. `null` where no part does so.
+ *
+ * @type {(ts: readonly (readonly [Typed, _Mode])[], results: readonly _Value[], leaving: (x: Typed) => boolean) => readonly [number, number] | null}
+ */
+const strandedBy = (ts, results, leaving) => {
+    const first = results.findIndex(owns)
+    if (first < 0) { return null }
+    const j = results.findIndex((_, k) => k > first && leaving(ts[Number(k)][0]))
+    return j < 0 ? null : [first, j]
+}
+
+/**
  * Where a part of a sequence may leave it, by a `br` out of the term that
  * the sequence makes, after a part before it gave an owned value that the
  * term has not taken over yet, which the `br` would leave behind: the
@@ -236,19 +250,6 @@ const stranded = (ts, results) => strandedBy(ts, results, x => leaves(x).length 
 
 /** Whether a term may throw: has a call in it that answers `never`. @type {(x: Typed) => boolean} */
 const throws = x => ((x[1][0] === 'call' || x[1][0] === 'call_ref') && equal(x[0], never)) || inside(x[1]).some(throws)
-
-/**
- * `stranded`, where a part leaves as `leaving` says: the first part that
- * owns, and the first that leaves after it.
- *
- * @type {(ts: readonly (readonly [Typed, _Mode])[], results: readonly _Value[], leaving: (x: Typed) => boolean) => readonly [number, number] | null}
- */
-const strandedBy = (ts, results, leaving) => {
-    const first = results.findIndex(owns)
-    if (first < 0) { return null }
-    const j = results.findIndex((_, k) => k > first && leaving(ts[Number(k)][0]))
-    return j < 0 ? null : [first, j]
-}
 
 /** A scope with one more label, or with a new meaning for one in it. @type {(env: _Env, name: string, l: _Label) => _Env} */
 const labelled = (env, name, l) => ({ ...env, labels: setReplace(name)(l)(env.labels) })
