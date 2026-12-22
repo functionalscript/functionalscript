@@ -6,7 +6,9 @@
 
 import type { OrderedMap } from '../../types/ordered_map/types.ts'
 import type { Result } from '../../types/result/types.ts'
-import type { Interface, Sealed, Signature, Term, Typed } from '../types.ts'
+import type { Interface, Sealed, Signature, Term, Type, Typed } from '../types.ts'
+import type { Names } from '../names/types.ts'
+import type { RefMap } from '../../types/ref_map/types.ts'
 
 /**
  * A local as the pass sees it: one that its region owns, of its sealed
@@ -19,7 +21,7 @@ import type { Interface, Sealed, Signature, Term, Typed } from '../types.ts'
 export type _Local =
     | readonly ['own', type: Sealed, part?: _Part]
     | readonly ['borrow']
-    | readonly ['view', from: readonly string[]]
+    | readonly ['view', from: Names, type: Type, reads: Names]
     | readonly ['plain']
     | readonly ['parts', keys: readonly string[]]
 
@@ -67,6 +69,21 @@ export type _Env = {
     readonly taken: readonly string[]
     readonly locals: OrderedMap<_Local>
     readonly frames: readonly _Frame[]
+    /** Each term of the function, noted with the locals that it reads. */
+    readonly free: RefMap
+    /** For a local, the products in scope that borrow and read it. */
+    readonly leaners: OrderedMap<Names>
+}
+
+/**
+ * What is read after the items of a sequence, from one of them on: `next`
+ * from this item on, and `after` for the items after it, `null` past the
+ * last.
+ */
+export type _Later = {
+    readonly live: Names
+    readonly after: _Later | null
+    readonly next: Names
 }
 
 /**
@@ -88,7 +105,7 @@ export type _Steps = {
 }
 
 /** Write one term in the owned stage, from the owned locals of its region alive before it and the locals that are read after it. */
-export type _Go = (env: _Env, t: Typed, mode: _Mode, owned: readonly string[], live: readonly string[], n: number) => Result<_Step, string>
+export type _Go = (env: _Env, t: Typed, mode: _Mode, owned: readonly string[], live: Names, n: number) => Result<_Step, string>
 
 /** Name the temporaries of one term, from the number of the next new name. */
 export type _Name = (env: _Env, t: Typed, n: number) => readonly [Typed, number]
