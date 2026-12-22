@@ -2,7 +2,7 @@
  * @import { Step } from './types.ts'
  */
 
-import { pushAll, pushOk, walk, walkFold } from './module.f.js'
+import { fromBottom, fromTop, pushAll, pushOk, walk, walkFold } from './module.f.js'
 import { error, ok } from '../result/module.f.js'
 import { assertStructurallySame } from '../../asserts/module.f.js'
 
@@ -75,6 +75,11 @@ export const proof = {
         empty: () => same(pushAll([], { top: 9, rest: null }), { top: 9, rest: null }),
         order: () => same(pushAll([1, 2], { top: 9, rest: null }), { top: 1, rest: { top: 2, rest: { top: 9, rest: null } } }),
         ontoNothing: () => same(pushAll([1], null), { top: 1, rest: null }),
+    },
+    order: {
+        fromBottom: () => same(fromBottom(pushAll([1, 2, 3], null)), [3, 2, 1]),
+        fromTop: () => same(fromTop(pushAll([1, 2, 3], null)), [1, 2, 3]),
+        empty: () => same(fromBottom(null), []),
     },
     // the depth is a property of the driver: no call stack per level
     depth: () => same(sum(nested(100_000)), ok(1)),

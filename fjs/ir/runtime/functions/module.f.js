@@ -129,6 +129,24 @@ const functionsOf = block => [
                         let_('stored', call('self', 'store_owned', [slotOf(q, add(j, n(before))), x]), () =>
                             next('capture', [['j', add(j, n(1n))]]))),
                     make([])))))))],
+    // A new function of the code `c`, its `length` and its text, built in place as an array is (M2B): room for `k`
+    // captures and none yet, so its count of slots is the text and the code word alone until `function_push`.
+    ['function_begin', fn([['c', functionCode], ['k', index], ['length', index], own('text', text)], func, (c, k, length, t) =>
+        if_(le(length, n(mostLength)), if_(le(k, n(most - before)), let_('room', add(k, n(before)), room =>
+            let_('begun', seal(func, or(n(IR_FUNCTION), call('Heap', 'alloc', [n(functionType), add(n(16n), shl(room, n(3n)))]))), f =>
+                let_('bq', blockTerm(unseal(f)), q =>
+                    let_('bheader', memoryOf('store64', [q, header(room, n(before))]), () =>
+                        let_('bparked', memoryOf('store64', [past(q, n(8n)), n(0n)]), () =>
+                            let_('btexted', call('self', 'store_owned', [slotOf(q, n(0n)), t]), () =>
+                                let_('bcoded', memoryOf('store64', [slotOf(q, n(1n)), or(shl(length, n(32n)), code_bits(c))]), () => f))))))),
+            misuse('out of memory')), misuse('not a value')))],
+    // The function `f` that `function_begin` began, with the capture `v` in the next slot of its frame. A function
+    // whose frame is full is misuse.
+    ['function_push', fn([own('f', func), own('v', any)], func, (f, v) => let_('fp', call('Heap', 'check', [block(unseal(f))]), p =>
+        sizes(p, (count, room) => if_(lt(count, room),
+            let_('pushed', call('self', 'store_owned', [slotOf(p, count), v]), () =>
+                let_('fcounted', memoryOf('store32', [p, add(count, n(1n))]), () => f)),
+            misuse('a full frame')))))],
     // A new function of member `m` of a group (functions.md, B2 of #4631): the code `c` of the member, its `length`,
     // and in its one frame slot an owner of `group`, the array of the group's captures, which each member of the
     // group shares. Its code word keeps `m` in bits 48 to 50 and a 1 in bit 52, so `member_same` and `member_address` tell one
@@ -213,7 +231,7 @@ const holds = holdsOf(isHolder, {
     imports: [],
     functions: functionsOf,
     members: true,
-    exports: ['make_function', 'make_member', 'frame', 'text', 'function_length', 'call', 'throw', 'host_call', 'host_frame_length', 'host_frame_item'],
+    exports: ['make_function', 'function_begin', 'function_push', 'make_member', 'frame', 'text', 'function_length', 'call', 'throw', 'host_call', 'host_frame_length', 'host_frame_item'],
 }, v => call('self', 'throw', [v]))
 
 /** Any's modules where the IR heap holds function values: release and debug. */
