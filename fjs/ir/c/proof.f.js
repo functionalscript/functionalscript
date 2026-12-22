@@ -1361,6 +1361,8 @@ export const proof = {
     refusals: {
         exportName: () => assertEq(refused({ imports: [], functions: [['a.b', same]], exports: ['a.b'] }),
             'the export a.b is no C identifier: not in the C emitter'),
+        start: () => assertEq(refused({ imports: [], functions: [['start', same]], exports: ['start'] }),
+            'the export start would be fjs_start, which starts the program: not in the C emitter'),
         digitFirst: () => assertEq(refused({ imports: [], functions: [['1a', same]], exports: ['1a'] }),
             'the export 1a is no C identifier: not in the C emitter'),
         clash: () => assertEq(refused({

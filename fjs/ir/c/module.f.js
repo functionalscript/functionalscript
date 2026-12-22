@@ -99,7 +99,7 @@
  *   answers of the address and the count of its units in the segment.
  *
  * The emitter refuses a module that exports a name that is no C
- * identifier.
+ * identifier, or `start`, since `fjs_start` starts the program.
  *
  * @module
  *
@@ -706,10 +706,12 @@ const term = (env, [type, t]) => {
 // refusals
 
 
-/** Why the C emitter takes not a module, or `null`: one that exports a name that is no C identifier. @type {(m: Checked) => string | null} */
+/** Why the C emitter takes not a module, or `null`: one that exports a name that is no C identifier, or `start`, whose C name `fjs_start` is the program's start. @type {(m: Checked) => string | null} */
 const refusal = m => {
     const named = m.exports.find(x => !isIdentifier(x))
-    return named === undefined ? null : `the export ${named} is no C identifier`
+    if (named !== undefined) { return `the export ${named} is no C identifier` }
+    // The checker takes no function named `init`, the WASM module's own export, so only `start` would share an entry's name.
+    return m.exports.includes('start') ? 'the export start would be fjs_start, which starts the program' : null
 }
 
 // functions and modules
