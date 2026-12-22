@@ -386,6 +386,19 @@ export const proof = /** @type {const} */ ({
         const underName = forOfLoops(using(ref(local), fold[4], [define(local, either)])).statements
         assertStructurallySame(underName.map(statement => statement[0]), ['define', 'define', 'loop'])
         assertStructurallySame(underName[1]?.[2], ['if', ['instanceof', ref(local), 'Array'], yielding(ref(local)), yielding(array([['...', ref(local)]]))])
+        // So it is for a conditional that tests anything else, or a value that the test would evaluate, or whose
+        // arms are not the guard's; the guard itself, written out, is the loop's.
+        const guardOf = /** @type {(test: Value, value: Value) => Value} */ ((test, value) => ['if', test, yielding(value), yielding(array([['...', value]]))])
+        const others = /** @type {readonly Value[]} */ ([
+            ['if', true, yielding('ab'), yielding('')],
+            guardOf(['instanceof', ['()', source, []], 'Array'], ref(given)),
+            ['if', ['instanceof', ref(given), 'Array'], yielding('ab'), yielding('')],
+        ])
+        for (const other of others) {
+            assertStructurallySame(forOfLoops(using(other, fold[4])).statements.map(statement => statement[0]), ['define', 'define', 'loop'])
+        }
+        const guarded = forOfLoops(using(guardOf(['instanceof', ref(given), 'Array'], ref(given)), fold[4]))
+        assertStructurallySame(guarded.statements.map(statement => statement[0]), ['define', 'loop'])
         // The source must be evaluated once, before any following required work.
         stays(using(['()', source, []], fold[4]))
         const work = define(local + 1, ['()', source, []])
