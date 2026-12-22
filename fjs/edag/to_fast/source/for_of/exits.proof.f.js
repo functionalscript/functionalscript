@@ -131,7 +131,7 @@ export const proof = /** @type {const} */ ({
         const round = yielding(['block', { statements: [define(named, ['()', ref(given), [ref(item)]])], exit: ['yield', [['if', ref(named),
             yielding(iteration(false, ref(named))), { statements: [], exit: ['throw', ref(item)] }]]] }])
         const statements = recovered(program({ round, completion: yielding(['()', ref(given), [ref(total)]]) }))
-        const { body, target } = loopIn(statements)
+        const { body } = loopIn(statements)
         assertEq(someBlock(block => block.exit[0] === 'throw')(body), true)
         // A state that is not written in place is named, and the round continues with each of its variables.
         assertEq(someBlock(({ statements, exit }) => exit[0] === 'continue' && statements.some(statement => statement[0] === 'define'
