@@ -17,28 +17,12 @@
 import { freeBindings } from '../../control/module.f.js'
 import { run } from '../../task/module.f.js'
 import { terminalTree } from '../terminal/module.f.js'
+import { hasId, remember, smallList, treeOf } from '../ids/module.f.js'
 import { fromBottom, fromTop } from '../../../../types/stack_walk/module.f.js'
-import { contains } from '../../../../types/btree/find/module.f.js'
 import { remove as btreeRemove } from '../../../../types/btree/remove/module.f.js'
 import { set as btreeSet } from '../../../../types/btree/set/module.f.js'
 import { cmp } from '../../../../types/function/compare/module.f.js'
 import { empty as emptyMap, mapGet, mapSet } from '../../../../types/map/module.f.js'
-
-/**
- * Up to this many bindings, a scan of the few there are is cheaper than a
- * tree; the work it does is bounded by this number squared.
- *
- * @type {number}
- */
-const smallList = 32
-
-/** @type {(ids: readonly BindingId[], id: BindingId, tree: Tree<BindingId>) => boolean} */
-const hasId = (ids, id, tree) => tree === null || typeof id !== 'number'
-    ? ids.includes(id)
-    : contains(cmp(id))(tree)
-
-/** @type {(tree: Tree<BindingId>, id: BindingId) => Tree<BindingId>} */
-const remember = (tree, id) => typeof id !== 'number' ? tree : btreeSet(cmp(id))(() => id)(tree)
 
 /**
  * Grow a definition list. While it stays short, the array holds it; past
@@ -53,14 +37,6 @@ const appendDefinition = (items, stack, definition) => {
         for (const item of items) { next = { top: item, rest: next } }
     }
     return [items, { top: definition, rest: next }]
-}
-
-/** @type {(ids: readonly BindingId[]) => Tree<BindingId>} */
-const treeOf = ids => {
-    /** @type {Tree<BindingId>} */
-    let tree = null
-    for (const id of ids) { tree = remember(tree, id) }
-    return tree
 }
 
 /** @type {{ readonly ids: readonly BindingId[], readonly tree: Tree<BindingId> }} */
