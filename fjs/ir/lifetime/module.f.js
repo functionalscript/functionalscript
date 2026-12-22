@@ -83,7 +83,7 @@
  * @import { OrderedMap } from '../../types/ordered_map/types.ts'
  * @import { List } from '../../types/list/types.ts'
  * @import { ConstantOf, FunctionOf, Interface, LoopParamOf, Module, Sealed, SealedDef, Signature, Term, Type, Typed, TypedArm, TypedTerm } from '../types.ts'
- * @import { _Env, _Frame, _Go, _Local, _Mode, _Name, _Step, _Steps } from './private.ts'
+ * @import { _Env, _Frame, _Go, _Local, _Mode, _Name, _Reach, _Step, _Steps } from './private.ts'
  */
 
 import { assert, assertNotNullish } from '../../asserts/module.f.js'
@@ -259,8 +259,50 @@ const leansOn = (env, x) => {
     return l[0] === 'view' ? l[1] : nothing
 }
 
-/** The locals that a term reads, with those that the products among them lean on. @type {(env: _Env, t: Typed) => readonly string[]} */
-const readsOf = (env, t) => free(t).reduce((r, x) => union(r, leansOn(env, x)), free(t))
+/** Some fields of locals and some more, each once. @type {(a: readonly _Reach[], b: readonly _Reach[]) => readonly _Reach[]} */
+const reaches = (a, b) => [...a, ...b.filter(([root, keys]) => !a.some(([r, ks]) => r === root && ks.length === keys.length && ks.every((k, j) => k === keys[Number(j)])))]
+
+/**
+ * What the value of a term, or its field at `keys`, is read from, where
+ * the value is one that a `let` borrows: the field of a local that a read
+ * names, through the `let`s and the arms that end with it, a name that one
+ * of those binds standing for what its value is read from. A term of any
+ * other kind is read from all that it reads.
+ *
+ * @type {(x: Typed, keys: readonly string[]) => readonly _Reach[]}
+ */
+const reachOf = (x, keys) => {
+    const [, t] = x
+    /** What a name that the term binds for `value` stands for, in what its body is read from. @type {(name: string, value: Typed, body: readonly _Reach[]) => readonly _Reach[]} */
+    const through = (name, value, body) => body.reduce(
+        /** @type {(r: readonly _Reach[], reach: _Reach) => readonly _Reach[]} */
+        (r, reach) => reaches(r, reach[0] === name ? reachOf(value, reach[1]) : within(name)(reach[0]) ? free(value).map(y => /** @type {const} */ ([y, []])) : [reach]),
+        [])
+    switch (t[0]) {
+        case 'get': { return [[t[1], keys]] }
+        case 'field': { return reachOf(t[1], [t[2], ...keys]) }
+        case 'let': { return through(t[1], t[2], reachOf(t[3], keys)) }
+        case 'match': {
+            return t[2].reduce(
+                /** @type {(r: readonly _Reach[], arm: TypedArm) => readonly _Reach[]} */
+                (r, [, binder, body]) => !completes(body) ? r : reaches(r, binder === null ? reachOf(body, keys) : through(binder, t[1], reachOf(body, keys))),
+                [])
+        }
+        default: { return free(x).map(y => /** @type {const} */ ([y, []])) }
+    }
+}
+
+/**
+ * The locals that a value which a `let` borrows leans on: the fields of
+ * locals that it is read from, with those that the products among them
+ * lean on.
+ *
+ * @type {(env: _Env, t: Typed) => readonly string[]}
+ */
+const readsOf = (env, t) => {
+    const names = reachOf(t, []).reduce((r, [root, keys]) => union(r, [keys.reduce(fieldName, root)]), nothing)
+    return names.reduce((r, x) => union(r, leansOn(env, x)), names)
+}
 
 /**
  * Whether a local is read after a term: itself, a field of it or what it is
