@@ -33,6 +33,7 @@ export const standIn = {
         ['negate', fn(anyOne, any, get('v'))],
         ['typeOf', fn(anyOne, any, constant('self', '#c0'))],
         ['number', fn(anyOne, f64, lit(f64c, 0))],
+        ['toNumber', fn(anyOne, f64, lit(f64c, 0))],
         ['toString', fn(anyOne, any, get('v'))],
         ['toPropertyKey', fn(anyOne, any, get('v'))],
         ...['lessThan', 'lessThanOrEqual', 'greaterThan', 'greaterThanOrEqual', 'strictEquals'].map(k => /** @type {const} */ ([k, fn(anyTwo, bool, false_)])),
