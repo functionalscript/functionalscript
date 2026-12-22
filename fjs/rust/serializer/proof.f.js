@@ -95,8 +95,11 @@ export const proof = {
         const body = yielding([['array', [closure, ['Number.isNaN']]]])
         const source = unwrap(scope(body, linked)).lines.join('\n')
         assert(source.includes('builtin_number_is_nan()') && source.includes('builtin_object_is.clone()'), source)
-        assert(source.includes('_frame.item(1).to_any()'), source)
+        assert(source.includes('_frame.item(0).to_any()') && !source.includes('runtime.clone()'), source)
         assert(source.endsWith('builtin_number_is_nan(),)'), source)
+        const test = /** @type {const} */ (['===', ['Object.is'], null])
+        const inspect = unwrap(scope(yielding([['array', [test, ['function', { ...fn, body: yielding([test]) }]]]]), linked)).lines.join('\n')
+        assert(inspect.includes('strict_eq(builtin_object_is.view(),') && inspect.includes('strict_eq(_frame.item(0),'), inspect)
         const onlyLinked = unwrap(scope(body, { ...linked, runtime: null })).lines.join('\n')
         assert(onlyLinked.includes('let _frame = _self.frame();') && onlyLinked.includes('_frame.item(0).to_any()'), onlyLinked)
         // A function carries, once, what it reads and what the functions it makes read; the module reads its own local.
@@ -170,12 +173,39 @@ export const proof = {
             { ...options, runtime: null, links: [{ id: 'Object.is', local: 'builtin_object_is', direct: false }] }))
         assert(linked.lines.join('\n').includes('builtin_object_is.clone()], [GroupEntry'))
         assert(linked.lines.join('\n').includes('_frame.item(0).to_any(), _frame.item(1).to_any()].to_array()'))
+        // Only the second member needs the runtime. Both must agree on the linked slot after it.
+        const both = unwrap(scope({
+            statements: [['define', rest, 42], ['define', x, member(y, [['Object.is']])], ['define', y, member(x, [['Boolean', 1]])]],
+            exit: ['yield', [['ref', x]]],
+        }, { ...options, links: [{ id: 'Object.is', local: 'builtin_object_is', direct: false }] })).lines.join('\n')
+        assert(both.includes('runtime.clone(), builtin_object_is.clone()], [GroupEntry'), both)
+        assert(both.includes('_frame.item(2).to_any()') && both.includes('_frame.item(1).dot_index('), both)
         const dynamic = print(declarations(['+', 1]), ['ref', y])
         assertEq(dynamic.split('Function::function_group(').length, 2)
-        assert(dynamic.includes('runtime.clone()], [GroupEntry'))
+        assert(!dynamic.includes('runtime.clone()'), dynamic)
         assert(dynamic.includes('_self.group_member(1).to_any()'))
         assert(dynamic.includes('_frame.item(0).to_any()'))
         assert(dynamic.includes('_group_b0.group_member(0)') && dynamic.includes('_group_b0.group_member(1)'))
+    },
+    compactCaptures: () => {
+        const ref = /** @type {const} */ (['ref', x])
+        const read = captureReader([ref, 1, ref])
+        const result = print([['define', x, ['+', 1]]], ['object', [[':', 'f', ['block', {
+            statements: [['define', y, read]], exit: ['yield', [['ref', y]]],
+        }]]]])
+        assert(result.includes('[_b0, f64_any('), result)
+        assert(result.includes('[_frame.item(0).to_any(), _frame.item(1).to_any(), _frame.item(0).to_any()]'), result)
+        const last = print([['define', x, ['+', 1]]], read)
+        assert(last.includes('[_b0, f64_any('), last)
+        const shared = print([['define', x, ['+', 1]], ['define', y, read]], ['array', [['ref', y], ref]])
+        assert(shared.includes('[_b0.clone(), f64_any('), shared)
+        const external = unwrap(scope(yielding([read]), options, [
+            { binding: x, text: 'make()' },
+            { binding: x, text: 'shadowed', view: 'shadowed.view()' },
+        ])).lines.join('\n')
+        assertEq(external.split('make()').length, 3)
+        const mutable = print([['slot', x, 1, true]], read)
+        assertEq(mutable.split('_b0.clone()').length, 3)
     },
     nativeOwnership: () => {
         /** @type {Block['statements']} */
@@ -186,7 +216,7 @@ export const proof = {
         assert(!once.includes('let _b1:'))
         assert(once.includes('[_b0].to_array()'))
         const closure = print([...aliases, ['define', rest, ['function', { ...fn, captures: [{ binding: 9, value: ['ref', y] }] }]]], ['ref', rest])
-        assert(closure.includes('[_b0, runtime.clone()]'))
+        assert(closure.includes('[_b0]'), closure)
         const chain = print([...aliases, ['define', rest, ['ref', y]]], ['ref', rest])
         assert(!chain.includes('let _b2:'))
         const mixed = print([...aliases, ['define', rest, ['array', [0, ['ref', x]]]]], ['ref', rest])
@@ -398,7 +428,7 @@ export const proof = {
             'static LITERAL_4: StaticString = { static UNITS: [u8; 9] = *b"function0"; ascii(&UNITS) };',
         ])
         assertEq(parts.lines.length, 1)
-        assertEq(text(v), "[[(string_key(\"a\"), string_any(\"a\"))].to_object().to_any(), string_any_utf16(&[55296]), bigint_any(5), bigint_any_words(true, &[0x0000000000000000, 0x0000000000000001]), Function::static_function({ fn fjs_0(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {\n    let _frame = _self.frame();\n    string_any(\"a\")\n} fjs_0 }, 0, [runtime.clone()], Some(\"function0\")).to_any()].to_array().to_any()")
+        assertEq(text(v), "[[(string_key(\"a\"), string_any(\"a\"))].to_object().to_any(), string_any_utf16(&[55296]), bigint_any(5), bigint_any_words(true, &[0x0000000000000000, 0x0000000000000001]), Function::static_function({ fn fjs_0(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { string_any(\"a\") } fjs_0 }, 0, [], Some(\"function0\")).to_any()].to_array().to_any()")
     },
     /**
      * A wrapped `use` fills each line to 99 columns, or a single line to 100:
@@ -677,14 +707,47 @@ export const proof = {
         assertEq(op1Rust['+']?.('v'), 'Any::unary_plus(v)')
         assertEq(op1Rust.throw?.('v'), 'Any::throw(v)')
     },
+    logicalViews: () => {
+        const arg = /** @type {const} */ (['ref', x])
+        const local = /** @type {const} */ (['ref', 10])
+        const nested = inFunction([
+            ['define', 10, ['array', [arg]]],
+            ['define', 11, ['||', ['&&', arg, ['block', yielding([['.', local, 0]])]], local]],
+        ], ['===', ['ref', 11], arg])
+        assert(nested.includes("let _b11: ViewAny<'_> = Any::view_argument(_args, 0).logical_and_view(|| _b10.view().dot(Index::Element(0))).logical_or_view(|| _b10.view());"), nested)
+        assert(nested.includes('strict_eq(_b11, Any::view_argument(_args, 0))'), nested)
+        const keep = inFunction([], ['||', arg, arg])
+        assert(keep.includes('.logical_or_view(|| Any::view_argument(_args, 0)).to_any()'), keep)
+        const literal = inFunction([['define', 10, ['&&', arg, null]]], ['!', local])
+        assert(literal.includes('.logical_and_view(|| ViewAny::constant(StaticAny::nullish(Nullish::Null)))'), literal)
+        const left = inFunction([], ['||', false, arg])
+        assert(left.includes('ViewAny::constant(StaticAny::boolean(false)).logical_or_view('), left)
+        const lazy = inFunction([], ['&&', arg, ['block', { statements: [], exit: ['throw', 1] }]])
+        assert(lazy.includes('Any::view_argument(_args, 0).logical_and(|| Any::throw('), lazy)
+        const computed = inFunction([['define', 10, ['||', arg, ['array', []]]]], local)
+        assert(computed.includes('let _b10: Any = Any::view_argument(_args, 0).logical_or(|| '), computed)
+        const constants = inFunction([['define', 10, ['&&', true, false]]], local)
+        assert(constants.includes('let _b10: Any = Any::logical_and('), constants)
+        const temporary = inFunction([], ['&&', ['array', []], arg])
+        assert(temporary.includes('Any::logical_and('), temporary)
+        // A right operand that writes the left slot needs the old value first.
+        const changed = inFunction([['slot', 10, ['array', []], true]],
+            ['||', local, ['block', { statements: [['write', 10, 1]], exit: ['yield', [local]] }]])
+        assert(changed.includes('Any::logical_or(_b10.clone(), || {'), changed)
+    },
     tryFoldRuntime: () => {
         /** @type {Value} */
         const fold = ['tryFold', ['ref', x], ['ref', y], ['ref', rest], 0]
         const [tagged, uses] = unwrap(valueTagged(fold, options))
         const marked = unwrap(fromTagged(tagged))
-        assert(marked.some(([word, kind]) => word === 'let' && kind === 'keyword'))
         assertEq(toText(marked),
-            '{ let (fold_args, fold_body) = ([_b0.clone(), _b1.clone(), _b2.clone(), f64_any(0x0)].to_array().to_any(), runtime.view().dot_key(string_any("tryFold")).end()); fold_body.view().call(fold_args) }')
+            'call_try_fold([_b0.view(), _b1.view(), _b2.view(), f64_any(0x0).view()], runtime.view().dot_key(string_any("tryFold")).end().view())')
+        const owned = inFunction([['define', 10, ['array', []]]],
+            ['tryFold', ['ref', x], ['ref', x], ['ref', 10], ['()', ['ref', x], []]])
+        assert(owned.includes('call_try_fold([Any::view_argument(_args, 0), Any::view_argument(_args, 0), _b10.view(), '), owned)
+        const changed = inFunction([['slot', 10, ['array', []], true]],
+            ['tryFold', ['ref', x], ['ref', x], ['ref', 10], ['block', { statements: [['write', 10, 1]], exit: ['yield', [0]] }]])
+        assert(changed.includes('_b10.clone().view(), ({'), changed)
         assertStructurallySame(unwrap(plainPrinter.value(fold, options)), [toText(marked), uses])
         assertStructurallySame(valueTagged(fold, { ...options, runtime: null }),
             ['error', ['a tryFold operator with no runtime in scope', fold]])
@@ -725,7 +788,7 @@ export const proof = {
         assertEq(text(['()', sum, [sum]]),
             '(_b0.clone() + _b1.clone()).view().call_args(Values::new(&[(_b0.clone() + _b1.clone()).view()]))')
         assert(text(['+', ['Boolean', 1], b]).startsWith('({ let (boolean_value, boolean_body)'))
-        assert(text(['+', ['tryFold', a, b, a, 1], b]).startsWith('({ let (fold_args, fold_body)'))
+        assert(text(['+', ['tryFold', a, b, a, 1], b]).startsWith('call_try_fold('))
     },
     containers: () => {
         assertEq(text(['array', [0, -0]]), '[f64_any(0x0), f64_any(0x8000000000000000)].to_array().to_any()')
@@ -977,7 +1040,7 @@ export const proof = {
         assertEq(unwrap(valueTagged(['ref', x], options, [{ binding: x, text: 'external.clone()', uses: [['vm', 'ToAny']] }]))[1].length, 1)
         assertEq(text(['demand', x]), '_b0()')
         assert(text(['function', fn]).includes('Function::static_function'))
-        assert(text(['function', { ...fn, rest: null, self: null }]).includes('runtime.clone()'))
+        assert(!text(['function', { ...fn, rest: null, self: null }]).includes('runtime.clone()'))
         const capture = { binding: 9, value: /** @type {Value} */ (['array', []]) }
         assert(text(['function', { ...fn, captures: [capture] }]).includes('[Array::default()'))
         assert(untagged(unwrap(valueTagged(['function', { ...fn, parameters: [], rest: null, self: null, body: yielding([1]) }], { ...options, runtime: null }))[0]).includes(', [], Some('))
@@ -1150,7 +1213,7 @@ export const proof = {
         const whole = inFunction(whileWalk(['ref', x]), ['.', ['ref', last], 'value'])
         for (const line of [
             "let mut _b10: ViewAny<'_> = Any::view_argument(_args, 0);",
-            "'_loop1: while strict_ne(_b10, Nullish::Null.to_any().view()).view().to_boolean() {",
+            "'_loop1: while _b10.strict_ne(Nullish::Null.to_any().view()) {",
             "let _b13: ViewAny<'_> = _b10.dot(Index::String(&LITERAL_1));",
             "let _b14: ViewAny<'_> = _b10;",
             '_b14.dot(Index::String(&LITERAL_2)).to_any()',
@@ -1291,6 +1354,9 @@ export const proof = {
         assert(code.includes('.bitwise_not()'), code)
         const supplied = unwrap(scope(yielding([['-', parameter, 1]]), options, [{ binding: x, text: 'supplied()' }]))
         assert(supplied.lines.join(' ').includes('supplied()'), supplied)
+        const shared = unwrap(scope(yielding([['array', [['===', parameter, null], parameter]]]), options,
+            [{ binding: x, text: 'shared.clone()', view: 'shared.view()' }])).lines.join(' ')
+        assert(shared.includes('strict_eq(shared.view(),') && shared.includes(', shared.clone()]'), shared)
         // The last read of the snapshot precedes the write.
         /** @type {Block['statements']} */
         const reads = [
@@ -1317,7 +1383,7 @@ export const proof = {
         const captured = inFunction([start, ['define', 11, captureReader([local])]], ['ref', 11])
         assert(captured.includes('[_b10]'), captured)
         const spread = inFunction([start], ['object', [['...', ['array', [['...', local]]]]]])
-        assert(spread.includes('spread_item(_b10)'), spread)
+        assert(spread.includes('spread_item_view(_b10.view())'), spread)
         const repeated = inFunction([start], ['array', [local, local]])
         assert(repeated.includes('[_b10.clone(), _b10.clone()]'), repeated)
         const live = inFunction([start, ['define', 11, ['.', local, 0]]], ['array', [local, ['ref', 11]]])
@@ -1334,6 +1400,11 @@ export const proof = {
         const arg = /** @type {const} */ (['ref', x])
         const different = inFunction([['define', 12, ['if', ['instanceof', arg, 'Array'], yielding([arg]), yielding([0])]]], ['ref', 12])
         assert(!different.includes('destructure('))
+        const inline = inFunction([], ['.', pattern(arg), 0])
+        assert(inline.includes('destructure(Any::view_argument(_args, 0)).view().dot(Index::Element(0)).to_any()'), inline)
+        const spreads = inFunction([], ['object', [['...', arg], [':', 'items', ['array', [['...', arg]]]]]])
+        assert(spreads.includes('spread_item_view(Any::view_argument(_args, 0))'), spreads)
+        assert(spreads.includes('spread_entries_view(Any::view_argument(_args, 0))'), spreads)
         for (const items of /** @type {const} */ ([[], [0], [arg], [['...', arg], arg]])) {
             const otherArm = yielding([['array', items]])
             const result = inFunction([['define', 12, ['if', ['instanceof', arg, 'Array'], yielding([arg]), otherArm]]], ['ref', 12])
@@ -1345,6 +1416,14 @@ export const proof = {
         const local = inFunction([['define', 10, ['array', [arg]]], ['define', 12, pattern(['ref', 10])]], ['.', ['ref', 12], 0])
         assert(local.includes('destructure(_b10.view())'), local)
         const other = /** @type {const} */ (['ref', 10])
+        const inlineLocal = inFunction([['define', 10, ['array', [arg]]]], ['.', pattern(other), 0])
+        assert(inlineLocal.includes('destructure(_b10.view()).view().dot('), inlineLocal)
+        const mutable = inFunction([['slot', 10, ['array', [arg]], true]], ['.', pattern(other), 0])
+        assert(!mutable.includes('destructure('), mutable)
+        const snapshot = inFunction([['slot', 10, ['array', [arg]], true]], ['array', [
+            ['...', other], ['block', { statements: [['write', 10, ['array', []]]], exit: ['yield', [arg]] }],
+        ]])
+        assert(snapshot.includes('spread_item(_b10.clone())'), snapshot)
         const finalRead = inFunction([['slot', 10, 0, true], ['write', 10, 1], ['define', 11, other]], ['ref', 11])
         assert(!finalRead.includes('destructure('), finalRead)
         for (const value of [pattern(1), pattern(arg, other), pattern(arg, arg, other),
@@ -1369,6 +1448,134 @@ export const proof = {
         assert(render({ statements: [write, read], exit: ['continue', target] }).includes(ownedSnapshot))
         assert(render({ statements: [write], exit: ['yield', []] }).includes(ownedSnapshot))
         assert(render(again, [write, read]).includes(ownedSnapshot))
+    },
+    terminalWrites: () => {
+        const loop = /** @type {const} */ ({ kind: 'loop', index: 1 })
+        const nested = /** @type {const} */ ({ kind: 'loop', index: 2 })
+        const again = /** @type {const} */ (['continue', loop])
+        const write = /** @type {const} */ (['write', 10, ['array', [['ref', x]]]])
+        const read = /** @type {const} */ (['define', 13, ['array', [['ref', 12]]]])
+        /** @type {(other: Block) => string} */
+        const code = other => inFunction([
+            ['slot', 10, ['array', []], true],
+            ['loop', loop, { statements: [
+                ['define', 11, ['ref', 10]],
+                ['define', 12, ['.', ['ref', 11], 0]],
+                ['if', ['ref', x], { statements: [read, write], exit: again }, other],
+            ], exit: ['yield', []] }],
+        ], 0)
+        const safe = code({ statements: [write], exit: again })
+        assert(safe.includes("let _b11: ViewAny<'_> = _b10.view();"), safe)
+        assert(safe.includes('_b11.dot(Index::Element(0))'), safe)
+        const later = /** @type {const} */ (['define', 14, ['array', [['ref', 12]]]])
+        assert(code({ statements: [write, later], exit: again }).includes(ownedSnapshot))
+        assert(code({ statements: [['loop', nested, { statements: [write], exit: ['continue', nested] }], later], exit: again }).includes(ownedSnapshot))
+        assert(code({ statements: [write], exit: ['yield', []] }).includes(ownedSnapshot))
+    },
+    consecutiveWrites: () => {
+        const loop = /** @type {const} */ ({ kind: 'loop', index: 1 })
+        /** @type {(value: Value) => string} */
+        const code = value => inFunction([
+            ['slot', 10, ['array', []], true],
+            ['slot', 14, ['array', []], true],
+            ['loop', loop, { statements: [
+                ['define', 11, ['ref', 10]],
+                ['define', 12, ['.', ['ref', 11], 0]],
+                ['define', 13, ['array', [['ref', 12]]]],
+                ['define', 15, ['||', ['ref', 12], ['ref', x]]],
+                ['if', ['ref', x], {
+                    statements: [['write', 10, ['array', []]], ['write', 14, value]],
+                    exit: ['continue', loop],
+                }, { statements: [], exit: ['break', loop] }],
+            ], exit: ['yield', []] }],
+        ], ['ref', 14])
+        const safe = code(['ref', 13])
+        assert(safe.includes("let _b11: ViewAny<'_> = _b10.view();"), safe)
+        // Reading an alias after the first store needs the old owner.
+        assert(code(['ref', 12]).includes(ownedSnapshot))
+        assert(code(['ref', 15]).includes(ownedSnapshot))
+        assert(code(['ref', 11]).includes(ownedSnapshot))
+        assert(code(['array', [['ref', 12]]]).includes(ownedSnapshot))
+    },
+    distinctTerminalSlots: () => {
+        const loop = /** @type {const} */ ({ kind: 'loop', index: 1 })
+        const ids = generate(32, i => 10 + i)
+        // The last assignment still reads slot 10 through two aliases.
+        // It must not prevent borrowing the other independent slots.
+        const code = inFunction([
+            ...ids.map(id => /** @type {const} */ (['slot', id, ['array', []], true])),
+            ['loop', loop, { statements: [
+                ...ids.map(id => /** @type {const} */ (['define', id + 100, ['ref', id]])),
+                ['define', 200, ['array', ids.map(id => /** @type {const} */ (['ref', id + 100]))]],
+                ['define', 201, ['ref', 110]],
+                ['if', ['ref', x], {
+                    statements: ids.map(id => /** @type {const} */ (['write', id, ['ref', id === 41 ? 201 : 200]])),
+                    exit: ['continue', loop],
+                }, { statements: [], exit: ['break', loop] }],
+            ], exit: ['yield', []] }],
+        ], 0)
+        assert(code.includes('let _b110: Any = _b10.clone();'), code)
+        for (const id of ids.slice(1)) {
+            assert(code.includes(`let _b${id + 100}: ViewAny<'_> = _b${id}.view();`), code)
+        }
+    },
+    sharedTerminalWrites: () => {
+        const loop = /** @type {const} */ ({ kind: 'loop', index: 1 })
+        const ids = generate(64, i => i + 20)
+        const writes = /** @type {Block} */ ({ statements: [['write', 10, 0]], exit: ['continue', loop] })
+        const code = inFunction([
+            ['slot', 10, ['array', []], true],
+            ['slot', 11, ['array', []], true],
+            ['loop', loop, { statements: [
+                ...ids.map(id => /** @type {const} */ (['define', id, ['ref', 10]])),
+                ['define', 12, ['ref', 11]],
+                ['define', 13, ['array', [...ids.map(id => /** @type {const} */ (['ref', id])), ['ref', 12]]]],
+                ['write', 11, 1],
+                ['if', ['ref', x], writes, { statements: [['if', ['ref', x], writes, writes]], exit: ['yield', []] }],
+            ], exit: ['yield', []] }],
+        ], 0)
+        assertEq(code.split('= _b10.view();').length, ids.length + 1)
+        assert(code.includes('let _b12: Any = _b11.clone();'), code)
+    },
+    nestedTerminalWrites: () => {
+        const loop = /** @type {const} */ ({ kind: 'loop', index: 1 })
+        const depth = /** @type {const} */ (64)
+        const write = /** @type {Block} */ ({ statements: [['write', 10, 0]], exit: ['continue', loop] })
+        /** @type {Block} */
+        let body = write
+        for (let i = 0; i < depth; i += 1) {
+            const id = 11 + 2 * i
+            body = arm([
+                ['define', id, ['ref', 10]],
+                ['define', id + 1, ['array', [['ref', id]]]],
+                ['if', ['ref', x], i === 1 ? write : yielding([]), body],
+            ])
+        }
+        const code = inFunction([['slot', 10, ['array', []], true], ['loop', loop, body]], 0)
+        // Only the innermost snapshot excludes the write in its sibling.
+        assert(code.includes(ownedSnapshot), code)
+        assertEq(code.split('= _b10.view();').length, depth)
+    },
+    nestedContinueSuffix: () => {
+        const loop = /** @type {const} */ ({ kind: 'loop', index: 1 })
+        const code = inFunction([
+            ['slot', 10, ['array', []], true],
+            ['loop', loop, arm([
+                ['define', 13, ['ref', 10]],
+                ['define', 14, ['array', [['ref', 13]]]],
+                ['if', ['ref', x], {
+                    statements: [
+                        ['define', 11, ['ref', 10]],
+                        ['define', 12, ['array', [['ref', 11]]]],
+                        ['write', 10, ['ref', 12]],
+                    ], exit: ['continue', loop],
+                }, yielding([])],
+                ['define', 15, ['array', [['ref', 14]]]],
+            ])],
+        ], 0)
+        // The write ends an arm of the outer snapshot, but is local to the inner one.
+        assert(code.includes("let _b13: ViewAny<'_> = _b10.view();"), code)
+        assert(code.includes(ownedSnapshot), code)
     },
     sharedSnapshotScan: () => {
         const many = inFunction([
@@ -1438,6 +1645,16 @@ export const proof = {
         for (const guard of /** @type {readonly Value[]} */ ([
             ['!', snapshot], ['<', 1, snapshot], ['===', ['!', snapshot], 'function'],
         ])) { assert(rendered(['-', current], guard).includes('.clone()'), guard) }
+        const property = rendered(['-', current], ['!==', ['.', snapshot, 0], 0])
+        assert(property.includes('while _b0.view().dot(Index::Element(0)).strict_ne('), property)
+        const computed = rendered(['-', current], ['!==', ['.', snapshot, ['Number', snapshot]], 0])
+        assert(computed.includes('.clone()'), computed)
+        const body = inFunction([['while', {
+            target, slot: 10, initial: ['array', []], mutable: true, result: 13,
+            condition: ['ref', x],
+            body: arm([['define', 11, ['ref', 10]], ['define', 12, ['.', ['ref', 11], 0]], ['write', 10, ['array', [['ref', 12]]]]]),
+        }]], ['ref', 13])
+        assert(body.includes("let _b11: ViewAny<'_> = _b10.view();"), body)
         const throwingGuard = /** @type {const} */ (['block', { statements: [], exit: ['throw', false] }])
         const guarded = print([['while', {
             target, slot: x, initial: false, mutable: false, result: y, condition: throwingGuard, body: yielding([]),
