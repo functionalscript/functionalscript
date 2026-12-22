@@ -1,10 +1,10 @@
 /**
  * Which function locals can borrow a view from their owners.
  * @module
- * @import { Block, Statement, Value } from '../../js/ast/prepare/types.ts'
+ * @import { Statement, Value } from '../../js/ast/prepare/types.ts'
  * @import { BindingId } from '../../js/ast/types.ts'
  * @import { _Context, _Names, _Record } from './types.ts'
- * @import { _SnapshotPath } from './private.ts'
+ * @import { _Branch, _Counts, _SnapshotPath, _TerminalPath, _Terminals } from './private.ts'
  * @import { List } from '../../types/list/types.ts'
  * @import { Stack } from '../../types/stack_walk/types.ts'
  * @import { PersistentMap } from '../../types/map/types.ts'
@@ -66,22 +66,41 @@ export const _destructureSource = value => {
     return spread === '...' && refId(source) === id ? id : undefined
 }
 
-/** Derived views expire before a write that ends the iteration.
- * @type {(statements: readonly Statement[], i: number, id: BindingId, slot: BindingId) => boolean} */
-const destructuredBeforeContinue = (statements, i, id, slot) => {
-    const [tag, , value] = statements.at(i + 1) ?? []
-    const [last, , yes, no] = assertNotNullish(statements.at(-1))
-    if (tag !== 'define' || _destructureSource(value) !== id || last !== 'if') { return false }
-    /** @type {Stack<Block>} */
-    let paths = pushAll([yes, no], null)
+/** Visit both arms before recording the final count for this branch.
+ * @type {(branch: _Branch, counts: _Counts, rest: Stack<_TerminalPath>) => Stack<_TerminalPath>} */
+const pushBranch = (branch, counts, rest) => {
+    const [, , yes, no] = branch
+    return pushAll(/** @type {readonly _TerminalPath[]} */ ([[yes], [no], [branch, counts]]), rest)
+}
+
+/** Follow only final branches, never nested loops. Save the running counts
+ * before and after each subtree so a slot lookup excludes sibling writes.
+ * Flattening copies statement lists but preserves the final statement.
+ * @type {(branch: _Branch, previous: _Terminals) => _Terminals} */
+const terminalWrites = (branch, previous) => {
+    let paths = pushBranch(branch, empty, null)
+    /** @type {_Counts} */
+    let counts = empty
+    let terminals = previous
     while (paths !== null) {
-        /** @type {NonNullable<Stack<Block>>} */
+        /** @type {NonNullable<Stack<_TerminalPath>>} */
         const { top, rest } = paths
-        const [end, target, left, right] = top.statements.at(-1) ?? []
-        if (end === 'write' && target === slot && top.exit[0] === 'continue') { return true }
-        paths = end === 'if' ? pushAll([left, right], rest) : rest
+        paths = rest
+        if (top.length === 2) {
+            const [key, before] = top
+            terminals = mapSet(terminals, key, [before, counts])
+            continue
+        }
+        const [block] = top
+        const last = block.statements.at(-1)
+        if (last === undefined) { continue }
+        const [end, slot] = last
+        if (end === 'write' && block.exit[0] === 'continue') {
+            counts = mapSet(counts, slot, (mapGet(counts, slot) ?? 0) + 1)
+        }
+        if (end === 'if') { paths = pushBranch(last, counts, rest) }
     }
-    return false
+    return terminals
 }
 
 /** @typedef {(s: _Context, value: Value) => readonly BindingId[] | undefined} _ConsumedReads */
@@ -166,13 +185,13 @@ export const _kindsOf = (records, moved, snapshots, reads, consumedReads) => {
     }
     /** @type {PersistentMap<BindingId, readonly BindingId[]>} */
     let needs = empty
-    /** Slots with an initializer and exactly one write. @type {PersistentMap<BindingId, boolean>} */
-    let singleWrite = empty
+    /** Writes excluding the initializer. @type {PersistentMap<BindingId, number>} */
+    let writes = empty
     for (const [slot, values] of mapEntries(stores)) {
         const r = mapGet(all, slot)
         if (r === undefined || r[0] !== 'slot') { continue }
         const roots = listToArray(values).map(([c, v]) => rooted(slot, r[2], c, v))
-        if (roots.length === 2) { singleWrite = mapSet(singleWrite, slot, true) }
+        if (roots.length > 1) { writes = mapSet(writes, slot, roots.length - 1) }
         if (!roots.includes(false)) { needs = mapSet(needs, slot, roots.flatMap(root => typeof root === 'number' ? [root] : [])) }
     }
     // A slot that is a view of a slot that keeps its own values keeps its own too.
@@ -186,6 +205,8 @@ export const _kindsOf = (records, moved, snapshots, reads, consumedReads) => {
     let kinds = empty
     /** @type {_Names['reads']} */
     let counted = empty
+    /** @type {_Terminals} */
+    let terminals = empty
     for (const r of records) {
         switch (r[0]) {
             case 'place': { kinds = mapSet(kinds, r[1], 'place'); break }
@@ -199,8 +220,15 @@ export const _kindsOf = (records, moved, snapshots, reads, consumedReads) => {
                 if (site !== undefined && source !== undefined && mapGet(all, source)?.[0] === 'slot') {
                     const [items, start] = site
                     if (!mapHas(counted, id)) { counted = snapshotReads(context, items, start, counted, consumedReads) }
-                    snapshot = (mapGet(reads, id) === mapGet(counted, id)
-                        || (mapHas(singleWrite, source) && destructuredBeforeContinue(items, start, id, source)))
+                    snapshot = mapGet(reads, id) === mapGet(counted, id)
+                    if (!snapshot) {
+                        const last = items.at(-1)
+                        if (last !== undefined && last[0] === 'if') {
+                            if (!mapHas(terminals, last)) { terminals = terminalWrites(last, terminals) }
+                            const [before, after] = assertNotNullish(mapGet(terminals, last))
+                            snapshot = mapGet(writes, source) === (mapGet(after, source) ?? 0) - (mapGet(before, source) ?? 0)
+                        }
+                    }
                 }
                 const view = mapGet(kinds, id) !== 'place' && !mapHas(moved, id) && (snapshot
                     || seenFrom(context.bindings, kinds, source) || seenFrom(context.bindings, kinds, _destructureSource(value)))

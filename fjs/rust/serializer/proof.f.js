@@ -1375,6 +1375,66 @@ export const proof = {
         assert(render({ statements: [write], exit: ['yield', []] }).includes(ownedSnapshot))
         assert(render(again, [write, read]).includes(ownedSnapshot))
     },
+    terminalWrites: () => {
+        const loop = /** @type {const} */ ({ kind: 'loop', index: 1 })
+        const nested = /** @type {const} */ ({ kind: 'loop', index: 2 })
+        const again = /** @type {const} */ (['continue', loop])
+        const write = /** @type {const} */ (['write', 10, ['array', [['ref', x]]]])
+        const read = /** @type {const} */ (['define', 13, ['array', [['ref', 12]]]])
+        /** @type {(other: Block) => string} */
+        const code = other => inFunction([
+            ['slot', 10, ['array', []], true],
+            ['loop', loop, { statements: [
+                ['define', 11, ['ref', 10]],
+                ['define', 12, ['.', ['ref', 11], 0]],
+                ['if', ['ref', x], { statements: [read, write], exit: again }, other],
+            ], exit: ['yield', []] }],
+        ], 0)
+        const safe = code({ statements: [write], exit: again })
+        assert(safe.includes("let _b11: ViewAny<'_> = _b10.view();"), safe)
+        assert(safe.includes('_b11.dot(Index::Element(0))'), safe)
+        const later = /** @type {const} */ (['define', 14, ['array', [['ref', 12]]]])
+        assert(code({ statements: [write, later], exit: again }).includes(ownedSnapshot))
+        assert(code({ statements: [['loop', nested, { statements: [write], exit: ['continue', nested] }], later], exit: again }).includes(ownedSnapshot))
+        assert(code({ statements: [write], exit: ['yield', []] }).includes(ownedSnapshot))
+    },
+    sharedTerminalWrites: () => {
+        const loop = /** @type {const} */ ({ kind: 'loop', index: 1 })
+        const ids = generate(64, i => i + 20)
+        const writes = /** @type {Block} */ ({ statements: [['write', 10, 0]], exit: ['continue', loop] })
+        const code = inFunction([
+            ['slot', 10, ['array', []], true],
+            ['slot', 11, ['array', []], true],
+            ['loop', loop, { statements: [
+                ...ids.map(id => /** @type {const} */ (['define', id, ['ref', 10]])),
+                ['define', 12, ['ref', 11]],
+                ['define', 13, ['array', [...ids.map(id => /** @type {const} */ (['ref', id])), ['ref', 12]]]],
+                ['write', 11, 1],
+                ['if', ['ref', x], writes, { statements: [['if', ['ref', x], writes, writes]], exit: ['yield', []] }],
+            ], exit: ['yield', []] }],
+        ], 0)
+        assertEq(code.split('= _b10.view();').length, ids.length + 1)
+        assert(code.includes('let _b12: Any = _b11.clone();'), code)
+    },
+    nestedTerminalWrites: () => {
+        const loop = /** @type {const} */ ({ kind: 'loop', index: 1 })
+        const depth = /** @type {const} */ (64)
+        const write = /** @type {Block} */ ({ statements: [['write', 10, 0]], exit: ['continue', loop] })
+        /** @type {Block} */
+        let body = write
+        for (let i = 0; i < depth; i += 1) {
+            const id = 11 + 2 * i
+            body = arm([
+                ['define', id, ['ref', 10]],
+                ['define', id + 1, ['array', [['ref', id]]]],
+                ['if', ['ref', x], i === 1 ? write : yielding([]), body],
+            ])
+        }
+        const code = inFunction([['slot', 10, ['array', []], true], ['loop', loop, body]], 0)
+        // Only the innermost snapshot excludes the write in its sibling.
+        assert(code.includes(ownedSnapshot), code)
+        assertEq(code.split('= _b10.view();').length, depth)
+    },
     sharedSnapshotScan: () => {
         const many = inFunction([
             ['slot', 10, ['array', []], true],

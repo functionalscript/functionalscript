@@ -45,14 +45,14 @@ pub fn module() -> Any {
             let mut _b13311: Any = Nullish::Undefined.to_any();
             '_loop57: loop {
                 let _b7682: ViewAny<'_> = _b13309.view();
-                let _b7683: Any = _b13310.clone();
+                let _b7683: ViewAny<'_> = _b13310.view();
                 if _b7682.strict_eq(f64_any(0x3ff0000000000000).view()) {
-                    let _b13312: ViewAny<'_> = _b7683.view();
+                    let _b13312: ViewAny<'_> = _b7683;
                     _b13311 = _b13312.to_any();
                     break '_loop57;
                 } else {
                     let _b13313: Any = if (_b7682 % f64_any(0x4000000000000000).view()).view().strict_eq(f64_any(0x0).view()) { _b7682 / f64_any(0x4000000000000000).view() } else { (f64_any(0x4008000000000000).view() * _b7682) + f64_any(0x3ff0000000000000) };
-                    let _b13314: Any = _b7683.view() + f64_any(0x3ff0000000000000).view();
+                    let _b13314: Any = _b7683 + f64_any(0x3ff0000000000000).view();
                     _b13309 = _b13313;
                     _b13310 = _b13314;
                     continue '_loop57;
