@@ -20,7 +20,7 @@
 import { mapOperator, operatorOperands } from '../module.f.js'
 import { bind as taskBind, call, done as taskDone, run } from '../task/module.f.js'
 import { ok, unwrap } from '../../../types/result/module.f.js'
-import { fromBottom, fromTop } from '../../../types/stack_walk/module.f.js'
+import { fromBottom } from '../../../types/stack_walk/module.f.js'
 import { findValue } from '../../../types/btree/find/module.f.js'
 import { set as btreeSet } from '../../../types/btree/set/module.f.js'
 import { bsearch, cmp } from '../../../types/function/compare/module.f.js'
@@ -405,15 +405,8 @@ export const freeBindings = (block, bound = []) => {
         pending = prepend(valueTasks(operatorOperands(value), task), rest)
     }
     if (listing) { return listedFree }
-    /** Newest free binding is on top; reverse so the first occurrence is on top. */
-    /** @type {Stack<BindingId>} */
-    let ordered = null
-    let restFree = stacked
-    while (restFree !== null) {
-        ordered = { top: restFree.top, rest: ordered }
-        restFree = restFree.rest
-    }
-    return fromTop(ordered)
+    /** The first free binding is at the bottom of `stacked`. */
+    return fromBottom(stacked)
 }
 
 /** @type {(loop: Loop) => readonly BindingId[]} */
