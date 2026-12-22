@@ -920,6 +920,24 @@ export const proof = {
             '',
         ].join('\n'))
         assertEq(why(fa, module([['loop', { target: loop, parameters: [p], initial: ['s'], results: [x, q], body: two }]], ['ref', x])), noString)
+        // A loop whose results hold a counted value breaks with a record that owns it, which the results then own.
+        const r = id(7)
+        const counting = blk([['if', [], ['<', ['ref', q], 3], blk([], ['continue', loop, [['ref', p], ['+', ['ref', q], 1]]]), blk([], ['break', loop, [['ref', p], ['ref', q]]])]], ['yield', []])
+        const owning = assertOk(lower(only([['a', any]], any), runtime)(module([['loop', { target: loop, parameters: [p, q], initial: [['ref', a], 0], results: [x, r], body: counting }]], ['ref', x])))
+        const owned = assertOk(lifetime(owning))
+        assertOk(check(owned))
+        assertEq(print({ ...owned, imports: [] }), [
+            'fn f(a: any) -> any =',
+            '    let #0 =',
+            '        loop L0 (#0: any = Any.dup(a), #1: f64 = 0.0)',
+            '            if lt(#1, 3.0) then br L0 { #0: #0, #1: add(#1, 1.0) } else { 0: #0, 1: #1 }',
+            '    let #1 = #0.0',
+            '    let #2 = #0.1',
+            '    #1',
+            '',
+            'export f',
+            '',
+        ].join('\n'))
         assertEq(ir(fa, module([['loop', { target: loop, parameters: [p], initial: [1], results: [], body: blk([], ['break', loop, []]) }]], 3)), [
             'fn f(a: f64) -> f64 =',
             '    let #0 =',
