@@ -85,7 +85,7 @@
  * @import { Names, Row } from '../names/types.ts'
  * @import { RefMap } from '../../types/ref_map/types.ts'
  * @import { ConstantOf, FunctionOf, Interface, LoopParamOf, Module, Sealed, SealedDef, Signature, Term, Type, Typed, TypedArm, TypedTerm } from '../types.ts'
- * @import { _Env, _Exits, _Frame, _Go, _Later, _Local, _Mode, _Name, _Reach, _Reaches, _Step, _Steps, _Target } from './private.ts'
+ * @import { _Env, _Exits, _Frame, _Go, _Later, _Local, _Mode, _Asked, _Lefts, _Name, _Reach, _Reached, _Reaches, _Step, _Steps, _Target } from './private.ts'
  */
 
 import { assert, assertNotNullish } from '../../asserts/module.f.js'
@@ -375,44 +375,109 @@ const reaches = (a, b) => a.count >= b.count ? toArray(entries(b.by)).reduce((r,
 /** All that a term reads, each as a local. @type {(env: _Env, x: Typed) => _Reaches} */
 const readWhole = (env, x) => list(free(env, x)).reduce((r, y) => reaching(r, [y, []]), noReach)
 
+/** The terms inside a term whose value is not the term's own. @type {(t: TypedTerm) => readonly Typed[]} */
+const partsIn = t => {
+    switch (t[0]) {
+        case 'op': { return t[2] }
+        case 'call': { return t[3] }
+        case 'call_ref': { return [t[1], ...t[2]] }
+        case 'make': { return t[1].map(([, x]) => x) }
+        case 'variant': { return [t[3]] }
+        default: { return [] }
+    }
+}
+
+/** Nothing leaves. @type {_Lefts} */
+const noLeft = { by: empty, count: 0 }
+
+/** What leaves, and more for one label. @type {(r: _Lefts, label: string, from: _Reaches) => _Lefts} */
+const leaving = (r, label, from) => {
+    const there = at(label)(r.by)
+    return there === null || there === undefined ? { by: setReplace(label)(from)(r.by), count: r.count + 1 }
+        : { by: setReplace(label)(reaches(there, from))(r.by), count: r.count }
+}
+
+/** What leaves either: the fewer labels are added to the more. @type {(a: _Lefts, b: _Lefts) => _Lefts} */
+const leftBoth = (a, b) => a.count >= b.count ? toArray(entries(b.by)).reduce((r, [label, from]) => leaving(r, label, from), a)
+    : toArray(entries(a.by)).reduce((r, [label, from]) => leaving(r, label, from), b)
+
 /**
  * What the value of a term, or its field at `keys`, is read from, where
- * the value is one that a `let` borrows: the field of a local that a read
- * names, through the `let`s and the arms that end with it, a name that one
- * of those binds standing for what its value is read from. A term of any
- * other kind is read from all that it reads.
+ * the value is one that a `let` borrows, and what the values that leave
+ * the term for the blocks of `targets` are read from, each at the keys
+ * that its block is asked for. A read names the field of a local, and it
+ * is followed through the `let`s, the arms and the blocks that end with
+ * it, a name that one of those binds standing for what its value is read
+ * from. A term of any other kind is read from all that it reads, and so
+ * is a parameter of a loop from all that the loop reads.
  *
- * @type {(env: _Env, x: Typed, keys: readonly string[]) => _Reaches}
+ * @type {(env: _Env, x: Typed, keys: readonly string[], targets: OrderedMap<_Asked>) => _Reached}
  */
-const reachOf = (env, x, keys) => {
+const reached = (env, x, keys, targets) => {
     const [, t] = x
     /**
-     * What a name that the term binds for `value` stands for, in what its body is read from: the name and its
-     * fields are looked up by their names, which the value's type gives, so the rest is not walked.
+     * What some names that the term binds stand for, in what its body is read from: the names and their fields
+     * are looked up by name, which their types give, so the rest is not walked.
      *
-     * @type {(name: string, value: Typed, body: _Reaches) => _Reaches}
+     * @type {(names: readonly (readonly [string, Type])[], of: (reach: _Reach) => _Reaches, body: _Reaches) => _Reaches}
      */
-    const through = (name, value, body) => [name, ...pathsOf(name, value[0])].reduce(
+    const standing = (names, of, body) => names.flatMap(([name, type]) => [name, ...pathsOf(name, type)]).reduce(
         /** @type {(r: _Reaches, key: string) => _Reaches} */
         (r, key) => {
             const reach = at(key)(r.by)
             if (reach === null || reach === undefined) { return r }
-            /** @type {_Reaches} */
-            const rest = { by: remove(key)(r.by), count: r.count - 1 }
-            return reaches(rest, reach[0] === name ? reachOf(env, value, reach[1]) : readWhole(env, value))
+            return reaches({ by: remove(key)(r.by), count: r.count - 1 }, of(reach))
         },
         body)
+    /** What a name that the term binds for `value` stands for. @type {(name: string, value: Typed, body: _Reaches) => _Reaches} */
+    const through = (name, value, body) => standing([[name, value[0]]], reach => reach[0] === name ? reached(env, value, reach[1], targets)[0] : readWhole(env, value), body)
+    /** The same in a value and in all that leaves. @type {(name: string, value: Typed, body: _Reached) => _Reached} */
+    const throughAll = (name, value, [from, left]) => [through(name, value, from), {
+        by: fromEntries(toArray(entries(left.by)).map(([label, f]) => /** @type {const} */ ([label, through(name, value, f)]))),
+        count: left.count,
+    }]
+    /** What leaves the terms whose values are not the term's own. @type {(xs: readonly Typed[]) => _Lefts} */
+    const leftIn = xs => xs.reduce(
+        /** @type {(r: _Lefts, y: Typed) => _Lefts} */
+        (r, y) => leftBoth(r, reached(env, y, [], targets)[1]),
+        noLeft)
     switch (t[0]) {
-        case 'get': { return reaching(noReach, [t[1], keys]) }
-        case 'field': { return reachOf(env, t[1], [t[2], ...keys]) }
-        case 'let': { return through(t[1], t[2], reachOf(env, t[3], keys)) }
+        case 'get': { return [reaching(noReach, [t[1], keys]), noLeft] }
+        case 'field': { return reached(env, t[1], [t[2], ...keys], targets) }
+        case 'let': {
+            const [from, left] = throughAll(t[1], t[2], reached(env, t[3], keys, targets))
+            return [from, leftBoth(leftIn([t[2]]), left)]
+        }
         case 'match': {
             return t[2].reduce(
-                /** @type {(r: _Reaches, arm: TypedArm) => _Reaches} */
-                (r, [, binder, body]) => !completes(body) ? r : reaches(r, binder === null ? reachOf(env, body, keys) : through(binder, t[1], reachOf(env, body, keys))),
-                noReach)
+                /** @type {(r: _Reached, arm: TypedArm) => _Reached} */
+                ([from, left], [, binder, body]) => {
+                    const arm = reached(env, body, keys, targets)
+                    const [f, l] = binder === null ? arm : throughAll(binder, t[1], arm)
+                    return [completes(body) ? reaches(from, f) : from, leftBoth(left, l)]
+                },
+                [noReach, leftIn([t[1]])])
         }
-        default: { return readWhole(env, x) }
+        case 'block': {
+            const [from, left] = reached(env, t[3], keys, setReplace(t[1])(/** @type {_Asked} */ ([true, keys]))(targets))
+            const here = at(t[1])(left.by)
+            return here === null || here === undefined ? [from, left] : [reaches(from, here), { by: remove(t[1])(left.by), count: left.count - 1 }]
+        }
+        case 'loop': {
+            /** A parameter stands for all that the loop reads. @type {(from: _Reaches) => _Reaches} */
+            const outside = from => standing(t[2].map(([k, type]) => /** @type {const} */ ([k, type])), () => readWhole(env, x), from)
+            const [from, left] = reached(env, t[3], keys, setReplace(t[1])(/** @type {_Asked} */ ([false, []]))(targets))
+            return [outside(from), leftBoth(leftIn(t[2].map(([, , first]) => first)), {
+                by: fromEntries(toArray(entries(left.by)).map(([label, f]) => /** @type {const} */ ([label, outside(f)]))),
+                count: left.count,
+            })]
+        }
+        case 'br': {
+            const asked = at(t[1])(targets)
+            const [, left] = reached(env, t[2], [], targets)
+            return [noReach, asked === null || asked === undefined || !asked[0] ? left : leaving(left, t[1], reached(env, t[2], asked[1], targets)[0])]
+        }
+        default: { return [readWhole(env, x), leftIn(partsIn(t))] }
     }
 }
 
@@ -424,7 +489,7 @@ const reachOf = (env, x, keys) => {
  * @type {(env: _Env, e: Typed) => _Local}
  */
 const viewOf = (env, e) => {
-    const reads = toArray(entries(reachOf(env, e, []).by)).reduce((r, [key]) => add(r, key), none)
+    const reads = toArray(entries(reached(env, e, [], empty)[0].by)).reduce((r, [key]) => add(r, key), none)
     return ['view', leaning(env, reads), e[0], reads]
 }
 
