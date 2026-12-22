@@ -49,6 +49,9 @@ export type _TemplateContext = {
     readonly start: TokenMetadata
 }
 
+/** The open substitutions, innermost first. */
+export type _Templates = { readonly first: _TemplateContext, readonly tail: _Templates } | null
+
 /** The escape decoder's state inside a quoted string or template chunk, with the digits a fixed-width hex escape has read so far. */
 export type _EscapeDecodeState =
     | { readonly kind: 'normal' | 'escape' | 'unicodeStart' | 'zero' }
