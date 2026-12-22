@@ -4,7 +4,10 @@
  * @module
  */
 
+import type { List } from '../../../types/list/types.ts'
 import type { OrderedMap } from '../../../types/ordered_map/types.ts'
+import type { RefMap } from '../../../types/ref_map/types.ts'
+import type { Names, Row } from '../../names/types.ts'
 import type { Result } from '../../../types/result/types.ts'
 import type { Interface, Signature, Slot, Type, Typed } from '../../types.ts'
 
@@ -17,7 +20,7 @@ import type { Interface, Signature, Slot, Type, Typed } from '../../types.ts'
 export type _Value =
     | readonly ['plain']
     | readonly ['owned']
-    | readonly ['borrowed', roots: readonly string[]]
+    | readonly ['borrowed', roots: Names]
     | readonly ['product', fields: readonly (readonly [key: string, value: _Value])[]]
 
 /**
@@ -26,7 +29,7 @@ export type _Value =
  * locals of their own, each named `p[k]` after the product `p` and the
  * field `k`.
  */
-export type _Local = readonly ['own'] | readonly ['borrow', roots: readonly string[]] | readonly ['plain'] | readonly ['parts', keys: readonly string[]]
+export type _Local = readonly ['own'] | readonly ['borrow', roots: Names] | readonly ['plain'] | readonly ['parts', keys: readonly string[]]
 
 /** How a term's context takes its value: it may take an owned local's value over, or it only borrows the value. */
 export type _Mode = 'take' | 'read'
@@ -39,27 +42,47 @@ export type _Mode = 'take' | 'read'
  */
 export type _Label =
     | readonly ['return']
-    | readonly ['block', start: readonly string[], mode: _Mode]
-    | readonly ['loop', start: readonly string[], params: readonly (readonly [name: string, local: _Local])[]]
+    | readonly ['block', start: Row, mode: _Mode]
+    | readonly ['loop', start: Row, params: readonly (readonly [name: string, local: _Local])[]]
 
-/** A `br` that leaves a block: the block's label, the owned locals alive as it leaves, and its value. */
-export type _Exit = readonly [label: string, owned: readonly string[], value: _Value]
+/** An end of a path: the owned locals alive there, and the path's value. */
+export type _End = readonly [alive: Row, value: _Value]
+
+/**
+ * The `br`s that leave to the blocks around a term, by the block's label,
+ * each block's in their order, with how many labels there are; `null`
+ * where there is none.
+ */
+export type _Exits = {
+    readonly by: OrderedMap<List<_End>>
+    readonly count: number
+} | null
+
+/**
+ * How a term may be left before it gives its value: the labels that a `br`
+ * in it leaves to, which no `block` or `loop` in it binds, and whether a
+ * call in it answers `never`, as a throw does.
+ */
+export type _Ways = {
+    readonly labels: Names
+    readonly throws: boolean
+}
 
 /**
  * What a term does: the owned locals alive after it, `null` where it never
  * completes; its value; and the exits it takes to the blocks around it.
  */
 export type _Out = {
-    readonly next: readonly string[] | null
+    readonly next: Row | null
     readonly value: _Value
-    readonly exits: readonly _Exit[]
+    readonly exits: _Exits
 }
 
 /** Terms walked in their order: the owned locals alive after the last, `null` where one never completes; their values; and their exits. */
 export type _Seq = {
-    readonly owned: readonly string[] | null
+    readonly owned: Row | null
     readonly results: readonly _Value[]
-    readonly exits: readonly _Exit[]
+    readonly exits: _Exits
 }
 
 /** Where a term stands: the name and the result of its function, or the name and the type of its constant, the module's signatures, the interfaces, and the locals and labels in scope. */
@@ -74,7 +97,9 @@ export type _Env = {
     readonly slot: Slot | null
     /** Whether the function lends its result, which its end then borrows. */
     readonly lends: boolean
+    /** Each term of the function that may be left before it gives its value, noted with how. */
+    readonly ways: RefMap
 }
 
 /** Walk one term from the owned locals alive before it, as its context takes its value. */
-export type _Walk = (env: _Env, owned: readonly string[], t: Typed, mode: _Mode) => Result<_Out, string>
+export type _Walk = (env: _Env, owned: Row, t: Typed, mode: _Mode) => Result<_Out, string>

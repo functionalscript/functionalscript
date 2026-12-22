@@ -34,4 +34,6 @@ export type Row = {
     readonly size: number
     readonly next: number
     readonly log: Log
+    /** How many names `log` holds. */
+    readonly steps: number
 }
