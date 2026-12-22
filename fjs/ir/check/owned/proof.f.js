@@ -411,6 +411,8 @@ export const proof = {
             why(overL0([['a', string]], u(31), let_('p', make([['x', concat(a, a)], ['y', concat(a, a)]]), p => let_('d', drop(field(p, 'x')), () => let_('n', length(field(field(make([['in', p]]), 'in'), 'y')), n => let_('e', drop(field(p, 'y')), () => n)))))),
             'f: p[x] is used after it was consumed',
         ),
+        // The arms of a match that each give a product give one, whose fields are what the arms' fields are.
+        productJoin: () => fine(overL0(ab, unit, let_('p', if_(b, make([['x', concat(a, a)]]), make([['x', concat(a, a)]])), p => drop(field(p, 'x'))))),
         // The arms of a match agree field by field: a field that one owns and another borrows is neither.
         productArms: () => assertEq(
             why(overL0(ab, u(31), let_('p', if_(b, make([['x', concat(a, a)]]), make([['x', a]])), p => length(field(p, 'x'))))),
