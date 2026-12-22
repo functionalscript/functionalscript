@@ -167,10 +167,14 @@ const runs = m => () => {
         return casesOf(params.map(t => inputs(t, bounded.includes(name)))).map(args => /** @type {const} */ ([name, params, results, args]))
     })
     const expected = wasmAnswers(m, cases)
-    const text = assertOk(emit(checked))
-    for (const [cc, out] of ranBy(driver(text, text.includes('\nvoid fjs_start(void) {'), checked.constants.length > 0, cases))) {
-        const answers = out.split('\n').slice(0, -1)
-        cases.forEach(([name, , , args], k) => assert.equal(answers[k], expected[k], `${cc}: ${name}(${args.join(', ')})`))
+    const release = assertOk(emit(checked))
+    // A debug build differs only where the module has a memory, whose addresses it checks.
+    const builds = release.includes('fjsm_memory') ? [['release', release], ['debug', assertOk(emit(checked, true))]] : [['release', release]]
+    for (const [build, text] of builds) {
+        for (const [cc, out] of ranBy(driver(text, text.includes('\nvoid fjs_start(void) {'), checked.constants.length > 0, cases))) {
+            const answers = out.split('\n').slice(0, -1)
+            cases.forEach(([name, , , args], k) => assert.equal(answers[k], expected[k], `${cc}, ${build}: ${name}(${args.join(', ')})`))
+        }
     }
 }
 
@@ -220,4 +224,21 @@ const faults = () => {
     for (const [cc, out] of ranBy(source)) { assert.equal(out, 'memory: out of bounds\ntheirs\n', cc) }
 }
 
-export const proof = { ...Object.fromEntries(Object.entries(modules).map(([name, m]) => [name, runs(m)])), faults }
+/** A debug build traps on a load past the memory whose value nothing uses, which a C compiler may drop in a release build. */
+const unusedLoad = () => {
+    const text = assertOk(emit(assertOk(check(modules.outside)), true))
+    const source = [
+        text,
+        'static sigjmp_buf trapped;',
+        'int main(void) {',
+        '    fjs_start();',
+        '    fjs_catch = &trapped;',
+        '    if (sigsetjmp(trapped, 1) == 0) { fjs_read32(UINT32_C(0x10000)); printf("no trap\\n"); } else { printf("%s\\n", fjs_trap_reason); }',
+        '    return 0;',
+        '}',
+        '',
+    ].join('\n')
+    for (const [cc, out] of ranBy(source)) { assert.equal(out, 'memory: out of bounds\n', cc) }
+}
+
+export const proof = { ...Object.fromEntries(Object.entries(modules).map(([name, m]) => [name, runs(m)])), faults, unusedLoad }

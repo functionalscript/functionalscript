@@ -1048,6 +1048,16 @@ export const proof = {
         })
         assert(t.includes('extern double fjsi_4_test_a_2d_b(void);') && t.includes('extern double fjsi_4_test_a_5f_b(void);'), t)
     },
+    // A debug build checks each address of a load or a store first, and is a release build else.
+    debug: () => {
+        const checked = assertOk(check(modules.outside))
+        const release = assertOk(emit(checked))
+        const debug = assertOk(emit(checked, true))
+        assert(!release.includes('fjsm_check'), release)
+        assertEq(debug.split('fjsm_check(a, ').length, 9)
+        const unchecked = ['1', '2', '4', '8'].reduce((x, n) => x.split(`fjsm_check(a, ${n}); `).join(''), debug)
+        assertEq(unchecked.split('\n').filter(x => !x.startsWith('static inline void fjsm_check(')).join('\n'), release)
+    },
     hosted: () => assertEq(body(hosted), lines([
         'extern uint32_t fjsi_12_test_3a_host_kind(uint64_t p0_v);',
         'extern uint64_t fjsi_12_test_3a_host_make(void);',

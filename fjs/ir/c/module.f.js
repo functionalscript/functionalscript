@@ -783,58 +783,72 @@ const maxPages = 0x1_0000
  * `copy` checks both of
  * its ranges first, as WASM's does, since `memmove` would write some bytes
  * before a fault, and would not fault where it copies none.
+ *
+ * A debug build checks each address of a load and a store first, by
+ * `fjsm_check`, as WASM's engine does, so that a load whose value nothing
+ * uses traps too (choice C2, debug A).
+ *
+ * @type {(debug: boolean) => string}
  */
-export const memoryPrelude = [
-    '#include <signal.h>',
-    '#include <sys/mman.h>',
-    '',
-    'static uint8_t *fjsm_memory = 0;',
-    'static uint32_t fjsm_pages = 0;',
-    'static struct sigaction fjsm_before[2];',
-    '__attribute__((unused)) static void fjsm_fault(int s, siginfo_t *info, void *context) {',
-    '    uint8_t *a = (uint8_t *)info->si_addr;',
-    `    if (fjsm_memory != 0 && a >= fjsm_memory && a < fjsm_memory + ((size_t)${maxPages} + 1) * ${pageBytes}) { fjsh_trap("memory: out of bounds"); }`,
-    '    struct sigaction *before = &fjsm_before[s == SIGBUS];',
-    '    if (before->sa_flags & SA_SIGINFO) { before->sa_sigaction(s, info, context); return; }',
-    '    if (before->sa_handler != SIG_DFL && before->sa_handler != SIG_IGN) { before->sa_handler(s); return; }',
-    '    // The fault is no access of the memory: the handler before ours takes it, here the default one, when the access runs again.',
-    '    sigaction(s, before, 0);',
-    '}',
-    `__attribute__((unused)) static int32_t fjsm_grow(uint32_t n) {`,
-    '    uint32_t old = fjsm_pages;',
-    `    if ((uint64_t)old + n > UINT64_C(${maxPages})) { return -1; }`,
-    `    if (n != 0 && mprotect(fjsm_memory + (size_t)old * ${pageBytes}, (size_t)n * ${pageBytes}, PROT_READ | PROT_WRITE) != 0) { return -1; }`,
-    '    fjsm_pages = old + n;',
-    '    return (int32_t)old;',
-    '}',
-    `__attribute__((unused)) static void fjsm_reserve(uint32_t pages) {`,
-    `    void *p = mmap(0, ((size_t)${maxPages} + 1) * ${pageBytes}, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);`,
-    '    if (p == MAP_FAILED) { fjsh_trap("memory: no addresses to reserve"); }',
-    '    fjsm_memory = (uint8_t *)p;',
-    '    struct sigaction fault;',
-    '    memset(&fault, 0, sizeof fault);',
-    '    fault.sa_sigaction = fjsm_fault;',
-    '    fault.sa_flags = SA_SIGINFO | SA_NODEFER;',
-    '    sigemptyset(&fault.sa_mask);',
-    '    if (sigaction(SIGSEGV, &fault, &fjsm_before[0]) != 0 || sigaction(SIGBUS, &fault, &fjsm_before[1]) != 0) { fjsh_trap("memory: no handler of faults"); }',
-    '    if (fjsm_grow(pages) < 0) { fjsh_trap("memory: no pages to start with"); }',
-    '}',
-    '__attribute__((unused)) static inline uint32_t fjsm_size(void) { return fjsm_pages; }',
-    '__attribute__((unused)) static inline uint32_t fjsm_load8(uint32_t a) { uint8_t v; memcpy(&v, fjsm_memory + a, 1); return v; }',
-    '__attribute__((unused)) static inline uint32_t fjsm_load16(uint32_t a) { uint16_t v; memcpy(&v, fjsm_memory + a, 2); return v; }',
-    '__attribute__((unused)) static inline uint32_t fjsm_load32(uint32_t a) { uint32_t v; memcpy(&v, fjsm_memory + a, 4); return v; }',
-    '__attribute__((unused)) static inline uint64_t fjsm_load64(uint32_t a) { uint64_t v; memcpy(&v, fjsm_memory + a, 8); return v; }',
-    '__attribute__((unused)) static inline void fjsm_store8(uint32_t a, uint32_t v) { uint8_t x = (uint8_t)v; memcpy(fjsm_memory + a, &x, 1); }',
-    '__attribute__((unused)) static inline void fjsm_store16(uint32_t a, uint32_t v) { uint16_t x = (uint16_t)v; memcpy(fjsm_memory + a, &x, 2); }',
-    '__attribute__((unused)) static inline void fjsm_store32(uint32_t a, uint32_t v) { memcpy(fjsm_memory + a, &v, 4); }',
-    '__attribute__((unused)) static inline void fjsm_store64(uint32_t a, uint64_t v) { memcpy(fjsm_memory + a, &v, 8); }',
-    `__attribute__((unused)) static inline void fjsm_copy(uint32_t to, uint32_t from, uint32_t n) {`,
-    `    uint64_t size = (uint64_t)fjsm_pages * ${pageBytes};`,
-    '    if ((uint64_t)to + n > size || (uint64_t)from + n > size) { fjsh_trap("memory: copy out of bounds"); }',
-    '    memmove(fjsm_memory + to, fjsm_memory + from, n);',
-    '}',
-    '_Static_assert(__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__, "the memory of fjs/ir/c is little-endian, as the memory of WASM is");',
-].join('\n')
+const memoryText = debug => {
+    /** What a load or a store of `n` bytes checks first: in a debug build, its address. @type {(n: number) => string} */
+    const check = n => debug ? `fjsm_check(a, ${n}); ` : ''
+    return [
+        '#include <signal.h>',
+        '#include <sys/mman.h>',
+        '',
+        'static uint8_t *fjsm_memory = 0;',
+        'static uint32_t fjsm_pages = 0;',
+        'static struct sigaction fjsm_before[2];',
+        '__attribute__((unused)) static void fjsm_fault(int s, siginfo_t *info, void *context) {',
+        '    uint8_t *a = (uint8_t *)info->si_addr;',
+        `    if (fjsm_memory != 0 && a >= fjsm_memory && a < fjsm_memory + ((size_t)${maxPages} + 1) * ${pageBytes}) { fjsh_trap("memory: out of bounds"); }`,
+        '    struct sigaction *before = &fjsm_before[s == SIGBUS];',
+        '    if (before->sa_flags & SA_SIGINFO) { before->sa_sigaction(s, info, context); return; }',
+        '    if (before->sa_handler != SIG_DFL && before->sa_handler != SIG_IGN) { before->sa_handler(s); return; }',
+        '    // The fault is no access of the memory: the handler before ours takes it, here the default one, when the access runs again.',
+        '    sigaction(s, before, 0);',
+        '}',
+        `__attribute__((unused)) static int32_t fjsm_grow(uint32_t n) {`,
+        '    uint32_t old = fjsm_pages;',
+        `    if ((uint64_t)old + n > UINT64_C(${maxPages})) { return -1; }`,
+        `    if (n != 0 && mprotect(fjsm_memory + (size_t)old * ${pageBytes}, (size_t)n * ${pageBytes}, PROT_READ | PROT_WRITE) != 0) { return -1; }`,
+        '    fjsm_pages = old + n;',
+        '    return (int32_t)old;',
+        '}',
+        `__attribute__((unused)) static void fjsm_reserve(uint32_t pages) {`,
+        `    void *p = mmap(0, ((size_t)${maxPages} + 1) * ${pageBytes}, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);`,
+        '    if (p == MAP_FAILED) { fjsh_trap("memory: no addresses to reserve"); }',
+        '    fjsm_memory = (uint8_t *)p;',
+        '    struct sigaction fault;',
+        '    memset(&fault, 0, sizeof fault);',
+        '    fault.sa_sigaction = fjsm_fault;',
+        '    fault.sa_flags = SA_SIGINFO | SA_NODEFER;',
+        '    sigemptyset(&fault.sa_mask);',
+        '    if (sigaction(SIGSEGV, &fault, &fjsm_before[0]) != 0 || sigaction(SIGBUS, &fault, &fjsm_before[1]) != 0) { fjsh_trap("memory: no handler of faults"); }',
+        '    if (fjsm_grow(pages) < 0) { fjsh_trap("memory: no pages to start with"); }',
+        '}',
+        '__attribute__((unused)) static inline uint32_t fjsm_size(void) { return fjsm_pages; }',
+        ...(debug ? [`static inline void fjsm_check(uint32_t a, uint32_t n) { if ((uint64_t)a + n > (uint64_t)fjsm_pages * ${pageBytes}) { fjsh_trap("memory: out of bounds"); } }`] : []),
+        `__attribute__((unused)) static inline uint32_t fjsm_load8(uint32_t a) { ${check(1)}uint8_t v; memcpy(&v, fjsm_memory + a, 1); return v; }`,
+        `__attribute__((unused)) static inline uint32_t fjsm_load16(uint32_t a) { ${check(2)}uint16_t v; memcpy(&v, fjsm_memory + a, 2); return v; }`,
+        `__attribute__((unused)) static inline uint32_t fjsm_load32(uint32_t a) { ${check(4)}uint32_t v; memcpy(&v, fjsm_memory + a, 4); return v; }`,
+        `__attribute__((unused)) static inline uint64_t fjsm_load64(uint32_t a) { ${check(8)}uint64_t v; memcpy(&v, fjsm_memory + a, 8); return v; }`,
+        `__attribute__((unused)) static inline void fjsm_store8(uint32_t a, uint32_t v) { ${check(1)}uint8_t x = (uint8_t)v; memcpy(fjsm_memory + a, &x, 1); }`,
+        `__attribute__((unused)) static inline void fjsm_store16(uint32_t a, uint32_t v) { ${check(2)}uint16_t x = (uint16_t)v; memcpy(fjsm_memory + a, &x, 2); }`,
+        `__attribute__((unused)) static inline void fjsm_store32(uint32_t a, uint32_t v) { ${check(4)}memcpy(fjsm_memory + a, &v, 4); }`,
+        `__attribute__((unused)) static inline void fjsm_store64(uint32_t a, uint64_t v) { ${check(8)}memcpy(fjsm_memory + a, &v, 8); }`,
+        `__attribute__((unused)) static inline void fjsm_copy(uint32_t to, uint32_t from, uint32_t n) {`,
+        `    uint64_t size = (uint64_t)fjsm_pages * ${pageBytes};`,
+        '    if ((uint64_t)to + n > size || (uint64_t)from + n > size) { fjsh_trap("memory: copy out of bounds"); }',
+        '    memmove(fjsm_memory + to, fjsm_memory + from, n);',
+        '}',
+        '_Static_assert(__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__, "the memory of fjs/ir/c is little-endian, as the memory of WASM is");',
+    ].join('\n')
+}
+
+/** The memory of a release build. */
+export const memoryPrelude = memoryText(false)
 
 /**
  * The C parameters of a function, for each of its parameters: one for each
@@ -1020,11 +1034,13 @@ const initText = (env, constants) => {
  * `ready` flag of each guarded one; a prototype of each of its functions;
  * the table of the functions whose code it takes, with the signature of
  * each; each function; then `fjs_init`, where it has constants. Or why
- * slice c2b takes not the module.
+ * the C emitter takes not the module. A `debug` build checks each address
+ * of the memory before it reads or writes there; a release build, the
+ * default, leans on the guard pages (choice C3).
  *
- * @type {(m: Checked) => Result<string, string>}
+ * @type {(m: Checked, debug?: boolean) => Result<string, string>}
  */
-export const emit = m => {
+export const emit = (m, debug = false) => {
     const why = refusal(m)
     if (why !== null) { return error(`${why}: not in the C emitter`) }
     const interfaces = interfacesOf(m)
@@ -1113,7 +1129,7 @@ export const emit = m => {
     const bodies = m.functions.map(([name, f], k) => functionText({ ...env, where: name }, f, heads[Number(k)]))
     return ok([
         prelude, '',
-        ...(memory ? [memoryPrelude, ''] : []),
+        ...(memory ? [memoryText(debug), ''] : []),
         ...(externs.length === 0 ? [] : [...externs, '']),
         ...(statics.length === 0 ? [] : [...statics, '']),
         ...(data.length === 0 ? [] : [...data, '']),
