@@ -201,6 +201,8 @@ import { link, linkAny, linkBrackets, linkHeap, linkString, linkedName, nameHost
 import { show } from '../print/module.f.js'
 import { fromUnitTerm, localOf, paramsOf, tags, viewFunctions, viewTerm } from './view/module.f.js'
 import { lengthOf, logicalChoice } from '../../js/ast/module.f.js'
+import { length } from '../../types/list/module.f.js'
+import { fromValues, values as setValues } from '../../types/string_set/module.f.js'
 import { closuresOf, member } from './group/module.f.js'
 import { aligned, anyOf, globals, binary, bind, bindAll, boxedFor, boxedParts, boxes, breaks, calleeOf, calling, choiceOf, comparable, completes, condition, count, exceeds, exitTerm, firstCast, framedRecord, holding, indexed, left, local, loopTerm, loose, meaning, nameOf, narrow, objectOfRecord, outlinedCall, padded, pickedOf, readsLocal, recordsIn, same, sameTerm, sequence, spreadBy, spreadObject, spreadRecords, stringIs, unary, unwrapped, viaL1, yieldsNone } from './flow/module.f.js'
 import { boundHelpers, boundStatics, helperBodies, helperLength } from './bind/module.f.js'
@@ -710,6 +712,17 @@ const objectOf = (lowerValue, scope, entries) => {
 }
 
 /**
+ * Whether an object literal whose every entry is a name and its value gives a name twice, `{ p: 1, p: 2 }`: its
+ * names, as a set, are fewer than they are.
+ *
+ * @type {(entries: readonly Entry<Value>[]) => boolean}
+ */
+const namesTwice = entries => {
+    const names = entries.map(e => assertNotNullish(nameOf(e)))
+    return length(setValues(fromValues(names))) !== names.length
+}
+
+/**
  * An object literal: a Containers object where every value is of `any` and
  * the runtime is present, otherwise a record. One that holds a spread is
  * `spreadObject`'s in a program, and refused elsewhere, unless each spread
@@ -723,8 +736,9 @@ const objectLiteral = (lowerValue, scope, entries) => {
         if (plain !== null) { return objectLiteral(lowerValue, scope, plain) }
         return linking(scope) ? spreadObject(lowerValue, scope, entries) : refuse(scope)('a spread in an object literal is not in this slice')
     }
-    // A computed key: a program builds the object, reading each key before its value.
-    if (linking(scope) && entries.some(e => nameOf(e) === null)) { return spreadObject(lowerValue, scope, entries) }
+    // A computed key, or a name given twice, which a record cannot hold: a program builds the object, reading each key
+    // before its value, and the last value of a name is its property's, at the place of its first.
+    if (linking(scope) && (entries.some(e => nameOf(e) === null) || namesTwice(entries))) { return spreadObject(lowerValue, scope, entries) }
     if (!scope.ir.imports.some(([k]) => k === 'Containers')) { return record(lowerValue, scope, entries) }
     return objectOf(lowerValue, scope, entries)
 }
