@@ -5,51 +5,65 @@
  * @module
  *
  * @import { BindingId, Function as FastFunction, Statement, Value } from '../../../js/ast/types.ts'
+ * @import { OrderedMap } from '../../../types/ordered_map/types.ts'
  */
 
+import { at, fromEntries, setReplace } from '../../../types/ordered_map/module.f.js'
 import { unwrapped } from '../flow/module.f.js'
 
-/**
- * How often a region reads a binding: as the callee of a call with no
- * spread, outside a loop, and in any other way.
- *
- * @type {(b: BindingId, x: unknown) => readonly [calls: number, others: number]}
- */
-const reads = (b, x) => {
-    if (typeof x !== 'object' || x === null) { return [0, 0] }
-    if (x instanceof Array) {
-        if (x[0] === 'ref') { return [0, x[1] === b ? 1 : 0] }
-        const [calls, others] = readsAll(b, x)
-        if (x[0] === 'loop') { return [0, calls + others] }
-        if (x[0] !== '()' || !(x[1] instanceof Array) || x[1][0] !== 'ref' || x[1][1] !== b) { return [calls, others] }
-        /** @type {readonly unknown[]} */
-        const items = x[2]
-        return items.some(i => i instanceof Array && i[0] === '...') ? [calls, others] : [calls + 1, others - 1]
-    }
-    return readsAll(b, Object.values(x))
+/** How a region reads a binding: nowhere, once as the callee of a call with no spread outside a loop, or in any other way. @typedef {'none' | 'called' | 'other'} _Reads */
+
+/** Whether an item of a call is a spread. @type {(i: unknown) => boolean} */
+const isSpread = i => i instanceof Array && i[0] === '...'
+
+/** The key of a binding. @type {(b: BindingId) => string} */
+const key = b => String(b)
+
+/** `seen` after one more read of a binding, where it follows that binding. @type {(seen: OrderedMap<_Reads>, b: BindingId, how: _Reads) => OrderedMap<_Reads>} */
+const read = (seen, b, how) => {
+    const before = at(key(b))(seen)
+    return before === null || before === 'other' ? seen : setReplace(key(b))(before === 'none' ? how : 'other')(seen)
 }
 
-/** {@link reads} of each of `xs`, added. @type {(b: BindingId, xs: readonly unknown[]) => readonly [calls: number, others: number]} */
-const readsAll = (b, xs) => xs.reduce((/** @type {readonly [number, number]} */ [calls, others], x) => {
-    const [c, o] = reads(b, x)
-    return /** @type {const} */ ([calls + c, others + o])
-}, /** @type {readonly [number, number]} */ ([0, 0]))
+/**
+ * How a region reads the bindings that `seen` follows, after what `seen`
+ * already holds: one walk of the region for all of them. `looping` says
+ * whether the region is in a loop.
+ *
+ * @type {(looping: boolean) => (seen: OrderedMap<_Reads>, x: unknown) => OrderedMap<_Reads>}
+ */
+const reads = looping => (seen, x) => {
+    if (typeof x !== 'object' || x === null) { return seen }
+    if (!(x instanceof Array)) { return Object.values(x).reduce(reads(looping), seen) }
+    const [tag, first, items] = x
+    if (tag === 'ref') { return read(seen, first, 'other') }
+    if (looping || tag !== '()' || !(first instanceof Array) || first[0] !== 'ref' || items.some(isSpread)) {
+        return x.reduce(reads(looping || tag === 'loop'), seen)
+    }
+    const [, callee] = first
+    return items.reduce(reads(looping), read(seen, callee, 'called'))
+}
 
 /** Whether a function neither calls itself nor belongs to a group, so that a copy of its body ends. @type {(f: FastFunction) => boolean} */
 const alone = f => f.self === null && f.group === undefined
 
+/** The function literal that a value is, where a copy of its body ends. @type {(v: Value | undefined) => FastFunction | null} */
+const literal = v => v instanceof Array && v[0] === 'function' && alone(v[1]) ? v[1] : null
+
 /**
- * The function literal that an argument is, where the function it is given
- * to, whose parameter is `b`, reads that parameter once, as the callee of a
- * call outside a loop; `null` for any other argument. A closure for it would
- * be built, called once and dropped.
+ * For each parameter of a function, the function literal that a call gives
+ * it, where the function reads that parameter once, as the callee of a call
+ * outside a loop; `null` for any other. A closure for it would be built,
+ * called once and dropped.
  *
- * @type {(f: FastFunction, b: BindingId, v: Value | undefined) => FastFunction | null}
+ * @type {(f: FastFunction, vs: readonly Value[]) => readonly (FastFunction | null)[]}
  */
-export const calledOnce = (f, b, v) => {
-    if (!(v instanceof Array) || v[0] !== 'function' || !alone(v[1])) { return null }
-    const [calls, others] = reads(b, f.body)
-    return calls === 1 && others === 0 ? v[1] : null
+export const calledOnce = ({ parameters, body }, vs) => {
+    const given = parameters.map((b, j) => /** @type {const} */ ([b, literal(vs[Number(j)])]))
+    const followed = given.flatMap(([b, g]) => g === null ? [] : [/** @type {const} */ ([key(b), /** @type {_Reads} */ ('none')])])
+    if (followed.length === 0) { return parameters.map(() => null) }
+    const seen = reads(false)(fromEntries(followed), body)
+    return given.map(([b, g]) => at(key(b))(seen) === 'called' ? g : null)
 }
 
 /**

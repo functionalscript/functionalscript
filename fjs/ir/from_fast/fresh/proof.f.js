@@ -6,8 +6,6 @@
  * [lowering](../proof.f.js) and its programs run here too, so that this
  * folder's coverage counts them.
  *
- * @module
- *
  * @import { BindingId, Block, Function as FastFunction, Value } from '../../../js/ast/types.ts'
  */
 
@@ -37,7 +35,7 @@ const read = ['ref', k]
 const call = ['()', read, [1]]
 
 /** Whether a callback given to a function of a body is the one it calls once. @type {(v: Value) => boolean} */
-const once = v => calledOnce(taking(answers(v)), k, value) === literal
+const once = v => calledOnce(taking(answers(v)), [value])[0] === literal
 
 export const proof = {
     lowering,
@@ -58,15 +56,27 @@ export const proof = {
     inLoop: () => {
         const target = /** @type {const} */ ({ kind: 'loop', index: 1 })
         const f = taking(answers(1, [['loop', { target, parameters: [], initial: [], results: [], body: { statements: [], exit: ['break', target, [call]] } }]]))
-        assertEq(calledOnce(f, k, value), null)
+        assertEq(calledOnce(f, [value])[0], null)
+    },
+    // One walk of the body answers for every parameter.
+    several: () => {
+        const other = /** @type {BindingId} */ (2)
+        const last = /** @type {BindingId} */ (3)
+        const second = taking(answers(1))
+        const f = { ...taking(answers(['array', [call, ['()', ['ref', other], [['ref', last]]], ['ref', last]]])), parameters: [k, other, last] }
+        const [a, b, c, ...rest] = calledOnce(f, [value, ['function', second], value])
+        assertEq(a, literal)
+        assertEq(b, second)
+        assertEq(c, null)
+        assertEq(rest.length, 0)
     },
     noLiteral: () => {
         const f = taking(answers(call))
-        assertEq(calledOnce(f, k, undefined), null)
-        assertEq(calledOnce(f, k, 1), null)
-        assertEq(calledOnce(f, k, read), null)
+        assertEq(calledOnce(f, [])[0], null)
+        assertEq(calledOnce(f, [1])[0], null)
+        assertEq(calledOnce(f, [read])[0], null)
         // One that calls itself is never inlined.
-        assertEq(calledOnce(f, k, ['function', { ...literal, self: /** @type {BindingId} */ (3) }]), null)
+        assertEq(calledOnce(f, [['function', { ...literal, self: /** @type {BindingId} */ (3) }]])[0], null)
     },
     answered: () => {
         assertEq(answered(taking(answers(value)))?.[1], literal)

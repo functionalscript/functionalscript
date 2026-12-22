@@ -294,10 +294,7 @@ const inline = (lowerValue, scope, f, vs, resolve, at = s => s) => {
         return no('a rest parameter is an array that Containers builds, which a module lowered without the runtime does not import')
     }
     /** @type {readonly (_Meaning | null)[]} */
-    const callbacks = f.parameters.map((b, j) => {
-        const g = linking(scope) ? calledOnce(f, b, vs[Number(j)]) : null
-        return g === null ? null : ['callback', g, scope]
-    })
+    const callbacks = linking(scope) ? calledOnce(f, vs).map(g => g === null ? null : ['callback', g, scope]) : []
     // A parameter that the call gives no argument for is `undefined`; an
     // argument past the parameters is lowered where it stands, and stands
     // for none of them.
