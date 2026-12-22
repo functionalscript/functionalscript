@@ -1,7 +1,7 @@
 /**
  * The C emitter: a module that the [checker](../check/module.f.js) took, as
  * the text of one C translation unit, which clang or gcc compiles
- * ([c-backend.md](../../../doc/sasha-gil/ir/c-backend.md), slice c1).
+ * ([c-backend.md](../../../doc/sasha-gil/ir/c-backend.md), slices c1 and c2a).
  *
  * It reads the types that the checker answered, as the
  * [WASM emitter](../wasm/module.f.js) does, and maps each to what C has:
@@ -55,18 +55,30 @@
  * export keeps its name after `fjs_`, so a host calls `fjs_max`. The C
  * functions keep the module's order, after a prototype of each.
  *
- * Slice c1 takes scalars, products and sums alone: a module that imports an
- * interface, defines a type, has a constant, or exports a name that is no C
- * identifier is refused, and so is one with a code value or a `call_ref`,
- * with the function of the first one.
+ * - **A sealed value is its carrier**, a `uint64_t` for an `i64` carrier
+ *   and a `uint32_t` for an `i32` one, which the interface that names the
+ *   type, or the module that defines it, gives. `seal`, `unseal` and
+ *   `release` are the value itself. A `match` of one calls the type's
+ *   `kind` once, into a local, and tests it in an `if` chain.
+ * - **A function of an interface is a C function that the host defines**,
+ *   declared `extern` after the prelude as `fjsi_`, then the length of its
+ *   ABI's name, that name and its own, each character that is no letter or
+ *   digit written `_`, its code in hex and `_`, so that two functions never
+ *   share a name: `fjsi_12_test_3a_host_read`.
+ *
+ * Slice c2a takes no constant, which needs `init`: a module that has one,
+ * or imports an interface that has one, is refused, and so is one that
+ * imports L0's `Memory`, one with a string literal, which needs the data
+ * segment, one that exports a name that is no C identifier, and one with a
+ * code value or a `call_ref`, with the function of the first one.
  *
  * @module
  *
- * @import { Checked, CheckedFn, Int, OpName, Type, Typed, TypedArm } from '../types.ts'
+ * @import { Checked, CheckedFn, Int, Interface, OpName, Param, Type, Typed, TypedArm } from '../types.ts'
  * @import { Result } from '../../types/result/types.ts'
  * @import { OrderedMap } from '../../types/ordered_map/types.ts'
  * @import { List } from '../../types/list/types.ts'
- * @import { _CType, _Code, _Decl, _EmitTerm, _Env, _Local, _Sequence, _Target } from './private.ts'
+ * @import { _CType, _Callee, _Code, _Decl, _EmitTerm, _Env, _Local, _Sealed, _Sequence, _Target } from './private.ts'
  */
 
 import { assert, assertNotNullish } from '../../asserts/module.f.js'
@@ -76,12 +88,12 @@ import { at, empty, fromEntries, setReplace } from '../../types/ordered_map/modu
 import { error, ok } from '../../types/result/module.f.js'
 import { concat } from '../../types/list/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
-import { asInt, compareIn, equal, fits, i, inside, never, u } from '../module.f.js'
+import { asInt, compareIn, definedBy, equal, fits, i, inside, interfacesOf, never, u } from '../module.f.js'
 
 // types
 
-/** The C type of a scalar. @type {(t: Type) => _CType} */
-const ctype = t => {
+/** The C type of a scalar that is no sealed value. @type {(t: Type) => _CType} */
+const wordType = t => {
     const x = asInt(t)
     if (x !== null) {
         const wide = fits(32)(x) ? '32' : '64'
@@ -90,6 +102,16 @@ const ctype = t => {
     // A sum is its tag: the checker took no other scalar in this slice.
     return t[0] === 'f64' || t[0] === 'f64c' ? 'double' : 'uint32_t'
 }
+
+/**
+ * The C type of a scalar: a sealed value's is its carrier's word, which the
+ * interface that names the type gives, and any other's is its word.
+ *
+ * @type {(sealed: _Sealed, t: Type) => _CType}
+ */
+const ctype = (sealed, t) => t[0] === 'sealed'
+    ? assertNotNullish(at(t[2])(assertNotNullish(at(t[1])(sealed)))).carrier === 'i64' ? 'uint64_t' : 'uint32_t'
+    : wordType(t)
 
 /**
  * The scalars of a value of `t`, each named and typed, in their order: a
@@ -103,8 +125,8 @@ const scalars = (name, t) =>
     : t[0] === 'sum' && t[1].length === 0 ? []
     : [[name, t]]
 
-/** The C types of a value of `t`. @type {(t: Type) => readonly _CType[]} */
-const ctypes = t => scalars('', t).map(([, x]) => ctype(x))
+/** The C types of a value of `t`. @type {(sealed: _Sealed, t: Type) => readonly _CType[]} */
+const ctypes = (sealed, t) => scalars('', t).map(([, x]) => ctype(sealed, x))
 
 // names
 
@@ -114,14 +136,22 @@ const identifierChar = c => (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || 
 /** A name as part of a C identifier: each character that may not stand in one is `_`. @type {(s: string) => string} */
 const sanitize = s => s.split('').map(c => identifierChar(c) ? c : '_').join('')
 
+/**
+ * A name as part of a C identifier, one to one: a letter or a digit stays,
+ * and any other character, `_` too, is `_`, its code in hex and `_`.
+ *
+ * @type {(s: string) => string}
+ */
+const encoded = s => s.split('').map(c => identifierChar(c) && c !== '_' ? c : `_${c.charCodeAt(0).toString(16)}_`).join('')
+
 /** Whether a name is a C identifier, which an export's name must be. @type {(s: string) => boolean} */
 const isIdentifier = s => s.length > 0 && !(s[0] >= '0' && s[0] <= '9') && s.split('').every(identifierChar)
 
 /** The C local of the name at `k`, the `k`th that its function declares. @type {(k: number, name: string) => string} */
 const localName = (k, name) => `v${k}_${sanitize(name)}`
 
-/** The locals of a value of `t`, named for its scalars, from the function's `k`th name on. @type {(k: number, name: string, t: Type) => readonly _Decl[]} */
-const localsOf = (k, name, t) => scalars(name, t).map(([x, s], j) => [localName(k + j, x), ctype(s)])
+/** The locals of a value of `t`, named for its scalars, from the function's `k`th name on. @type {(sealed: _Sealed, k: number, name: string, t: Type) => readonly _Decl[]} */
+const localsOf = (sealed, k, name, t) => scalars(name, t).map(([x, s], j) => [localName(k + j, x), ctype(sealed, s)])
 
 /** The names of declarations. @type {(ds: readonly _Decl[]) => readonly string[]} */
 const namesOf = ds => ds.map(([x]) => x)
@@ -153,7 +183,7 @@ const floatLiteral = v => {
 }
 
 /** A literal as a value of `t`. @type {(t: Type, v: bigint | number) => string} */
-const literal = (t, v) => typeof v === 'number' ? floatLiteral(v) : intLiteral(ctype(t), v)
+const literal = (t, v) => typeof v === 'number' ? floatLiteral(v) : intLiteral(wordType(t), v)
 
 /** A C string literal of text: `"` and `\` escaped, and any character outside printable ASCII a `?`. @type {(s: string) => string} */
 const stringLiteral = s => `"${s.split('').map(c => c === '"' || c === '\\' ? `\\${c}` : c >= ' ' && c <= '~' ? c : '?').join('')}"`
@@ -198,10 +228,10 @@ const assign = (env, names, vals) => lines(env, names.map((x, k) => `${x} = ${va
 /** An expression as `to`, from `from`: a cast where the two differ. @type {(from: _CType, to: _CType, x: string) => string} */
 const cast = (from, to, x) => from === to ? x : `(${to})${x}`
 
-/** The values of a value of `from` as one of `to`, a type that holds it. @type {(vals: readonly string[], from: Type, to: Type) => readonly string[]} */
-const convert = (vals, from, to) => {
-    const a = ctypes(from)
-    const b = ctypes(to)
+/** The values of a value of `from` as one of `to`, a type that holds it. @type {(sealed: _Sealed, vals: readonly string[], from: Type, to: Type) => readonly string[]} */
+const convert = (sealed, vals, from, to) => {
+    const a = ctypes(sealed, from)
+    const b = ctypes(sealed, to)
     return vals.map((x, k) => cast(a[Number(k)], b[Number(k)], x))
 }
 
@@ -257,7 +287,7 @@ const valueOf = (emitTerm, env, [type, t], to) => {
         return sequenceBy((e, x, y) => valueOf(emitTerm, e, x, y), env, t[1].map(([, x], j) => /** @type {const} */ ([x, fields[Number(j)][1]]))).code
     }
     const c = emitTerm(env, [type, t])
-    return c.dead ? c : { ...c, vals: convert(c.vals, type, to) }
+    return c.dead ? c : { ...c, vals: convert(env.sealed, c.vals, type, to) }
 }
 
 /**
@@ -277,7 +307,7 @@ const sequence = (emitTerm, env, parts) => sequenceBy((e, x, to) => valueOf(emit
  */
 const called = (env, name, result, call) => {
     if (equal(result, never)) { return ended(lines(env, [`${call};`])) }
-    const [c] = ctypes(result)
+    const [c] = ctypes(env.sealed, result)
     if (c === undefined) { return lines(env, [`${call};`]) }
     const local = localName(env.next, name)
     return seq(declares([[local, c]]), lines(env, [`${local} = ${call};`]), values([local]))
@@ -315,7 +345,7 @@ const suffix = ct => `${ct[0] === 'i' ? 's' : 'u'}${ct.includes('32') ? '32' : '
  * @type {(t: Int, x: string) => string}
  */
 const truncSat = (t, x) => {
-    const ct = ctype(t)
+    const ct = wordType(t)
     const bits = ct.includes('32') ? 32 : 64
     const [, lo, hi] = t[1] < 0n ? i(bits) : u(bits)
     const cut = `fjsh_trunc_sat_${suffix(ct)}(${x})`
@@ -345,6 +375,9 @@ const operator = (emitTerm, env, type, name, args) => {
     }
     // A closed brand is its width's integer; `as` is a value of its result's type.
     if (name === 'code_unit_of' || name === 'unit7_of' || name === 'id6_of' || name === 'as') { return run([type], each => operand(each, 0)) }
+    // A sealed value and the bits of its carrier are one C value.
+    if (name === 'unseal' || name === 'release') { return run([args[0][0]], each => operand(each, 0)) }
+    if (name === 'seal') { return run([ctype(env.sealed, type) === 'uint64_t' ? u(64) : u(32)], each => operand(each, 0)) }
     if (name === 'canon') { return run(own, each => `fjsh_canon(${operand(each, 0)})`) }
     if (name === 'from_bits') { return run([u(64)], each => `fjsh_from_bits(${operand(each, 0)})`) }
     const ints = args.flatMap(([t]) => {
@@ -377,7 +410,7 @@ const operator = (emitTerm, env, type, name, args) => {
     const uw = bits === 32 ? 'uint32_t' : 'uint64_t'
     // A C conversion to an unsigned word is modulo the word, so each operand is cast to it from its own type, and a literal is written in it.
     const types = args.map(([x, [tag]]) => tag === 'lit' ? (bits === 32 ? u(32) : u(64)) : x)
-    return run(types, each => cast(uw, ctype(result), `(${types.map((x, k) => cast(ctype(x), uw, operand(each, k))).join(` ${binary(name)} `)})`))
+    return run(types, each => cast(uw, wordType(result), `(${types.map((x, k) => cast(wordType(x), uw, operand(each, k))).join(` ${binary(name)} `)})`))
 }
 
 // terms
@@ -401,12 +434,65 @@ const match = (emitTerm, env, type, operand, arms) => {
     if (!a.dead && !b.dead && a.size === 0 && b.size === 0) {
         return { ...seq(c, a, b), vals: a.vals.map((x, k) => `(${cond} ? ${x} : ${b.vals[Number(k)]})`) }
     }
-    const results = localsOf(env.next + c.taken + a.taken + b.taken, 'match', type)
+    const results = localsOf(env.sealed, env.next + c.taken + a.taken + b.taken, 'match', type)
     const names = namesOf(results)
     /** An arm's statements, then its values into the match's locals. @type {(x: _Code) => _Code} */
     const arm = x => x.dead ? { ...x, dead: false } : seq(x, assign(inner, names, x.vals))
     const all = seq(c, lines(rest, [`if (${cond}) {`]), arm(a), lines(rest, ['} else {']), arm(b), lines(rest, ['}']), declares(results))
     return a.dead && b.dead ? ended(all) : { ...all, vals: names }
+}
+
+/** A function that a term calls: of the module, `self` or the name it defines, or of an interface that it imports. @type {(env: _Env, module: string, name: string) => _Callee} */
+const calleeOf = (env, module, name) => assertNotNullish(at(name)(assertNotNullish(at(module)(env.modules))))
+
+/**
+ * The value of a `match` of a sealed type: the operand in a local, named
+ * `match`, where it is no `get`, which each arm's name reads, then its tag,
+ * which the type's `kind` answers, in a local named for the operand,
+ * `v.kind`, where an arm tests it, and an `if` chain whose last arm is the
+ * `else`, each arm setting the match's locals.
+ *
+ * @type {(emitTerm: _EmitTerm, env: _Env, type: Type, operand: Typed, arms: readonly TypedArm[]) => _Code}
+ */
+const sealedMatch = (emitTerm, env, type, operand, arms) => {
+    const [of, x] = operand
+    // `term` hands this a `match` of a sealed type alone.
+    assert(of[0] === 'sealed', of)
+    const { variants, kind } = assertNotNullish(at(of[2])(assertNotNullish(at(of[1])(env.sealed))))
+    const c = emitTerm(env, operand)
+    const named = x[0] === 'get' ? x[1] : 'match'
+    const kept = x[0] === 'get' ? [] : localsOf(env.sealed, env.next + c.taken, named, of)
+    const slot = x[0] === 'get' ? c.vals[0] : kept[0][0]
+    const keep = seq(c, declares(kept), x[0] === 'get' ? none : assign(env, [slot], c.vals))
+    const rest = after(env, keep.taken)
+    /** The env of an arm, where its name reads the operand. @type {(e: _Env, binder: string | null) => _Env} */
+    const scoped = (e, binder) =>
+        binder === null ? e : { ...e, locals: setReplace(binder)(/** @type {_Local} */ ([[slot], of]))(e.locals) }
+    if (arms.length === 1) { return seq(keep, valueOf(emitTerm, scoped(rest, arms[0][1]), arms[0][2], type)) }
+    // The checker takes a `match` only of a sealed type that names its kind.
+    const reader = calleeOf(env, of[1], assertNotNullish(kind))
+    const [tagType] = ctypes(env.sealed, reader.result)
+    const tag = localName(rest.next, `${named}.kind`)
+    const read = seq(declares([[tag, tagType]]), lines(rest, [`${tag} = ${reader.symbol}(${slot});`]))
+    const inner = deeper(after(rest, read.taken))
+    const bodies = arms.reduce(
+        ({ taken, list }, [, binder, body]) => {
+            const b = valueOf(emitTerm, scoped(after(inner, taken), binder), body, type)
+            return { taken: taken + b.taken, list: { first: b, tail: list } }
+        },
+        { taken: 0, list: /** @type {List<_Code>} */ (null) })
+    const codes = toArray(bodies.list).toReversed()
+    const results = localsOf(env.sealed, inner.next + bodies.taken, 'match', type)
+    const names = namesOf(results)
+    const tags = fromEntries(variants.map((v, j) => /** @type {const} */ ([v, j])))
+    /** The test of an arm: its tag is one of the arm's variants. @type {(vs: readonly string[]) => string} */
+    const test = vs => vs.map(v => `${tag} == ${intLiteral(tagType, BigInt(assertNotNullish(at(v)(tags))))}`).join(' || ')
+    const chain = codes.map((b, k) => seq(
+        lines(rest, [k === 0 ? `if (${test(arms[0][0])}) {` : k === codes.length - 1 ? '} else {' : `} else if (${test(arms[Number(k)][0])}) {`]),
+        b.dead ? { ...b, dead: false } : seq(b, assign(inner, names, b.vals)),
+    ))
+    const all = seq(keep, read, ...chain, lines(rest, ['}']), declares(results))
+    return codes.every(b => b.dead) ? ended(all) : { ...all, vals: names }
 }
 
 /** A `return` of a function's value, or of none. @type {(vals: readonly string[]) => string} */
@@ -435,7 +521,7 @@ const br = (emitTerm, env, target, value) => {
             const vals = each.flat()
             // A value that is its parameter's own needs no local; every other one is computed before any parameter is set.
             const changed = names.flatMap((x, k) => vals[Number(k)] === x ? [] : [/** @type {const} */ ([x, vals[Number(k)], k])])
-            const ctypesOf = params.flatMap(([, x]) => ctypes(x))
+            const ctypesOf = params.flatMap(([, x]) => ctypes(env.sealed, x))
             const temps = changed.map(([x, , k], j) => /** @type {_Decl} */ ([localName(env.next + code.taken + j, `next.${x}`), ctypesOf[Number(k)]]))
             return ended(seq(
                 code,
@@ -456,22 +542,26 @@ const term = (env, [type, t]) => {
         case 'lit': { return valueOf(term, env, [type, t], type) }
         case 'get': {
             const [names, bound] = assertNotNullish(at(t[1])(env.locals))
-            return values(convert(names, bound, type))
+            return values(convert(env.sealed, names, bound, type))
         }
         case 'let': {
             const [, name, value, body] = t
             const v = term(env, value)
-            const holds = localsOf(env.next + v.taken, name, value[0])
+            const holds = localsOf(env.sealed, env.next + v.taken, name, value[0])
             const names = namesOf(holds)
             const b = term({ ...after(env, v.taken + holds.length), locals: setReplace(name)(/** @type {_Local} */ ([names, value[0]]))(env.locals) }, body)
             return seq(v, declares(holds), assign(env, names, v.vals), b)
         }
         case 'op': { return operator(term, env, type, t[1], t[2]) }
         case 'call': {
-            const [, , name, args] = t
-            const callee = assertNotNullish(at(name)(env.functions))
+            const [, module, name, args] = t
+            const callee = calleeOf(env, module, name)
             const { code, each } = sequence(term, env, args.map((x, k) => /** @type {const} */ ([x, callee.params[Number(k)]])))
-            return seq(code, called(after(env, code.taken), name, callee.result, `${callee.symbol}(${each.flat().join(', ')})`))
+            const text = `${callee.symbol}(${each.flat().join(', ')})`
+            // A function that gives back its argument answers nothing, and the call's value is that argument's.
+            return callee.returns === null
+                ? seq(code, called(after(env, code.taken), name, callee.result, text))
+                : seq(code, lines(env, [`${text};`]), values(each[Number(callee.returns)]))
         }
         case 'make': { return sequence(term, env, t[1].map(([, x]) => /** @type {const} */ ([x, x[0]]))).code }
         case 'field': {
@@ -480,18 +570,18 @@ const term = (env, [type, t]) => {
             // The checker reads a field of a product only.
             assert(of[0] === 'product', of)
             const k = of[1].findIndex(([f]) => f === name)
-            const start = of[1].slice(0, k).flatMap(([, f]) => ctypes(f)).length
+            const start = of[1].slice(0, k).flatMap(([, f]) => ctypes(env.sealed, f)).length
             const c = term(env, e)
-            return { ...c, vals: c.vals.slice(start, start + ctypes(type).length) }
+            return { ...c, vals: c.vals.slice(start, start + ctypes(env.sealed, type).length) }
         }
         case 'variant': {
             const [, sum, name, payload] = t
             return { ...term(env, payload), vals: [intLiteral('uint32_t', BigInt(sum[1].findIndex(([k]) => k === name)))] }
         }
-        case 'match': { return match(term, env, type, t[1], t[2]) }
+        case 'match': { return t[1][0][0] === 'sealed' ? sealedMatch(term, env, type, t[1], t[2]) : match(term, env, type, t[1], t[2]) }
         case 'block': {
             const [, label, , body] = t
-            const results = localsOf(env.next, label, type)
+            const results = localsOf(env.sealed, env.next, label, type)
             const names = namesOf(results)
             const cLabel = `L${env.next + results.length}_${sanitize(label)}`
             const inner = { ...after(env, results.length + 1), labels: setReplace(label)(/** @type {_Target} */ (['block', cLabel, names, type]))(env.labels) }
@@ -504,7 +594,7 @@ const term = (env, [type, t]) => {
             const firsts = sequence(term, env, params.map(([, x, first]) => /** @type {const} */ ([first, x])))
             const groups = params.map(([k, x]) => scalars(k, x))
             const firstOf = offsets(env.next + firsts.code.taken, groups.map(g => g.length))
-            const own = params.map(([k, x], j) => localsOf(firstOf[Number(j)], k, x))
+            const own = params.map(([k, x], j) => localsOf(env.sealed, firstOf[Number(j)], k, x))
             const slots = params.map(([, x], j) => /** @type {_Local} */ ([namesOf(own[Number(j)]), x]))
             const declared = own.flat()
             const cLabel = `L${env.next + firsts.code.taken + declared.length}_${sanitize(label)}`
@@ -525,36 +615,54 @@ const term = (env, [type, t]) => {
 
 // refusals
 
-/**
- * Why slice c1 takes no value of `t`, or `null`: a code value. A sealed type
- * needs an interface or a definition, which `refusal` refuses first.
- *
- * @type {(t: Type) => string | null}
- */
+/** Why slice c2a takes no value of `t`, or `null`: a code value. @type {(t: Type) => string | null} */
 const typeRefusal = t =>
     t[0] === 'code' ? 'a code value'
     : t[0] === 'product' || t[0] === 'sum' ? t[1].map(([, x]) => typeRefusal(x)).find(x => x !== null) ?? null
     : null
 
 /**
- * The first construct of a typed term that slice c1 takes not, or `null`: a
- * value of a type that it takes not, or a `call_ref`, whose callee is such
- * a value. A string literal, a call of an interface and a constant need an
- * import or a constant, which `refusal` refuses first.
+ * The first construct of a typed term that slice c2a takes not, or `null`: a
+ * value of a type that it takes not, a `call_ref`, whose callee is such a
+ * value, a string literal, which needs the data segment, or a read of a
+ * constant, which `refusal` refuses first where the module has one.
  *
  * @type {(x: Typed) => string | null}
  */
 const refusalIn = ([type, t]) =>
-    typeRefusal(type) ?? (t[0] === 'call_ref' ? 'a call_ref' : null) ?? inside(t).map(refusalIn).find(x => x !== null) ?? null
+    typeRefusal(type)
+    ?? (t[0] === 'call_ref' ? 'a call_ref' : t[0] === 'lit' && typeof t[2] === 'string' ? 'a string literal' : null)
+    ?? inside(t).map(refusalIn).find(x => x !== null)
+    ?? null
 
-/** Why slice c1 takes not a function, or `null`. @type {(f: CheckedFn) => string | null} */
+/** Why slice c2a takes not a function, or `null`. @type {(f: CheckedFn) => string | null} */
 const fnRefusal = f =>
     f.params.map(([, x]) => typeRefusal(x)).find(x => x !== null) ?? typeRefusal(f.result) ?? refusalIn(f.body)
 
-/** Why slice c1 takes not a module, or `null`. @type {(m: Checked) => string | null} */
+/**
+ * Why slice c2a takes not an interface that a module imports under `name`,
+ * or `null`: L0's `Memory`, whose functions are the target's instructions,
+ * one with a constant, which needs `init`, or one with a function that
+ * takes or answers a code value. The checker takes no function of an
+ * interface that answers more than one value.
+ *
+ * @type {(name: string, i: Interface) => string | null}
+ */
+const interfaceRefusal = (name, i) => {
+    if (i.instructions === true) { return `${name}, whose functions are the memory's instructions` }
+    const [constant] = i.constants ?? []
+    if (constant !== undefined) { return `${name}, which has the constant ${constant[0]}` }
+    const found = i.functions.find(([, f]) => f.params.some(([, x]) => typeRefusal(x) !== null) || typeRefusal(f.result) !== null)
+    return found === undefined ? null : `${name}, whose function ${found[0]} takes or answers a code value`
+}
+
+/** Why slice c2a takes not a module, or `null`. @type {(m: Checked) => string | null} */
 const refusal = m => {
-    if (m.imports.length > 0) { return `the module imports ${m.imports[0][0]}` }
-    if (m.defines !== undefined) { return 'the module defines types' }
+    const imported = m.imports.map(([name, x]) => {
+        const r = interfaceRefusal(name, x)
+        return r === null ? null : `the module imports ${r}`
+    }).find(x => x !== null)
+    if (imported !== undefined) { return imported }
     if (m.constants.length > 0) { return `the module has the constant ${m.constants[0][0]}` }
     const named = m.exports.find(x => !isIdentifier(x))
     if (named !== undefined) { return `the export ${named} is no C identifier` }
@@ -599,12 +707,12 @@ export const prelude = [
  * The C parameters of a function, for each of its parameters: one for each
  * scalar, named for it with its place among them all: `p0_a`.
  *
- * @type {(f: CheckedFn) => readonly (readonly _Decl[])[]}
+ * @type {(sealed: _Sealed, f: { readonly params: readonly Param[] }) => readonly (readonly _Decl[])[]}
  */
-const paramsOf = f => {
+const paramsOf = (sealed, f) => {
     const groups = f.params.map(([k, x]) => scalars(k, x))
     const firstOf = offsets(0, groups.map(g => g.length))
-    return groups.map((g, j) => g.map(([n, y], k) => /** @type {_Decl} */ ([`p${firstOf[Number(j)] + k}_${sanitize(n)}`, ctype(y)])))
+    return groups.map((g, j) => g.map(([n, y], k) => /** @type {_Decl} */ ([`p${firstOf[Number(j)] + k}_${sanitize(n)}`, ctype(sealed, y)])))
 }
 
 /** @type {OrderedMap<_Local>} */
@@ -615,40 +723,75 @@ const noLabels = empty
 
 /** A function's C text: its head, then its locals, its statements and its return. @type {(env: _Env, f: CheckedFn, head: string) => string} */
 const functionText = (env, f, head) => {
-    const params = paramsOf(f)
+    const params = paramsOf(env.sealed, f)
     const locals = fromEntries(f.params.map(([k, x], j) => /** @type {const} */ ([k, /** @type {_Local} */ ([namesOf(params[Number(j)]), x])])))
     const body = valueOf(term, { ...env, locals, labels: setReplace('return')(/** @type {_Target} */ (['return', f.result]))(noLabels) }, f.body, f.result)
     const declared = toArray(body.locals).flatMap(([x, ct]) => ct === null ? [] : [`    ${ct} ${x} = 0;`])
     // A `void` function ends with no `return`, and one whose body ends on no path tells C so.
-    const last = ctypes(f.result).length === 0 ? [] : body.dead ? ['__builtin_unreachable();'] : [returned(body.vals)]
+    const last = ctypes(env.sealed, f.result).length === 0 ? [] : body.dead ? ['__builtin_unreachable();'] : [returned(body.vals)]
     return [`${head} {`, ...declared, ...toArray(body.stmts), ...last.map(x => `    ${x}`), '}'].join('\n')
 }
 
 /**
+ * The C name of a function of an interface: `fjsi_`, the length of its
+ * ABI's name, encoded, then that name and its own, so that no two pairs
+ * share one.
+ *
+ * @type {(abi: string, name: string) => string}
+ */
+const importName = (abi, name) => {
+    const a = encoded(abi)
+    return `fjsi_${a.length}_${a}_${encoded(name)}`
+}
+
+/**
+ * The C head of a function: its result, its name and its parameters. A
+ * function that gives back a parameter, `returns`, answers nothing.
+ *
+ * @type {(sealed: _Sealed, symbol: string, f: { readonly params: readonly Param[], readonly result: Type, readonly returns?: string }) => string}
+ */
+const headOf = (sealed, symbol, f) => {
+    const [result = 'void'] = f.returns === undefined ? ctypes(sealed, f.result) : []
+    const params = paramsOf(sealed, f).flat()
+    const list = params.length === 0 ? 'void' : params.map(([x, ct]) => `${ct} ${x}`).join(', ')
+    return `${result} ${symbol}(${list})`
+}
+
+/**
  * A module that the checker took as the text of one C translation unit: the
- * prelude, a prototype of each function, then each function, or why slice c1 takes not the module.
+ * prelude, a declaration of each function of an interface that it imports,
+ * which the host gives, a prototype of each of its functions, then each
+ * function, or why slice c2a takes not the module.
  *
  * @type {(m: Checked) => Result<string, string>}
  */
 export const emit = m => {
     const why = refusal(m)
-    if (why !== null) { return error(`${why}: not in slice c1 of the C emitter`) }
+    if (why !== null) { return error(`${why}: not in slice c2a of the C emitter`) }
+    const interfaces = interfacesOf(m)
+    /** @type {_Sealed} */
+    const sealed = fromEntries(interfaces.map(([name, x]) => /** @type {const} */ ([name, fromEntries(x.types)])))
     const exported = fromEntries(m.exports.map(x => /** @type {const} */ ([x, true])))
-    const callees = m.functions.map(([name, f], k) => /** @type {const} */ ([name, {
+    const own = fromEntries(m.functions.map(([name, f], k) => /** @type {const} */ ([name, /** @type {_Callee} */ ({
         symbol: at(name)(exported) !== null ? `fjs_${name}` : `f${k}_${sanitize(name)}`,
         params: f.params.map(([, x]) => x),
         result: f.result,
-    }]))
-    const functions = fromEntries(callees)
-    /** The C head of a function: its result, its name and its parameters. @type {(name: string, f: CheckedFn) => string} */
-    const headOf = (name, f) => {
-        const { symbol } = assertNotNullish(at(name)(functions))
-        const [result = 'void'] = ctypes(f.result)
-        const params = paramsOf(f).flat()
-        const list = params.length === 0 ? 'void' : params.map(([x, ct]) => `${ct} ${x}`).join(', ')
-        return `${at(name)(exported) !== null ? '' : 'static '}${result} ${symbol}(${list})`
-    }
-    const heads = m.functions.map(([name, f]) => headOf(name, f))
-    const bodies = m.functions.map(([name, f], k) => functionText({ locals: noLocals, labels: noLabels, next: 0, functions, where: name, indent: '    ' }, f, heads[Number(k)]))
-    return ok([prelude, '', ...heads.map(x => `${x};`), '', bodies.join('\n\n'), ''].join('\n'))
+        returns: null,
+    })])))
+    const externs = m.imports.flatMap(([, x]) => x.functions.map(([name, f]) => `extern ${headOf(sealed, importName(x.abi, name), f)};`))
+    const defined = definedBy(m)
+    /** @type {OrderedMap<OrderedMap<_Callee>>} */
+    const modules = fromEntries([
+        /** @type {const} */ (['self', own]),
+        ...(defined === null ? [] : [/** @type {const} */ ([defined, own])]),
+        ...m.imports.map(([module, x]) => /** @type {const} */ ([module, fromEntries(x.functions.map(([name, f]) => /** @type {const} */ ([name, /** @type {_Callee} */ ({
+            symbol: importName(x.abi, name),
+            params: f.params.map(([, y]) => y),
+            result: f.result,
+            returns: f.returns === undefined ? null : f.params.findIndex(([k]) => k === f.returns),
+        })])))])),
+    ])
+    const heads = m.functions.map(([name, f]) => `${at(name)(exported) !== null ? '' : 'static '}${headOf(sealed, assertNotNullish(at(name)(own)).symbol, f)}`)
+    const bodies = m.functions.map(([name, f], k) => functionText({ locals: noLocals, labels: noLabels, next: 0, modules, sealed, where: name, indent: '    ' }, f, heads[Number(k)]))
+    return ok([prelude, '', ...(externs.length === 0 ? [] : [...externs, '']), ...heads.map(x => `${x};`), '', bodies.join('\n\n'), ''].join('\n'))
 }
