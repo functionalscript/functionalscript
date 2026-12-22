@@ -38,7 +38,7 @@ pub fn module() -> Any {
                 let _b8594: Any = _b9992.clone();
                 let _b8595: Any = _b9993.clone();
                 let _b8596: Any = _b9994.clone();
-                if _b8596.clone().view().lt(Any::view_argument(_args, 0).dot(Index::String(&LITERAL_2))).view().to_boolean() {
+                if _b8596.view().lt(Any::view_argument(_args, 0).dot(Index::String(&LITERAL_2))).view().to_boolean() {
                     let _b49: Any = if _b8596.view().strict_eq(_b8595.view()) { [{
                         let _b9996: ViewAny<'_> = _b8593.view();
                         let _b9997: ViewAny<'_> = _b8594.view();
@@ -118,5 +118,5 @@ pub fn module() -> Any {
     static LITERAL_9: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
     static LITERAL_10: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };
     let _b0: Any = builtin_object_from_entries();
-    [(String::from_static(&LITERAL_9), _b0.clone().view().call_args(Values::new(&[({ static VALUE: StaticArray<2> = { static ITEM_0: StaticArray<2> = StaticArray::new([StaticAny::string(&LITERAL_10), StaticAny::number(f64::from_bits(0x3ff0000000000000))]); StaticArray::new([StaticAny::array(&ITEM_0), StaticAny::number(f64::from_bits(0x4000000000000000))]) }; Array::from_static(&VALUE).to_any() }).view()])))].to_object().to_any()
+    [(String::from_static(&LITERAL_9), _b0.view().call_args(Values::new(&[({ static VALUE: StaticArray<2> = { static ITEM_0: StaticArray<2> = StaticArray::new([StaticAny::string(&LITERAL_10), StaticAny::number(f64::from_bits(0x3ff0000000000000))]); StaticArray::new([StaticAny::array(&ITEM_0), StaticAny::number(f64::from_bits(0x4000000000000000))]) }; Array::from_static(&VALUE).to_any() }).view()])))].to_object().to_any()
 }

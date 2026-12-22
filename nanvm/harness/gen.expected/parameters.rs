@@ -22,12 +22,12 @@ pub fn module() -> Any {
             let _frame = _self.frame();
             let _b736: Any = Any::rest(_args, 1).to_any();
             [_frame.item(0).to_any(), _frame.item(1).to_any(), Any::argument(_args, 0), _b736.clone(), _frame.item(1).to_any(), _b736.clone()].to_array().to_any()
-        } fjs_7 }, 1, [Any::argument(_args, 0), _b830.clone()], Some(String::from_static(&LITERAL_1))).to_any()
+        } fjs_7 }, 1, [Any::argument(_args, 0), _b830], Some(String::from_static(&LITERAL_1))).to_any()
     } fjs_8 }, length: 1, text: Some(&LITERAL_0) };
     let _b8: Any = Function::from_static(&FUNCTION_8).to_any();
     static FUNCTION_17: StaticFunction = StaticFunction { code: { fn fjs_17(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b1676: Any = Any::rest(_args, 3).to_any();
-        [Any::argument(_args, 0), Any::argument(_args, 1), Any::argument(_args, 2), _b1676.clone()].to_array().to_any()
+        [Any::argument(_args, 0), Any::argument(_args, 1), Any::argument(_args, 2), _b1676].to_array().to_any()
     } fjs_17 }, length: 3, text: Some(&LITERAL_2) };
     let _b17: Any = Function::from_static(&FUNCTION_17).to_any();
     [(String::from_static(&LITERAL_3), {

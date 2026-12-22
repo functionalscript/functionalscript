@@ -556,3 +556,26 @@ fn member_argument_views_survive_dispatch() {
         .end();
     assert!(skipped.is_undefined());
 }
+
+#[test]
+fn destructuring() {
+    use crate::vm::{
+        error,
+        test::assert_throws,
+        unstable::{destructure, string_any},
+    };
+    let array = [n(1.0)].to_array().to_any();
+    borrowed(|| assert!(destructure(array.view()).view().strict_eq(array.view())));
+    let text = string_any("a😀");
+    let chars = destructure(text.view());
+    assert!(
+        chars
+            .view()
+            .dot(Index::Element(1))
+            .strict_eq(string_any("😀").view())
+    );
+    assert_throws(
+        || destructure(n(0.0).view()).view().to_any(),
+        error::not_iterable(),
+    );
+}

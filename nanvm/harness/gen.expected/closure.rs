@@ -25,7 +25,7 @@ pub fn module() -> Any {
             let _frame = _self.frame();
             let _b586: Any = Any::rest(_args, 0).to_any();
             _frame.item(0).dot(Index::Element(0)) + _b586.view().dot(Index::Element(0))
-        } fjs_6 }, 0, [_b672.clone()], Some(String::from_static(&LITERAL_1))).to_any()
+        } fjs_6 }, 0, [_b672], Some(String::from_static(&LITERAL_1))).to_any()
     } fjs_7 }, length: 0, text: Some(&LITERAL_0) };
     let _b7: Any = Function::from_static(&FUNCTION_7).to_any();
     static ARRAY_10: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x4024000000000000))]);
@@ -39,8 +39,8 @@ pub fn module() -> Any {
                 let _frame = _self.frame();
                 let _b2564: Any = Any::rest(_args, 0).to_any();
                 [_frame.item(0).dot(Index::Element(0)).to_any(), _frame.item(1).dot(Index::Element(0)).to_any(), _b2564.view().dot(Index::Element(0)).to_any(), _frame.item(0).dot(Index::Element(0)).to_any()].to_array().to_any()
-            } fjs_29 }, 0, [_frame.item(0).to_any(), _b2650.clone()], Some(String::from_static(&LITERAL_4))).to_any()
-        } fjs_30 }, 0, [_b2736.clone()], Some(String::from_static(&LITERAL_3))).to_any()
+            } fjs_29 }, 0, [_frame.item(0).to_any(), _b2650], Some(String::from_static(&LITERAL_4))).to_any()
+        } fjs_30 }, 0, [_b2736], Some(String::from_static(&LITERAL_3))).to_any()
     } fjs_31 }, length: 0, text: Some(&LITERAL_2) };
     let _b31: Any = Function::from_static(&FUNCTION_31).to_any();
     [(String::from_static(&LITERAL_5), {
@@ -55,7 +55,7 @@ pub fn module() -> Any {
                 let _frame = _self.frame();
                 let _b3940: Any = Any::rest(_args, 0).to_any();
                 (_frame.item(0).dot(Index::Element(0)) + _b3940.view().dot(Index::Element(0))).view() + _frame.item(1).dot(Index::Element(0))
-            } fjs_45 }, 0, [_b4026.clone(), Array::from_static(&ARRAY_10).to_any()], Some(String::from_static(&LITERAL_7))).to_any()
+            } fjs_45 }, 0, [_b4026, Array::from_static(&ARRAY_10).to_any()], Some(String::from_static(&LITERAL_7))).to_any()
         } fjs_46 }, length: 0, text: Some(&LITERAL_6) };
         let _b46: Any = Function::from_static(&FUNCTION_46).to_any();
         [(String::from_static(&LITERAL_8), [{

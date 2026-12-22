@@ -8,7 +8,7 @@ A module reads in one order: imports first, then constants, then
 `export default`, last. JavaScript hoists every import above the module's
 other statements, so where an import is written says nothing about when it
 is read; FunctionalScript keeps the one order, so a module's imports, its
-parameters ([a module is a function](../../README.md#a-module-is-a-function)),
+parameters ([a module is a function](../../module-function/README.md)),
 are where a reader looks for them, at its top.
 
 ## Examples

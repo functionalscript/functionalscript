@@ -130,12 +130,12 @@ needs no runtime capture.
 A slot of the function's frame or of its arguments is
 seen where it lives, `_frame.view(k)` and `Any::view_argument(_args, k)`:
 nothing writes one while the function runs. The runtime is seen the same way
-by an operation that consults it. A local is seen in place, `_b0.view()`, once
-nothing the operation still has to run is an expression: no later operand
-of a call, and for a member access neither its key nor a step after the
-read, since the chain holds its receiver until it ends. Such an expression
-can write a loop's slot, so a local read before it is a copy. A slot the
-function keeps, in a container, a frame or its result, is read as a value:
+by an operation that consults it. An immutable local is seen in place,
+`_b0.view()`, even before a computed argument or key. A mutable slot
+that owns its value needs a snapshot if a later operand can write it.
+A member chain holds its receiver until the chain ends, so the key
+and the remaining steps both matter. A slot the function
+keeps, in a container, a frame or its result, is read as a value:
 `_frame.item(k)` and `Any::argument(_args, k)`.
 
 A value is seen where it lives when it is a slot of the function's frame or

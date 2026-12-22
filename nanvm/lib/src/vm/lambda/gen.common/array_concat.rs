@@ -21,7 +21,7 @@ pub fn module() -> Any {
         '_loop16: loop {
             let _b869: Any = _b1102.clone();
             let _b870: Any = _b1103.clone();
-            if _b870.clone().view().lt(_b1097.view().dot(Index::String(&LITERAL_1))).view().to_boolean() {
+            if _b870.view().lt(_b1097.view().dot(Index::String(&LITERAL_1))).view().to_boolean() {
                 let _b1105: Any = {
                     let _b7: ViewAny<'_> = _b1097.view().dot(Index::Number(_b870.view().number_value()));
                     if _b7.instanceof_(Constructor::Array).view().to_boolean() { spread_array([spread_item(_b869.clone()), spread_item(_b7.to_any())]) } else { spread_array([spread_item(_b869.clone()), value_item(_b7.to_any())]) }
