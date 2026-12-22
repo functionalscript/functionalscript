@@ -79,7 +79,7 @@ import { assert, assertNotNullish } from '../../../asserts/module.f.js'
 import { error, ok, okList } from '../../../types/result/module.f.js'
 import { entry } from '../../../types/object/entry/module.f.js'
 import { at, empty, fromEntries, setReplace } from '../../../types/ordered_map/module.f.js'
-import { equal, fieldName, interfacesOf, isCopy, isLocalName, isOwn, leaves, never } from '../../module.f.js'
+import { equal, fieldName, inside, interfacesOf, isCopy, isLocalName, isOwn, isWithin, leaves, never } from '../../module.f.js'
 import { concat } from '../../../types/list/module.f.js'
 import { toArray } from '../../../types/list/alt/module.f.js'
 
@@ -232,13 +232,51 @@ const sequence = (walk, env, alive, ts) => {
  *
  * @type {(ts: readonly (readonly [Typed, _Mode])[], results: readonly _Value[]) => readonly [number, number] | null}
  */
-const stranded = (ts, results) => {
-    const j = results.findIndex((_, k) => leaves(ts[Number(k)][0]).length > 0 && results.slice(0, k).some(owns))
-    return j < 0 ? null : [results.findIndex(owns), j]
+const stranded = (ts, results) => strandedBy(ts, results, x => leaves(x).length > 0)
+
+/** Whether a term may throw: has a call in it that answers `never`. @type {(x: Typed) => boolean} */
+const throws = x => ((x[1][0] === 'call' || x[1][0] === 'call_ref') && equal(x[0], never)) || inside(x[1]).some(throws)
+
+/**
+ * `stranded`, where a part leaves as `leaving` says: the first part that
+ * owns, and the first that leaves after it.
+ *
+ * @type {(ts: readonly (readonly [Typed, _Mode])[], results: readonly _Value[], leaving: (x: Typed) => boolean) => readonly [number, number] | null}
+ */
+const strandedBy = (ts, results, leaving) => {
+    const first = results.findIndex(owns)
+    if (first < 0) { return null }
+    const j = results.findIndex((_, k) => k > first && leaving(ts[Number(k)][0]))
+    return j < 0 ? null : [first, j]
 }
 
 /** A scope with one more label, or with a new meaning for one in it. @type {(env: _Env, name: string, l: _Label) => _Env} */
 const labelled = (env, name, l) => ({ ...env, labels: setReplace(name)(l)(env.labels) })
+
+/** The number of owned locals that a local is, or that its fields are. @type {(env: _Env, name: string) => number} */
+const ownedIn = (env, name) => {
+    const l = assertNotNullish(at(name)(env.locals))
+    return l[0] === 'own' ? 1 : l[0] === 'parts' ? l[1].reduce((r, k) => r + ownedIn(env, partOf(name, k)), 0) : 0
+}
+
+/**
+ * The value of a local that a context takes over whole, every owned field
+ * of it alive: owned where it is owned, and field by field for a product
+ * local.
+ *
+ * @type {(env: _Env, alive: readonly string[], name: string) => Result<_Value, string>}
+ */
+const movedOf = (env, alive, name) => {
+    const l = assertNotNullish(at(name)(env.locals))
+    if (l[0] === 'own') { return ok(owned) }
+    if (l[0] === 'plain') { return ok(plain) }
+    if (l[0] === 'borrow') {
+        const gone = minus(l[1], alive)
+        return gone.length > 0 ? no(env, `${name} is used after ${gone[0]}, which it borrows, was consumed`) : ok(['borrowed', l[1]])
+    }
+    const fields = okList(l[1].map(k => movedOf(env, alive, partOf(name, k))))
+    return fields[0] === 'error' ? fields : ok(['product', l[1].map((k, j) => /** @type {const} */ ([k, fields[1][Number(j)]]))])
+}
 
 /**
  * A `get`: an owned local, which a context that takes its value over moves
@@ -251,6 +289,14 @@ const getTerm = (env, alive, name, mode) => {
     const local = assertNotNullish(at(name)(env.locals))
     if (local[0] === 'plain') { return ok(out(alive, plain, [])) }
     if (local[0] === 'parts') {
+        // a product local that is taken over with every owned field alive: moved whole, in one walk of the alive locals
+        if (mode === 'take') {
+            const rest = alive.filter(y => !isWithin(name)(y))
+            if (alive.length - rest.length === ownedIn(env, name)) {
+                const v = movedOf(env, alive, name)
+                return v[0] === 'error' ? v : ok(out(rest, v[1], []))
+            }
+        }
         // a product local: each field, as its local is
         let now = alive
         /** @type {List<readonly [string, _Value]>} */
@@ -374,7 +420,7 @@ const makeTerm = (walk, env, alive, mode, fields) => {
     const r = sequence(walk, env, alive, items)
     if (r[0] === 'error') { return r }
     const { owned: after, results, exits } = r[1]
-    const strand = stranded(items, results)
+    const strand = strandedBy(items, results, x => leaves(x).length > 0 || throws(x))
     if (strand !== null) {
         return no(env, `a product: the field ${fields[Number(strand[1])][0]} may leave before the product takes the field ${fields[Number(strand[0])][0]} over: bind it first`)
     }

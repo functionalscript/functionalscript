@@ -8,7 +8,7 @@
 import { assertEq, assertError, assertOk } from '../../../asserts/module.f.js'
 import { any, l0, memory, string } from '../../l0/module.f.js'
 import {
-    add, block, bool, br, call, call_ref, code, codeOf, constant, f64, field, float, fn, get, if_, let_, lit, loop, lt, make, match, never, next, only, own, release, return_, seal, sealed, trap, true_,
+    add, block, bool, br, call, call_ref, code, codeOf, constant, f64, field, float, fn, get, if_, let_, lit, loop, lt, make, match, never, next, only, own, release, return_, seal, sealed, throw_, trap, true_,
     u, unit, unseal, variant, lends, slot,
 } from '../../module.f.js'
 import { check } from '../module.f.js'
@@ -390,6 +390,13 @@ export const proof = {
             why(overL0([['a', string], ['b', bool]], f64, block('L', f64, let_('p', make([['x', concat(a, a)], ['y', if_(b, br('L', one), one)]]), p => let_('u', drop(field(p, 'x')), () => field(p, 'y')))))),
             'f: a product: the field y may leave before the product takes the field x over: bind it first',
         ),
+        // So does a field that may throw.
+        productThrows: () => assertEq(
+            why(overL0([['a', string], ['b', bool]], f64, let_('p', make([['x', concat(a, a)], ['y', if_(b, throw_(concat(a, a)), one)]]), p => let_('u', drop(field(p, 'x')), () => field(p, 'y'))))),
+            'f: a product: the field y may leave before the product takes the field x over: bind it first',
+        ),
+        // A product local that still owns every field moves whole.
+        productWhole: () => fine(overL0([['a', string]], unit, let_('p', make([['x', concat(a, a)], ['y', concat(a, a)]]), p => let_('q', p, q => let_('u', drop(field(q, 'x')), () => drop(field(q, 'y'))))))),
         // Two paths of fields never share a name, whatever their keys hold.
         productPaths: () => assertEq(
             why(overL0([['a', string]], unit, let_('p', make([['x', make([['y', concat(a, a)]])], ['x][y', concat(a, a)]]), p => drop(field(field(p, 'x'), 'y'))))),
