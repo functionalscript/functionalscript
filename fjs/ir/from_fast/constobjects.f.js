@@ -102,6 +102,15 @@ export const indexKeysFirst = x => [
     Object.keys(Object.fromEntries([['b', 1], ['7', 2], ['a', 3], ['3', 4]])),
 ]
 
+/** @type {(p: readonly unknown[]) => unknown} */
+const secondY = p => /** @type {{ readonly y: unknown }} */ (p[1]).y
+
+/** A module constant that reads an item of its argument and then a member of it: a parameter's slot, no import's. */
+const picked = secondY([4, { y: 5 }])
+
+/** That constant with the argument. @type {(x: any) => unknown} */
+export const itemThenMember = x => [picked, x]
+
 // TypeScript refuses a name given twice in an object literal (TS1117), and JavaScript gives it the last value: the
 // literals below give one twice on purpose.
 const repeated = /** @type {const} */ ({

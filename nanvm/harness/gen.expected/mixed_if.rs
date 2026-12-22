@@ -110,17 +110,17 @@ pub fn module() -> Any {
         let mut _b17923: Any = _b17921.to_any();
         let mut _b17924: Any = Nullish::Undefined.to_any();
         '_loop106: loop {
-            let _b15804: Any = _b17922.clone();
+            let _b15804: ViewAny<'_> = _b17922.view();
             let _b15805: Any = _b17923.clone();
-            if _b15804.view().gt(f64_any(0x0).view()).view().to_boolean() {
-                let _b95: Any = [_b15804.view() - f64_any(0x3ff0000000000000).view(), _b15805.view() + f64_any(0x3ff0000000000000).view()].to_array().to_any();
-                if _b15804.view().strict_eq(f64_any(0x3ff0000000000000).view()) {
+            if _b15804.gt(f64_any(0x0).view()).view().to_boolean() {
+                let _b95: Any = [_b15804 - f64_any(0x3ff0000000000000).view(), _b15805.view() + f64_any(0x3ff0000000000000).view()].to_array().to_any();
+                if _b15804.strict_eq(f64_any(0x3ff0000000000000).view()) {
                     let _b17925: ViewAny<'_> = _b95.view().dot(Index::Element(1));
                     _b17924 = _b17925.to_any();
                     break '_loop106;
                 } else {
                     let _b98: ViewAny<'_> = _b95.view().dot(Index::Element(1));
-                    let _b17926: Any = _b15804.view() - f64_any(0x3ff0000000000000).view();
+                    let _b17926: Any = _b15804 - f64_any(0x3ff0000000000000).view();
                     let _b17927: Any = _b98.to_any();
                     _b17922 = _b17926;
                     _b17923 = _b17927;

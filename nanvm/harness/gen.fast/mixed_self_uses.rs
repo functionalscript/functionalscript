@@ -19,12 +19,12 @@ pub fn module() -> Any {
         let mut _b1104: Any = _b1103.to_any();
         let mut _b1105: Any = Nullish::Undefined.to_any();
         '_loop19: loop {
-            let _b1008: Any = _b1104.clone();
-            if _b1008.view().gt(f64_any(0x3ff0000000000000).view()).view().to_boolean() {
-                let _b1106: Any = _b1008.view() - f64_any(0x3ff0000000000000).view();
+            let _b1008: ViewAny<'_> = _b1104.view();
+            if _b1008.gt(f64_any(0x3ff0000000000000).view()).view().to_boolean() {
+                let _b1106: Any = _b1008 - f64_any(0x3ff0000000000000).view();
                 _b1104 = _b1106;
                 continue '_loop19;
-            } else { if _b1008.view().strict_eq(f64_any(0x3ff0000000000000).view()) {
+            } else { if _b1008.strict_eq(f64_any(0x3ff0000000000000).view()) {
                 let _b10: Any = Function::from_static(_descriptor).to_any().view().call_args(Values::new(&[f64_any(0x0).view()]));
                 let _b1107: Any = [_b10.clone(), _b10.clone()].to_array().to_any();
                 _b1105 = _b1107;

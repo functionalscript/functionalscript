@@ -143,6 +143,30 @@ pub fn spread_item(v: Any) -> ArrayItem {
     ArrayItem::Spread(v.get_iterator())
 }
 
+/// Keep the fallback spread alive for as long as the pattern reads it.
+pub enum Destructured<'a> {
+    Borrowed(ViewAny<'a>),
+    Materialized(Any),
+}
+
+impl Destructured<'_> {
+    pub fn view(&self) -> ViewAny<'_> {
+        match self {
+            Self::Borrowed(array) => *array,
+            Self::Materialized(array) => array.view(),
+        }
+    }
+}
+
+/// The array read by a destructuring pattern, equivalent to `isArray(a) ? a : [...a]`.
+pub fn destructure(input: ViewAny<'_>) -> Destructured<'_> {
+    if input.is_array() {
+        Destructured::Borrowed(input)
+    } else {
+        Destructured::Materialized(spread_array([spread_item(input.to_any())]))
+    }
+}
+
 /// Reserve space for `additional` elements, throwing a VM `RangeError`
 /// if the allocation fails.
 fn reserve(values: &mut Vec<Any>, additional: usize) {

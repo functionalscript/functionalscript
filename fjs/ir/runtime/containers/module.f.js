@@ -65,7 +65,7 @@
  *
  * @module
  *
- * @import { Fn, Interface, Module, Sealed, Term } from '../../types.ts'
+ * @import { Code, Fn, Interface, Module, Sealed, Term } from '../../types.ts'
  */
 
 import { container, func, memory, object, string } from '../../l0/module.f.js'
@@ -116,6 +116,12 @@ const index = u(31)
 
 /** An address in the memory. */
 const address = u(32)
+
+/** The arities of a function of fixed code, whose code takes its arguments one by one (M4): 0 to 3. */
+export const arities = /** @type {const} */ ([0, 1, 2, 3])
+
+/** The code of a function value of `p` parameters, fixed: it borrows the function itself and each argument. @type {(p: number) => Code} */
+export const fixedCode = p => code([['borrow', func], ...arities.slice(0, p).map(() => /** @type {const} */ (['borrow', any]))], any)
 
 /** A handle of the Heap's root table. */
 const handle = u(32)
@@ -243,6 +249,10 @@ export const iface = {
         ['object_seal', signature([own('b', object)], object)],
         ['function_begin', signature([['c', code([['borrow', func], ['borrow', array]], any)], ['n', index], ['length', index], own('text', only(any, 'string', 'undefined'))], func)],
         ['function_push', signature([own('f', func), own('v', any)], func)],
+        // M4: a function of fixed code of `p` parameters, begun as `function_begin` begins one, and a call of a function
+        // on `k` arguments, which it borrows.
+        ...arities.map(p => /** @type {const} */ ([`fixed_begin_${p}`, signature([['c', fixedCode(p)], ['n', index], ['length', index], own('text', only(any, 'string', 'undefined'))], func)])),
+        ...arities.map(k => /** @type {const} */ ([`call_${k}`, mayFail(signature([['f', func], ...arities.slice(0, k).map(j => /** @type {const} */ ([`a${j}`, any]))], any))])),
     ],
 }
 
