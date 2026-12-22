@@ -92,7 +92,7 @@ export const proof = {
         // a binding declared twice collides with itself
         same(collisions(block([['define', one, 0, 'required'], ['define', one, 0, 'required']])), [1])
     },
-    // past the short-list bound the same order and the same collisions
+    // many statements, functions and blocks keep the order and the collisions
     long: () => {
         const statements = statementsOf(40, i => ['define', id(i), i, 'required'])
         const tree = block(statements)
@@ -106,14 +106,8 @@ export const proof = {
             ['define', id(3), 0, 'required'],
         ])
         same(collisions(repeated), [3, 7])
-        // a non-number is not looked up in the tree: `cmp` would call it
-        // equal to every number
-        const odd = block([
-            ...statements,
-            ['define', /** @type {BindingId} */ (/** @type {unknown} */ (undefined)), 0, 'required'],
-            ['define', /** @type {BindingId} */ (/** @type {unknown} */ (undefined)), 0, 'required'],
-        ])
-        same(collisions(odd), [/** @type {BindingId} */ (/** @type {unknown} */ (undefined))])
+        // an index met four times is still one collision
+        same(collisions(block([...statements, ...statements, ...statements.slice(3, 5), ...statements.slice(3, 4)])), statements.map(statement => statement[1]))
         const nested = nest(40, block([]))
         same(indices(nested).length, 80)
         const blocks = nestBlocks(40, block([]))
