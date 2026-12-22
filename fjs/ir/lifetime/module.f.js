@@ -819,6 +819,19 @@ const brStep = (go, env, label, value, owned, n) => {
 }
 
 /**
+ * The owned locals among `all` that a call which answers `never` does not
+ * borrow: none that an argument that it borrows reads or leans on, and no
+ * field of one, since a borrow of a product leans on the fields that the
+ * product owns.
+ *
+ * @type {(env: _Env, all: readonly string[], lent: readonly string[]) => readonly string[]}
+ */
+const unlent = (env, all, lent) => {
+    const borrowed = lent.reduce((r, x) => union(r, leansOn(env, x)), lent)
+    return all.filter(x => !borrowed.some(y => within(y)(x)))
+}
+
+/**
  * A call that answers `never`, as a throw does: it never returns, so what
  * the function owns would be abandoned. Its arguments, then the drops of
  * what the function owns but what the call borrows, each argument held by
@@ -830,8 +843,7 @@ const brStep = (go, env, label, value, owned, n) => {
  */
 const failStep = (env, module, name, args, lent, owned, n) => {
     const all = env.frames.reduce((x, [, outer]) => union(x, outer), owned)
-    const borrowed = lent.reduce((r, x) => union(r, leansOn(env, x)), lent)
-    const leaving = minus(all, borrowed)
+    const leaving = unlent(env, all, lent)
     if (leaving.length === 0) { return ok({ term: ['call', module, name, args], owned, n }) }
     const drops = okList(leaving.map(x => dropOf(env, x)))
     if (drops[0] === 'error') { return drops }
@@ -891,8 +903,7 @@ const go = (env, typed, mode, owned, live, n) => {
             // A call_ref that answers never drops what the function owns, as a failing call does.
             if (!completes(typed)) {
                 const all = env.frames.reduce((x, [, outer]) => union(x, outer), o)
-                const borrowed = lent.reduce((acc, x) => union(acc, leansOn(env, x)), lent)
-                const leaving = minus(all, borrowed)
+                const leaving = unlent(env, all, lent)
                 if (leaving.length !== 0) {
                     const drops = okList(leaving.map(x => dropOf(env, x)))
                     if (drops[0] === 'error') { return drops }
