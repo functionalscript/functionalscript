@@ -599,7 +599,7 @@ export const entered = (bracket, f, caught) => {
  *
  * @type {(v: unknown) => boolean}
  */
-const reachesFunction = v => typeof v === 'function'
+export const reachesFunction = v => typeof v === 'function'
     || (typeof v === 'object' && v !== null && Object.values(v).some(reachesFunction))
 
 /**
