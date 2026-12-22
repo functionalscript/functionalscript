@@ -18,7 +18,7 @@ pub fn module() -> Any {
         Function::function_with_text({ fn fjs_3(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _frame = _self.frame();
             _frame.item(0).dot(Index::Element(0)).to_any()
-        } fjs_3 }, 0, [_b289.clone()], Some(String::from_static(&LITERAL_1))).to_any()
+        } fjs_3 }, 0, [_b289], Some(String::from_static(&LITERAL_1))).to_any()
     } fjs_4 }, length: 0, text: Some(&LITERAL_0) };
     let _b4: Any = Function::from_static(&FUNCTION_4).to_any();
     let _b5: Any = _b4.view().call_args(Values::new(&[f64_any(0x3ff0000000000000).view()]));
@@ -28,7 +28,7 @@ pub fn module() -> Any {
         Function::function_with_text({ fn fjs_10(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _frame = _self.frame();
             _frame.item(0).dot(Index::Element(0)).to_any()
-        } fjs_10 }, 0, [_b716.clone()], Some(String::from_static(&LITERAL_1))).to_any()
+        } fjs_10 }, 0, [_b716], Some(String::from_static(&LITERAL_1))).to_any()
     } fjs_11 }, length: 0, text: Some(&LITERAL_0) };
     let _b11: Any = Function::from_static(&FUNCTION_11).to_any();
     static OBJECT_13: StaticObject<1> = { static ITEM_0: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x3ff0000000000000))]); StaticObject::new([(&LITERAL_2, StaticAny::array(&ITEM_0))]) };

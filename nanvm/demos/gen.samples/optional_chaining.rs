@@ -22,7 +22,7 @@ pub fn module() -> Any {
     [(String::from_static(&LITERAL_0), {
         static OBJECT_3: StaticObject<2> = { static ITEM_0: StaticObject<1> = StaticObject::new([(&LITERAL_2, StaticAny::number(f64::from_bits(0x3ff0000000000000)))]); static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_2(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _b128: Any = Any::rest(_args, 0).to_any();
-            _b128.clone()
+            _b128
         } fjs_2 }, length: 0, text: Some(&LITERAL_4) }; StaticObject::new([(&LITERAL_1, StaticAny::object(&ITEM_0)), (&LITERAL_3, StaticAny::function(&ITEM_1))]) };
         let _b3: Any = Object::from_static(&OBJECT_3).to_any();
         Function::function_with_text({ fn fjs_14(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {

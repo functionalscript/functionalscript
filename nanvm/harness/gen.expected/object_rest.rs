@@ -2,8 +2,7 @@
 
 use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::{
-    f64_any, property_item, spread_array, spread_entries, spread_item, spread_object, strict_eq,
-    strict_ne,
+    destructure, f64_any, property_item, spread_entries, spread_object, strict_eq, strict_ne,
 };
 use nanvm_lib::vm::{
     Any, Array, BigInt, Constructor, Function, Index, Nullish, Object, StaticAny, StaticArray,
@@ -195,9 +194,10 @@ pub fn module() -> Any {
         let _b55: Any = _b52.view().call_args(Values::new(&[_b53.view().call_args(Values::new(&[false.to_any().view()])).view()]));
         let _b59: Any = _b56.view().call_args(Values::new(&[_b57.view().call_args(Values::new(&[BigInt::from_static(&LITERAL_23).to_any().view()])).view()]));
         [(String::from_static(&LITERAL_24), [[strict_eq(_b4.view(), _b0.view()), _b5.clone(), strict_eq(_b6.view(), _b0.view()), strict_eq(_b22.view().dot(Index::String(&LITERAL_15)), _b1.view()), strict_ne(_b26.view(), _b3.view()), strict_ne(_b26.view(), _b30.view()), strict_eq(_b26.view().dot(Index::String(&LITERAL_14)), _b0.view()), strict_eq(_b26.view().dot(Index::String(&LITERAL_15)), _b1.view()), strict_eq(_b33.view(), _b0.view())].to_array().to_any(), _b72.view().call_args(Values::new(&[_b22.view()])).view().known_dot(&member_functions::MAP).end_call_with(|call| call(Values::new(&[({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_84(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
-            let _b77: Any = if Any::view_argument(_args, 0).instanceof_(Constructor::Array).view().to_boolean() { Any::argument(_args, 0) } else { spread_array([spread_item(Any::argument(_args, 0))]) };
-            [_b77.view().dot(Index::Element(0)).to_any(), {
-                let _b79: ViewAny<'_> = _b77.view().dot(Index::Element(1));
+            let _b77 = destructure(Any::view_argument(_args, 0));
+            let _b77 = _b77.view();
+            [_b77.dot(Index::Element(0)).to_any(), {
+                let _b79: ViewAny<'_> = _b77.dot(Index::Element(1));
                 if _b79.strict_eq(Function::from_static(&FUNCTION_1).to_any().view()) { String::from_static(&LITERAL_26).to_any() } else { _b79.to_any() }
             }].to_array().to_any()
         } fjs_84 }, length: 1, text: Some(&LITERAL_25) }; Function::from_static(&VALUE).to_any() }).view()]))), _b86.view().call_args(Values::new(&[_b43.view()])), _b88.view().call_args(Values::new(&[_b47.view()])), [_b90.view().call_args(Values::new(&[_b51.view()])), _b92.view().call_args(Values::new(&[_b55.view()])), _b94.view().call_args(Values::new(&[_b59.view()]))].to_array().to_any(), _b0.clone()].to_array().to_any())].to_object().to_any()
