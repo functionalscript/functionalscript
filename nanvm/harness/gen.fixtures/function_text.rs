@@ -44,7 +44,7 @@ pub fn module() -> Any {
             let _frame = _self.frame();
             let _b8102: Any = Any::rest(_args, 0).to_any();
             _frame.item(0).dot(Index::Element(0)) + _b8102.view().dot(Index::Element(0))
-        } fjs_65 }, 0, [_b8225.clone()], Some(String::from_static(&LITERAL_13))).to_any()
+        } fjs_65 }, 0, [_b8225], Some(String::from_static(&LITERAL_13))).to_any()
     } fjs_66 }, length: 0, text: Some(&LITERAL_12) };
     let _b66: Any = Function::from_static(&FUNCTION_66).to_any();
     let _b67: Any = _b66.view().call_args(Values::new(&[f64_any(0x3ff0000000000000).view()]));
