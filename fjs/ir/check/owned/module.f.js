@@ -223,13 +223,17 @@ const orWays = (a, b) => a === stays ? b : b === stays ? a : { labels: either(a.
  */
 const waysIn = (memo, x) => {
     const [type, t] = x
-    /** @type {(acc: readonly [_Ways, RefMap], y: Typed) => readonly [_Ways, RefMap]} */
-    const more = ([ways, m], y) => {
-        const [w, m1] = waysIn(m, y)
-        return [orWays(ways, w), m1]
-    }
     /** @type {(ts: readonly Typed[]) => readonly [_Ways, RefMap]} */
-    const all = ts => ts.reduce(more, [stays, memo])
+    const all = ts => {
+        let ways = stays
+        let m = memo
+        for (const y of ts) {
+            const [w, m1] = waysIn(m, y)
+            ways = orWays(ways, w)
+            m = m1
+        }
+        return [ways, m]
+    }
     /** @type {(found: readonly [_Ways, RefMap], own: _Ways) => readonly [_Ways, RefMap]} */
     const noted = ([ways, m], own) => {
         const w = orWays(ways, own)
