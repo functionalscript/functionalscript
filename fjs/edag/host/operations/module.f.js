@@ -17,11 +17,13 @@
  * @import { Body, Invoke, Outcome, ValueResult } from '../call/types.ts'
  * @import { Context, Evaluation, Evaluator, Tail } from './types.ts'
  * @import { Result } from '../../../types/result/types.ts'
+ * @import { List } from '../../../types/list/types.ts'
  * @import { Entry } from '../../../types/object/types.ts'
  * @import { _ResolvedMember } from './private.ts'
  */
 
 import { isArray } from '../../../types/array/module.f.js'
+import { toArray } from '../../../types/list/alt/module.f.js'
 import { error, ok, okThen } from '../../../types/result/module.f.js'
 import { empty } from '../../../types/ref_map/module.f.js'
 import { entry, hasEntry } from '../../../types/object/entry/module.f.js'
@@ -177,13 +179,15 @@ export const intrinsicCall = (name, [receiver, ...args], invoke) =>
 export const staticCall = (runtime, fn, id, values, run, invoke) => {
     if (id === 'Object.entries') { return ownEntries(values[0]) }
     if (id === 'String.fromCharCode') {
-        let text = ''
+        // the characters, newest first, joined once at the end
+        /** @type {List<string>} */
+        let characters = null
         for (const value of values) {
             const converted = toNumber(value, invoke)
             if (converted[0] === 'error') { return converted }
-            text += String.fromCharCode(converted[1])
+            characters = { first: String.fromCharCode(converted[1]), tail: characters }
         }
-        return ok(text)
+        return ok(toArray(characters).toReversed().join(''))
     }
     if (id === 'Math.trunc' || id === 'Math.floor' || id === 'Math.abs' || id === 'Math.sqrt' || id === 'Math.ceil' || id === 'Math.clz32') {
         const converted = toNumber(values[0], invoke)
