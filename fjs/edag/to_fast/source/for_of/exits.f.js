@@ -13,7 +13,7 @@
  * @import { List } from '../../../../types/list/types.ts'
  */
 
-import { callback, established, held, ref } from './fold.f.js'
+import { callback, established, held, ref, substituted } from './fold.f.js'
 import { isSpread } from '../../../../js/ast/module.f.js'
 import { mapValues, reads } from '../../../../js/ast/control/module.f.js'
 import { concat } from '../../../../types/list/module.f.js'
@@ -123,10 +123,7 @@ export const exited = (values, block, place, fold, first) => {
     /** @type {Block} */
     const body = { statements: [['if', [], ['<', ref(cursor), ['.', ref(items), 'length']],
         { statements: [['define', item, ['.', ref(items), ['Number', ref(cursor)]], 'required'], ...arm[0].statements], exit: arm[0].exit }, done[0]]], exit: ['yield', []] }
-    const inline = mapValues(value => {
-        const capture = value instanceof Array && value[0] === 'ref' ? fn.captures.find(c => c.binding === value[1]) : undefined
-        return capture === undefined ? value : capture.value
-    })
+    const inline = substituted(fn.captures.map(c => c.binding), fn.captures.map(c => c.value))
     /** @type {Statement} */
     const loop = ['loop', { target, parameters: [cursor, ...variables], initial: [0, ...initial], results: [result], body: inline(body) }]
     const answered = mapValues(value => value === fold ? ref(result) : value)(block)
