@@ -134,6 +134,13 @@ export const proof = /** @type {const} */ ({
             && structurallySame(statement[2], ref(named)) && structurallySame(exit[2].slice(1), [['.', ref(statement[1]), 0]])))(body), true)
         const general = loopIn(recovered(program({ round: yielding(['()', ref(given), [ref(item)]]) })))
         for (const kind of ['break', 'continue']) { assertEq(someBlock(block => block.exit[0] === kind)(general.body), true) }
+        // Nested blocks give their statements in order, each once.
+        const nested = yielding(['block', { statements: [define(30, 1)], exit: ['yield', [['block', { statements: [define(31, 2)], exit: ['yield', [['block', {
+            statements: [define(32, 3)], exit: ['yield', [iteration(true, ref(32))]] }]]] }]]] }])
+        const deep = loopIn(recovered(program({ round: nested })))
+        const [deepTest] = deep.body.statements
+        assert(deepTest !== undefined && deepTest[0] === 'if')
+        assertStructurallySame([deepTest[3].statements.slice(1), deepTest[3].exit], [[define(30, 1), define(31, 2), define(32, 3)], ['break', deep.target, [ref(32)]]])
         // A capture of the shared step is read as what it holds.
         const captured = recovered(program({ round: yielding(iteration(true, ref(other))), step: { captures: [{ binding: other, value: ref(given) }] } }))
         assertEq(someBlock(block => structurallySame(block.exit, ['break', loopIn(captured).target, [ref(given)]]))(loopIn(captured).body), true)

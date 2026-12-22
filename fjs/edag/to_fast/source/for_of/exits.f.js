@@ -10,11 +10,14 @@
  * @module
  * @import { BindingId, Block, LoopTarget, Statement, Value, _TryFold } from '../../../../js/ast/types.ts'
  * @import { _Facts } from './types.ts'
+ * @import { List } from '../../../../types/list/types.ts'
  */
 
 import { callback, held } from './fold.f.js'
 import { isSpread } from '../../../../js/ast/module.f.js'
 import { mapValues, reads } from '../../../../js/ast/control/module.f.js'
+import { concat } from '../../../../types/list/module.f.js'
+import { toArray } from '../../../../types/list/alt/module.f.js'
 import { generate } from '../../../../types/array/generate/module.f.js'
 import { structurallySame } from '../../../../types/object/structurally_same/module.f.js'
 
@@ -42,35 +45,37 @@ const ended = (target, advance, arity, completing) => {
     const goingOn = (state, next) => state instanceof Array && state[0] === 'array' && state[1].length === arity && !state[1].some(isSpread)
         ? [{ statements: [], exit: ['continue', target, [advance, .../** @type {readonly Value[]} */ (state[1])]] }, next]
         : [{ statements: [['define', next, state, 'required']], exit: ['continue', target, [advance, ...generate(arity, k => /** @type {Value} */ (['.', ref(next), k]))]] }, next + 1]
-    /** @type {(arm: Block, next: BindingId) => readonly [Block, BindingId] | null} */
-    const of = (arm, next) => {
-        const { statements, exit } = arm
-        if (exit[0] === 'throw') { return [arm, next] }
+    // A block value's statements join the ones before it as a list, made an array once at each end, so
+    // nested blocks are not copied once per level.
+    /** @type {(arm: Block, next: BindingId, prefix: List<Statement>) => readonly [Block, BindingId] | null} */
+    const of = (arm, next, prefix) => {
+        const { exit } = arm
+        const before = concat(prefix)(arm.statements)
+        /** @type {(more: readonly Statement[], exit: Block['exit']) => Block} */
+        const ending = (more, exit) => ({ statements: toArray(concat(before)(more)), exit })
+        if (exit[0] === 'throw') { return [ending([], exit), next] }
         const value = exit[0] === 'yield' && exit[1].length === 1 ? exit[1][0] : null
         if (!(value instanceof Array)) { return null }
-        if (value[0] === 'block') {
-            const inner = of(value[1], next)
-            return inner === null ? null : [{ statements: [...statements, ...inner[0].statements], exit: inner[0].exit }, inner[1]]
-        }
+        if (value[0] === 'block') { return of(value[1], next, before) }
         if (value[0] === 'if') {
-            const yes = of(value[2], next)
-            const no = yes === null ? null : of(value[3], yes[1])
-            return yes === null || no === null ? null : [{ statements: [...statements, ['if', [], value[1], yes[0], no[0]]], exit: ['yield', []] }, no[1]]
+            const yes = of(value[2], next, null)
+            const no = yes === null ? null : of(value[3], yes[1], null)
+            return yes === null || no === null ? null : [ending([['if', [], value[1], yes[0], no[0]]], ['yield', []]), no[1]]
         }
         if (value[0] === 'array' && value[1].length === 2 && typeof value[1][0] === 'boolean' && !isSpread(value[1][1])) {
             const [stop, state] = /** @type {readonly [boolean, Value]} */ (value[1])
-            if (completing || stop) { return [{ statements, exit: ['break', target, [state]] }, next] }
+            if (completing || stop) { return [ending([], ['break', target, [state]]), next] }
             const [on, after] = goingOn(state, next)
-            return [{ statements: [...statements, ...on.statements], exit: on.exit }, after]
+            return [ending(on.statements, on.exit), after]
         }
-        /** @type {readonly Statement[]} */
-        const iteration = [...statements, ['define', next, value, 'required']]
+        /** @type {Statement} */
+        const iteration = ['define', next, value, 'required']
         const answer = /** @type {Value} */ (['.', ref(next), 1])
-        if (completing) { return [{ statements: iteration, exit: ['break', target, [answer]] }, next + 1] }
+        if (completing) { return [ending([iteration], ['break', target, [answer]]), next + 1] }
         const [on, after] = goingOn(answer, next + 1)
-        return [{ statements: [...iteration, ['if', [], ['.', ref(next), 0], { statements: [], exit: ['break', target, [answer]] }, on]], exit: ['yield', []] }, after]
+        return [ending([iteration, ['if', [], ['.', ref(next), 0], { statements: [], exit: ['break', target, [answer]] }, on]], ['yield', []]), after]
     }
-    return of
+    return (arm, next) => of(arm, next, null)
 }
 
 /**
