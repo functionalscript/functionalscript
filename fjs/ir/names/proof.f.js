@@ -1,5 +1,5 @@
 import { assertEq, assertStructurallySame } from '../../asserts/module.f.js'
-import { add, either, has, list, none, of, without } from './module.f.js'
+import { add, among, either, has, holding, inOrder, list, none, noRow, of, put, rowOf, take, takenSince, without } from './module.f.js'
 import { generate } from '../../types/array/module.f.js'
 
 export const proof = /** @type {const} */ ({
@@ -34,5 +34,31 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame([has(s, 'n100'), add(s, 'n7') === s, either(s, of(['n3', 'z'])).size], [false, true, 101])
         assertStructurallySame(list(s).toSorted(), xs.toSorted())
         assertEq(xs.reduce(without, s).size, 0)
+    },
+    // A row keeps the order in which its names came, whatever is taken from it.
+    rows: () => {
+        const r = put(put(put(noRow, 'b'), 'a'), 'b')
+        assertStructurallySame([inOrder(r), r.size, holding(r, 'a'), holding(r, 'c')], [['b', 'a'], 2, true, false])
+        const t = take(put(r, 'c'), 'a')
+        assertStructurallySame([inOrder(t), t.size, inOrder(r)], [['b', 'c'], 2, ['b', 'a']])
+        assertEq(take(r, 'x'), r)
+        assertStructurallySame(among(put(t, 'a'), of(['a', 'b', 'x'])), ['b', 'a'])
+    },
+    // What was taken since an earlier row, the last first, with what came and went meanwhile.
+    taken: () => {
+        const from = take(rowOf(['a', 'b', 'c', 'd']), 'a')
+        const now = take(take(put(take(from, 'c'), 'e'), 'e'), 'b')
+        assertStructurallySame([takenSince(now, from), takenSince(from, from), takenSince(from, noRow)], [['b', 'e', 'c'], [], ['a']])
+    },
+    // A row past a few names answers as one of a few does.
+    longRow: () => {
+        const xs = generate(100, k => `n${99 - k}`)
+        const r = rowOf(xs)
+        assertStructurallySame([inOrder(r), r.size], [xs, 100])
+        const t = put(take(take(r, 'n50'), 'n7'), 'n50')
+        assertStructurallySame(inOrder(t), [...xs.filter(x => x !== 'n50' && x !== 'n7'), 'n50'])
+        assertStructurallySame([holding(t, 'n7'), holding(t, 'n8'), takenSince(t, r)], [false, true, ['n7', 'n50']])
+        assertStructurallySame(among(t, of(['n50', 'n3', 'n98', 'n7', 'z'])), ['n98', 'n3', 'n50'])
+        assertEq(inOrder(xs.reduce(take, t)).length, 0)
     },
 })

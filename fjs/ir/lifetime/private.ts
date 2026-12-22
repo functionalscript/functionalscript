@@ -7,7 +7,7 @@
 import type { OrderedMap } from '../../types/ordered_map/types.ts'
 import type { Result } from '../../types/result/types.ts'
 import type { Interface, Sealed, Signature, Term, Type, Typed } from '../types.ts'
-import type { Names } from '../names/types.ts'
+import type { Names, Row } from '../names/types.ts'
 import type { RefMap } from '../../types/ref_map/types.ts'
 
 /**
@@ -47,10 +47,18 @@ export type _Target =
     | readonly ['loop', modes: readonly _Mode[]]
 
 /**
- * A region that a label opens, outermost first: its label, the owned locals
- * of the region around it where it begins, and what the label names.
+ * A region that a label opens: its label, the owned locals of the region
+ * around it where it begins, what the label names, how many regions are
+ * around it, and the nearest region around it that keeps owned locals so,
+ * or `null`.
  */
-export type _Frame = readonly [label: string, outer: readonly string[], target: _Target]
+export type _Frame = {
+    readonly label: string
+    readonly outer: Row
+    readonly target: _Target
+    readonly depth: number
+    readonly owning: _Frame | null
+}
 
 /**
  * Where a term stands: the name of its function or its constant, the
@@ -66,9 +74,12 @@ export type _Env = {
     readonly own: string | null
     /** The constants that the module guards, whose reads keep their place. */
     readonly guarded: readonly string[]
-    readonly taken: readonly string[]
+    readonly taken: Names
     readonly locals: OrderedMap<_Local>
-    readonly frames: readonly _Frame[]
+    /** The innermost region, or `null` outside every one. */
+    readonly frames: _Frame | null
+    /** The region that each label in scope names. */
+    readonly labels: OrderedMap<_Frame>
     /** Each term of the function, noted with the locals that it reads. */
     readonly free: RefMap
     /** For a local, the products in scope that borrow and read it. */
@@ -93,19 +104,29 @@ export type _Later = {
  */
 export type _Step = {
     readonly term: Term
-    readonly owned: readonly string[]
+    readonly owned: Row
     readonly n: number
 }
 
 /** Terms written in their order: the terms, the owned locals alive after the last, and the number of the next new name. */
 export type _Steps = {
     readonly terms: readonly Term[]
-    readonly owned: readonly string[]
+    readonly owned: Row
     readonly n: number
 }
 
 /** Write one term in the owned stage, from the owned locals of its region alive before it and the locals that are read after it. */
-export type _Go = (env: _Env, t: Typed, mode: _Mode, owned: readonly string[], live: Names, n: number) => Result<_Step, string>
+export type _Go = (env: _Env, t: Typed, mode: _Mode, owned: Row, live: Names, n: number) => Result<_Step, string>
 
-/** Name the temporaries of one term, from the number of the next new name. */
-export type _Name = (env: _Env, t: Typed, n: number) => readonly [Typed, number]
+/**
+ * How a term may be left before it gives its value: the labels that a `br`
+ * in it leaves to, which no `block` or `loop` in it binds, and whether a
+ * call in it answers `never`, as a throw does.
+ */
+export type _Exits = {
+    readonly labels: Names
+    readonly throws: boolean
+}
+
+/** Name the temporaries of one term, from the number of the next new name: the term, the number after the new names and how the term may be left. */
+export type _Name = (env: _Env, t: Typed, n: number) => readonly [Typed, number, _Exits]
