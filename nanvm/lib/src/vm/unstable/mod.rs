@@ -9,10 +9,12 @@ pub use array::{
 pub use ref_map::{ref_map, ref_map_with_text};
 
 use crate::{
+    common::sized_index::SizedIndex,
     sign::Sign,
     vm::{
         Any, BigInt, Function, IteratorRecord, Number, String, ToAny, ToArray, ToObject, ToString,
-        ViewAny, error, throw,
+        ViewAny, ViewArray, ViewString, error, iterator_record::next_code_point,
+        object_spread::index_key, throw,
     },
 };
 
@@ -127,13 +129,15 @@ pub fn strict_ne(a: ViewAny<'_>, b: ViewAny<'_>) -> Any {
 /// One item of an array literal or a call's argument list, as
 /// [`spread_array`] and [`spread_call`] read it: a value, or an established
 /// spread iterator ([`Any::get_iterator`]).
-pub enum ArrayItem {
+pub enum ArrayItem<'a> {
     Value(Any),
     Spread(IteratorRecord),
+    Array(ViewArray<'a>),
+    String(ViewString<'a>),
 }
 
 /// An item that is its own value, `a` in `[a, ...b]`.
-pub fn value_item(v: Any) -> ArrayItem {
+pub fn value_item(v: Any) -> ArrayItem<'static> {
     ArrayItem::Value(v)
 }
 
@@ -141,8 +145,19 @@ pub fn value_item(v: Any) -> ArrayItem {
 /// non-iterable operand throws before the next operand is evaluated.
 /// Iteration itself cannot throw or run represented code for the VM's
 /// immutable arrays and strings ([`IteratorRecord`]).
-pub fn spread_item(v: Any) -> ArrayItem {
+pub fn spread_item(v: Any) -> ArrayItem<'static> {
     ArrayItem::Spread(v.get_iterator())
+}
+
+/// Validate a borrowed spread at the same evaluation point as [`spread_item`].
+pub fn spread_item_view(v: ViewAny<'_>) -> ArrayItem<'_> {
+    if let Some(a) = v.try_array() {
+        ArrayItem::Array(a)
+    } else if let Some(s) = v.try_string() {
+        ArrayItem::String(s)
+    } else {
+        throw(error::not_iterable())
+    }
 }
 
 /// Keep the fallback spread alive for as long as the pattern reads it.
@@ -165,7 +180,7 @@ pub fn destructure(input: ViewAny<'_>) -> Destructured<'_> {
     if input.is_array() {
         Destructured::Borrowed(input)
     } else {
-        Destructured::Materialized(spread_array([spread_item(input.to_any())]))
+        Destructured::Materialized(spread_array([spread_item_view(input)]))
     }
 }
 
@@ -180,7 +195,7 @@ fn reserve(values: &mut Vec<Any>, additional: usize) {
 /// The array an item list holds, a spread among them: each value an
 /// element, and each spread every value its operand iterates, in order.
 ///
-/// [`spread_item`] already obtained each iterator. Check the length against
+/// Each spread has already validated its operand. Check the length against
 /// JavaScript's limit of `2³² − 1` before allocating. An array iterator knows its
 /// exact length, but a string iterator can only give a lower bound without
 /// walking the code points. Check again as each element is added. Delaying
@@ -190,12 +205,14 @@ fn reserve(values: &mut Vec<Any>, additional: usize) {
 /// Exceeding the limit or failing to reserve space for the elements throws
 /// a `RangeError`. The container constructor still allocates a second copy
 /// and can abort if that allocation fails (`todo/131-non-panicking-allocator.md`).
-pub fn spread_array(items: impl IntoIterator<Item = ArrayItem>) -> Any {
+pub fn spread_array<'a>(items: impl IntoIterator<Item = ArrayItem<'a>>) -> Any {
     let parts: Vec<_> = items.into_iter().collect();
     let at_least: u64 = parts
         .iter()
         .map(|p| match p {
             ArrayItem::Value(_) => 1,
+            ArrayItem::Array(a) => u64::from(a.length()),
+            ArrayItem::String(s) => u64::from(s.length().div_ceil(2)),
             ArrayItem::Spread(i) => i.size_hint().0 as u64,
         })
         .sum();
@@ -215,6 +232,17 @@ pub fn spread_array(items: impl IntoIterator<Item = ArrayItem>) -> Any {
     for part in parts {
         match part {
             ArrayItem::Value(v) => push(v),
+            ArrayItem::Array(a) => {
+                for i in 0..a.length() {
+                    push(a.item(i).to_any());
+                }
+            }
+            ArrayItem::String(s) => {
+                let mut next = 0;
+                while let Some(value) = next_code_point(&s, &mut next) {
+                    push(value);
+                }
+            }
             ArrayItem::Spread(i) => i.for_each(&mut push),
         }
     }
@@ -224,16 +252,17 @@ pub fn spread_array(items: impl IntoIterator<Item = ArrayItem>) -> Any {
 /// `f(...)` over an argument list holding a spread: the arguments
 /// [`spread_array`] builds, then the call, so a spread's throw comes first,
 /// as JavaScript evaluates the arguments before it calls.
-pub fn spread_call(f: ViewAny<'_>, items: impl IntoIterator<Item = ArrayItem>) -> Any {
+pub fn spread_call<'a>(f: ViewAny<'_>, items: impl IntoIterator<Item = ArrayItem<'a>>) -> Any {
     f.call(spread_array(items))
 }
 
 /// One entry of an object literal, as [`spread_object`] reads it: a
 /// property, a key and its value, or a spread whose entries the value
 /// gives ([`Any::object_spread`]).
-pub enum ObjectItem {
+pub enum ObjectItem<'a> {
     Property(String, Any),
     Spread(Any),
+    Borrowed(ViewAny<'a>),
 }
 
 /// A property entry, `k: v` in `{k: v, ...o}`. A computed key uses
@@ -243,13 +272,18 @@ pub enum ObjectItem {
 /// A plain object becomes `"[object Object]"`; an own callable `toString`
 /// supplies the primitive, with `valueOf` as the fallback if needed. A throw or
 /// failure to produce a primitive propagates before the value starts.
-pub fn property_item(k: String, v: Any) -> ObjectItem {
+pub fn property_item(k: String, v: Any) -> ObjectItem<'static> {
     ObjectItem::Property(k, v)
 }
 
 /// A spread entry, `...o` in `{k: v, ...o}`.
-pub fn spread_entries(v: Any) -> ObjectItem {
+pub fn spread_entries(v: Any) -> ObjectItem<'static> {
     ObjectItem::Spread(v)
+}
+
+/// Borrow the spread source until the object copies its entries.
+pub fn spread_entries_view(v: ViewAny<'_>) -> ObjectItem<'_> {
+    ObjectItem::Borrowed(v)
 }
 
 /// The object an entry list holds, a spread among them: each property and
@@ -257,12 +291,26 @@ pub fn spread_entries(v: Any) -> ObjectItem {
 /// later key overwrites an earlier one's value and keeps its position, as
 /// JavaScript's does, through the view every reader takes
 /// ([`Object::own_entries`](crate::vm::Object::own_entries)).
-pub fn spread_object(items: impl IntoIterator<Item = ObjectItem>) -> Any {
+pub fn spread_object<'a>(items: impl IntoIterator<Item = ObjectItem<'a>>) -> Any {
     let mut entries = Vec::new();
     for item in items {
         match item {
             ObjectItem::Property(k, v) => entries.push((k, v)),
             ObjectItem::Spread(v) => entries.extend(v.object_spread()),
+            ObjectItem::Borrowed(v) => {
+                if let Some(o) = v.try_object() {
+                    entries.extend(o.borrowed_entries());
+                } else if let Some(a) = v.try_array() {
+                    entries.extend(
+                        (0..a.length()).map(|i| (index_key(i as usize), a.item(i).to_any())),
+                    );
+                } else if let Some(s) = v.try_string() {
+                    entries.extend(
+                        (0..s.length())
+                            .map(|i| (index_key(i as usize), String::of_unit(s.item(i)).to_any())),
+                    );
+                }
+            }
         }
     }
     entries.to_object().to_any()
@@ -415,7 +463,39 @@ mod test {
             || spread_array([spread_item(Nullish::Null.to_any()), value_item(later())]),
             error::not_iterable(),
         );
+        let null = Nullish::Null.to_any();
+        assert_throws(
+            || spread_array([spread_item_view(null.view()), value_item(later())]),
+            error::not_iterable(),
+        );
         assert!(!reached.get());
+    }
+
+    #[test]
+    fn borrowed_spreads() {
+        let text = string_any("😀");
+        let array = [string_any("a")].to_array().to_any();
+        assert_eq!(
+            elements(spread_array([
+                spread_item_view(array.view()),
+                spread_item_view(text.view())
+            ])),
+            [string_any("a"), string_any("😀")]
+        );
+        let object = [
+            (string_key("b"), string_any("old")),
+            (string_key("2"), string_any("index")),
+            (string_key("b"), string_any("new")),
+        ]
+        .to_object()
+        .to_any();
+        for source in [object, array, text, Any::undefined()] {
+            let copy = spread_object([spread_entries_view(source.view())]);
+            assert_eq!(
+                copy.object_spread().collect::<Vec<_>>(),
+                source.object_spread().collect::<Vec<_>>()
+            );
+        }
     }
 
     /// 65,537 spreads of one 65,536-element array would produce 2³² + 2¹⁶

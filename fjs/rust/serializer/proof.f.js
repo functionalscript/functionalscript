@@ -1356,7 +1356,7 @@ export const proof = {
         const captured = inFunction([start, ['define', 11, captureReader([local])]], ['ref', 11])
         assert(captured.includes('[_b10]'), captured)
         const spread = inFunction([start], ['object', [['...', ['array', [['...', local]]]]]])
-        assert(spread.includes('spread_item(_b10)'), spread)
+        assert(spread.includes('spread_item_view(_b10.view())'), spread)
         const repeated = inFunction([start], ['array', [local, local]])
         assert(repeated.includes('[_b10.clone(), _b10.clone()]'), repeated)
         const live = inFunction([start, ['define', 11, ['.', local, 0]]], ['array', [local, ['ref', 11]]])
@@ -1373,6 +1373,11 @@ export const proof = {
         const arg = /** @type {const} */ (['ref', x])
         const different = inFunction([['define', 12, ['if', ['instanceof', arg, 'Array'], yielding([arg]), yielding([0])]]], ['ref', 12])
         assert(!different.includes('destructure('))
+        const inline = inFunction([], ['.', pattern(arg), 0])
+        assert(inline.includes('destructure(Any::view_argument(_args, 0)).view().dot(Index::Element(0)).to_any()'), inline)
+        const spreads = inFunction([], ['object', [['...', arg], [':', 'items', ['array', [['...', arg]]]]]])
+        assert(spreads.includes('spread_item_view(Any::view_argument(_args, 0))'), spreads)
+        assert(spreads.includes('spread_entries_view(Any::view_argument(_args, 0))'), spreads)
         for (const items of /** @type {const} */ ([[], [0], [arg], [['...', arg], arg]])) {
             const otherArm = yielding([['array', items]])
             const result = inFunction([['define', 12, ['if', ['instanceof', arg, 'Array'], yielding([arg]), otherArm]]], ['ref', 12])
@@ -1384,6 +1389,14 @@ export const proof = {
         const local = inFunction([['define', 10, ['array', [arg]]], ['define', 12, pattern(['ref', 10])]], ['.', ['ref', 12], 0])
         assert(local.includes('destructure(_b10.view())'), local)
         const other = /** @type {const} */ (['ref', 10])
+        const inlineLocal = inFunction([['define', 10, ['array', [arg]]]], ['.', pattern(other), 0])
+        assert(inlineLocal.includes('destructure(_b10.view()).view().dot('), inlineLocal)
+        const mutable = inFunction([['slot', 10, ['array', [arg]], true]], ['.', pattern(other), 0])
+        assert(!mutable.includes('destructure('), mutable)
+        const snapshot = inFunction([['slot', 10, ['array', [arg]], true]], ['array', [
+            ['...', other], ['block', { statements: [['write', 10, ['array', []]]], exit: ['yield', [arg]] }],
+        ]])
+        assert(snapshot.includes('spread_item(_b10.clone())'), snapshot)
         const finalRead = inFunction([['slot', 10, 0, true], ['write', 10, 1], ['define', 11, other]], ['ref', 11])
         assert(!finalRead.includes('destructure('), finalRead)
         for (const value of [pattern(1), pattern(arg, other), pattern(arg, arg, other),
