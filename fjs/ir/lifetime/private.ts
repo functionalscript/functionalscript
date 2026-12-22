@@ -41,6 +41,18 @@ export type _Reaches = {
     readonly count: number
 }
 
+/** What the values that leave for the blocks around a term are read from, by the block's label, with how many labels. */
+export type _Lefts = {
+    readonly by: OrderedMap<_Reaches>
+    readonly count: number
+}
+
+/** A label around a term: whether it is a block's, and then the keys that the block is asked for. A `br` to a loop's repeats it. */
+export type _Asked = readonly [block: boolean, keys: readonly string[]]
+
+/** What a term's value is read from, and what the values that leave it for the blocks around it are. */
+export type _Reached = readonly [from: _Reaches, left: _Lefts]
+
 /** How a term's context takes its value: it takes it over, so that it owns it, or it only borrows it. */
 export type _Mode = 'take' | 'read'
 
