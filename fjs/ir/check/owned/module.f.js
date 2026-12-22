@@ -114,9 +114,6 @@ const rootsOf = v => v[0] === 'borrowed' ? v[1] : v[0] === 'product' ? v[1].redu
 /** Whether a value owns something that its taker consumes: it is owned, or a product with a field that is. @type {(v: _Value) => boolean} */
 const owns = v => v[0] === 'owned' || (v[0] === 'product' && v[1].some(([, x]) => owns(x)))
 
-/** Whether a value borrows: it is a borrow, or a product with a field that is. @type {(v: _Value) => boolean} */
-const borrows = v => v[0] === 'borrowed' || (v[0] === 'product' && v[1].some(([, x]) => borrows(x)))
-
 /** The name of the local that a field `key` of the product local `p` is. @type {(p: string, key: string) => string} */
 const partOf = fieldName
 
@@ -182,7 +179,8 @@ const joinValues = vs => {
         return fields.some(([, x]) => x === null) ? null : ['product', fields.map(([key, x]) => /** @type {const} */ ([key, assertNotNullish(x)]))]
     }
     const owning = vs.some(owns)
-    const borrowing = vs.some(borrows)
+    // products are joined field by field above, so a value here borrows only where it is a borrow
+    const borrowing = vs.some(v => v[0] === 'borrowed')
     return owning && borrowing ? null : owning ? owned : borrowing ? ['borrowed', vs.reduce((r, v) => union(r, rootsOf(v)), nothing)] : plain
 }
 
