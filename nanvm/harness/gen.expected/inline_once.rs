@@ -85,16 +85,16 @@ pub fn module() -> Any {
         let mut _b73127: Any = _b73125;
         let mut _b73128: Any = Nullish::Undefined.to_any();
         '_loop156: loop {
-            let _b47225: Any = _b73126.clone();
-            let _b47226: Any = _b73127.clone();
-            if _b47226.view().lt(Any::view_argument(_args, 0)).view().to_boolean() {
-                let _b73129: Any = _b47225.view() + ((_b47226.view() * f64_any(0x4000000000000000).view()) + f64_any(0x3ff0000000000000)).view();
-                let _b73130: Any = _b47226.view() + f64_any(0x3ff0000000000000).view();
+            let _b47225: ViewAny<'_> = _b73126.view();
+            let _b47226: ViewAny<'_> = _b73127.view();
+            if _b47226.lt(Any::view_argument(_args, 0)).view().to_boolean() {
+                let _b73129: Any = _b47225 + ((_b47226 * f64_any(0x4000000000000000).view()) + f64_any(0x3ff0000000000000)).view();
+                let _b73130: Any = _b47226 + f64_any(0x3ff0000000000000).view();
                 _b73126 = _b73129;
                 _b73127 = _b73130;
                 continue '_loop156;
             } else {
-                let _b73131: Any = [_b47225.clone(), _b47226.clone()].to_array().to_any();
+                let _b73131: Any = [_b47225.to_any(), _b47226.to_any()].to_array().to_any();
                 _b73128 = _b73131;
                 break '_loop156;
             }

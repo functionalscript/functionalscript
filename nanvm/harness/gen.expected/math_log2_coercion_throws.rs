@@ -33,21 +33,21 @@ pub fn module() -> Any {
                         let mut _b19756: Any = _b19754;
                         let mut _b19757: Any = Nullish::Undefined.to_any();
                         '_loop45: loop {
-                            let _b7236: Any = _b19755.clone();
-                            let _b7237: Any = _b19756.clone();
-                            if _b7237.view().lt(ViewAny::constant(StaticAny::array(&ARRAY_11)).dot(Index::String(&LITERAL_3))).view().to_boolean() {
-                                let _b24: ViewAny<'_> = ViewAny::constant(StaticAny::array(&ARRAY_11)).dot(Index::Number(_b7237.view().number_value()));
+                            let _b7236: ViewAny<'_> = _b19755.view();
+                            let _b7237: ViewAny<'_> = _b19756.view();
+                            if _b7237.lt(ViewAny::constant(StaticAny::array(&ARRAY_11)).dot(Index::String(&LITERAL_3))).view().to_boolean() {
+                                let _b24: ViewAny<'_> = ViewAny::constant(StaticAny::array(&ARRAY_11)).dot(Index::Number(_b7237.number_value()));
                                 let _b27 = destructure(_b24);
                                 let _b27 = _b27.view();
                                 let _b28: ViewAny<'_> = _b27.dot(Index::Element(0));
                                 let _b29: ViewAny<'_> = _b27.dot(Index::Element(1));
-                                let _b19758: Any = if _b7236.view().dot(Index::String(&LITERAL_1)).ge(_b28).view().to_boolean() { [(String::from_static(&LITERAL_1), _b7236.view().dot(Index::String(&LITERAL_1)) / _b28), (String::from_static(&LITERAL_2), _b7236.view().dot(Index::String(&LITERAL_2)) + _b29)].to_object().to_any() } else { _b7236.clone() };
-                                let _b19759: Any = _b7237.view() + f64_any(0x3ff0000000000000).view();
+                                let _b19758: Any = if _b7236.dot(Index::String(&LITERAL_1)).ge(_b28).view().to_boolean() { [(String::from_static(&LITERAL_1), _b7236.dot(Index::String(&LITERAL_1)) / _b28), (String::from_static(&LITERAL_2), _b7236.dot(Index::String(&LITERAL_2)) + _b29)].to_object().to_any() } else { _b7236.to_any() };
+                                let _b19759: Any = _b7237 + f64_any(0x3ff0000000000000).view();
                                 _b19755 = _b19758;
                                 _b19756 = _b19759;
                                 continue '_loop45;
                             } else {
-                                let _b19760: Any = [_b7236.clone(), _b7237.clone()].to_array().to_any();
+                                let _b19760: Any = [_b7236.to_any(), _b7237.to_any()].to_array().to_any();
                                 _b19757 = _b19760;
                                 break '_loop45;
                             }
@@ -77,7 +77,7 @@ pub fn module() -> Any {
             Function::function_with_text({ fn fjs_124(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
                 let _frame = _self.frame();
                 _frame.item(0).call_args(Values::new(&[(Any::view_argument(_args, 0) - f64_any(0x0).view()).view()]))
-            } fjs_124 }, 1, [_b115.clone()], Some(String::from_static(&LITERAL_4))).to_any()
+            } fjs_124 }, 1, [_b115], Some(String::from_static(&LITERAL_4))).to_any()
         },)
     };
     static LITERAL_5: StaticString = { static UNITS: [u8; 6] = *b"actual"; ascii(&UNITS) };
