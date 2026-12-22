@@ -224,8 +224,8 @@ pub fn spread_array(items: impl IntoIterator<Item = ArrayItem>) -> Any {
 /// `f(...)` over an argument list holding a spread: the arguments
 /// [`spread_array`] builds, then the call, so a spread's throw comes first,
 /// as JavaScript evaluates the arguments before it calls.
-pub fn spread_call(f: Any, items: impl IntoIterator<Item = ArrayItem>) -> Any {
-    f.view().call(spread_array(items))
+pub fn spread_call(f: ViewAny<'_>, items: impl IntoIterator<Item = ArrayItem>) -> Any {
+    f.call(spread_array(items))
 }
 
 /// One entry of an object literal, as [`spread_object`] reads it: a
@@ -477,16 +477,19 @@ mod test {
             Function::static_function(|_, args| args.to_array().to_any(), 0, [].to_array(), None)
                 .to_any();
         assert_eq!(
-            elements(spread_call(identity, [spread_item(string_any("ab"))])),
+            elements(spread_call(
+                identity.view(),
+                [spread_item(string_any("ab"))]
+            )),
             [string_any("a"), string_any("b")]
         );
         let one = || f64_any(0x3ff0_0000_0000_0000);
         assert_throws(
-            || spread_call(one(), [spread_item(one())]),
+            || spread_call(one().view(), [spread_item(one())]),
             error::not_iterable(),
         );
         assert_throws(
-            || spread_call(one(), [spread_item(string_any("ab"))]),
+            || spread_call(one().view(), [spread_item(string_any("ab"))]),
             error::unexpected_type(),
         );
     }

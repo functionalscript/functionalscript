@@ -426,16 +426,7 @@ impl Any {
     /// through its elements alone, since it owns no `toString`, so a
     /// function inside one is skipped too: `[].join([f])` is `""`.
     pub fn to_string_unused(self) {
-        match self.unpack_ref() {
-            Ref::Function(_) => (),
-            Ref::Array(_) => self
-                .cast::<Array>()
-                .into_iter()
-                .for_each(Self::to_string_unused),
-            _ => {
-                self.to_string();
-            }
-        }
+        self.view().to_string_unused();
     }
 
     pub fn to_number(self) -> Number {

@@ -36,6 +36,20 @@ impl ViewAny<'_> {
         }
     }
 
+    /// Preserve the observable conversions of [`Any::to_string_unused`]
+    /// without keeping a copy of an array or its elements.
+    pub(crate) fn to_string_unused(self) {
+        match self.unpack_ref() {
+            Ref::Function(_) | Ref::String(_) => (),
+            Ref::Array(a) => crate::vm::Values::from(a)
+                .iter()
+                .for_each(ViewAny::to_string_unused),
+            _ => {
+                self.string_value();
+            }
+        }
+    }
+
     pub fn to_number(self) -> Number {
         match self.unpack_ref() {
             Ref::Number(n) => n,
