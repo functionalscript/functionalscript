@@ -3,12 +3,17 @@
  * the originals of [`arity.f.js`](./arity.f.js), the IR a missing or extra
  * argument lowers to, a spread of those arguments, and the refusal of a
  * guarded call that step A still keeps.
+ *
+ * @import { _Scope } from './types.ts'
  */
 
 import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
+import { ok } from '../../types/result/module.f.js'
+import { f64c, lit } from '../module.f.js'
 import { print } from '../print/module.f.js'
+import { methodCall } from './module.f.js'
 import { programRuntime } from './stand_in.f.js'
-import { over } from './program.proof.f.js'
+import { over, program } from './program.proof.f.js'
 import {
     atExact, atExtra, atExtraThrow, atMissing, atSpreadExact, atSpreadExtra, atSpreadExtraThrow, atSpreadMissing,
     charExact, charExtra, charMissing, concatExact, concatMissing,
@@ -83,6 +88,28 @@ export const proof = {
         const missing = print(assertOk(over({}, 'export const f = o => o.at()', programRuntime)))
         assert(missing.includes('l1.at('))
         assert(missing.includes('l1.call('))
+        // A number has no `at`. The compiler accepts `(1.5).at()`; `tsc` does not, so the witness is this text.
+        const numberMissing = program('export const f = () => (1.5).at()')
+        assert(numberMissing.includes('l1.call(l1.get('))
+        assert(!numberMissing.includes('l1.at('))
+        const numberExtra = program('export const f = () => (1.5).at(0, 9)')
+        assert(numberExtra.includes('l1.call(l1.get('))
+        assert(!numberExtra.includes('l1.at('))
+        // A boxed receiver the checker refuses is the lowering's error. A program imports Any, so this scope does not.
+        /** @type {_Scope} */
+        const bare = {
+            ir: { name: 'f', locals: [], functions: [], imports: [] },
+            bindings: [],
+            outer: () => null,
+            imported: () => null,
+            depth: 0,
+            loops: [],
+            inlining: [],
+            building: [],
+            module: () => ['error', 'no module'],
+            closureOf: () => null,
+        }
+        assertEq(assertError(methodCall(() => ok(lit(f64c, 1.5)), bare, 1.5, 'at', [])), 'f: no interface Any')
         assertEq(assertError(over({}, 'export const f = () => [1, 2].map?.(x => x)', programRuntime)), 'f: the guarded call of map is not in this slice')
     },
 }

@@ -901,16 +901,18 @@ const methods = ['charCodeAt', 'at', 'every', 'filter']
 
 /**
  * A call `o.name(...)` of a method in {@link methods}, in a program that
- * links L1. A string or an array takes L1's body of one argument,
- * `undefined` where the call omitted it, extras dropped. Any other
- * receiver calls its own member with the arguments as passed. JavaScript
+ * links L1. The receiver is boxed, then typed, and a checker error of that
+ * boxed term is the lowering's answer. A string or an array takes L1's
+ * body of one argument, `undefined` where the call omitted it, extras
+ * dropped. Any other receiver calls its own member with the arguments as
+ * passed. JavaScript
  * reads `o.name` before the arguments, so a receiver that may be
  * `undefined` or `null` passes `requireObjectCoercible` first where an
  * argument can throw. A record reads and calls its member as any callee.
  *
  * @type {(lowerValue: _LowerValue, scope: _Scope, receiver: Value, name: string, items: readonly Item<Value>[]) => Result<Term, string>}
  */
-const methodCall = (lowerValue, scope, receiver, name, items) => {
+export const methodCall = (lowerValue, scope, receiver, name, items) => {
     const r = lowerValue(scope, receiver)
     if (r[0] === 'error') { return r }
     return pure(scope, r[1], (s, x) => {
@@ -920,6 +922,8 @@ const methodCall = (lowerValue, scope, receiver, name, items) => {
         // A binding of no FAST binding stands for the receiver, read once.
         const id = standIn(s)
         if (o === null) { return valueCall(lowerValue, standsFor(s, id, ['term', x]), ['.', ['ref', id], name], items) }
+        const boxed = typeOf(s.ir)(o)
+        if (boxed[0] === 'error') { return boxed }
         const held = t[1][0] === 'sealed' ? t[1][3] ?? kinds : []
         const member = l1Of(s, `${name}Method`)
         if (!methods.includes(name)) {
@@ -937,14 +941,14 @@ const methodCall = (lowerValue, scope, receiver, name, items) => {
         const body = /** @type {readonly string[]} */ (name === 'at' ? ['array', 'string'] : name === 'charCodeAt' ? ['string'] : ['array'])
         /** The first item of `args`, or `undefined` where the call passed none. @type {(args: Term) => Term} */
         const firstOf = args => if_(lt(n(0n), call('Containers', 'length', [args])), call('Containers', 'item', [args, n(0n)]), constant('Any', 'undefined'))
-        /** L1's body of a kind that has it, else the own member with `a` as passed. @type {(w: _Scope, y: Term, a: Term) => Result<Term, string>} */
-        const applied = (w, y, a) => {
+        /** L1's body of a kind that has it, else the own member with `a` as passed. Kinds are those of the boxed receiver. @type {(y: Term, a: Term) => Term} */
+        const applied = (y, a) => {
             const builtin = call('self', `l1.${name}`, [y, firstOf(a)])
             const own = call('self', 'l1.call', [call('self', 'l1.get', [y, lit(string, name)]), a])
-            const kindsOf = (/** @type {{ readonly 1: { readonly 3?: readonly string[] } }} */ (typeOf(w.ir)(y)))[1][3] ?? kinds
-            return ok(kindsOf.every(k => body.includes(k)) ? builtin
+            const kindsOf = boxed[1][0] !== 'sealed' || boxed[1][3] === null ? kinds : boxed[1][3]
+            return kindsOf.every(k => body.includes(k)) ? builtin
                 : kindsOf.some(k => body.includes(k)) ? match(y, [[body, null, builtin], [null, null, own]])
-                : own)
+                : own
         }
         /** The argument, boxed, extras evaluated and dropped, where `y` stands for the receiver. @type {(s: _Scope, y: Term) => Result<Term, string>} */
         const then = (u, y) => {
@@ -957,7 +961,7 @@ const methodCall = (lowerValue, scope, receiver, name, items) => {
                 })
             }
             return okThen(/** @type {(args: Term) => Result<Term, string>} */ (args =>
-                pure(u, args, (w, a) => applied(w, y, a))))(spreadArray(lowerValue, u, items, `an argument of the method ${name}`))
+                pure(u, args, (_w, a) => ok(applied(y, a)))))(spreadArray(lowerValue, u, items, `an argument of the method ${name}`))
         }
         const f = !spreads && rest.length === 0 && v instanceof Array && v[0] === 'function' ? v[1] : null
         if (f !== null && (name === 'every' || name === 'filter') && f.rest === null && f.self === null && f.parameters.length <= 3 && isAny(t[1]) && held.includes('array')) {

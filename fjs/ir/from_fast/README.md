@@ -609,7 +609,9 @@ that leaves its function.
   member that counts the arguments the helper passed it.
   And [`arity.f.js`](./arity.f.js), missing, exact and extra arguments of
   L1's built-in methods, a missing `slice` end among them, and a throw in
-  an extra argument.
+  an extra argument. A number's `at` is not in that module: `tsc` finds no
+  `at` on `number`. The host proof lowers `(1.5).at()` and `(1.5).at(0, 9)`
+  from text and checks that both throw.
 - [`intrinsics.proof.f.js`](./intrinsics.proof.f.js) holds the IR and the
   refusals of those helpers,
   [`optguard.proof.f.js`](./optguard.proof.f.js) the refusal of a guarded
@@ -620,7 +622,8 @@ that leaves its function.
   record field, which still lowers. The arity of an own `slice` and
   `charCodeAt` is in [`intrinsics.proof.f.js`](./intrinsics.proof.f.js).
   [`arity.proof.f.js`](./arity.proof.f.js) holds the originals and the
-  lowering of missing, exact and extra method arguments.
+  lowering of missing, exact and extra method arguments, and the lowering
+  of a number's `at` with no argument and with two.
 - [`random/`](./random/README.md) is a seeded host proof: a few hundred
   random programs in what the slices lower, each against JavaScript, and
   since 11a untyped programs linked with L1, since 11b closures among
