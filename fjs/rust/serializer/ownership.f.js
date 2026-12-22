@@ -236,6 +236,8 @@ export const _kindsOf = (records, moved, snapshots, reads, consumedReads) => {
     let kinds = empty
     /** @type {_Names['reads']} */
     let counted = empty
+    /** @type {PersistentMap<readonly Statement[], typeof writes>} */
+    let terminals = empty
     for (const r of records) {
         switch (r[0]) {
             case 'place': { kinds = mapSet(kinds, r[1], 'place'); break }
@@ -249,9 +251,18 @@ export const _kindsOf = (records, moved, snapshots, reads, consumedReads) => {
                 if (site !== undefined && source !== undefined && mapGet(all, source)?.[0] === 'slot') {
                     const [items, start, finalSlot] = site
                     if (!mapHas(counted, id)) { counted = snapshotReads(context, items, start, counted, consumedReads) }
-                    snapshot = (mapGet(reads, id) === mapGet(counted, id)
+                    snapshot = mapGet(reads, id) === mapGet(counted, id)
                         || finalSlot === source && mapGet(writes, source) === 1
-                        || mapGet(writes, source) === terminalWrites(items, source, independent(source)))
+                    if (!snapshot) {
+                        // Crossing a trailing assignment depends on the source slot.
+                        const counts = mapGet(terminals, items) ?? empty
+                        let count = mapGet(counts, source)
+                        if (count === undefined) {
+                            count = terminalWrites(items, source, independent(source))
+                            terminals = mapSet(terminals, items, mapSet(counts, source, count))
+                        }
+                        snapshot = mapGet(writes, source) === count
+                    }
                 }
                 const view = mapGet(kinds, id) !== 'place' && !mapHas(moved, id) && (snapshot
                     || logicalLocal(context.bindings, kinds, value)
