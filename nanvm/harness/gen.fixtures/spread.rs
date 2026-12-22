@@ -20,12 +20,12 @@ pub fn module() -> Any {
     use nanvm_lib::vm::known_strings::LENGTH as LITERAL_3;
     static FUNCTION_4: StaticFunction = StaticFunction { code: { fn fjs_4(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b204: Any = Any::rest(_args, 0).to_any();
-        _b204.clone()
+        _b204
     } fjs_4 }, length: 0, text: Some(&LITERAL_0) };
     let _b4: Any = Function::from_static(&FUNCTION_4).to_any();
     [(String::from_static(&LITERAL_1), {
         static ARRAY_0: StaticArray<2> = StaticArray::new([StaticAny::number(f64::from_bits(0x3ff0000000000000)), StaticAny::number(f64::from_bits(0x4000000000000000))]);
         let _b0: Any = Array::from_static(&ARRAY_0).to_any();
-        [spread_array([value_item(f64_any(0x0)), spread_item(_b0.clone()), value_item(f64_any(0x4008000000000000))]), spread_array([spread_item(String::from_static(&LITERAL_2).to_any())]), _b4.clone().view().call(spread_array([spread_item(_b0.clone()), value_item(f64_any(0x4010000000000000))])), spread_array([spread_item(_b0.clone()), spread_item(_b0.clone())]).view().dot_index(Index::String(&LITERAL_3)).end(), _b0.clone().view().known_dot(&member_functions::AT).end_call(|| spread_array([spread_item({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() })]))].to_array().to_any()
+        [spread_array([value_item(f64_any(0x0)), spread_item(_b0.clone()), value_item(f64_any(0x4008000000000000))]), spread_array([spread_item(String::from_static(&LITERAL_2).to_any())]), _b4.view().call(spread_array([spread_item(_b0.clone()), value_item(f64_any(0x4010000000000000))])), spread_array([spread_item(_b0.clone()), spread_item(_b0.clone())]).view().dot_index(Index::String(&LITERAL_3)).end(), _b0.view().known_dot(&member_functions::AT).end_call(|| spread_array([spread_item({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() })]))].to_array().to_any()
     })].to_object().to_any()
 }

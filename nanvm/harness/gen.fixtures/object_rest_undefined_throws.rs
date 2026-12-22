@@ -37,7 +37,7 @@ pub fn module() -> Any {
                 let _b8594: Any = _b9992.clone();
                 let _b8595: Any = _b9993.clone();
                 let _b8596: Any = _b9994.clone();
-                if _b8596.clone().view().lt(Any::view_argument(_args, 0).dot(Index::String(&LITERAL_2))).view().to_boolean() {
+                if _b8596.view().lt(Any::view_argument(_args, 0).dot(Index::String(&LITERAL_2))).view().to_boolean() {
                     let _b49: Any = if _b8596.view().strict_eq(_b8595.view()) { [{
                         let _b9996: ViewAny<'_> = _b8593.view();
                         let _b9997: ViewAny<'_> = _b8594.view();
@@ -122,7 +122,7 @@ pub fn module() -> Any {
     [(String::from_static(&LITERAL_10), {
         let _b0: Any = builtin_object_from_entries();
         let _b1: Any = builtin_object_entries.clone();
-        let _b440: Any = _b0.clone().view().call_args(Values::new(&[_b1.view().call_args(Values::new(&[Nullish::Undefined.to_any().view()])).view()]));
+        let _b440: Any = _b0.view().call_args(Values::new(&[_b1.view().call_args(Values::new(&[Nullish::Undefined.to_any().view()])).view()]));
         f64_any(0x401c000000000000)
     })].to_object().to_any()
 }

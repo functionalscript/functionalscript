@@ -76,6 +76,15 @@ const inFunction = (statements, end, self = null) =>
 /** Whether code outside the literal descriptors spells a string literal. @type {(lines: readonly string[]) => boolean} */
 const quoted = lines => lines.filter(line => !line.startsWith('static LITERAL_')).join('').includes('\"')
 
+/** @type {(statements: Block['statements']) => Block} */
+const arm = statements => ({ statements, exit: ['yield', []] })
+
+const ownedSnapshot = /** @type {const} */ ('let _b11: Any = _b10.clone();')
+
+/** @type {(input: Value, yes?: Value, spread?: Value) => Value} */
+const pattern = (input, yes = input, spread = input) =>
+    ['if', ['instanceof', input, 'Array'], yielding([yes]), yielding([['array', [['...', spread]]]])]
+
 export const proof = {
     linkedScope: () => {
         const captured = /** @type {const} */ ({ id: 'Object.is', local: 'builtin_object_is', direct: false })
@@ -199,6 +208,19 @@ export const proof = {
         ]])
         assert(updated.includes('_b0.clone().view().call_args(Values::new(&[_b0.clone().view(), ({'), updated)
     },
+    immutableOperands: () => {
+        const local = /** @type {const} */ (['ref', y])
+        const computed = /** @type {const} */ (['()', ['ref', x], []])
+        const code = inFunction([['define', y, computed]], ['array', [
+            ['()', local, [local, computed]],
+            ['.', local, 'slice', ['|()', [computed]]],
+            ['===', local, computed],
+        ]])
+        assert(code.includes('_b1.view().call_args(Values::new(&[_b1.view(), '), code)
+        assert(code.includes('_b1.view().known_dot(&member_functions::SLICE)'), code)
+        assert(code.includes('strict_eq(_b1.view(), '), code)
+        assert(!code.includes('_b1.clone()'), code)
+    },
     /**
      * A call only reads its callee and its arguments. A slot of the frame or
      * of the arguments is lent to it, whatever a later operand does, and what
@@ -250,9 +272,8 @@ export const proof = {
     },
     /**
      * A member access only reads its receiver, and its chain holds the
-     * receiver until it ends. A slot is lent to it. A local is read in place
-     * where nothing the chain runs can write it: the key is at hand and no
-     * step follows the read. Anywhere else a local is a copy.
+     * receiver until it ends. An unclassified reference needs a snapshot
+     * when the key or a later step could write it.
      */
     aMemberAccessBorrowsItsReceiver: () => {
         /** @type {Value} */
@@ -275,8 +296,8 @@ export const proof = {
     },
     /**
      * `===` and `!==` only read their operands, so both are borrowed. A slot
-     * is lent, whatever the right operand does. A local is read in place,
-     * unless the right operand is computed after it, and then it is a copy.
+     * is lent, whatever the right operand does. An unclassified reference
+     * is copied when the right operand still has to be computed.
      * As the condition of an `if`, a comparison is `Any`'s own `eq` or `ne`:
      * a Rust `bool`, with no `Any` made of it.
      */
@@ -1082,7 +1103,7 @@ export const proof = {
             "let _b11: ViewAny<'_> = _b10.dot(Index::String(&LITERAL_2)).dot(Index::String(&LITERAL_3));",
             'let _b12: Any = Any::view_argument(_args, 0).dot_index(Index::String(&LITERAL_4)).end_call_with(',
             'let _b13: Any = strict_eq(_b10, _b11.dot(Index::String(&LITERAL_5)));',
-            '[_b10.to_any(), _b11.to_any(), _b12.clone(), _b13.clone()].to_array().to_any()',
+            '[_b10.to_any(), _b11.to_any(), _b12, _b13].to_array().to_any()',
         ]) {
             assert(code.includes(line), code)
         }
@@ -1223,7 +1244,7 @@ export const proof = {
         assert(code.includes("'_loop0_1: loop {"))
         assert(code.includes("continue '_loop0;"))
         assert(code.includes("break '_loop0_1;"))
-        assert(code.includes('return _b0.clone();'))
+        assert(code.includes('return _b0;'))
         const throws = unwrap(scope({ statements: [], exit: ['loop', outer, { statements: [], exit: ['throw', 2] }] }, options))
         assertEq(throws.lines.join('\n'), "'_loop0: loop { return Any::throw(f64_any(0x4000000000000000)); }")
     },
@@ -1284,6 +1305,113 @@ export const proof = {
         assert(safe.includes("let _b11: ViewAny<'_> = _b10.view();"), safe)
         const live = inFunction(reads, ['ref', 11])
         assert(live.includes('let _b11: Any = _b10.clone();'), live)
+    },
+    lastUses: () => {
+        const local = /** @type {const} */ (['ref', 10])
+        const start = /** @type {const} */ (['define', 10, ['array', [['ref', x]]]])
+        const inspect = /** @type {const} */ (['define', 11, ['()', ['ref', x], [['!==', local, null]]]])
+        const returned = inFunction([start, inspect], local)
+        assert(returned.includes('_b10.view()') && !returned.includes('_b10.clone()'), returned)
+        const nested = inFunction([start, inspect], ['object', [[':', 'a', ['array', [local]]]]])
+        assert(nested.includes('[_b10].to_array()'), nested)
+        const captured = inFunction([start, ['define', 11, captureReader([local])]], ['ref', 11])
+        assert(captured.includes('[_b10]'), captured)
+        const spread = inFunction([start], ['object', [['...', ['array', [['...', local]]]]]])
+        assert(spread.includes('spread_item(_b10)'), spread)
+        const repeated = inFunction([start], ['array', [local, local]])
+        assert(repeated.includes('[_b10.clone(), _b10.clone()]'), repeated)
+        const live = inFunction([start, ['define', 11, ['.', local, 0]]], ['array', [local, ['ref', 11]]])
+        assert(live.includes('[_b10.clone(), _b11.to_any()]'), live)
+        const later = inFunction([start, ['define', 11, captureReader([local])]], local)
+        assert(later.includes('[_b10.clone()]'), later)
+        const target = /** @type {const} */ ({ kind: 'loop', index: 2 })
+        const loop = inFunction([start, ['loop', target, {
+            statements: [['define', 11, ['array', [local]]]], exit: ['continue', target],
+        }]], 0)
+        assert(loop.includes('[_b10.clone()]'), loop)
+    },
+    destructuring: () => {
+        const arg = /** @type {const} */ (['ref', x])
+        const different = inFunction([['define', 12, ['if', ['instanceof', arg, 'Array'], yielding([arg]), yielding([0])]]], ['ref', 12])
+        assert(!different.includes('destructure('))
+        for (const items of /** @type {const} */ ([[], [0], [arg], [['...', arg], arg]])) {
+            const otherArm = yielding([['array', items]])
+            const result = inFunction([['define', 12, ['if', ['instanceof', arg, 'Array'], yielding([arg]), otherArm]]], ['ref', 12])
+            assert(!result.includes('destructure('), result)
+        }
+        const direct = inFunction([['define', 12, pattern(arg)]], ['ref', 12])
+        assert(direct.includes('destructure(Any::view_argument(_args, 0))'), direct)
+        assert(direct.includes('_b12.to_any()'), direct)
+        const local = inFunction([['define', 10, ['array', [arg]]], ['define', 12, pattern(['ref', 10])]], ['.', ['ref', 12], 0])
+        assert(local.includes('destructure(_b10.view())'), local)
+        const other = /** @type {const} */ (['ref', 10])
+        const finalRead = inFunction([['slot', 10, 0, true], ['write', 10, 1], ['define', 11, other]], ['ref', 11])
+        assert(!finalRead.includes('destructure('), finalRead)
+        for (const value of [pattern(1), pattern(arg, other), pattern(arg, arg, other),
+            pattern(arg, arg, 1), pattern(arg, ['block', { statements: [['define', 15, 1]], exit: ['yield', [arg]] }])]) {
+            assert(!inFunction([['define', 10, ['array', [arg]]], ['define', 12, value]], ['ref', 12]).includes('destructure('))
+        }
+        const target = /** @type {const} */ ({ kind: 'loop', index: 1 })
+        /** @type {(arm: Block, extra?: Block['statements']) => string} */
+        const render = (arm, extra = []) => inFunction([
+            ['slot', 10, ['array', []], true],
+            ['loop', target, { statements: [
+                ['define', 11, other], ['define', 12, pattern(['ref', 11])],
+                ...extra, ['if', arg, arm, { statements: [], exit: ['break', target] }],
+            ], exit: ['yield', []] }],
+        ], 0)
+        const write = /** @type {const} */ (['write', 10, ['array', [arg]]])
+        const again = /** @type {const} */ ({ statements: [write], exit: ['continue', target] })
+        const safe = render({ statements: [['if', arg, again, yielding([])]], exit: ['yield', []] })
+        assert(safe.includes("let _b11: ViewAny<'_> = _b10.view();"), safe)
+        assert(safe.includes('destructure(_b11)'), safe)
+        const read = /** @type {const} */ (['define', 13, ['.', ['ref', 12], 0]])
+        assert(render({ statements: [write, read], exit: ['continue', target] }).includes(ownedSnapshot))
+        assert(render({ statements: [write], exit: ['yield', []] }).includes(ownedSnapshot))
+        assert(render(again, [write, read]).includes(ownedSnapshot))
+    },
+    sharedSnapshotScan: () => {
+        const many = inFunction([
+            ['slot', 10, ['array', []], true],
+            ...generate(256, i => /** @type {const} */ ([
+                ['define', 11 + 2 * i, ['ref', 10]],
+                ['define', 12 + 2 * i, ['-', ['ref', 11 + 2 * i]]],
+            ])).flat(),
+        ], 0)
+        assertEq(many.split('= _b10.view();').length, 257)
+        // A later path cannot count a read of an earlier snapshot after a write.
+        const mixed = inFunction([
+            ['slot', 10, ['array', []], true],
+            ['define', 11, ['ref', 10]],
+            ['define', 12, ['ref', 10]],
+            ['write', 10, 1],
+            ['define', 13, ['ref', 10]],
+            ['define', 14, ['+', ['ref', 11], ['ref', 13]]],
+        ], 0)
+        assert(mixed.includes(ownedSnapshot), mixed)
+        assert(mixed.includes("let _b13: ViewAny<'_> = _b10.view();"), mixed)
+    },
+    branchSnapshots: () => {
+        const read = /** @type {const} */ (['ref', 11])
+        const callee = /** @type {const} */ (['ref', x])
+        const call = /** @type {const} */ (['()', callee, [read, ['()', callee, []]]])
+        /** @type {Block['statements']} */
+        const start = [['slot', 10, ['array', []], true], ['define', 14, ['!', ['ref', 10]]], ['define', 11, ['ref', 10]]]
+        /** @type {(yes: Block, no: Block, end?: Value) => string} */
+        const render = (yes, no, end = 0) => inFunction([...start, ['if', callee, yes, no]], end)
+        const first = arm([
+            ['define', 15, ['if', callee, yielding([1]), yielding([2])]],
+            ['define', 12, ['object', [[':', 'result', call]]]],
+            ['write', 10, 1],
+        ])
+        const second = arm([['if', callee, arm([['define', 13, ['()', callee, [read]]], ['write', 10, 2]]), yielding([])]])
+        const safe = render(first, second)
+        assert(safe.includes("let _b11: ViewAny<'_> = _b10.view();"), safe)
+        assert(safe.includes('Values::new(&[_b11, '), safe)
+        assert(!safe.includes('_b11.clone()'), safe)
+        assert(render(first, arm([['write', 10, 2], ['define', 13, call]])).includes(ownedSnapshot))
+        assert(render(first, second, read).includes(ownedSnapshot))
+        assert(render(first, arm([['define', 13, ['block', { statements: [['write', 10, 2]], exit: ['yield', [call]] }]]])).includes(ownedSnapshot))
     },
     loopOwnership: () => {
         const target = /** @type {const} */ ({ kind: 'loop', index: 1 })

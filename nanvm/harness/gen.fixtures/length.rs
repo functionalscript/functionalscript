@@ -13,6 +13,6 @@ pub fn module() -> Any {
     use nanvm_lib::vm::known_strings::LENGTH as LITERAL_2;
     [(String::from_static(&LITERAL_0), ({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b56: Any = Any::rest(_args, 0).to_any();
-        _b56.clone()
+        _b56
     } fjs_1 }, length: 0, text: Some(&LITERAL_1) }; Function::from_static(&VALUE).to_any() }).view().dot_index(Index::String(&LITERAL_2)).end())].to_object().to_any()
 }

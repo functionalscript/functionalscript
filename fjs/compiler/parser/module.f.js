@@ -2130,7 +2130,8 @@ const resolvedModule = (source, scope) => {
     const reassigned = fromIds(bindings.filter(fact => fact.isMutable).map(fact => fact.id))
     const escape = toArray(scope.captures).find(capture => capture.escaped && has(capture.id)(reassigned))
     if (escape !== undefined) { return error(escape.refusal) }
-    return ok({ ...source, scope: trace, bindings, origins: logArray(scope.sourceOrigins), ...(scope.groups?.length ? { groups: scope.groups } : {}) })
+    const groups = toArray(scope.groups ?? null)
+    return ok({ ...source, scope: trace, bindings, origins: logArray(scope.sourceOrigins), ...(groups.length !== 0 ? { groups } : {}) })
 }
 
 /**
@@ -2147,12 +2148,14 @@ const foldModule = ({ imports, statements: syntaxStatements, exported, thrown: f
     const statements = syntaxStatements.flatMap(/** @returns {Module['statements']} */ statement => statement[0] === 'const'
         ? declarations(statement[1].declaration).map(declaration => /** @type {const} */ (['const', { declaration, exported: statement[1].exported }])) : [statement])
     let scope = moduleScope()
-    /** @type {readonly SourceImport[]} */
-    let modules = []
-    /** @type {readonly SourceStatement[]} */
-    let body = []
-    /** @type {readonly (readonly [string, SourceValue])[]} */
-    let exports = []
+    // what the module holds so far, each a lazy list a statement appends to
+    // in one step and that is turned into an array once, at the end
+    /** @type {List<SourceImport>} */
+    let modules = null
+    /** @type {List<SourceStatement>} */
+    let body = null
+    /** @type {List<readonly [string, SourceValue]>} */
+    let exports = null
     // the statement before the one being read, whose omitted `;` the one
     // being read has to begin a line for
     /** @type {Parameters<typeof unterminated>[0]} */
@@ -2176,12 +2179,10 @@ const foldModule = ({ imports, statements: syntaxStatements, exported, thrown: f
         const [read, record] = _readImport(statement)
         if (read === 'error') { return error(record) }
         const ids = importIds
-        modules = [
-            ...modules,
-            ...(statement.bindings.length === 0
+        modules = concat(modules)(
+            (statement.bindings.length === 0
                 ? [{ ...record, name: null, binding: null }]
-                : statement.bindings.map((binding, i) => ({ ...record, name: assertNotNullish(entry(binding, 'name')), binding: ids[Number(i)] }))),
-        ]
+                : statement.bindings.map((binding, i) => ({ ...record, name: assertNotNullish(entry(binding, 'name')), binding: ids[Number(i)] }))))
     }
     for (let index = 0; index <= statements.length; index += 1) {
         const [ready, prepared] = scopeAt(scope, index, i => {
@@ -2198,7 +2199,7 @@ const foldModule = ({ imports, statements: syntaxStatements, exported, thrown: f
             const [tag, evaluated] = evaluateState(enterStandalone(null, scope, statement[1]))
             if (tag === 'error') { return error(evaluated) }
             scope = evaluated.scope
-            body = [...body, ...regionBlock(evaluated.value).statements]
+            body = concat(body)(regionBlock(evaluated.value).statements)
             continue
         }
         if (statement[0] === 'while' || statement[0] === 'do' || statement[0] === 'for' || statement[0] === 'for-of') {
@@ -2208,7 +2209,7 @@ const foldModule = ({ imports, statements: syntaxStatements, exported, thrown: f
             const [tag, evaluated] = evaluateState(statement[0] === 'do' ? enterDoLoop(null, scope, statement[1], null) : statement[0] === 'for-of' ? enterForOf(null, scope, statement[1], null) : statement[0] === 'for' ? enterFor(null, scope, statement[1], null) : enterLoop(null, scope, statement[1], null))
             if (tag === 'error') { return error(evaluated) }
             scope = evaluated.scope
-            body = [...body, ...regionBlock(evaluated.value).statements]
+            body = concat(body)(regionBlock(evaluated.value).statements)
             continue
         }
         if (statement[0] === 'assign') {
@@ -2220,7 +2221,7 @@ const foldModule = ({ imports, statements: syntaxStatements, exported, thrown: f
             const [resolved, evaluated] = evaluate(assignmentScope(target[0], assignment, target[1]), null)(assignment.value)
             if (resolved === 'error') { return error(evaluated) }
             scope = written(evaluated.scope, assignment, target[1])
-            body = [...body, assignmentStatement(assignment, target[1], evaluated.value)]
+            body = concat(body)([assignmentStatement(assignment, target[1], evaluated.value)])
             continue
         }
         const [kind, { declaration, exported: named }] = statement
@@ -2248,12 +2249,12 @@ const foldModule = ({ imports, statements: syntaxStatements, exported, thrown: f
             const [tag, selected] = evaluateState([null, evaluated.scope, ['pattern', { pattern: plan, index: 0, reads: [], kind, continuation: { module: evaluated.value } }]])
             if (tag === 'error') { return error(selected) }
             scope = selected.scope
-            body = [...body, ...regionBlock(selected.value).statements]
+            body = concat(body)(regionBlock(selected.value).statements)
         } else {
             scope = boundPlan(evaluated.scope, plan, isVariable(kind))
-            body = [...body, ['initialize', expansion(plan), evaluated.value]]
+            body = concat(body)([['initialize', expansion(plan), evaluated.value]])
         }
-        if (named) { exports = [...exports, ...plan.names.map(([token, i]) => /** @type {const} */ ([nameOf(token), ['ref', plan.ids[Number(i)]]]))] }
+        if (named) { exports = concat(exports)(plan.names.map(([token, i]) => /** @type {const} */ ([nameOf(token), ['ref', plan.ids[Number(i)]]]))) }
     }
     if (failing !== null) {
         if (unterminated(previous, failing)) { return error(unexpectedToken(failing.start)) }
@@ -2261,7 +2262,7 @@ const foldModule = ({ imports, statements: syntaxStatements, exported, thrown: f
         const [resolved, evaluated] = evaluate(scope, null)(failing.value)
         if (resolved === 'error') { return error(evaluated) }
         /** @type {SourceModule} */
-        const failingModule = { imports: modules, body: { statements: body, exit: ['throw', evaluated.value] } }
+        const failingModule = { imports: toArray(modules), body: { statements: toArray(body), exit: ['throw', evaluated.value] } }
         return resolvedModule(failingModule, evaluated.scope)
     }
     let completed = { scope, exports }
@@ -2269,17 +2270,18 @@ const foldModule = ({ imports, statements: syntaxStatements, exported, thrown: f
         if (unterminated(previous, exported)) { return error(unexpectedToken(exported.start)) }
         const [resolved, evaluated] = evaluate(scope, null)(exported.value)
         if (resolved === 'error') { return error(evaluated) }
-        completed = { scope: evaluated.scope, exports: [...exports, ['default', evaluated.value]] }
+        completed = { scope: evaluated.scope, exports: concat(exports)([['default', evaluated.value]]) }
     }
     // an exported pattern binding no name exports nothing, and the grammar
     // saw only the `export`: the module is refused where a name was owed
-    if (completed.exports.length === 0) {
+    const exportList = toArray(completed.exports)
+    if (exportList.length === 0) {
         const last = assertNotNullish(statements.findLast(s => s[0] === 'const' && s[1].exported), ['a module with no export and no throw', statements])
         assert(last[0] === 'const')
         return error(noExport(last[1].declaration.start))
     }
     /** @type {SourceModule} */
-    const sourceModule = { imports: modules, body: { statements: body, exit: ['yield', ['object', toArray(sort(completed.exports)).map(exportMember)]] } }
+    const sourceModule = { imports: toArray(modules), body: { statements: toArray(body), exit: ['yield', ['object', toArray(sort(exportList)).map(exportMember)]] } }
     return resolvedModule(sourceModule, completed.scope)
 }
 
