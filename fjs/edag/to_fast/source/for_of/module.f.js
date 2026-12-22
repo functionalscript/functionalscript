@@ -215,6 +215,16 @@ const dissolved = (values, asSource) => (block, index, { id, target, test, curso
     return forOfLoopOf(candidate, place - 1 + constants.length) === null ? null : candidate
 }
 
+/** The guard of a value that is read without evaluating anything: the value where it is an array, and else an array of what it iterates. @type {(input: Value) => Value} */
+const guardOf = input => ['if', ['instanceof', input, 'Array'], { statements: [], exit: ['yield', [input]] }, { statements: [], exit: ['yield', [['array', [['...', input]]]]] }]
+
+/** Whether a conditional is the guard of such a value. @type {(value: Value) => boolean} */
+const isGuard = value => {
+    if (!(value instanceof Array) || value[0] !== 'if') { return false }
+    const test = value[1]
+    return test instanceof Array && test[0] === 'instanceof' && established(test[1]) && structurallySame(value, guardOf(test[1]))
+}
+
 /** The block whose fold at `place` is its loop, for `asSource` as {@link dissolved} says, or null. @type {(values: _Facts['holds'], block: Block, place: number, fold: _TryFold<Value>, first: number, asSource: boolean) => Block | null} */
 const folded = (values, block, place, fold, first, asSource) => {
     const items = first + 1
@@ -236,8 +246,11 @@ const folded = (values, block, place, fold, first, asSource) => {
     const prior = block.statements[Number(old)]
     const input = old === -1 ? unpacked : /** @type {import('../../../../js/ast/types.ts').Definition} */ (prior)[2]
     if (!established(input) && !(input instanceof Array && input[0] === 'if')) { return null }
-    const guard = input instanceof Array && input[0] === 'if' ? input :
-        /** @type {Value} */ (['if', ['instanceof', input, 'Array'], { statements: [], exit: ['yield', [input]] }, { statements: [], exit: ['yield', [['array', [['...', input]]]]] }])
+    // A conditional is the guard only where it is one: any other conditional may give what is not an array, which
+    // the loop would index, where the fold iterates it or refuses it. The source writer checks that as it reads the
+    // loop, and where the loop need not read as source the helper stays.
+    if (!asSource && input instanceof Array && input[0] === 'if' && !isGuard(input)) { return null }
+    const guard = input instanceof Array && input[0] === 'if' ? input : guardOf(input)
     const before = /** @type {readonly Statement[]} */ ([...sourceBlock?.statements ?? [], ['define', items, guard, 'required'], ['define', first, undefined, 'required']])
     /** @type {Block} */
     const staged = { statements: [...mapped.statements.slice(0, place).filter((_, k) => k !== old), ...before, ...mapped.statements.slice(place)], exit: mapped.exit }
