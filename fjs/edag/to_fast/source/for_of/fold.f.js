@@ -42,7 +42,7 @@ export const firstFold = value => {
 }
 
 /** The shared step a canonical iteration or completion adapter calls. @type {(values: _Facts['holds'], value: Value, active: boolean) => Value | null} */
-const callback = (values, value, active) => {
+export const callback = (values, value, active) => {
     const wrapped = held(values, value)
     if (!(wrapped instanceof Array) || wrapped[0] !== 'function') { return null }
     const fn = wrapped[1]

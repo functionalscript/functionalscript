@@ -19,6 +19,7 @@
  */
 
 import { firstFold, foldHelper, held } from './fold.f.js'
+import { exited } from './exits.f.js'
 import { isSpread, operatorOperands, unskipped } from '../../../../js/ast/module.f.js'
 import { countNodes, exitValues, foldNodes, mapValues, reads, rebuild } from '../../../../js/ast/control/module.f.js'
 import { ends, forOfLoopOf, mapEnds } from '../../../../js/ast/loop/for_of/module.f.js'
@@ -357,7 +358,7 @@ const pass = (block, { holds, passed, privateFolds }, inherited, asSource) => {
         /** @type {(k: number) => Task<Result<Block, string>>} */
         const attempt = k => k === sites.length ? each(block, 0) : bind(fresh(0), first => {
             const [fold, place] = sites[Number(k)]
-            const made = folded(holds, block, place, fold, first, asSource)
+            const made = folded(holds, block, place, fold, first, asSource) ?? (asSource ? null : exited(holds, block, place, fold, first))
             return made === null ? call(() => attempt(k + 1)) : bind(fresh(after(made) - first), () => each(made, 0))
         })
         return attempt(0)
