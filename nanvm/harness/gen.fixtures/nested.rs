@@ -14,7 +14,7 @@ pub fn module() -> Any {
     static LITERAL_2: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
     static FUNCTION_2: StaticFunction = StaticFunction { code: { fn fjs_2(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Function::function_with_text({ fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b60: Any = Any::rest(_args, 0).to_any();
-        _b60.clone()
+        _b60
     } fjs_1 }, 0, [], Some(String::from_static(&LITERAL_1))).to_any() } fjs_2 }, length: 0, text: Some(&LITERAL_0) };
     let _b2: Any = Function::from_static(&FUNCTION_2).to_any();
     [(String::from_static(&LITERAL_2), {

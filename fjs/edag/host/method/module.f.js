@@ -15,9 +15,11 @@
  * @import { Value, Values, Object as HostObject } from '../types.ts'
  * @import { Invoke, ValueResult } from '../call/types.ts'
  * @import { Result } from '../../../types/result/types.ts'
+ * @import { List } from '../../../types/list/types.ts'
  */
 
 import { isArray } from '../../../types/array/module.f.js'
+import { toArray } from '../../../types/list/alt/module.f.js'
 import { ok, error, mapOk, okThen } from '../../../types/result/module.f.js'
 import { allowedCalls, prototypes } from '../../../js/prototype/module.f.js'
 import { call } from '../call/module.f.js'
@@ -117,6 +119,9 @@ const numberMethod = (receiver, key, value, invoke) => {
     return ok(key === 'toFixed' ? number.toFixed(count) : key === 'toPrecision' ? number.toPrecision(count) : number.toExponential(count))
 }
 
+/** Pieces gathered newest first, then the last one, as one string. @type {(pieces: List<string>, last: string) => string} */
+const joined = (pieces, last) => toArray({ first: last, tail: pieces }).toReversed().join('')
+
 /** @type {(receiver: string, search: string, replacement: Value, all: boolean, invoke: Invoke) => ValueResult} */
 const replace = (receiver, search, replacement, all, invoke) => {
     if (typeof replacement !== 'function') {
@@ -125,21 +130,23 @@ const replace = (receiver, search, replacement, all, invoke) => {
         if (kind === 'error') { return result }
         return ok(all ? receiver.replaceAll(search, text) : receiver.replace(search, text))
     }
-    let text = ''
+    // the pieces, newest first, joined once at the end
+    /** @type {List<string>} */
+    let pieces = null
     let copied = 0
     let start = 0
     for (;;) {
         const at = receiver.indexOf(search, start)
-        if (at < 0 || start > receiver.length) { return ok(text + receiver.slice(copied)) }
+        if (at < 0 || start > receiver.length) { return ok(joined(pieces, receiver.slice(copied))) }
         const result = call(replacement, [search, at, receiver], invoke)
         const [kind, value] = result
         if (kind === 'error') { return result }
         const converted = toString(value, invoke)
         const [convertedKind, part] = converted
         if (convertedKind === 'error') { return converted }
-        text += receiver.slice(copied, at) + part
+        pieces = { first: part, tail: { first: receiver.slice(copied, at), tail: pieces } }
         copied = at + search.length
-        if (!all) { return ok(text + receiver.slice(copied)) }
+        if (!all) { return ok(joined(pieces, receiver.slice(copied))) }
         start = at + max(1, search.length)
     }
 }

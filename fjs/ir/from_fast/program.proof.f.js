@@ -261,12 +261,12 @@ export const proof = {
             '                    true',
             '        if #i0.b then seal(any.only(boolean), 18442240474082181136) else seal(any.only(boolean), 9218868437227405328)',
             '      else as E0.other =>',
-            '        let #0 = Any.make_function(code(#f1), Any.array_seal(Any.array_begin(0)), 2, Any.undefined)',
+            '        let #0 = Any.fixed_begin_2(code(#f1), 0, 2, Any.undefined)',
             '        l1.every(E0.other, #0)',
             '',
-            'fn #f1(#self: any.only(function), #args: any.only(array)) -> any =',
-            '    let #0 = if lt(0, Any.length(#args)) then Any.item(#args, 0) else Any.undefined',
-            '    let #1 = if lt(1, Any.length(#args)) then Any.item(#args, 1) else Any.undefined',
+            'fn #f1(#self: any.only(function), #a0: any, #a1: any) -> any =',
+            '    let #0 = #a0',
+            '    let #1 = #a1',
             '    let #i1.b =',
             '        match #1',
             '          number as #2 =>',
@@ -324,8 +324,10 @@ export const proof = {
         // A missing field of a record fails, as the receiver or as the argument.
         assertEq(assertError(over({}, 'export const f = () => ({ a: 1 }).b.at(0)', programRuntime)), 'f: { a: f64c } has no field b')
         assertEq(assertError(over({}, 'export const f = s => s.at(({ a: 1 }).b)', programRuntime)), 'f: { a: f64c } has no field b')
-        assertEq(assertError(over({}, 'export const f = s => s.charCodeAt()', programRuntime)), 'f: a call of the method charCodeAt with other than one argument is not in this slice')
-        assertEq(assertError(over({}, 'export const f = s => s.at(...s)', programRuntime)), 'f: a call of the method at with other than one argument is not in this slice')
+        assertOk(over({}, 'export const f = s => s.charCodeAt()', programRuntime))
+        assertOk(over({}, 'export const f = s => s.at()', programRuntime))
+        assertOk(over({}, 'export const f = (s, i) => s.at(i, i)', programRuntime))
+        assertOk(over({}, 'export const f = s => s.at(...s)', programRuntime))
         assertOk(over({}, 'export const f = s => s.at(1n + 2n)', programRuntime))
         assertEq(assertError(over({}, 'export const f = s => s.at(2n ** 2n)', programRuntime)), 'f: ** is not in this slice')
         assertEq(assertError(over({}, 'export const f = () => (2n ** 2n).at(0)', programRuntime)), 'f: ** is not in this slice')
@@ -372,11 +374,11 @@ export const proof = {
     closures: () => {
         assertEq(program('export const f = a => b => a'), [
             'fn f(p0: any) -> any =',
-            '    Any.make_function(code(#f1), Any.array_seal(Any.array_push(Any.array_begin(1), p0)), 1, Any.undefined)',
+            '    Any.function_push(Any.fixed_begin_1(code(#f1), 1, 1, Any.undefined), p0)',
             '',
-            'fn #f1(#self: any.only(function), #args: any.only(array)) -> any =',
+            'fn #f1(#self: any.only(function), #a0: any) -> any =',
             '    let #0 = Any.frame(#self, 0)',
-            '    let #1 = if lt(0, Any.length(#args)) then Any.item(#args, 0) else Any.undefined',
+            '    let #1 = #a0',
             '    #0',
             '',
             'export f',
@@ -390,13 +392,13 @@ export const proof = {
             '    seal(any.only(number), to_bits(canon(#i0.x)))',
             '',
             'fn f(p0: any) -> any =',
-            '    Any.make_function(code(#f1), Any.array_seal(Any.array_push(Any.array_begin(1), p0)), 0, Any.undefined)',
+            '    Any.function_push(Any.fixed_begin_0(code(#f1), 1, 0, Any.undefined), p0)',
             '',
-            'fn #f1(#self: any.only(function), #args: any.only(array)) -> any =',
+            'fn #f1(#self: any.only(function)) -> any =',
             '    let #0 = Any.frame(#self, 0)',
-            '    Any.make_function(code(#f2), Any.array_seal(Any.array_push(Any.array_begin(1), #0)), 0, Any.undefined)',
+            '    Any.function_push(Any.fixed_begin_0(code(#f2), 1, 0, Any.undefined), #0)',
             '',
-            'fn #f2(#self: any.only(function), #args: any.only(array)) -> any =',
+            'fn #f2(#self: any.only(function)) -> any =',
             '    let #0 = Any.frame(#self, 0)',
             '    Any.array_seal(Any.array_push(Any.array_push(Any.array_begin(2), #0), self.#n0))',
             '',
@@ -412,10 +414,10 @@ export const proof = {
             '    seal(any.only(number), to_bits(canon(#i0.x)))',
             '',
             'fn f(p0: any) -> any =',
-            '    Any.make_function(code(#f2), Any.array_seal(Any.array_begin(0)), 1, Any.undefined)',
+            '    Any.fixed_begin_1(code(#f2), 0, 1, Any.undefined)',
             '',
-            'fn #f2(#self: any.only(function), #args: any.only(array)) -> any =',
-            '    let #0 = if lt(0, Any.length(#args)) then Any.item(#args, 0) else Any.undefined',
+            'fn #f2(#self: any.only(function), #a0: any) -> any =',
+            '    let #0 = #a0',
             '    match #0',
             '      number as #1 =>',
             '        let #2 = canon(from_bits(unseal(#1)))',
@@ -440,7 +442,7 @@ export const proof = {
             '    seal(any.only(number), to_bits(canon(#i0.x)))',
             '',
             'const #v0: any.only(function) =',
-            '    let root.#v0 = Any.make_function(code(#f0), Any.array_seal(Any.array_begin(0)), 0, Any.undefined)',
+            '    let root.#v0 = Any.fixed_begin_0(code(#f0), 0, 0, Any.undefined)',
             '    let rooted.#v0 = Any.root_constant(root.#v0)',
             '    root.#v0',
             '',
@@ -448,7 +450,7 @@ export const proof = {
             '    let #i0.b = l1.strictEquals(self.#v0, self.#v0)',
             '    if #i0.b then seal(any.only(boolean), 18442240474082181136) else seal(any.only(boolean), 9218868437227405328)',
             '',
-            'fn #f0(#self: any.only(function), #args: any.only(array)) -> any =',
+            'fn #f0(#self: any.only(function)) -> any =',
             '    self.#n0',
             '',
             'fn l1.strictEquals(a: any, b: any) -> bool =',
@@ -459,12 +461,12 @@ export const proof = {
         ].join('\n'))
         assertEq(program('export const f = a => {\n    const g = x => x + a\n    return [g, g]\n}'), [
             'fn f(p0: any) -> any =',
-            '    let #0 = Any.make_function(code(#f1), Any.array_seal(Any.array_push(Any.array_begin(1), p0)), 1, Any.undefined)',
+            '    let #0 = Any.function_push(Any.fixed_begin_1(code(#f1), 1, 1, Any.undefined), p0)',
             '    Any.array_seal(Any.array_push(Any.array_push(Any.array_begin(2), #0), #0))',
             '',
-            'fn #f1(#self: any.only(function), #args: any.only(array)) -> any =',
+            'fn #f1(#self: any.only(function), #a0: any) -> any =',
             '    let #0 = Any.frame(#self, 0)',
-            '    let #1 = if lt(0, Any.length(#args)) then Any.item(#args, 0) else Any.undefined',
+            '    let #1 = #a0',
             '    match #1',
             '      number as #2 =>',
             '        let #3 = canon(from_bits(unseal(#2)))',
@@ -501,9 +503,9 @@ export const proof = {
             '    root.#c0',
             '',
             'fn f() -> any =',
-            '    Any.make_function(code(#f1), Any.array_seal(Any.array_begin(0)), 0, Any.undefined)',
+            '    Any.fixed_begin_0(code(#f1), 0, 0, Any.undefined)',
             '',
-            'fn #f1(#self: any.only(function), #args: any.only(array)) -> any =',
+            'fn #f1(#self: any.only(function)) -> any =',
             '    self.#c0',
             '',
             'export f',
@@ -676,7 +678,7 @@ export const proof = {
         ].join('\n'))
         assertEq(program('export const f = a => (x, ...r) => [x, r]'), [
             'fn f(p0: any) -> any =',
-            '    Any.make_function(code(#f1), Any.array_seal(Any.array_begin(0)), 1, Any.undefined)',
+            '    Any.function_begin(code(#f1), 0, 1, Any.undefined)',
             '',
             'fn #f1(#self: any.only(function), #args: any.only(array)) -> any =',
             '    let #0 = if lt(0, Any.length(#args)) then Any.item(#args, 0) else Any.undefined',
@@ -1172,7 +1174,7 @@ export const proof = {
         assertEq(assertError(over({}, 'export const f = o => Math.max(o, encodeURIComponent)\n', withBodies)), 'f: encodeURIComponent is not in this slice')
         assertEq(assertError(over({}, 'export const f = o => Object.values(Math.log2)\n', withBodies)), 'f: Math.log2 is not in this slice')
         // A binding of a static whose body takes other arguments is the static's value, which the call calls.
-        assertEq(print(withoutLinkedAny(assertOk(over({}, 'const values = Object.values\nexport const f = o => values(o, o)\n', withBodies)))).includes('Any.call(self.#helper.Object.values.value, '), true)
+        assertEq(print(withoutLinkedAny(assertOk(over({}, 'const values = Object.values\nexport const f = o => values(o, o)\n', withBodies)))).includes('Any.call_2(self.#helper.Object.values.value, '), true)
         // `Math.abs` of a value that is not a float calls its body where L1 has one, and is the operator where it has none.
         const abs = /** @type {const} */ ({ ...programRuntime, l1: { ...standIn, functions: [...standIn.functions, /** @type {const} */ (['mathAbs', fn(one, any, get('o'))])] } })
         assertEq(print(withoutLinkedAny(assertOk(over({}, 'export const f = o => Math.abs(o)\n', abs)))).includes('    l1.mathAbs(p0)'), true)
