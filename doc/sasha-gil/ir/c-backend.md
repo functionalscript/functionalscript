@@ -355,7 +355,7 @@ library's admission, reader and effect functions.
 | C5 | Product results | **A** a `struct` per result shape; **B** out-parameters | **A**: clang and gcc return small structs in registers |
 | C6 | `call_ref` | **A** a static table of function pointers, cast at the call, index and signature checked in every build; **B** a `switch` dispatch per signature | **A**: one indirect call, as `call_indirect` |
 | C7 | Compilers | **A** clang and gcc on Linux and macOS, MSVC later; **B** MSVC from the start | **Decided (owner, 2026-12-21): clang and gcc, both supported; MSVC is not planned.** Two compilers also check each other (see [Tests](#tests)). The default compiler is picked by the c4 benchmark: clang 20+ against gcc 15, at `-O2` and `-O3`, with and without `-march=native` |
-| C8 | Run proofs in CI | **A** run proofs that call the system C compiler, required on jobs that have one; **B** golden text proofs only | **A**, with the owner's approval (AGENTS.md §6): golden text alone cannot show that the C computes the right bits |
+| C8 | Run proofs in CI | **A** run proofs that call the system C compiler, required on jobs that have one; **B** golden text proofs only | **Decided (owner, 2026-12-21): A.** Golden text alone cannot show that the C computes the right bits; [`fjs/ir/c/proof.mjs`](../../../fjs/ir/c/proof.mjs) builds with each of clang and gcc that a job has |
 | C9 | Output files | **A** N translation units plus a header, N an option; **B** one file | **A**: one 350 MB file cannot build in parallel |
 | C10 | Host functions (`fn_*`) | **A** trap until a slice adds C callbacks; **B** C callbacks from the first host slice | **A**: neither the benchmark (except callMany) nor the compiler CLI hands the program a host function |
 
@@ -388,6 +388,9 @@ and the scalar functions of `loops` and `records`) and the proof's own
 `extras`: 5,100 calls, each with the same answer from V8 running the WASM
 emitter's code and from the C built by clang 18 and gcc 13 at `-O0` and
 `-O2`, traps included.
+Since C8 was decided, [`fjs/ir/c/proof.mjs`](../../../fjs/ir/c/proof.mjs)
+runs the same comparison in CI, at `-O2`, on every job that has clang or
+gcc, Windows aside.
 
 The earlier rough estimate was 2–3 weeks to M3. c1–c4 are about a week of
 emitter and host work. c5–c7 depend on lowering time: building the
