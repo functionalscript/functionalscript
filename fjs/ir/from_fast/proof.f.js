@@ -2061,7 +2061,7 @@ export const proof = {
         assertEq(irOver(only([['v', any], ['a', any]], any), 'export const f = (v, a) => v(a)').includes('Functions.call'), true)
         assertEq(irOver(only([['v', any], ['xs', any]], any), 'export const f = (v, xs) => v(...xs)').includes('Functions.call'), true)
         assertEq(irOver(only([['v', subset(any, 'function')], ['xs', array]], any), 'export const f = (v, xs) => v(...xs)').includes('Functions.call'), true)
-        assertEq(irOver(only([['v', any], ['a', any]], any), `${asFunctionImport}export const f = (v, a) => asFunction(v)(a)`).includes('Functions.call'), true)
+        assertEq(irOver(only([['v', any], ['a', any]], any), `${asFunctionImport}export const f = (v, a) => asFunction(v)(a)`).includes('Arrays.call_1'), true)
         assertEq(irOver(only([['v', any], ['xs', array]], any), `${asFunctionImport}export const f = (v, xs) => asFunction(v)(...xs)`).includes('Functions.call'), true)
         assertEq(assertError(over(only([['v', any], ['a', any], ['xs', array]], any), `${asFunctionImport}export const f = (v, a, xs) => asFunction(v)(a, ...xs)`)), 'f: a spread among positional arguments is not in this slice')
         assertEq(assertError(over(only([['v', any], ['xs', array], ['ys', array]], any), `${asFunctionImport}export const f = (v, xs, ys) => asFunction(v)(...xs, ...ys)`)), 'f: a spread among positional arguments is not in this slice')
