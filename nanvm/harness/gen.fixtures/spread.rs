@@ -20,7 +20,7 @@ pub fn module() -> Any {
     use nanvm_lib::vm::known_strings::LENGTH as LITERAL_3;
     static FUNCTION_4: StaticFunction = StaticFunction { code: { fn fjs_4(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b204: Any = Any::rest(_args, 0).to_any();
-        _b204.clone()
+        _b204
     } fjs_4 }, length: 0, text: Some(&LITERAL_0) };
     let _b4: Any = Function::from_static(&FUNCTION_4).to_any();
     [(String::from_static(&LITERAL_1), {
