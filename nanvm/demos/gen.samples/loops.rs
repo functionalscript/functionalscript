@@ -3,7 +3,7 @@
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
     Any, Nullish, Object, StaticAny, StaticFunction, StaticObject, StaticString, ToAny, ToArray,
-    Values, ViewFunction, ascii,
+    Values, ViewAny, ViewFunction, ascii,
 };
 
 #[rustfmt::skip]
@@ -18,16 +18,16 @@ pub fn module() -> Any {
         let mut _b632: Any = _b630;
         let mut _b633: Any = Nullish::Undefined.to_any();
         '_loop11: loop {
-            let _b532: Any = _b631.clone();
-            let _b533: Any = _b632.clone();
-            if _b532.view().lt(Any::view_argument(_args, 0)).view().to_boolean() {
-                let _b634: Any = _b532.view() * f64_any(0x4000000000000000).view();
-                let _b635: Any = _b533.view() + f64_any(0x3ff0000000000000).view();
+            let _b532: ViewAny<'_> = _b631.view();
+            let _b533: ViewAny<'_> = _b632.view();
+            if _b532.lt(Any::view_argument(_args, 0)).view().to_boolean() {
+                let _b634: Any = _b532 * f64_any(0x4000000000000000).view();
+                let _b635: Any = _b533 + f64_any(0x3ff0000000000000).view();
                 _b631 = _b634;
                 _b632 = _b635;
                 continue '_loop11;
             } else {
-                let _b636: Any = [_b532.clone(), _b533.clone()].to_array().to_any();
+                let _b636: Any = [_b532.to_any(), _b533.to_any()].to_array().to_any();
                 _b633 = _b636;
                 break '_loop11;
             }

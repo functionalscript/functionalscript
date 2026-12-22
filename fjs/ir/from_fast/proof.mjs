@@ -688,6 +688,14 @@ export const proof = {
         "    fn object_seal(own b: any.only(object)) -> any.only(object)",
         "    fn function_begin(c: code([any.only(function), any.only(array)], any), n: u(31), length: u(31), own text: any.only(string, undefined)) -> any.only(function)",
         "    fn function_push(own f: any.only(function), own v: any) -> any.only(function)",
+        "    fn fixed_begin_0(c: code([any.only(function)], any), n: u(31), length: u(31), own text: any.only(string, undefined)) -> any.only(function)",
+        "    fn fixed_begin_1(c: code([any.only(function), any], any), n: u(31), length: u(31), own text: any.only(string, undefined)) -> any.only(function)",
+        "    fn fixed_begin_2(c: code([any.only(function), any, any], any), n: u(31), length: u(31), own text: any.only(string, undefined)) -> any.only(function)",
+        "    fn fixed_begin_3(c: code([any.only(function), any, any, any], any), n: u(31), length: u(31), own text: any.only(string, undefined)) -> any.only(function)",
+        "    fn call_0(f: any.only(function)) -> any may fail",
+        "    fn call_1(f: any.only(function), a0: any) -> any may fail",
+        "    fn call_2(f: any.only(function), a0: any, a1: any) -> any may fail",
+        "    fn call_3(f: any.only(function), a0: any, a1: any, a2: any) -> any may fail",
         "",
         "const #c1: any.only(array) =",
         "    Arrays.array_seal(Arrays.array_push(Arrays.array_push(Arrays.array_push(Arrays.array_push(Arrays.array_push(Arrays.array_push(Arrays.array_push(Arrays.array_push(Arrays.array_push(Arrays.array_begin(9), \"undefined\"), \"object\"), \"boolean\"), \"number\"), \"string\"), \"bigint\"), \"object\"), \"object\"), \"function\"))",
@@ -2079,7 +2087,9 @@ export const proof = {
         assertEq([...m.exports].filter(k => !k.startsWith('heap.') && !k.startsWith('any.')).toSorted().join(' '),
             Object.keys(closures).toSorted().join(' '))
         const text = print({ ...m, imports: [] })
-        assert(text.includes('fn #f1(#self: any.only(function), #args: any.only(array)) -> any ='))
+        // a function of at most three parameters and no rest takes its arguments one by one (M4)
+        assert(text.includes('fn #f1(#self: any.only(function), #a0: any) -> any ='))
+        assert(text.includes('any.fixed_begin_1('))
         // function values are blocks of the IR heap by default, made and read through Any's module that holds them
         assert(text.includes('any.make_function('))
         assert(text.includes('any.frame(#self, 0)'))
@@ -2130,7 +2140,7 @@ export const proof = {
         for (const name of ['even', 'asValue', 'four', 'twoMade', 'keys', 'eight', 'escaped']) { assertEq(grown(m, name, 3000), 0) }
     },
     // Module constants that are object literals of scalars, built as objects of the heap, with release and debug heaps alike.
-    constObjectsRun: () => runPrograms(fromConstObjects(), constObjectPrograms, ['withNone', 'innerSum', 'nestedSame', 'wrapped', 'viaHelper', 'sameTwice', 'sameInner', 'sameNaN', 'sameInLoop', 'sameReturned', 'keyBeforeValue']),
+    constObjectsRun: () => runPrograms(fromConstObjects(), constObjectPrograms, ['withNone', 'innerSum', 'nestedSame', 'wrapped', 'viaHelper', 'sameTwice', 'sameInner', 'sameNaN', 'sameInLoop', 'sameReturned', 'keyBeforeValue', 'itemThenMember']),
     ownedFieldsRun: () => runPrograms(fromOwnedFields(), ownedFieldPrograms, ['thenThrow', 'throwsAfter']),
     identityRun: () => runPrograms(fromIdentity(), identityPrograms, identityAbandons),
     // `if` statements that give no value, whose arms go on with what follows them, with release and debug heaps alike.
@@ -2182,7 +2192,7 @@ export const proof = {
     outlinesRun: () => runPrograms(fromOutlines(), outlinePrograms, ['throwing', 'order', 'throwOwned']),
     outlinesRunBound: () => runPrograms(fromOutlines(0), outlinePrograms, ['throwing', 'order', 'throwOwned']),
     outlinesRunBoundDebug: () => runPrograms(fromOutlines(0, true), outlinePrograms, ['throwing', 'order', 'throwOwned']),
-    constObjectsRunDebug: () => runPrograms(fromConstObjects(true), constObjectPrograms, ['withNone', 'innerSum', 'nestedSame', 'wrapped', 'viaHelper', 'sameTwice', 'sameInner', 'sameNaN', 'sameInLoop', 'sameReturned', 'keyBeforeValue']),
+    constObjectsRunDebug: () => runPrograms(fromConstObjects(true), constObjectPrograms, ['withNone', 'innerSum', 'nestedSame', 'wrapped', 'viaHelper', 'sameTwice', 'sameInner', 'sameNaN', 'sameInLoop', 'sameReturned', 'keyBeforeValue', 'itemThenMember']),
     ownedFieldsRunDebug: () => runPrograms(fromOwnedFields(true), ownedFieldPrograms, ['thenThrow', 'throwsAfter']),
     identityRunDebug: () => runPrograms(fromIdentity(true), identityPrograms, identityAbandons),
     // Slice 11c: every export of the spreads, each against JavaScript.

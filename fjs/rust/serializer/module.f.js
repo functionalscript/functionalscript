@@ -6,8 +6,8 @@
  * @module
  * @import { Block, Function as PreparedFunction, Memo, Statement, Value, While } from '../../js/ast/prepare/types.ts'
  * @import { BindingId, FunctionTarget, LoopTarget, Entry, Item, Key, Step, Operator } from '../../js/ast/types.ts'
- * @import { Literals, Printed, Printer, StaticLink, Use, Uses } from './types.ts'
- * @import { _Context, _Tokens, _Descriptor, _Definition, _Container, _ContainerItem, _ContainerLiteral, _ContainerVisit, _StaticBindings, _StaticValue, _Names, _Output, _Record, _Seen } from './types.ts'
+ * @import { External, Literals, Printed, Printer, StaticLink, Use, Uses } from './types.ts'
+ * @import { _Binding, _Context, _Tokens, _Descriptor, _Definition, _Container, _ContainerItem, _ContainerLiteral, _ContainerVisit, _StaticBindings, _StaticValue, _Names, _Output, _Record, _Seen } from './types.ts'
  * @import { _BlockMode, _Define, _Frame, _Task } from './private.ts'
  * @import { Result } from '../../types/result/types.ts'
  * @import { List } from '../../types/list/types.ts'
@@ -15,7 +15,7 @@
  * @import { PersistentMap } from '../../types/map/types.ts'
  */
 
-import { _thunkValue as thunkValue, _destructureSource as destructureSource, _kindsOf as kindsOf } from './ownership.f.js'
+import { _captureLayout, _thunkValue as thunkValue, _destructureSource as destructureSource, _kindsOf as kindsOf } from './ownership.f.js'
 import { isAllowedCall } from '../../js/prototype/module.f.js'
 import { knownStrings } from '../../nanvm/known_strings/module.f.js'
 import { asciiBytes, snakeCase, builtInIdentifier, f64Bits, i64Literal, stringLiteral, u64WordItems, utf16Units } from '../../media/rust/module.f.js'
@@ -413,7 +413,7 @@ const viewTarget = (s, v) => {
 /** The slot of the frame or of the arguments a reference reads, seen where it is: nothing writes one while the
  * function runs.
  * @type {(s: _Context, v: Value) => Printed<string> | undefined} */
-const lentSlot = (s, v) => v instanceof Array && v[0] === 'ref' ? s.bindings.find(([id]) => id === v[1])?.[2] : undefined
+const lentSlot = (s, v) => v instanceof Array && v[0] === 'ref' ? mapGet(s.bindings, v[1])?.[2] : undefined
 
 /** The `ViewAny` an operation reads: a slot and a local are seen in place. Other supplied bindings may be
  * arbitrary value expressions.
@@ -422,7 +422,7 @@ const inspectionOperand = (s, v) => {
     const lent = lentSlot(s, v)
     if (lent !== undefined) { return ok(lent) }
     if (v instanceof Array && v[0] === 'ref') {
-        if (s.bindings.some(([id]) => id === v[1])) { return viewTarget(s, v) }
+        if (mapHas(s.bindings, v[1])) { return viewTarget(s, v) }
         const name = binding(s, originalBinding(s, v[1]))
         return plain(viewBinding(s, v[1]) ? name : `${name}.view()`)
     }
@@ -455,7 +455,7 @@ const borrowedOperand = (s, v, settled) => settled || lentSlot(s, v) !== undefin
 /** Borrow only where at least one operand is a place. Two computed
  * values can move straight into the owned operation.
  * @type {(s: _Context, v: Value) => boolean} */
-const placeOperand = (s, v) => s.native === true && v instanceof Array && (seen(s, v) !== undefined || v[0] === 'ref' && (!s.bindings.some(([id]) => id === v[1]) || lentSlot(s, v) !== undefined))
+const placeOperand = (s, v) => s.native === true && v instanceof Array && (seen(s, v) !== undefined || v[0] === 'ref' && (!mapHas(s.bindings, v[1]) || lentSlot(s, v) !== undefined))
 
 /** @type {typeof op1Rust} */
 const unaryView = {
@@ -503,6 +503,12 @@ const peerIndex = (fn, value) => value instanceof Array && value[0] === 'ref' ? 
 
 /** @type {(fn: PreparedFunction) => PreparedFunction['captures']} */
 const frameCaptures = fn => fn.group === undefined ? fn.captures : fn.captures.filter(c => peerIndex(fn, c.value) < 0)
+
+/** @type {(s: _Context, fn: PreparedFunction) => boolean} */
+const holdsRuntime = (s, fn) => s.runtime !== null && (s.names === undefined || mapHas(s.names.runtimes, fn.target.index))
+
+/** @type {(s: _Context, fn: PreparedFunction) => ReturnType<typeof _captureLayout>} */
+const layout = (s, fn) => _captureLayout(frameCaptures(fn), s.names?.kinds ?? empty, s.ownership?.aliases ?? empty, s.bindings)
 
 /** The constructor accepts the representation used for the function text. @type {(s: _Context) => Printed<string>} */
 const staticFunction = s => cat([vm('Function'), s.native ? '::function_with_text' : '::static_function'])
@@ -559,10 +565,10 @@ const carrying = (links, carriers, link) => carriers.reduce((result, index) => {
  * @type {(s: _Context, fn: PreparedFunction) => readonly StaticLink[]} */
 const carried = (s, fn) => (s.names === undefined ? undefined : mapGet(s.names.links, fn.target.index)) ?? []
 
-/** @type {(s: _Context, name: string) => string} */
-const linkValue = (s, name) => {
+/** @type {(s: _Context, name: string, lend?: boolean) => string} */
+const linkValue = (s, name, lend = false) => {
     const slot = s.linkSlots?.find(([key]) => key === name)
-    return slot === undefined ? `${name}.clone()` : frameSlot(s, slot[1])
+    return slot === undefined ? `${name}.${lend ? 'view' : 'clone'}()` : frameSlot(s, slot[1], lend)
 }
 
 /** @type {(s: _Context, v: _StaticValue) => Printed<string>} */
@@ -577,15 +583,19 @@ const staticItem = (s, v) => {
     return cat([item, `::${typeof v === 'string' ? 'string' : 'bigint'}(&LITERAL_${literalId(s, v)})`])
 }
 
+/** Reverse so the first supplied binding wins. @type {(items: readonly _Binding[]) => _Context['bindings']} */
+const indexBindings = items => fromEntries(items.toReversed().map(b => /** @type {const} */ ([b[0], b])))
+
 /** One callable's explicit invocation environment. @type {(s: _Context, fn: PreparedFunction) => _Context} */
 const closureContext = (s, fn) => {
     const captures = staticCaptures(s, fn)
     const slots = frameCaptures(fn)
-    const held = s.runtime === null || captures !== undefined ? null : slots.length
-    const bindings = [
+    const [frame, indices] = layout(s, fn)
+    const held = !holdsRuntime(s, fn) || captures !== undefined ? null : frame.length
+    const bindings = indexBindings([
         ...fn.parameters.map((id, i) => /** @type {const} */ ([id, argRead(s, i), argRead(s, i, true), argView(s, i)])),
         ...slots.map((c, i) => captures === undefined
-            ? /** @type {const} */ ([c.binding, code(frameSlot(s, i)), code(frameSlot(s, i, true)), frameView(s, i)])
+            ? /** @type {const} */ ([c.binding, code(frameSlot(s, indices[Number(i)])), code(frameSlot(s, indices[Number(i)], true)), frameView(s, indices[Number(i)])])
             : /** @type {const} */ ([c.binding, loadStatic(s, mapGet(captures, c.binding)), undefined,
                 cat([vm('ViewAny'), '::constant(', staticItem(s, mapGet(captures, c.binding)), ')'])])),
         ...fn.captures.flatMap(c => {
@@ -597,9 +607,9 @@ const closureContext = (s, fn) => {
             return [/** @type {const} */ ([c.binding, value])]
         }),
         ...(fn.self === null ? [] : [/** @type {const} */ ([fn.self, cat([...(captures === undefined ? ['_self.keep()'] : [vm('Function'), '::from_static(_descriptor)']), toAny])])]),
-    ]
+    ])
     const linkSlots = carried(s, fn).map(({ local }, i) =>
-        /** @type {const} */ ([local, slots.length + (held === null ? 0 : 1) + i]))
+        /** @type {const} */ ([local, frame.length + (held === null ? 0 : 1) + i]))
     return { ...s, moduleInit: false, runtime: held, bindings, captures, linkSlots, carriers: [...s.carriers ?? [], fn.target.index] }
 }
 
@@ -616,7 +626,7 @@ const functionBody = (s, fn, descriptor) => {
     const self = descriptor === undefined || fn.self === null ? [] : [`${s.tokens.keyword('let')} _descriptor = &${descriptor};`]
     const rest = fn.rest === null ? [] : [`${s.tokens.keyword('let')} ${binding(s, fn.rest)}: Any = Any::rest(_args, ${s.tokens.number(`${fn.parameters.length}`)}).to_any();`]
     const [lines, uses] = completedBlock(s, fn, 'function')
-    const dynamicFrame = staticCaptures(s, fn) === undefined && (frameCaptures(fn).length > 0 || s.runtime !== null || carried(s, fn).length > 0)
+    const dynamicFrame = staticCaptures(s, fn) === undefined && (frameCaptures(fn).length > 0 || holdsRuntime(s, fn) || carried(s, fn).length > 0)
     const frame = dynamicFrame ? [`${s.tokens.keyword('let')} _frame = _self.frame();`] : []
     return [braced([...frame, ...self, ...rest, ...lines]), uses]
 }
@@ -647,8 +657,8 @@ const closure = (s, fn) => {
     if (staticCaptures(s, fn) !== undefined) {
         return ok(cat(['{ ', functionDeclaration(s, fn, 'VALUE'), ' ', vm('Function'), '::from_static(&VALUE)', toAny, ' }']))
     }
-    const captured = fn.captures.map(c => expression(s, c.value))
-    const values = [...captured, ...(s.runtime === null ? [] : [plain(runtimeExpr(s, false))]), ...carried(s, fn).map(link => plain(linkValue(s, link.local)))]
+    const captured = layout(s, fn)[0].map(c => expression(s, c.value))
+    const values = [...captured, ...(!holdsRuntime(s, fn) ? [] : [plain(runtimeExpr(s, false))]), ...carried(s, fn).map(link => plain(linkValue(s, link.local)))]
     return flat(map2((/** @type {readonly string[]} */ captures, /** @type {string} */ body) => cat([
         staticFunction(s), `(${body}, ${s.tokens.number(`${lengthOf(fn)}`)}, `,
         `[${captures.join(', ')}]`,
@@ -662,12 +672,21 @@ const helperText = text => chunksText(_resolve([text], [], []))
 /** @type {(values: readonly (Value | readonly ['...', Value])[]) => boolean} */
 const hasSpread = values => values.some(v => v instanceof Array && v[0] === '...')
 
+/** Only lend a stable view. A later operand can overwrite a mutable slot.
+ * @type {(s: _Context, name: string, value: Value) => Result<Printed<string>, readonly unknown[]>} */
+const spreadOperand = (s, name, value) => {
+    const view = seen(s, value)
+    return view === undefined
+        ? flat(map1(x => cat([unstable(name), `(${x})`]))(expression(s, value)))
+        : ok(cat([unstable(`${name}_view`), '(', view, ')']))
+}
+
 /** An array's/call's prepared operands, each retained in its selected region. @type {(s: _Context, values: readonly (Value | readonly ['...', Value])[]) => Result<Printed<string>, readonly unknown[]>} */
 const array = (s, values) => {
     if (hasSpread(values)) {
         return flat(map1((/** @type {readonly string[]} */ items) => cat([unstable('spread_array'), `([${items.join(', ')}])`]))(all(values.map(v =>
             v instanceof Array && v[0] === '...'
-                ? flat(map1(x => cat([unstable('spread_item'), `(${x})`]))(expression(s, v[1])))
+                ? spreadOperand(s, 'spread_item', v[1])
                 : flat(map1(x => cat([unstable('value_item'), `(${x})`]))(expression(s, /** @type {Value} */ (v))))))))
     }
     return values.length === 0 ? ok(cat([vm('Array'), '::default()', toAny]))
@@ -757,7 +776,7 @@ const object = (s, entries) => {
     if (entries.length === 0) { return ok(cat([vm('Object'), '::default()', toAny])) }
     const spread = entries.some(e => e[0] === '...' || typeof e[1] !== 'string')
     const members = entries.map(e => e[0] === '...'
-        ? flat(map1(v => cat([unstable('spread_entries'), `(${v})`]))(expression(s, e[1])))
+        ? spreadOperand(s, 'spread_entries', e[1])
         : typeof e[1] === 'string'
             ? flat(map1(v => cat([spread ? unstable('property_item') : code(''), '(', stringKey(s, /** @type {string} */ (e[1])), `, ${v})`]))(expression(s, e[2])))
             : flat(map2((k, v) => cat([unstable('property_item'), `((${k}).to_string(), ${v})`]))(expression(s, e[1]), expression(s, e[2]))))
@@ -809,6 +828,12 @@ const thunk = (s, v) => {
     return value instanceof Array && value[0] === 'demand' ? plain(binding(s, value[1])) : map1(text => `|| ${text}`)(expression(s, value))
 }
 
+/** Only a stable receiver can lend across the lazy right operand. A literal
+ * paired with a view can lend from the module's constants as well.
+ * @type {(s: _Context, v: Value) => Printed<string> | undefined} */
+const logicalView = (s, v) => v instanceof Array ? seen(s, v)
+    : cat([vm('ViewAny'), '::constant(', staticItem(s, v), ')'])
+
 /**
  * Whether a value is printed as a block that declares its static and reads
  * it, `{ static VALUE: …; … }`: a module's literal container, or a function
@@ -822,7 +847,7 @@ const inlineStatic = (s, value) => value instanceof Array && (
 /** Preserve the operand tree under infix operators and method calls, including blocks and conditionals. @type {(s: _Context, v: Value) => Result<Printed<string>, readonly unknown[]>} */
 const grouped = (s, v) => {
     const value = thunkValue(v)
-    const needsGroup = (value instanceof Array && (value[0] === 'if' || value[0] === 'block' || value[0] === ',' || value[0] === 'Boolean' || value[0] === 'tryFold' || infix(value[0], value.length))) || inlineStatic(s, value)
+    const needsGroup = (value instanceof Array && (value[0] === 'if' || value[0] === 'block' || value[0] === ',' || value[0] === 'Boolean' || infix(value[0], value.length))) || inlineStatic(s, value)
     return map1(text => needsGroup ? `(${text})` : text)(expression(s, v))
 }
 
@@ -889,7 +914,8 @@ const operation = (s, n) => {
     if (isStatic([tag])) {
         const link = s.links?.find(link => link.id === tag)
         if (link !== undefined) {
-            return ok(code(link.direct ? `${link.local}()` : linkValue(s, link.local)))
+            return link.direct ? plain(`${link.local}()`)
+                : ok(withView(code(linkValue(s, link.local)), code(linkValue(s, link.local, true))))
         }
         if (s.runtime !== null) {
             const read = s.native
@@ -972,6 +998,15 @@ const operation = (s, n) => {
             if (view !== undefined) {
                 return mapOk(kept)(map2((v, k) => `${v}.dot(${k})`)(ok(view), key(s, /** @type {Key<Value>} */ (n[2]))))
             }
+            // A temporary fallback lives through this read, never through a later statement.
+            const input = tag === '.' && step === undefined && s.literals !== undefined ? destructureSource(n[1]) : undefined
+            if (input !== undefined) {
+                const source = mapGet(s.bindings, input)?.[3]
+                    ?? (inPlace(s, ['ref', input]) ? unwrap(inspectionOperand(s, ['ref', input])) : undefined)
+                if (source !== undefined) {
+                    return flat(map1(k => cat([unstable('destructure'), '(', source, `).view().dot(${k}).to_any()`]))(key(s, /** @type {Key<Value>} */ (n[2]))))
+                }
+            }
             // The chain holds its receiver until it ends. A local is read in place where nothing the
             // chain runs can write it: a key that is at hand, and no step after the read.
             const receiver = borrowedOperand(s, n[1], step === undefined && tag !== '?.()' && !computedKey(n[2]))
@@ -988,11 +1023,12 @@ const operation = (s, n) => {
         case 'tryFold': {
             if (s.runtime === null) { return error(['a tryFold operator with no runtime in scope', n]) }
             const [, step, complete, source, initial] = n
-            return flat(map1(args => cat([
-                '{ ', s.tokens.keyword('let'), ' (fold_args, fold_body) = (', args,
-                ', ', runtimeProperty(s, 'tryFold'), '); ',
-                'fold_body.view().call(fold_args) }',
-            ]))(array(s, [step, complete, source, initial])))
+            const values = /** @type {readonly Value[]} */ ([step, complete, source, initial])
+            const last = values.findLastIndex(computed)
+            const args = all(values.map((v, i) => borrowedOperand(s, v, i >= last)))
+            return flat(map1((/** @type {readonly string[]} */ items) => cat([
+                unstable('call_try_fold'), `([${items.join(', ')}], `, runtimeProperty(s, 'tryFold'), '.view())',
+            ]))(args))
         }
         case 'in': {
             return flat(map1(v => cat([`${v}.in_(&`, stringKey(s, n[1]), ')']))(borrowedOperand(s, n[2], true)))
@@ -1011,6 +1047,19 @@ const operation = (s, n) => {
                 : map2((/** @type {readonly string[]} */ before, /** @type {string} */ last) => `{ ${before.map(text => `${s.tokens.keyword('let')} _: Any = ${text}; `).join('')}${last} }`)(all(values.slice(0, -1).map(v => expression(s, v))), expression(s, values[Number(values.length - 1)]))
         }
         default: {
+            if ((tag === '&&' || tag === '||') && s.literals !== undefined) {
+                const right = thunkValue(n[2])
+                const method = tag === '&&' ? 'logical_and' : 'logical_or'
+                const left = seen(s, n[1])
+                if (left !== undefined || seen(s, right) !== undefined) {
+                    const a = logicalView(s, n[1])
+                    const b = logicalView(s, right)
+                    if (a !== undefined && b !== undefined) {
+                        return ok(kept(cat([a, `.${method}_view(|| `, b, ')'])))
+                    }
+                    if (left !== undefined) { return map2((v, rhs) => `${v}.${method}(${rhs})`)(ok(left), thunk(s, right)) }
+                }
+            }
             const lazy = tag === '&&' || tag === '||' || tag === '??' || tag === '?:'
             const unary = entry(unaryView, tag)
             if (n.length === 2 && unary !== undefined && placeOperand(s, n[1])) {
@@ -1042,7 +1091,7 @@ const expressionReady = (s, v) => {
     }
     switch (v[0]) {
         case 'ref': {
-            const found = s.bindings.find(([id]) => id === v[1])
+            const found = mapGet(s.bindings, v[1])
             if (found !== undefined) { return ok(found[3] === undefined ? found[1] : withView(found[1], found[3])) }
             const id = originalBinding(s, v[1])
             const name = binding(s, id)
@@ -1050,7 +1099,7 @@ const expressionReady = (s, v) => {
             const move = s.moveLocal === id || s.takes !== undefined && mapHas(s.takes, id)
                 || s.owner !== undefined && s.ownership !== undefined && mapGet(s.ownership.moves, id) === s.owner
             const text = code(`${name}${move ? '' : '.clone()'}`)
-            return ok(s.names !== undefined && mapGet(s.names.kinds, v[1]) === 'place' ? withView(text, code(`${name}.view()`)) : text)
+            return ok(s.guardSlot === id || s.names !== undefined && mapGet(s.names.kinds, v[1]) === 'place' ? withView(text, code(`${name}.view()`)) : text)
         }
         case 'demand': { return plain(`${binding(s, v[1])}()`) }
         case 'function': { return closure(s, v[1]) }
@@ -1124,21 +1173,11 @@ const taking = (s, statements, i) => {
     return local !== undefined && mapGet(s.names.reads, local) === 1 ? { ...s, moveLocal: local } : s
 }
 
-/** @type {(s: _Context, statements: readonly Statement[]) => readonly _Task[]} */
-const statementTasks = (s, statements) => statements.map((statement, i) => {
-    const context = taking(s, statements, i)
-    const member = definedMember(statement)
-    const ids = member?.group
-    if (ids === undefined || statement[1] !== ids[0]) { return { kind: 'statement', context, statement } }
-    const members = statements.slice(i, i + ids.length).map(st => /** @type {PreparedFunction} */ (definedMember(st)))
-    return { kind: 'statement', context, statement, members }
-})
-
 /** One allocation carries every entry and its shared capture frame.
  * @type {(s: _Context, groupName: string, members: readonly PreparedFunction[]) => Result<Printed<string>, readonly unknown[]>} */
 const groupDeclaration = (s, groupName, members) => {
-    const frame = frameCaptures(members[0]).map(c => expression(s, c.value))
-    const held = [...frame, ...(s.runtime === null ? [] : [plain(runtimeExpr(s, false))]), ...carried(s, members[0]).map(link => plain(linkValue(s, link.local)))]
+    const frame = layout(s, members[0])[0].map(c => expression(s, c.value))
+    const held = [...frame, ...(!holdsRuntime(s, members[0]) ? [] : [plain(runtimeExpr(s, false))]), ...carried(s, members[0]).map(link => plain(linkValue(s, link.local)))]
     const entries = members.map(fn => cat([vm('GroupEntry'), ' { code: ', codePointer(s, codeName(fn), functionBody(s, fn)),
         `, length: ${s.tokens.number(`${lengthOf(fn)}`)}, text: Some(${s.tokens.string(unwrap(stringLiteral(s.text(fn))))}) }`]))
     return flat(map1((/** @type {readonly string[]} */ slots) => cat([
@@ -1200,7 +1239,7 @@ const viewOf = (s, v) => {
 const viewDeclaration = (s, id, mutable, value) => {
     const input = destructureSource(value)
     if (input !== undefined) {
-        const source = s.bindings.find(([b]) => b === input)?.[3] ?? unwrap(inspectionOperand(s, ['ref', input]))
+        const source = mapGet(s.bindings, input)?.[3] ?? unwrap(inspectionOperand(s, ['ref', input]))
         const name = binding(s, id)
         const [text, uses] = cat([`${s.tokens.keyword('let')} ${name} = `, unstable('destructure'), '(', source, ');'])
         return [[text, `${s.tokens.keyword('let')} ${name} = ${name}.view();`], uses]
@@ -1211,8 +1250,8 @@ const viewDeclaration = (s, id, mutable, value) => {
     return [[text], uses]
 }
 
-/** @type {(s: _Context, st: Statement, dependencies: readonly _Task[], members?: readonly PreparedFunction[]) => Result<Printed<readonly string[]>, readonly unknown[]>} */
-const statementReady = (s, st, dependencies, members) => {
+/** @type {(s: _Context, st: Statement, dependencies: readonly _Task[], guard: Value, members?: readonly PreparedFunction[]) => Result<Printed<readonly string[]>, readonly unknown[]>} */
+const statementReady = (s, st, dependencies, guard, members) => {
     if (st[0] === 'define' && s.ownership !== undefined && mapHas(s.ownership.aliases, st[1])) { return ok(code([])) }
     const ref = namedDescriptor(s, st)
     if (ref !== undefined) {
@@ -1249,23 +1288,22 @@ const statementReady = (s, st, dependencies, members) => {
         // `'while'`, the one statement left: `children` refuses any other
         default: {
             const w = /** @type {While} */ (st[1])
-            const [, guard, update] = dependencies
-            assert(guard.kind === 'value')
+            const update = dependencies[Number(dependencies.length - 1)]
             // A slot that is a view is one for the whole loop, and so is what the loop leaves in it.
             if (viewBinding(s, w.slot)) {
                 const [first, firstUses] = viewDeclaration(s, w.slot, w.mutable, w.initial)
                 const [last, lastUses] = cat([`${s.tokens.keyword('let')} ${binding(s, w.result)}: `, vm('ViewAny'), `<'_> = ${binding(s, w.slot)};`])
                 return map3((_, condition, body) => [
                     ...first,
-                    `'${loopLabel(s, w.target)}: ${s.tokens.keyword('while')} ${truth(condition)} ${braced(body)}`,
+                    `'${loopLabel(s, w.target)}: ${s.tokens.keyword('while')} ${condition} ${braced(body)}`,
                     last,
-                ])(ok(/** @type {Printed<string>} */ (['', [...firstUses, ...lastUses]])), inspectionOperand(s, guard.value), block(s, w.body))
+                ])(ok(/** @type {Printed<string>} */ (['', [...firstUses, ...lastUses]])), condition(s, guard), block(s, w.body))
             }
             return map3((initial, condition, body) => [
                 `${s.tokens.keyword('let')} ${w.mutable ? `${s.tokens.keyword('mut')} ` : ''}${binding(s, w.slot)}: Any = ${initial};`,
-                `'${loopLabel(s, w.target)}: ${s.tokens.keyword('while')} ${truth(condition)} ${braced(body)}`,
+                `'${loopLabel(s, w.target)}: ${s.tokens.keyword('while')} ${condition} ${braced(body)}`,
                 `${s.tokens.keyword('let')} ${binding(s, w.result)}: Any = ${binding(s, w.slot)};`,
-            ])(expression(s, w.initial), inspectionOperand(s, guard.value), update.kind === 'value'
+            ])(expression(s, w.initial), condition(s, guard), update.kind === 'value'
                 ? map1(value => [`${binding(s, w.slot)} = ${value};`])(expression(s, update.value))
                 : block(s, w.body))
         }
@@ -1296,7 +1334,7 @@ const flattened = b => {
 }
 
 /** A comparison or typeof guard may inspect the slot in place when its snapshot is the only
- * declaration and the comparison's other operand is a literal string.
+ * declaration and the comparison uses a literal and no computed key.
  * @type {(condition: Value) => Value} */
 const loopCondition = condition => {
     if (!(condition instanceof Array) || condition[0] !== 'block') { return condition }
@@ -1310,6 +1348,11 @@ const loopCondition = condition => {
             if (test[1] instanceof Array && test[1][0] === 'ref' && test[1][1] === read[1] && !(test[2] instanceof Array)) {
                 return [test[0], read[2], test[2]]
             }
+            const left = test[1]
+            if (left instanceof Array && left[0] === '.' && left.length === 3 && !(left[2] instanceof Array)
+                && left[1] instanceof Array && left[1][0] === 'ref' && left[1][1] === read[1] && !(test[2] instanceof Array)) {
+                return [test[0], ['.', read[2], left[2]], test[2]]
+            }
             break
         }
         default: { return condition }
@@ -1319,6 +1362,17 @@ const loopCondition = condition => {
     return operand instanceof Array && operand[0] === 'typeof' && operand[1] instanceof Array
         && operand[1][0] === 'ref' && operand[1][1] === read[1] ? [test[0], ['typeof', read[2]], test[2]] : condition
 }
+
+/** @type {(s: _Context, statements: readonly Statement[]) => readonly _Task[]} */
+const statementTasks = (s, statements) => statements.map((statement, i) => {
+    const context = taking(s, statements, i)
+    if (statement[0] === 'while') { return { kind: 'statement', context, statement, guard: loopCondition(statement[1].condition) } }
+    const member = definedMember(statement)
+    const ids = member?.group
+    if (ids === undefined || statement[1] !== ids[0]) { return { kind: 'statement', context, statement } }
+    const members = statements.slice(i, i + ids.length).map(st => /** @type {PreparedFunction} */ (definedMember(st)))
+    return { kind: 'statement', context, statement, members }
+})
 
 /** One value spelling request in a selected invocation context. @type {(context: _Context, value: Value) => _Task} */
 const valueTask = (context, value) => ({ kind: 'value', context, value })
@@ -1448,7 +1502,7 @@ const children = task => {
             const inner = { ...s, depth: (s.depth ?? 0) + 1 }
             const final = local === undefined ? inner : { ...inner, moveLocal: local }
             const exit = region.exit
-            const end = exit[0] === 'yield' ? task.block === s.tupleRoot ? exit[1].map(v => valueTask(inner, v)) : exit[1].length === 0 ? [] : [valueTask(exit[1][0] instanceof Array && exit[1][0][0] === 'ref' ? final : inner, exit[1][0])]
+            const end = exit[0] === 'yield' ? task.block === s.tupleRoot ? exit[1].map(v => valueTask(inner, v)) : exit[1].length === 0 ? [] : [valueTask(exit[1][0] instanceof Array && exit[1][0][0] === 'ref' ? final : { ...inner, owner: exit }, exit[1][0])]
                 : exit[0] === 'return' ? [valueTask(exit[2] instanceof Array && exit[2][0] === 'ref' ? final : inner, exit[2])]
                     : exit[0] === 'throw' ? [valueTask(inner, exit[1])] : exit[0] === 'loop' ? loopTasks(inner, exit) : []
             return [...statementTasks(inner, region.statements), ...end]
@@ -1470,8 +1524,10 @@ const children = task => {
                 case 'while': {
                     const repeated = { ...s, moduleInit: false }
                     const update = loopUpdate(st[1], s.native)
-                    return [valueTask(repeated, st[1].initial), valueTask(repeated, loopCondition(st[1].condition)), update === undefined
-                        ? blockTask(repeated, st[1].body) : valueTask({ ...repeated, moveLocal: st[1].slot }, update)]
+                    // Only a simplified guard has been proven free of writes.
+                    const guard = task.guard === st[1].condition ? repeated : { ...repeated, guardSlot: st[1].slot }
+                    return [valueTask(repeated, st[1].initial), ...conditionTasks(guard, task.guard), update === undefined
+                        ? { kind: 'block', context: repeated, block: st[1].body, mode: 'statement', whileSlot: st[1].slot } : valueTask({ ...repeated, moveLocal: st[1].slot }, update)]
                 }
                 default: { throw ['not a statement', st] }
             }
@@ -1600,7 +1656,7 @@ const completed = (task, dependencies, values) => {
     switch (task.kind) {
         case 'value': { return expressionReady(s, task.value) }
         case 'block': { return blockReady(s, task.block, task.mode) }
-        case 'statement': { return statementReady(s, task.statement, dependencies, task.members) }
+        case 'statement': { return statementReady(s, task.statement, dependencies, task.guard, task.members) }
         // `'steps'`, the one kind left: every task is built in this module
         default: { return stepsReady(s, task.step, task.property, task.member) }
     }
@@ -1682,6 +1738,17 @@ const instructionLiterals = task => {
     return tag === 'in' ? [v[1]] : []
 }
 
+/** @type {(task: _Task) => boolean} */
+const usesRuntime = task => {
+    const s = task.context
+    if (s.runtime === null) { return false }
+    if (task.kind === 'steps') { return task.member && task.step !== undefined && task.step[0] !== '|.' }
+    if (task.kind !== 'value' || !(task.value instanceof Array)) { return false }
+    const v = task.value
+    return isStatic(v) && !s.links?.some(link => link.id === v[0]) || v[0] === 'structEq' || v[0] === 'Boolean'
+        || v[0] === 'memberPresent' && !isAllowedCall(v[2]) || v[0] === 'tryFold'
+}
+
 /** A function reads the runtime or a linked built-in from its frame, and a nested function may need its
  * enclosing function to pass either on to it.
  * @type {(s: _Context, fn: PreparedFunction) => boolean} */
@@ -1692,13 +1759,7 @@ const bodyNeedsRuntime = (s, fn) => {
         /** @type {NonNullable<Stack<_Task>>} */
         const { top, rest } = pending
         if (carriedLink(top) !== undefined) { return true }
-        if (s.runtime !== null) {
-            if (top.kind === 'steps' && top.member && top.step !== undefined && top.step[0] !== '|.') { return true }
-            if (top.kind === 'value' && top.value instanceof Array) {
-                const v = top.value
-                if ((s.links === undefined && isStatic(v)) || v[0] === 'structEq' || v[0] === 'Boolean' || v[0] === 'memberPresent' && !isAllowedCall(v[2]) || v[0] === 'tryFold') { return true }
-            }
-        }
+        if (usesRuntime(top)) { return true }
         pending = pushAll(children(top), rest)
     }
     return false
@@ -1843,6 +1904,8 @@ const namesOf = root => {
     let containers = empty
     /** @type {_Names['links']} */
     let links = empty
+    /** @type {_Names['runtimes']} */
+    let runtimes = empty
     /** @type {_Names['reads']} */
     let reads = empty
     /** Every local a function declares and every write of one, last first. @type {List<_Record>} */
@@ -1850,7 +1913,7 @@ const namesOf = root => {
     /** Each `define` that stores a local of its own statement list whole, with that local. @type {List<readonly [BindingId, BindingId]>} */
     let heirs = null
     /** Scan a copied local's uses only once we know it reads a mutable slot.
-     * @type {PersistentMap<BindingId, readonly [readonly Statement[], number]>} */
+     * @type {PersistentMap<BindingId, readonly [readonly Statement[], number, BindingId | undefined, Block]>} */
     let snapshots = empty
     while (pending !== null) {
         /** @type {NonNullable<Stack<_Task | _ContainerVisit>>} */
@@ -1888,11 +1951,13 @@ const namesOf = root => {
             }
             if (top.kind === 'block') {
                 if (top.callable !== undefined && top.callable.rest !== null) { records = { first: ['place', top.callable.rest, depth + 1], tail: records } }
-                const { statements } = flattened(top.block)
+                const { statements, exit } = flattened(top.block)
+                const last = statements.at(-1)
+                const finalSlot = last?.[0] === 'write' && last[1] === top.whileSlot && exit[0] === 'yield' && exit[1].length === 0 ? top.whileSlot : undefined
                 for (let i = 0; i < statements.length; i += 1) {
                     const [tag, id, value] = statements[Number(i)]
                     if (tag === 'define' && value instanceof Array && value[0] === 'ref') {
-                        snapshots = mapSet(snapshots, id, [statements, i])
+                        snapshots = mapSet(snapshots, id, [statements, i, finalSlot, top.block])
                     }
                     const local = stored(statements, i)
                     if (tag === 'define' && local !== undefined) { heirs = { first: [id, local], tail: heirs } }
@@ -1940,6 +2005,9 @@ const namesOf = root => {
         for (const value of instructionLiterals(top)) {
             if (!mapHas(literals, value)) { literals = mapSet(literals, value, size(literals)) }
         }
+        if (usesRuntime(top)) {
+            for (const index of top.context.carriers ?? []) { runtimes = mapSet(runtimes, index, true) }
+        }
         const link = carriedLink(top)
         if (link !== undefined) { links = carrying(links, top.context.carriers ?? [], link) }
         if (top.kind === 'value' && top.value instanceof Array && top.value[0] === 'ref') {
@@ -1952,9 +2020,9 @@ const namesOf = root => {
     // A `define` that takes the one read of a local is that value moved, which is cheaper than a view of it.
     const currentReads = reads
     const moved = fromValues(listToArray(heirs).flatMap(([id, local]) => mapGet(currentReads, local) === 1 ? [id] : []))
-    const kinds = kindsOf(listToArray(records).toReversed(), moved, snapshots, reads, consumedReads)
+    const kinds = kindsOf(listToArray(records).toReversed(), moved, snapshots, reads, consumedReads, flattened)
     return {
-        literals, staticFunctions, staticBindings, containers, links, reads, kinds,
+        literals, staticFunctions, staticBindings, containers, links, runtimes, reads, kinds,
         bindings: identityNames(setValues(fromValues(listToArray(bindings).toReversed().flat())), '_b', bindingIndex),
         loops: identityNames(setValues(fromValues(listToArray(loops).toReversed().flat())), '_loop', targetIndex),
     }
@@ -1972,17 +2040,33 @@ export const usesOf = uses => ({
 /** Immutable module locals can share a name. Transfer ownership at a final,
  * unconditional capture, array item or call operand. Reads in other regions still count
  * against earlier moves. A module-level memo may keep a borrow alive.
- * @type {(root: _Task) => NonNullable<_Context['ownership']>} */
-const moduleOwnership = root => {
+ * @type {(root: _Task, names: _Names) => NonNullable<_Context['ownership']>} */
+const moduleOwnership = (root, names) => {
     /** @type {PersistentMap<BindingId, BindingId>} */
     let aliases = empty
-    /** @type {PersistentMap<BindingId, Statement | null>} */
+    /** @type {PersistentMap<BindingId, NonNullable<_Context['owner']> | null>} */
     let moves = empty
     let borrowed = false
-    for (const child of children(root)) {
+    // A plain export object evaluates its values once, in order. Enter the
+    // blocks that build them, stopping at control flow and borrowed operands.
+    /** @type {Stack<_Task>} */
+    let work = pushAll(children(root), null)
+    while (work !== null) {
+        /** @type {NonNullable<Stack<_Task>>} */
+        const { top: child, rest } = work
+        work = rest
+        if (child.kind === 'block' || child.kind === 'value' && child.value instanceof Array && (child.value[0] === 'block'
+            || child.value[0] === 'object' && child.value[1].every(e => e[0] === ':' && typeof e[1] === 'string'))) {
+            work = pushAll(children(child), rest)
+            continue
+        }
         const st = child.kind === 'statement' ? child.statement : null
         const def = st !== null && st[0] === 'define' ? st : null
-        const value = def?.[2]
+        // The last closure of a module block can take its inputs just like a definition.
+        const owner = child.context.owner
+        const yielding = child.kind === 'value' && owner?.[0] === 'yield' && owner[1][0] === child.value
+            && child.value instanceof Array && child.value[0] === 'function' ? owner : null
+        const value = def?.[2] ?? yielding?.[1][0]
         if (def !== null && value instanceof Array && value[0] === 'ref' && mapHas(moves, mapGet(aliases, value[1]) ?? value[1])) {
             aliases = mapSet(aliases, def[1], mapGet(aliases, value[1]) ?? value[1])
             continue
@@ -2004,19 +2088,27 @@ const moduleOwnership = root => {
             if (v instanceof Array && v[0] === 'ref') {
                 const id = mapGet(aliases, v[1]) ?? v[1]
                 if (mapHas(moves, id)) {
-                    moves = mapSet(moves, id, !borrowed && mapHas(direct, id) && !mapHas(seen, id) ? def : null)
+                    moves = mapSet(moves, id, !borrowed && mapHas(direct, id) && !mapHas(seen, id) ? def ?? yielding : null)
                     seen = mapSet(seen, id, true)
                 }
             }
             // A function reads the outer locals only while constructing its frame.
             /** @type {readonly _Task[]} */
             const next = v instanceof Array && v[0] === 'function'
-                ? v[1].captures.map(c => valueTask(top.context, c.value)) : children(top)
+                ? _captureLayout(v[1].captures, names.kinds, aliases, top.context.bindings)[0].map(c => valueTask(top.context, c.value)) : children(top)
             pending = pushAll(next, rest)
         }
         if (def !== null) { moves = mapSet(moves, def[1], null) }
     }
     return { aliases, moves }
+}
+
+/** @type {(e: External) => _Binding} */
+const externalBinding = e => {
+    const uses = e.uses ?? []
+    if (e.view === undefined) { return [e.binding, [e.text, uses]] }
+    const view = /** @type {const} */ ([e.view, uses])
+    return [e.binding, [e.text, uses], view, view]
 }
 
 /** A prepared body and the imports used by its spelling. @type {(tokens: _Tokens) => Printer['scope']} */
@@ -2028,7 +2120,7 @@ const renderScope = tokens => (b, options, external = []) => {
         assert(output instanceof Array && output[0] === 'array')
         b = { ...b, exit: ['yield', /** @type {readonly Value[]} */ (output[1])] }
     }
-    const task = blockTask({ ...options, tupleRoot: options.tuple ? b : undefined, parts: b, tokens, native: true, moduleInit: true, bindings: external.map(e => [e.binding, [e.text, e.uses ?? []]]) }, b, 'value')
+    const task = blockTask({ ...options, tupleRoot: options.tuple ? b : undefined, parts: b, tokens, native: true, moduleInit: true, bindings: indexBindings(external.map(externalBinding)) }, b, 'value')
     const ids = namesOf(task)
     const known = size(options.known ?? empty)
     // A literal points at its code units or its words, which a static of
@@ -2051,7 +2143,7 @@ const renderScope = tokens => (b, options, external = []) => {
         return cat([prefix, vm('StaticBigInt'), ' = { ', unitsStatic(tokens, 'WORDS', 'u64', words.length, numbers(tokens, words)), ' ', vm('bigint'), `(Sign::${value < 0n ? 'Negative' : 'Positive'}, &WORDS) };`])
     })
     const rendered = /** @type {Result<Printed<readonly string[]>, readonly unknown[]>} */ (
-        spellingWalk({ ...task, context: { ...task.context, names: ids, literals: ids.literals, ownership: moduleOwnership(task) } }))
+        spellingWalk({ ...task, context: { ...task.context, names: ids, literals: ids.literals, ownership: moduleOwnership(task, ids) } }))
     return mapOk((/** @type {Printed<readonly string[]>} */ [parts, uses]) => ({
         statics: declarations.map(([text]) => text),
         lines: parts.flatMap(p => p.split('\n')),
@@ -2062,7 +2154,7 @@ const renderScope = tokens => (b, options, external = []) => {
 
 /** A prepared value over externally established immutable bindings. @type {(tokens: _Tokens) => Printer['value']} */
 const renderValue = tokens => (v, options, external = []) => /** @type {Result<Printed<string>, readonly unknown[]>} */ (
-    run(valueTask({ ...options, tokens, bindings: external.map(e => [e.binding, [e.text, e.uses ?? []]]) }, v)))
+    run(valueTask({ ...options, tokens, bindings: indexBindings(external.map(externalBinding)) }, v)))
 
 /** rustfmt's default `max_width`, the column a line may not pass. */
 const maxWidth = 100

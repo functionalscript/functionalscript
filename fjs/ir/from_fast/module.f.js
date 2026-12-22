@@ -8,157 +8,8 @@
  * and refuses everything else
  * ([DESIGN.md §10](../../../doc/DESIGN.md#10-refuse-what-you-cannot-handle)).
  *
- * - **A module is the exported functions that a table names**, each by its
- *   export, and a call of another one, or of itself, is a `call` of `self`.
- *   The lowering reads the module's functions, not its evaluation: nothing
- *   else of the module is read unless a function that it lowers reads it.
- * - **A function that the module does not export is inlined at each
- *   call**, typed by what the call gives, as a function inside a function
- *   is; its captures are what the module's bindings are. One that calls
- *   itself, by its name or through others, is refused.
- * - **Each other definition of the module is a constant**, named for its
- *   place among them, `#c0` first, whose term reads only the constants
- *   before it, as `init` evaluates them in their order
- *   ([L0 design §20](../../../doc/sasha-gil/wasm/l0-design.md#20-a-program-is-one-module-with-an-init-export)).
- *   Its term is lowered as a function's body is, and reads an import itself
- *   where the normalization writes the read there. The module keeps the
- *   constants that the functions read, themselves or through the constants
- *   that they read. A constant of a record is refused, since no global
- *   holds one, and so is a read of a constant before its definition. A
- *   definition of `Math.abs` or `Math.sqrt` is that operator.
- * - **FAST has no types, so the table gives them**: each function's
- *   parameters and result, as a TypeScript signature names and types them.
- *   A `number` is an `f64`, a `boolean` a `bool`, a `bigint` the range that
- *   the table gives it, and a value of unknown kind `any`.
- * - **A program links L1** ([slice 11a](../todo/slices.md)): where the
- *   runtime gives L1's plain stage, every export is lowered, one that the
- *   table does not name of `any` alone, and an operator, a member read,
- *   `?.` and a call of operands that the IR does not take, values of
- *   `any` among them, is a call of L1's body, each float or boolean boxed
- *   as `any`. [`link`](./link/module.f.js#link) merges the bodies that the program reaches
- *   into the module, by their `l1.` names. A function of the module that
- *   calls itself, not last, and that the module does not export is a
- *   function of the IR there, `#h0` first, of `any` alone, which no export
- *   names: its copies, inlined, would never end.
- * - **An import of the L0 view is L0, and one of L1's native rows is
- *   `Native`.** The caller names the runtime, the specifiers of the view
- *   and of the rows, and the module then imports
- *   [the interfaces of L0](../l0/module.f.js) and
- *   [of the rows](../native/module.f.js). JavaScript reads a tag and a
- *   length as numbers, so each is a float here: `kind(v)` is
- *   `float(Any.kind(v))`, and a tag such as `BOOLEAN` is its float.
- *   `undefined` and `null` are Any's constants, which the host makes
- *   ([L0 design §3](../../../doc/sasha-gil/wasm/l0-design.md#3-constants-imported-immutable-globals)).
- *   `asBoolean`, `asNumber`, `asString`, `asArray`, `asObject` and
- *   `asFunction` are casts, to `to_bool`, `to_f64` and the value itself, and
- *   `length(v)` is a `match` of `v`'s kinds, an arm for each module of L0
- *   that has a `length`, and a trap for the kinds that none takes, or a call
- *   where one module takes them all. `unit(s, i)` reads the integer that the
- *   float `i` holds exactly, and traps where it holds none, and so do
- *   `fromUnit`, `substring` and `item` with their numbers. `find(o, k)` is
- *   Containers' `find` as a float, `text(f)` and `join(parts, separator)`
- *   Functions' `text` and Containers' `join`. `same`, `concat` and each
- *   native row cast each argument to the kinds that they take. `fromUnit`,
- *   `concat`, `substring`, `join` and `text` answer a string (or
- *   `undefined`, for `text`) and `item` a value that the caller owns, which
- *   the [lifetime pass](../lifetime/module.f.js) drops: the lowering writes
- *   the plain stage. A call of a function value is L0 `call(f, args)` with
- *   an args array, built by Containers or passed as it is when a single
- *   spread names a known array. `%` of two floats is the row
- *   `numberRemainder`. Any other import is refused, and so is a cast of a
- *   value that never holds its kind, which would always trap.
- * - **A throw is `Functions.throw`** of its value
- *   ([L0 design §13](../../../doc/sasha-gil/wasm/l0-design.md#13-errors-a-throw-traps)),
- *   a term of type `never`, which ends its block as a `return` does, and
- *   the checker types its value as `any`. A read of L1's error table,
- *   `error.k`, is the string literal of its text, which the runtime gives
- *   from the table's own text, so that the module throws what L1 throws.
- * - **An object literal of names and values whose fields are not all
- *   values of `any` is a record**, a product of its keys in their order,
- *   and `r.k` its field. A record stays in its function: the checker
- *   refuses one in a signature. One whose every value is of `any`, with the
- *   runtime, is built by Containers as an object. A spread in an object
- *   literal is refused outside a program; in one, it is L1's
- *   `objectSpread` of its value, as `spreadObject` builds it.
- * - **An array literal is built by Containers**
- *   ([L0 design §8](../../../doc/sasha-gil/wasm/l0-design.md#8-containers-a-builder-handle-then-seal)):
- *   its items first, each lowered where it stands as an argument is, then
- *   `seal` of a `push` of each item, in their order, onto `begin_array` of
- *   their count. Nothing between `begin_array` and `seal` traps or leaves,
- *   so the builder, which is linear, is never left behind. An item is a
- *   value of `any`: a number or a boolean meets it through `from_f64` or
- *   `from_bool`. An array in a module lowered without the runtime is
- *   refused, and so is a spread outside a program; in one, a spread in an
- *   array or in the arguments of a call is L1's `toIterable` of its value,
- *   and Containers' `push_all` pushes its items, as `spreadArray` builds it
- *   ([slice 11c](../todo/slices.md#decisions-for-slice-11-2026-11-20)).
- *   A module lowered over a runtime builds its
- *   arrays in the IR heap instead, through `Arrays`: `array_begin`, `array_push`,
- *   `array_append` and `array_seal`, whose builder is the array's own
- *   owned box, threaded through each push
- *   ([containers.md](../../../doc/sasha-gil/ir/containers.md), choices 3
- *   and 7). The arrays that the lowering makes itself, a call's arguments
- *   and a closure's frame, are the IR heap's too where function values
- *   are, with containers (choice 3; the `functions: false` opt-out went
- *   in S2 of the post-step-7 plan); L1's stay NaNVM's.
- * - **`buildArray(n, s, next, at)` of the L0 view is one loop of
- *   Containers' builder**
- *   ([L0 design §22](../../../doc/sasha-gil/wasm/l0-design.md#22-building-in-one-pass)):
- *   `begin_array` of `n`, which must hold an index exactly, then each round
- *   pushes `at` of the state and, before the last item, steps it by
- *   `next`, and the round after the last seals the builder. The callbacks
- *   are arrow literals, inlined, so no closure is made. A throw inside one
- *   is refused, since it would leave the builder behind; a call there that
- *   fails abandons it, as a trap does. `asArray` is a cast.
- * - **`buildObject` and object literals of values of `any`**: Containers'
- *   `begin_object` / `push_property` / `seal`; arrow callbacks of
- *   `buildObject` inline as `buildArray`'s do; `asObject` is a cast.
- *   Float records stay products. A `{ ...v }` literal of a program copies
- *   what `objectSpread` makes, key by key, with Containers' `key`. By
- *   they build an object of the IR heap through
- *   `Arrays`' `object_begin`, `object_push` and `object_seal`, as arrays
- *   are built there.
- * - **A read of an array at a number key is L1's `get` for that case**:
- *   the item where the key is an index of the array, an integer from `0`
- *   up to its length, and `undefined` where it is anything else. A member
- *   or index of sealed `any` of another kind is a call of the module's
- *   `get` where the signature table names it: `undefined` and `null`
- *   throw, and an object or a string reads by a string. Without `get` in
- *   the table, that read is refused.
- * - **The checker types the terms** that the lowering makes, so that the
- *   operand's type picks the operator where JavaScript has one for two
- *   types: `-x` is `neg` of a float and `0n - x` of an integer, `===` of two
- *   booleans is a `match`, and `Number(x)` is `float` of an integer.
- * - **A binding is a `let`**, of a local named by how many locals of FAST
- *   enclose it: `#0` is the first of a function, and the arms of a `match`
- *   may each have their own. A binding of a local is that local, and a
- *   `let` whose body is only its local is its value.
- * - **A `return` is the body's value in the tail of a function**, and a
- *   `br` to `return` anywhere else.
- * - **A statement that never completes ends its block**: a block or an `if`
- *   whose every path ends in a transfer stands where the block's end
- *   would, and what follows it is never reached.
- * - **A loop is a `loop`**, labelled by how many loops enclose it, `L0`.
- *   Its parameters are locals of the types of their first values, a float
- *   widened to `f64`, in a record too. `continue` is a `br` to it, and
- *   `break` is its value where it ends the loop's body.
- * - **A nonrecursive local function is inlined where it is called.**
- *   In a program a recursive local instead calls through its closure.
- *   Normalized FAST makes a function of each loop and calls it once. Its
- *   parameters stand for the arguments, each lowered where it stands: a
- *   term that does nothing as itself and anything else bound to a local,
- *   in whose scope the arguments after it are lowered. Its captures stand
- *   for what they read where the call stands, and the `return` that ends
- *   its body for its value.
- * - **A definition that only one function reads comes in a block around
- *   that function**, where the normalization puts it: a `const` that only a
- *   loop reads, or an import that only one function of the module reads.
- *   The block's statements stand where the function is defined.
- * - **A cast narrows the rest of its block**
- *   ([definition.md, rule 4](../../../doc/sasha-gil/ir/definition.md#from-normalized-fast-to-the-ir)).
- *   Where the first thing that a definition's value does is a cast of a
- *   local, `asString(a)` say, a `cast` of the local wraps the definition and
- *   the rest of the block, which read it at the cast's kind: `a.string`.
+ * The rules that it follows, one per part of the language, are in the
+ * [README](./README.md#the-rules-of-the-lowering).
  *
  * The answer is a module for the [checker](../check/module.f.js), which
  * refuses what the IR does not admit, such as a `match` of a float.
@@ -201,8 +52,10 @@ import { link, linkAny, linkBrackets, linkHeap, linkString, linkedName, nameHost
 import { show } from '../print/module.f.js'
 import { fromUnitTerm, localOf, paramsOf, tags, viewFunctions, viewTerm } from './view/module.f.js'
 import { lengthOf, logicalChoice } from '../../js/ast/module.f.js'
+import { freeBindings } from '../../js/ast/control/module.f.js'
 import { closuresOf, member } from './group/module.f.js'
-import { aligned, anyOf, globals, binary, bind, bindAll, boxedFor, boxedParts, boxes, breaks, calleeOf, calling, choiceOf, comparable, completes, condition, count, exceeds, exitTerm, firstCast, framedRecord, holding, indexed, left, local, loopTerm, loose, meaning, nameOf, narrow, objectOfRecord, outlinedCall, padded, pickedOf, readsLocal, recordsIn, same, sameTerm, sequence, spreadBy, spreadObject, spreadRecords, stringIs, unary, unwrapped, viaL1, yieldsNone } from './flow/module.f.js'
+import { guarded, guardedMethod, unstep } from './guard/module.f.js'
+import { aligned, anyOf, globals, binary, bind, bindAll, boxedFor, boxedParts, boxes, breaks, calleeOf, calling, choiceOf, builtOf, codeParams, fixedCall, fixedOf, madeOf, comparable, completes, condition, count, exceeds, exitTerm, firstCast, framedRecord, holding, indexed, left, local, loopTerm, loose, meaning, nameOf, narrow, objectOfRecord, outlinedCall, padded, pickedOf, readsLocal, recordsIn, same, sameTerm, sequence, spreadBy, spreadObject, spreadRecords, stringIs, unary, unwrapped, viaL1, yieldsNone } from './flow/module.f.js'
 import { boundHelpers, boundStatics, helperBodies, helperLength } from './bind/module.f.js'
 
 /** The static functions that are operators of the IR. @type {(id: string) => OpName | null} */
@@ -842,7 +695,8 @@ const callOf = (lowerValue, scope, lowered, callee, items) => {
         if (boxed[0] === 'error') { return boxed }
         // A call's arguments are an array of the IR heap, as the module's other arrays are.
         const how = arrayBuilderOf(s.ir.imports)
-        return ok(c[1](how.seal(boxed[1].reduce((b, x) => how.put(b, x), how.begin(n(BigInt(boxed[1].length)))), 'args')))
+        const slow = () => c[1](how.seal(boxed[1].reduce((b, x) => how.put(b, x), how.begin(n(BigInt(boxed[1].length)))), 'args'))
+        return ok(fixedCall(s, f, ft, boxed[1], slow) ?? slow())
     }))
 }
 
@@ -1116,12 +970,8 @@ const lift = (lowerValue, scope, f) => {
     const no = refuse(scope)
     const c = scope.closureOf(f)
     if (c === null) { return no('a function as a value is not in this slice') }
-    // The function's block is built in the IR heap, as every array that a module over a runtime builds is (S2), in
-    // place: a slot per capture, with no frame array (M2B).
-    /** @type {(xs: readonly Term[]) => Term} */
-    const built = xs => xs.reduce((g, x) => call('Arrays', 'function_push', [g, x]),
-        call('Arrays', 'function_begin', [codeOf(c.code), n(BigInt(xs.length)), n(BigInt(lengthOf(f))), constant('Any', 'undefined')]))
-    return arrayOf(lowerValue, scope, c.frame.map(({ value: v }) => v), built)
+    // The function's block is built in place in the IR heap: a slot per capture, with no frame array (M2B).
+    return arrayOf(lowerValue, scope, c.frame.map(({ value: v }) => v), builtOf(fixedOf(scope.ir.imports, f, c.group), codeOf(c.code), n(BigInt(lengthOf(f)))))
 }
 
 /**
@@ -1188,101 +1038,6 @@ const errorOf = (scope, table, key) => {
  * @type {(f: (a: Term, b: Term) => Term) => (xs: readonly Term[]) => Result<Term, string> | null}
  */
 const flipped = f => ([x, y]) => isPure(x) || isPure(y) ? ok(f(y, x)) : null
-
-/**
- * A member read or a call that goes on by `step`, as the read or call of
- * what it goes on from: `a.b.c` is `(a.b).c` and `o.f(x)` is `(o.f)(x)`,
- * since FunctionalScript has no `this`, and a guarded call `f?.(x)` the
- * guarded call of what it goes on from, with the steps after it. `null`
- * for a step that is asserted, which this slice does not lower.
- *
- * @type {(v: Value, step: Step<Value>) => Value | null}
- */
-const unstep = (v, step) => {
-    // A guarded call takes the steps after it, which it short-circuits.
-    if (step[0] === '|?.()') { return step.length === 2 ? ['?.()', v, step[1]] : ['?.()', v, step[1], step[2]] }
-    /** @type {Value | null} */
-    const head = step[0] === '|.' ? ['.', v, step[1]] : step[0] === '|()' ? ['()', v, step[1]] : null
-    return head === null || step.length === 2 ? head : unstep(head, step[2])
-}
-
-/**
- * `o?.k` or `f?.(...)`, and the steps after it, in a program that links
- * L1: `undefined` where `o` is `undefined` or `null`, which short-circuits
- * the whole chain, arguments included, and else what `first` makes of a
- * binding that stands for `o` at its other kinds, named `o.value`, and the
- * steps after it. `o` is read once, where it stands.
- *
- * @type {(lowerValue: _LowerValue, scope: _Scope, receiver: Value, first: (id: BindingId) => Value, step: Step<Value> | null, what: string) => Result<Term, string>}
- */
-const guarded = (lowerValue, scope, receiver, first, step, what) => {
-    const r = lowerValue(scope, receiver)
-    if (r[0] === 'error') { return r }
-    return pure(scope, r[1], (s, x) => {
-        const no = refuse(s)
-        const t = typeOf(s.ir)(x)
-        if (t[0] === 'error') { return t }
-        // A float or a boolean is boxed, as JavaScript reads its members.
-        const y = asAny(t[1], x)
-        if (y === null) { return no(`${what} of ${show(t[1])} is not in this slice`) }
-        const ty = t[1]
-        const held = ty[0] === 'sealed' ? ty[3] ?? kinds : [isFloat(ty) ? 'number' : 'boolean']
-        /** @type {readonly string[]} */
-        const nullish = held.filter(k => k === 'undefined' || k === 'null')
-        const others = held.filter(k => !nullish.includes(k))
-        const undefined_ = constant('Any', 'undefined')
-        if (others.length === 0) { return ok(undefined_) }
-        // A binding of no FAST binding stands for the receiver where it is no `undefined` or `null`.
-        const id = standIn(s)
-        const head = first(id)
-        const read = step === null ? head : unstep(head, step)
-        if (read === null) { return no(`a guarded or asserted step after ${what} is not in this slice`) }
-        const base = localOf(x, '?.')
-        const binder = `${base}.value`
-        if (nullish.length === 0) { return lowerValue(standsFor(s, id, ['term', y]), read) }
-        /** @type {_Scope} */
-        const narrowed = { ...s, ir: { ...s.ir, locals: [...s.ir.locals, [binder, only(any, ...others)]] } }
-        const inner = standsFor(narrowed, id, ['local', binder])
-        const body = lowerValue(inner, read)
-        return body[0] === 'error' ? body : ok(match(x, [[nullish, null, undefined_], [others, binder, body[1]]]))
-    })
-}
-
-/**
- * `o.name?.(...)` of a method in {@link methods}, in a program that links
- * L1 and its body of `name`: the method of a receiver whose kind has it
- * (an array's or a string's `at`, a string's `charCodeAt`, an array's
- * `every` and `filter`), which L1's body calls as {@link methodCall}
- * does, and of any other receiver the guarded
- * call of its member `name`, which is `undefined` where the member is
- * `undefined` or `null`. `o` is read once, where it stands.
- *
- * @type {(lowerValue: _LowerValue, scope: _Scope, receiver: Value, name: string, items: readonly Item<Value>[], step: Step<Value> | null) => Result<Term, string>}
- */
-const guardedMethod = (lowerValue, scope, receiver, name, items, step) => {
-    const r = lowerValue(scope, receiver)
-    if (r[0] === 'error') { return r }
-    return pure(scope, r[1], (s, x) => {
-        // A binding of no FAST binding stands for the receiver.
-        const id = standIn(s)
-        const inner = standsFor(s, id, ['term', x])
-        /** @type {Value} */
-        const ref = ['ref', id]
-        /** @type {Value} */
-        const called = ['()', ['.', ref, name], items]
-        // FAST escapes a chain by an asserted call, `(o?.k)(x)`, only right after a guarded read, never after a guarded call.
-        const read = step === null ? called : assertNotNullish(unstep(called, step))
-        /** @type {Value} */
-        const isArray = ['instanceof', ref, 'Array']
-        /** @type {Value} */
-        const isString = ['===', ['typeof', ref], 'string']
-        // Only `at` is both an array's and a string's; `charCodeAt` is a string's alone, `every` and `filter` an array's.
-        /** @type {Value} */
-        const owns = name === 'at' ? ['||', isArray, isString] : name === 'charCodeAt' ? isString : isArray
-        return choiceOf(lowerValue, inner, owns, () => lowerValue(inner, read),
-            () => guarded(lowerValue, inner, ['.', ref, name], m => ['()', ['ref', m], items], step, '?.()'))
-    })
-}
 
 /** `a % b` or a bit operator of two floats, as L1's native row `row`, of the operands lowered in their order. @type {(lowerValue: _LowerValue, op: string, row: string, scope: _Scope, vs: readonly Value[]) => Result<Term, string>} */
 const rowOf = (lowerValue, op, row, scope, vs) => {
@@ -1596,10 +1351,11 @@ const lowerClosure = ({ functions, imports, constants, prepared, closureOf, fram
     const self = get('#self')
     const args = get('#args')
     const g = c.group
+    const p = fixedOf(imports, f, g)
     /** @type {readonly Term[]} */
     const items = [
         ...c.frame.map((_, k) => g === undefined ? call('Functions', 'frame', [self, n(BigInt(k))]) : call('Containers', 'item', [get('#group'), n(BigInt(g.offset + k))])),
-        ...f.parameters.map((_, j) => if_(
+        ...f.parameters.map((_, j) => p !== null ? get(`#a${j}`) : if_(
             lt(n(BigInt(j)), call('Containers', 'length', [args])),
             call('Containers', 'item', [args, n(BigInt(j))]),
             constant('Any', 'undefined'),
@@ -1607,8 +1363,7 @@ const lowerClosure = ({ functions, imports, constants, prepared, closureOf, fram
     ]
     const names = items.map((_, k) => `#${k}`)
     const restName = `#${items.length}`
-    /** @type {readonly Param[]} */
-    const params = [['#self', func], ['#args', array]]
+    const params = codeParams(p)
     /** @type {readonly (readonly [BindingId, _Meaning])[]} */
     const bindings = [
         ...(f.self === null ? [] : [/** @type {const} */ ([f.self, ['local', '#self']])]),
@@ -1820,7 +1575,7 @@ const lowerAvoiding = (signatures, runtime, avoided) => ({ statements, exit }, i
             : name === 'error' ? ['errors', errors.table]
             : ['refused', `${x} exports error, and no ${name} that is in this slice`]
     }
-    const [defined, importOf] = globals(source, imports, [...statements, ...entries[1].flatMap(([, ss]) => ss)], specialOf)
+    const [defined, importOf] = globals(source, imports, [...statements, ...entries[1].flatMap(([, ss]) => ss)], freeBindings({ statements, exit }), specialOf)
     /** @type {(b: BindingId) => _Global | undefined} */
     const globalOf = b => defined.find(([x]) => x === b)?.[1]
     const l1 = runtime === null ? null : runtime.l1 ?? null
@@ -1922,7 +1677,7 @@ const lowerAvoiding = (signatures, runtime, avoided) => ({ statements, exit }, i
         functions: [
             ...[...own, ...outlines].map(([key, , s]) => /** @type {const} */ ([key, s])),
             ...(l1 === null ? [] : l1.functions.map(([k, f]) => /** @type {const} */ ([linkedName(k), signature(f.params, f.result)]))),
-            ...closures.map(([, { code }]) => /** @type {const} */ ([code, signature([['#self', func], ['#args', array]], any)])),
+            ...closures.map(([f, { code, group }]) => /** @type {const} */ ([code, signature(codeParams(fixedOf(interfaces, f, group)), any)])),
             ...helpersBound.map(([id]) => /** @type {const} */ ([helperCodeOf(id), signature([['#self', func], ['#args', array]], any)])),
         ],
         imports: interfaces,
@@ -1938,14 +1693,9 @@ const lowerAvoiding = (signatures, runtime, avoided) => ({ statements, exit }, i
     /** The constants that the lowering made, and the next, which reads those. @type {(done: readonly _Lowered[], definition: readonly [BindingId, Value], k: number) => readonly _Lowered[]} */
     // Each function of the module that it does not export has one value, a constant that `init` makes, where a term reads it.
     /** @type {readonly (readonly [string, ConstantOf<Term>])[]} */
-    const sharedConstants = closures.flatMap(([f, { code, shared: name }]) => name === null ? [] : [/** @type {const} */ ([name, {
+    const sharedConstants = closures.flatMap(([f, { code, shared: name, group }]) => name === null ? [] : [/** @type {const} */ ([name, {
         type: func,
-        value: call('Functions', 'make_function', [
-            codeOf(code),
-            frames.seal(frames.begin(n(0n)), 'array'),
-            n(BigInt(lengthOf(f))),
-            constant('Any', 'undefined'),
-        ]),
+        value: madeOf(fixedOf(interfaces, f, group), codeOf(code), frames.seal(frames.begin(n(0n)), 'array'), n(BigInt(lengthOf(f)))),
     }])])
     const helperConstants = helpersBound.map(([id]) => /** @type {const} */ ([helperValueOf(id), {
         type: func,
