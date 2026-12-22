@@ -13,7 +13,7 @@ import { _sourceGraph } from '../loops/proof.f.js'
 import { mapValues } from '../../../../js/ast/control/module.f.js'
 import { ends, forOfLoopOf } from '../../../../js/ast/loop/for_of/module.f.js'
 import { after, collisions } from '../../../../js/ast/unique/module.f.js'
-import { _sourceForOf } from './module.f.js'
+import { _sourceForOf, forOfLoops } from './module.f.js'
 
 const given = 0
 const items = 1
@@ -359,6 +359,13 @@ export const proof = /** @type {const} */ ({
         for (const failing of [call, array([call]), array([['...', source]]), capturingCall]) {
             stays(using(source, array([failing])))
         }
+        // A backend that lowers FAST loops itself takes them too: the guard first, then the loop, whose variable starts
+        // at that value, after the iterable, where the fold makes it.
+        for (const failing of [call, array([call]), capturingCall]) {
+            const [guard, loop, ...others] = forOfLoops(using(source, array([failing]))).statements
+            assert(guard?.[0] === 'define' && loop?.[0] === 'loop' && others.length === 0)
+            assertStructurallySame(loop[1].initial, [0, failing])
+        }
         // The source must be evaluated once, before any following required work.
         stays(using(['()', source, []], fold[4]))
         const work = define(local + 1, ['()', source, []])
@@ -370,6 +377,10 @@ export const proof = /** @type {const} */ ({
         const moved = _sourceForOf(using(ref(local), fold[4], [prior, closure]))
         assertStructurallySame(moved.statements[0], closure)
         assertStructurallySame(loopOf(moved, 1).source, source)
+        // There every statement keeps its place: the work the source writer moves the guard past stays before it.
+        const kept = forOfLoops(using(ref(local), fold[4], [prior, work])).statements
+        assertStructurallySame(kept.slice(0, 2), [prior, work])
+        assertStructurallySame(kept.map(statement => statement[0]), ['define', 'define', 'define', 'loop'])
     },
     // Graphs produced before tryFold used a recursive helper over
     // [cursor, ...variables]. Spell that helper directly so this proof

@@ -7,7 +7,8 @@
  * for the count and one for each variable. Anything else stays as it was,
  * so a helper that is not such a loop keeps its meaning and its spelling.
  *
- * Only the source writer runs this, after its other loop preparation.
+ * The source writer runs this, after its other loop preparation, and the
+ * IR's lowering runs {@link forOfLoops}, whose loops need not be source.
  *
  * @module
  *
@@ -133,9 +134,16 @@ const callOf = (id, value) => {
  * of that value where reading it twice would evaluate it twice. The
  * results are numbered from `first`.
  *
- * @type {(values: _Facts['holds']) => (block: Block, index: number, helper: _Helper, first: BindingId) => Block | null}
+ * For `asSource`, the block is one that source can write: the guard stands
+ * right before the loop, after the definitions of variables no round
+ * changes, so it must read as a source `for…of`. Otherwise every statement
+ * keeps its place, the guard before what followed it, and the loop and
+ * those definitions stand where the call stood, so the values are made in
+ * the order the fold made them, and the loop need not read as source.
+ *
+ * @type {(values: _Facts['holds'], asSource: boolean) => (block: Block, index: number, helper: _Helper, first: BindingId) => Block | null}
  */
-const dissolved = values => (block, index, { id, target, test, cursor, variables, round }, first) => {
+const dissolved = (values, asSource) => (block, index, { id, target, test, cursor, variables, round }, first) => {
     const rest = without(block, index)
     const calls = [...rest.statements.map(statement => statement[0] === 'define' && statement[3] === 'required' ? callOf(id, statement[2]) : null),
         exitValues(rest.exit).reduce(/** @type {(found: ReturnType<typeof callOf>, value: Value) => ReturnType<typeof callOf>} */ ((found, value) => found ?? callOf(id, value)), null)]
@@ -174,24 +182,26 @@ const dissolved = values => (block, index, { id, target, test, cursor, variables
     const constants = variables.flatMap((variable, k) => changed[Number(k)] || established(initial[Number(k)]) ? []
         : [/** @type {Statement} */ (['define', variable, initial[Number(k)], 'required'])])
     const moved = mapValues(value => answered(value) === -1 ? value : outcome[Number(answered(value))])(rest)
+    const following = moved.statements.slice(named === null ? place : place + 1).filter(statement => statement[0] !== 'define' || !results.includes(statement[1]))
+    if (!asSource) { return { statements: [...moved.statements.slice(0, place), ...constants, loop, ...following], exit: moved.exit } }
     /** @type {Block} */
     const candidate = { statements: [
         ...moved.statements.slice(0, guard), ...moved.statements.slice(guard + 1, place), ...constants,
-        moved.statements[Number(guard)], loop,
-        ...moved.statements.slice(named === null ? place : place + 1).filter(statement => statement[0] !== 'define' || !results.includes(statement[1])),
+        moved.statements[Number(guard)], loop, ...following,
     ], exit: moved.exit }
     return forOfLoopOf(candidate, place - 1 + constants.length) === null ? null : candidate
 }
 
-/** @type {(values: _Facts['holds'], block: Block, place: number, fold: _TryFold<Value>, first: number) => Block | null} */
-const folded = (values, block, place, fold, first) => {
+/** The block whose fold at `place` is its loop, for `asSource` as {@link dissolved} says, or null. @type {(values: _Facts['holds'], block: Block, place: number, fold: _TryFold<Value>, first: number, asSource: boolean) => Block | null} */
+const folded = (values, block, place, fold, first, asSource) => {
     const items = first + 1
     const helper = foldHelper(values, fold, first, items, first + 2, first + 3)
     const tuple = held(values, fold[4])
     if (helper === null || !(tuple instanceof Array) || tuple[0] !== 'array' || tuple[1].some(isSpread)) { return null }
     // A native loop initializes its variables before entering the iterable.
-    // Only inert initial values may cross that admission.
-    if (tuple === fold[4] && /** @type {readonly Value[]} */ (tuple[1]).some(value => !inert(value))) { return null }
+    // Only inert initial values may cross that admission. A loop that need
+    // not be source makes them after the iterable, where the fold does.
+    if (asSource && tuple === fold[4] && /** @type {readonly Value[]} */ (tuple[1]).some(value => !inert(value))) { return null }
     const initial = /** @type {readonly Value[]} */ (tuple[1]).map((value, k) => tuple === fold[4] || !(value instanceof Array) ? value : /** @type {Value} */ (['.', fold[4], k]))
     const invoke = /** @type {Value} */ (['()', ref(first), [['array', [0, ...initial]]]])
     const mapped = mapValues(value => value === fold ? invoke : value)(block)
@@ -208,7 +218,7 @@ const folded = (values, block, place, fold, first) => {
     const before = /** @type {readonly Statement[]} */ ([...sourceBlock?.statements ?? [], ['define', items, guard, 'required'], ['define', first, undefined, 'required']])
     /** @type {Block} */
     const staged = { statements: [...mapped.statements.slice(0, place).filter((_, k) => k !== old), ...before, ...mapped.statements.slice(place)], exit: mapped.exit }
-    return dissolved(values)(staged, place - (old === -1 ? 0 : 1) + before.length - 1, helper, Math.max(first + 3, after(helper.round)))
+    return dissolved(values, asSource)(staged, place - (old === -1 ? 0 : 1) + before.length - 1, helper, Math.max(first + 3, after(helper.round)))
 }
 
 /** The definitions, functions, handed bindings, folds and reference counts of one invocation. */
@@ -307,12 +317,13 @@ const factsOf = root => {
  * Every `for…of` helper of a tree dissolved into its loop, inner loops
  * first, and with it each binding that held nothing but a dissolved
  * helper's state at entry. Bindings the pass makes are numbered after the
- * tree's own.
+ * tree's own. Each loop is one that source can write where `asSource`
+ * holds, as {@link dissolved} says.
  *
- * @type {(block: Block, facts: _Facts, inherited: _Facts['passed']) => Block}
+ * @type {(block: Block, facts: _Facts, inherited: _Facts['passed'], asSource: boolean) => Block}
  */
-const pass = (block, { holds, passed, privateFolds }, inherited) => {
-    const dissolve = dissolved(holds)
+const pass = (block, { holds, passed, privateFolds }, inherited, asSource) => {
+    const dissolve = dissolved(holds, asSource)
     /** Whether a binding held a call's argument that nothing reads now. @type {(id: BindingId, scope: Block) => boolean} */
     const spent = (id, scope) => (mapHas(passed, id) || mapHas(inherited, id)) && reads(id)(scope) === 0
     /** @type {(block: Block, index: number) => Task<Result<Block, string>>} */
@@ -341,7 +352,7 @@ const pass = (block, { holds, passed, privateFolds }, inherited) => {
         /** @type {(k: number) => Task<Result<Block, string>>} */
         const attempt = k => k === sites.length ? each(block, 0) : bind(fresh(0), first => {
             const [fold, place] = sites[Number(k)]
-            const made = folded(holds, block, place, fold, first)
+            const made = folded(holds, block, place, fold, first, asSource)
             return made === null ? call(() => attempt(k + 1)) : bind(fresh(after(made) - first), () => each(made, 0))
         })
         return attempt(0)
@@ -350,15 +361,28 @@ const pass = (block, { holds, passed, privateFolds }, inherited) => {
 
 }
 
-/** The recovered loops of a source block, including loops exposed by inlining a callback. @type {(block: Block) => Block} */
-export const _sourceForOf = block => {
+/** The recovered loops of a block, including loops exposed by inlining a callback, each one that source can write where `asSource` holds. @type {(block: Block, asSource: boolean) => Block} */
+const recovered = (block, asSource) => {
     let facts = factsOf(block)
     const { passed } = facts
     let current = block
     while (true) {
-        const result = pass(current, facts, passed)
+        const result = pass(current, facts, passed, asSource)
         if (result === current) { return result }
         current = result
         facts = factsOf(result)
     }
 }
+
+/** The recovered loops of a source block, including loops exposed by inlining a callback. @type {(block: Block) => Block} */
+export const _sourceForOf = block => recovered(block, true)
+
+/**
+ * The recovered loops of a block for a backend that lowers FAST loops
+ * itself, such as the IR: each fold {@link _sourceForOf} recovers, and
+ * those whose variables start at values that do something, which stay
+ * after the iterable, where the fold makes them.
+ *
+ * @type {(block: Block) => Block}
+ */
+export const forOfLoops = block => recovered(block, false)
