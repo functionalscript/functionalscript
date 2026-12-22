@@ -202,6 +202,15 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(loop.variables, [total])
         assertStructurallySame(loop.body.statements, [define(sum, ['+', ['+', ref(total), ['.', ref(items), ['Number', ref(cursor)]]], ref(given)])])
         assertStructurallySame(read.exit, ['yield', [array([ref(loop.results[0]), ref(given)])]])
+        // Where statements keep their place, made initial values are defined in the order of the state tuple,
+        // a changed variable's before an unchanged one's.
+        const first = /** @type {Value} */ (['()', ref(given), [1]])
+        const second = /** @type {Value} */ (['()', ref(given), [2]])
+        const placed = forOfLoops(blockOf({ ...parts, argument: array([0, first, second]) }))
+        const [, made, unchangedMade, placedLoop, ...rest] = placed.statements
+        assert(made?.[0] === 'define' && unchangedMade?.[0] === 'define' && placedLoop?.[0] === 'loop' && rest.length === 0)
+        assertStructurallySame([made[2], unchangedMade], [first, define(other, second)])
+        assertStructurallySame(placedLoop[1].initial, [0, ref(made[1])])
         const defined = _sourceForOf(blockOf({ ...parts, argument: array([0, 0, array([])]) }))
         assertStructurallySame(defined.statements[0], define(other, array([])))
         assertStructurallySame(defined.exit, ['yield', [array([ref(loopOf(defined, 1).results[0]), ref(other)])]])
@@ -359,12 +368,13 @@ export const proof = /** @type {const} */ ({
         for (const failing of [call, array([call]), array([['...', source]]), capturingCall]) {
             stays(using(source, array([failing])))
         }
-        // A backend that lowers FAST loops itself takes them too: the guard first, then the loop, whose variable starts
-        // at that value, after the iterable, where the fold makes it.
+        // A backend that lowers FAST loops itself takes them too: the guard first, then that value, made after the
+        // iterable, where the fold makes it, and the loop, whose variable starts at it.
         for (const failing of [call, array([call]), capturingCall]) {
-            const [guard, loop, ...others] = forOfLoops(using(source, array([failing]))).statements
-            assert(guard?.[0] === 'define' && loop?.[0] === 'loop' && others.length === 0)
-            assertStructurallySame(loop[1].initial, [0, failing])
+            const [guard, start, loop, ...others] = forOfLoops(using(source, array([failing]))).statements
+            assert(guard?.[0] === 'define' && start?.[0] === 'define' && loop?.[0] === 'loop' && others.length === 0)
+            assertStructurallySame(start[2], failing)
+            assertStructurallySame(loop[1].initial, [0, ref(start[1])])
         }
         // The source must be evaluated once, before any following required work.
         stays(using(['()', source, []], fold[4]))

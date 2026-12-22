@@ -132,7 +132,8 @@ const callOf = (id, value) => {
  * and nothing else may read the guard's array. A variable no round changes
  * leaves the state: it is read as its value at entry, or as one definition
  * of that value where reading it twice would evaluate it twice. The
- * results are numbered from `first`.
+ * results are numbered from `first`, and the definitions of initial values
+ * of changed variables follow them.
  *
  * For `asSource`, the block is one that source can write: the guard stands
  * right before the loop, after the definitions of variables no round
@@ -174,13 +175,17 @@ const dissolved = (values, asSource) => (block, index, { id, target, test, curso
     const outcome = variables.map((variable, k) => changed[Number(k)] ? ref(results[Number(k)]) : established(initial[Number(k)]) ? initial[Number(k)] : ref(variable))
     const counted = mapEnds(target, next => [...next.slice(0, 1), ...kept(next.slice(1))])(
         substituted(variables, variables.map((variable, k) => changed[Number(k)] ? ref(variable) : outcome[Number(k)]))(round))
+    // Where every statement keeps its place, each initial value that is
+    // made is defined before the loop, in the order the state tuple makes
+    // them, and a changed variable starts from its definition.
+    const entry = asSource ? initial : initial.map((value, k) => changed[Number(k)] && !established(value) ? ref(first + variables.length + k) : value)
     /** @type {Statement} */
-    const loop = ['loop', { target, parameters: [cursor, ...kept(variables)], initial: [zero, ...kept(initial)], results: kept(results), body: {
+    const loop = ['loop', { target, parameters: [cursor, ...kept(variables)], initial: [zero, ...kept(entry)], results: kept(results), body: {
         statements: [['if', [], test, counted, { statements: [], exit: ['break', target, kept(variables).map(ref)] }]],
         exit: ['yield', []],
     } }]
-    const constants = variables.flatMap((variable, k) => changed[Number(k)] || established(initial[Number(k)]) ? []
-        : [/** @type {Statement} */ (['define', variable, initial[Number(k)], 'required'])])
+    const constants = variables.flatMap((variable, k) => established(initial[Number(k)]) || changed[Number(k)] && asSource ? []
+        : [/** @type {Statement} */ (['define', changed[Number(k)] ? first + variables.length + k : variable, initial[Number(k)], 'required'])])
     const moved = mapValues(value => answered(value) === -1 ? value : outcome[Number(answered(value))])(rest)
     const following = moved.statements.slice(named === null ? place : place + 1).filter(statement => statement[0] !== 'define' || !results.includes(statement[1]))
     if (!asSource) { return { statements: [...moved.statements.slice(0, place), ...constants, loop, ...following], exit: moved.exit } }
@@ -333,7 +338,7 @@ const pass = (block, { holds, passed, privateFolds }, inherited, asSource) => {
             return done(ok(read.length === block.statements.length ? block : { statements: read, exit: block.exit }))
         }
         const helper = helperOf(holds)(block.statements[Number(index)])
-        return helper === null ? each(block, index + 1) : bind(fresh(helper.variables.length), first => {
+        return helper === null ? each(block, index + 1) : bind(fresh((asSource ? 1 : 2) * helper.variables.length), first => {
             const made = dissolve(block, index, helper, first)
             return made === null ? each(block, index + 1) : each(made, 0)
         })
