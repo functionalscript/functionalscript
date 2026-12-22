@@ -90,15 +90,15 @@ const argument = (t, v) => isFloat(t)
 const printed = (t, x) => isFloat(t) ? `shown(${x});` : ctype(t).startsWith('u') ? `printf("%llu", (unsigned long long)${x});` : `printf("%lld", (long long)${x});`
 
 /**
- * The C text of a module and a driver that runs `fjs_start` first, where
- * the module has a memory, and `fjs_init`, where it has constants, then case `k` as the `k`th `case`, each answer
+ * The C text of a module and a driver that runs `fjs_start` first, which
+ * every module has, and `fjs_init`, where it has constants, then case `k` as the `k`th `case`, each answer
  * on a line of its own: a trap, or the fault of an address past the
  * memory, jumps back to the loop, which writes `trap`, and the trap's text
  * after it where `reasons` asks for it.
  *
- * @type {(text: string, start: boolean, init: boolean, cases: readonly (readonly [string, readonly Type[], readonly Type[], readonly (bigint | number)[]])[], reasons: boolean) => string}
+ * @type {(text: string, init: boolean, cases: readonly (readonly [string, readonly Type[], readonly Type[], readonly (bigint | number)[]])[], reasons: boolean) => string}
  */
-const driver = (text, start, init, cases, reasons) => [
+const driver = (text, init, cases, reasons) => [
     text,
     'static sigjmp_buf trapped;',
     'static void shown(double x) { if (x != x) { printf("nan"); } else { printf("%llx", (unsigned long long)fjsh_to_bits(x)); } }',
@@ -112,7 +112,7 @@ const driver = (text, start, init, cases, reasons) => [
     '}',
     'int main(void) {',
     '    fjs_catch = &trapped;',
-    ...(start ? ['    fjs_start();'] : []),
+    '    fjs_start();',
     ...(init ? ['    if (sigsetjmp(trapped, 1) != 0) { printf("init trap\\n"); return 0; }', '    fjs_init();'] : []),
     `    for (volatile int k = 0; k < ${cases.length}; k++) {`,
     `        if (sigsetjmp(trapped, 1) == 0) { one(k); printf("\\n"); } else { ${reasons ? 'printf("trap: %s\\n", fjs_trap_reason);' : 'printf("trap\\n");'} }`,
@@ -188,7 +188,7 @@ const runs = (m, reasons = false, init = true) => () => {
     // A debug build differs only where the module has a memory, whose addresses it checks.
     const builds = release.includes('fjsm_memory') ? [['release', release], ['debug', assertOk(emit(checked, true))]] : [['release', release]]
     for (const [build, text] of builds) {
-        for (const [cc, out] of ranBy(driver(text, text.includes('\nvoid fjs_start(void) {'), init && checked.constants.length > 0, cases, reasons))) {
+        for (const [cc, out] of ranBy(driver(text, init && checked.constants.length > 0, cases, reasons))) {
             const answers = out.split('\n').slice(0, -1)
             cases.forEach(([name, , , args], k) => assert.equal(answers[k], expected[k], `${cc}, ${build}: ${name}(${args.join(', ')})`))
         }
