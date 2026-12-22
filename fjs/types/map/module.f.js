@@ -30,7 +30,10 @@ export const empty = { references: noReferences, primitives: noPrimitives, order
 const primitiveKey = key => `${key === null ? 'null' : typeof key}:${String(key)}`
 
 /** @type {(id: bigint) => (slot: readonly [bigint, unknown, unknown]) => Sign} */
-const compareId = id => ([other]) => cmp(id)(other)
+const compareId = id => {
+    const c = cmp(id)
+    return ([other]) => c(other)
+}
 
 /**
  * A slot of this map, or null for an absent key. Only this module writes the
