@@ -33,6 +33,15 @@ export type _Part = readonly [product: string, at: Term]
 /** A field of a local, at any depth: the local's name and the keys from it, none for the local itself. */
 export type _Reach = readonly [root: string, keys: readonly string[]]
 
+/** What the values that leave for a block are read from: the block's label and the fields. */
+export type _Left = readonly [label: string, from: readonly _Reach[]]
+
+/** What a term's value is read from, and what the values that leave it for the blocks around it are. */
+export type _Reached = readonly [from: readonly _Reach[], left: readonly _Left[]]
+
+/** A label around a term: the keys that its block is asked for, or null for a loop, which a `br` repeats. */
+export type _Asked = readonly [label: string, keys: readonly string[] | null]
+
 /** How a term's context takes its value: it takes it over, so that it owns it, or it only borrows it. */
 export type _Mode = 'take' | 'read'
 
