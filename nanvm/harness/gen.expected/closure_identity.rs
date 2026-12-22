@@ -20,7 +20,7 @@ pub fn module() -> Any {
         Function::function_with_text({ fn fjs_3(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _frame = _self.frame();
             _frame.item(0).dot(Index::Element(0)).to_any()
-        } fjs_3 }, 0, [_b299.clone()], Some(String::from_static(&LITERAL_1))).to_any()
+        } fjs_3 }, 0, [_b299], Some(String::from_static(&LITERAL_1))).to_any()
     } fjs_4 }, length: 0, text: Some(&LITERAL_0) };
     let _b4: Any = Function::from_static(&FUNCTION_4).to_any();
     static FUNCTION_11: StaticFunction = StaticFunction { code: { fn fjs_11(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
@@ -28,7 +28,7 @@ pub fn module() -> Any {
         Function::function_with_text({ fn fjs_10(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _frame = _self.frame();
             _frame.item(0).dot(Index::Element(0)).to_any()
-        } fjs_10 }, 0, [_b740.clone()], Some(String::from_static(&LITERAL_1))).to_any()
+        } fjs_10 }, 0, [_b740], Some(String::from_static(&LITERAL_1))).to_any()
     } fjs_11 }, length: 0, text: Some(&LITERAL_0) };
     let _b11: Any = Function::from_static(&FUNCTION_11).to_any();
     [(String::from_static(&LITERAL_2), {

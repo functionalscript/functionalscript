@@ -10,7 +10,7 @@
  *
  * @import { Result } from '../../../types/result/types.ts'
  * @import { BindingId, Block, Entry, Exit, Item, Loop, Statement, Value } from '../../../js/ast/types.ts'
- * @import { ArmOf, LoopParamOf, Term, Type } from '../../types.ts'
+ * @import { ArmOf, Interface, LoopParamOf, Term, Type } from '../../types.ts'
  * @import { AstImport } from '../../../compiler/ast/types.ts'
  * @import { _FirstCast, _Global, _Import, _Sourced, _LowerBlock, _LowerStatement, _LowerValue, _Meaning, _Part, _Scope, _Tail } from '../types.ts'
  */
@@ -23,6 +23,7 @@ import { block, bool, br, call, cast, constant, eq, equal, exact, f64, false_, g
 import { asAny, boolean, isAny, isFloat, numbered, numberPath, numeric } from '../numbers/module.f.js'
 import { bindTerm, casts, getOf, isPure, l1Of, linking, pure, refuse, settled, standsFor, values } from '../scope/module.f.js'
 import { objectBuilderOf, objectBuilt } from '../spread/module.f.js'
+import { arities } from '../../runtime/containers/module.f.js'
 import { show } from '../../print/module.f.js'
 import { structurallySame } from '../../../types/object/structurally_same/module.f.js'
 import { localOf } from '../view/module.f.js'
@@ -555,6 +556,63 @@ export const calling = (s, f, ft) => {
     const fnName = `${localOf(f, 'call')}.function`
     const fn = onlyFunctions ? f : cast(func, f, fnName, get(fnName))
     return ok(args => linked === null ? call('Functions', 'call', [fn, args]) : call('self', linked, [callee, args]))
+}
+
+/** The most parameters of a function of fixed code (M4). */
+const mostFixed = arities.length - 1
+
+/** Whether a module imports the `Arrays` rows of fixed code. @type {(imports: readonly (readonly [string, Interface])[]) => boolean} */
+const fixing = imports => imports.some(([k, i]) => k === 'Arrays' && i.functions.some(([name]) => name === 'call_0'))
+
+/**
+ * The arity of the fixed code of a function `f` of `group` (M4): one whose code takes its arguments one by one, not as an
+ * array; or `null` for one of a group, of a rest parameter or of more than
+ * three parameters, and in a module that imports no `Arrays` that makes one.
+ *
+ * @type {(imports: readonly (readonly [string, Interface])[], f: { readonly parameters: readonly unknown[], readonly rest: unknown }, group: unknown) => number | null}
+ */
+export const fixedOf = (imports, { parameters, rest }, group) => group === undefined && rest === null && parameters.length <= mostFixed && fixing(imports) ? parameters.length : null
+
+/** The parameters of a lifted code: `#self` and `#args`, or `#self` and one `#aj` for each of `p`, fixed. @type {(p: number | null) => readonly (readonly [string, Type])[]} */
+export const codeParams = p => [['#self', func], ...p === null ? /** @type {const} */ ([['#args', only(any, 'array')]]) : arities.slice(0, p).map(j => /** @type {const} */ ([`#a${j}`, any]))]
+
+/** The row of `Arrays` that begins a function in place: `fixed_begin_p` for a fixed code of `p` parameters, else `function_begin`. @type {(p: number | null) => string} */
+const begunOf = p => p === null ? 'function_begin' : `fixed_begin_${p}`
+
+/**
+ * A function value of code `c`, fixed of `p` parameters or not, and
+ * `length`, of no text, built in place from its captures `xs`: a slot per
+ * capture, with no frame array (M2B).
+ *
+ * @type {(p: number | null, c: Term, length: Term) => (xs: readonly Term[]) => Term}
+ */
+export const builtOf = (p, c, length) => xs => xs.reduce((g, x) => call('Arrays', 'function_push', [g, x]),
+    call('Arrays', begunOf(p), [c, n(BigInt(xs.length)), length, constant('Any', 'undefined')]))
+
+/** A function value of code `c`, the empty frame `frame` and `length`, of no text: `fixed_begin_p` of no captures for a fixed code of `p` parameters, else `make_function`. @type {(p: number | null, c: Term, frame: Term, length: Term) => Term} */
+export const madeOf = (p, c, frame, length) => p === null
+    ? call('Functions', 'make_function', [c, frame, length, constant('Any', 'undefined')])
+    : call('Arrays', begunOf(p), [c, n(0n), length, constant('Any', 'undefined')])
+
+/**
+ * The call of a callee `f` of type `ft`, a term that does nothing, on the
+ * arguments `xs`, which do nothing, with no array of them (M4): `call_k`
+ * of a value that holds functions alone, and of one of `any`, a `match`
+ * whose arm for a function is `call_k` and whose other arm is `slow`, the
+ * call on an array of them; or `null` for more than three arguments, a
+ * callee of no other type, or a module that imports no `Arrays` that
+ * calls so.
+ *
+ * @type {(s: _Scope, f: Term, ft: Type, xs: readonly Term[], slow: () => Term) => Term | null}
+ */
+export const fixedCall = (s, f, ft, xs, slow) => {
+    if (xs.length > mostFixed || !fixing(s.ir.imports) || ft[0] !== 'sealed') { return null }
+    const held = ft[3] ?? kinds
+    const k = `call_${xs.length}`
+    if (held.length > 0 && held.every(x => x === 'function')) { return call('Arrays', k, [f, ...xs]) }
+    if (!isAny(ft) || !held.includes('function') || l1Of(s, 'call') === null) { return null }
+    const name = `${localOf(f, 'call')}.fixed`
+    return match(f, [[['function'], name, call('Arrays', k, [get(name), ...xs])], [null, `${name}.other`, slow()]])
 }
 
 // operators of a program
