@@ -729,6 +729,42 @@ export const proof = {
             '        $1',
             '    die(q.s)',
         ]),
+        // A field of a product that holds no counted value is read where the product is computed, as it is.
+        plainField: () => golden(module_([['c', u(16)], ['b', bool], ['k', f64]], f64, let_('s', fromUnit(c), s => let_('t', field(if_(b, make([['a', get('k')]]), make([['a', one]])), 'a'), t => add(t, float(length(s)))))), [
+            'fn f(c: u(16), b: bool, k: f64) -> f64 =',
+            '    let s = String.from_unit(c)',
+            '    let $0 =',
+            '        let t = (if b then { a: k } else { a: 1.0 as f64 }).a',
+            '        add(t, float(String.length(s)))',
+            '    let $1 = Any.drop(s)',
+            '    $0',
+        ]),
+        // A field of a local that is a product of no counted value is read from the local, which owns nothing: an
+        // owned local moves at its last use while the field is still read.
+        plainLive: () => golden(module_([['c', u(16)], ['k', f64]], f64, let_('p', make([['a', get('k')]]), p => let_('s', fromUnit(c), s => let_('q', s, q => add(float(length(q)), field(p, 'a')))))), [
+            'fn f(c: u(16), k: f64) -> f64 =',
+            '    let p = { a: k }',
+            '    let s = String.from_unit(c)',
+            '    let q = s',
+            '    let $0 = add(float(String.length(q)), p.a)',
+            '    let $1 = Any.drop(q)',
+            '    $0',
+        ]),
+        // A product local moves whole at its last use where some of its fields are counted and some are not.
+        mixedMove: () => golden(module_([['c', u(16)], ['k', f64]], f64, let_('p', make([['s', fromUnit(c)], ['n', get('k')]]), p => let_('q', p, q => add(field(q, 'n'), float(length(field(q, 's'))))))), [
+            'fn f(c: u(16), k: f64) -> f64 =',
+            '    let p = { s: String.from_unit(c), n: k }',
+            '    let q = p',
+            '    let $0 = add(q.n, float(String.length(q.s)))',
+            '    let $1 = Any.drop(q.s)',
+            '    $0',
+        ]),
+        // A parameter of a loop may be a product that holds no counted value.
+        plainParam: () => golden(module_([['k', f64]], f64, loop('L', [['v', ['product', [['a', f64]]], make([['a', get('k')]])]], v => field(v, 'a'))), [
+            'fn f(k: f64) -> f64 =',
+            '    loop L (v: { a: f64 } = { a: k })',
+            '        v.a',
+        ]),
         // A product local that still owns every field moves whole at its last use.
         whole: () => golden(module_([['c', u(16)]], string, let_('p', make([['x', fromUnit(c)], ['y', fromUnit(c)]]), p => let_('q', p, q => concat(field(q, 'x'), field(q, 'y'))))), [
             'fn f(c: u(16)) -> any.only(string) =',
@@ -1235,42 +1271,6 @@ export const proof = {
             '    let r = Lin.open()',
             '    let p = { x: r }',
             '    Lin.close(p.x)',
-        ]),
-        // A field of a product that holds no counted value is read where the product is computed, as it is.
-        plainField: () => golden(module_([['c', u(16)], ['b', bool], ['k', f64]], f64, let_('s', fromUnit(c), s => let_('t', field(if_(b, make([['a', get('k')]]), make([['a', one]])), 'a'), t => add(t, float(length(s)))))), [
-            'fn f(c: u(16), b: bool, k: f64) -> f64 =',
-            '    let s = String.from_unit(c)',
-            '    let $0 =',
-            '        let t = (if b then { a: k } else { a: 1.0 as f64 }).a',
-            '        add(t, float(String.length(s)))',
-            '    let $1 = Any.drop(s)',
-            '    $0',
-        ]),
-        // A field of a local that is a product of no counted value is read from the local, which owns nothing: an
-        // owned local moves at its last use while the field is still read.
-        plainLive: () => golden(module_([['c', u(16)], ['k', f64]], f64, let_('p', make([['a', get('k')]]), p => let_('s', fromUnit(c), s => let_('q', s, q => add(float(length(q)), field(p, 'a')))))), [
-            'fn f(c: u(16), k: f64) -> f64 =',
-            '    let p = { a: k }',
-            '    let s = String.from_unit(c)',
-            '    let q = s',
-            '    let $0 = add(float(String.length(q)), p.a)',
-            '    let $1 = Any.drop(q)',
-            '    $0',
-        ]),
-        // A product local moves whole at its last use where some of its fields are counted and some are not.
-        mixedMove: () => golden(module_([['c', u(16)], ['k', f64]], f64, let_('p', make([['s', fromUnit(c)], ['n', get('k')]]), p => let_('q', p, q => add(field(q, 'n'), float(length(field(q, 's'))))))), [
-            'fn f(c: u(16), k: f64) -> f64 =',
-            '    let p = { s: String.from_unit(c), n: k }',
-            '    let q = p',
-            '    let $0 = add(q.n, float(String.length(q.s)))',
-            '    let $1 = Any.drop(q.s)',
-            '    $0',
-        ]),
-        // A parameter of a loop may be a product that holds no counted value.
-        plainParam: () => golden(module_([['k', f64]], f64, loop('L', [['v', ['product', [['a', f64]]], make([['a', get('k')]])]], v => field(v, 'a'))), [
-            'fn f(k: f64) -> f64 =',
-            '    loop L (v: { a: f64 } = { a: k })',
-            '        v.a',
         ]),
         // A parameter of a loop that is a product of a counted value would borrow its fields: the checker refuses it, and so does the pass.
         productParam: () => refused(module_([['c', u(16)]], u(31), let_('s', fromUnit(c), s => loop('L', [['v', ['product', [['s', string]]], make([['s', s]])]], v => length(field(v, 's'))))),
