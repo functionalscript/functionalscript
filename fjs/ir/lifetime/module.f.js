@@ -90,7 +90,7 @@
 
 import { assert, assertNotNullish } from '../../asserts/module.f.js'
 import { error, ok, okList } from '../../types/result/module.f.js'
-import { at, empty, fromEntries, remove, setReplace } from '../../types/ordered_map/module.f.js'
+import { at, empty, fromEntries, setReplace } from '../../types/ordered_map/module.f.js'
 import { checkPlain } from '../check/module.f.js'
 import { definedBy, equal, fieldName, freshName, interfacesOf, isCopy, isLocalName, isOwn, never } from '../module.f.js'
 import { quote, show } from '../print/module.f.js'
