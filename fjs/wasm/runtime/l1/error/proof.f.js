@@ -3,7 +3,7 @@ import { entry } from '../../../../types/object/entry/module.f.js'
 import { error } from './module.f.js'
 
 /** The entries that copy the common runtime's text, not NaNVM's: a static's that NaNVM never threw for. */
-const fromRuntime = /** @type {const} */ (['fromEntriesNotAnArray', 'fromEntriesEntry'])
+const fromRuntime = /** @type {const} */ (['fromEntriesNotAnArray', 'fromEntriesEntry', 'unpairedSurrogate'])
 
 export const proof = {
     // Each value is NaNVM's shape: the error's name, a colon, the message, but those that copy the common runtime's,
