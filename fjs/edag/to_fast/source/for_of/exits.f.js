@@ -13,19 +13,13 @@
  * @import { List } from '../../../../types/list/types.ts'
  */
 
-import { callback, held } from './fold.f.js'
+import { callback, established, held, ref } from './fold.f.js'
 import { isSpread } from '../../../../js/ast/module.f.js'
 import { mapValues, reads } from '../../../../js/ast/control/module.f.js'
 import { concat } from '../../../../types/list/module.f.js'
 import { toArray } from '../../../../types/list/alt/module.f.js'
 import { generate } from '../../../../types/array/generate/module.f.js'
 import { structurallySame } from '../../../../types/object/structurally_same/module.f.js'
-
-/** @type {(id: BindingId) => Value} */
-const ref = id => ['ref', id]
-
-/** Whether a value is read without evaluating anything. @type {(value: Value) => boolean} */
-const established = value => !(value instanceof Array) || value[0] === 'ref'
 
 /** @type {(value: Value) => Value} */
 const guarded = input => ['if', ['instanceof', input, 'Array'], { statements: [], exit: ['yield', [input]] }, { statements: [], exit: ['yield', [['array', [['...', input]]]]] }]

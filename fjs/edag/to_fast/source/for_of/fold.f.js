@@ -15,7 +15,10 @@ import { structurallySame } from '../../../../types/object/structurally_same/mod
 import { mapGet, mapHas } from '../../../../types/map/module.f.js'
 
 /** @type {(id: BindingId) => Value} */
-const ref = id => ['ref', id]
+export const ref = id => ['ref', id]
+
+/** Whether a value is read without evaluating anything. @type {(value: Value) => boolean} */
+export const established = value => !(value instanceof Array) || value[0] === 'ref'
 
 /** @type {(values: _Facts['holds'], value: Value) => Value} */
 export const held = (values, value) => {

@@ -18,7 +18,7 @@
  * @import { _Facts, _Helper } from './types.ts'
  */
 
-import { firstFold, foldHelper, held } from './fold.f.js'
+import { established, firstFold, foldHelper, held, ref } from './fold.f.js'
 import { exited } from './exits.f.js'
 import { hoisted } from './hoist.f.js'
 import { isSpread, operatorOperands, unskipped } from '../../../../js/ast/module.f.js'
@@ -30,12 +30,6 @@ import { generate } from '../../../../types/array/generate/module.f.js'
 import { empty, mapEntries, mapGet, mapHas, mapSet } from '../../../../types/map/module.f.js'
 import { structurallySame } from '../../../../types/object/structurally_same/module.f.js'
 import { ok, unwrap } from '../../../../types/result/module.f.js'
-
-/** @type {(id: BindingId) => Value} */
-const ref = id => ['ref', id]
-
-/** Whether a value is read without evaluating anything. @type {(value: Value) => boolean} */
-const established = value => !(value instanceof Array) || value[0] === 'ref'
 
 /** A binding that can disappear when its last reader is removed. @type {(value: Value) => boolean} */
 const inert = value => !(value instanceof Array) || value[0] === 'ref'

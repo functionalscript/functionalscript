@@ -18,15 +18,10 @@
  * @import { List } from '../../../../types/list/types.ts'
  */
 
+import { established, ref } from './fold.f.js'
 import { isSpread, keyOperands, mapOperator, operatorOperands, unskipped } from '../../../../js/ast/module.f.js'
 import { concat, reverse } from '../../../../types/list/module.f.js'
 import { toArray } from '../../../../types/list/alt/module.f.js'
-
-/** @type {(id: BindingId) => Value} */
-const ref = id => ['ref', id]
-
-/** Whether a value is read without evaluating anything. @type {(value: Value) => boolean} */
-const established = value => !(value instanceof Array) || value[0] === 'ref'
 
 /** The operands a value always makes, in order. @type {(value: Value) => readonly Value[]} */
 const always = value => {

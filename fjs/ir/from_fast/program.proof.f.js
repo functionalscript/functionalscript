@@ -1209,7 +1209,7 @@ export const proof = {
         // A fold that is not the first work of its statement is named before it, after what the statement makes
         // first, unless a step between those operands can fail: a spread into an array, a method's member read,
         // or a computed key. Then it stays a fold, and the lowering refuses it.
-        const sum = '(() => { let t = 0; for (const x of a) { t = t + x } return t })()'
+        const sum = /** @type {string} */ ('(() => { let t = 0; for (const x of a) { t = t + x } return t })()')
         for (const text of [
             'export const f = (a, o) => { let t = o; for (const x of a) { t = { ...t, [x]: 1 } } return { ...t, z: 1 } }\n',
             `export const f = (a, g) => g(1, ${sum})\n`,

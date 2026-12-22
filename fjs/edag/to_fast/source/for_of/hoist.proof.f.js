@@ -5,11 +5,9 @@
  * @import { BindingId, Block, Statement, Value, _TryFold } from '../../../../js/ast/types.ts'
  */
 
+import { ref } from './fold.f.js'
 import { assertEq, assertStructurallySame } from '../../../../asserts/module.f.js'
 import { hoisted } from './hoist.f.js'
-
-/** @type {(id: BindingId) => Value} */
-const ref = id => ['ref', id]
 
 /** @type {(value: Value) => Block} */
 const yielding = value => ({ statements: [], exit: ['yield', [value]] })
