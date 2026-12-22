@@ -1,5 +1,5 @@
 diff --git a/nanvm/lib/src/vm/any/mod.rs b/nanvm/lib/src/vm/any/mod.rs
-index 6c173fa..d30148c 100644
+index 4d4a48c1..fc65104d 100644
 --- a/nanvm/lib/src/vm/any/mod.rs
 +++ b/nanvm/lib/src/vm/any/mod.rs
 @@ -80,7 +80,7 @@ pub enum Ref<'a> {
@@ -20,7 +20,7 @@ index 6c173fa..d30148c 100644
  /// type under that type's name. Only this crate implements it.
  ///
  /// # Safety
-@@ -146,7 +146,7 @@ unsafe fn release(v: Internal) {
+@@ -128,7 +128,7 @@ impl Drop for Any {
 
  impl ViewAny<'_> {
      /// `===`. A number, a string and a bigint are equal by their value.
@@ -29,7 +29,7 @@ index 6c173fa..d30148c 100644
      /// bytes wherever it is: `undefined`, `null` and a boolean have nothing
      /// else, and an object, an array and a function are what they point at.
      pub fn strict_eq(self, other: ViewAny<'_>) -> bool {
-@@ -173,7 +173,7 @@ impl PartialEq for Any {
+@@ -155,7 +155,7 @@ impl PartialEq for Any {
  }
 
  impl Any {
@@ -38,7 +38,7 @@ index 6c173fa..d30148c 100644
      ///
      /// # Safety
      ///
-@@ -183,19 +183,19 @@ impl Any {
+@@ -165,19 +165,19 @@ impl Any {
          Self(v)
      }
 
@@ -61,7 +61,7 @@ index 6c173fa..d30148c 100644
          self.0.type_()
      }
 
-@@ -240,7 +240,7 @@ impl Any {
+@@ -222,7 +222,7 @@ impl Any {
          match self.type_() {
              Type::Undefined => Ref::Nullish(Nullish::Undefined),
              Type::Null => Ref::Nullish(Nullish::Null),
@@ -71,23 +71,19 @@ index 6c173fa..d30148c 100644
              Type::String => Ref::String(typed(self)),
              Type::BigInt => Ref::BigInt(typed(self)),
 diff --git a/nanvm/lib/src/vm/function/mod.rs b/nanvm/lib/src/vm/function/mod.rs
-index df818f7..be5b17c 100644
+index 8c3b3ea1..d8eba6f6 100644
 --- a/nanvm/lib/src/vm/function/mod.rs
 +++ b/nanvm/lib/src/vm/function/mod.rs
-@@ -6,10 +6,10 @@ mod values;
- pub use values::Values;
-
- use crate::vm::{
--    Any, Array, StaticFunction, String, ViewAny, ViewFunction,
-+    Any, Array, StaticFunction, String, ViewFunction,
+@@ -11,7 +11,7 @@ use crate::vm::{
+     Any, Array, StaticFunction, String, ViewFunction,
      any::Typed,
      error,
--    internal::value::{Internal, Ownership, Type, allocate, free, retain},
-+    internal::value::{Internal, Type, allocate, free, retain},
+-    internal::value::{Internal, Ownership, Type, allocate, retain},
++    internal::value::{Internal, Type, allocate, retain},
+     storage::values,
      throw,
  };
-
-@@ -18,12 +18,21 @@ enum Text {
+@@ -21,12 +21,21 @@ enum Text {
      Vm(String),
  }
 
@@ -109,7 +105,7 @@ index df818f7..be5b17c 100644
  /// Rust code for a compiler-generated function, a runtime closure or a host
  /// function. The function called and its arguments are seen for the call.
  pub type StaticCode = fn(ViewFunction<'_>, Values<'_>) -> Any;
-@@ -72,9 +81,8 @@ impl<const N: usize> CaptureFrame for [Any; N] {
+@@ -75,9 +84,8 @@ impl<const N: usize> CaptureFrame for [Any; N] {
  }
 
  /// What follows the captured values in the block of a function group: how
@@ -121,7 +117,7 @@ index df818f7..be5b17c 100644
  #[repr(C)]
  struct Members {
      count: usize,
-@@ -96,10 +104,9 @@ const fn block_bytes(frame: usize, members: usize) -> usize {
+@@ -99,10 +107,9 @@ const fn block_bytes(frame: usize, members: usize) -> usize {
  unsafe fn members(v: Internal) -> *mut Members {
      // SAFETY: the members follow the `len` captured values the value points at.
      unsafe {
@@ -135,24 +131,18 @@ index df818f7..be5b17c 100644
      }
  }
 
-@@ -120,6 +127,7 @@ unsafe fn entries<'a>(v: Internal) -> &'a [Entry] {
- ///
- /// `v` is a function built while the program runs, whose block nothing keeps.
- pub(in crate::vm) unsafe fn destroy(v: Internal) {
-+    let data = v.ptr();
-     let frame = v.len() as usize;
-     // SAFETY: by the caller's contract.
+@@ -131,15 +138,17 @@ pub(in crate::vm) unsafe fn drop_members(v: Internal) -> usize {
      unsafe {
-@@ -130,14 +138,14 @@ pub(in crate::vm) unsafe fn destroy(v: Internal) {
+         let members = members(v);
+         let count = (*members).count;
++        // Read the frame length while the member entry is still live.
++        let frame = v.len() as usize;
+         core::ptr::drop_in_place(core::ptr::slice_from_raw_parts_mut(
+             (&raw mut (*members).entries).cast::<Entry>(),
              count,
          ));
-         core::ptr::drop_in_place(core::ptr::slice_from_raw_parts_mut(
--            v.ptr().cast_mut().cast::<Any>(),
-+            data.cast_mut().cast::<Any>(),
-             frame,
-         ));
--        free(v.ptr(), block_bytes(frame, count));
-+        free(data, block_bytes(frame, count));
+-        block_bytes(v.len() as usize, count)
++        block_bytes(frame, count)
      }
  }
 
@@ -160,8 +150,8 @@ index df818f7..be5b17c 100644
 +/// A callable value identified by its static descriptor or its entry in a closure group.
  #[derive(Clone)]
  #[repr(transparent)]
- pub struct Function(Any);
-@@ -180,7 +188,7 @@ impl Function {
+ pub struct Function(ManuallyDrop<Any>);
+@@ -198,7 +207,7 @@ impl Function {
          // members; any other points at a descriptor of the program.
          unsafe {
              if v.is_dyn() {
@@ -170,7 +160,7 @@ index df818f7..be5b17c 100644
              } else {
                  Kind::Static(&*v.ptr().cast::<StaticFunction>())
              }
-@@ -202,8 +210,13 @@ impl Function {
+@@ -220,8 +229,13 @@ impl Function {
          // SAFETY: the block has room for the captured values, the member
          // count and the members, in that order, and is kept once.
          unsafe {
@@ -186,7 +176,7 @@ index df818f7..be5b17c 100644
              (&raw mut (*members).count).write(N);
              (&raw mut (*members).entries)
                  .cast::<[Entry; N]>()
-@@ -214,7 +227,15 @@ impl Function {
+@@ -232,7 +246,15 @@ impl Function {
      }
 
      fn new(code: StaticCode, length: u32, frame: impl CaptureFrame, text: Option<Text>) -> Self {
@@ -203,7 +193,7 @@ index df818f7..be5b17c 100644
      }
 
      /// Construct sibling closures over a shared frame and return the first member.
-@@ -225,6 +246,7 @@ impl Function {
+@@ -243,6 +265,7 @@ impl Function {
          Self::dynamic(
              frame,
              entries.map(|entry| Entry {
@@ -211,36 +201,20 @@ index df818f7..be5b17c 100644
                  code: entry.code,
                  length: entry.length,
                  text: entry.text.map(Text::Utf8),
-@@ -242,9 +264,9 @@ impl Function {
+@@ -260,9 +283,9 @@ impl Function {
          // SAFETY: a counted function points at a live group, which the new
          // value keeps once more.
          unsafe {
 -            assert!(index < entries(v).len());
 +            let sibling = Internal::member(core::ptr::from_ref(&entries(v)[index]).cast());
              retain(v.ptr());
--            Self(Any::from_internal(v.with_index(index as u16)))
-+            Self(Any::from_internal(sibling))
+-            Self::of(Any::from_internal(v.with_index(index as u16)))
++            Self::of(Any::from_internal(sibling))
          }
      }
 
-@@ -256,7 +278,14 @@ impl Function {
-         let v = self.0.internal();
-         // SAFETY: a function points at `len` captured values, none for a
-         // constant, which live while it does.
--        Values::new(unsafe { v.items::<ViewAny<'_>>(v.len() as usize) })
-+        if !v.is_dyn() {
-+            return Values::new(&[]);
-+        }
-+        unsafe {
-+            let data = group_data(v.payload());
-+            let len = data.sub(8).cast::<u64>().read() as u32;
-+            Values::new(core::slice::from_raw_parts(data.cast(), len as usize))
-+        }
-     }
-
-     pub(crate) fn address(&self) -> usize {
 diff --git a/nanvm/lib/src/vm/internal/value.rs b/nanvm/lib/src/vm/internal/value.rs
-index 12d4357..3f7f212 100644
+index 12d43577..3f7f2124 100644
 --- a/nanvm/lib/src/vm/internal/value.rs
 +++ b/nanvm/lib/src/vm/internal/value.rs
 @@ -1,193 +1,207 @@
@@ -697,7 +671,7 @@ index 12d4357..3f7f212 100644
 
      #[test]
 diff --git a/nanvm/lib/src/vm/static_value.rs b/nanvm/lib/src/vm/static_value.rs
-index 85803e8..b36566a 100644
+index ce522d78..1d9e38ee 100644
 --- a/nanvm/lib/src/vm/static_value.rs
 +++ b/nanvm/lib/src/vm/static_value.rs
 @@ -1,9 +1,5 @@
@@ -715,10 +689,10 @@ index 85803e8..b36566a 100644
 @@ -14,7 +10,7 @@ use crate::{
      sign::Sign,
      vm::{
-         Any, Nullish, Number, StaticCode,
+         Any, Nullish, Number, StaticCode, ViewAny, ViewString,
 -        internal::value::{Internal, Ownership, Type},
 +        internal::value::{Internal, Literal, Ownership, Type},
-         storage::{bigint::sign_index, string::form},
+         storage::{bigint::sign_index, object::Slot, string::form},
      },
  };
 @@ -50,12 +46,28 @@ impl StaticAny {
@@ -807,7 +781,7 @@ index 85803e8..b36566a 100644
      })
  }
 
-@@ -159,39 +166,35 @@ pub const fn ascii(units: &'static [u8]) -> StaticString {
+@@ -159,43 +166,39 @@ pub const fn ascii(units: &'static [u8]) -> StaticString {
      assert!(units.is_ascii());
      assert!(units.len() <= u32::MAX as usize);
      // SAFETY: `units` live as long as the program.
@@ -827,6 +801,12 @@ index 85803e8..b36566a 100644
  }
 
  impl StaticString {
+-    pub(in crate::vm) const fn internal(&self) -> Internal {
+-        self.0
++    pub(in crate::vm) const fn internal(&'static self) -> Internal {
++        StaticAny::string(self).internal()
+     }
+
      /// The constant as a value: a copy.
 -    pub(in crate::vm) const fn any(&self) -> Any {
 -        StaticAny(self.0).load()
@@ -857,7 +837,7 @@ index 85803e8..b36566a 100644
      }
  }
 
-@@ -205,14 +208,10 @@ impl StaticBigInt {
+@@ -209,14 +212,10 @@ impl StaticBigInt {
  pub const unsafe fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
      assert!(words.len() <= u32::MAX as usize);
      // SAFETY: `words` live as long as the program.
@@ -876,17 +856,19 @@ index 85803e8..b36566a 100644
      })
  }
 
-@@ -221,13 +220,16 @@ pub const unsafe fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
- /// value has: two constants of equal items, or of none, are two arrays.
+@@ -227,7 +226,7 @@ pub const unsafe fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
+ /// otherwise have no size, and no address of its own.
  #[repr(C)]
  pub struct StaticArray<const N: usize> {
 -    identity: u64,
 +    length: u64,
-     items: [StaticAny; N],
+     items: [ViewAny<'static>; N],
  }
 
- impl<const N: usize> StaticArray<N> {
-     pub const fn new(items: [StaticAny; N]) -> Self {
+@@ -245,7 +244,10 @@ impl<const N: usize> StaticArray<N> {
+             items[i] = ViewAny::constant(constants[i]);
+             i += 1;
+         }
 -        Self { identity: 0, items }
 +        Self {
 +            length: N as u64,
@@ -895,17 +877,17 @@ index 85803e8..b36566a 100644
      }
  }
 
-@@ -235,7 +237,7 @@ impl<const N: usize> StaticArray<N> {
- /// unique keys, held as [`StaticArray`] holds its items.
+@@ -254,7 +256,7 @@ impl<const N: usize> StaticArray<N> {
+ /// counted object, under the one type both are read as.
  #[repr(C)]
  pub struct StaticObject<const N: usize> {
 -    identity: u64,
 +    length: u64,
-     slots: [[StaticAny; 2]; N],
+     slots: [Slot<'static>; N],
  }
 
-@@ -247,7 +249,10 @@ impl<const N: usize> StaticObject<N> {
-             slots[i] = [StaticAny::string(properties[i].0), properties[i].1];
+@@ -275,7 +277,10 @@ impl<const N: usize> StaticObject<N> {
+             };
              i += 1;
          }
 -        Self { identity: 0, slots }
@@ -917,15 +899,15 @@ index 85803e8..b36566a 100644
  }
 
 diff --git a/nanvm/lib/src/vm/storage/array.rs b/nanvm/lib/src/vm/storage/array.rs
-index 12af85b..90e9f36 100644
+index ee117189..b0895a45 100644
 --- a/nanvm/lib/src/vm/storage/array.rs
 +++ b/nanvm/lib/src/vm/storage/array.rs
-@@ -35,11 +35,12 @@ impl Array {
-     pub(in crate::vm) fn as_slice(&self) -> &[Any] {
+@@ -54,11 +54,12 @@ impl Array {
+     pub(in crate::vm) fn as_slice(&self) -> &[ViewAny<'_>] {
          let v = self.0.internal();
          // SAFETY: an array points at `len` values, which live while it does.
--        unsafe { v.items(v.len() as usize) }
-+        unsafe { v.items(v.block_len() as usize) }
+-        unsafe { values(v, v.len() as usize) }
++        unsafe { values(v, v.block_len() as usize) }
      }
 
      pub(in crate::vm) fn length(&self) -> u32 {
@@ -936,11 +918,11 @@ index 12af85b..90e9f36 100644
 
      /// Panics if the index is out of bounds.
 diff --git a/nanvm/lib/src/vm/storage/object.rs b/nanvm/lib/src/vm/storage/object.rs
-index 0ee1387..a9ee7e2 100644
+index f334be34..3f30449d 100644
 --- a/nanvm/lib/src/vm/storage/object.rs
 +++ b/nanvm/lib/src/vm/storage/object.rs
-@@ -66,10 +66,11 @@ impl Object {
-     pub(in crate::vm) fn slots(&self) -> &[Slot] {
+@@ -100,10 +100,11 @@ impl Object {
+     pub(in crate::vm) fn slots(&self) -> &[Slot<'_>] {
          let v = self.0.internal();
          // SAFETY: an object points at `len` slots, which live while it does.
 -        unsafe { v.items(v.len() as usize) }
@@ -952,12 +934,12 @@ index 0ee1387..a9ee7e2 100644
 +        unsafe { self.0.internal().block_len() }
      }
      pub(in crate::vm) fn property_at(&self, index: u32) -> Property {
-         let slot = &self.slots()[index as usize];
+         let slot = self.slots()[index as usize];
 diff --git a/nanvm/lib/src/vm/storage/string.rs b/nanvm/lib/src/vm/storage/string.rs
-index 10fd42d..f3609d8 100644
+index 07d8db8a..5a3cc6fd 100644
 --- a/nanvm/lib/src/vm/storage/string.rs
 +++ b/nanvm/lib/src/vm/storage/string.rs
-@@ -56,7 +56,7 @@ impl String {
+@@ -77,7 +77,7 @@ impl String {
                  Type::String,
                  form::UTF16,
                  1,
@@ -966,7 +948,7 @@ index 10fd42d..f3609d8 100644
              ))
          })
      }
-@@ -81,7 +81,7 @@ impl String {
+@@ -102,7 +102,7 @@ impl String {
  ///
  /// `v` is a string whose units are alive.
  pub(in crate::vm) unsafe fn unit(v: Internal, i: usize) -> u16 {
@@ -975,7 +957,7 @@ index 10fd42d..f3609d8 100644
      if v.index() == form::LITERAL_ASCII {
          // SAFETY: an ASCII literal points at `len` bytes.
          unsafe { v.items::<u8>(len)[i] }.into()
-@@ -94,7 +94,8 @@ pub(in crate::vm) unsafe fn unit(v: Internal, i: usize) -> u16 {
+@@ -115,7 +115,8 @@ pub(in crate::vm) unsafe fn unit(v: Internal, i: usize) -> u16 {
  impl SizedIndex<usize> for String {
      type Output = u16;
      fn length(&self) -> usize {
@@ -986,33 +968,24 @@ index 10fd42d..f3609d8 100644
      fn item(&self, i: usize) -> u16 {
          // SAFETY: the string keeps its units while it is borrowed.
 diff --git a/nanvm/lib/src/vm/view.rs b/nanvm/lib/src/vm/view.rs
-index 1393448..b0304e1 100644
+index fe05a8b8..a307e809 100644
 --- a/nanvm/lib/src/vm/view.rs
 +++ b/nanvm/lib/src/vm/view.rs
-@@ -1,8 +1,8 @@
- //! A value seen where it lives. Values are immutable and acyclic, so what a
+@@ -2,5 +2,5 @@
  //! container holds lives as long as the container does, and a read of it
  //! needs no reference counted: [`View`] is that read. An owner keeps the
 -//! value; the view is the same sixteen bytes, `Copy`, with nothing to drop,
 +//! value; the view is the same eight bytes, `Copy`, with nothing to drop,
  //! and becomes a value of its own only where one is kept ([`View::keep`]),
  //! which is where a reference is counted.
- //!
- //! An operation that only reads an operand takes it as a view, by value:
-@@ -403,9 +403,9 @@ mod tests {
-             &String::from_utf8("a").into(),
-         );
+@@ -410,5 +410,5 @@ mod tests {
      }
 
 -    /// A view is the value's own sixteen bytes and counts nothing: only
 +    /// A view is the value's own eight bytes and counts nothing: only
      /// keeping it does.
      #[test]
-     fn a_view_counts_no_reference() {
-         let value = [1.0.to_any()].to_array().to_any();
-@@ -421,11 +421,11 @@ mod tests {
-         let kept = view.to_any();
-         assert_eq!(references(), 2);
+@@ -428,7 +428,7 @@ mod tests {
          drop(kept);
          assert_eq!(references(), 1);
 -        assert_eq!(size_of::<ViewAny<'_>>(), 16);
@@ -1022,16 +995,10 @@ index 1393448..b0304e1 100644
 +        assert_eq!(size_of::<Any>(), 8);
          assert_eq!(size_of::<Option<Any>>(), 16);
      }
-
-     /// A view of one type is the value under that type's name, and each
-@@ -480,9 +480,9 @@ mod tests {
-         let before = references();
-         let kept: Array = array.keep();
+@@ -489,5 +489,5 @@ mod tests {
          assert_eq!(references(), before + 1);
          assert_eq!(kept.to_any(), list);
 -        assert_eq!(size_of::<ViewString<'_>>(), 16);
 +        assert_eq!(size_of::<ViewString<'_>>(), 8);
          assert_eq!(size_of::<Option<ViewArray<'_>>>(), 16);
      }
-
-     #[test]
