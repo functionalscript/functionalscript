@@ -1,6 +1,7 @@
 # Any64 on #4872
 
 Both compilers use [#4872 at c019b8eb](https://github.com/functionalscript/functionalscript/commit/c019b8eb3bb50e7c059953743d3e4d10c247d6be).
+The rebased #4872 head `97c10ba3` has the same Git tree as `c019b8eb`.
 The #4799 build adds the [opt-in Any64 patch](../any64.patch). Both
 layouts use the same block storage types and #4872's drop paths.
 Any64 stores length in the block and points at a function's member entry.
@@ -12,6 +13,27 @@ Node generated the compiler once with
 (SHA-256 `0641a4674485e9571e19665c53b30e1462daf6f4161ba64a2bec93ff3a24e1db`).
 Timings include compiler startup and file I/O. Generating Rust with Node
 and building the executables are outside the timed intervals.
+
+## Full compiler self-compilation
+
+| `fjsrs c fjs/stable.f.js stage2.rs` | #4872 Any128 | #4799 Any64 | Change |
+|---|---:|---:|---:|
+| Elapsed | 1h 51m 30s | 2h 28m 16s | +33.0% |
+| Peak RSS, KiB | 284,792 | 250,744 | −12.0% |
+
+[One run per layout](self.csv), launched together on separate logical CPUs
+(2 and 4) with a 1 GiB stack limit. This single comparison estimates the
+difference. The repeated module runs below check whether it holds on a
+smaller input.
+
+Both native outputs were byte-identical (8,528,595 bytes, SHA-256
+`7fcd9183bfa6cd1a1930d205f68a8274d0392acf6064cc246d0132e7bfdba59e`).
+The Node output was 158 bytes longer. All three matched after
+[renumbering generated identifiers](../captures/compare_self.py).
+I built each native output as the next release compiler and used each
+executable to compile the path module. Both reproduced the first native
+compiler's output byte for byte. See the [build and comparison steps](../captures/README.md#full-compiler-self-compilation-on-1a9de2b5)
+using the #4872 revision above.
 
 ## Compiling the path module
 
