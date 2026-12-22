@@ -90,7 +90,7 @@ import { assert, assertNotNullish } from '../../asserts/module.f.js'
 import { error, ok, okList } from '../../types/result/module.f.js'
 import { at, empty, fromEntries, setReplace } from '../../types/ordered_map/module.f.js'
 import { checkPlain } from '../check/module.f.js'
-import { definedBy, equal, freshName, inside, interfacesOf, isCopy, isOwn, leaves, never } from '../module.f.js'
+import { definedBy, equal, fieldName, freshName, inside, interfacesOf, isCopy, isLocalName, isOwn, leaves, never } from '../module.f.js'
 import { quote, show } from '../print/module.f.js'
 import { concat } from '../../types/list/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
@@ -166,7 +166,7 @@ const pathOf = t => {
     if (t[0] === 'get') { return t[1] }
     if (t[0] !== 'field') { return null }
     const p = pathOf(t[1][1])
-    return p === null ? null : `${p}[${t[2]}]`
+    return p === null ? null : fieldName(p, t[2])
 }
 
 /** The locals that a term reads, a field of a local by its name `p[k]`. @type {(t: Typed) => readonly string[]} */
@@ -210,6 +210,9 @@ const bound = ([, t]) => {
         default: { return nothing }
     }
 }
+
+/** Why a function with a local of a name that a field's may be is refused. @type {(fn: string, x: string) => string} */
+const notLocal = (fn, x) => `${fn}: a local is named ${x}, and a name with [ is a field's`
 
 // new names
 
@@ -268,7 +271,7 @@ const readsOf = (env, t) => free(t).reduce((r, x) => union(r, leansOn(env, x)), 
 const isLive = (env, x, live) => live.some(y => overlap(x, y) || leansOn(env, y).some(z => overlap(x, z)))
 
 /** The name of the local that a field `key` of the product local `p` is. @type {(p: string, key: string) => string} */
-const partOf = (p, key) => `${p}[${key}]`
+const partOf = fieldName
 
 /**
  * The locals that bind a value of a type to `x`, read as `at`, where it is
@@ -886,6 +889,8 @@ const lifetimeFn = (functions, imports, own, guarded) => ([fn, { params, result,
     const mode = lends === true ? 'read' : 'take'
     /** @type {_Env} */
     const env = { fn, functions, imports, own, guarded, taken: [...params.map(([k]) => k), ...bound(body)], locals: fromEntries(locals), frames: [['return', nothing, ['return', mode]]] }
+    const odd = env.taken.find(x => !isLocalName(x))
+    if (odd !== undefined) { return error(notLocal(fn, odd)) }
     const [plain, n] = named(env, body, 0)
     const r = go(env, plain, mode, locals.flatMap(([k, l]) => l[0] === 'own' ? [k] : []), nothing, n)
     if (r[0] === 'error') { return r }
@@ -921,6 +926,8 @@ const lifetimeFn = (functions, imports, own, guarded) => ([fn, { params, result,
 const lifetimeConstant = (functions, imports, own, late) => ([fn, { type, value, guarded }]) => {
     /** @type {_Env} */
     const env = { fn, functions, imports, own, guarded: late, taken: bound(value), locals: empty, frames: [] }
+    const odd = env.taken.find(x => !isLocalName(x))
+    if (odd !== undefined) { return error(notLocal(fn, odd)) }
     const [plain, n] = named(env, value, 0)
     const r = go(env, plain, 'take', nothing, nothing, n)
     return r[0] === 'error' ? r : ok([fn, { type, value: r[1].term, ...(guarded === true ? { guarded } : {}) }])
