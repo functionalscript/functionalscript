@@ -298,6 +298,21 @@ const readsOf = (env, t) => {
 }
 
 /**
+ * Why a value that is lent cannot be: the first of the locals `names`, which
+ * the function owns and drops before the value is given, that the value is
+ * read from, where its type is a counted one. A function that lends answers
+ * a borrow, and none of its own value, which no caller would drop.
+ *
+ * @type {(env: _Env, value: Typed, names: readonly string[]) => Result<null, string>}
+ */
+const lendable = (env, value, names) => {
+    if (!counted(env, value[0])) { return ok(null) }
+    const reads = readsOf(env, value)
+    const x = names.find(y => reads.some(z => overlap(y, z)))
+    return x === undefined ? ok(null) : no(env, `the function lends its result, which is read from ${x}, a value that it owns`)
+}
+
+/**
  * Whether a local is read after a term: itself, a field of it or what it is
  * a field of, or a product that leans on one of those.
  *
@@ -663,6 +678,8 @@ const letStep = (go, env, x, e, body, mode, owned, live, n) => {
     const { term: rest, owned: o2, n: n2 } = b[1]
     const left = mine.filter(k => o2.includes(k))
     if (!completes(body) || left.length === 0) { return ok({ term: ['let', x, init, rest], owned: o2, n: n2 }) }
+    const l = mode === 'read' ? lendable(inner, body, left) : ok(null)
+    if (l[0] === 'error') { return l }
     const d = after(inner, rest, left, n2)
     return d[0] === 'error' ? d : ok({ term: ['let', x, init, d[1][0]], owned: minus(o2, left), n: d[1][1] })
 }
@@ -805,6 +822,8 @@ const brStep = (go, env, label, value, owned, n) => {
     const transfer = xs => ['br', label, target[0] === 'loop' ? ['make', next.map(([f], j) => [f, xs[Number(j)]])] : xs[0]]
     const leaving = env.frames.slice(k + 1).reduce((x, [, outer]) => union(x, outer), o)
     if (leaving.length === 0) { return ok({ term: transfer(terms), owned: o, n: n1 }) }
+    const l = target[1] === 'read' ? lendable(env, value, leaving) : ok(null)
+    if (l[0] === 'error') { return l }
     const drops = okList(leaving.map(x => dropOf(env, x)))
     if (drops[0] === 'error') { return drops }
     const [held, lets, n2] = holdAll(env, terms, n1)
