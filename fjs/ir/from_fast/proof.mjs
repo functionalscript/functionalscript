@@ -689,6 +689,8 @@ export const proof = {
         "    fn object_begin(n: u(31)) -> any.only(object)",
         "    fn object_push(own b: any.only(object), own k: any.only(string), own v: any) -> any.only(object) may fail",
         "    fn object_seal(own b: any.only(object)) -> any.only(object)",
+        "    fn function_begin(c: code([any.only(function), any.only(array)], any), n: u(31), length: u(31), own text: any.only(string, undefined)) -> any.only(function)",
+        "    fn function_push(own f: any.only(function), own v: any) -> any.only(function)",
         "",
         "const #c1: any.only(array) =",
         "    Arrays.array_seal(Arrays.array_push(Arrays.array_push(Arrays.array_push(Arrays.array_push(Arrays.array_push(Arrays.array_push(Arrays.array_push(Arrays.array_push(Arrays.array_push(Arrays.array_begin(9), \"undefined\"), \"object\"), \"boolean\"), \"number\"), \"string\"), \"bigint\"), \"object\"), \"object\"), \"function\"))",
