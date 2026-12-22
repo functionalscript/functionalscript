@@ -6,6 +6,10 @@ import type { _Context, _Output } from './types.ts'
 import type { List } from '../../types/list/types.ts'
 import type { PersistentMap } from '../../types/map/types.ts'
 
+export type _Counts = PersistentMap<BindingId, number>
+export type _Terminals = PersistentMap<Block, readonly [before: _Counts, after: _Counts]>
+export type _TerminalPath = readonly [Block] | readonly [Block, _Counts]
+
 export type _SnapshotPath = readonly [statements: readonly Statement[], start: number, active: PersistentMap<BindingId, boolean>]
 
 /** A `define` of a module initializer with the lines it spells. */

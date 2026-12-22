@@ -1467,6 +1467,46 @@ export const proof = {
         assertEq(code.split('= _b10.view();').length, ids.length + 1)
         assert(code.includes('let _b12: Any = _b11.clone();'), code)
     },
+    nestedTerminalWrites: () => {
+        const loop = /** @type {const} */ ({ kind: 'loop', index: 1 })
+        const depth = 64
+        const write = /** @type {Block} */ ({ statements: [['write', 10, 0]], exit: ['continue', loop] })
+        /** @type {Block} */
+        let body = write
+        for (let i = 0; i < depth; i += 1) {
+            const id = 11 + 2 * i
+            body = arm([
+                ['define', id, ['ref', 10]],
+                ['define', id + 1, ['array', [['ref', id]]]],
+                ['if', ['ref', x], i === 1 ? write : yielding([]), body],
+            ])
+        }
+        const code = inFunction([['slot', 10, ['array', []], true], ['loop', loop, body]], 0)
+        // Only the innermost snapshot excludes the write in its sibling.
+        assert(code.includes(ownedSnapshot), code)
+        assertEq(code.split('= _b10.view();').length, depth)
+    },
+    nestedContinueSuffix: () => {
+        const loop = /** @type {const} */ ({ kind: 'loop', index: 1 })
+        const code = inFunction([
+            ['slot', 10, ['array', []], true],
+            ['loop', loop, arm([
+                ['define', 13, ['ref', 10]],
+                ['define', 14, ['array', [['ref', 13]]]],
+                ['if', ['ref', x], {
+                    statements: [
+                        ['define', 11, ['ref', 10]],
+                        ['define', 12, ['array', [['ref', 11]]]],
+                        ['write', 10, ['ref', 12]],
+                    ], exit: ['continue', loop],
+                }, yielding([])],
+                ['define', 15, ['array', [['ref', 14]]]],
+            ])],
+        ], 0)
+        // The write ends an arm of the outer snapshot, but is local to the inner one.
+        assert(code.includes("let _b13: ViewAny<'_> = _b10.view();"), code)
+        assert(code.includes(ownedSnapshot), code)
+    },
     sharedSnapshotScan: () => {
         const many = inFunction([
             ['slot', 10, ['array', []], true],

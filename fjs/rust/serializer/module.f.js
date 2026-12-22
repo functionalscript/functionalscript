@@ -1859,7 +1859,7 @@ const namesOf = root => {
     /** Each `define` that stores a local of its own statement list whole, with that local. @type {List<readonly [BindingId, BindingId]>} */
     let heirs = null
     /** Scan a copied local's uses only once we know it reads a mutable slot.
-     * @type {PersistentMap<BindingId, readonly [readonly Statement[], number, BindingId | undefined]>} */
+     * @type {PersistentMap<BindingId, readonly [readonly Statement[], number, BindingId | undefined, Block]>} */
     let snapshots = empty
     while (pending !== null) {
         /** @type {NonNullable<Stack<_Task | _ContainerVisit>>} */
@@ -1903,7 +1903,7 @@ const namesOf = root => {
                 for (let i = 0; i < statements.length; i += 1) {
                     const [tag, id, value] = statements[Number(i)]
                     if (tag === 'define' && value instanceof Array && value[0] === 'ref') {
-                        snapshots = mapSet(snapshots, id, [statements, i, finalSlot])
+                        snapshots = mapSet(snapshots, id, [statements, i, finalSlot, top.block])
                     }
                     const local = stored(statements, i)
                     if (tag === 'define' && local !== undefined) { heirs = { first: [id, local], tail: heirs } }
@@ -1963,7 +1963,7 @@ const namesOf = root => {
     // A `define` that takes the one read of a local is that value moved, which is cheaper than a view of it.
     const currentReads = reads
     const moved = fromValues(listToArray(heirs).flatMap(([id, local]) => mapGet(currentReads, local) === 1 ? [id] : []))
-    const kinds = kindsOf(listToArray(records).toReversed(), moved, snapshots, reads, consumedReads)
+    const kinds = kindsOf(listToArray(records).toReversed(), moved, snapshots, reads, consumedReads, flattened)
     return {
         literals, staticFunctions, staticBindings, containers, links, reads, kinds,
         bindings: identityNames(setValues(fromValues(listToArray(bindings).toReversed().flat())), '_b', bindingIndex),
