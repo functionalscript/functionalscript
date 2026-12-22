@@ -125,11 +125,17 @@ const keep = ([size, pairs, rest], e, value) =>
  * @param {R} outcome
  * @returns {readonly [_Steps, R]}
  */
-const retained = (e, state, outcome) =>
-    outcome[0] === 'ok' && !reads.includes(e[0]) ? [[keep(state[0], e, outcome), state[1], state[2]], outcome] : [state, outcome]
+const retained = (e, state, outcome) => {
+    if (outcome[0] !== 'ok' || reads.includes(e[0])) { return [state, outcome] }
+    const [values, run, steps] = state
+    return [[keep(values, e, outcome), run, steps], outcome]
+}
 
 /** `state` with one step fewer. An ordinary invocation counts none: one fewer than `Infinity` is the same state. @type {(state: _Steps) => _Steps} */
-const stepped = state => state[2] === Infinity ? state : [state[0], state[1], state[2] - 1]
+const stepped = state => {
+    const [values, run, steps] = state
+    return steps === Infinity ? state : [values, run, steps - 1]
+}
 
 /**
  * The evaluator of one invocation, as the graph has it: a node is its own
@@ -168,23 +174,26 @@ const invocation = (context, invoke, call) => {
     /** @type {(e: Exp, state: _Steps) => Evaluation<_Steps>} */
     const operand = (e, state) => {
         if (!isArray(e)) { return [state, ok(e)] }
-        const found = kept(state[0], e)
+        const [values, run, steps] = state
+        const found = kept(values, e)
         if (found !== undefined) { return [state, found] }
-        if (state[2] === 0) { return [state, stopped] }
-        const [next, outcome] = state[1](e, stepped(state))
-        const [left, result] = call(outcome, next[2])
-        return retained(e, left === next[2] ? next : [next[0], next[1], left], result)
+        if (steps === 0) { return [state, stopped] }
+        const [next, outcome] = run(e, stepped(state))
+        const [now, runner, spent] = next
+        const [left, result] = call(outcome, spent)
+        return retained(e, left === spent ? next : [now, runner, left], result)
     }
 
     /** @type {(root: Exp, state: _Steps) => Tail<_Steps>} */
     const tail = (root, state) => {
         if (!isArray(root)) { return [state, ok(root)] }
-        const found = kept(state[0], root)
+        const [values, run, steps] = state
+        const found = kept(values, root)
         if (found !== undefined) { return [state, found] }
         // a body is entered with a step left, but an arm a conditional
         // selects is a tail of its own and may be met with none
-        if (state[2] === 0) { return [state, stopped] }
-        const [next, outcome] = state[1](root, stepped(state))
+        if (steps === 0) { return [state, stopped] }
+        const [next, outcome] = run(root, stepped(state))
         return retained(root, next, outcome)
     }
 
