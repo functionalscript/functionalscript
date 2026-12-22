@@ -1,7 +1,7 @@
 /**
  * The C emitter: a module that the [checker](../check/module.f.js) took, as
  * the text of one C translation unit, which clang or gcc compiles
- * ([c-backend.md](../../../doc/sasha-gil/ir/c-backend.md), slices c1 and c2).
+ * ([c-backend.md](../../../doc/sasha-gil/ir/c-backend.md), slices c1 to c3).
  *
  * It reads the types that the checker answered, as the
  * [WASM emitter](../wasm/module.f.js) does, and maps each to what C has:
