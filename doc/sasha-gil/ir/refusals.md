@@ -15,12 +15,19 @@ fallback must not move the refusal into L1").
 
 ## Summary
 
-About 500 programs (502) were compiled the way the compiler's own build
-compiles ([compiler-wasm.mjs](./compiler-wasm.mjs)), and each program that
-compiled was run on the JS host and compared with Node. The path refuses
+502 programs were compiled the way the compiler's own build compiles
+([compiler-wasm.mjs](./compiler-wasm.mjs)), and each program that
+compiled was run on the JS host and compared with Node: a witness with
+its inputs, an example with one call of no arguments. The path refuses
 **13 kinds of valid program**: 9 at compile time, 2 at run time, and 2
 whose message shows a defect in the lowering, not a design limit. Every
-other program that compiled gave Node's answer, throws included.
+other program that compiled gave Node's answer, throws included, but
+one: a throw while the module's constants are made (the example
+`export default [1, 2][5].x`) reaches the host as a bare trap,
+`unreachable`, where Node throws a `TypeError`. The loader runs `init`
+and reads a trap of it as the engine's, without asking the Heap for a
+pending throw (`fjs/ir/l0/host/load.mjs`); the program fails in both, but
+the value it threw is lost. That is a host defect, not a refusal.
 
 | # | Valid FJS | What the path says | Class | Generic fix |
 | --- | --- | --- | --- | --- |

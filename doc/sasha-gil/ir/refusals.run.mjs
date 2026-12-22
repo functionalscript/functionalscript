@@ -10,7 +10,8 @@
  * The programs are the compiler demo's examples (`fjs/compiler/examples`), the witnesses and the arity
  * witnesses of [refusals.witnesses.mjs](./refusals.witnesses.mjs). A witness's default export is called
  * through `main = (a, b) => f(a, b)`. An example is compiled as written first; where its `main` is a
- * value, or has a rest parameter (E1, E2), it is compiled again as `() => f` or `(a, b) => f(a, b)`.
+ * value, or has a rest parameter (E1, E2), it is compiled again as `() => f` or `(a, b) => f(a, b)`; it
+ * is called once, with no arguments.
  * A prototype, not part of the build.
  *
  * @module
@@ -110,7 +111,15 @@ const onNode = (f, args) => {
  * @type {(bytes: Uint8Array<ArrayBuffer>, args: readonly unknown[]) => string}
  */
 const onWasm = (bytes, args) => {
-    const { exports: api, host, trapped } = loadProgram(contractFactory())(new WebAssembly.Module(bytes))
+    /** @type {ReturnType<ReturnType<typeof loadProgram>>} */
+    let loaded
+    try {
+        loaded = loadProgram(contractFactory())(new WebAssembly.Module(bytes))
+    } catch (e) {
+        // A throw of `init`, a module constant's, reads as the loader gives it: its text, `'TypeError: …'`.
+        return thrownAs(e instanceof Error ? e.message : e)
+    }
+    const { exports: api, host, trapped } = loaded
     const owned = [args[0], args[1]].map(x => host.own(x))
     const main = /** @type {(...a: bigint[]) => bigint} */ (api['main'])
     try {
@@ -128,9 +137,13 @@ const onWasm = (bytes, args) => {
     }
 }
 
+/** How many wrappers have been written, so that each import of one is a module of its own for Node. */
+let wrappers = 0
+
 /**
  * Compiles the program whose main module is `main` in `at`, with `main` exported as `wrap` of its
- * default export `f`, and runs each of `inputs` where it compiles.
+ * default export `f`, and makes each call of `inputs` on the JS host and on Node, which imports the same
+ * wrapper: a module that throws as it loads (`export default [1, 2][5].x`) throws on each call.
  *
  * @type {(at: string, main: string, wrap: string, inputs: readonly (readonly unknown[])[]) => Promise<Record<string, unknown>>}
  */
@@ -141,10 +154,11 @@ const run = async (at, main, wrap, inputs) => {
         const graph = take('resolve', await runNodeEffect(resolve(wrapper)))
         const lowered = take('lower', lowerMade({}, runtime)(take('FAST', toFast(graph))))
         const bytes = Uint8Array.from(write(emit(take('check', check(take('lifetime', lifetime(lowered.module)))), true, false)))
-        // An example has no inputs and is not imported: a module like `export default [1, 2][5].x` throws as it loads.
-        const f = inputs.length === 0 ? null : (await import(pathToFileURL(join(at, main)).href)).default
+        wrappers = wrappers + 1
+        /** @type {(...a: unknown[]) => unknown} */
+        const f = await import(`${pathToFileURL(wrapper).href}?${wrappers}`).then(m => m.main, e => () => { throw e })
         const diffs = inputs.flatMap(args => {
-            const node = onNode(/** @type {(...a: unknown[]) => unknown} */ (f), args)
+            const node = onNode(f, args)
             const wasm = onWasm(bytes, args)
             return node === wasm ? [] : [{ args: args.map(show), node, wasm }]
         })
@@ -169,12 +183,12 @@ const wanted = id => only.length === 0 || only.includes(id)
 for (const [, text, id] of examples) {
     if (!wanted(id)) { continue }
     const at = place(id, { main: text, ...Object.fromEntries(dependenciesOf(id)) })
-    const first = await run(at, `${id}.f.js`, 'f', [])
+    const first = await run(at, `${id}.f.js`, 'f', [[]])
     const why = typeof first['why'] === 'string' ? first['why'] : ''
     const wrap = why.endsWith('an export that is not a function is not in this slice') ? '() => f'
         : why.endsWith('a rest parameter is not in this slice') ? '(a, b) => f(a, b)'
         : null
-    console.log(JSON.stringify({ id, area: 'example', ...first, ...(wrap === null ? {} : { wrapped: { wrap, ...await run(at, `${id}.f.js`, wrap, []) } }) }))
+    console.log(JSON.stringify({ id, area: 'example', ...first, ...(wrap === null ? {} : { wrapped: { wrap, ...await run(at, `${id}.f.js`, wrap, [[]]) } }) }))
 }
 for (const [id, area, files, inputs] of [...witnesses, ...arityWitnesses]) {
     if (!wanted(id)) { continue }
