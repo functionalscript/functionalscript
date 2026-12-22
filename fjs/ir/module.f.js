@@ -583,6 +583,13 @@ export const fieldName = (p, key) => key.includes('[') || key.includes(']') || k
     : `${p}[${key}]`
 
 /**
+ * Whether a name is `x`'s or that of a field of what `x` names, at any depth.
+ *
+ * @type {(x: string) => (y: string) => boolean}
+ */
+export const isWithin = x => y => y === x || y.startsWith(`${x}[`)
+
+/**
  * The first name, from `nameAt(k)` on, that `free` admits, and the number
  * after it: the one search of the passes that make new names.
  *
