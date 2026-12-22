@@ -4,6 +4,20 @@ import type { BindingId, Block as NormalBlock, Exit as NormalExit, Function as N
 import type { Block, Statement, Value } from './types.ts'
 import type { Task } from '../task/types.ts'
 import type { PersistentMap } from '../../../types/map/types.ts'
+import type { Stack } from '../../../types/stack_walk/types.ts'
+import type { Tree } from '../../../types/btree/types/types.ts'
+
+/**
+ * A list that stays an array while it is short. Past that, `stack` holds it
+ * with the first item at the bottom. `tree` answers membership when every
+ * item is a finite number; otherwise it stays `null` and a lookup scans.
+ */
+export type _Bag<T> = {
+    readonly items: readonly T[] | null
+    readonly stack: Stack<T>
+    readonly length: number
+    readonly tree: Tree<number> | null
+}
 
 /** Suspended immutable computations keep syntax depth off the host stack. */
 export type _Task<T> = Task<T>
@@ -51,10 +65,10 @@ export type _Context = {
     readonly flows: _Flows
     readonly owner: FunctionTarget | null
     readonly next: number
-    readonly memos: readonly BindingId[]
-    readonly loops: readonly _Loop[]
+    readonly memos: _Bag<BindingId>
+    readonly loops: _Bag<_Loop>
     readonly yields: readonly BindingId[] | null
-    readonly reads: readonly (readonly [BindingId, BindingId])[]
+    readonly reads: _Bag<readonly [BindingId, BindingId]>
     /** The slot a `for…of` loop of a round counts a result in: the round's variable it took at entry. */
     readonly slots: readonly (readonly [BindingId, BindingId])[]
     /** The function is prepared for its text, which asks no function in it for a text of its own. */

@@ -37,6 +37,21 @@ const scalar = (target, parameter, result, next, statements = []) => ({
 /** The first physical loop statement in a plan. @type {(block: Block) => Extract<Statement, readonly ['loop', unknown, unknown]>} */
 const loopStatement = block => /** @type {Extract<Statement, readonly ['loop', unknown, unknown]>} */ (block.statements.find(statement => statement[0] === 'loop'))
 
+/** The innermost loop of {@link nestLoops}. Its break uses this same target. */
+const innermost = /** @type {LoopTarget} */ ({ kind: 'loop', index: 1 })
+
+/** Nested empty loops. The innermost body breaks the innermost loop. @type {(n: number) => NormalBlock} */
+const nestLoops = n => ({
+    statements: [['loop', {
+        target: n === 1 ? innermost : { kind: 'loop', index: n },
+        parameters: [],
+        initial: [],
+        results: [],
+        body: n === 1 ? { statements: [], exit: ['break', innermost, []] } : nestLoops(n - 1),
+    }]],
+    exit: ['yield', []],
+})
+
 /** Prepare a function using the source-output plan. @type {(fn: NormalFunction) => PreparedFunction} */
 const sourceFunction = fn => {
     const prepared = prepare({ statements: [], exit: ['yield', [['function', fn]]] }, { sourceLoops: true })
@@ -1179,6 +1194,67 @@ export const proof = {
         ]
         for (const value of values) { assertEq(prepare(yielding(value)).statements.length, 0) }
     },
+    longListsKeepTheirOrder: () => {
+        const absent = /** @type {BindingId} */ (/** @type {unknown} */ (undefined))
+        const nan = /** @type {BindingId} */ (NaN)
+        const numbered = generate(40, i => /** @type {Definition} */ (['define', 20 + i, 1, 'lazy']))
+        const refs = generate(40, i => /** @type {NormalValue} */ (['ref', 20 + i]))
+        const demanded = prepare({ statements: numbered, exit: ['yield', [['array', refs]]] })
+        assertEq(demanded.statements.length, 40)
+        /** @type {readonly Definition[]} */
+        const mixed = [['define', absent, 1, 'lazy'], ...numbered]
+        prepare({ statements: mixed, exit: ['yield', [['array', [...refs, ['ref', absent], ['ref', 999]]]]] })
+        prepare({ statements: mixed, exit: ['yield', [['ref', 20]]] })
+        prepare({ statements: mixed, exit: ['yield', [['ref', 999]]] })
+        /** @type {readonly Definition[]} */
+        const withNaN = [...numbered, ['define', nan, 1, 'lazy']]
+        prepare({ statements: withNaN, exit: ['yield', [['ref', nan]]] })
+        prepare({ statements: [['block', [nan], { statements: [['define', nan, 1, 'required']], exit: ['yield', []] }]], exit: ['yield', []] })
+        const calls = generate(40, i => /** @type {Definition} */ (['define', i, ['()', ['ref', 1000 + i], []], 'required']))
+        assertEq(prepare({ statements: calls, exit: ['yield', [['ref', 0]]] }).statements.length, 40)
+        let nested = prepare(nestLoops(40))
+        let depth = 0
+        while (nested.statements.length !== 0 && nested.statements[0][0] === 'loop') {
+            depth += 1
+            nested = nested.statements[0][2]
+        }
+        assertEq(depth, 40)
+        const parameters = generate(40, i => i)
+        const wideTarget = /** @type {LoopTarget} */ ({ kind: 'loop', index: 0 })
+        prepare({
+            statements: [['loop', {
+                target: wideTarget,
+                parameters,
+                initial: parameters,
+                results: [100],
+                body: {
+                    statements: [['if', [], ['>', ['ref', 0], 0],
+                        { statements: [], exit: ['continue', wideTarget, generate(40, i => /** @type {NormalValue} */ (['+', ['ref', i], 1]))] },
+                        { statements: [], exit: ['break', wideTarget, [['ref', 0]]] },
+                    ]],
+                    exit: ['yield', []],
+                },
+            }]],
+            exit: ['yield', [['ref', 100]]],
+        }, { sourceLoops: true })
+        const wide = prepare({
+            statements: [['loop', {
+                target: wideTarget,
+                parameters,
+                initial: parameters,
+                results: generate(40, i => 100 + i),
+                body: {
+                    statements: [['if', [], ['>', ['ref', 0], 0],
+                        { statements: [], exit: ['continue', wideTarget, generate(40, i => /** @type {NormalValue} */ (['+', ['ref', i], 1]))] },
+                        { statements: [], exit: ['break', wideTarget, generate(40, i => /** @type {NormalValue} */ (['ref', i]))] },
+                    ]],
+                    exit: ['yield', []],
+                },
+            }]],
+            exit: ['yield', [['ref', 100], ['ref', 999]]],
+        })
+        assert(wide.statements.length > 40)
+    },
     loopValueTransfers: () => {
         const a = id(0)
         const b = id(1)
@@ -1215,6 +1291,7 @@ export const proof = {
         // first step that tells statements apart: the flow summary, which
         // source preparation starts with.
         unknownStatement: () => prepare({ statements: [/** @type {never} */ (['bogus'])], exit: ['yield', []] }, { sourceLoops: true }),
+        transferOutsideLoop: () => prepare({ statements: [], exit: ['break', { kind: 'loop', index: 0 }, []] }),
         deferredOptionalKey: () => prepare(yielding(['?.', null, ['Number', ['block', { statements: [], exit: ['return', { kind: 'function', index: 0 }, 3] }]]])),
         deferredOptionalCall: () => prepare(yielding(['?.()', undefined, [['block', { statements: [], exit: ['return', { kind: 'function', index: 0 }, 3] }]]])),
         deferredMemberCall: () => prepare(yielding(['.', ['object', []], 'x', ['|()', [['block', { statements: [], exit: ['return', { kind: 'function', index: 0 }, 3] }]]]])),
