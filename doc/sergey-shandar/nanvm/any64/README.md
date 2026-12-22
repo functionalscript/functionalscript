@@ -1,5 +1,8 @@
 # A 64-bit Any in the native FunctionalScript compiler
 
+See the [#4799 versus #4872 comparison](drop/README.md) for the native compiler,
+array indexing, borrowed slots and demos with the updated drop paths.
+
 See the [#4799 versus #4863 comparison](captures/README.md) for compiler timings,
 closure calls, array indexing, borrowed slots and demos.
 
