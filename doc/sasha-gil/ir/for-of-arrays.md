@@ -65,10 +65,40 @@ linear in the tree).
 | IR, main | 192–203 |
 | IR, main + `_sourceLoops` and `_sourceForOf` before lowering | 12.3–13.4 |
 
-M2B (#4848) made no difference on `forOf2`. The scripts are in the project
-files, `for-of-arrays-2026-12-21/` (`forOfIdx.f.js`, `irc-rec.mjs` for the
-recovery experiment, `prof.mjs` for the profile summary), next to the
-benchmark tools of `rust-vs-ir-2026-12-20/`.
+M2B (#4848) made no difference on `forOf2`.
+
+### Reproducing
+
+The programs are short enough to give here. `forOf2`, of which `main(500)`
+was timed:
+
+```js
+/** @type {(n: number) => readonly number[]} */
+const range = n => n === 0 ? [] : n === 1 ? [0] : [...range(n >> 1), ...range(n - (n >> 1)).map(x => x + (n >> 1))]
+/** @type {(n: number) => number} */
+const main = n => {
+    const a = range(1000)
+    let s = { i: 0, acc: 0 }
+    while (s.i < n) {
+        let t = s.i
+        for (const x of a) { t = t + x }
+        s = { i: s.i + 1, acc: (s.acc + t) % 1_000_000 }
+    }
+    return s.acc
+}
+export default main
+```
+
+`forOf` is the same with `let t = 0`. `forOfIdx` replaces the `for…of` by
+`let j = 0; while (j < a.length) { t = t + a[Number(j)]; j = j + 1 }`.
+Each is lowered as [compiler-wasm.mjs](./compiler-wasm.mjs) lowers a
+program (resolve, `toFast`, `lowerMade` with D1, lifetime, check, emit),
+with an entry `export const main = f` around the default export, and run
+on the JavaScript host (`loadProgram(contractFactory())`); the time is the
+median of up to 15 calls after the first. The recovery experiment is the
+change of F1 itself: `lowerMade` given `_sourceForOf(fast)` in place of
+`fast`. The harness that timed and profiled them (a V8 `--cpu-prof`
+summed by function) is not published: it is a few lines over those calls.
 
 ### Where the time goes
 
