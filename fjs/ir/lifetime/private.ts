@@ -32,6 +32,15 @@ export type _Local =
  */
 export type _Part = readonly [product: string, at: Term]
 
+/** A field of a local, at any depth: the local's name and the keys from it, none for the local itself. */
+export type _Reach = readonly [root: string, keys: readonly string[]]
+
+/** Some fields of locals, each by its name, with how many they are. */
+export type _Reaches = {
+    readonly by: OrderedMap<_Reach>
+    readonly count: number
+}
+
 /** How a term's context takes its value: it takes it over, so that it owns it, or it only borrows it. */
 export type _Mode = 'take' | 'read'
 
