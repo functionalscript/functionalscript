@@ -599,30 +599,27 @@ export const proof = {
             '            let $2 = Any.drop(s)',
             '            return $0',
         ]),
-        // A product leans on the locals it was made from, so they live while it does.
+        // A product takes its fields over: a local still read after it is copied into it, and the product's field is dropped where its scope ends.
         leans: () => golden(module_([['c', u(16)]], string, let_('s', fromUnit(c), s => let_('p', make([['x', s]]), p => let_('t', s, t => concat(t, field(p, 'x')))))), [
             'fn f(c: u(16)) -> any.only(string) =',
             '    let s = String.from_unit(c)',
+            '    let p = { x: Any.dup(s) }',
             '    let $2 =',
-            '        let p = { x: s }',
-            '        let t = Any.dup(s)',
+            '        let t = s',
             '        let $0 = String.concat(t, p.x)',
             '        let $1 = Any.drop(t)',
             '        $0',
-            '    let $3 = Any.drop(s)',
+            '    let $3 = Any.drop(p.x)',
             '    $2',
         ]),
-        // A field of a sealed type that is taken over is a copy, and one that is borrowed or of no sealed type is read as it is.
+        // A field of a product local is a local of its own: it moves at its last use, and is read as it is where it is borrowed or of no sealed type.
         field: () => golden(module_([['c', u(16)]], string, let_('s', fromUnit(c), s => let_('p', make([['x', s], ['n', one]]), p =>
             let_('y', add(field(p, 'n'), float(length(field(p, 'x')))), () => field(p, 'x'))))), [
             'fn f(c: u(16)) -> any.only(string) =',
             '    let s = String.from_unit(c)',
-            '    let $0 =',
-            '        let p = { x: s, n: 1.0 as f64 }',
-            '        let y = add(p.n, float(String.length(p.x)))',
-            '        Any.dup(p.x)',
-            '    let $1 = Any.drop(s)',
-            '    $0',
+            '    let p = { x: s, n: 1.0 as f64 }',
+            '    let y = add(p.n, float(String.length(p.x)))',
+            '    p.x',
         ]),
         // A name that the function binds is no new name.
         fresh: () => golden(module_([['c', u(16)]], u(31), let_('$0', lit(u(31), 0n), () => length(fromUnit(c)))), [
@@ -1055,8 +1052,12 @@ export const proof = {
             afterClose: () => refused(alone([], f64, let_('r', opens, r => let_('d', closes(r), () => call('Token', 'peek', [r])))), 'f: a copy of r is needed, and res is linear: nothing copies it'),
             // An arm that closes the token where the other does not.
             join: () => refused(alone([['b', bool]], unit, let_('r', opens, r => if_(get('b'), closes(r), none))), 'f: r is left over, and res is linear: nothing drops it'),
-            // A token taken out of a product: a field is read, and a read of a linear value is a copy.
-            field: () => refused(alone([], unit, let_('p', make([['x', opens]]), p => closes(field(p, 'x')))), 'f: a copy of field x is needed, and res is linear: nothing copies it'),
+            // A token taken out of a product: the product owns its field, which moves at its last use.
+            field: () => golden(alone([], unit, let_('p', make([['x', opens]]), p => closes(field(p, 'x')))), [
+                'fn f() -> unit =',
+                '    let p = { x: Token.open() }',
+                '    Token.close(p.x)',
+            ]),
             // A product that holds a token, as a parameter: the checker refuses it before the pass.
             product: () => refused(alone([own('p', ['product', [['x', tok]]])], unit, none), 'f: { x: res } is not in this slice'),
             // A sum that holds a token: bool is the one sum that the checker takes.
@@ -1072,8 +1073,16 @@ export const proof = {
         left: () => refused(module_([], f64, left('r')), leftOver('r')),
         // A use that takes a local of a linear type over before its last use.
         copy: () => refused(module_([], unit, let_('r', open, r => let_('d', close(r), () => close(r)))), 'f: a copy of r is needed, and res is linear: nothing copies it'),
-        // A field of a linear type that is taken over.
-        fieldCopy: () => refused(module_([], unit, let_('r', open, r => let_('p', make([['x', r]]), p => close(field(p, 'x'))))), 'f: a copy of field x is needed, and res is linear: nothing copies it'),
+        // A field of a linear type that is taken over: the product took it over from its local, and gives it on.
+        fieldMoves: () => golden(module_([], unit, let_('r', open, r => let_('p', make([['x', r]]), p => close(field(p, 'x'))))), [
+            'fn f() -> unit =',
+            '    let r = Lin.open()',
+            '    let p = { x: r }',
+            '    Lin.close(p.x)',
+        ]),
+        // A field of a linear type that is read again after it is taken over would have to be copied.
+        fieldCopy: () => refused(module_([], unit, let_('r', open, r => let_('p', make([['x', r]]), p => let_('u', close(field(p, 'x')), () => close(field(p, 'x')))))),
+            'f: a copy of p[x] is needed, and res is linear: nothing copies it'),
         // A parameter that owns a value of a linear type, and does not give it away.
         ownParam: () => refused(module_([own('r', res)], f64, peek(get('r'))), leftOver('r')),
         // A drop that one arm of a match needs, where another consumed the value.
@@ -1093,15 +1102,23 @@ export const proof = {
             ],
             exports: ['f'],
         }, leftOver('r')),
-        // A `call_ref` that takes a linear field would have to copy it.
-        callRefField: () => refused({
+        // A `call_ref` that takes a linear field moves it, as a call does.
+        callRefField: () => golden({
             imports: [...l0, linear],
             functions: [
                 ['take', fn([own('r', res)], unit, r => close(r))],
                 ['f', fn([], unit, let_('r', open, r => let_('p', make([['x', r]]), p => call_ref(codeOf('take'), [field(p, 'x')]))))],
             ],
             exports: ['f'],
-        }, 'f: a copy of field x is needed, and res is linear: nothing copies it'),
+        }, [
+            'fn take(own r: res) -> unit =',
+            '    Lin.close(r)',
+            '',
+            'fn f() -> unit =',
+            '    let r = Lin.open()',
+            '    let p = { x: r }',
+            '    call_ref(code(take), p.x)',
+        ]),
         // A br that leaves before the call takes a linear value over would have to drop it.
         leaving: () => refused(module_([], unit, call('Lin', 'give', [open, away])), leftOver('$0')),
         // A refusal inside each kind of term reaches the function.

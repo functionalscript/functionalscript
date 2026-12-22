@@ -10,15 +10,25 @@ import type { Interface, Sealed, Signature, Term, Typed } from '../types.ts'
 
 /**
  * A local as the pass sees it: one that its region owns, of its sealed
- * type; a borrow, a parameter that borrows or the name of an arm; a product
- * that holds a sealed value, or a value that is lent, with the locals that
- * it was made from, which it leans on; or one that holds no sealed value.
+ * type, which may be a field of a product local; a borrow, a parameter that
+ * borrows or the name of an arm; a value that is lent, with the locals
+ * that it was made from, which it leans on; one that holds no sealed value;
+ * or a product that a `let` binds, whose fields are locals of their own,
+ * each named `p[k]` after the product `p` and the field `k`.
  */
 export type _Local =
-    | readonly ['own', type: Sealed]
+    | readonly ['own', type: Sealed, part?: _Part]
     | readonly ['borrow']
     | readonly ['view', from: readonly string[]]
     | readonly ['plain']
+    | readonly ['parts', keys: readonly string[]]
+
+/**
+ * Where an owned field of a product local is: the product local that `let`
+ * binds, outermost, which is live while the field may be read, and the
+ * term that reads the field.
+ */
+export type _Part = readonly [product: string, at: Term]
 
 /** How a term's context takes its value: it takes it over, so that it owns it, or it only borrows it. */
 export type _Mode = 'take' | 'read'

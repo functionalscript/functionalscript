@@ -108,6 +108,12 @@ export const proof = {
         borrows: () => fine(overL0(ab, u(31), length(if_(b, a, a)))),
         exitBorrows: () => fine(overL0(ab, u(31), length(block('L', string, if_(b, br('L', a), a))))),
         product: () => fine(overL0([['a', string]], u(31), let_('p', make([['x', a], ['n', one]]), p => length(field(p, 'x'))))),
+        // A field of a product local is a local of its own: it borrows, moves and is dropped alone.
+        productField: () => fine(overL0([['a', string]], u(31), let_('p', make([['x', concat(a, a)], ['y', concat(a, a)]]),
+            p => let_('d', drop(field(p, 'y')), () => let_('n', length(field(p, 'x')), n => let_('e', drop(field(p, 'x')), () => n)))))),
+        // A loop may answer a product of owned values, which the let around it then owns field by field.
+        productOut: () => fine(overL0([['a', string]], u(31), let_('r', loop('L', [['s', string, concat(a, a)]], s => make([['x', s], ['n', one]])),
+            r => let_('n', length(field(r, 'x')), n => let_('d', drop(field(r, 'x')), () => n))))),
         // The exits of a block agree: each consumes v, and each owns its value.
         exits: () => fine(overL0([own('v', any), ['b', bool]], unit, block('L', unit, if_(b, br('L', drop(get('v'))), drop(get('v')))))),
         exitOwns: () => fine(overL0(cb, string, block('L', string, if_(b, br('L', fromUnit(c)), fromUnit(c))))),
@@ -364,13 +370,20 @@ export const proof = {
             ],
             exports: ['f'],
         }), 'f: call_ref answers an owned value that nothing takes over: bind it first'),
+        // A product that a let takes over takes its fields over, so a field moves its local.
         productAfter: () => assertEq(
             why(overL0([['a', string]], u(31), let_('t', concat(a, a), t => let_('p', make([['x', t]]), p => let_('d', drop(t), () => length(field(p, 'x'))))))),
-            'f: p is used after t, which it borrows, was consumed',
+            'f: t is used after it was consumed',
         ),
+        // A product that is only read borrows its fields, which no later field may consume.
         productConsumed: () => assertEq(
-            why(overL0([['a', string]], f64, let_('t', concat(a, a), t => let_('p', make([['x', t], ['d', drop(t)]]), () => one)))),
+            why(overL0([['a', string]], u(31), let_('t', concat(a, a), t => length(field(make([['x', t], ['d', drop(t)]]), 'x'))))),
             'f: a product borrows t, which one of its fields consumes',
+        ),
+        // Each field that a product local owns is consumed by the end of its scope.
+        productLeft: () => assertEq(
+            why(overL0([['a', string]], f64, let_('p', make([['x', concat(a, a)], ['n', one]]), () => one))),
+            'f: p[x] is left over',
         ),
         // Every owned value is consumed by the end of its scope, or of the function.
         leftOver: () => assertEq(why(overL0([['c', u(16)]], f64, let_('s', fromUnit(c), () => one))), 'f: s is left over'),
