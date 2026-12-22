@@ -261,7 +261,7 @@ export const proof = {
             '                    true',
             '        if #i0.b then seal(any.only(boolean), 18442240474082181136) else seal(any.only(boolean), 9218868437227405328)',
             '      else as E0.other =>',
-            '        let #0 = Any.make_function(code(#f1), Any.array_seal(Any.array_begin(0)), 2, Any.undefined)',
+            '        let #0 = Any.function_begin(code(#f1), 0, 2, Any.undefined)',
             '        l1.every(E0.other, #0)',
             '',
             'fn #f1(#self: any.only(function), #args: any.only(array)) -> any =',
@@ -374,7 +374,7 @@ export const proof = {
     closures: () => {
         assertEq(program('export const f = a => b => a'), [
             'fn f(p0: any) -> any =',
-            '    Any.make_function(code(#f1), Any.array_seal(Any.array_push(Any.array_begin(1), p0)), 1, Any.undefined)',
+            '    Any.function_push(Any.function_begin(code(#f1), 1, 1, Any.undefined), p0)',
             '',
             'fn #f1(#self: any.only(function), #args: any.only(array)) -> any =',
             '    let #0 = Any.frame(#self, 0)',
@@ -392,11 +392,11 @@ export const proof = {
             '    seal(any.only(number), to_bits(canon(#i0.x)))',
             '',
             'fn f(p0: any) -> any =',
-            '    Any.make_function(code(#f1), Any.array_seal(Any.array_push(Any.array_begin(1), p0)), 0, Any.undefined)',
+            '    Any.function_push(Any.function_begin(code(#f1), 1, 0, Any.undefined), p0)',
             '',
             'fn #f1(#self: any.only(function), #args: any.only(array)) -> any =',
             '    let #0 = Any.frame(#self, 0)',
-            '    Any.make_function(code(#f2), Any.array_seal(Any.array_push(Any.array_begin(1), #0)), 0, Any.undefined)',
+            '    Any.function_push(Any.function_begin(code(#f2), 1, 0, Any.undefined), #0)',
             '',
             'fn #f2(#self: any.only(function), #args: any.only(array)) -> any =',
             '    let #0 = Any.frame(#self, 0)',
@@ -414,7 +414,7 @@ export const proof = {
             '    seal(any.only(number), to_bits(canon(#i0.x)))',
             '',
             'fn f(p0: any) -> any =',
-            '    Any.make_function(code(#f2), Any.array_seal(Any.array_begin(0)), 1, Any.undefined)',
+            '    Any.function_begin(code(#f2), 0, 1, Any.undefined)',
             '',
             'fn #f2(#self: any.only(function), #args: any.only(array)) -> any =',
             '    let #0 = if lt(0, Any.length(#args)) then Any.item(#args, 0) else Any.undefined',
@@ -461,7 +461,7 @@ export const proof = {
         ].join('\n'))
         assertEq(program('export const f = a => {\n    const g = x => x + a\n    return [g, g]\n}'), [
             'fn f(p0: any) -> any =',
-            '    let #0 = Any.make_function(code(#f1), Any.array_seal(Any.array_push(Any.array_begin(1), p0)), 1, Any.undefined)',
+            '    let #0 = Any.function_push(Any.function_begin(code(#f1), 1, 1, Any.undefined), p0)',
             '    Any.array_seal(Any.array_push(Any.array_push(Any.array_begin(2), #0), #0))',
             '',
             'fn #f1(#self: any.only(function), #args: any.only(array)) -> any =',
@@ -503,7 +503,7 @@ export const proof = {
             '    root.#c0',
             '',
             'fn f() -> any =',
-            '    Any.make_function(code(#f1), Any.array_seal(Any.array_begin(0)), 0, Any.undefined)',
+            '    Any.function_begin(code(#f1), 0, 0, Any.undefined)',
             '',
             'fn #f1(#self: any.only(function), #args: any.only(array)) -> any =',
             '    self.#c0',
@@ -678,7 +678,7 @@ export const proof = {
         ].join('\n'))
         assertEq(program('export const f = a => (x, ...r) => [x, r]'), [
             'fn f(p0: any) -> any =',
-            '    Any.make_function(code(#f1), Any.array_seal(Any.array_begin(0)), 1, Any.undefined)',
+            '    Any.function_begin(code(#f1), 0, 1, Any.undefined)',
             '',
             'fn #f1(#self: any.only(function), #args: any.only(array)) -> any =',
             '    let #0 = if lt(0, Any.length(#args)) then Any.item(#args, 0) else Any.undefined',
