@@ -630,6 +630,37 @@ export const proof = {
             '        let $4 = Any.drop(p.x)',
             '        $3',
         ]),
+        // A product local that still owns every field moves whole at its last use.
+        whole: () => golden(module_([['c', u(16)]], string, let_('p', make([['x', fromUnit(c)], ['y', fromUnit(c)]]), p => let_('q', p, q => concat(field(q, 'x'), field(q, 'y'))))), [
+            'fn f(c: u(16)) -> any.only(string) =',
+            '    let p = { x: String.from_unit(c), y: String.from_unit(c) }',
+            '    let q = p',
+            '    let $0 = String.concat(q.x, q.y)',
+            '    let $1 = Any.drop(q.x)',
+            '    let $2 = Any.drop(q.y)',
+            '    $0',
+        ]),
+        // A field that may throw: what the fields before it own is in locals, which the throw drops.
+        fieldThrows: () => golden(module_([['c', u(16)], ['b', bool]], f64, let_('s', fromUnit(c), s => let_('p', make([['x', s], ['w', fromUnit(c)], ['y', if_(b, throw_(lit(string, 'no')), one)]]), p => field(p, 'y')))), [
+            'fn f(c: u(16), b: bool) -> f64 =',
+            '    let s = String.from_unit(c)',
+            '    let p =',
+            '        let $0 = String.from_unit(c)',
+            '        let $1 =',
+            '            if b',
+            '            then',
+            '                let $2 = Any.dup("no")',
+            '                let $3 = Any.drop(s)',
+            '                let $4 = Any.drop($0)',
+            '                Functions.throw($2)',
+            '            else',
+            '                1.0 as f64',
+            '        { x: s, w: $0, y: $1 }',
+            '    let $5 = p.y',
+            '    let $6 = Any.drop(p.x)',
+            '    let $7 = Any.drop(p.w)',
+            '    $5',
+        ]),
         // Two paths of fields never share a name, whatever their keys hold: each is dropped.
         paths: () => golden(module_([['c', u(16)]], string, let_('p', make([['x', make([['y', fromUnit(c)]])], ['x][y', fromUnit(c)]]), p => field(field(p, 'x'), 'y'))), [
             'fn f(c: u(16)) -> any.only(string) =',
