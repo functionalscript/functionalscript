@@ -1,7 +1,7 @@
 /** Shared filesystem source identities. @module */
 
-import type { List } from '../../types/list/types.ts'
 import type { OrderedMap } from '../../types/ordered_map/types.ts'
+import type { StringSet } from '../../types/string_set/types.ts'
 import type { Result } from '../../types/result/types.ts'
 import type { Unknown as JsonUnknown } from '../../media/json/types.ts'
 import type { ResolvedModule } from '../parser/types.ts'
@@ -17,13 +17,13 @@ export type _Source = {
 export type _ImportSource = _Source & { readonly name: string | null }
 
 /**
- * One walk's state: its complete modules by identity, the chain of
- * identities it is inside, and the module it completed last, `null` before
+ * One walk's state: its complete modules by identity, the set of
+ * identities on the chain it is inside, and the module it completed last, `null` before
  * the first.
  */
 export type _Context<T> = {
     readonly complete: OrderedMap<T>
-    readonly stack: List<string>
+    readonly stack: StringSet
     readonly latest: T | null
 }
 

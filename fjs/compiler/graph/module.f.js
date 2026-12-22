@@ -81,6 +81,7 @@
  * @import { ResolvedModule } from '../parser/types.ts'
  * @import { Tags } from './types.ts'
  * @import { _Binding, _Chain, _Child, _Definition, _DefinitionTask } from './private.ts'
+ * @import { Stack } from '../../types/stack_walk/types.ts'
  */
 
 import { helperIds, staticIds } from '../../edag/module.f.js'
@@ -92,6 +93,7 @@ import { entry, hasEntry } from '../../types/object/entry/module.f.js'
 import { assertNotNullish } from '../../asserts/module.f.js'
 import { fromEntries, mapGet } from '../../types/map/module.f.js'
 import { operatorOperands } from '../../js/ast/module.f.js'
+import { fromBottom, pushAll } from '../../types/stack_walk/module.f.js'
 
 // The operator tag groups `fjs/js/ast/types.ts` names, read here rather
 // than reconstructed from the compiler's own runtime schemas: a drawing is
@@ -362,19 +364,21 @@ const definitions = ({ parameters, body }) => {
     }
     // Expand depth first without borrowing the host call stack. Tasks retain
     // the order of definitions, including captures before their values.
-    let pending = [...parameters.map(bare), ...block(body)]
-    /** @type {readonly _Definition[]} */
-    let found = []
-    while (pending.length !== 0) {
-        const [task, ...rest] = pending
+    // Both are stacks: a task's expansion is pushed in front of the rest,
+    // and the definitions found are read back once, in push order.
+    let pending = pushAll([...parameters.map(bare), ...block(body)], null)
+    /** @type {Stack<_Definition>} */
+    let found = null
+    while (pending !== null) {
+        const task = pending.top
+        pending = pending.rest
         if ('definition' in task) {
-            found = [...found, task.definition]
-            pending = rest
+            found = { top: task.definition, rest: found }
         } else {
-            pending = [...task.expand(), ...rest]
+            pending = pushAll(task.expand(), pending)
         }
     }
-    return found
+    return fromBottom(found)
 }
 
 /**
