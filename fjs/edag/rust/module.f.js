@@ -11,12 +11,9 @@
  * @import { Exp, ExpOp, Index, StepOver } from '../types.ts'
  * @import { Block } from '../../js/ast/prepare/types.ts'
  * @import { External, Literals, Options, StaticLink, Printed, Printer, Scope } from '../../rust/serializer/types.ts'
- * @import { RuntimeUses } from './types.ts'
+ * @import { RuntimeUses, _Shared } from './types.ts'
  * @import { Result } from '../../types/result/types.ts'
  */
-
-/** A supplied operand may have a stable view as well as an owned spelling.
- * @typedef {readonly [Exp, string, string?]} _Shared */
 
 import { identityAnalysis, checked } from '../analysis/module.f.js'
 import { fromAnalysis } from '../to_fast/module.f.js'
