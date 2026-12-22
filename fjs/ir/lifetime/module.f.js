@@ -324,6 +324,50 @@ const isLent = (env, [type, t]) => {
     }
 }
 
+/**
+ * The locals that a `let` of `x` binds for its value `e`: a borrow that
+ * leans on what the value reads where it is `lent`, a product local, each
+ * of whose fields is a local of its own, for a product of a counted value,
+ * and otherwise as {@link bindingOf} says.
+ *
+ * @type {(env: _Env, x: string, e: Typed, lent: boolean) => readonly (readonly [string, _Local])[]}
+ */
+const localsOf = (env, x, e, lent) => {
+    const [t] = e
+    return lent ? [[x, ['view', readsOf(env, e)]]] : t[0] === 'product' && holds(env, t) ? partsOf(env, x, t, x, ['get', x]) : [[x, bindingOf(env, t, e)]]
+}
+
+/** A scope with some locals more. @type {(env: _Env, locals: readonly (readonly [string, _Local])[]) => _Env} */
+const bindAll = (env, locals) => locals.reduce((r, [k, l]) => bind(r, k, l), env)
+
+/**
+ * Whether a term of a product type that holds a counted value gives a value
+ * that owns its fields where its context takes it over: one that is made,
+ * or a product local or a field of one that owns its fields. A read of any
+ * other local or field, and of a field of a value made there, gives a
+ * borrow, which a `let` binds as it is.
+ *
+ * @type {(env: _Env, e: Typed) => boolean}
+ */
+const isOwning = (env, e) => {
+    const [, t] = e
+    switch (t[0]) {
+        case 'get': { return localOf(env, t[1])[0] === 'parts' }
+        case 'field': { return nameOf(env, e) !== null }
+        case 'let': {
+            const [type] = t[2]
+            const lent = isLent(env, t[2]) || (type[0] === 'product' && holds(env, type) && !isOwning(env, t[2]))
+            return isOwning(bindAll(env, localsOf(env, t[1], t[2], lent)), t[3])
+        }
+        case 'match': { return t[2].some(([, binder, body]) => completes(body) && isOwning(binder === null ? env : bind(env, binder, ['borrow']), body)) }
+        case 'block': { return isOwning(env, t[3]) }
+        default: { return true }
+    }
+}
+
+/** Whether a `let` borrows its value: a counted value that is lent, or a product that owns no field. @type {(env: _Env, e: Typed) => boolean} */
+const isLentTo = (env, e) => isLent(env, e) || (e[0][0] === 'product' && holds(env, e[0]) && !isOwning(env, e))
+
 /** The number of counted values that a value of a type holds. @type {(env: _Env, t: Type) => number} */
 const countOf = (env, t) => counted(env, t) ? 1 : t[0] === 'product' ? t[1].reduce((r, [, f]) => r + countOf(env, f), 0) : 0
 
@@ -343,6 +387,23 @@ const dupOf = (env, t, e, what) => {
     // A type that the module defines is copied on its bits, by the module's own dup.
     return ok(t[1] === env.own ? ['op', 'seal', [['call', 'self', dup, [['op', 'unseal', [e]]]]], t] : ['call', t[1], dup, [e]])
 }
+
+/**
+ * A copy of what a read of locals and their fields gives, which its context
+ * owns: a `dup` of a counted value, and a product of the copies of its
+ * fields; a value that holds no counted value as it is.
+ *
+ * @type {(env: _Env, t: Type, e: Term, what: string) => Result<Term, string>}
+ */
+const copyOf = (env, t, e, what) => {
+    if (counted(env, t)) { return dupOf(env, t, e, what) }
+    if (t[0] !== 'product' || !holds(env, t)) { return ok(e) }
+    const fields = okList(t[1].map(([k, f]) => copyOf(env, f, ['field', e, k], fieldName(what, k))))
+    return fields[0] === 'error' ? fields : ok(['make', t[1].map(([k], j) => /** @type {const} */ ([k, fields[1][Number(j)]]))])
+}
+
+/** Whether a term only reads a local or a field of one, at any depth. @type {(t: Term) => boolean} */
+const isPath = t => t[0] === 'get' || (t[0] === 'field' && isPath(t[1]))
 
 /** The drop of an owned local, or why there is none. @type {(env: _Env, x: string) => Result<Term, string>} */
 const dropOf = (env, x) => {
@@ -486,7 +547,13 @@ const named = (env, typed, n) => {
         }
         case 'field': {
             const [[e], n1] = each([t[1]], n)
-            return [[type, ['field', e, t[2]]], n1]
+            /** @type {Typed} */
+            const read = [type, ['field', e, t[2]]]
+            // A product of a counted value that is a field of a value made there is bound to a local, which
+            // borrows it, so that a context that takes it over copies it from the local.
+            if (type[0] !== 'product' || !holds(env, type) || pathOf(read[1]) !== null) { return [read, n1] }
+            const [y, n2] = fresh(env.taken, n1)
+            return [[type, ['let', y, read, [type, ['get', y]]]], n2]
         }
         case 'variant': {
             const [[e], n1] = each([t[3]], n)
@@ -575,9 +642,10 @@ const getStep = (env, type, x, term, mode, owned, live, n) => {
         }
         return ok({ term: ['make', toArray(fields)], owned: o, n: m })
     }
-    if (!counted(env, type) || mode === 'read') { return ok({ term, owned, n }) }
+    if (mode === 'read' || !holds(env, type)) { return ok({ term, owned, n }) }
     if (owned.includes(x) && !isLive(env, x, live)) { return ok({ term, owned: minus(owned, [x]), n }) }
-    const d = dupOf(env, type, term, x)
+    // A product local that borrows its fields is copied field by field where its context takes it over.
+    const d = copyOf(env, type, term, x)
     return d[0] === 'error' ? d : ok({ term: d[1], owned, n })
 }
 
@@ -591,15 +659,13 @@ const getStep = (env, type, x, term, mode, owned, live, n) => {
  * @type {(go: _Go, env: _Env, x: string, e: Typed, body: Typed, mode: _Mode, owned: readonly string[], live: readonly string[], n: number) => Result<_Step, string>}
  */
 const letStep = (go, env, x, e, body, mode, owned, live, n) => {
-    const lent = isLent(env, e)
+    // A product that only reads what a local or a field holds is borrowed, as a counted value that is lent is.
+    const lent = isLentTo(env, e)
     const v = go(env, e, lent ? 'read' : 'take', owned, union(live, without(free(body), [x])), n)
     if (v[0] === 'error') { return v }
     const { term: init, owned: o1, n: n1 } = v[1]
-    const [t] = e
-    // A product of a counted value is a product local, each of whose fields is a local of its own.
-    /** @type {readonly (readonly [string, _Local])[]} */
-    const locals = lent ? [[x, ['view', readsOf(env, e)]]] : t[0] === 'product' && holds(env, t) ? partsOf(env, x, t, x, ['get', x]) : [[x, bindingOf(env, t, e)]]
-    const inner = locals.reduce((r, [k, l]) => bind(r, k, l), env)
+    const locals = localsOf(env, x, e, lent)
+    const inner = bindAll(env, locals)
     const mine = locals.flatMap(([k, l]) => l[0] === 'own' ? [k] : [])
     const b = go(inner, body, mode, [...o1, ...mine], live, n1)
     if (b[0] === 'error') { return b }
@@ -855,8 +921,10 @@ const go = (env, typed, mode, owned, live, n) => {
             const { term: e, owned: o, n: n1 } = r[1]
             /** @type {Term} */
             const read = ['field', e, t[2]]
-            if (!counted(env, type) || mode === 'read') { return ok({ term: read, owned: o, n: n1 }) }
-            const d = dupOf(env, type, read, `field ${t[2]}`)
+            if (mode === 'read' || !holds(env, type)) { return ok({ term: read, owned: o, n: n1 }) }
+            // A product that is a field of a value that is made there is bound first, so it is read from a local.
+            if (!counted(env, type) && !isPath(read)) { return no(env, `a product that is the field ${t[2]} of a value that is not a local's is taken over: bind it first`) }
+            const d = copyOf(env, type, read, `field ${t[2]}`)
             return d[0] === 'error' ? d : ok({ term: d[1], owned: o, n: n1 })
         }
         case 'variant': {
