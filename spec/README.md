@@ -33,17 +33,11 @@ the [`Number`, `String`, `Boolean` and `BigInt` conversions](./conversions/READM
 outputs differ in what they can write, so one module may compile to one output
 and be refused by another ([output](./command-line/output/README.md)).
 
-**DataJS** is a much narrower interchange format this language contains: JSON
-with two extensions — values may be shared, so a document denotes a DAG rather
-than a tree, and the leaf set gains `undefined`, `bigint`, `NaN` and the
-infinities — and with a `;` **required** after every statement, `export default`
-included (where a module here may omit one JavaScript inserts), no `import`, no
-comments, no identifier keys and no trailing commas. The language this document
-describes is wider, and holds functions besides. The compiler bridges the two:
-to a `.data.js` output, `fjs compile` evaluates the module and writes its
-default export through DataJS's own writer. Functions, calls and operators may
-compute that data; a function remaining in the selected result cannot be written
-as DataJS or JSON ([output](./command-line/output/README.md)).
+**DataJS** is the data-only part of the language: JSON whose values may be shared
+and may also be `undefined`, `bigint`, `NaN` or an infinity, with no functions,
+calls or operators. A FunctionalScript module may compute data with them; to a
+`.data.js` output, `fjs compile` evaluates the module and writes the result as
+DataJS ([output](./command-line/output/README.md)).
 
 ## Contents
 
