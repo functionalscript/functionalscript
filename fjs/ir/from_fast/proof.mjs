@@ -2143,10 +2143,10 @@ export const proof = {
     toBigIntRun: () => runPrograms(fromToBigInt(), toBigIntPrograms, ['big', 'wide']),
     toBigIntRunDebug: () => runPrograms(fromToBigInt(true), toBigIntPrograms, ['big', 'wide']),
     // a number past the short range that has a fraction throws L1's error, as JavaScript's `RangeError` says it does
+    toBigIntFraction: () => run(fromToBigInt(), { big: fraction, wide: fraction, edges: fraction, fraction }, { big: [], wide: [], edges: [], fraction: [[]] }),
     // `Boolean(x)` and `+x`, L1's `toBoolean` and `toNumber` where the operand is not a boolean or a float, with release and debug heaps alike.
     conversionsRun: () => runPrograms(fromConversions(), conversionPrograms, ['truthy', 'known', 'plus', 'numbers']),
     conversionsRunDebug: () => runPrograms(fromConversions(true), conversionPrograms, ['truthy', 'known', 'plus', 'numbers']),
-    toBigIntFraction: () => run(fromToBigInt(), { big: fraction, wide: fraction, edges: fraction, fraction }, { big: [], wide: [], edges: [], fraction: [[]] }),
     // The `in` operator of keys the parser admits, with release and debug heaps alike.
     insRun: () => runPrograms(fromIns(), inPrograms, ['has', 'guarded']),
     insRunDebug: () => runPrograms(fromIns(true), inPrograms, ['has', 'guarded']),
