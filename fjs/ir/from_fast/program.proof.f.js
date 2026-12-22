@@ -1198,7 +1198,7 @@ export const proof = {
     // `tryFold`, so the stand-in, which has none, takes it. The shapes the recovery does not take yet stay L1's fold:
     // a variable whose initial value is no literal or binding, and a `return` or a `break` in the body.
     forOfLoops: () => {
-        const loop = 'export const f = a => { let t = 0; for (const x of a) { t = t + x } return t }\n'
+        const loop = /** @type {const} */ ('export const f = a => { let t = 0; for (const x of a) { t = t + x } return t }\n')
         assertEq(print(withoutLinkedAny(assertOk(over({}, loop, programRuntime)))).includes('tryFold'), false)
         for (const text of [
             'export const f = (a, s) => { let t = s.i; for (const x of a) { t = t + x } return t }\n',
