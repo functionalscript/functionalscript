@@ -419,5 +419,7 @@ export const proof = /** @type {const} */ ({
         assertEq(ends(skipping.target)(skipping.body).length, 2)
         const breaking = oldLoop('if (x < 0) { return [total]; }')
         assertEq(forOfLoopOf(breaking, 0), null)
+        // Where every statement keeps its place too: an early answer is an array, and the loop's end its variables.
+        assertEq(forOfLoops(breaking), breaking)
     },
 })
