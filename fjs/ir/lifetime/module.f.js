@@ -90,7 +90,7 @@ import { assert, assertNotNullish } from '../../asserts/module.f.js'
 import { error, ok, okList } from '../../types/result/module.f.js'
 import { at, empty, fromEntries, setReplace } from '../../types/ordered_map/module.f.js'
 import { checkPlain } from '../check/module.f.js'
-import { definedBy, equal, fieldName, freshName, inside, interfacesOf, isCopy, isLocalName, isOwn, leaves, never } from '../module.f.js'
+import { definedBy, equal, fieldName, freshName, inside, interfacesOf, isCopy, isLocalName, isOwn, isWithin, leaves, never } from '../module.f.js'
 import { quote, show } from '../print/module.f.js'
 import { concat } from '../../types/list/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
@@ -106,8 +106,8 @@ const minus = (a, b) => a.filter(x => !b.includes(x))
 /** The names of `a`, then those of `b` that `a` does not have. @type {(a: readonly string[], b: readonly string[]) => readonly string[]} */
 const union = (a, b) => [...a, ...minus(b, a)]
 
-/** Whether a name is `x` or one of its fields' `x[k]`, at any depth. @type {(x: string) => (y: string) => boolean} */
-const within = x => y => y === x || y.startsWith(`${x}[`)
+/** Whether a name is `x` or one of its fields' `x[k]`, at any depth. */
+const within = isWithin
 
 /** Whether two names read the same local: one is the other, or a field of it. @type {(x: string, y: string) => boolean} */
 const overlap = (x, y) => within(x)(y) || within(y)(x)
@@ -324,6 +324,9 @@ const isLent = (env, [type, t]) => {
     }
 }
 
+/** The number of counted values that a value of a type holds. @type {(env: _Env, t: Type) => number} */
+const countOf = (env, t) => counted(env, t) ? 1 : t[0] === 'product' ? t[1].reduce((r, [, f]) => r + countOf(env, f), 0) : 0
+
 /** How a value of a type is given where a region takes it: owned, where the type is counted. @type {(env: _Env, t: Type) => _Mode} */
 const modeOf = (env, t) => counted(env, t) ? 'take' : 'read'
 
@@ -476,10 +479,10 @@ const named = (env, typed, n) => {
                 xs => ['call_ref', xs[0], xs.slice(1)])
         }
         case 'make': {
-            // A field that may leave the product, and each before it that does something, is bound to a new local
-            // around it, so that what the fields before it own is in locals, which the `br` drops.
+            // A field that may leave the product, by a `br` or a throw, and each before it that does something, is
+            // bound to a new local around it, so that what the fields before it own is in locals, which the exit drops.
             const [xs, n1] = each(t[1].map(([, x]) => x), n)
-            return settle(env, type, xs, lastLeaving(xs, false), n1, ys => ['make', t[1].map(([k], j) => [k, ys[Number(j)]])])
+            return settle(env, type, xs, lastLeaving(xs, true), n1, ys => ['make', t[1].map(([k], j) => [k, ys[Number(j)]])])
         }
         case 'field': {
             const [[e], n1] = each([t[1]], n)
@@ -546,13 +549,19 @@ const sequence = (go, env, items, owned, live, n) => {
  * a local of no sealed type, or one that its context borrows, as it is; an
  * owned local at its last use, where its context takes it over, moved; and
  * anywhere else that its context takes it over, a copy. A product local
- * that its context takes over is a product of its fields, each so taken.
+ * that its context takes over moves whole at its last use, where it still
+ * owns every field, and is a product of its fields, each so taken, otherwise.
  *
  * @type {(env: _Env, type: Type, x: string, term: Term, mode: _Mode, owned: readonly string[], live: readonly string[], n: number) => Result<_Step, string>}
  */
 const getStep = (env, type, x, term, mode, owned, live, n) => {
     const local = localOf(env, x)
     if (local[0] === 'parts' && mode === 'take' && type[0] === 'product') {
+        // At its last use with every field still owned, the product moves whole, in one walk of the owned locals.
+        if (!isLive(env, x, live)) {
+            const rest = owned.filter(y => !within(x)(y))
+            if (owned.length - rest.length === countOf(env, type)) { return ok({ term, owned: rest, n }) }
+        }
         let o = owned
         let m = n
         /** @type {List<readonly [string, Term]>} */
