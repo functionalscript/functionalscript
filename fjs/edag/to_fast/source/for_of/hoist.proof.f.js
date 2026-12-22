@@ -29,6 +29,7 @@ const isPrivate = found => found === fold
 /** A call that does something. @type {(n: number) => Value} */
 const work = n => ['()', ref(0), [n]]
 
+/** @type {BindingId} */
 const first = 100
 
 /** @type {(value: Value) => void} */
