@@ -424,17 +424,22 @@ const chainOf = t => {
 }
 
 /**
- * Whether one of some names is read later through a product that borrows:
+ * Whether one of some names is read later through a local that borrows:
  * one that reads the name and is read later, itself or a field of it, or
- * that a product so read later reads in turn. `seen` are the products
- * looked at, each of which is looked at once.
+ * that a borrower so read later reads in turn. `seen` are the borrowers
+ * looked at, each of which is looked at once. The walk looks at no more
+ * borrowers than there are names read later, and answers `null` where
+ * there are more, so that borrowers that are read no more cost a read of
+ * the name nothing: the names read later tell then, in `isLentLater`.
  *
- * @type {(env: _Env, names: readonly string[], live: Names, seen: Names) => readonly [boolean, Names]}
+ * @type {(env: _Env, names: readonly string[], live: Names, seen: Names) => readonly [boolean | null, Names]}
  */
 const isReadThrough = (env, names, live, seen) => {
     let done = seen
     for (const z of names) {
-        for (const v of list(at(z)(env.leaners) ?? none)) {
+        const borrowers = at(z)(env.leaners) ?? none
+        if (done.size + borrowers.size > live.size) { return [null, done] }
+        for (const v of list(borrowers)) {
             if (!has(done, v)) {
                 done = add(done, v)
                 const l = localOf(env, v)
@@ -442,7 +447,7 @@ const isReadThrough = (env, names, live, seen) => {
                 const all = [v, ...pathsOf(v, l[2])]
                 if (all.some(y => has(live, y))) { return [true, done] }
                 const [found, next] = isReadThrough(env, all, live, done)
-                if (found) { return [true, next] }
+                if (found !== false) { return [found, next] }
                 done = next
             }
         }
@@ -450,16 +455,26 @@ const isReadThrough = (env, names, live, seen) => {
     return [false, done]
 }
 
+/** Whether a name that is read later is a local that borrows, or a field of one, and leans on one of some names. @type {(env: _Env, names: readonly string[]) => (y: string) => boolean} */
+const isLentLater = (env, names) => y => {
+    const l = localAt(env, y)
+    return l[0] === 'view' && names.some(z => has(l[1], z))
+}
+
 /**
  * Whether a local, which `term` reads and which is of a type, is read after
- * a term: itself, a field of it or what it is a field of, or a product that
- * leans on one of those.
+ * a term: itself, a field of it or what it is a field of, or a local that
+ * leans on one of those. Its borrowers are walked where they are no more
+ * than the names read later, and those names otherwise, so that the cost
+ * is that of the fewer.
  *
  * @type {(env: _Env, x: string, term: Term, type: Type, live: Names) => boolean}
  */
 const isLive = (env, x, term, type, live) => {
     const names = [...chainOf(term), ...pathsOf(x, type)]
-    return names.some(y => has(live, y)) || isReadThrough(env, names, live, none)[0]
+    if (names.some(y => has(live, y))) { return true }
+    const [found] = isReadThrough(env, names, live, none)
+    return found ?? list(live).some(isLentLater(env, names))
 }
 
 /** The name of the local that a field `key` of the product local `p` is. @type {(p: string, key: string) => string} */
