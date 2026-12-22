@@ -3,7 +3,9 @@
 mod array;
 mod ref_map;
 
-pub use array::{array_map_body, array_reduce_body, array_reduce_right_body, try_fold_body};
+pub use array::{
+    array_map_body, array_reduce_body, array_reduce_right_body, call_try_fold, try_fold_body,
+};
 pub use ref_map::{ref_map, ref_map_with_text};
 
 use crate::{
@@ -141,6 +143,30 @@ pub fn value_item(v: Any) -> ArrayItem {
 /// immutable arrays and strings ([`IteratorRecord`]).
 pub fn spread_item(v: Any) -> ArrayItem {
     ArrayItem::Spread(v.get_iterator())
+}
+
+/// Keep the fallback spread alive for as long as the pattern reads it.
+pub enum Destructured<'a> {
+    Borrowed(ViewAny<'a>),
+    Materialized(Any),
+}
+
+impl Destructured<'_> {
+    pub fn view(&self) -> ViewAny<'_> {
+        match self {
+            Self::Borrowed(array) => *array,
+            Self::Materialized(array) => array.view(),
+        }
+    }
+}
+
+/// The array read by a destructuring pattern, equivalent to `isArray(a) ? a : [...a]`.
+pub fn destructure(input: ViewAny<'_>) -> Destructured<'_> {
+    if input.is_array() {
+        Destructured::Borrowed(input)
+    } else {
+        Destructured::Materialized(spread_array([spread_item(input.to_any())]))
+    }
 }
 
 /// Reserve space for `additional` elements, throwing a VM `RangeError`
