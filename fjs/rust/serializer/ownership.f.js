@@ -70,21 +70,24 @@ export const _destructureSource = value => {
  * only final branches, never a nested loop where a continue could keep the
  * snapshot alive. The caller compares against every write to the slot,
  * including writes inside expressions and before a join.
- * @type {(statements: readonly Statement[], slot: BindingId) => number} */
-const terminalWrites = (statements, slot) => {
-    const last = statements.at(-1)
-    if (last?.[0] !== 'if') { return 0 }
+ * @type {(statements: readonly Statement[]) => PersistentMap<BindingId, number>} */
+const terminalWrites = statements => {
+    const [last, , yes, no] = statements.at(-1) ?? []
+    if (last !== 'if') { return empty }
     /** @type {Stack<Block>} */
-    let paths = pushAll([last[2], last[3]], null)
-    let count = 0
+    let paths = pushAll([yes, no], null)
+    /** @type {PersistentMap<BindingId, number>} */
+    let counts = empty
     while (paths !== null) {
         /** @type {NonNullable<Stack<Block>>} */
         const { top, rest } = paths
-        const end = top.statements.at(-1)
-        if (end?.[0] === 'write' && end[1] === slot && top.exit[0] === 'continue') { count += 1 }
-        paths = end?.[0] === 'if' ? pushAll([end[2], end[3]], rest) : rest
+        const [end, slot, left, right] = top.statements.at(-1) ?? []
+        if (end === 'write' && top.exit[0] === 'continue') {
+            counts = mapSet(counts, slot, (mapGet(counts, slot) ?? 0) + 1)
+        }
+        paths = end === 'if' ? pushAll([left, right], rest) : rest
     }
-    return count
+    return counts
 }
 
 /** @typedef {(s: _Context, value: Value) => readonly BindingId[] | undefined} _ConsumedReads */
@@ -189,6 +192,8 @@ export const _kindsOf = (records, moved, snapshots, reads, consumedReads) => {
     let kinds = empty
     /** @type {_Names['reads']} */
     let counted = empty
+    /** @type {PersistentMap<readonly Statement[], typeof writes>} */
+    let terminals = empty
     for (const r of records) {
         switch (r[0]) {
             case 'place': { kinds = mapSet(kinds, r[1], 'place'); break }
@@ -202,8 +207,15 @@ export const _kindsOf = (records, moved, snapshots, reads, consumedReads) => {
                 if (site !== undefined && source !== undefined && mapGet(all, source)?.[0] === 'slot') {
                     const [items, start] = site
                     if (!mapHas(counted, id)) { counted = snapshotReads(context, items, start, counted, consumedReads) }
-                    snapshot = (mapGet(reads, id) === mapGet(counted, id)
-                        || mapGet(writes, source) === terminalWrites(items, source))
+                    snapshot = mapGet(reads, id) === mapGet(counted, id)
+                    if (!snapshot) {
+                        let counts = mapGet(terminals, items)
+                        if (counts === undefined) {
+                            counts = terminalWrites(items)
+                            terminals = mapSet(terminals, items, counts)
+                        }
+                        snapshot = mapGet(writes, source) === (mapGet(counts, source) ?? 0)
+                    }
                 }
                 const view = mapGet(kinds, id) !== 'place' && !mapHas(moved, id) && (snapshot
                     || seenFrom(context.bindings, kinds, source) || seenFrom(context.bindings, kinds, _destructureSource(value)))
