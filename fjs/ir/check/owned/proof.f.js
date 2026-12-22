@@ -385,6 +385,18 @@ export const proof = {
             why(overL0([['a', string]], f64, let_('p', make([['x', concat(a, a)], ['n', one]]), () => one))),
             'f: p[x] is left over',
         ),
+        // A field that may leave the product strands what a field before it owns.
+        productStrands: () => assertEq(
+            why(overL0([['a', string], ['b', bool]], f64, block('L', f64, let_('p', make([['x', concat(a, a)], ['y', if_(b, br('L', one), one)]]), p => let_('u', drop(field(p, 'x')), () => field(p, 'y')))))),
+            'f: a product: the field y may leave before the product takes the field x over: bind it first',
+        ),
+        // Two paths of fields never share a name, whatever their keys hold.
+        productPaths: () => assertEq(
+            why(overL0([['a', string]], unit, let_('p', make([['x', make([['y', concat(a, a)]])], ['x][y', concat(a, a)]]), p => drop(field(field(p, 'x'), 'y'))))),
+            'f: p[\\4:x][y] is left over',
+        ),
+        // A local's name is not one that a field's may be.
+        localName: () => assertEq(why(overL0([], f64, let_('p[x]', one, () => one))), "f: a local is named p[x], and a name with [ is a field's"),
         // Every owned value is consumed by the end of its scope, or of the function.
         leftOver: () => assertEq(why(overL0([['c', u(16)]], f64, let_('s', fromUnit(c), () => one))), 'f: s is left over'),
         ownLeft: () => assertEq(why(overL0([own('v', any), own('w', any)], unit, none)), 'f: v, w are left over'),

@@ -564,6 +564,25 @@ export const collect = f => {
 }
 
 /**
+ * Whether a name may be a local's in the passes of ownership: it holds no
+ * `[`, which the name of a field of a local starts its key with.
+ *
+ * @type {(name: string) => boolean}
+ */
+export const isLocalName = name => !name.includes('[')
+
+/**
+ * The name of the field `key` of what `p` names, a local or a field of one:
+ * `p[key]`, and `p[\n:key]` with the key's length where the key holds a
+ * bracket or a backslash, so no two paths of fields of locals share a name.
+ *
+ * @type {(p: string, key: string) => string}
+ */
+export const fieldName = (p, key) => key.includes('[') || key.includes(']') || key.includes('\\')
+    ? `${p}[\\${key.length}:${key}]`
+    : `${p}[${key}]`
+
+/**
  * The first name, from `nameAt(k)` on, that `free` admits, and the number
  * after it: the one search of the passes that make new names.
  *
