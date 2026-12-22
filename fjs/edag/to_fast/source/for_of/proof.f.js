@@ -376,6 +376,13 @@ export const proof = /** @type {const} */ ({
             assertStructurallySame(start[2], failing)
             assertStructurallySame(loop[1].initial, [0, ref(start[1])])
         }
+        // A conditional source that is not the guard may give a string, which the fold iterates by character and a
+        // loop would index by unit: there the fold stays, under a name too.
+        const either = /** @type {Value} */ (['if', ref(given), yielding('ab'), yielding('')])
+        const conditional = using(either, fold[4])
+        assertEq(forOfLoops(conditional), conditional)
+        const underName = using(ref(local), fold[4], [define(local, either)])
+        assertEq(forOfLoops(underName), underName)
         // The source must be evaluated once, before any following required work.
         stays(using(['()', source, []], fold[4]))
         const work = define(local + 1, ['()', source, []])
