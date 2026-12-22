@@ -421,5 +421,25 @@ export const proof = /** @type {const} */ ({
         assertEq(forOfLoopOf(breaking, 0), null)
         // Where every statement keeps its place too: an early answer is an array, and the loop's end its variables.
         assertEq(forOfLoops(breaking), breaking)
+        // A state that is spread into the next call is read by no position: the helper stays, however the loop is to read.
+        const spread = exported(`export default xs => {
+            const items = xs instanceof Array ? xs : [...xs];
+            const step = state => {
+                const total = state[1];
+                const i = state[0];
+                if (i < items.length) {
+                    const x = items[Number(i)];
+                    const next = total + x;
+                    return step([...[i + 1, next]]);
+                }
+                return [total];
+            };
+            return step([0, 0])[0];
+        };`)
+        assertEq(forOfLoops(spread), spread)
+        assertEq(forOfLoopOf(spread, 0), null)
+        // So does one that continues with a state of another size.
+        const short = oldLoop('if (x < 0) { return step([i + 1]); }')
+        assertEq(forOfLoops(short), short)
     },
 })

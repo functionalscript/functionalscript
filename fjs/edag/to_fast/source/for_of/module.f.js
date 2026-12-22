@@ -58,6 +58,19 @@ const unpacked = values => {
 }
 
 /**
+ * Whether a node is a block that continues a loop with anything but one
+ * array of `count` items, written there with no spread: a state that the
+ * next round cannot read by position.
+ *
+ * @type {(target: _Helper['target'], count: number) => (node: Value | Block) => boolean}
+ */
+const misstates = (target, count) => node => {
+    if (node === null || typeof node !== 'object' || node instanceof Array || node.exit[0] !== 'continue' || node.exit[1] !== target) { return false }
+    const [state, ...more] = node.exit[2]
+    return more.length !== 0 || !(state instanceof Array) || state[0] !== 'array' || state[1].length !== count || state[1].some(isSpread)
+}
+
+/**
  * The loop a defined helper is, or null: a function of one state array
  * whose body is one loop over that array and the return of its result. A
  * round reads the state by position alone, each position once, and ends by
@@ -99,6 +112,8 @@ const helperOf = holds => statement => {
     if (!structurallySame(fn, expected) || branch[4].exit[1] !== target || names.some(found => found.length !== 1)
         || !structurallySame(exitValues(answer).map(value => held(holds, value)), [['array', variables.map(ref)]])
         || reads(state)(body) !== projections.length || !fn.captures.every(capture => established(capture.value))) { return null }
+    // Every round continues with the whole state, written out: a state that is spread or of another size stays a call.
+    if (countNodes(misstates(target, names.length))(branch[3]) !== 0) { return null }
     return {
         id: statement[1], target, test: exitValues(inline({ statements: [], exit: ['yield', [branch[2]]] }).exit)[0],
         cursor, variables, round: mapEnds(target, unpacked)(inline(branch[3])),
