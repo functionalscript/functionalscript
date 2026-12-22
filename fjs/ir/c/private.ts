@@ -78,11 +78,17 @@ export type _Literal = {
     readonly block: boolean
 }
 
-/** A function of the module: its C name, its parameters' types and its result. */
+/**
+ * A function that a term calls: its C name, its parameters' types, its
+ * result, and the index of the parameter that it gives back, `returns`, or
+ * `null`: a C function of the host that answers nothing, and the caller
+ * reads that argument again.
+ */
 export type _Callee = {
     readonly symbol: string
     readonly params: readonly Type[]
     readonly result: Type
+    readonly returns: number | null
 }
 
 /**

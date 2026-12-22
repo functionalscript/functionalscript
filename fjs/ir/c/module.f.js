@@ -639,7 +639,11 @@ const term = (env, [type, t]) => {
             const [, module, name, args] = t
             const callee = calleeOf(env, module, name)
             const { code, each } = sequence(term, env, args.map((x, k) => /** @type {const} */ ([x, callee.params[Number(k)]])))
-            return seq(code, called(after(env, code.taken), name, callee.result, `${callee.symbol}(${each.flat().join(', ')})`))
+            const text = `${callee.symbol}(${each.flat().join(', ')})`
+            // A function that gives back its argument answers nothing, and the call's value is that argument's.
+            return callee.returns === null
+                ? seq(code, called(after(env, code.taken), name, callee.result, text))
+                : seq(code, lines(env, [`${text};`]), values(each[Number(callee.returns)]))
         }
         case 'make': { return sequence(term, env, t[1].map(([, x]) => /** @type {const} */ ([x, x[0]]))).code }
         case 'field': {
@@ -930,9 +934,14 @@ const startText = (sealed, literals, bytes) => {
 /** Bytes as the rows of a C initializer, 16 to a row. @type {(bytes: readonly number[]) => readonly string[]} */
 const rows = bytes => bytes.flatMap((_, k) => k % 16 === 0 ? [`    ${bytes.slice(k, k + 16).map(x => `0x${x.toString(16).padStart(2, '0')}`).join(', ')},`] : [])
 
-/** The C head of a function: its result, its name and its parameters. @type {(sealed: _Sealed, symbol: string, f: { readonly params: readonly Param[], readonly result: Type }) => string} */
+/**
+ * The C head of a function: its result, its name and its parameters. A
+ * function that gives back a parameter, `returns`, answers nothing.
+ *
+ * @type {(sealed: _Sealed, symbol: string, f: { readonly params: readonly Param[], readonly result: Type, readonly returns?: string }) => string}
+ */
 const headOf = (sealed, symbol, f) => {
-    const [result = 'void'] = ctypes(sealed, f.result)
+    const [result = 'void'] = f.returns === undefined ? ctypes(sealed, f.result) : []
     const params = paramsOf(sealed, f).flat()
     const list = params.length === 0 ? 'void' : params.map(([x, ct]) => `${ct} ${x}`).join(', ')
     return `${result} ${symbol}(${list})`
@@ -984,6 +993,7 @@ export const emit = m => {
         symbol: at(name)(exported) !== null ? `fjs_${name}` : `f${k}_${sanitize(name)}`,
         params: f.params.map(([, x]) => x),
         result: f.result,
+        returns: null,
     })])))
     // A function of one ABI and one name is one of the host, which interfaces that share the ABI declare alike.
     const hosted = m.imports.filter(([, x]) => x.instructions !== true)
@@ -1010,6 +1020,7 @@ export const emit = m => {
             symbol: x.instructions === true ? `fjsm_${name}` : importName(x.abi, name),
             params: f.params.map(([, y]) => y),
             result: f.result,
+            returns: f.returns === undefined ? null : f.params.findIndex(([k]) => k === f.returns),
         })])))])),
     ])
     /** @type {OrderedMap<OrderedMap<_Constant>>} */

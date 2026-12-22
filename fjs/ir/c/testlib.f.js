@@ -227,8 +227,9 @@ const h = sealed('Host', 'h')
 /**
  * A module that imports an interface of a sealed type, whose `kind` the
  * host answers: its functions are C functions that the host defines, and
- * its constant a C constant, declared after the prelude. Its proof is its text, since no host gives
- * them yet.
+ * its constant a C constant, declared after the prelude. `grow` gives back
+ * its owned argument, so it answers nothing and the call's value is that
+ * argument's. Its proof is its text, since no host gives them yet.
  *
  * @type {Module}
  */
@@ -241,13 +242,15 @@ export const hosted = {
             ['make', signature([], h)],
             ['read', signature([['v', h], ['k', u(8)]], f64)],
             ['close', signature([own('v', h)], unit)],
+            ['grow', signature([['k', u(8)], own('v', h)], h, 'v')],
         ],
         constants: [['origin', h]],
     }], ['Log', { abi: 'test:log', types: [], functions: [['note', signature([['x', f64]], unit)]] }]],
     functions: [
         ['first', fn([['k', u(8)]], f64, k => let_('v', call('Host', 'make', []), v =>
             let_('a', match(v, [[['x'], 'w', call('Host', 'read', [get('w'), k])], [null, null, lit(f64, 0)]]), a =>
-                let_('d', call('Host', 'close', [v]), () => a))))],
+                let_('g', call('Host', 'grow', [k, v]), g =>
+                    let_('d', call('Host', 'close', [g]), () => a)))))],
         ['origin', fn([['k', u(8)]], f64, k => let_('x', call('Host', 'read', [constant('Host', 'origin'), k]), x => let_('d', call('Log', 'note', [x]), () => x)))],
     ],
     exports: ['first', 'origin'],
