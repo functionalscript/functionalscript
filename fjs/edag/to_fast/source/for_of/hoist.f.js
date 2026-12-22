@@ -61,6 +61,19 @@ const steady = (value, at) => {
 
 /** @typedef {readonly [Value, number]} Step a value and the place of its operand on the way to the fold */
 
+/** @typedef {{ readonly first: readonly [Value, List<Step>], readonly tail: Pending }} Frame an operand still to visit, with the steps to it */
+/** @typedef {Frame | null} Pending */
+
+/**
+ * The operands of `node` on top of `pending`, its first on top, each with
+ * the steps to it: `path`, then `node` and the operand's place.
+ *
+ * @type {(pending: Pending, node: Value, path: List<Step>) => Pending}
+ */
+const pushed = (pending, node, path) => always(node).reduceRight(
+    /** @type {(pending: Pending, operand: Value, at: number) => Pending} */
+    ((pending, operand, at) => ({ first: [operand, { first: [node, at], tail: path }], tail: pending })), pending)
+
 /**
  * The first private fold that a value makes and that is not the value
  * itself, with each step on the way to it.
@@ -68,12 +81,6 @@ const steady = (value, at) => {
  * @type {(isPrivate: (fold: _TryFold<Value>) => boolean, value: Value) => { readonly fold: _TryFold<Value>, readonly steps: readonly Step[] } | null}
  */
 const foldOf = (isPrivate, value) => {
-    /** @typedef {{ readonly first: readonly [Value, List<Step>], readonly tail: Pending }} Frame */
-    /** @typedef {Frame | null} Pending */
-    /** @type {(pending: Pending, node: Value, path: List<Step>) => Pending} */
-    const pushed = (pending, node, path) => always(node).reduceRight(
-        /** @type {(pending: Pending, operand: Value, at: number) => Pending} */
-        ((pending, operand, at) => ({ first: [operand, { first: [node, at], tail: path }], tail: pending })), pending)
     let pending = pushed(null, value, null)
     while (pending !== null) {
         const [node, path] = pending.first
