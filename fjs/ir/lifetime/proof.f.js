@@ -782,6 +782,18 @@ export const proof = {
             '    let $0 = g(a, 65 as u(16))',
             '    String.length($0)',
         ]),
+        // A product local of its own that the result is not read from is dropped before it too.
+        lendsParts: () => golden(module_([['a', string]], u(31), length(call('self', 'g', [get('a')])), [['g', lends(fn([['s', string]], string, let_('p', make([['s', get('s')]]), () => get('s'))))]]), [
+            'fn g(s: any.only(string)) -> any.only(string) =',
+            '    let p = { s: Any.dup(s) }',
+            '    let $0 = s',
+            '    let $1 = Any.drop(p.s)',
+            '    $0',
+            '',
+            'fn f(a: any.only(string)) -> u(31) =',
+            '    let $0 = g(a)',
+            '    String.length($0)',
+        ]),
         // A result of no counted type borrows nothing, whatever it is read from.
         lendsPlain: () => golden(module_([['c', u(16)]], u(31), call('self', 'g', [c]), [['g', lends(fn([['c', u(16)]], u(31), let_('t', fromUnit(c), t => length(t))))]]), [
             'fn g(c: u(16)) -> u(31) =',
