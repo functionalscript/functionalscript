@@ -181,6 +181,9 @@ const dissolved = (values, asSource) => (block, index, { id, target, test, curso
     const tuple = isSpread(argument) ? null : held(values, argument)
     if (!(tuple instanceof Array) || tuple[0] !== 'array' || tuple[1].length !== variables.length + 1 || tuple[1].some(isSpread)) { return null }
     const [zero, ...initial] = /** @type {readonly Value[]} */ (tuple[1]).map((element, k) => tuple === argument || !(element instanceof Array) ? element : /** @type {Value} */ (['.', argument, k]))
+    // The state makes the first cursor before the first values of the variables, and a loop makes it after the
+    // definitions of those: where making it evaluates something, the helper stays.
+    if (!established(zero)) { return null }
     const calling = rest.statements[Number(place)]
     const named = calling !== undefined && calling[0] === 'define' && calling[2] === made ? calling[1] : null
     /** Which variable a node reads of the helper's answer, or -1. @type {(node: Value | Block) => number} */

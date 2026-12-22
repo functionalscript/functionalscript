@@ -402,6 +402,22 @@ const leftBoth = (a, b) => a.count >= b.count ? toArray(entries(b.by)).reduce((r
     : toArray(entries(a.by)).reduce((r, [label, from]) => leaving(r, label, from), b)
 
 /**
+ * What some names that a term binds stand for, in what its body is read
+ * from: the names and their fields are looked up by name, which their types
+ * give, so the rest is not walked.
+ *
+ * @type {(names: readonly (readonly [string, Type])[], of: (reach: _Reach) => _Reaches, body: _Reaches) => _Reaches}
+ */
+const standing = (names, of, body) => names.flatMap(([name, type]) => [name, ...pathsOf(name, type)]).reduce(
+    /** @type {(r: _Reaches, key: string) => _Reaches} */
+    (r, key) => {
+        const reach = at(key)(r.by)
+        if (reach === null || reach === undefined) { return r }
+        return reaches({ by: remove(key)(r.by), count: r.count - 1 }, of(reach))
+    },
+    body)
+
+/**
  * What the value of a term, or its field at `keys`, is read from, where
  * the value is one that a `let` borrows, and what the values that leave
  * the term for the blocks of `targets` are read from, each at the keys
@@ -415,20 +431,6 @@ const leftBoth = (a, b) => a.count >= b.count ? toArray(entries(b.by)).reduce((r
  */
 const reached = (env, x, keys, targets) => {
     const [, t] = x
-    /**
-     * What some names that the term binds stand for, in what its body is read from: the names and their fields
-     * are looked up by name, which their types give, so the rest is not walked.
-     *
-     * @type {(names: readonly (readonly [string, Type])[], of: (reach: _Reach) => _Reaches, body: _Reaches) => _Reaches}
-     */
-    const standing = (names, of, body) => names.flatMap(([name, type]) => [name, ...pathsOf(name, type)]).reduce(
-        /** @type {(r: _Reaches, key: string) => _Reaches} */
-        (r, key) => {
-            const reach = at(key)(r.by)
-            if (reach === null || reach === undefined) { return r }
-            return reaches({ by: remove(key)(r.by), count: r.count - 1 }, of(reach))
-        },
-        body)
     /** What a name that the term binds for `value` stands for. @type {(name: string, value: Typed, body: _Reaches) => _Reaches} */
     const through = (name, value, body) => standing([[name, value[0]]], reach => reach[0] === name ? reached(env, value, reach[1], targets)[0] : readWhole(env, value), body)
     /** The same in a value and in all that leaves. @type {(name: string, value: Typed, body: _Reached) => _Reached} */
@@ -476,6 +478,14 @@ const reached = (env, x, keys, targets) => {
             const asked = at(t[1])(targets)
             const [, left] = reached(env, t[2], [], targets)
             return [noReach, asked === null || asked === undefined || !asked[0] ? left : leaving(left, t[1], reached(env, t[2], asked[1], targets)[0])]
+        }
+        case 'make': {
+            // A field of a product that is made there is read from that field's value, and the rest only leave.
+            const [key, ...rest] = keys
+            const field = t[1].find(([k]) => k === key)
+            if (field === undefined) { return [readWhole(env, x), leftIn(partsIn(t))] }
+            const [from, left] = reached(env, field[1], rest, targets)
+            return [from, leftBoth(left, leftIn(t[1].flatMap(([k, y]) => k === key ? [] : [y])))]
         }
         default: { return [readWhole(env, x), leftIn(partsIn(t))] }
     }
@@ -771,6 +781,9 @@ const stays = { labels: none, throws: false }
 /** How either of two terms may be left. @type {(a: _Exits, b: _Exits) => _Exits} */
 const orExits = (a, b) => a === stays ? b : b === stays ? a : { labels: either(a.labels, b.labels), throws: a.throws || b.throws }
 
+/** What leaves any of some terms. @type {(exits: readonly _Exits[]) => _Exits} */
+const anyOf = exits => exits.reduce(orExits, stays)
+
 /**
  * The last of some parts that may leave the term that they make, by a `br` out of it, or `-1`, from how each
  * may be left. Where the term holds its parts in locals before it drops, a `br` or a call that answers `never`,
@@ -839,21 +852,19 @@ const named = (env, typed, n) => {
     const [type, t] = typed
     /** @type {(ts: readonly Typed[], m: number) => readonly [readonly Typed[], number, readonly _Exits[]]} */
     const each = (ts, m) => namedEach(named, env, ts, m)
-    /** @type {(exits: readonly _Exits[]) => _Exits} */
-    const any = exits => exits.reduce(orExits, stays)
     switch (t[0]) {
         case 'let': {
             const [[e, body], n1, exits] = each([t[2], t[3]], n)
-            return [[type, ['let', t[1], e, body]], n1, any(exits)]
+            return [[type, ['let', t[1], e, body]], n1, anyOf(exits)]
         }
         case 'op': {
             const [args, n1, exits] = each(t[2], n)
-            return [[type, ['op', t[1], args]], n1, any(exits)]
+            return [[type, ['op', t[1], args]], n1, anyOf(exits)]
         }
         case 'call': {
             const [args, n1, exits] = each(t[3], n)
             const [r, n2] = namedCall(env, type, t[1], t[2], args, exits, n1)
-            return [r, n2, equal(type, never) ? orExits(any(exits), thrown) : any(exits)]
+            return [r, n2, equal(type, never) ? orExits(anyOf(exits), thrown) : anyOf(exits)]
         }
         case 'call_ref': {
             const of = t[1][0]
@@ -864,36 +875,43 @@ const named = (env, typed, n) => {
             const arg = lent.lastIndexOf(true)
             const [r, n2] = settle(env, type, parts, later(arg < 0 ? -1 : arg + 1, lastLeaving(exits, equal(type, never))), n1,
                 xs => ['call_ref', xs[0], xs.slice(1)])
-            return [r, n2, equal(type, never) ? orExits(any(exits), thrown) : any(exits)]
+            return [r, n2, equal(type, never) ? orExits(anyOf(exits), thrown) : anyOf(exits)]
         }
         case 'make': {
             // A field that may leave the product, by a `br` or a throw, and each before it that does something, is
             // bound to a new local around it, so that what the fields before it own is in locals, which the exit drops.
             const [xs, n1, exits] = each(t[1].map(([, x]) => x), n)
             const [r, n2] = settle(env, type, xs, lastLeaving(exits, true), n1, ys => ['make', t[1].map(([k], j) => [k, ys[Number(j)]])])
-            return [r, n2, any(exits)]
+            return [r, n2, anyOf(exits)]
         }
         case 'field': {
             const [[e], n1, exits] = each([t[1]], n)
+            // A product that is computed there and holds a counted value is bound to a local first, which owns
+            // what the product does or borrows it, so that nothing that it holds is dropped before the field is
+            // read, and what is left of it is dropped after.
+            if (pathOf(e[1]) === null && e[1][0] !== 'get' && holds(env, e[0])) {
+                const [y, n2] = fresh(env.taken, n1)
+                return [[type, ['let', y, e, [type, ['field', [e[0], ['get', y]], t[2]]]]], n2, anyOf(exits)]
+            }
             /** @type {Typed} */
             const read = [type, ['field', e, t[2]]]
             // A product of a counted value that is a field of a value made there is bound to a local, which
             // borrows it, so that a context that takes it over copies it from the local.
-            if (type[0] !== 'product' || !holds(env, type) || pathOf(read[1]) !== null) { return [read, n1, any(exits)] }
+            if (type[0] !== 'product' || !holds(env, type) || pathOf(read[1]) !== null) { return [read, n1, anyOf(exits)] }
             const [y, n2] = fresh(env.taken, n1)
-            return [[type, ['let', y, read, [type, ['get', y]]]], n2, any(exits)]
+            return [[type, ['let', y, read, [type, ['get', y]]]], n2, anyOf(exits)]
         }
         case 'variant': {
             const [[e], n1, exits] = each([t[3]], n)
-            return [[type, ['variant', t[1], t[2], e]], n1, any(exits)]
+            return [[type, ['variant', t[1], t[2], e]], n1, anyOf(exits)]
         }
         case 'match': {
             const [[e, ...bodies], n1, exits] = each([t[1], ...t[2].map(([, , body]) => body)], n)
             /** @type {readonly TypedArm[]} */
             const arms = t[2].map(([variants, binder, , written], k) => [variants, binder, bodies[Number(k)], written])
-            if (!counted(env, e[0]) || isSimple(env, e)) { return [[type, ['match', e, arms]], n1, any(exits)] }
+            if (!counted(env, e[0]) || isSimple(env, e)) { return [[type, ['match', e, arms]], n1, anyOf(exits)] }
             const [y, n2] = fresh(env.taken, n1)
-            return [[type, ['let', y, e, [type, ['match', [e[0], ['get', y]], arms]]]], n2, any(exits)]
+            return [[type, ['let', y, e, [type, ['match', [e[0], ['get', y]], arms]]]], n2, anyOf(exits)]
         }
         case 'block': {
             const [[body], n1, [exits]] = each([t[3]], n)
@@ -903,7 +921,7 @@ const named = (env, typed, n) => {
             const [firsts, n1, exits] = each(t[2].map(([, , first]) => first), n)
             const [[body], n2, inner] = each([t[3]], n1)
             const [r, n3] = settle(env, type, firsts, lastLeaving(exits, false), n2, xs => ['loop', t[1], t[2].map(([k, x], j) => [k, x, xs[Number(j)]]), body])
-            const all = any([...exits, ...inner])
+            const all = anyOf([...exits, ...inner])
             return [r, n3, { labels: without(all.labels, t[1]), throws: all.throws }]
         }
         case 'br': {
@@ -912,12 +930,12 @@ const named = (env, typed, n) => {
             const out = { labels: of_([t[1]]), throws: false }
             if (v[0] !== 'make') {
                 const [[e], n1, exits] = each([t[2]], n)
-                return [[type, ['br', t[1], e]], n1, orExits(any(exits), out)]
+                return [[type, ['br', t[1], e]], n1, orExits(anyOf(exits), out)]
             }
             // The fields of a product that a `br` gives are bound around the `br`, not around the product.
             const [fields, n1, exits] = each(v[1].map(([, x]) => x), n)
             const [r, n2] = settle(env, type, fields, lastLeaving(exits, true), n1, xs => ['br', t[1], [of, ['make', v[1].map(([k], j) => [k, xs[Number(j)]])]]])
-            return [r, n2, orExits(any(exits), out)]
+            return [r, n2, orExits(anyOf(exits), out)]
         }
         default: { return [typed, n, stays] }
     }
