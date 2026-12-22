@@ -343,6 +343,14 @@ const reached = (x, keys, targets) => {
             const [, left] = reached(t[2], [], targets)
             return [[], at === null ? left : leftBoth(left, [[t[1], reached(t[2], at, targets)[0]]])]
         }
+        case 'make': {
+            // A field of a product that is made there is read from that field's value, and the rest only leave.
+            const [key, ...rest] = keys
+            const field = t[1].find(([k]) => k === key)
+            if (field === undefined) { return [readWhole(x), leftIn(partsIn(t))] }
+            const [from, left] = reached(field[1], rest, targets)
+            return [from, leftBoth(left, leftIn(t[1].flatMap(([k, y]) => k === key ? [] : [y])))]
+        }
         default: { return [readWhole(x), leftIn(partsIn(t))] }
     }
 }
@@ -644,6 +652,13 @@ const named = (env, typed, n) => {
         }
         case 'field': {
             const [[e], n1] = each([t[1]], n)
+            // A product that is computed there and holds a counted value is bound to a local first, which owns
+            // what the product does or borrows it, so that nothing that it holds is dropped before the field is
+            // read, and what is left of it is dropped after.
+            if (pathOf(e[1]) === null && e[1][0] !== 'get' && holds(env, e[0])) {
+                const [y, n2] = fresh(env.taken, n1)
+                return [[type, ['let', y, e, [type, ['field', [e[0], ['get', y]], t[2]]]]], n2]
+            }
             /** @type {Typed} */
             const read = [type, ['field', e, t[2]]]
             // A product of a counted value that is a field of a value made there is bound to a local, which
