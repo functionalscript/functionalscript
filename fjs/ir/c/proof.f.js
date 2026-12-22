@@ -1,20 +1,18 @@
 /**
- * The C texts are what the emitter writes of the modules that the WASM
- * emitter's proofs read, after the prelude. That clang and gcc compile them
- * to code that computes what the WASM emitter's code computes was checked
- * outside CI, which calls no C compiler
- * ([c-backend.md, choice C8](../../../doc/sasha-gil/ir/c-backend.md#open-choices)).
+ * The C texts are what the emitter writes of the modules of
+ * [`testlib.f.js`](./testlib.f.js), after the prelude. That clang and gcc
+ * compile them to code that computes what the WASM emitter's code computes
+ * is [`proof.mjs`](./proof.mjs)'s, since FunctionalScript runs no C
+ * compiler.
  *
  * @import { Module } from '../types.ts'
  */
 
 import { assert, assertEq, assertError, assertOk } from '../../asserts/module.f.js'
-import {
-    add, as, bool, call, call_ref, code, codeOf, code_unit_of, extractsCodeUnits, f64, fn, i, if_, int, let_, lit, loop, lt,
-    make, n, next, rem, return_, sub, trap, u, unit,
-} from '../module.f.js'
+import { call_ref, code, codeOf, f64, fn, let_, lit } from '../module.f.js'
 import { check } from '../check/module.f.js'
-import { bits, corners, loops, narrowing, records, samples, sealing } from '../testlib.f.js'
+import { loops, sealing } from '../testlib.f.js'
+import { modules } from './testlib.f.js'
 import { emit, prelude } from './module.f.js'
 
 /** The C text of a module that the checker takes. @type {(m: Module) => string} */
@@ -30,45 +28,8 @@ const body = m => {
 /** Why the emitter refuses a module that the checker takes. @type {(m: Module) => string} */
 const refused = m => assertError(emit(assertOk(check(m))))
 
-/** The functions of a module by their names, which import nothing. @type {(m: Module, names: readonly string[]) => Module} */
-const pick = (m, names) => ({
-    imports: [],
-    functions: m.functions.filter(([name]) => names.includes(name)),
-    exports: m.exports.filter(name => names.includes(name)),
-})
-
 /** Lines of C text, each ended. @type {(lines: readonly string[]) => string} */
 const lines = ls => `${ls.join('\n')}\n`
-
-/**
- * The forms that the test modules leave out: a call whose result is `unit`,
- * a `return` of `unit`, `rem`, a `let` of a literal, a function
- * of the module that it exports not, a loop parameter whose next value is
- * itself, a negative literal in an unsigned word, the floats that a decimal
- * spells not, the ends of signed words, and a trap whose text C escapes,
- * and a closed brand.
- *
- * @type {Module}
- */
-const extras = {
-    imports: [],
-    functions: [
-        ['nothing', fn([['x', f64]], unit, () => make([]))],
-        ['quit', fn([['x', bool]], unit, x => if_(x, return_(make([])), make([])))],
-        ['rest', fn([['x', u(8)]], int(0n, 4n), x => let_('d', n(5n), d => rem(x, d)))],
-        ['after', fn([['x', f64]], f64, x => let_('u', call('self', 'nothing', [x]), () => x))],
-        ['count', fn([['x', f64], ['k', u(8)]], f64, (x, k) => loop('L', [['y', f64, x], ['j', u(8), k]], (y, j) =>
-            if_(lt(n(0n), j), next('L', [['y', y], ['j', sub(j, n(1n))]]), y)))],
-        ['less', fn([['x', u(8)]], int(-1n, 254n), x => add(x, n(-1n)))],
-        ['floats', fn([['x', bool], ['y', bool]], f64, (x, y) => if_(x, lit(f64, NaN), if_(y, lit(f64, -Infinity), lit(f64, -0))))],
-        ['big', fn([['x', bool]], f64, x => if_(x, lit(f64, 1e21), lit(f64, -2.5)))],
-        ['ends', fn([['x', bool]], i(32), x => if_(x, lit(i(32), -(1n << 31n)), lit(i(32), -7n)))],
-        ['ends64', fn([['x', bool]], i(64), x => if_(x, lit(i(64), -(1n << 63n)), lit(i(64), -(1n << 40n))))],
-        ['refused', fn([['x', bool]], f64, x => if_(x, trap('a "quoted" \\ café'), lit(f64, 1)))],
-        ['unit', extractsCodeUnits(fn([['x', u(16)]], u(64), x => as(u(64), code_unit_of(x))))],
-    ],
-    exports: ['quit', 'rest', 'after', 'count', 'less', 'floats', 'big', 'ends', 'ends64', 'refused', 'unit'],
-}
 
 /** A function of one float that answers it. */
 const same = fn([['x', f64]], f64, x => x)
@@ -77,7 +38,7 @@ const same = fn([['x', f64]], f64, x => x)
 const floatCode = code([['borrow', f64]], f64)
 
 export const proof = {
-    samples: () => assertEq(body(samples), lines([
+    samples: () => assertEq(body(modules.samples), lines([
         'double fjs_max(double p0_a, double p1_b);',
         'uint64_t fjs_sum(uint32_t p0_a, uint32_t p1_b);',
         'int32_t fjs_sign(int64_t p0_x);',
@@ -254,7 +215,7 @@ export const proof = {
         '    return (p0_a ? (p1_b ? UINT32_C(0) : UINT32_C(1)) : p1_b);',
         '}',
     ])),
-    corners: () => assertEq(body(corners), lines([
+    corners: () => assertEq(body(modules.corners), lines([
         'uint32_t fjs_topU32(void);',
         'uint64_t fjs_topU64(void);',
         'int64_t fjs_bottomI64(void);',
@@ -339,7 +300,7 @@ export const proof = {
         '    return v2_match;',
         '}',
     ])),
-    bits: () => assertEq(body(bits), lines([
+    bits: () => assertEq(body(modules.bits), lines([
         'uint32_t fjs_mask(uint64_t p0_a, uint32_t p1_b);',
         'uint32_t fjs_either(uint32_t p0_a, uint32_t p1_b);',
         'uint64_t fjs_flip(uint64_t p0_a, uint64_t p1_b);',
@@ -396,7 +357,7 @@ export const proof = {
         '    return fjsh_to_bits(fjsh_canon((-p0_x)));',
         '}',
     ])),
-    narrowing: () => assertEq(body(narrowing), lines([
+    narrowing: () => assertEq(body(modules.narrowing), lines([
         'uint32_t fjs_fitted(uint32_t p0_a, uint32_t p1_b);',
         'uint32_t fjs_low(uint64_t p0_w);',
         'uint64_t fjs_nonzero(uint64_t p0_w);',
@@ -420,7 +381,7 @@ export const proof = {
         '    return (((uint32_t)(p0_x < (-INT64_C(5))) ? UINT32_C(0) : UINT32_C(1)) ? ((uint32_t)(p0_x <= INT64_C(5)) ? (int32_t)p0_x : INT32_C(5)) : (-INT32_C(5)));',
         '}',
     ])),
-    loops: () => assertEq(body(pick(loops, ['factorial', 'triangle', 'index', 'indexOfSum', 'three', 'toU31', 'toI32', 'toU32', 'toSmall', 'toU64', 'toI64', 'toWide', 'toNegative'])), lines([
+    loops: () => assertEq(body(modules.loops), lines([
         'double fjs_factorial(double p0_x);',
         'double fjs_triangle(double p0_x);',
         'uint32_t fjs_index(double p0_x);',
@@ -562,7 +523,7 @@ export const proof = {
         '    return fjsh_clamp_s64(fjsh_trunc_sat_s64(p0_x), (-INT64_C(0x10000000000)), (-INT64_C(3)));',
         '}',
     ])),
-    records: () => assertEq(body(pick(records, ['midpoint', 'fib', 'choose', 'middle', 'widened', 'nested', 'steps'])), lines([
+    records: () => assertEq(body(modules.records), lines([
         'double fjs_midpoint(double p0_a, double p1_b);',
         'double fjs_fib(double p0_x);',
         'uint64_t fjs_choose(uint32_t p0_k, uint32_t p1_x, uint64_t p2_y);',
@@ -665,7 +626,7 @@ export const proof = {
         '    return v7_match;',
         '}',
     ])),
-    extras: () => assertEq(body(extras), lines([
+    extras: () => assertEq(body(modules.extras), lines([
         'static void f0_nothing(double p0_x);',
         'void fjs_quit(uint32_t p0_x);',
         'uint32_t fjs_rest(uint32_t p0_x);',
