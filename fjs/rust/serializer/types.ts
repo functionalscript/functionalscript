@@ -73,6 +73,8 @@ export type _StaticBindings = PersistentMap<BindingId, _StaticValue>
 
 export type _Tokens = RequiredMap<'keyword' | 'literal' | 'string' | 'number', (text: string) => string>
 
+export type _Binding = readonly [BindingId, Printed<string>, (Printed<string> | undefined)?, Printed<string>?]
+
 export type _Context = Omit<Options, 'runtime'> & {
     readonly tupleRoot?: Block | undefined
     /** The block of a module initializer, whose statements are cut into parts. */
@@ -90,7 +92,7 @@ export type _Context = Omit<Options, 'runtime'> & {
      * What a supplied binding reads as, for a slot of the frame or of the arguments the same slot lent, and
      * for a slot or a constant the value seen where it lives.
      */
-    readonly bindings: readonly (readonly [BindingId, Printed<string>, (Printed<string> | undefined)?, Printed<string>?])[]
+    readonly bindings: PersistentMap<BindingId, _Binding>
     readonly ownership?: undefined | {
         readonly aliases: PersistentMap<BindingId, BindingId>
         readonly moves: PersistentMap<BindingId, NonNullable<_Context['owner']> | null>

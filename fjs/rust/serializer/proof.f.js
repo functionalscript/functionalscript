@@ -199,7 +199,10 @@ export const proof = {
         assert(last.includes('[_b0, f64_any('), last)
         const shared = print([['define', x, ['+', 1]], ['define', y, read]], ['array', [['ref', y], ref]])
         assert(shared.includes('[_b0.clone(), f64_any('), shared)
-        const external = unwrap(scope(yielding([read]), options, [{ binding: x, text: 'make()' }])).lines.join('\n')
+        const external = unwrap(scope(yielding([read]), options, [
+            { binding: x, text: 'make()' },
+            { binding: x, text: 'shadowed', view: 'shadowed.view()' },
+        ])).lines.join('\n')
         assertEq(external.split('make()').length, 3)
         const mutable = print([['slot', x, 1, true]], read)
         assertEq(mutable.split('_b0.clone()').length, 3)

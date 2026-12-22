@@ -36,7 +36,7 @@ const rootOf = v => {
  * @type {(bindings: _Context['bindings'], kinds: _Names['kinds'], id: BindingId | undefined) => boolean} */
 const seenFrom = (bindings, kinds, id) => {
     if (id === undefined) { return false }
-    const supplied = bindings.find(([b]) => b === id)
+    const supplied = mapGet(bindings, id)
     return supplied === undefined ? mapHas(kinds, id) : supplied[3] !== undefined
 }
 
@@ -209,7 +209,7 @@ export const _kindsOf = (records, moved, snapshots, reads, consumedReads) => {
         while (true) {
             const id = rootOf(v)
             if (id === undefined) { return false }
-            const supplied = c.bindings.find(([b]) => b === id)
+            const supplied = mapGet(c.bindings, id)
             if (supplied !== undefined) { return supplied[3] !== undefined }
             // A function reads no local but the ones it declares.
             const r = mapGet(all, id)
