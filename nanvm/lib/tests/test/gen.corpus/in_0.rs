@@ -32,24 +32,24 @@ pub fn run() {
     use nanvm_lib::vm::known_strings::ZERO as LITERAL_8;
     check("element", compare_in(|| { ({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x401c000000000000))]); Array::from_static(&VALUE).to_any() }).view().in_(&String::from_static(&LITERAL_8)) }, || {
         let _b1: Any = rt.view().dot_index(Index::String(&LITERAL_0)).end();
-        _b1.clone().view().call_args(Values::new(&[String::from_static(&LITERAL_8).to_any().view(), ({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x401c000000000000))]); Array::from_static(&VALUE).to_any() }).view()]))
+        _b1.view().call_args(Values::new(&[String::from_static(&LITERAL_8).to_any().view(), ({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x401c000000000000))]); Array::from_static(&VALUE).to_any() }).view()]))
     }), true.to_any());
     check("elementUndefined", compare_in(|| { ({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::nullish(Nullish::Undefined)]); Array::from_static(&VALUE).to_any() }).view().in_(&String::from_static(&LITERAL_8)) }, || {
         let _b1: Any = rt.view().dot_index(Index::String(&LITERAL_0)).end();
-        _b1.clone().view().call_args(Values::new(&[String::from_static(&LITERAL_8).to_any().view(), ({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::nullish(Nullish::Undefined)]); Array::from_static(&VALUE).to_any() }).view()]))
+        _b1.view().call_args(Values::new(&[String::from_static(&LITERAL_8).to_any().view(), ({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::nullish(Nullish::Undefined)]); Array::from_static(&VALUE).to_any() }).view()]))
     }), true.to_any());
     check("emptyArray", compare_in(|| { ({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }).view().in_(&String::from_static(&LITERAL_8)) }, || {
         let _b1: Any = rt.view().dot_index(Index::String(&LITERAL_0)).end();
-        _b1.clone().view().call_args(Values::new(&[String::from_static(&LITERAL_8).to_any().view(), ({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }).view()]))
+        _b1.view().call_args(Values::new(&[String::from_static(&LITERAL_8).to_any().view(), ({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }).view()]))
     }), false.to_any());
     static LITERAL_9: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };
     check("entry", compare_in(|| { ({ static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_8, StaticAny::string(&LITERAL_9))]); Object::from_static(&VALUE).to_any() }).view().in_(&String::from_static(&LITERAL_8)) }, || {
         let _b1: Any = rt.view().dot_index(Index::String(&LITERAL_0)).end();
-        _b1.clone().view().call_args(Values::new(&[String::from_static(&LITERAL_8).to_any().view(), ({ static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_8, StaticAny::string(&LITERAL_9))]); Object::from_static(&VALUE).to_any() }).view()]))
+        _b1.view().call_args(Values::new(&[String::from_static(&LITERAL_8).to_any().view(), ({ static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_8, StaticAny::string(&LITERAL_9))]); Object::from_static(&VALUE).to_any() }).view()]))
     }), true.to_any());
     check("emptyObject", compare_in(|| { ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }).view().in_(&String::from_static(&LITERAL_8)) }, || {
         let _b1: Any = rt.view().dot_index(Index::String(&LITERAL_0)).end();
-        _b1.clone().view().call_args(Values::new(&[String::from_static(&LITERAL_8).to_any().view(), ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }).view()]))
+        _b1.view().call_args(Values::new(&[String::from_static(&LITERAL_8).to_any().view(), ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }).view()]))
     }), false.to_any());
     static LITERAL_10: StaticString = { static UNITS: [u8; 3] = *b"abc"; ascii(&UNITS) };
     check_throws("string", compare_in(|| { String::from_static(&LITERAL_10).to_any().view().in_(&String::from_static(&LITERAL_8)) }, || {

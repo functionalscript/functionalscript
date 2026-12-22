@@ -20,6 +20,8 @@ import { parseSyntax } from '../compiler/parser/syntax/module.f.js'
 import { error as errorLine, errorExit, errorMessage, log, resolveFileModule, writeUtf8File } from '../effects/node/module.f.js'
 import { foldStep, history, historyStep, mapStep, pure, pureError, pureOk, resultStep, step } from '../effects/module.f.js'
 import { definedEntries } from '../types/object/module.f.js'
+import { add, empty as emptySet, fromValues, has, values } from '../types/set/module.f.js'
+import { empty as emptyMap, mapEntries, mapSet } from '../types/map/module.f.js'
 import { stringToList } from '../text/utf16/module.f.js'
 import { error, mapOk, ok, okList } from '../types/result/module.f.js'
 import { stringifyIndented } from '../media/json/module.f.js'
@@ -60,8 +62,8 @@ export const dependencies = source => {
 /** Visit a module once, recording it before descent so cycles remain graph edges. @type {(source: _Source) => (state: _Checked) => Effect<ReadWhole | ResolveFileModule | Write, _Checked, IoChannel>} */
 const visit = source => state => {
     const { id, path } = source
-    if (state.seen.includes(id) && _attributeError(source) === null) { return pureOk(state) }
-    const entered = { ...state, seen: [...state.seen, id], checked: state.checked + 1 }
+    if (has(id)(state.seen) && _attributeError(source) === null) { return pureOk(state) }
+    const entered = { ...state, seen: add(id)(state.seen), checked: state.checked + 1 }
     const recorded = resultStep(dependencies(source), ([tag, value]) => {
         if (tag === 'error') {
             return mapStep(errorLine(`${errorLocation(path)(value)} - error: ${value.message}`), () => ({
@@ -69,7 +71,7 @@ const visit = source => state => {
             }))
         }
         return pureOk({
-            state: { ...entered, graph: { ...entered.graph, [normalize(path)]: value.map(({ path }) => normalize(path)).filter((path, i, paths) => paths.indexOf(path) === i) } },
+            state: { ...entered, graph: mapSet(entered.graph, normalize(path), values(fromValues(value.map(({ path }) => normalize(path))))) },
             sources: value,
         })
     })
@@ -107,7 +109,7 @@ export const main = ({ args, env }) => {
     if (args.length !== 0) { return errorExit('Usage: fjs-preview deps') }
     const root = sourceRoot(env)
     const files = allFiles(root, isAuthored)
-    const results = foldStep(files, { checked: 0, refused: 0, seen: [], graph: {} }, checkOne)
+    const results = foldStep(files, { checked: 0, refused: 0, seen: emptySet, graph: emptyMap }, checkOne)
     const reported = historyStep(history(results), ({ checked, refused }) =>
         log(`AST: ${checked - refused} parsed, ${refused} failed, ${checked} total`))
     return resultStep(reported, ([tag, value]) => {
@@ -115,7 +117,7 @@ export const main = ({ args, env }) => {
         const [, { refused, graph }] = value
         if (refused !== 0) { return pureError(1) }
         const written = step(resolveFileModule(root, null), ({ path }) =>
-            writeUtf8File(join(root, '_deps.json'), `${stringifyGraph(_relativeGraph(path, graph))}\n`))
+            writeUtf8File(join(root, '_deps.json'), `${stringifyGraph(_relativeGraph(path, Object.fromEntries(mapEntries(graph))))}\n`))
         return resultStep(written,
             ([tag, value]) => tag === 'error' ? errorExit(errorMessage(value)) : pureOk(0))
     })

@@ -94,6 +94,7 @@ import * as builds from './builds.f.js'
 import * as closures from './closures.f.js'
 import * as entryPrograms from './entries.f.js'
 import * as intrinsicPrograms from './intrinsics.f.js'
+import * as arityPrograms from './arity.f.js'
 import * as optfieldPrograms from './optfield.f.js'
 import * as refMapPrograms from './refmaps.f.js'
 import * as staticPrograms from './statics.f.js'
@@ -216,6 +217,9 @@ const fromEntries = (debug = false) => assertOk(lifetime(fromText(new URL('./ent
 /** The programs of the helpers `charCodeAt` and `slice`, lowered as the programs are. @type {(debug?: boolean, d1?: boolean) => Module} */
 const fromIntrinsics = (debug = false, d1 = false) => assertOk(lifetime(fromText(new URL('./intrinsics.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(d1 ? { d1: {} } : { d1: false }), ...(debug ? { debug: true } : {}) })))
 
+/** Missing, exact and extra arguments of L1's built-in methods, lowered as the programs are. @type {(debug?: boolean) => Module} */
+const fromArity = (debug = false) => assertOk(lifetime(fromText(new URL('./arity.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+
 /** The guarded calls of an own record field, lowered as the programs are. @type {(debug?: boolean) => Module} */
 const fromOptfield = (debug = false) => assertOk(lifetime(fromText(new URL('./optfield.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 
@@ -249,7 +253,7 @@ const fromBoxedLoops = (debug = false) => assertOk(lifetime(fromText(new URL('./
 const fromGroups = (debug = false) => assertOk(lifetime(fromText(new URL('./groups.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromConstObjects = (debug = false) => assertOk(lifetime(fromText(new URL('./constobjects.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 /** D1's witnesses of identity, lowered with D1. @type {(debug?: boolean) => Module} */
-const fromIdentity = (debug = false) => assertOk(lifetime(fromText(new URL('./identity.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), d1: {}, ...(debug ? { debug: true } : {}) })))
+const fromIdentity = (debug = false) => assertOk(lifetime(fromText(new URL('./identity.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 /** The witnesses that throw past a literal that holds an owned array: the host's recover takes the cells it abandons. */
 const identityAbandons = /** @type {const} */ (['exc', 'm8a', 'm8b', 'w5'])
 const fromOwnedFields = (debug = false) => assertOk(lifetime(fromText(new URL('./ownedfields.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
@@ -682,6 +686,16 @@ export const proof = {
         "    fn object_begin(n: u(31)) -> any.only(object)",
         "    fn object_push(own b: any.only(object), own k: any.only(string), own v: any) -> any.only(object) may fail",
         "    fn object_seal(own b: any.only(object)) -> any.only(object)",
+        "    fn function_begin(c: code([any.only(function), any.only(array)], any), n: u(31), length: u(31), own text: any.only(string, undefined)) -> any.only(function)",
+        "    fn function_push(own f: any.only(function), own v: any) -> any.only(function)",
+        "    fn fixed_begin_0(c: code([any.only(function)], any), n: u(31), length: u(31), own text: any.only(string, undefined)) -> any.only(function)",
+        "    fn fixed_begin_1(c: code([any.only(function), any], any), n: u(31), length: u(31), own text: any.only(string, undefined)) -> any.only(function)",
+        "    fn fixed_begin_2(c: code([any.only(function), any, any], any), n: u(31), length: u(31), own text: any.only(string, undefined)) -> any.only(function)",
+        "    fn fixed_begin_3(c: code([any.only(function), any, any, any], any), n: u(31), length: u(31), own text: any.only(string, undefined)) -> any.only(function)",
+        "    fn call_0(f: any.only(function)) -> any may fail",
+        "    fn call_1(f: any.only(function), a0: any) -> any may fail",
+        "    fn call_2(f: any.only(function), a0: any, a1: any) -> any may fail",
+        "    fn call_3(f: any.only(function), a0: any, a1: any, a2: any) -> any may fail",
         "",
         "const #c1: any.only(array) =",
         "    Arrays.array_seal(Arrays.array_push(Arrays.array_push(Arrays.array_push(Arrays.array_push(Arrays.array_push(Arrays.array_push(Arrays.array_push(Arrays.array_push(Arrays.array_push(Arrays.array_begin(9), \"undefined\"), \"object\"), \"boolean\"), \"number\"), \"string\"), \"bigint\"), \"object\"), \"object\"), \"function\"))",
@@ -2073,7 +2087,9 @@ export const proof = {
         assertEq([...m.exports].filter(k => !k.startsWith('heap.') && !k.startsWith('any.')).toSorted().join(' '),
             Object.keys(closures).toSorted().join(' '))
         const text = print({ ...m, imports: [] })
-        assert(text.includes('fn #f1(#self: any.only(function), #args: any.only(array)) -> any ='))
+        // a function of at most three parameters and no rest takes its arguments one by one (M4)
+        assert(text.includes('fn #f1(#self: any.only(function), #a0: any) -> any ='))
+        assert(text.includes('any.fixed_begin_1('))
         // function values are blocks of the IR heap by default, made and read through Any's module that holds them
         assert(text.includes('any.make_function('))
         assert(text.includes('any.frame(#self, 0)'))
@@ -2092,6 +2108,9 @@ export const proof = {
     intrinsicsRunDebug: () => runPrograms(fromIntrinsics(true), intrinsicPrograms, ['code', 'cut', 'cutFrom', 'codes', 'slices', 'own', 'asValue', 'passed', 'arity']),
     intrinsicsRunD1: () => runPrograms(fromIntrinsics(false, true), intrinsicPrograms, ['code', 'cut', 'cutFrom', 'codes', 'slices', 'own', 'asValue', 'passed', 'arity']),
     intrinsicsRunD1Debug: () => runPrograms(fromIntrinsics(true, true), intrinsicPrograms, ['code', 'cut', 'cutFrom', 'codes', 'slices', 'own', 'asValue', 'passed', 'arity']),
+    // Missing, exact and extra arguments of L1's built-in methods, with release and debug heaps alike.
+    arityRun: () => runPrograms(fromArity(), arityPrograms, Object.keys(arityPrograms)),
+    arityRunDebug: () => runPrograms(fromArity(true), arityPrograms, Object.keys(arityPrograms)),
     // An own record field's guarded call runs where the field is present and skips where it is not.
     optfieldRun: () => runPrograms(fromOptfield(), optfieldPrograms, ['own', 'missing']),
     optfieldRunDebug: () => runPrograms(fromOptfield(true), optfieldPrograms, ['own', 'missing']),

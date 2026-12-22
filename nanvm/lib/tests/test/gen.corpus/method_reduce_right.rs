@@ -42,7 +42,7 @@ pub fn run() {
     check("arguments", || {
         ({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::number(f64::from_bits(0x4024000000000000)), StaticAny::number(f64::from_bits(0x4034000000000000))]); Array::from_static(&VALUE).to_any() }).view().known_dot(&member_functions::REDUCE_RIGHT).end_call_with(|call| call(Values::new(&[({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_2(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _b92: Any = Any::rest(_args, 0).to_any();
-            _b92.clone()
+            _b92
         } fjs_2 }, length: 0, text: Some(&LITERAL_5) }; Function::from_static(&VALUE).to_any() }).view()])))
     }, [f64_any(0x4034000000000000), f64_any(0x4024000000000000), f64_any(0x0), [f64_any(0x4024000000000000), f64_any(0x4034000000000000)].to_array().to_any()].to_array().to_any());
     check_throws("empty", || {
