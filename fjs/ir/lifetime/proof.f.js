@@ -685,6 +685,26 @@ export const proof = {
             '    let $2 = Any.drop(p.extra)',
             '    die($1)',
         ]),
+        // So does a field of a block, whose value is its body's or what a `br` leaves it with.
+        borrowedBlock: () => golden(module_([['c', u(16)], ['b', bool]], never, let_('s', fromUnit(c), s => let_('p', make([['inner', make([['s', s]])], ['extra', fromUnit(c)]]), p => let_('q', field(block('L', ['product', [['inner', ['product', [['s', string]]]], ['extra', string]]], if_(b, br('L', p), p)), 'inner'), q => call('self', 'die', [field(q, 's')])))),
+            [['die', fn([['x', string]], never, x => throw_(x))]]), [
+            'fn die(x: any.only(string)) -> never =',
+            '    Functions.throw(Any.dup(x))',
+            '',
+            'fn f(c: u(16), b: bool) -> never =',
+            '    let s = String.from_unit(c)',
+            '    let p = { inner: { s: s }, extra: String.from_unit(c) }',
+            '    let q =',
+            '        let $0 =',
+            '            (',
+            '                block L: { inner: { s: any.only(string) }, extra: any.only(string) }',
+            '                    if b then br L p else p',
+            '            ).inner',
+            '        $0',
+            '    let $1 = q.s',
+            '    let $2 = Any.drop(p.extra)',
+            '    die($1)',
+        ]),
         // A product local that still owns every field moves whole at its last use.
         whole: () => golden(module_([['c', u(16)]], string, let_('p', make([['x', fromUnit(c)], ['y', fromUnit(c)]]), p => let_('q', p, q => concat(field(q, 'x'), field(q, 'y'))))), [
             'fn f(c: u(16)) -> any.only(string) =',
