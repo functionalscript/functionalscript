@@ -135,6 +135,7 @@ export const proof = {
         for (let n = 1; n <= 40; n += 1) {
             const _map = squares(n)
             const stored = toArray(values(_map))
+            /** @type {readonly string[]} */
             const keys = ['', '~', ...stored, ...stored.map(v => `${v}!`)]
             for (const k of keys) {
                 const { first } = btreeFind(cmp(k))(_map)
