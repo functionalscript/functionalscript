@@ -18,7 +18,7 @@
  * @import { _Facts, _Helper } from './types.ts'
  */
 
-import { firstFold, foldHelper, held } from './fold.f.js'
+import { firstFold, foldHelper, held, substituted } from './fold.f.js'
 import { exited } from './exits.f.js'
 import { isSpread, operatorOperands, unskipped } from '../../../../js/ast/module.f.js'
 import { countNodes, exitValues, foldNodes, mapValues, reads, rebuild } from '../../../../js/ast/control/module.f.js'
@@ -43,12 +43,6 @@ const inert = value => !(value instanceof Array) || value[0] === 'ref'
 
 /** @type {(block: Block, index: number) => Block} */
 const without = ({ statements, exit }, index) => ({ statements: statements.filter((_, at) => at !== index), exit })
-
-/** `value` wherever a block reads one of `from`. @type {(from: readonly BindingId[], to: readonly Value[]) => (block: Block) => Block} */
-const substituted = (from, to) => mapValues(value => {
-    const at = value instanceof Array && value[0] === 'ref' ? from.indexOf(value[1]) : -1
-    return at === -1 ? value : to[Number(at)]
-})
 
 /** The state an end continues with, out of the array it is written in. @type {(values: readonly Value[]) => readonly Value[]} */
 const unpacked = values => {

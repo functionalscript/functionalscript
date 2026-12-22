@@ -12,10 +12,21 @@ import { isSpread, operatorOperands, unskipped } from '../../../../js/ast/module
 import { bind, call, done, run } from '../../../../js/ast/task/module.f.js'
 import { exitValues, mapValues, reads } from '../../../../js/ast/control/module.f.js'
 import { structurallySame } from '../../../../types/object/structurally_same/module.f.js'
-import { mapGet, mapHas } from '../../../../types/map/module.f.js'
+import { fromEntries, mapGet, mapHas } from '../../../../types/map/module.f.js'
 
 /** @type {(id: BindingId) => Value} */
 const ref = id => ['ref', id]
+
+/**
+ * `to[k]` wherever a block reads `from[k]`. The bindings are indexed once, so a body of n reads costs n lookups, not
+ * n scans of `from`.
+ *
+ * @type {(from: readonly BindingId[], to: readonly Value[]) => (block: Block) => Block}
+ */
+export const substituted = (from, to) => {
+    const at = fromEntries(from.map((binding, k) => /** @type {const} */ ([binding, to[Number(k)]])))
+    return mapValues(value => value instanceof Array && value[0] === 'ref' && mapHas(at, value[1]) ? /** @type {Value} */ (mapGet(at, value[1])) : value)
+}
 
 /** @type {(values: _Facts['holds'], value: Value) => Value} */
 export const held = (values, value) => {
@@ -114,10 +125,7 @@ export const foldHelper = (holds, fold, id, items, cursor, next) => {
     const round = run(roundOf(holds, dispatch[2], target, ['+', ref(cursor), 1], variables.length, next))
     if (round === null) { return null }
     return { id, target, variables, cursor, test: ['<', ref(cursor), ['.', ref(items), 'length']],
-        round: mapValues(v => {
-            const capture = v instanceof Array && v[0] === 'ref' ? fn.captures.find(c => c.binding === v[1]) : undefined
-            return capture === undefined ? v : capture.value
-        })({
+        round: substituted(fn.captures.map(c => c.binding), fn.captures.map(c => c.value))({
             statements: [['define', item, access, 'required'], ...round[0].statements], exit: round[0].exit,
         }) }
 }
