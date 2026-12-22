@@ -32,27 +32,6 @@ export type _Local =
  */
 export type _Part = readonly [product: string, at: Term]
 
-/** A field of a local, at any depth: the local's name and the keys from it, none for the local itself. */
-export type _Reach = readonly [root: string, keys: readonly string[]]
-
-/** Some fields of locals, each by its name, with how many they are. */
-export type _Reaches = {
-    readonly by: OrderedMap<_Reach>
-    readonly count: number
-}
-
-/** What the values that leave for the blocks around a term are read from, by the block's label, with how many labels. */
-export type _Lefts = {
-    readonly by: OrderedMap<_Reaches>
-    readonly count: number
-}
-
-/** A label around a term: whether it is a block's, and then the keys that the block is asked for. A `br` to a loop's repeats it. */
-export type _Asked = readonly [block: boolean, keys: readonly string[]]
-
-/** What a term's value is read from, and what the values that leave it for the blocks around it are. */
-export type _Reached = readonly [from: _Reaches, left: _Lefts]
-
 /** How a term's context takes its value: it takes it over, so that it owns it, or it only borrows it. */
 export type _Mode = 'take' | 'read'
 

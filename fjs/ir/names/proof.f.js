@@ -31,7 +31,7 @@ export const proof = /** @type {const} */ ({
         const s = of(xs)
         assertEq(s.size, 100)
         assertStructurallySame(xs.map(x => has(s, x)).includes(false), false)
-        assertStructurallySame([has(s, 'n100'), add(s, 'n7') === s, either(s, of(['n3', 'z'])).size], [false, true, 101])
+        assertStructurallySame([has(s, 'n100'), add(s, 'n7') === s, either(s, of(['n3', 'z'])).size, either(of(['n3', 'z']), s).size], [false, true, 101, 101])
         assertStructurallySame(list(s).toSorted(), xs.toSorted())
         assertEq(xs.reduce(without, s).size, 0)
     },

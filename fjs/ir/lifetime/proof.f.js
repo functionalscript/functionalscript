@@ -10,7 +10,7 @@ import { assertEq, assertError, assertNotNullish, assertOk } from '../../asserts
 import { check } from '../check/module.f.js'
 import { any, builder, l0, memory } from '../l0/module.f.js'
 import {
-    add, as, block, bool, br, call, call_ref, code, code_at, code_bits, codeOf, codeUnit, code_unit_of, constant, countsBits, extractsCodeUnits, f64, field, float, fn, get, hint, if_, int, let_, lit, loop, lt, make, match, n, never, next, only, or,
+    add, as, block, bool, br, call, call_ref, code, code_at, code_bits, codeOf, codeUnit, code_unit_of, constant, countsBits, extractsCodeUnits, f64, field, float, fn, get, hint, if_, int, lends, let_, lit, loop, lt, make, match, n, never, next, only, or,
     own, release, return_, rootMark, seal as sealOf, sealed, signature, slot, throw_, trap, true_, trunc_sat, u, unit, variant,
 } from '../module.f.js'
 import { print } from '../print/module.f.js'
@@ -700,6 +700,95 @@ export const proof = {
             '    let $5 = Any.drop(p.extra)',
             '    die($3)',
         ]),
+        // A borrow of a borrow leans on what the first leans on.
+        borrowOfBorrow: () => golden(module_([['a', string], ['b', bool]], u(31), let_('q', if_(b, a, a), q => let_('r', q, r => length(r)))), [
+            'fn f(a: any.only(string), b: bool) -> u(31) =',
+            '    let q = if b then a else a',
+            '    let r = q',
+            '    String.length(r)',
+        ]),
+        // A borrow that a call lends leans on all that the call reads, a field of a plain product among it.
+        borrowOfPlain: () => golden(module_([['a', string], ['k', f64]], u(31), let_('p', make([['a', get('k')]]), p => let_('x', call('self', 'pick', [a, field(p, 'a')]), x => length(x))),
+            [['pick', lends(fn([['s', string], ['n', f64]], string, s => s))]]), [
+            'fn pick(s: any.only(string), n: f64) -> any.only(string) =',
+            '    s',
+            '',
+            'fn f(a: any.only(string), k: f64) -> u(31) =',
+            '    let p = { a: k }',
+            '    let x = pick(a, p.a)',
+            '    String.length(x)',
+        ]),
+        // An owned local that a borrow leans on is live while the borrow is read: a taker before that takes a copy.
+        borrowKeeps: () => golden(module_([['c', u(16)], ['k', f64]], u(31), let_('t', fromUnit(c), t => let_('x', call('self', 'pick', [t, get('k')]), x => let_('d', call('Any', 'drop', [t]), () => length(x)))),
+            [['pick', lends(fn([['s', string], ['n', f64]], string, s => s))]]), [
+            'fn pick(s: any.only(string), n: f64) -> any.only(string) =',
+            '    s',
+            '',
+            'fn f(c: u(16), k: f64) -> u(31) =',
+            '    let t = String.from_unit(c)',
+            '    let $0 =',
+            '        let x = pick(t, k)',
+            '        let d = Any.drop(Any.dup(t))',
+            '        String.length(x)',
+            '    let $1 = Any.drop(t)',
+            '    $0',
+        ]),
+        // A borrow of a borrow keeps what the first leans on live, as the first does.
+        borrowOfBorrowKeeps: () => golden(module_([['c', u(16)], ['k', f64]], u(31), let_('t', fromUnit(c), t => let_('x', call('self', 'pick', [t, get('k')]), x => let_('y', x, y => let_('d', call('Any', 'drop', [t]), () => length(y))))),
+            [['pick', lends(fn([['s', string], ['n', f64]], string, s => s))]]), [
+            'fn pick(s: any.only(string), n: f64) -> any.only(string) =',
+            '    s',
+            '',
+            'fn f(c: u(16), k: f64) -> u(31) =',
+            '    let t = String.from_unit(c)',
+            '    let $0 =',
+            '        let x = pick(t, k)',
+            '        let y = x',
+            '        let d = Any.drop(Any.dup(t))',
+            '        String.length(y)',
+            '    let $1 = Any.drop(t)',
+            '    $0',
+        ]),
+        // A borrow that is not read again keeps nothing: the local that it leans on moves at its last use.
+        borrowEnds: () => golden(module_([['c', u(16)], ['k', f64]], u(31), let_('t', fromUnit(c), t => let_('x', call('self', 'pick', [t, get('k')]), x => let_('n', length(x), n => let_('d', call('Any', 'drop', [t]), () => n)))),
+            [['pick', lends(fn([['s', string], ['n', f64]], string, s => s))]]), [
+            'fn pick(s: any.only(string), n: f64) -> any.only(string) =',
+            '    s',
+            '',
+            'fn f(c: u(16), k: f64) -> u(31) =',
+            '    let t = String.from_unit(c)',
+            '    let x = pick(t, k)',
+            '    let n = String.length(x)',
+            '    let d = Any.drop(t)',
+            '    n',
+        ]),
+        // A block in a block that an owned local is around: a `br` to either drops nothing of that local's region.
+        blockInBlock: () => golden(module_([['c', u(16)], ['b', bool], ['k', f64]], f64, let_('s', fromUnit(c), s => let_('n', block('A', f64, block('B', f64, if_(b, br('A', get('k')), br('B', get('k'))))), n => add(n, float(length(s)))))), [
+            'fn f(c: u(16), b: bool, k: f64) -> f64 =',
+            '    let s = String.from_unit(c)',
+            '    let $0 =',
+            '        let n =',
+            '            block A: f64',
+            '                block B: f64',
+            '                    if b then br A k else br B k',
+            '        add(n, float(String.length(s)))',
+            '    let $1 = Any.drop(s)',
+            '    $0',
+        ]),
+        // An arm that owns a local of its own consumes it there: the other arms drop only what it took from outside.
+        armLocal: () => golden(module_([['c', u(16)], ['b', bool]], unit, let_('s', fromUnit(c), s => if_(b, let_('t', fromUnit(c), t => call('Any', 'drop', [t])), call('Any', 'drop', [s])))), [
+            'fn f(c: u(16), b: bool) -> unit =',
+            '    let s = String.from_unit(c)',
+            '    if b',
+            '    then',
+            '        let $0 =',
+            '            let t = String.from_unit(c)',
+            '            Any.drop(t)',
+            '        let $1 = Any.drop(s)',
+            '        $0',
+            '    else',
+            '        Any.drop(s)',
+        ]),
         // A field of a `let` that ends with its product: the product's fields stay until the field is read.
         projectedLet: () => golden(module_([['c', u(16)]], f64, let_('s', fromUnit(c), s => let_('t', field(let_('p', make([['x', s]]), p => p), 'x'), t => float(length(t))))), [
             'fn f(c: u(16)) -> f64 =',
@@ -1236,6 +1325,50 @@ export const proof = {
             '    let p = { x: r }',
             '    Lin.close(p.x)',
         ]),
+        // A field of a product that holds no counted value is read where the product is computed, as it is.
+        plainField: () => golden(module_([['c', u(16)], ['b', bool], ['k', f64]], f64, let_('s', fromUnit(c), s => let_('t', field(if_(b, make([['a', get('k')]]), make([['a', one]])), 'a'), t => add(t, float(length(s)))))), [
+            'fn f(c: u(16), b: bool, k: f64) -> f64 =',
+            '    let s = String.from_unit(c)',
+            '    let $0 =',
+            '        let t = (if b then { a: k } else { a: 1.0 as f64 }).a',
+            '        add(t, float(String.length(s)))',
+            '    let $1 = Any.drop(s)',
+            '    $0',
+        ]),
+        // A field of a local that is a product of no counted value is read from the local, which owns nothing: an
+        // owned local moves at its last use while the field is still read.
+        plainLive: () => golden(module_([['c', u(16)], ['k', f64]], f64, let_('p', make([['a', get('k')]]), p => let_('s', fromUnit(c), s => let_('q', s, q => add(float(length(q)), field(p, 'a')))))), [
+            'fn f(c: u(16), k: f64) -> f64 =',
+            '    let p = { a: k }',
+            '    let s = String.from_unit(c)',
+            '    let q = s',
+            '    let $0 = add(float(String.length(q)), p.a)',
+            '    let $1 = Any.drop(q)',
+            '    $0',
+        ]),
+        // A product local moves whole at its last use where some of its fields are counted and some are not.
+        mixedMove: () => golden(module_([['c', u(16)], ['k', f64]], f64, let_('p', make([['s', fromUnit(c)], ['n', get('k')]]), p => let_('q', p, q => add(field(q, 'n'), float(length(field(q, 's'))))))), [
+            'fn f(c: u(16), k: f64) -> f64 =',
+            '    let p = { s: String.from_unit(c), n: k }',
+            '    let q = p',
+            '    let $0 = add(q.n, float(String.length(q.s)))',
+            '    let $1 = Any.drop(q.s)',
+            '    $0',
+        ]),
+        // A parameter of a loop may be a product that holds no counted value.
+        plainParam: () => golden(module_([['k', f64]], f64, loop('L', [['v', ['product', [['a', f64]]], make([['a', get('k')]])]], v => field(v, 'a'))), [
+            'fn f(k: f64) -> f64 =',
+            '    loop L (v: { a: f64 } = { a: k })',
+            '        v.a',
+        ]),
+        // A parameter of a loop that is a product of a counted value would borrow its fields: the checker refuses it, and so does the pass.
+        productParam: () => refused(module_([['c', u(16)]], u(31), let_('s', fromUnit(c), s => loop('L', [['v', ['product', [['s', string]]], make([['s', s]])]], v => length(field(v, 's'))))),
+            'f: v of loop L is a product that holds a sealed value: not in this slice'),
+        // A product local of a linear field that is taken over twice would have to copy the field.
+        productCopy: () => refused(module_([], f64, let_('p', make([['r', open]]), p => let_('q', p, q => let_('w', p, w => add(peek(field(q, 'r')), peek(field(w, 'r'))))))),
+            'f: a copy of p[r] is needed, and res is linear: nothing copies it'),
+        // A constant's local is named as a function's is.
+        constantLocalName: () => refused(withConstants([['a', { type: f64, value: let_('p[x]', one, y => y) }]]), "a: a local is named p[x], and a name with [ is a field's"),
         // A local's name is not one that a field's may be.
         localName: () => refused(module_([], unit, let_('p[x]', open, r => close(r))), "f: a local is named p[x], and a name with [ is a field's"),
         // A field of a linear type that is read again after it is taken over would have to be copied.
@@ -1285,6 +1418,7 @@ export const proof = {
             op: () => refused(module_([], f64, add(left('r'), one)), leftOver('r')),
             args: () => refused(module_([], f64, call('self', 'g', [left('r'), left('q')]), [['g', fn([['y', f64], ['z', f64]], f64, get('y'))]]), leftOver('r')),
             make: () => refused(module_([], f64, field(make([['y', left('r')]]), 'y')), leftOver('r')),
+            callRef: () => refused(module_([], f64, call_ref(codeOf('g'), [left('r')]), [['g', fn([['y', f64]], f64, get('y'))]]), leftOver('r')),
             variant: () => refused(module_([], bool, variant(bool, 'true', let_('r', open, () => none))), leftOver('r')),
             operand: () => refused(module_([], f64, if_(lt(left('r'), one), one, zero)), leftOver('r')),
             arm: () => refused(module_([['b', bool]], f64, if_(b, left('r'), one)), leftOver('r')),
