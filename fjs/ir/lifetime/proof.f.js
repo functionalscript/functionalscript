@@ -612,6 +612,14 @@ export const proof = {
             '    let $3 = Any.drop(p.x)',
             '    $2',
         ]),
+        // Two paths of fields never share a name, whatever their keys hold: each is dropped.
+        paths: () => golden(module_([['c', u(16)]], string, let_('p', make([['x', make([['y', fromUnit(c)]])], ['x][y', fromUnit(c)]]), p => field(field(p, 'x'), 'y'))), [
+            'fn f(c: u(16)) -> any.only(string) =',
+            '    let p = { x: { y: String.from_unit(c) }, x][y: String.from_unit(c) }',
+            '    let $0 = p.x.y',
+            '    let $1 = Any.drop(p.x][y)',
+            '    $0',
+        ]),
         // A field of a product local is a local of its own: it moves at its last use, and is read as it is where it is borrowed or of no sealed type.
         field: () => golden(module_([['c', u(16)]], string, let_('s', fromUnit(c), s => let_('p', make([['x', s], ['n', one]]), p =>
             let_('y', add(field(p, 'n'), float(length(field(p, 'x')))), () => field(p, 'x'))))), [
@@ -1080,6 +1088,8 @@ export const proof = {
             '    let p = { x: r }',
             '    Lin.close(p.x)',
         ]),
+        // A local's name is not one that a field's may be.
+        localName: () => refused(module_([], unit, let_('p[x]', open, r => close(r))), "f: a local is named p[x], and a name with [ is a field's"),
         // A field of a linear type that is read again after it is taken over would have to be copied.
         fieldCopy: () => refused(module_([], unit, let_('r', open, r => let_('p', make([['x', r]]), p => let_('u', close(field(p, 'x')), () => close(field(p, 'x')))))),
             'f: a copy of p[x] is needed, and res is linear: nothing copies it'),
