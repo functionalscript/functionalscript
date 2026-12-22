@@ -1,21 +1,16 @@
 /**
- * The lowering from normalized FAST to the IR: the FAST that
- * [`edag/to_fast`](../../edag/to_fast/README.md) makes, before
- * [preparation](../../js/ast/prepare/README.md) adds mutable slots, as
- * [definition.md](../../../doc/sasha-gil/ir/definition.md#from-normalized-fast-to-the-ir)
- * reads it. It takes the part of the language that the
- * [README](./README.md) lists, for [the second slice](../todo/slices.md),
- * and refuses everything else
- * ([DESIGN.md §10](../../../doc/DESIGN.md#10-refuse-what-you-cannot-handle)).
+ * Lower the normalized FAST from [edag/to_fast](../../edag/to_fast/README.md)
+ * to [IR](../../../doc/sasha-gil/ir/definition.md#from-normalized-fast-to-the-ir)
+ * before [preparation](../../js/ast/prepare/README.md) adds mutable slots.
+ * The [README](./README.md) lists the supported [slices](../todo/slices.md).
+ * [Refuse unsupported input](../../../doc/DESIGN.md#10-refuse-what-you-cannot-handle).
  *
- * - **A module is the exported functions that a table names**, each by its
- *   export, and a call of another one, or of itself, is a `call` of `self`.
- *   The lowering reads the module's functions, not its evaluation: nothing
- *   else of the module is read unless a function that it lowers reads it.
- * - **A function that the module does not export is inlined at each
- *   call**, typed by what the call gives, as a function inside a function
- *   is; its captures are what the module's bindings are. One that calls
- *   itself, by its name or through others, is refused.
+ * - **The export table selects the module's functions.** Calls between
+ *   them, including recursion, use `call` on `self`. Lowering follows only
+ *   the definitions those functions read. It skips module evaluation.
+ * - **Inline unexported functions at each call.** Infer types from the
+ *   arguments and resolve captures from module bindings, as for nested
+ *   functions. Reject direct and indirect recursion when inlining.
  * - **Each other definition of the module is a constant**, named for its
  *   place among them, `#c0` first, whose term reads only the constants
  *   before it, as `init` evaluates them in their order
