@@ -30,6 +30,6 @@ pub fn module() -> Any {
             let _frame = _self.frame();
             let _b1434: Any = Any::rest(_args, 0).to_any();
             _frame.item(0).call_args(Values::new(&[[_frame.item(1).to_any(), _frame.item(2).to_any(), Object::default().to_any()].to_array().to_any().view().dot_index(Index::Number(_b1434.view().dot(Index::Element(0)).number_value())).end().view()])).view().dot_index(Index::Element(0)).end()
-        } fjs_24 }, 0, [_b12.clone(), _b1.clone(), _b7.clone()], Some(String::from_static(&LITERAL_4))).to_any()
+        } fjs_24 }, 0, [_b12, _b1, _b7], Some(String::from_static(&LITERAL_4))).to_any()
     })].to_object().to_any()
 }

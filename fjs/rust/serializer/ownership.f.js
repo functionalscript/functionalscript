@@ -1,7 +1,7 @@
 /**
  * Which function locals can borrow a view from their owners.
  * @module
- * @import { Block, Statement, Value } from '../../js/ast/prepare/types.ts'
+ * @import { Block, Capture, Statement, Value } from '../../js/ast/prepare/types.ts'
  * @import { BindingId } from '../../js/ast/types.ts'
  * @import { _Context, _Names, _Record } from './types.ts'
  * @import { _Counts, _SnapshotPath, _TerminalPath, _Terminals } from './private.ts'
@@ -36,7 +36,7 @@ const rootOf = v => {
  * @type {(bindings: _Context['bindings'], kinds: _Names['kinds'], id: BindingId | undefined) => boolean} */
 const seenFrom = (bindings, kinds, id) => {
     if (id === undefined) { return false }
-    const supplied = bindings.find(([b]) => b === id)
+    const supplied = mapGet(bindings, id)
     return supplied === undefined ? mapHas(kinds, id) : supplied[3] !== undefined
 }
 
@@ -221,7 +221,7 @@ export const _kindsOf = (records, moved, snapshots, reads, consumedReads, flatte
         while (true) {
             const id = rootOf(v)
             if (id === undefined) { return false }
-            const supplied = c.bindings.find(([b]) => b === id)
+            const supplied = mapGet(c.bindings, id)
             if (supplied !== undefined) { return supplied[3] !== undefined }
             // A function reads no local but the ones it declares.
             const r = mapGet(all, id)
@@ -293,4 +293,33 @@ export const _kindsOf = (records, moved, snapshots, reads, consumedReads, flatte
         }
     }
     return kinds
+}
+
+/** Keep the first slot for each immutable binding. A supplied expression can
+ * create a fresh value on every read, so leave it alone. The index list maps
+ * every original binding to the slot the closure actually stores.
+ * @type {(slots: readonly Capture[], kinds: _Names['kinds'], aliases: PersistentMap<BindingId, BindingId>, bindings: _Context['bindings']) => readonly [readonly Capture[], readonly number[]]} */
+export const _captureLayout = (slots, kinds, aliases, bindings) => {
+    // A computed capture can change a mutable view slot before its next read.
+    const simple = slots.every(({ value }) => !(value instanceof Array) || value[0] === 'ref')
+    /** @type {PersistentMap<BindingId, number>} */
+    let seen = empty
+    /** @type {List<Capture>} */
+    let kept = null
+    /** @type {List<number>} */
+    let indices = null
+    let count = 0
+    for (const slot of slots) {
+        const v = slot.value
+        const key = v instanceof Array && v[0] === 'ref' && seenFrom(bindings, kinds, v[1])
+            && (simple || mapGet(kinds, v[1]) !== 'view')
+            ? mapGet(aliases, v[1]) ?? v[1] : undefined
+        const prior = key === undefined ? undefined : mapGet(seen, key)
+        indices = { first: prior ?? count, tail: indices }
+        if (prior !== undefined) { continue }
+        if (key !== undefined) { seen = mapSet(seen, key, count) }
+        kept = { first: slot, tail: kept }
+        count += 1
+    }
+    return [listToArray(kept).toReversed(), listToArray(indices).toReversed()]
 }

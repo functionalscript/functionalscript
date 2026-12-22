@@ -77,7 +77,7 @@ pub fn module() -> Any {
             Function::function_with_text({ fn fjs_124(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
                 let _frame = _self.frame();
                 _frame.item(0).call_args(Values::new(&[(Any::view_argument(_args, 0) - f64_any(0x0).view()).view()]))
-            } fjs_124 }, 1, [_b115.clone()], Some(String::from_static(&LITERAL_4))).to_any()
+            } fjs_124 }, 1, [_b115], Some(String::from_static(&LITERAL_4))).to_any()
         },)
     };
     static LITERAL_5: StaticString = { static UNITS: [u8; 6] = *b"actual"; ascii(&UNITS) };

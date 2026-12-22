@@ -109,7 +109,7 @@ pub fn module() -> Any {
         let _b40: Any = _b39.view().dot(Index::String(&LITERAL_25)).to_any();
         let _b41: Any = builtin_object_values.clone();
         let _b42: Any = _b41.view().string_value().to_any();
-        let _b43: Any = [_b32.clone(), _b34.clone(), _b36.clone(), _b38.clone(), _b40.clone(), _b42.clone()].to_array().to_any();
+        let _b43: Any = [_b32, _b34, _b36, _b38, _b40, _b42].to_array().to_any();
         let _b44: Any = _b5.view().dot(Index::Element(0)).to_any();
         let _b45: Any = strict_eq(_b44.view(), _b1.view());
         let _b46: Any = _b5.view().dot(Index::Element(0)).to_any();

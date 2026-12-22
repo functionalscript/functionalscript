@@ -95,11 +95,11 @@ export const proof = {
         const body = yielding([['array', [closure, ['Number.isNaN']]]])
         const source = unwrap(scope(body, linked)).lines.join('\n')
         assert(source.includes('builtin_number_is_nan()') && source.includes('builtin_object_is.clone()'), source)
-        assert(source.includes('_frame.item(1).to_any()'), source)
+        assert(source.includes('_frame.item(0).to_any()') && !source.includes('runtime.clone()'), source)
         assert(source.endsWith('builtin_number_is_nan(),)'), source)
         const test = /** @type {const} */ (['===', ['Object.is'], null])
         const inspect = unwrap(scope(yielding([['array', [test, ['function', { ...fn, body: yielding([test]) }]]]]), linked)).lines.join('\n')
-        assert(inspect.includes('strict_eq(builtin_object_is.view(),') && inspect.includes('strict_eq(_frame.item(1),'), inspect)
+        assert(inspect.includes('strict_eq(builtin_object_is.view(),') && inspect.includes('strict_eq(_frame.item(0),'), inspect)
         const onlyLinked = unwrap(scope(body, { ...linked, runtime: null })).lines.join('\n')
         assert(onlyLinked.includes('let _frame = _self.frame();') && onlyLinked.includes('_frame.item(0).to_any()'), onlyLinked)
         // A function carries, once, what it reads and what the functions it makes read; the module reads its own local.
@@ -173,12 +173,39 @@ export const proof = {
             { ...options, runtime: null, links: [{ id: 'Object.is', local: 'builtin_object_is', direct: false }] }))
         assert(linked.lines.join('\n').includes('builtin_object_is.clone()], [GroupEntry'))
         assert(linked.lines.join('\n').includes('_frame.item(0).to_any(), _frame.item(1).to_any()].to_array()'))
+        // Only the second member needs the runtime. Both must agree on the linked slot after it.
+        const both = unwrap(scope({
+            statements: [['define', rest, 42], ['define', x, member(y, [['Object.is']])], ['define', y, member(x, [['Boolean', 1]])]],
+            exit: ['yield', [['ref', x]]],
+        }, { ...options, links: [{ id: 'Object.is', local: 'builtin_object_is', direct: false }] })).lines.join('\n')
+        assert(both.includes('runtime.clone(), builtin_object_is.clone()], [GroupEntry'), both)
+        assert(both.includes('_frame.item(2).to_any()') && both.includes('_frame.item(1).dot_index('), both)
         const dynamic = print(declarations(['+', 1]), ['ref', y])
         assertEq(dynamic.split('Function::function_group(').length, 2)
-        assert(dynamic.includes('runtime.clone()], [GroupEntry'))
+        assert(!dynamic.includes('runtime.clone()'), dynamic)
         assert(dynamic.includes('_self.group_member(1).to_any()'))
         assert(dynamic.includes('_frame.item(0).to_any()'))
         assert(dynamic.includes('_group_b0.group_member(0)') && dynamic.includes('_group_b0.group_member(1)'))
+    },
+    compactCaptures: () => {
+        const ref = /** @type {const} */ (['ref', x])
+        const read = captureReader([ref, 1, ref])
+        const result = print([['define', x, ['+', 1]]], ['object', [[':', 'f', ['block', {
+            statements: [['define', y, read]], exit: ['yield', [['ref', y]]],
+        }]]]])
+        assert(result.includes('[_b0, f64_any('), result)
+        assert(result.includes('[_frame.item(0).to_any(), _frame.item(1).to_any(), _frame.item(0).to_any()]'), result)
+        const last = print([['define', x, ['+', 1]]], read)
+        assert(last.includes('[_b0, f64_any('), last)
+        const shared = print([['define', x, ['+', 1]], ['define', y, read]], ['array', [['ref', y], ref]])
+        assert(shared.includes('[_b0.clone(), f64_any('), shared)
+        const external = unwrap(scope(yielding([read]), options, [
+            { binding: x, text: 'make()' },
+            { binding: x, text: 'shadowed', view: 'shadowed.view()' },
+        ])).lines.join('\n')
+        assertEq(external.split('make()').length, 3)
+        const mutable = print([['slot', x, 1, true]], read)
+        assertEq(mutable.split('_b0.clone()').length, 3)
     },
     nativeOwnership: () => {
         /** @type {Block['statements']} */
@@ -189,7 +216,7 @@ export const proof = {
         assert(!once.includes('let _b1:'))
         assert(once.includes('[_b0].to_array()'))
         const closure = print([...aliases, ['define', rest, ['function', { ...fn, captures: [{ binding: 9, value: ['ref', y] }] }]]], ['ref', rest])
-        assert(closure.includes('[_b0, runtime.clone()]'))
+        assert(closure.includes('[_b0]'), closure)
         const chain = print([...aliases, ['define', rest, ['ref', y]]], ['ref', rest])
         assert(!chain.includes('let _b2:'))
         const mixed = print([...aliases, ['define', rest, ['array', [0, ['ref', x]]]]], ['ref', rest])
@@ -401,7 +428,7 @@ export const proof = {
             'static LITERAL_4: StaticString = { static UNITS: [u8; 9] = *b"function0"; ascii(&UNITS) };',
         ])
         assertEq(parts.lines.length, 1)
-        assertEq(text(v), "[[(string_key(\"a\"), string_any(\"a\"))].to_object().to_any(), string_any_utf16(&[55296]), bigint_any(5), bigint_any_words(true, &[0x0000000000000000, 0x0000000000000001]), Function::static_function({ fn fjs_0(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {\n    let _frame = _self.frame();\n    string_any(\"a\")\n} fjs_0 }, 0, [runtime.clone()], Some(\"function0\")).to_any()].to_array().to_any()")
+        assertEq(text(v), "[[(string_key(\"a\"), string_any(\"a\"))].to_object().to_any(), string_any_utf16(&[55296]), bigint_any(5), bigint_any_words(true, &[0x0000000000000000, 0x0000000000000001]), Function::static_function({ fn fjs_0(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { string_any(\"a\") } fjs_0 }, 0, [], Some(\"function0\")).to_any()].to_array().to_any()")
     },
     /**
      * A wrapped `use` fills each line to 99 columns, or a single line to 100:
@@ -1013,7 +1040,7 @@ export const proof = {
         assertEq(unwrap(valueTagged(['ref', x], options, [{ binding: x, text: 'external.clone()', uses: [['vm', 'ToAny']] }]))[1].length, 1)
         assertEq(text(['demand', x]), '_b0()')
         assert(text(['function', fn]).includes('Function::static_function'))
-        assert(text(['function', { ...fn, rest: null, self: null }]).includes('runtime.clone()'))
+        assert(!text(['function', { ...fn, rest: null, self: null }]).includes('runtime.clone()'))
         const capture = { binding: 9, value: /** @type {Value} */ (['array', []]) }
         assert(text(['function', { ...fn, captures: [capture] }]).includes('[Array::default()'))
         assert(untagged(unwrap(valueTagged(['function', { ...fn, parameters: [], rest: null, self: null, body: yielding([1]) }], { ...options, runtime: null }))[0]).includes(', [], Some('))

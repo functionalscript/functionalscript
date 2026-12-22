@@ -26,6 +26,6 @@ pub fn module() -> Any {
             let _frame = _self.frame();
             let _b704: Any = Any::rest(_args, 0).to_any();
             [strict_eq(_frame.item(0).dot(Index::String(&LITERAL_4)), _frame.item(0).dot(Index::String(&LITERAL_5))), _frame.item(0).dot(Index::String(&LITERAL_5)).dot(Index::String(&LITERAL_1)) + _b704.view().dot(Index::Element(0)), _frame.item(0).dot(Index::String(&LITERAL_4)).dot(Index::String(&LITERAL_2)).to_any()].to_array().to_any()
-        } fjs_14 }, 0, [_b1.clone()], Some(String::from_static(&LITERAL_6))).to_any()
+        } fjs_14 }, 0, [_b1], Some(String::from_static(&LITERAL_6))).to_any()
     })].to_object().to_any()
 }
