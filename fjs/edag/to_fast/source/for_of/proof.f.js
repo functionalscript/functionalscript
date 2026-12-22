@@ -441,5 +441,23 @@ export const proof = /** @type {const} */ ({
         // So does one that continues with a state of another size.
         const short = oldLoop('if (x < 0) { return step([i + 1]); }')
         assertEq(forOfLoops(short), short)
+        // And one whose first cursor is computed: the state makes it before the first values of the variables, and a
+        // loop would make it after them.
+        const computed = exported(`export default (xs, s) => {
+            const items = xs instanceof Array ? xs : [...xs];
+            const step = state => {
+                const total = state[1];
+                const i = state[0];
+                if (i < items.length) {
+                    const x = items[Number(i)];
+                    const next = total + x;
+                    return step([i + 1, next]);
+                }
+                return [total];
+            };
+            return step([s.i.x, s.j.y])[0];
+        };`)
+        assertEq(forOfLoops(computed), computed)
+        assertEq(forOfLoopOf(computed, 0), null)
     },
 })
