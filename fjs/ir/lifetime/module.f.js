@@ -476,8 +476,10 @@ const named = (env, typed, n) => {
                 xs => ['call_ref', xs[0], xs.slice(1)])
         }
         case 'make': {
+            // A field that may leave the product, and each before it that does something, is bound to a new local
+            // around it, so that what the fields before it own is in locals, which the `br` drops.
             const [xs, n1] = each(t[1].map(([, x]) => x), n)
-            return [[type, ['make', t[1].map(([k], j) => [k, xs[Number(j)]])]], n1]
+            return settle(env, type, xs, lastLeaving(xs, false), n1, ys => ['make', t[1].map(([k], j) => [k, ys[Number(j)]])])
         }
         case 'field': {
             const [[e], n1] = each([t[1]], n)
@@ -505,10 +507,13 @@ const named = (env, typed, n) => {
             return settle(env, type, firsts, lastLeaving(firsts, false), n2, xs => ['loop', t[1], t[2].map(([k, x], j) => [k, x, xs[Number(j)]]), body])
         }
         case 'br': {
-            const [[e], n1] = each([t[2]], n)
-            const [of, v] = e
-            if (v[0] !== 'make') { return [[type, ['br', t[1], e]], n1] }
-            const fields = v[1].map(([, x]) => x)
+            const [of, v] = t[2]
+            if (v[0] !== 'make') {
+                const [[e], n1] = each([t[2]], n)
+                return [[type, ['br', t[1], e]], n1]
+            }
+            // The fields of a product that a `br` gives are bound around the `br`, not around the product.
+            const [fields, n1] = each(v[1].map(([, x]) => x), n)
             return settle(env, type, fields, lastLeaving(fields, true), n1, xs => ['br', t[1], [of, ['make', v[1].map(([k], j) => [k, xs[Number(j)]])]]])
         }
         default: { return [typed, n] }

@@ -612,6 +612,24 @@ export const proof = {
             '    let $3 = Any.drop(p.x)',
             '    $2',
         ]),
+        // A field that may leave the product: what the fields before it own is in locals, which the br drops.
+        fieldLeaves: () => golden(module_([['c', u(16)], ['b', bool]], f64, block('L', f64, let_('p', make([['x', fromUnit(c)], ['y', if_(b, br('L', one), one)]]), p => field(p, 'y')))), [
+            'fn f(c: u(16), b: bool) -> f64 =',
+            '    block L: f64',
+            '        let p =',
+            '            let $0 = String.from_unit(c)',
+            '            let $1 =',
+            '                if b',
+            '                then',
+            '                    let $2 = Any.drop($0)',
+            '                    br L 1.0 as f64',
+            '                else',
+            '                    1.0 as f64',
+            '            { x: $0, y: $1 }',
+            '        let $3 = p.y',
+            '        let $4 = Any.drop(p.x)',
+            '        $3',
+        ]),
         // Two paths of fields never share a name, whatever their keys hold: each is dropped.
         paths: () => golden(module_([['c', u(16)]], string, let_('p', make([['x', make([['y', fromUnit(c)]])], ['x][y', fromUnit(c)]]), p => field(field(p, 'x'), 'y'))), [
             'fn f(c: u(16)) -> any.only(string) =',

@@ -369,9 +369,15 @@ const callRefTerm = (walk, env, alive, type, mode, callee, args) => {
  * @type {(walk: _Walk, env: _Env, alive: readonly string[], mode: _Mode, fields: readonly (readonly [string, Typed])[]) => Result<_Out, string>}
  */
 const makeTerm = (walk, env, alive, mode, fields) => {
-    const r = sequence(walk, env, alive, fields.map(([, x]) => [x, mode]))
+    /** @type {readonly (readonly [Typed, _Mode])[]} */
+    const items = fields.map(([, x]) => [x, mode])
+    const r = sequence(walk, env, alive, items)
     if (r[0] === 'error') { return r }
     const { owned: after, results, exits } = r[1]
+    const strand = stranded(items, results)
+    if (strand !== null) {
+        return no(env, `a product: the field ${fields[Number(strand[1])][0]} may leave before the product takes the field ${fields[Number(strand[0])][0]} over: bind it first`)
+    }
     if (after === null) { return ok(out(null, plain, exits)) }
     const gone = minus(results.reduce((acc, v) => union(acc, rootsOf(v)), nothing), after)
     return gone.length > 0 ? no(env, `a product borrows ${gone[0]}, which one of its fields consumes`)
