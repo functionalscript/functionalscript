@@ -199,7 +199,10 @@ export const proof = {
         assert(last.includes('[_b0, f64_any('), last)
         const shared = print([['define', x, ['+', 1]], ['define', y, read]], ['array', [['ref', y], ref]])
         assert(shared.includes('[_b0.clone(), f64_any('), shared)
-        const external = unwrap(scope(yielding([read]), options, [{ binding: x, text: 'make()' }])).lines.join('\n')
+        const external = unwrap(scope(yielding([read]), options, [
+            { binding: x, text: 'make()' },
+            { binding: x, text: 'shadowed', view: 'shadowed.view()' },
+        ])).lines.join('\n')
         assertEq(external.split('make()').length, 3)
         const mutable = print([['slot', x, 1, true]], read)
         assertEq(mutable.split('_b0.clone()').length, 3)
@@ -1493,6 +1496,46 @@ export const proof = {
         assert(code(['ref', 15]).includes(ownedSnapshot))
         assert(code(['ref', 11]).includes(ownedSnapshot))
         assert(code(['array', [['ref', 12]]]).includes(ownedSnapshot))
+    },
+    distinctTerminalSlots: () => {
+        const loop = /** @type {const} */ ({ kind: 'loop', index: 1 })
+        const ids = generate(32, i => 10 + i)
+        // The last assignment still reads slot 10 through two aliases.
+        // It must not prevent borrowing the other independent slots.
+        const code = inFunction([
+            ...ids.map(id => /** @type {const} */ (['slot', id, ['array', []], true])),
+            ['loop', loop, { statements: [
+                ...ids.map(id => /** @type {const} */ (['define', id + 100, ['ref', id]])),
+                ['define', 200, ['array', ids.map(id => /** @type {const} */ (['ref', id + 100]))]],
+                ['define', 201, ['ref', 110]],
+                ['if', ['ref', x], {
+                    statements: ids.map(id => /** @type {const} */ (['write', id, ['ref', id === 41 ? 201 : 200]])),
+                    exit: ['continue', loop],
+                }, { statements: [], exit: ['break', loop] }],
+            ], exit: ['yield', []] }],
+        ], 0)
+        assert(code.includes('let _b110: Any = _b10.clone();'), code)
+        for (const id of ids.slice(1)) {
+            assert(code.includes(`let _b${id + 100}: ViewAny<'_> = _b${id}.view();`), code)
+        }
+    },
+    sharedTerminalWrites: () => {
+        const loop = /** @type {const} */ ({ kind: 'loop', index: 1 })
+        const ids = generate(64, i => i + 20)
+        const writes = /** @type {Block} */ ({ statements: [['write', 10, 0]], exit: ['continue', loop] })
+        const code = inFunction([
+            ['slot', 10, ['array', []], true],
+            ['slot', 11, ['array', []], true],
+            ['loop', loop, { statements: [
+                ...ids.map(id => /** @type {const} */ (['define', id, ['ref', 10]])),
+                ['define', 12, ['ref', 11]],
+                ['define', 13, ['array', [...ids.map(id => /** @type {const} */ (['ref', id])), ['ref', 12]]]],
+                ['write', 11, 1],
+                ['if', ['ref', x], writes, { statements: [['if', ['ref', x], writes, writes]], exit: ['yield', []] }],
+            ], exit: ['yield', []] }],
+        ], 0)
+        assertEq(code.split('= _b10.view();').length, ids.length + 1)
+        assert(code.includes('let _b12: Any = _b11.clone();'), code)
     },
     sharedSnapshotScan: () => {
         const many = inFunction([

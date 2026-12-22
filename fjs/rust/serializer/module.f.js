@@ -7,7 +7,7 @@
  * @import { Block, Function as PreparedFunction, Memo, Statement, Value, While } from '../../js/ast/prepare/types.ts'
  * @import { BindingId, FunctionTarget, LoopTarget, Entry, Item, Key, Step, Operator } from '../../js/ast/types.ts'
  * @import { External, Literals, Printed, Printer, StaticLink, Use, Uses } from './types.ts'
- * @import { _Context, _Tokens, _Descriptor, _Definition, _Container, _ContainerItem, _ContainerLiteral, _ContainerVisit, _StaticBindings, _StaticValue, _Names, _Output, _Record, _Seen } from './types.ts'
+ * @import { _Binding, _Context, _Tokens, _Descriptor, _Definition, _Container, _ContainerItem, _ContainerLiteral, _ContainerVisit, _StaticBindings, _StaticValue, _Names, _Output, _Record, _Seen } from './types.ts'
  * @import { _BlockMode, _Define, _Frame, _Task } from './private.ts'
  * @import { Result } from '../../types/result/types.ts'
  * @import { List } from '../../types/list/types.ts'
@@ -413,7 +413,7 @@ const viewTarget = (s, v) => {
 /** The slot of the frame or of the arguments a reference reads, seen where it is: nothing writes one while the
  * function runs.
  * @type {(s: _Context, v: Value) => Printed<string> | undefined} */
-const lentSlot = (s, v) => v instanceof Array && v[0] === 'ref' ? s.bindings.find(([id]) => id === v[1])?.[2] : undefined
+const lentSlot = (s, v) => v instanceof Array && v[0] === 'ref' ? mapGet(s.bindings, v[1])?.[2] : undefined
 
 /** The `ViewAny` an operation reads: a slot and a local are seen in place. Other supplied bindings may be
  * arbitrary value expressions.
@@ -422,7 +422,7 @@ const inspectionOperand = (s, v) => {
     const lent = lentSlot(s, v)
     if (lent !== undefined) { return ok(lent) }
     if (v instanceof Array && v[0] === 'ref') {
-        if (s.bindings.some(([id]) => id === v[1])) { return viewTarget(s, v) }
+        if (mapHas(s.bindings, v[1])) { return viewTarget(s, v) }
         const name = binding(s, originalBinding(s, v[1]))
         return plain(viewBinding(s, v[1]) ? name : `${name}.view()`)
     }
@@ -455,7 +455,7 @@ const borrowedOperand = (s, v, settled) => settled || lentSlot(s, v) !== undefin
 /** Borrow only where at least one operand is a place. Two computed
  * values can move straight into the owned operation.
  * @type {(s: _Context, v: Value) => boolean} */
-const placeOperand = (s, v) => s.native === true && v instanceof Array && (seen(s, v) !== undefined || v[0] === 'ref' && (!s.bindings.some(([id]) => id === v[1]) || lentSlot(s, v) !== undefined))
+const placeOperand = (s, v) => s.native === true && v instanceof Array && (seen(s, v) !== undefined || v[0] === 'ref' && (!mapHas(s.bindings, v[1]) || lentSlot(s, v) !== undefined))
 
 /** @type {typeof op1Rust} */
 const unaryView = {
@@ -583,13 +583,16 @@ const staticItem = (s, v) => {
     return cat([item, `::${typeof v === 'string' ? 'string' : 'bigint'}(&LITERAL_${literalId(s, v)})`])
 }
 
+/** Reverse so the first supplied binding wins. @type {(items: readonly _Binding[]) => _Context['bindings']} */
+const indexBindings = items => fromEntries(items.toReversed().map(b => /** @type {const} */ ([b[0], b])))
+
 /** One callable's explicit invocation environment. @type {(s: _Context, fn: PreparedFunction) => _Context} */
 const closureContext = (s, fn) => {
     const captures = staticCaptures(s, fn)
     const slots = frameCaptures(fn)
     const [frame, indices] = layout(s, fn)
     const held = !holdsRuntime(s, fn) || captures !== undefined ? null : frame.length
-    const bindings = [
+    const bindings = indexBindings([
         ...fn.parameters.map((id, i) => /** @type {const} */ ([id, argRead(s, i), argRead(s, i, true), argView(s, i)])),
         ...slots.map((c, i) => captures === undefined
             ? /** @type {const} */ ([c.binding, code(frameSlot(s, indices[Number(i)])), code(frameSlot(s, indices[Number(i)], true)), frameView(s, indices[Number(i)])])
@@ -604,7 +607,7 @@ const closureContext = (s, fn) => {
             return [/** @type {const} */ ([c.binding, value])]
         }),
         ...(fn.self === null ? [] : [/** @type {const} */ ([fn.self, cat([...(captures === undefined ? ['_self.keep()'] : [vm('Function'), '::from_static(_descriptor)']), toAny])])]),
-    ]
+    ])
     const linkSlots = carried(s, fn).map(({ local }, i) =>
         /** @type {const} */ ([local, frame.length + (held === null ? 0 : 1) + i]))
     return { ...s, moduleInit: false, runtime: held, bindings, captures, linkSlots, carriers: [...s.carriers ?? [], fn.target.index] }
@@ -998,7 +1001,7 @@ const operation = (s, n) => {
             // A temporary fallback lives through this read, never through a later statement.
             const input = tag === '.' && step === undefined && s.literals !== undefined ? destructureSource(n[1]) : undefined
             if (input !== undefined) {
-                const source = s.bindings.find(([id]) => id === input)?.[3]
+                const source = mapGet(s.bindings, input)?.[3]
                     ?? (inPlace(s, ['ref', input]) ? unwrap(inspectionOperand(s, ['ref', input])) : undefined)
                 if (source !== undefined) {
                     return flat(map1(k => cat([unstable('destructure'), '(', source, `).view().dot(${k}).to_any()`]))(key(s, /** @type {Key<Value>} */ (n[2]))))
@@ -1020,7 +1023,7 @@ const operation = (s, n) => {
         case 'tryFold': {
             if (s.runtime === null) { return error(['a tryFold operator with no runtime in scope', n]) }
             const [, step, complete, source, initial] = n
-            const values = [step, complete, source, initial]
+            const values = /** @type {readonly Value[]} */ ([step, complete, source, initial])
             const last = values.findLastIndex(computed)
             const args = all(values.map((v, i) => borrowedOperand(s, v, i >= last)))
             return flat(map1((/** @type {readonly string[]} */ items) => cat([
@@ -1088,7 +1091,7 @@ const expressionReady = (s, v) => {
     }
     switch (v[0]) {
         case 'ref': {
-            const found = s.bindings.find(([id]) => id === v[1])
+            const found = mapGet(s.bindings, v[1])
             if (found !== undefined) { return ok(found[3] === undefined ? found[1] : withView(found[1], found[3])) }
             const id = originalBinding(s, v[1])
             const name = binding(s, id)
@@ -1236,7 +1239,7 @@ const viewOf = (s, v) => {
 const viewDeclaration = (s, id, mutable, value) => {
     const input = destructureSource(value)
     if (input !== undefined) {
-        const source = s.bindings.find(([b]) => b === input)?.[3] ?? unwrap(inspectionOperand(s, ['ref', input]))
+        const source = mapGet(s.bindings, input)?.[3] ?? unwrap(inspectionOperand(s, ['ref', input]))
         const name = binding(s, id)
         const [text, uses] = cat([`${s.tokens.keyword('let')} ${name} = `, unstable('destructure'), '(', source, ');'])
         return [[text, `${s.tokens.keyword('let')} ${name} = ${name}.view();`], uses]
@@ -2100,7 +2103,7 @@ const moduleOwnership = (root, names) => {
     return { aliases, moves }
 }
 
-/** @type {(e: External) => _Context['bindings'][number]} */
+/** @type {(e: External) => _Binding} */
 const externalBinding = e => {
     const uses = e.uses ?? []
     if (e.view === undefined) { return [e.binding, [e.text, uses]] }
@@ -2117,7 +2120,7 @@ const renderScope = tokens => (b, options, external = []) => {
         assert(output instanceof Array && output[0] === 'array')
         b = { ...b, exit: ['yield', /** @type {readonly Value[]} */ (output[1])] }
     }
-    const task = blockTask({ ...options, tupleRoot: options.tuple ? b : undefined, parts: b, tokens, native: true, moduleInit: true, bindings: external.map(externalBinding) }, b, 'value')
+    const task = blockTask({ ...options, tupleRoot: options.tuple ? b : undefined, parts: b, tokens, native: true, moduleInit: true, bindings: indexBindings(external.map(externalBinding)) }, b, 'value')
     const ids = namesOf(task)
     const known = size(options.known ?? empty)
     // A literal points at its code units or its words, which a static of
@@ -2151,7 +2154,7 @@ const renderScope = tokens => (b, options, external = []) => {
 
 /** A prepared value over externally established immutable bindings. @type {(tokens: _Tokens) => Printer['value']} */
 const renderValue = tokens => (v, options, external = []) => /** @type {Result<Printed<string>, readonly unknown[]>} */ (
-    run(valueTask({ ...options, tokens, bindings: external.map(externalBinding) }, v)))
+    run(valueTask({ ...options, tokens, bindings: indexBindings(external.map(externalBinding)) }, v)))
 
 /** rustfmt's default `max_width`, the column a line may not pass. */
 const maxWidth = 100
