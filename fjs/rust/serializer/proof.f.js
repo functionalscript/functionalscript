@@ -1469,7 +1469,7 @@ export const proof = {
     },
     nestedTerminalWrites: () => {
         const loop = /** @type {const} */ ({ kind: 'loop', index: 1 })
-        const depth = 64
+        const depth = /** @type {const} */ (64)
         const write = /** @type {Block} */ ({ statements: [['write', 10, 0]], exit: ['continue', loop] })
         /** @type {Block} */
         let body = write
