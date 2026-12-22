@@ -630,6 +630,31 @@ export const proof = {
             '        let $4 = Any.drop(p.x)',
             '        $3',
         ]),
+        // A product that is a field of a value made there is borrowed by the local that names it, and a product local
+        // that borrows is copied field by field where its context takes it over.
+        projected: () => golden(module_([['s', string], ['b', bool]], string, let_('p', make([['inner', make([['s', get('s')]])]]), p => let_('q', field(if_(b, p, p), 'inner'), q => field(q, 's')))), [
+            'fn f(s: any.only(string), b: bool) -> any.only(string) =',
+            '    let p = { inner: { s: Any.dup(s) } }',
+            '    let $1 =',
+            '        let q =',
+            '            let $0 = (if b then p else p).inner',
+            '            $0',
+            '        Any.dup(q.s)',
+            '    let $2 = Any.drop(p.inner.s)',
+            '    $1',
+        ]),
+        borrowedWhole: () => golden(module_([['s', string], ['b', bool]], string, let_('p', make([['inner', make([['s', get('s')]])]]), p => let_('q', field(if_(b, p, p), 'inner'), q => let_('r', make([['a', q]]), r => field(field(r, 'a'), 's'))))), [
+            'fn f(s: any.only(string), b: bool) -> any.only(string) =',
+            '    let p = { inner: { s: Any.dup(s) } }',
+            '    let $1 =',
+            '        let q =',
+            '            let $0 = (if b then p else p).inner',
+            '            $0',
+            '        let r = { a: { s: Any.dup(q.s) } }',
+            '        r.a.s',
+            '    let $2 = Any.drop(p.inner.s)',
+            '    $1',
+        ]),
         // A product local that still owns every field moves whole at its last use.
         whole: () => golden(module_([['c', u(16)]], string, let_('p', make([['x', fromUnit(c)], ['y', fromUnit(c)]]), p => let_('q', p, q => concat(field(q, 'x'), field(q, 'y'))))), [
             'fn f(c: u(16)) -> any.only(string) =',
