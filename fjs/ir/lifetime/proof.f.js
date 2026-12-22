@@ -10,7 +10,7 @@ import { assertEq, assertError, assertNotNullish, assertOk } from '../../asserts
 import { check } from '../check/module.f.js'
 import { any, builder, l0, memory } from '../l0/module.f.js'
 import {
-    add, as, block, bool, br, call, call_ref, code, code_at, code_bits, codeOf, codeUnit, code_unit_of, constant, countsBits, extractsCodeUnits, f64, field, float, fn, get, hint, if_, int, let_, lit, loop, lt, make, match, n, never, next, only, or,
+    add, as, block, bool, br, call, call_ref, code, code_at, code_bits, codeOf, codeUnit, code_unit_of, constant, countsBits, extractsCodeUnits, f64, field, float, fn, get, hint, if_, int, lends, let_, lit, loop, lt, make, match, n, never, next, only, or,
     own, release, return_, rootMark, seal as sealOf, sealed, signature, slot, throw_, trap, true_, trunc_sat, u, unit, variant,
 } from '../module.f.js'
 import { print } from '../print/module.f.js'
@@ -759,6 +759,40 @@ export const proof = {
             '    let $1 = Any.drop(q.s)',
             '    $0',
         ]),
+        // A function that lends answers a borrow of what it does not own, and drops what it owns before it.
+        lendsKeeps: () => golden(module_([['a', string]], u(31), length(call('self', 'g', [get('a'), lit(u(16), 65n)])), [['g', lends(fn([['s', string], ['c', u(16)]], string, let_('t', fromUnit(c), () => get('s'))))]]), [
+            'fn g(s: any.only(string), c: u(16)) -> any.only(string) =',
+            '    let t = String.from_unit(c)',
+            '    let $0 = s',
+            '    let $1 = Any.drop(t)',
+            '    $0',
+            '',
+            'fn f(a: any.only(string)) -> u(31) =',
+            '    let $0 = g(a, 65 as u(16))',
+            '    String.length($0)',
+        ]),
+        // So it does where a `br` to `return` gives the borrow.
+        lendsLeaves: () => golden(module_([['a', string]], u(31), length(call('self', 'g', [get('a'), lit(u(16), 65n)])), [['g', lends(fn([['s', string], ['c', u(16)]], string, let_('t', fromUnit(c), () => return_(get('s')))))]]), [
+            'fn g(s: any.only(string), c: u(16)) -> any.only(string) =',
+            '    let t = String.from_unit(c)',
+            '    let $0 = Any.drop(t)',
+            '    return s',
+            '',
+            'fn f(a: any.only(string)) -> u(31) =',
+            '    let $0 = g(a, 65 as u(16))',
+            '    String.length($0)',
+        ]),
+        // A result of no counted type borrows nothing, whatever it is read from.
+        lendsPlain: () => golden(module_([['c', u(16)]], u(31), call('self', 'g', [c]), [['g', lends(fn([['c', u(16)]], u(31), let_('t', fromUnit(c), t => length(t))))]]), [
+            'fn g(c: u(16)) -> u(31) =',
+            '    let t = String.from_unit(c)',
+            '    let $0 = String.length(t)',
+            '    let $1 = Any.drop(t)',
+            '    $0',
+            '',
+            'fn f(c: u(16)) -> u(31) =',
+            '    g(c)',
+        ]),
         // A parameter of a loop may be a product that holds no counted value.
         plainParam: () => golden(module_([['k', f64]], f64, loop('L', [['v', ['product', [['a', f64]]], make([['a', get('k')]])]], v => field(v, 'a'))), [
             'fn f(k: f64) -> f64 =',
@@ -1278,6 +1312,12 @@ export const proof = {
         // A product local of a linear field that is taken over twice would have to copy the field.
         productCopy: () => refused(module_([], f64, let_('p', make([['r', open]]), p => let_('q', p, q => let_('w', p, w => add(peek(field(q, 'r')), peek(field(w, 'r'))))))),
             'f: a copy of p[r] is needed, and res is linear: nothing copies it'),
+        // A function that lends answers a borrow, so none of a value that it owns and drops: a local of its own,
+        lendsLocal: () => refused(module_([['c', u(16)]], u(31), length(call('self', 'g', [c])), [['g', lends(fn([['c', u(16)]], string, let_('t', fromUnit(c), t => t)))]]), 'g: the function lends its result, which is read from t, a value that it owns'),
+        // one that a `br` to `return` gives,
+        lendsReturn: () => refused(module_([['c', u(16)]], u(31), length(call('self', 'g', [c])), [['g', lends(fn([['c', u(16)]], string, let_('t', fromUnit(c), t => return_(t))))]]), 'g: the function lends its result, which is read from t, a value that it owns'),
+        // and a field of a product local, which owns a copy of what it was made of.
+        lendsField: () => refused(module_([['a', string]], u(31), length(call('self', 'g', [get('a')])), [['g', lends(fn([['s', string]], string, let_('p', make([['s', get('s')]]), p => field(p, 's'))))]]), 'g: the function lends its result, which is read from p[s], a value that it owns'),
         // A constant's local is named as a function's is.
         constantLocalName: () => refused(withConstants([['a', { type: f64, value: let_('p[x]', one, y => y) }]]), "a: a local is named p[x], and a name with [ is a field's"),
         // A local's name is not one that a field's may be.
