@@ -407,6 +407,34 @@ export const proof = {
         ),
         // A product local that still owns every field moves whole.
         productWhole: () => fine(overL0([['a', string]], unit, let_('p', make([['x', concat(a, a)], ['y', concat(a, a)]]), p => let_('q', p, q => let_('u', drop(field(q, 'x')), () => drop(field(q, 'y'))))))),
+        // So it does with fields that it borrows and plain ones, which move with it as they are.
+        productWholeMixed: () => fine(overL0([['a', string]], unit, let_('p', make([['x', concat(a, a)], ['n', one], ['y', a]]), p => let_('q', p, q => drop(field(q, 'x')))))),
+        // A field that borrows what was consumed does not move.
+        productWholeGone: () => assertEq(
+            why(overL0([['a', string]], unit, let_('t', concat(a, a), t => let_('p', make([['x', concat(a, a)], ['y', call('self', 'id', [t])]]), p => let_('d', drop(t), () => let_('q', p, q => drop(field(q, 'x')))))),
+                [['id', lends(fn([['x', string]], string, x => x))]])),
+            'f: p[y] is used after t, which it borrows, was consumed',
+        ),
+        // A product local that is read whole lends each field, while each is alive.
+        productRead: () => fine(overL0([['a', string]], u(31), let_('p', make([['x', concat(a, a)]]), p => let_('n', length(field(field(make([['in', p]]), 'in'), 'x')), n => let_('d', drop(field(p, 'x')), () => n))))),
+        productReadGone: () => assertEq(
+            why(overL0([['a', string]], u(31), let_('p', make([['x', concat(a, a)], ['y', concat(a, a)]]), p => let_('d', drop(field(p, 'x')), () => let_('n', length(field(field(make([['in', p]]), 'in'), 'y')), n => let_('e', drop(field(p, 'y')), () => n)))))),
+            'f: p[x] is used after it was consumed',
+        ),
+        // The arms of a match agree field by field: a field that one owns and another borrows is neither.
+        productArms: () => assertEq(
+            why(overL0(ab, u(31), let_('p', if_(b, make([['x', concat(a, a)]]), make([['x', a]])), p => length(field(p, 'x'))))),
+            'f: one arm of a match owns its value and another borrows it',
+        ),
+        // A field of a product that is never made has no value to own or to borrow.
+        productStuck: () => fine(overL0([], string, field(stuck(['product', [['x', string]]]), 'x'))),
+        // A name that a match, a loop or a function binds is a local's, as a let's is.
+        localNames: () => {
+            const message = "f: a local is named p[x], and a name with [ is a field's"
+            assertEq(why(overL0([own('v', any)], u(31), match(get('v'), [[['string'], 'p[x]', length(get('p[x]'))], [null, null, lit(u(31), 0n)]]))), message)
+            assertEq(why(overL0([], f64, loop('L', [['p[x]', f64, one]], () => one))), message)
+            assertEq(why(overL0([['p[x]', f64]], f64, one)), message)
+        },
         // Two paths of fields never share a name, whatever their keys hold.
         productPaths: () => assertEq(
             why(overL0([['a', string]], unit, let_('p', make([['x', make([['y', concat(a, a)]])], ['x][y', concat(a, a)]]), p => drop(field(field(p, 'x'), 'y'))))),

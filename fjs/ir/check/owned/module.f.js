@@ -133,8 +133,8 @@ const partOf = fieldName
 /** The owned locals that a local leans on: a borrow's, and none for any other local. @type {(l: _Local) => Names} */
 const leansOn = l => l[0] === 'borrow' ? l[1] : none
 
-/** The local that binds a value that owns nothing in a product: a product is one borrow of what its fields lean on. @type {(v: _Value) => _Local} */
-const localOf = v => v[0] === 'owned' ? ['own'] : v[0] === 'borrowed' ? ['borrow', v[1]] : v[0] === 'product' && borrows(v) ? ['borrow', rootsOf(v)] : ['plain']
+/** The local that binds a value that is no product of a counted value: it owns the value, borrows it, or is plain. @type {(v: _Value) => _Local} */
+const localOf = v => v[0] === 'owned' ? ['own'] : v[0] === 'borrowed' ? ['borrow', v[1]] : ['plain']
 
 /**
  * The locals that bind a value to a name, outermost first: the name, and
@@ -282,10 +282,9 @@ const no = (env, message) => error(`${assertNotNullish(entry(env, 'name'))}: ${m
  * @type {(vs: readonly _Value[]) => _Value | null}
  */
 const joinValues = vs => {
-    if (vs.every(v => v[0] === 'product')) {
-        const [first] = vs
-        assert(first[0] === 'product')
-        const fields = first[1].map(([key], k) => /** @type {const} */ ([key, joinValues(vs.map(v => v[0] === 'product' ? v[1][Number(k)][1] : plain))]))
+    const products = vs.flatMap(v => v[0] === 'product' ? [v[1]] : [])
+    if (products.length === vs.length) {
+        const fields = products[0].map(([key], k) => /** @type {const} */ ([key, joinValues(products.map(fs => fs[Number(k)][1]))]))
         return fields.some(([, x]) => x === null) ? null : ['product', fields.map(([key, x]) => /** @type {const} */ ([key, assertNotNullish(x)]))]
     }
     const owning = vs.some(owns)
@@ -613,8 +612,8 @@ const matchTerm = (walk, env, alive, mode, operand, arms) => {
     if (o[0] === 'error') { return o }
     const { next, value, exits } = o[1]
     if (next === null) { return ok(out(null, plain, exits)) }
-    const odd = arms.find(([, binder]) => binder !== null && !isLocalName(binder))
-    if (odd !== undefined) { return no(env, notLocal(odd[1] ?? '')) }
+    const odd = arms.flatMap(([, binder]) => binder === null ? [] : [binder]).find(x => !isLocalName(x))
+    if (odd !== undefined) { return no(env, notLocal(odd)) }
     const lent = localOf(value)
     const [of] = operand
     /** An arm's name borrows the operand, or is plain where the arm narrows it to copy variants. @type {(variants: readonly string[]) => _Local} */

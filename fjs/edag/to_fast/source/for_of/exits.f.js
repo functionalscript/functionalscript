@@ -13,16 +13,13 @@
  * @import { List } from '../../../../types/list/types.ts'
  */
 
-import { callback, established, held, ref, substituted } from './fold.f.js'
+import { callback, established, guardOf, held, ref, substituted } from './fold.f.js'
 import { isSpread } from '../../../../js/ast/module.f.js'
 import { mapValues, reads } from '../../../../js/ast/control/module.f.js'
 import { concat } from '../../../../types/list/module.f.js'
 import { toArray } from '../../../../types/list/alt/module.f.js'
 import { generate } from '../../../../types/array/generate/module.f.js'
 import { structurallySame } from '../../../../types/object/structurally_same/module.f.js'
-
-/** @type {(value: Value) => Value} */
-const guarded = input => ['if', ['instanceof', input, 'Array'], { statements: [], exit: ['yield', [input]] }, { statements: [], exit: ['yield', [['array', [['...', input]]]]] }]
 
 /**
  * A conditional whose arms are being read: the statements before it, its
@@ -160,7 +157,7 @@ export const exited = (values, block, place, fold, first) => {
     // A source the compiler admitted is an array already.
     const admitted = held(values, fold[3])
     const input = admitted instanceof Array && admitted[0] === 'if' && admitted[1] instanceof Array && admitted[1][0] === 'instanceof' ? admitted[1][1] : null
-    const array = input !== null && established(input) && structurallySame(admitted, guarded(input)) ? source : guarded(source)
+    const array = input !== null && established(input) && structurallySame(admitted, guardOf(input)) ? source : guardOf(source)
     const admittedId = array instanceof Array && array[0] === 'ref' ? array[1] : null
     const items = admittedId ?? named
     /** @type {Block} */

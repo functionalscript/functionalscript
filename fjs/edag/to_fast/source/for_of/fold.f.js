@@ -20,6 +20,9 @@ export const ref = id => ['ref', id]
 /** Whether a value is read without evaluating anything. @type {(value: Value) => boolean} */
 export const established = value => !(value instanceof Array) || value[0] === 'ref'
 
+/** The guard of a value that is read without evaluating anything: the value where it is an array, and else an array of what it iterates. @type {(input: Value) => Value} */
+export const guardOf = input => ['if', ['instanceof', input, 'Array'], { statements: [], exit: ['yield', [input]] }, { statements: [], exit: ['yield', [['array', [['...', input]]]]] }]
+
 /**
  * `to[k]` wherever a block reads `from[k]`. The bindings are indexed once, so a body of n reads costs n lookups, not
  * n scans of `from`.
