@@ -383,6 +383,20 @@ export const proof = /** @type {const} */ ({
         assertEq(forOfLoops(conditional), conditional)
         const underName = using(ref(local), fold[4], [define(local, either)])
         assertEq(forOfLoops(underName), underName)
+        // So it stays for a conditional that tests anything else, or a value that the test would evaluate, or whose
+        // arms are not the guard's; the guard itself, written out, is the loop's.
+        const guardOf = /** @type {(test: Value, value: Value) => Value} */ ((test, value) => ['if', test, yielding(value), yielding(array([['...', value]]))])
+        const others = /** @type {readonly Value[]} */ ([
+            ['if', true, yielding('ab'), yielding('')],
+            guardOf(['instanceof', ['()', source, []], 'Array'], ref(given)),
+            ['if', ['instanceof', ref(given), 'Array'], yielding('ab'), yielding('')],
+        ])
+        for (const other of others) {
+            const kept = using(other, fold[4])
+            assertEq(forOfLoops(kept), kept)
+        }
+        const guarded = forOfLoops(using(guardOf(['instanceof', ref(given), 'Array'], ref(given)), fold[4]))
+        assert(guarded.statements.some(statement => statement[0] === 'loop'))
         // The source must be evaluated once, before any following required work.
         stays(using(['()', source, []], fold[4]))
         const work = define(local + 1, ['()', source, []])

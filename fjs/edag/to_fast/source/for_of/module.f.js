@@ -18,6 +18,7 @@
  * @import { _Facts, _Helper } from './types.ts'
  */
 
+import { assert } from '../../../../asserts/module.f.js'
 import { firstFold, foldHelper, held, substituted } from './fold.f.js'
 import { isSpread, operatorOperands, unskipped } from '../../../../js/ast/module.f.js'
 import { countNodes, exitValues, foldNodes, mapValues, reads, rebuild } from '../../../../js/ast/control/module.f.js'
@@ -43,10 +44,10 @@ const inert = value => !(value instanceof Array) || value[0] === 'ref'
 /** @type {(block: Block, index: number) => Block} */
 const without = ({ statements, exit }, index) => ({ statements: statements.filter((_, at) => at !== index), exit })
 
-/** The state an end continues with, out of the array it is written in. @type {(values: readonly Value[]) => readonly Value[]} */
-const unpacked = values => {
-    const [state] = values
-    return values.length === 1 && state instanceof Array && state[0] === 'array' && !state[1].some(isSpread) ? /** @type {readonly Value[]} */ (state[1]) : values
+/** The state an end continues with, out of the one array that it is written in, which holds no spread: no end {@link misstates}. @type {(values: readonly Value[]) => readonly Value[]} */
+const unpacked = ([state]) => {
+    assert(state instanceof Array && state[0] === 'array', state)
+    return /** @type {readonly Value[]} */ (state[1])
 }
 
 /**
@@ -217,9 +218,8 @@ const dissolved = (values, asSource) => (block, index, { id, target, test, curso
 /** The guard of a value that is read without evaluating anything: the value where it is an array, and else an array of what it iterates. @type {(input: Value) => Value} */
 const guardOf = input => ['if', ['instanceof', input, 'Array'], { statements: [], exit: ['yield', [input]] }, { statements: [], exit: ['yield', [['array', [['...', input]]]]] }]
 
-/** Whether a conditional is the guard of such a value. @type {(value: Value) => boolean} */
+/** Whether a conditional is the guard of such a value. @type {(value: readonly ['if', Value, Block, Block]) => boolean} */
 const isGuard = value => {
-    if (!(value instanceof Array) || value[0] !== 'if') { return false }
     const test = value[1]
     return test instanceof Array && test[0] === 'instanceof' && established(test[1]) && structurallySame(value, guardOf(test[1]))
 }
