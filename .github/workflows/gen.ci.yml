@@ -161,7 +161,7 @@
         {
           "run": "mise exec -- npm start ci report rust",
           "shell": "bash",
-          "if": "steps.init.outputs.hit-rust != 'true'",
+          "if": "steps.init.outcome == 'success' && steps.init.outputs.hit-rust != 'true'",
           "env": {
             "GIT_AUTHOR_NAME": "github-actions[bot]",
             "GIT_AUTHOR_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com"
@@ -171,7 +171,7 @@
         {
           "run": "mise exec -- npm start ci report job",
           "shell": "bash",
-          "if": "success() && steps.init.outcome == 'success' && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)",
+          "if": "success() && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)",
           "env": {
             "GIT_AUTHOR_NAME": "github-actions[bot]",
             "GIT_AUTHOR_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com"
@@ -181,7 +181,7 @@
         {
           "run": "mise exec -- npm start ci publish",
           "shell": "bash",
-          "if": "always() && steps.init.outcome == 'success' && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)",
+          "if": "(success() || steps.init.outcome == 'success') && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)",
           "env": {
             "GIT_AUTHOR_NAME": "github-actions[bot]",
             "GIT_AUTHOR_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com",
@@ -393,7 +393,7 @@
         {
           "run": "mise exec -- npm start ci report rust",
           "shell": "bash",
-          "if": "steps.init.outputs.hit-rust != 'true'",
+          "if": "steps.init.outcome == 'success' && steps.init.outputs.hit-rust != 'true'",
           "env": {
             "GIT_AUTHOR_NAME": "github-actions[bot]",
             "GIT_AUTHOR_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com"
@@ -408,7 +408,7 @@
         {
           "run": "mise exec -- npm start ci report suite",
           "shell": "bash",
-          "if": "steps.init.outputs.hit-suite != 'true'",
+          "if": "steps.init.outcome == 'success' && steps.init.outputs.hit-suite != 'true'",
           "env": {
             "GIT_AUTHOR_NAME": "github-actions[bot]",
             "GIT_AUTHOR_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com"
@@ -418,7 +418,7 @@
         {
           "run": "mise exec -- npm start ci report job",
           "shell": "bash",
-          "if": "success() && steps.init.outcome == 'success' && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)",
+          "if": "success() && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)",
           "env": {
             "GIT_AUTHOR_NAME": "github-actions[bot]",
             "GIT_AUTHOR_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com"
@@ -428,7 +428,7 @@
         {
           "run": "mise exec -- npm start ci publish",
           "shell": "bash",
-          "if": "always() && steps.init.outcome == 'success' && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)",
+          "if": "(success() || steps.init.outcome == 'success') && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)",
           "env": {
             "GIT_AUTHOR_NAME": "github-actions[bot]",
             "GIT_AUTHOR_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com",
@@ -513,7 +513,7 @@
         {
           "run": "mise exec -- npm start ci report rust",
           "shell": "bash",
-          "if": "steps.init.outputs.hit-rust != 'true'",
+          "if": "steps.init.outcome == 'success' && steps.init.outputs.hit-rust != 'true'",
           "env": {
             "GIT_AUTHOR_NAME": "github-actions[bot]",
             "GIT_AUTHOR_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com"
@@ -523,7 +523,7 @@
         {
           "run": "mise exec -- npm start ci report job",
           "shell": "bash",
-          "if": "success() && steps.init.outcome == 'success' && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)",
+          "if": "success() && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)",
           "env": {
             "GIT_AUTHOR_NAME": "github-actions[bot]",
             "GIT_AUTHOR_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com"
@@ -533,7 +533,7 @@
         {
           "run": "mise exec -- npm start ci publish",
           "shell": "bash",
-          "if": "always() && steps.init.outcome == 'success' && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)",
+          "if": "(success() || steps.init.outcome == 'success') && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)",
           "env": {
             "GIT_AUTHOR_NAME": "github-actions[bot]",
             "GIT_AUTHOR_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com",
@@ -620,7 +620,7 @@
         {
           "run": "mise exec -- npm start ci report rust",
           "shell": "bash",
-          "if": "steps.init.outputs.hit-rust != 'true'",
+          "if": "steps.init.outcome == 'success' && steps.init.outputs.hit-rust != 'true'",
           "env": {
             "GIT_AUTHOR_NAME": "github-actions[bot]",
             "GIT_AUTHOR_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com"
@@ -635,7 +635,7 @@
         {
           "run": "mise exec -- npm start ci report suite",
           "shell": "bash",
-          "if": "steps.init.outputs.hit-suite != 'true'",
+          "if": "steps.init.outcome == 'success' && steps.init.outputs.hit-suite != 'true'",
           "env": {
             "GIT_AUTHOR_NAME": "github-actions[bot]",
             "GIT_AUTHOR_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com"
@@ -645,7 +645,7 @@
         {
           "run": "mise exec -- npm start ci report job",
           "shell": "bash",
-          "if": "success() && steps.init.outcome == 'success' && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)",
+          "if": "success() && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)",
           "env": {
             "GIT_AUTHOR_NAME": "github-actions[bot]",
             "GIT_AUTHOR_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com"
@@ -655,7 +655,7 @@
         {
           "run": "mise exec -- npm start ci publish",
           "shell": "bash",
-          "if": "always() && steps.init.outcome == 'success' && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)",
+          "if": "(success() || steps.init.outcome == 'success') && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)",
           "env": {
             "GIT_AUTHOR_NAME": "github-actions[bot]",
             "GIT_AUTHOR_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com",
@@ -757,7 +757,7 @@
         {
           "run": "mise exec -- npm start ci report rust",
           "shell": "bash",
-          "if": "steps.init.outputs.hit-rust != 'true'",
+          "if": "steps.init.outcome == 'success' && steps.init.outputs.hit-rust != 'true'",
           "env": {
             "GIT_AUTHOR_NAME": "github-actions[bot]",
             "GIT_AUTHOR_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com"
@@ -767,7 +767,7 @@
         {
           "run": "mise exec -- npm start ci report job",
           "shell": "bash",
-          "if": "success() && steps.init.outcome == 'success' && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)",
+          "if": "success() && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)",
           "env": {
             "GIT_AUTHOR_NAME": "github-actions[bot]",
             "GIT_AUTHOR_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com"
@@ -777,7 +777,7 @@
         {
           "run": "mise exec -- npm start ci publish",
           "shell": "bash",
-          "if": "always() && steps.init.outcome == 'success' && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)",
+          "if": "(success() || steps.init.outcome == 'success') && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)",
           "env": {
             "GIT_AUTHOR_NAME": "github-actions[bot]",
             "GIT_AUTHOR_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com",
@@ -859,7 +859,7 @@
         {
           "run": "mise exec -- npm start ci report rust",
           "shell": "bash",
-          "if": "steps.init.outputs.hit-rust != 'true'",
+          "if": "steps.init.outcome == 'success' && steps.init.outputs.hit-rust != 'true'",
           "env": {
             "GIT_AUTHOR_NAME": "github-actions[bot]",
             "GIT_AUTHOR_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com"
@@ -874,7 +874,7 @@
         {
           "run": "mise exec -- npm start ci report suite",
           "shell": "bash",
-          "if": "steps.init.outputs.hit-suite != 'true'",
+          "if": "steps.init.outcome == 'success' && steps.init.outputs.hit-suite != 'true'",
           "env": {
             "GIT_AUTHOR_NAME": "github-actions[bot]",
             "GIT_AUTHOR_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com"
@@ -884,7 +884,7 @@
         {
           "run": "mise exec -- npm start ci report job",
           "shell": "bash",
-          "if": "success() && steps.init.outcome == 'success' && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)",
+          "if": "success() && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)",
           "env": {
             "GIT_AUTHOR_NAME": "github-actions[bot]",
             "GIT_AUTHOR_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com"
@@ -894,7 +894,7 @@
         {
           "run": "mise exec -- npm start ci publish",
           "shell": "bash",
-          "if": "always() && steps.init.outcome == 'success' && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)",
+          "if": "(success() || steps.init.outcome == 'success') && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)",
           "env": {
             "GIT_AUTHOR_NAME": "github-actions[bot]",
             "GIT_AUTHOR_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com",
@@ -961,7 +961,7 @@
         {
           "run": "mise exec -- npm start ci report suite",
           "shell": "bash",
-          "if": "steps.init.outputs.hit-suite != 'true'",
+          "if": "steps.init.outcome == 'success' && steps.init.outputs.hit-suite != 'true'",
           "env": {
             "GIT_AUTHOR_NAME": "github-actions[bot]",
             "GIT_AUTHOR_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com"
@@ -971,7 +971,7 @@
         {
           "run": "mise exec -- npm start ci report job",
           "shell": "bash",
-          "if": "success() && steps.init.outcome == 'success' && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)",
+          "if": "success() && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)",
           "env": {
             "GIT_AUTHOR_NAME": "github-actions[bot]",
             "GIT_AUTHOR_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com"
@@ -981,7 +981,7 @@
         {
           "run": "mise exec -- npm start ci publish",
           "shell": "bash",
-          "if": "always() && steps.init.outcome == 'success' && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)",
+          "if": "(success() || steps.init.outcome == 'success') && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)",
           "env": {
             "GIT_AUTHOR_NAME": "github-actions[bot]",
             "GIT_AUTHOR_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com",
@@ -1048,7 +1048,7 @@
         {
           "run": "mise exec -- npm start ci report suite",
           "shell": "bash",
-          "if": "steps.init.outputs.hit-suite != 'true'",
+          "if": "steps.init.outcome == 'success' && steps.init.outputs.hit-suite != 'true'",
           "env": {
             "GIT_AUTHOR_NAME": "github-actions[bot]",
             "GIT_AUTHOR_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com"
@@ -1058,7 +1058,7 @@
         {
           "run": "mise exec -- npm start ci report job",
           "shell": "bash",
-          "if": "success() && steps.init.outcome == 'success' && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)",
+          "if": "success() && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)",
           "env": {
             "GIT_AUTHOR_NAME": "github-actions[bot]",
             "GIT_AUTHOR_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com"
@@ -1068,7 +1068,7 @@
         {
           "run": "mise exec -- npm start ci publish",
           "shell": "bash",
-          "if": "always() && steps.init.outcome == 'success' && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)",
+          "if": "(success() || steps.init.outcome == 'success') && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)",
           "env": {
             "GIT_AUTHOR_NAME": "github-actions[bot]",
             "GIT_AUTHOR_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com",
@@ -1140,7 +1140,7 @@
         {
           "run": "mise exec -- npm start ci report spidermonkey-compile",
           "shell": "bash",
-          "if": "steps.init.outputs.hit-spidermonkey-compile != 'true'",
+          "if": "steps.init.outcome == 'success' && steps.init.outputs.hit-spidermonkey-compile != 'true'",
           "env": {
             "GIT_AUTHOR_NAME": "github-actions[bot]",
             "GIT_AUTHOR_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com"
@@ -1155,7 +1155,7 @@
         {
           "run": "mise exec -- npm start ci report spidermonkey-suite",
           "shell": "bash",
-          "if": "steps.init.outputs.hit-spidermonkey-suite != 'true'",
+          "if": "steps.init.outcome == 'success' && steps.init.outputs.hit-spidermonkey-suite != 'true'",
           "env": {
             "GIT_AUTHOR_NAME": "github-actions[bot]",
             "GIT_AUTHOR_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com"
@@ -1165,7 +1165,7 @@
         {
           "run": "mise exec -- npm start ci report job",
           "shell": "bash",
-          "if": "success() && steps.init.outcome == 'success' && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)",
+          "if": "success() && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)",
           "env": {
             "GIT_AUTHOR_NAME": "github-actions[bot]",
             "GIT_AUTHOR_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com"
@@ -1175,7 +1175,7 @@
         {
           "run": "mise exec -- npm start ci publish",
           "shell": "bash",
-          "if": "always() && steps.init.outcome == 'success' && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)",
+          "if": "(success() || steps.init.outcome == 'success') && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)",
           "env": {
             "GIT_AUTHOR_NAME": "github-actions[bot]",
             "GIT_AUTHOR_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com",
@@ -1246,7 +1246,7 @@
         {
           "run": "mise exec -- npm start ci report tsc",
           "shell": "bash",
-          "if": "steps.init.outputs.hit-tsc != 'true'",
+          "if": "steps.init.outcome == 'success' && steps.init.outputs.hit-tsc != 'true'",
           "env": {
             "GIT_AUTHOR_NAME": "github-actions[bot]",
             "GIT_AUTHOR_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com"
@@ -1266,7 +1266,7 @@
         {
           "run": "mise exec -- npm start ci report compile",
           "shell": "bash",
-          "if": "steps.init.outputs.hit-compile != 'true'",
+          "if": "steps.init.outcome == 'success' && steps.init.outputs.hit-compile != 'true'",
           "env": {
             "GIT_AUTHOR_NAME": "github-actions[bot]",
             "GIT_AUTHOR_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com"
@@ -1281,7 +1281,7 @@
         {
           "run": "mise exec -- npm start ci report suite",
           "shell": "bash",
-          "if": "steps.init.outputs.hit-suite != 'true'",
+          "if": "steps.init.outcome == 'success' && steps.init.outputs.hit-suite != 'true'",
           "env": {
             "GIT_AUTHOR_NAME": "github-actions[bot]",
             "GIT_AUTHOR_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com"
@@ -1299,7 +1299,7 @@
         {
           "run": "mise exec -- npm start ci report job",
           "shell": "bash",
-          "if": "success() && steps.init.outcome == 'success' && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)",
+          "if": "success() && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)",
           "env": {
             "GIT_AUTHOR_NAME": "github-actions[bot]",
             "GIT_AUTHOR_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com"
@@ -1309,7 +1309,7 @@
         {
           "run": "mise exec -- npm start ci publish",
           "shell": "bash",
-          "if": "always() && steps.init.outcome == 'success' && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)",
+          "if": "(success() || steps.init.outcome == 'success') && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)",
           "env": {
             "GIT_AUTHOR_NAME": "github-actions[bot]",
             "GIT_AUTHOR_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com",
@@ -1391,7 +1391,7 @@
         {
           "run": "mise exec -- npm start ci report self-compile",
           "shell": "bash",
-          "if": "steps.init.outputs.hit-self-compile != 'true'",
+          "if": "steps.init.outcome == 'success' && steps.init.outputs.hit-self-compile != 'true'",
           "env": {
             "GIT_AUTHOR_NAME": "github-actions[bot]",
             "GIT_AUTHOR_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com"
@@ -1401,7 +1401,7 @@
         {
           "run": "mise exec -- npm start ci report job",
           "shell": "bash",
-          "if": "success() && steps.init.outcome == 'success' && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)",
+          "if": "success() && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)",
           "env": {
             "GIT_AUTHOR_NAME": "github-actions[bot]",
             "GIT_AUTHOR_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com"
@@ -1411,7 +1411,7 @@
         {
           "run": "mise exec -- npm start ci publish",
           "shell": "bash",
-          "if": "always() && steps.init.outcome == 'success' && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)",
+          "if": "(success() || steps.init.outcome == 'success') && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)",
           "env": {
             "GIT_AUTHOR_NAME": "github-actions[bot]",
             "GIT_AUTHOR_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com",

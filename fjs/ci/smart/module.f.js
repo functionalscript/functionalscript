@@ -246,10 +246,9 @@ const cachedSteps = (jobId, source) => {
         const last = own !== undefined && !work.slice(index + 1).some(next => checkId(jobId, next) === own)
         return [
             { ...step, ...condition },
-            ...(last ? [report(own, misses([own]))] : []),
+            ...(last ? [report(own, `steps.init.outcome == 'success' && ${misses([own])}`)] : []),
         ]
     })
-    const initialized = /** @type {const} */ (`steps.init.outcome == 'success' && ${canPublish}`)
     return [
         checkout,
         ...source.steps.filter(isEnvironmentSetup),
@@ -262,9 +261,10 @@ const cachedSteps = (jobId, source) => {
             'continue-on-error': true,
         },
         ...gated,
-        // A failed job may publish earlier checks, never its own success.
-        report('job', `success() && ${initialized}`),
-        publish(`always() && ${initialized}`),
+        // Job records use the root tree alone. A failed job can still publish
+        // earlier checks if initialization supplied their manifests.
+        report('job', success),
+        publish(`(success() || steps.init.outcome == 'success') && ${canPublish}`),
     ]
 }
 
