@@ -73,6 +73,7 @@ export const stepSchema = /** @type {const} */ ({
 // takes `jobTimeout` from `../config/module.f.js`.
 export const jobSchema = /** @type {const} */ ({
     'runs-on': string,
+    environment: or(option, string),
     // Only jobs using the build cache need to publish commits. The workflow
     // stays read-only for the generic generator and publishing workflow.
     permissions: or(option, record(string)),

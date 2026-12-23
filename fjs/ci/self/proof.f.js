@@ -56,7 +56,20 @@ export const proof = {
         const generated = unwrap(parseGitHubAction(unwrap(jsonParse(workflowOf(main())))))
         assertStructurallySame(generated, repositoryWorkflow)
         const checks = ciWorkflow({ nodeExtra: () => [], sourceJobs: { [selfCompileJobId]: selfCompileJob }, packageConsumer, smart: true })(true)
-        assertStructurallySame(generated, checks)
+        assertStructurallySame({ ...generated, jobs: checks.jobs }, checks)
+        assertStructurallySame(Object.keys(generated.jobs), Object.keys(checks.jobs))
+        for (const id of Object.keys(checks.jobs)) {
+            const job = assertNotNullish(entry(generated.jobs, id))
+            const original = assertNotNullish(entry(checks.jobs, id))
+            assertEq(original.environment, undefined)
+            const environment = id === 'lookup'
+                ? "${{ github.event_name == 'pull_request' && 'ci-approval' || 'ci-automatic' }}"
+                : "${{ github.event_name == 'pull_request' && needs.lookup.result != 'success' && 'ci-approval' || 'ci-automatic' }}"
+            assertStructurallySame(job, { ...original, environment })
+            if (id !== 'lookup') {
+                assert(job.needs?.includes('lookup') === true)
+            }
+        }
         // A job of its own writes the compiler twice and compares the
         // writes, as one cached check, with a limit of its own; the
         // canonical source job has none of it and keeps the general limit.
@@ -67,9 +80,10 @@ export const proof = {
         assertStructurallySame(runs.slice(at - 1, at + 4), [prepare, `mise exec -- ${writes[0]}`, `mise exec -- ${writes[1]}`, compare, 'mise exec -- npm start ci report self-compile'])
         assert(runs.indexOf('mise exec -- npm ci') < at)
         const gate = "steps.init.outputs.hit-self-compile != 'true'"
-        assert(steps.slice(at - 1, at + 4).every(step => step.if === gate))
+        assert(steps.slice(at - 1, at + 3).every(step => step.if === gate))
         // nothing of the job runs for another check, a platform's Rust pin included
-        assert(steps.slice(0, -2).every(step => step.if === undefined || step.if === gate))
+        assert(steps.slice(0, -3).every(step => step.if === undefined || step.if === gate))
+        assertEq(steps.at(-3)?.if, `steps.init.outcome == 'success' && ${gate}`)
         assertEq(self['timeout-minutes'], selfCompileTimeout)
         assertEq(self['runs-on'], generated.jobs.node?.['runs-on'])
         const node = assertNotNullish(generated.jobs.node)

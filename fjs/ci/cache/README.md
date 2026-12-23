@@ -150,6 +150,10 @@ ref preserves the initial publication baseline.
 Initialization uses `GITHUB_JOB` to select the checks and platform directly
 from the same repository configuration used by the CI generator. It takes no
 arguments and needs no custom environment variables or generated settings files.
+Initialization hashes the cached manifest one chunk at a time and compares
+the result with the expected key. This supports manifests larger than the
+128 KiB limit of a single vector. A key mismatch counts as a miss.
+
 Initialization writes one hit flag per check to `$GITHUB_OUTPUT` and saves the
 original check manifests under `$RUNNER_TEMP`.
 A shared install runs when any dependent cached check misses. Package
@@ -201,8 +205,9 @@ publication leaves the source checkout untouched. Concurrent reports accumulate
 without rerunning the checks that produced them.
 
 Cache fetch, initialization, reporting, and publication are best effort.
-Initialization failure leaves the checks to run normally and disables
-publication. A report failure does not block later checks. The checks themselves
+If initialization fails, all checks run and skip their individual reports.
+The job can still record and publish its success using the root tree and
+job ID alone. A report failure does not block later checks. The checks themselves
 still fail the job on error. Publication stops if fetching or merging fails, or
 after ten unsuccessful push attempts. Unpublished entries only cost another run.
 
