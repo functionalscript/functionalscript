@@ -105,7 +105,7 @@ const linkedOf = (read, externals) => {
 /**
  * The normalized FAST of the module tree at `root`, over the modules that
  * `externals` names, and its imports, which are those modules' exports,
- * as {@link sourceOf} of [testlib](../testlib.f.js) answers for one file.
+ * as {@link sourceOf} of [`l1/source`](../l1/source/module.f.js) answers for one file.
  *
  * @type {(read: (path: string) => string | null, root: string, externals: readonly string[]) => Result<{ readonly fast: Block, readonly imports: readonly AstImport[] }, string>}
  */
