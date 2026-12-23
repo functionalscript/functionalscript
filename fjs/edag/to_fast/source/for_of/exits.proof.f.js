@@ -3,12 +3,13 @@
  * need not read as source: each end of a round continues or breaks with
  * the fold's answer.
  *
- * @import { BindingId, Block, Function as FastFunction, Item, Statement, Value } from '../../../../js/ast/types.ts'
+ * @import { BindingId, Block, Function as FastFunction, Statement, Value } from '../../../../js/ast/types.ts'
  */
 
-import { ref } from './fold.f.js'
 import { assert, assertEq, assertStructurallySame } from '../../../../asserts/module.f.js'
+import { ref } from './fold.f.js'
 import { _sourceForOf, forOfLoops } from './module.f.js'
+import { array, define, yielding } from './testlib.f.js'
 import { countNodes, someBlock } from '../../../../js/ast/control/module.f.js'
 import { structurallySame } from '../../../../types/object/structurally_same/module.f.js'
 import { generate } from '../../../../types/array/generate/module.f.js'
@@ -35,15 +36,6 @@ const other = 8
 const stepping = 9
 /** @type {BindingId} */
 const completing = 10
-
-/** @type {(value: Value) => Block} */
-const yielding = value => ({ statements: [], exit: ['yield', [value]] })
-
-/** @type {(id: BindingId, value: Value) => Statement} */
-const define = (id, value) => ['define', id, value, 'required']
-
-/** @type {(values: readonly Item<Value>[]) => Value} */
-const array = values => ['array', values]
 
 /** @type {(input: Value) => Value} */
 const guarded = input => ['if', ['instanceof', input, 'Array'], yielding(input), yielding(array([['...', input]]))]
