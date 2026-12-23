@@ -7,7 +7,7 @@
 import type { OrderedMap } from '../../types/ordered_map/types.ts'
 import type { Result } from '../../types/result/types.ts'
 import type { Interface, Sealed, Signature, Term, Type, Typed } from '../types.ts'
-import type { Names, Row } from '../names/types.ts'
+import type { Counts, Names, Row } from '../names/types.ts'
 import type { RefMap } from '../../types/ref_map/types.ts'
 
 /**
@@ -82,7 +82,7 @@ export type _Env = {
     readonly frames: _Frame | null
     /** The region that each label in scope names. */
     readonly labels: OrderedMap<_Frame>
-    /** Each term of the function, noted with the locals that it reads. */
+    /** Each term of the function, noted with the locals that it reads and with how many times it reads each. */
     readonly free: RefMap
     /** For a local, the products in scope that borrow and read it. */
     readonly leaners: OrderedMap<Names>
@@ -95,14 +95,19 @@ export type _Env = {
 }
 
 /**
- * What is read after the items of a sequence, from one of them on: `next`
- * from this item on, and `after` for the items after it, `null` past the
- * last.
+ * What is read around a term. `after` counts each local by the reads of it
+ * that follow the term, and `into` by those and the term's own, so that
+ * what follows a part of the term comes of either: of `into` without the
+ * parts before, or of `after` with the parts behind, whichever are less.
+ * Inside an argument that a call borrows, every local that was in scope
+ * where the argument begins, `outer`, is read after the term whatever the
+ * counts say, since the call reads the argument's value, and the counts are
+ * of the argument alone.
  */
-export type _Later = {
-    readonly live: Names
-    readonly after: _Later | null
-    readonly next: Names
+export type _Live = {
+    readonly after: Counts
+    readonly into: Counts
+    readonly outer: OrderedMap<_Local> | null
 }
 
 /**
@@ -123,8 +128,8 @@ export type _Steps = {
     readonly n: number
 }
 
-/** Write one term in the owned stage, from the owned locals of its region alive before it and the locals that are read after it. */
-export type _Go = (env: _Env, t: Typed, mode: _Mode, owned: Row, live: Names, n: number) => Result<_Step, string>
+/** Write one term in the owned stage, from the owned locals of its region alive before it and what is read around it. */
+export type _Go = (env: _Env, t: Typed, mode: _Mode, owned: Row, live: _Live, n: number) => Result<_Step, string>
 
 /**
  * How a term may be left before it gives its value: the labels that a `br`

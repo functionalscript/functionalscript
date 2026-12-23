@@ -10,11 +10,15 @@
  * and notes each name put in it or taken from it, so that what changed
  * since an earlier row is found without a walk of either.
  *
+ * Counts say how many times each name is counted, so that the counts of a
+ * part are taken from those of a whole as they are added to those of the
+ * rest: either way costs the part, and a caller takes the smaller one.
+ *
  * @module
  * @import { List } from '../../types/list/types.ts'
  * @import { Sign } from '../../types/function/compare/types.ts'
  * @import { TNode } from '../../types/btree/types/types.ts'
- * @import { Names, Row, Slot } from './types.ts'
+ * @import { Counts, Names, Row, Slot } from './types.ts'
  */
 
 import { contains, fromValues, remove, set, values } from '../../types/string_set/module.f.js'
@@ -24,7 +28,8 @@ import { values as slots } from '../../types/btree/module.f.js'
 import { remove as removeSlot } from '../../types/btree/remove/module.f.js'
 import { set as setSlot } from '../../types/btree/set/module.f.js'
 import { cmp } from '../../types/function/compare/module.f.js'
-import { at, remove as removePlace, setReplace } from '../../types/ordered_map/module.f.js'
+import { at, entries, remove as removePlace, setReplace } from '../../types/ordered_map/module.f.js'
+import { assert } from '../../asserts/module.f.js'
 
 /** How many names a set holds as a plain list, where a search of the list is faster than of a tree. @type {number} */
 const few = 16
@@ -216,3 +221,69 @@ export const newSince = (row, from) => {
     }
     return toArray(names)
 }
+
+// counts
+
+/** The counts of no name. @type {Counts} */
+export const noCounts = { few: [], nums: [], map: null, size: 0 }
+
+/** The counts of one name, counted once. @type {(x: string) => Counts} */
+export const once = x => ({ few: [x], nums: [1], map: null, size: 1 })
+
+/** How many times a name is counted, 0 for one that is not there. @type {(counts: Counts, x: string) => number} */
+export const countOf = (counts, x) => {
+    if (counts.few === null) { return at(x)(counts.map) ?? 0 }
+    const k = counts.few.indexOf(x)
+    return k < 0 ? 0 : counts.nums[Number(k)]
+}
+
+/**
+ * Counts with a name counted `by` times more, or fewer where `by` is less
+ * than 0, which is no more than it is counted: a name that comes to 0 is
+ * there no more.
+ *
+ * @type {(counts: Counts, x: string, by: number) => Counts}
+ */
+export const more = (counts, x, by) => {
+    if (by === 0) { return counts }
+    if (counts.few === null) {
+        const old = at(x)(counts.map) ?? 0
+        const now = old + by
+        assert(now >= 0)
+        return now === 0 ? { ...counts, map: removePlace(x)(counts.map), size: counts.size - 1 }
+            : { ...counts, map: setReplace(x)(now)(counts.map), size: old === 0 ? counts.size + 1 : counts.size }
+    }
+    const { nums } = counts
+    const k = counts.few.indexOf(x)
+    const now = (k < 0 ? 0 : nums[Number(k)]) + by
+    assert(now >= 0)
+    if (k < 0) {
+        if (counts.size < few) { return { few: [...counts.few, x], nums: [...nums, now], map: null, size: counts.size + 1 } }
+        // past a few names, each goes to the map with its number
+        return { few: null, nums: [], map: setReplace(x)(now)(counts.few.reduce((m, y, j) => setReplace(y)(nums[Number(j)])(m), counts.map)), size: counts.size + 1 }
+    }
+    return now === 0 ? { few: counts.few.filter((_, j) => j !== k), nums: nums.filter((_, j) => j !== k), map: null, size: counts.size - 1 }
+        : { ...counts, nums: nums.map((v, j) => j === k ? now : v) }
+}
+
+/** The names that are counted, each with its number, in no order that a reader may lean on. @type {(counts: Counts) => readonly (readonly [string, number])[]} */
+export const numbers = counts => {
+    if (counts.few === null) { return toArray(entries(counts.map)) }
+    const { nums } = counts
+    return counts.few.map((x, k) => [x, nums[Number(k)]])
+}
+
+/** The names that are counted. @type {(counts: Counts) => readonly string[]} */
+export const namesIn = counts => counts.few !== null ? counts.few : numbers(counts).map(([x]) => x)
+
+/** Counts with those of `part` added: each of its names is looked at once. @type {(counts: Counts, part: Counts) => Counts} */
+const added = (counts, part) => numbers(part).reduce((r, [x, k]) => more(r, x, k), counts)
+
+/** The counts of two together: those of the one of fewer names are added to the other's. @type {(a: Counts, b: Counts) => Counts} */
+export const plus = (a, b) => a.size === 0 ? b : b.size === 0 ? a : a.size < b.size ? added(b, a) : added(a, b)
+
+/** Counts without those of a part of them: each of the part's names is looked at once. @type {(counts: Counts, part: Counts) => Counts} */
+export const minus = (counts, part) => numbers(part).reduce((r, [x, k]) => more(r, x, -k), counts)
+
+/** Counts without a name, however many times it is counted. @type {(counts: Counts, x: string) => Counts} */
+export const less = (counts, x) => more(counts, x, -countOf(counts, x))
