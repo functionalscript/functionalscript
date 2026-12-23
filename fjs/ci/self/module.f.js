@@ -15,6 +15,7 @@
 import { ciWorkflow, ciJobs, writeCi, writeWorkflows } from '../module.f.js'
 import { uses, _workflowsDirectory } from '../common/module.f.js'
 import { selfCompileJob, selfCompileJobId } from '../self_compile/module.f.js'
+import { definedEntries } from '../../types/object/module.f.js'
 import { step } from '../../effects/module.f.js'
 import { exitStep } from '../../effects/node/module.f.js'
 import { images, jobTimeout } from '../config/module.f.js'
@@ -151,8 +152,20 @@ const setup = {
 /** The repository jobs before cache gates are applied. */
 export const jobs = ciJobs(setup)
 
-/** Original repository test CI, with no website jobs or deployment conditions. */
-export const repositoryWorkflow = ciWorkflow(setup)(true)
+const checks = ciWorkflow(setup)(true)
+
+// Every check waits for lookup. A rejected environment fails lookup, which
+// normally runs every check uncached. Protect that fallback as well.
+/** @type {GitHubAction} */
+export const repositoryWorkflow = {
+    ...checks,
+    jobs: Object.fromEntries(definedEntries(checks.jobs).map(([id, job]) => [id, {
+        ...job,
+        environment: id === 'lookup'
+            ? "${{ github.event_name == 'pull_request' && 'ci-approval' || 'ci-automatic' }}"
+            : "${{ github.event_name == 'pull_request' && needs.lookup.result != 'success' && 'ci-approval' || 'ci-automatic' }}",
+    }])),
+}
 
 /** Generated independently so main pushes never start the test workflow. */
 export const websitePath = /** @type {const} */ (`${_workflowsDirectory}/gen.website.yml`)
@@ -220,8 +233,8 @@ export const personalNotesWorkflow = {
 
 /**
  * The workflows and environment manifests this repository commits, with its own module as
- * the packed package's consumer. Test CI keeps its original PR and
- * merge-queue behavior; website uploads live in their own workflow.
+ * the packed package's consumer. PR approval applies only to test CI.
+ * Website uploads live in their own workflow.
  *
  * @type {() => Effect<NodeOp, 0, number>}
  */
