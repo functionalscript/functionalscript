@@ -77,7 +77,7 @@ export const either = (a, b) => {
 // rows
 
 /** The row of no name. @type {Row} */
-export const noRow = { few: [], seqs: [], places: null, order: null, size: 0, next: 0, log: null }
+export const noRow = { few: [], seqs: [], places: null, order: null, size: 0, next: 0, log: null, steps: 0 }
 
 /** Where the slot of a place is, from a slot. @type {(place: number) => (slot: Slot) => Sign} */
 const byPlace = place => ([other]) => cmp(place)(other)
@@ -96,7 +96,8 @@ export const put = (row, x) => {
     const next = row.next + 1
     /** @type {Row['log']} */
     const log = [x, row.log]
-    if (row.few !== null && size <= few) { return { ...row, few: [...row.few, x], seqs: [...row.seqs, row.next], size, next, log } }
+    const steps = row.steps + 1
+    if (row.few !== null && size <= few) { return { ...row, few: [...row.few, x], seqs: [...row.seqs, row.next], size, next, log, steps } }
     // past a few names, each goes to the trees with the place that it came at
     const { seqs } = row
     const places = row.few === null ? row.places : row.few.reduce((m, y, k) => setReplace(y)(seqs[Number(k)])(m), row.places)
@@ -106,18 +107,18 @@ export const put = (row, x) => {
         row.order)
     /** @type {Slot} */
     const slot = [row.next, x]
-    return { few: null, seqs: [], places: setReplace(x)(row.next)(places), order: setSlot(byPlace(row.next))(() => slot)(order), size, next, log }
+    return { few: null, seqs: [], places: setReplace(x)(row.next)(places), order: setSlot(byPlace(row.next))(() => slot)(order), size, next, log, steps }
 }
 
 /** A row without a name. @type {(row: Row, x: string) => Row} */
 export const take = (row, x) => {
     if (row.few !== null) {
         const k = row.few.indexOf(x)
-        return k < 0 ? row : { ...row, few: row.few.filter((_, j) => j !== k), seqs: row.seqs.filter((_, j) => j !== k), size: row.size - 1, log: [x, row.log] }
+        return k < 0 ? row : { ...row, few: row.few.filter((_, j) => j !== k), seqs: row.seqs.filter((_, j) => j !== k), size: row.size - 1, log: [x, row.log], steps: row.steps + 1 }
     }
     const place = at(x)(row.places)
     return place === null || place === undefined ? row
-        : { ...row, places: removePlace(x)(row.places), order: removeSlot(byPlace(place))(row.order), size: row.size - 1, log: [x, row.log] }
+        : { ...row, places: removePlace(x)(row.places), order: removeSlot(byPlace(place))(row.order), size: row.size - 1, log: [x, row.log], steps: row.steps + 1 }
 }
 
 /** The names of a row, in the order in which they came. @type {(row: Row) => readonly string[]} */
@@ -153,6 +154,36 @@ export const changedSince = (row, from) => {
         log = log[1]
     }
     return toArray(names)
+}
+
+/**
+ * The names put in either of two rows or taken from it since the two
+ * parted, where both were made from one row: every name that one may hold
+ * and the other not. `null` where they are more than `most`, which a
+ * caller that can walk the rows instead then does.
+ *
+ * @type {(a: Row, b: Row, most: number) => Names | null}
+ */
+export const changedBetween = (a, b, most) => {
+    let names = none
+    let seen = 0
+    let { log: la, steps: sa } = a
+    let { log: lb, steps: sb } = b
+    while (la !== lb) {
+        if (seen >= most) { return null }
+        seen = seen + 1
+        // the log with more steps is the one further from where they parted
+        if (sa >= sb && la !== null) {
+            names = add(names, la[0])
+            la = la[1]
+            sa = sa - 1
+        } else if (lb !== null) {
+            names = add(names, lb[0])
+            lb = lb[1]
+            sb = sb - 1
+        }
+    }
+    return names
 }
 
 /** The slot of the last place in a tree of slots. @type {(node: TNode<Slot>) => Slot} */
