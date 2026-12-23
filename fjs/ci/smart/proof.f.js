@@ -176,14 +176,12 @@ export const proof = /** @type {const} */ ({
         assert(source.steps.indexOf(mise) < source.steps.findIndex(step => step.id === 'init'))
         assertEq(stepWith(source, install.run).if, "steps.init.outputs.hit-suite != 'true'")
         assertEq(stepWith(source, suite.run).if, "steps.init.outputs.hit-suite != 'true'")
-        assertEq(stepWith(source, 'mise exec -- npm start ci report suite').if, "steps.init.outputs.hit-suite != 'true'")
+        assertEq(stepWith(source, 'mise exec -- npm start ci report suite').if, "steps.init.outcome == 'success' && steps.init.outputs.hit-suite != 'true'")
         assertEq(stepWith(source, fetchCache)['continue-on-error'], true)
         const publish = stepWith(source, 'mise exec -- npm start ci publish')
         assertEq(publish['continue-on-error'], true)
-        assert(publish.if?.includes('always()') === true)
-        assert(publish.if?.includes("steps.init.outcome == 'success'") === true)
-        assert(publish.if?.includes("github.actor != 'dependabot[bot]'") === true)
-        assert(publish.if?.includes('github.event.pull_request.head.repo.full_name == github.repository') === true)
+        const allowed = /** @type {const} */ ("github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)")
+        assertEq(publish.if, `(success() || steps.init.outcome == 'success') && ${allowed}`)
         assertStructurallySame(publish.env, {
             GIT_AUTHOR_NAME: 'github-actions[bot]',
             GIT_AUTHOR_EMAIL: '41898282+github-actions[bot]@users.noreply.github.com',
@@ -191,7 +189,7 @@ export const proof = /** @type {const} */ ({
             GIT_COMMITTER_EMAIL: '41898282+github-actions[bot]@users.noreply.github.com',
         })
         const report = stepWith(source, 'mise exec -- npm start ci report job')
-        assertEq(report.if, publish.if?.replaceAll('always()', 'success()'))
+        assertEq(report.if, `success() && ${allowed}`)
         assertEq(report['continue-on-error'], true)
         assertStructurallySame(report.env, stepWith(source, 'mise exec -- npm start ci report suite').env)
         assertEq(source.steps.at(-2), report)

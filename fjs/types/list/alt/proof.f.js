@@ -118,4 +118,25 @@ export const proof = /** @type {const} */ ({
         assertEq(r[0], n - 1)
         assertEq(r[Number(n - 1)], 0)
     },
+    /** A plain chain of cons cells, of any length, keeps its order. */
+    plain: () => {
+        assertStructurallySame(toArray({ first: 1, tail: null }), [1])
+        assertStructurallySame(toArray({ first: 1, tail: { first: 2, tail: { first: 3, tail: null } } }), [1, 2, 3])
+        /** @type {number} */
+        const n = 100_000
+        /** @type {List<number>} */
+        let stack = null
+        for (let i = n - 1; i >= 0; i -= 1) { stack = { first: i, tail: stack } }
+        const all = toArray(stack)
+        assertEq(all.length, n)
+        assertEq(all[0], 0)
+        assertEq(all[Number(n - 1)], n - 1)
+        assertEq(all[Number(n >> 1)], n >> 1)
+    },
+    /** Cons cells that end in a thunk, an array or a concatenation take the general fold. */
+    mixed: () => {
+        assertStructurallySame(toArray({ first: 1, tail: () => ({ first: 2, tail: null }) }), [1, 2])
+        assertStructurallySame(toArray({ first: 1, tail: [2, 3] }), [1, 2, 3])
+        assertStructurallySame(toArray({ first: 1, tail: concat([2])([3]) }), [1, 2, 3])
+    },
 })
