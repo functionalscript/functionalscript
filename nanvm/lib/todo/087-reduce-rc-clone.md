@@ -74,8 +74,14 @@ performance claims.
       of an `if` is a Rust `bool`
       ([a comparison that borrows](#a-comparison-that-borrows)).
 - [x] Borrow generated tryFold arguments and avoid allocating an argument array.
-- [ ] A comparison under `||` or `&&`, and the guard of a `while`, are a
-      Rust `bool` where a condition reads them. Each still makes an `Any`.
+- [x] Borrow string patterns, replacement callbacks, split limits and spread callees.
+- [x] Borrow loop snapshots when every overwrite immediately continues the loop.
+- [x] Borrow consecutive loop updates, while snapshots and supplied operands.
+- [x] Borrow logical operands and return a view when both alternatives can lend.
+- [x] Borrow object and array spread sources and inline destructuring receivers.
+- [x] Drop unused runtime captures, coalesce repeated references and move last-use captures.
+- [ ] Use a Rust `bool` for comparisons under `||` or `&&` and remaining
+      relational guards of a `while` where a condition reads them.
 - [x] A statement takes the local it stores where nothing else reads that
       local: a write of a loop's slot, a slot's initial value, and the
       result read out of a slot
@@ -136,9 +142,24 @@ as can a single update like `x = x + x`. For a named snapshot, the
 serializer counts the reads consumed by calculations and fixed calls,
 including calls nested in larger expressions. It follows each branch
 separately, stopping at a write or nested statement block and leaving
-the code after a join uncounted. The snapshot borrows only when that
-count accounts for every read. A later use or escaping alias keeps the
-snapshot owned.
+the code after a join uncounted. The snapshot can borrow when that
+count accounts for every read. It can also borrow through the final
+write of a `while` body or when every overwrite ends the iteration.
+For consecutive writes before `continue`, each later assignment must
+read a value independent of the overwritten slot. An alias or property
+that still needs the old value keeps the snapshot owned.
+
+Strict equality and inequality in a `while` guard produce a Rust `bool`.
+A comparison of a fixed property against a literal can borrow its
+receiver. Shared harness values and linked built-ins lend their values
+for inspection and keep the owned spelling for storage and captures.
+
+For `a && b` and `a || b`, a stable left operand can lend its value.
+If the right operand computes a new value, the VM keeps the left only
+on the short-circuit path. When both alternatives lend, the result is
+a `ViewAny` until a consumer needs to keep it. A temporary left operand
+can move into the owned operation. A slot that the right operand might
+overwrite still needs a snapshot.
 
 The remaining copies fall into three groups.
 
