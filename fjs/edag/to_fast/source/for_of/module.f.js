@@ -19,7 +19,9 @@
  */
 
 import { assert } from '../../../../asserts/module.f.js'
-import { established, firstFold, foldHelper, held, ref, substituted } from './fold.f.js'
+import { established, firstFold, foldHelper, guardOf, held, ref, substituted } from './fold.f.js'
+import { exited } from './exits.f.js'
+import { hoisted } from './hoist.f.js'
 import { isSpread, operatorOperands, unskipped } from '../../../../js/ast/module.f.js'
 import { countNodes, exitValues, foldNodes, mapValues, reads, rebuild } from '../../../../js/ast/control/module.f.js'
 import { ends, forOfLoopOf, mapEnds } from '../../../../js/ast/loop/for_of/module.f.js'
@@ -34,6 +36,18 @@ import { ok, unwrap } from '../../../../types/result/module.f.js'
 const inert = value => !(value instanceof Array) || value[0] === 'ref'
     || value[0] === 'array' && value[1].every(item => !isSpread(item) && established(item))
     || value[0] === 'function' && value[1].captures.every(capture => established(capture.value))
+
+/** An exit whose first value is `value`, or null for a terminal loop, whose initial values its own statement makes. @type {(exit: Block['exit'], value: Value) => Block['exit'] | null} */
+const withFirst = (exit, value) => {
+    switch (exit[0]) {
+        case 'yield': { return ['yield', [value, ...exit[1].slice(1)]] }
+        case 'continue':
+        case 'break': { return [exit[0], exit[1], [value, ...exit[2].slice(1)]] }
+        case 'return': { return ['return', exit[1], value] }
+        case 'throw': { return ['throw', value] }
+        case 'loop': { return null }
+    }
+}
 
 /** @type {(block: Block, index: number) => Block} */
 const without = ({ statements, exit }, index) => ({ statements: statements.filter((_, at) => at !== index), exit })
@@ -209,9 +223,6 @@ const dissolved = (values, asSource) => (block, index, { id, target, test, curso
     return forOfLoopOf(candidate, place - 1 + constants.length) === null ? null : candidate
 }
 
-/** The guard of a value that is read without evaluating anything: the value where it is an array, and else an array of what it iterates. @type {(input: Value) => Value} */
-const guardOf = input => ['if', ['instanceof', input, 'Array'], { statements: [], exit: ['yield', [input]] }, { statements: [], exit: ['yield', [['array', [['...', input]]]]] }]
-
 /** Whether a conditional is the guard of such a value. @type {(value: readonly ['if', Value, Block, Block]) => boolean} */
 const isGuard = value => {
     const test = value[1]
@@ -378,10 +389,24 @@ const pass = (block, { holds, passed, privateFolds }, inherited, asSource) => {
             const fold = firstFold(value)
             return fold === null || !mapHas(privateFolds, fold) ? [] : [/** @type {const} */ ([fold, place])]
         })
+        /** A fold named before the value at `place`, for loops that need not be source. @type {(place: number) => Task<Result<Block, string>>} */
+        const lifting = place => place === operands.length ? each(block, 0) : bind(fresh(0), first => {
+            const lifted = hoisted(fold => mapHas(privateFolds, fold), operands[Number(place)], first)
+            const { statements, exit } = block
+            const lastExit = lifted === null || place !== statements.length ? exit : withFirst(exit, lifted.value)
+            if (lifted === null || lastExit === null) { return call(() => lifting(place + 1)) }
+            const at = place + lifted.statements.length
+            /** @type {Block} */
+            const staged = place === statements.length
+                ? { statements: [...statements, ...lifted.statements], exit: lastExit }
+                : { statements: [...statements.slice(0, place), ...lifted.statements, ['define', /** @type {BindingId} */ (/** @type {Statement} */ (statements[Number(place)])[1]), lifted.value, 'required'], ...statements.slice(place + 1)], exit }
+            const made = folded(holds, staged, at - 1, lifted.fold, lifted.next, false) ?? exited(holds, staged, at - 1, lifted.fold, lifted.next)
+            return made === null ? call(() => lifting(place + 1)) : bind(fresh(after(made) - first), () => each(made, 0))
+        })
         /** @type {(k: number) => Task<Result<Block, string>>} */
-        const attempt = k => k === sites.length ? each(block, 0) : bind(fresh(0), first => {
+        const attempt = k => k === sites.length ? (asSource ? each(block, 0) : lifting(0)) : bind(fresh(0), first => {
             const [fold, place] = sites[Number(k)]
-            const made = folded(holds, block, place, fold, first, asSource)
+            const made = folded(holds, block, place, fold, first, asSource) ?? (asSource ? null : exited(holds, block, place, fold, first))
             return made === null ? call(() => attempt(k + 1)) : bind(fresh(after(made) - first), () => each(made, 0))
         })
         return attempt(0)
