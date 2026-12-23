@@ -344,4 +344,161 @@ export const proof = {
         const deep = generate(20_000, () => undefined).reduce((/** @type {Value} */ value) => /** @type {Value} */ (['!', value]), /** @type {Value} */ (['ref', a]))
         assertEq(count(deep), 20_001)
     },
+    // A scope, a free list and a group past the scan limits keep the same
+    // identities and order: the tree path, not only the short scan.
+    largeScopes: () => {
+        const many = generate(70, i => i)
+        identities(freeBindings(yielding(['ref', 3]), many), [])
+        identities(freeBindings(yielding(['ref', 80]), many), [80])
+        const statements = many.map(id => /** @type {const} */ (['define', id, 0, 'required']))
+        identities(freeBindings({ statements, exit: ['yield', [['ref', 0], ['ref', 80]]] }), [80])
+        const refs = generate(40, i => /** @type {Value} */ (['ref', i]))
+        identities(freeBindings(yielding(['array', refs])), generate(40, i => i))
+        const group = generate(40, i => i)
+        /** @type {(peer: BindingId) => Value} */
+        const member = peer => ['function', {
+            group, target, parameters: [], rest: null, self: null,
+            captures: [{ binding: local, value: ['ref', peer] }],
+            body: returning(['ref', local]),
+        }]
+        /** @type {Block} */
+        const grouped = {
+            statements: group.map(id => /** @type {const} */ (['define', id, member(id === 0 ? 1 : 0), 'required'])),
+            exit: ['yield', []],
+        }
+        identities(freeBindings(grouped), [])
+        identities(freeBindings({ ...grouped, statements: grouped.statements.slice(0, 1) }), [1])
+        identities(freeBindings({ statements: [...grouped.statements, ['block', [], yielding(['ref', 0])]], exit: ['yield', []] }), [])
+        const wide = generate(40, i => i + 100)
+        /** @type {Block} */
+        const mixed = {
+            statements: [
+                ...wide.map(id => /** @type {const} */ (['define', id, 0, 'required'])),
+                ['define', a, member(1), 'required'],
+                ['define', b, member(0), 'required'],
+            ],
+            exit: ['yield', []],
+        }
+        identities(freeBindings(mixed), [])
+        const outside = 200
+        identities(freeBindings({
+            statements: [
+                ['define', outside, 0, 'required'],
+                ...wide.map(id => /** @type {const} */ (['define', id, 0, 'required'])),
+                ['define', a, ['function', {
+                    group, target, parameters: [], rest: null, self: null,
+                    captures: [{ binding: local, value: ['ref', outside] }, { binding: state, value: ['ref', 201] }],
+                    body: returning(['ref', local]),
+                }], 'required'],
+            ],
+            exit: ['yield', []],
+        }), [201])
+        identities(freeBindings({
+            statements: [['define', 0, ['function', {
+                group, target, parameters: [], rest: null, self: null,
+                captures: [{ binding: local, value: ['ref', 80] }],
+                body: returning(['ref', local]),
+            }], 'required']],
+            exit: ['yield', []],
+        }, many), [80])
+        identities(freeBindings({
+            statements: [
+                ['define', a, ['function', {
+                    group: [a, b], target, parameters: [], rest: null, self: null,
+                    captures: [{ binding: local, value: ['ref', 80] }],
+                    body: returning(['ref', local]),
+                }], 'required'],
+                ['define', b, 0, 'required'],
+            ],
+            exit: ['yield', []],
+        }, many), [80])
+        const wideGroup = generate(40, i => i + 300)
+        identities(freeBindings({
+            statements: [
+                ['define', 299, 0, 'required'],
+                ['define', 300, ['function', {
+                    group: wideGroup, target, parameters: [], rest: null, self: null,
+                    captures: [{ binding: local, value: ['ref', 301] }],
+                    body: returning(['ref', local]),
+                }], 'required'],
+            ],
+            exit: ['yield', []],
+        }, many), [301])
+        /** @type {Loop} */
+        const plain = { target: outer, parameters: [state], initial: [['ref', 80]], results: [result], body: ending(['break', outer, [['ref', state]]]) }
+        /** @type {Loop} */
+        const folded = { target: inner, fold: { source: 87, active: local, item: innerState }, parameters: [innerResult], initial: [['ref', 81]], results: [8], body: ending(['break', inner, [['ref', innerResult]]]) }
+        identities(freeBindings({
+            statements: [
+                ...generate(40, i => /** @type {const} */ (['define', i + 400, 0, 'required'])),
+                ['loop', plain],
+                ['loop', folded],
+                ['block', [9], yielding(['ref', 82])],
+                ['if', [10], ['ref', 83], yielding(['ref', 84]), yielding(['ref', 85])],
+            ],
+            exit: ['loop', { target: outer, parameters: [11], initial: [['ref', 86]], results: [], body: ending(['return', target, ['ref', 11]]) }],
+        }), [80, 87, 81, 82, 83, 84, 85, 86])
+        /** @type {(peer: BindingId) => Value} */
+        const shortMember = peer => ['function', {
+            group: [a, b], target, parameters: [], rest: null, self: null,
+            captures: [{ binding: local, value: ['ref', peer] }],
+            body: returning(['ref', local]),
+        }]
+        identities(freeBindings({
+            statements: [
+                ...generate(40, i => /** @type {const} */ (['define', i + 500, 0, 'required'])),
+                ['define', a, shortMember(b), 'required'],
+                ['define', b, shortMember(a), 'required'],
+            ],
+            exit: ['yield', []],
+        }), [])
+        identities(freeBindings({
+            statements: generate(70, i => /** @type {const} */ (['define', i, 0, 'required'])),
+            exit: ['yield', [['ref', /** @type {BindingId} */ (/** @type {unknown} */ (undefined))]]],
+        }), [/** @type {BindingId} */ (/** @type {unknown} */ (undefined))])
+        const odd = /** @type {BindingId} */ (/** @type {unknown} */ (undefined))
+        identities(freeBindings(yielding(['array', [
+            ...generate(31, i => /** @type {Value} */ (['ref', i])),
+            ['ref', odd],
+            ...generate(31, i => /** @type {Value} */ (['ref', i])),
+            ['ref', 31],
+            ['ref', 32],
+            ['ref', 32],
+            ['ref', odd],
+        ]])), [...generate(31, i => i), odd, 31, 32])
+        identities(freeBindings(yielding(['array', [
+            ...generate(33, i => /** @type {Value} */ (['ref', i])),
+            ['ref', odd],
+            ['ref', odd],
+            ['ref', 33],
+        ]])), [...generate(33, i => i), odd, 33])
+        const innerGroup = generate(40, i => i + 100)
+        /** @type {(peer: BindingId) => Value} */
+        const innerMember = peer => ['function', {
+            group: innerGroup, target, parameters: [], rest: null, self: null,
+            captures: [{ binding: local, value: ['ref', peer] }],
+            body: returning(['ref', local]),
+        }]
+        identities(freeBindings({
+            statements: [
+                ['define', 0, ['function', {
+                    group, target, parameters: [], rest: null, self: null,
+                    captures: [{ binding: local, value: ['block', {
+                        statements: innerGroup.map(id => /** @type {const} */ (['define', id, innerMember(id === 100 ? 1 : 100), 'required'])),
+                        exit: ['yield', []],
+                    }] }],
+                    body: returning(['ref', local]),
+                }], 'required'],
+                ...group.slice(1).map(id => /** @type {const} */ (['define', id, 0, 'required'])),
+            ],
+            exit: ['yield', []],
+        }), [])
+        const rebuilt = mapValues(value => value)({ statements: generate(40, i => /** @type {const} */ (['define', i, i, 'required'])), exit: ['yield', []] })
+        assertEq(rebuilt.statements.length, 40)
+        const changedWide = mapValues(value => value === 0 ? 1 : value)({ statements: generate(40, i => /** @type {const} */ (['define', i, 0, 'required'])), exit: ['yield', [0]] })
+        assertEq(changedWide.statements[0][0] === 'define' && changedWide.statements[0][2], 1)
+        assertEq(changedWide.exit[0] === 'yield' && changedWide.exit[1][0], 1)
+        const changed = mapValues(value => value === 0 ? 1 : value)({ statements: [['define', a, 0, 'required'], ['define', b, 2, 'required']], exit: ['yield', [0]] })
+        assertStructurallySame(changed, { statements: [['define', a, 1, 'required'], ['define', b, 2, 'required']], exit: ['yield', [1]] })
+    },
 }

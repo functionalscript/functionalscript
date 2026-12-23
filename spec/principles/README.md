@@ -110,6 +110,21 @@ A graph traversal may encounter `b`'s failure first, where JavaScript
 encounters `a`'s: both are the one failure outcome, and no source-order
 barrier is needed to keep the first.
 
+The same holds inside a function, between statements:
+
+```js
+const f = (s, a) => {
+    let t = s.i;
+    for (const x of a) { t = t + x; }
+    return t;
+};
+export default f(null, 5);
+```
+
+JavaScript fails at `s.i` first, reading a property of `null`. The compiled
+loop may check that `a` can be iterated before it reads `s.i`, and so fail
+because `5` is not iterable. Both are the one failure outcome.
+
 This deliberately allows reordering failing EDAG computations to fail earlier.
 Do not impose source-order barriers, identical evaluation counts or identical
 resource thresholds merely to preserve failure behavior. Preserve successful

@@ -264,6 +264,11 @@ export const proof = {
         assertEq(why(only([['a', bool]], bool), fast('export const f = a => -a')), 'f: - of bool is not in this slice')
         assertEq(why(fa, fast('export const f = a => !a')), 'f: ! of f64 is not in this slice')
         assertEq(why(only([['a', bool]], f64), fast('export const f = a => Number(a)')), 'f: Number of bool is not in this slice')
+        // `Boolean` of a boolean and `+` of a float are the operand itself; of another type they are L1's, refused here without it.
+        assertEq(ir(only([['a', bool]], bool), fast('export const f = a => Boolean(a)')), 'fn f(a: bool) -> bool =\n    a\n\nexport f\n')
+        assertEq(ir(fa, fast('export const f = a => +a')), 'fn f(a: f64) -> f64 =\n    a\n\nexport f\n')
+        assertEq(why(fa, fast('export const f = a => Boolean(a)')), 'f: Boolean of f64 is not in this slice')
+        assertEq(why(only([['a', bool]], f64), fast('export const f = a => +a')), 'f: + of bool is not in this slice')
         // `float` of an integer wider than ±2^53 would not be exact, so it is refused here, where L1 does not round it.
         assertEq(why(only([['a', u(64)]], f64), fast('export const f = a => Number(a)')), 'f: Number of u(64) is not in this slice')
     },
@@ -1071,7 +1076,6 @@ export const proof = {
         ].join('\n'))
         assertEq(why(fa, module([], ['block', blk([], ['yield', [1, 2]])])), 'f: a region that yields 2 values is not in this slice')
         assertEq(why(fa, module([], ['block', blk([], ['break', loop, []])])), "f: a break before the end of its loop's body is not in this slice")
-        assertEq(why(fa, module([], ['+', ['ref', a]])), 'f: + of one operand is not in this slice')
     },
     modules: () => {
         // The table names the functions to lower; the module's other bindings are read where they are captured.
