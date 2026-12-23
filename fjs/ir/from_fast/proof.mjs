@@ -112,6 +112,7 @@ import * as boxedLoopPrograms from './boxedloops.f.js'
 import * as bitPrograms from './bitops.f.js'
 import * as inPrograms from './inops.f.js'
 import * as toBigIntPrograms from './tobigint.f.js'
+import * as conversionPrograms from './conversions.f.js'
 import * as intValuePrograms from './intvalues.f.js'
 import * as stringLiteralPrograms from './strlit.f.js'
 import { runtime as jsRuntime } from '../../js/runtime/module.f.js'
@@ -239,6 +240,8 @@ const fromStatics = (debug = false) => assertOk(lifetime(fromText(new URL('./sta
 /** The programs of integers that the lowering knows, lowered as the programs are. @type {(debug?: boolean) => Module} */
 const fromStringLiterals = (debug = false) => assertOk(lifetime(fromText(new URL('./strlit.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromIntValues = (debug = false) => assertOk(lifetime(fromText(new URL('./intvalues.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+/** The programs of the conversions `Boolean` and `+`, lowered as the programs are. @type {(debug?: boolean) => Module} */
+const fromConversions = (debug = false) => assertOk(lifetime(fromText(new URL('./conversions.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromToBigInt = (debug = false) => assertOk(lifetime(fromText(new URL('./tobigint.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromIns = (debug = false) => assertOk(lifetime(fromText(new URL('./inops.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromBits = (debug = false) => assertOk(lifetime(fromText(new URL('./bitops.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
@@ -2140,7 +2143,7 @@ export const proof = {
         for (const name of ['even', 'asValue', 'four', 'twoMade', 'keys', 'eight', 'escaped']) { assertEq(grown(m, name, 3000), 0) }
     },
     // Module constants that are object literals of scalars, built as objects of the heap, with release and debug heaps alike.
-    constObjectsRun: () => runPrograms(fromConstObjects(), constObjectPrograms, ['withNone', 'innerSum', 'nestedSame', 'wrapped', 'viaHelper', 'sameTwice', 'sameInner', 'sameNaN', 'sameInLoop', 'sameReturned', 'keyBeforeValue', 'itemThenMember']),
+    constObjectsRun: () => runPrograms(fromConstObjects(), constObjectPrograms, ['withNone', 'innerSum', 'nestedSame', 'wrapped', 'viaHelper', 'sameTwice', 'sameInner', 'sameNaN', 'sameInLoop', 'sameReturned', 'keyBeforeValue', 'itemThenMember', 'repeatedKey']),
     ownedFieldsRun: () => runPrograms(fromOwnedFields(), ownedFieldPrograms, ['thenThrow', 'throwsAfter']),
     identityRun: () => runPrograms(fromIdentity(), identityPrograms, identityAbandons),
     // `if` statements that give no value, whose arms go on with what follows them, with release and debug heaps alike.
@@ -2151,6 +2154,9 @@ export const proof = {
     toBigIntRunDebug: () => runPrograms(fromToBigInt(true), toBigIntPrograms, ['big', 'wide']),
     // a number past the short range that has a fraction throws L1's error, as JavaScript's `RangeError` says it does
     toBigIntFraction: () => run(fromToBigInt(), { big: fraction, wide: fraction, edges: fraction, fraction }, { big: [], wide: [], edges: [], fraction: [[]] }),
+    // `Boolean(x)` and `+x`, L1's `toBoolean` and `toNumber` where the operand is not a boolean or a float, with release and debug heaps alike.
+    conversionsRun: () => runPrograms(fromConversions(), conversionPrograms, ['truthy', 'known', 'plus', 'numbers']),
+    conversionsRunDebug: () => runPrograms(fromConversions(true), conversionPrograms, ['truthy', 'known', 'plus', 'numbers']),
     // The `in` operator of keys the parser admits, with release and debug heaps alike.
     insRun: () => runPrograms(fromIns(), inPrograms, ['has', 'guarded']),
     insRunDebug: () => runPrograms(fromIns(true), inPrograms, ['has', 'guarded']),
@@ -2192,7 +2198,7 @@ export const proof = {
     outlinesRun: () => runPrograms(fromOutlines(), outlinePrograms, ['throwing', 'order', 'throwOwned']),
     outlinesRunBound: () => runPrograms(fromOutlines(0), outlinePrograms, ['throwing', 'order', 'throwOwned']),
     outlinesRunBoundDebug: () => runPrograms(fromOutlines(0, true), outlinePrograms, ['throwing', 'order', 'throwOwned']),
-    constObjectsRunDebug: () => runPrograms(fromConstObjects(true), constObjectPrograms, ['withNone', 'innerSum', 'nestedSame', 'wrapped', 'viaHelper', 'sameTwice', 'sameInner', 'sameNaN', 'sameInLoop', 'sameReturned', 'keyBeforeValue', 'itemThenMember']),
+    constObjectsRunDebug: () => runPrograms(fromConstObjects(true), constObjectPrograms, ['withNone', 'innerSum', 'nestedSame', 'wrapped', 'viaHelper', 'sameTwice', 'sameInner', 'sameNaN', 'sameInLoop', 'sameReturned', 'keyBeforeValue', 'itemThenMember', 'repeatedKey']),
     ownedFieldsRunDebug: () => runPrograms(fromOwnedFields(true), ownedFieldPrograms, ['thenThrow', 'throwsAfter']),
     identityRunDebug: () => runPrograms(fromIdentity(true), identityPrograms, identityAbandons),
     // Slice 11c: every export of the spreads, each against JavaScript.
