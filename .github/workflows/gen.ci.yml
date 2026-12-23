@@ -67,7 +67,8 @@
           "shell": "bash",
           "continue-on-error": true
         }
-      ]
+      ],
+      "environment": "${{ github.event_name == 'pull_request' && 'ci-approval' || 'ci-automatic' }}"
     },
     "ubuntu-intel": {
       "runs-on": "ubuntu-26.04",
@@ -197,7 +198,8 @@
       "if": "${{ !cancelled() && (needs.lookup.result != 'success' || needs.lookup.outputs.hit-ubuntu-intel != 'true') }}",
       "permissions": {
         "contents": "write"
-      }
+      },
+      "environment": "${{ github.event_name == 'pull_request' && needs.lookup.result != 'success' && 'ci-approval' || 'ci-automatic' }}"
     },
     "ubuntu-arm": {
       "runs-on": "ubuntu-26.04-arm",
@@ -444,7 +446,8 @@
       "if": "${{ !cancelled() && (needs.lookup.result != 'success' || needs.lookup.outputs.hit-ubuntu-arm != 'true') }}",
       "permissions": {
         "contents": "write"
-      }
+      },
+      "environment": "${{ github.event_name == 'pull_request' && needs.lookup.result != 'success' && 'ci-approval' || 'ci-automatic' }}"
     },
     "macos-intel": {
       "runs-on": "macos-26-intel",
@@ -549,7 +552,8 @@
       "if": "${{ !cancelled() && (needs.lookup.result != 'success' || needs.lookup.outputs.hit-macos-intel != 'true') }}",
       "permissions": {
         "contents": "write"
-      }
+      },
+      "environment": "${{ github.event_name == 'pull_request' && needs.lookup.result != 'success' && 'ci-approval' || 'ci-automatic' }}"
     },
     "macos-arm": {
       "runs-on": "macos-26",
@@ -671,7 +675,8 @@
       "if": "${{ !cancelled() && (needs.lookup.result != 'success' || needs.lookup.outputs.hit-macos-arm != 'true') }}",
       "permissions": {
         "contents": "write"
-      }
+      },
+      "environment": "${{ github.event_name == 'pull_request' && needs.lookup.result != 'success' && 'ci-approval' || 'ci-automatic' }}"
     },
     "windows-intel": {
       "runs-on": "windows-2025",
@@ -793,7 +798,8 @@
       "if": "${{ !cancelled() && (needs.lookup.result != 'success' || needs.lookup.outputs.hit-windows-intel != 'true') }}",
       "permissions": {
         "contents": "write"
-      }
+      },
+      "environment": "${{ github.event_name == 'pull_request' && needs.lookup.result != 'success' && 'ci-approval' || 'ci-automatic' }}"
     },
     "windows-arm": {
       "runs-on": "windows-11-arm",
@@ -910,7 +916,8 @@
       "if": "${{ !cancelled() && (needs.lookup.result != 'success' || needs.lookup.outputs.hit-windows-arm != 'true') }}",
       "permissions": {
         "contents": "write"
-      }
+      },
+      "environment": "${{ github.event_name == 'pull_request' && needs.lookup.result != 'success' && 'ci-approval' || 'ci-automatic' }}"
     },
     "deno": {
       "runs-on": "ubuntu-26.04-arm",
@@ -997,7 +1004,8 @@
       "if": "${{ !cancelled() && (needs.lookup.result != 'success' || needs.lookup.outputs.hit-deno != 'true') }}",
       "permissions": {
         "contents": "write"
-      }
+      },
+      "environment": "${{ github.event_name == 'pull_request' && needs.lookup.result != 'success' && 'ci-approval' || 'ci-automatic' }}"
     },
     "bun": {
       "runs-on": "ubuntu-26.04-arm",
@@ -1084,7 +1092,8 @@
       "if": "${{ !cancelled() && (needs.lookup.result != 'success' || needs.lookup.outputs.hit-bun != 'true') }}",
       "permissions": {
         "contents": "write"
-      }
+      },
+      "environment": "${{ github.event_name == 'pull_request' && needs.lookup.result != 'success' && 'ci-approval' || 'ci-automatic' }}"
     },
     "spidermonkey": {
       "runs-on": "ubuntu-26.04-arm",
@@ -1191,7 +1200,8 @@
       "if": "${{ !cancelled() && (needs.lookup.result != 'success' || needs.lookup.outputs.hit-spidermonkey != 'true') }}",
       "permissions": {
         "contents": "write"
-      }
+      },
+      "environment": "${{ github.event_name == 'pull_request' && needs.lookup.result != 'success' && 'ci-approval' || 'ci-automatic' }}"
     },
     "node": {
       "runs-on": "ubuntu-26.04-arm",
@@ -1325,7 +1335,8 @@
       "if": "${{ !cancelled() && (needs.lookup.result != 'success' || needs.lookup.outputs.hit-node != 'true') }}",
       "permissions": {
         "contents": "write"
-      }
+      },
+      "environment": "${{ github.event_name == 'pull_request' && needs.lookup.result != 'success' && 'ci-approval' || 'ci-automatic' }}"
     },
     "self-compile": {
       "runs-on": "ubuntu-26.04-arm",
@@ -1427,7 +1438,8 @@
       "if": "${{ !cancelled() && (needs.lookup.result != 'success' || needs.lookup.outputs.hit-self-compile != 'true') }}",
       "permissions": {
         "contents": "write"
-      }
+      },
+      "environment": "${{ github.event_name == 'pull_request' && needs.lookup.result != 'success' && 'ci-approval' || 'ci-automatic' }}"
     },
     "cov": {
       "runs-on": "ubuntu-26.04-arm",
@@ -1494,7 +1506,8 @@
       "needs": [
         "lookup"
       ],
-      "if": "${{ !cancelled() && (needs.lookup.result != 'success' || needs.lookup.outputs.hit-cov != 'true') }}"
+      "if": "${{ !cancelled() && (needs.lookup.result != 'success' || needs.lookup.outputs.hit-cov != 'true') }}",
+      "environment": "${{ github.event_name == 'pull_request' && needs.lookup.result != 'success' && 'ci-approval' || 'ci-automatic' }}"
     },
     "package": {
       "runs-on": "ubuntu-26.04-arm",
@@ -1598,7 +1611,8 @@
       "if": "${{ !cancelled() && needs.pack.result == 'success' && (needs.lookup.result != 'success' || needs.lookup.outputs.hit-package != 'true') }}",
       "permissions": {
         "contents": "write"
-      }
+      },
+      "environment": "${{ github.event_name == 'pull_request' && needs.lookup.result != 'success' && 'ci-approval' || 'ci-automatic' }}"
     },
     "pack": {
       "runs-on": "ubuntu-26.04-arm",
@@ -1650,7 +1664,8 @@
       "needs": [
         "lookup"
       ],
-      "if": "${{ !cancelled() && (needs.lookup.result != 'success' || needs.lookup.outputs.hit-package != 'true') }}"
+      "if": "${{ !cancelled() && (needs.lookup.result != 'success' || needs.lookup.outputs.hit-package != 'true') }}",
+      "environment": "${{ github.event_name == 'pull_request' && needs.lookup.result != 'success' && 'ci-approval' || 'ci-automatic' }}"
     }
   }
 }
