@@ -298,6 +298,22 @@ const readsOf = (env, t) => {
 }
 
 /**
+ * The locals that the value which a term gives is read from: of a `let`,
+ * those of its body, the local that it binds standing for what its value
+ * is read from, so that what the body reads on the way and does not give
+ * is none of them; and of any other term, as {@link lentFrom} says.
+ *
+ * @type {(x: Typed) => readonly string[]}
+ */
+const givenFrom = x => {
+    const [, t] = x
+    if (t[0] !== 'let') { return lentFrom(x) }
+    const from = givenFrom(t[3])
+    const rest = without(from, [t[1]])
+    return rest.length === from.length ? from : union(rest, givenFrom(t[2]))
+}
+
+/**
  * Why a value that is lent cannot be: the first of the locals `names`, which
  * the function owns and drops before the value is given, that the value is
  * read from, where its type is a counted one. A function that lends answers
@@ -307,7 +323,8 @@ const readsOf = (env, t) => {
  */
 const lendable = (env, value, names) => {
     if (!counted(env, value[0])) { return ok(null) }
-    const reads = readsOf(env, value)
+    const given = givenFrom(value)
+    const reads = given.reduce((r, x) => union(r, leansOn(env, x)), given)
     const x = names.find(y => reads.some(z => overlap(y, z)))
     return x === undefined ? ok(null) : no(env, `the function lends its result, which is read from ${x}, a value that it owns`)
 }
