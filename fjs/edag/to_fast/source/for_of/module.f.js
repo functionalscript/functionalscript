@@ -17,7 +17,7 @@
  * @import { _Facts, _Helper } from './types.ts'
  */
 
-import { firstFold, foldHelper, held } from './fold.f.js'
+import { established, firstFold, foldHelper, held, ref, substituted } from './fold.f.js'
 import { isSpread, operatorOperands, unskipped } from '../../../../js/ast/module.f.js'
 import { countNodes, exitValues, foldNodes, mapValues, reads, rebuild } from '../../../../js/ast/control/module.f.js'
 import { ends, forOfLoopOf, mapEnds } from '../../../../js/ast/loop/for_of/module.f.js'
@@ -28,12 +28,6 @@ import { empty, mapEntries, mapGet, mapHas, mapSet } from '../../../../types/map
 import { structurallySame } from '../../../../types/object/structurally_same/module.f.js'
 import { ok, unwrap } from '../../../../types/result/module.f.js'
 
-/** @type {(id: BindingId) => Value} */
-const ref = id => ['ref', id]
-
-/** Whether a value is read without evaluating anything. @type {(value: Value) => boolean} */
-const established = value => !(value instanceof Array) || value[0] === 'ref'
-
 /** A binding that can disappear when its last reader is removed. @type {(value: Value) => boolean} */
 const inert = value => !(value instanceof Array) || value[0] === 'ref'
     || value[0] === 'array' && value[1].every(item => !isSpread(item) && established(item))
@@ -41,12 +35,6 @@ const inert = value => !(value instanceof Array) || value[0] === 'ref'
 
 /** @type {(block: Block, index: number) => Block} */
 const without = ({ statements, exit }, index) => ({ statements: statements.filter((_, at) => at !== index), exit })
-
-/** `value` wherever a block reads one of `from`. @type {(from: readonly BindingId[], to: readonly Value[]) => (block: Block) => Block} */
-const substituted = (from, to) => mapValues(value => {
-    const at = value instanceof Array && value[0] === 'ref' ? from.indexOf(value[1]) : -1
-    return at === -1 ? value : to[Number(at)]
-})
 
 /** The state an end continues with, out of the array it is written in. @type {(values: readonly Value[]) => readonly Value[]} */
 const unpacked = values => {

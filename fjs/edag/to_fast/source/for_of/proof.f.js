@@ -2,7 +2,7 @@
  * A `for…of` helper dissolves into its loop where every reading of its
  * shape holds; where one fails, the tree is answered as it was given.
  *
- * @import { BindingId, Block, Capture, Function as FastFunction, Item, Statement, Value } from '../../../../js/ast/types.ts'
+ * @import { BindingId, Block, Capture, Function as FastFunction, Statement, Value } from '../../../../js/ast/types.ts'
  */
 
 import { assert, assertEq, assertNotNullish, assertOk, assertStructurallySame } from '../../../../asserts/module.f.js'
@@ -13,7 +13,9 @@ import { _sourceGraph } from '../loops/proof.f.js'
 import { mapValues } from '../../../../js/ast/control/module.f.js'
 import { ends, forOfLoopOf } from '../../../../js/ast/loop/for_of/module.f.js'
 import { after, collisions } from '../../../../js/ast/unique/module.f.js'
+import { ref } from './fold.f.js'
 import { _sourceForOf } from './module.f.js'
+import { array, define, yielding } from './testlib.f.js'
 
 const given = 0
 const items = 1
@@ -32,18 +34,6 @@ const more = 12
 const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
 const owner = /** @type {const} */ ({ kind: 'function', index: 1 })
 const outer = /** @type {const} */ ({ kind: 'function', index: 2 })
-
-/** @type {(id: BindingId) => Value} */
-const ref = id => ['ref', id]
-
-/** @type {(value: Value) => Block} */
-const yielding = value => ({ statements: [], exit: ['yield', [value]] })
-
-/** @type {(id: BindingId, value: Value) => Statement} */
-const define = (id, value) => ['define', id, value, 'required']
-
-/** @type {(values: readonly Item<Value>[]) => Value} */
-const array = values => ['array', values]
 
 const guard = define(items, ['if', ['instanceof', ref(given), 'Array'], yielding(ref(given)), yielding(array([['...', ref(given)]]))])
 
