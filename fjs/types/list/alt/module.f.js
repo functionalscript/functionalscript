@@ -8,7 +8,7 @@
  *
  * @module
  *
- * @import { List, Thunk } from '../types.ts'
+ * @import { List, NonEmpty, Thunk } from '../types.ts'
  * @import { Monoid } from '../../../common/monoid/types.ts'
  */
 
@@ -33,6 +33,38 @@ const chunks = list => () => {
 }
 
 /**
+ * How many cells `list` has when it is a plain chain of cons cells, or `-1`
+ * when it is anything else somewhere: an array, a thunk or a concatenation.
+ *
+ * @type {<T>(list: List<T>) => number}
+ */
+const plainLength = list => {
+    let count = 0
+    let rest = list
+    while (rest !== null) {
+        if (typeof rest === 'function' || rest instanceof Array || 'head' in rest) { return -1 }
+        count += 1
+        rest = rest.tail
+    }
+    return count
+}
+
+/**
+ * The first `n` items of a plain chain, `n` at least one, as an array, and
+ * the cells after them: two halves, each made the same way, put together,
+ * so an item is copied once for each of the `log n` levels.
+ *
+ * @type {<T>(list: NonEmpty<T>, n: number) => readonly [readonly T[], List<T>]}
+ */
+const halves = (list, n) => {
+    if (n === 1) { return [[list.first], list.tail] }
+    const half = n >> 1
+    const [left, rest] = halves(list, half)
+    const [right, after] = halves(/** @type {typeof list} */ (rest), n - half)
+    return [[...left, ...right], after]
+}
+
+/**
  * The items of `list` as one array. A sole array chunk comes back itself,
  * including behind thunks or null-only concatenations. No chunks produce a
  * fresh empty array; merging multiple chunks produces a fresh array.
@@ -40,6 +72,10 @@ const chunks = list => () => {
  * @type {<T>(list: List<T>) => readonly T[]}
  */
 export const toArray = list => {
+    // a plain chain of cons cells, the most common list built in a loop, is
+    // read without the general fold's thunks
+    const plain = plainLength(list)
+    if (plain > 0) { return halves(/** @type {NonEmpty<any>} */ (list), plain)[0] }
     /** @typedef {typeof list extends List<infer T> ? T : never} T */
     /** @type {readonly T[]} */
     const empty = []
