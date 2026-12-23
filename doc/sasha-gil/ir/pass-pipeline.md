@@ -270,3 +270,23 @@ Steps 1 to 4 need `fjs/ir/build`, the C emitter's slices c3 to c8 and
 `assume` on main, or they are written on the local integration branch
 like the rest. They touch `fjs/ir/c/module.f.js`, which the C backend
 thread is editing, so the code starts after its current probes end.
+
+## Status of step 1 (2026-12-23)
+
+Done on a local branch, one commit on the C backend's `hints` branch
+(`e17fad07`), not pushed: the pending work it stands on is not on main.
+
+- `fjs/ir/pipeline` as above, with proofs that pin the stages of the four
+  profiles and of the chains with no `lifetime`.
+- Both emitters take a `Ready` and refuse one made for the other target.
+  The WASM emitter no longer calls `inlineHooks`.
+- `fjs/ir/build` runs the chain's steps as stages, so a release build
+  says `lifetime`, `check`, `assume`, `ready`.
+- All eleven callers and about thirty proofs read the chain.
+- The benchmark scripts build the release profile (P5).
+
+Every output compared is the same bytes as before: the C and the WASM of
+`fjs/ir/c/host/cli.f.js`, each as a release and as a checked build, and
+the driver's build of itself (72 files). `Ready` holds the profile, the
+stage names and the module; the literals, the data segment and the table
+are steps 2 and 3.
