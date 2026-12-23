@@ -33,7 +33,7 @@ pub fn run() {
             Function::function_with_text({ fn fjs_23(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
                 let _frame = _self.frame();
                 if Any::logical_or(strict_eq(Any::view_argument(_args, 1), Nullish::Null.to_any().view()), || Any::logical_and(strict_ne(Any::view_argument(_args, 1).typeof_().view(), String::from_static(&LITERAL_4).to_any().view()), || strict_ne(Any::view_argument(_args, 1).typeof_().view(), String::from_static(&LITERAL_5).to_any().view()))).view().to_boolean() { Any::throw(String::from_static(&LITERAL_6).to_any()) } else { Any::logical_or(_frame.item(0).call_args(Values::new(&[Any::view_argument(_args, 1), Any::view_argument(_args, 0)])), || Any::logical_and(strict_eq(Any::view_argument(_args, 0), String::from_static(&LITERAL_7).to_any().view()), || Any::logical_or(Any::view_argument(_args, 1).instanceof_(Constructor::Array), || strict_eq(Any::view_argument(_args, 1).typeof_().view(), String::from_static(&LITERAL_5).to_any().view())))) }
-            } fjs_23 }, 2, [_b2.clone()], Some(String::from_static(&LITERAL_3))).to_any()
+            } fjs_23 }, 2, [_b2], Some(String::from_static(&LITERAL_3))).to_any()
         })].to_object().to_any()
     };
     static LITERAL_8: StaticString = { static UNITS: [u8; 1] = *b"x"; ascii(&UNITS) };

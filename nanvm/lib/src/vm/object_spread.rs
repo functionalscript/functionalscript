@@ -40,7 +40,7 @@ pub enum ObjectSpread {
 }
 
 /// The key of index `i`, as JavaScript's `ToString(i)` spells it.
-fn index_key(i: usize) -> String {
+pub(super) fn index_key(i: usize) -> String {
     String::from_utf8(i.to_string().as_str())
 }
 

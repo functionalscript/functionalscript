@@ -31,7 +31,7 @@ mod tests {
             Function::static_function(|_, args| args.to_array().to_any(), 0, [].to_array(), None)
                 .to_any();
         let answer = Array::try_from(identity.option_call(args).end()).unwrap();
-        assert_eq!(answer.as_slice(), [7.0.to_any()]);
+        assert_eq!(answer.as_slice(), [7.0.to_any().view()]);
     }
 
     /// A nullish callee skips the arguments and answers `undefined`.
