@@ -288,5 +288,39 @@ Done on a local branch, one commit on the C backend's `hints` branch
 Every output compared is the same bytes as before: the C and the WASM of
 `fjs/ir/c/host/cli.f.js`, each as a release and as a checked build, and
 the driver's build of itself (72 files). `Ready` holds the profile, the
-stage names and the module; the literals, the data segment and the table
-are steps 2 and 3.
+stage names and the module; the literals and the data segment are step
+2, below, and the table is step 3.
+
+## Status of step 2 (2026-12-23)
+
+Done as a second commit on the same local branch.
+
+- `fjs/ir/pipeline/literals` collects a checked module's string
+  literals, each once for its type and its spelling, in the order that
+  they first stand: the form of each (made by its type's maker at
+  start-up, short, or a block of the segment), its maker, its count of
+  units and its offset, and the bytes of the data segment.
+- The `ready` stage calls it, and `Ready` holds the answer as
+  `literals`.
+- Both emitters read it. The WASM emitter adds the index of each
+  literal's global and the WASM type of each maker; the C emitter adds
+  the name of each static, the C name of each maker and the address past
+  its `dataBase`.
+- The collection is one walk and one ordered map. Gone are the WASM
+  emitter's search of all written literals for each one, its linear
+  search at each `lit` term and each maker, and the second collection
+  that the C emitter's `header` made.
+- A string literal whose type is not sealed is now refused in both
+  emitters; the WASM emitter passed over it before. The checker gives
+  no such literal.
+
+The C and the WASM of `fjs/ir/c/host/cli.f.js`, as a release and as a
+checked build, through the driver and through `compiler-wasm.mjs`, are
+the same bytes as before.
+
+Both commits also stand on the tree that gathers the pending work for
+merging, where the driver builds WASM too. There each target of the
+driver names its two profiles, so a WASM build runs and prints `hooks`
+as a stage, and the driver's one function of budget rounds, which takes
+a target, is most of step 4: what is left of it is to make
+`compiler-wasm.mjs` call it.
