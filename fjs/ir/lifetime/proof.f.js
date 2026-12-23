@@ -883,6 +883,34 @@ export const proof = {
             '    let $0 = g(a)',
             '    String.length($0)',
         ]),
+        // What the body reads on the way and does not give is not what the result is read from.
+        lendsAside: () => golden(module_([['a', string]], u(31), length(call('self', 'g', [get('a')])), [['g', lends(fn([['s', string]], string, let_('t', concat(get('s'), get('s')), t => let_('n', length(t), () => get('s')))))]]), [
+            'fn g(s: any.only(string)) -> any.only(string) =',
+            '    let t = String.concat(s, s)',
+            '    let $0 =',
+            '        let n = String.length(t)',
+            '        s',
+            '    let $1 = Any.drop(t)',
+            '    $0',
+            '',
+            'fn f(a: any.only(string)) -> u(31) =',
+            '    let $0 = g(a)',
+            '    String.length($0)',
+        ]),
+        // A local that borrows stands for what it borrows.
+        lendsVia: () => golden(module_([['a', string]], u(31), length(call('self', 'g', [get('a')])), [['g', lends(fn([['s', string]], string, let_('t', concat(get('s'), get('s')), () => let_('v', get('s'), v => v))))]]), [
+            'fn g(s: any.only(string)) -> any.only(string) =',
+            '    let t = String.concat(s, s)',
+            '    let $0 =',
+            '        let v = s',
+            '        v',
+            '    let $1 = Any.drop(t)',
+            '    $0',
+            '',
+            'fn f(a: any.only(string)) -> u(31) =',
+            '    let $0 = g(a)',
+            '    String.length($0)',
+        ]),
         // A result of no counted type borrows nothing, whatever it is read from.
         lendsPlain: () => golden(module_([['c', u(16)]], u(31), call('self', 'g', [c]), [['g', lends(fn([['c', u(16)]], u(31), let_('t', fromUnit(c), t => length(t))))]]), [
             'fn g(c: u(16)) -> u(31) =',
@@ -1419,6 +1447,8 @@ export const proof = {
         lendsReturn: () => refused(module_([['c', u(16)]], u(31), length(call('self', 'g', [c])), [['g', lends(fn([['c', u(16)]], string, let_('t', fromUnit(c), t => return_(t))))]]), 'g: the function lends its result, which is read from t, a value that it owns'),
         // and a field of a product local, which owns a copy of what it was made of.
         lendsField: () => refused(module_([['a', string]], u(31), length(call('self', 'g', [get('a')])), [['g', lends(fn([['s', string]], string, let_('p', make([['s', get('s')]]), p => field(p, 's'))))]]), 'g: the function lends its result, which is read from p[s], a value that it owns'),
+        // and a local that takes one of its own over.
+        lendsMoved: () => refused(module_([['c', u(16)]], u(31), length(call('self', 'g', [c])), [['g', lends(fn([['c', u(16)]], string, let_('t', fromUnit(c), t => let_('v', t, v => v))))]]), 'g: the function lends its result, which is read from v, a value that it owns'),
         // A constant's local is named as a function's is.
         constantLocalName: () => refused(withConstants([['a', { type: f64, value: let_('p[x]', one, y => y) }]]), "a: a local is named p[x], and a name with [ is a field's"),
         // A local's name is not one that a field's may be.

@@ -401,6 +401,22 @@ const viewOf = (env, e) => {
 const holdsAt = (names, x) => has(names, x) || (x.includes('[') && holdsAt(names, x.slice(0, x.lastIndexOf('['))))
 
 /**
+ * The locals that the value which a term gives is read from: of a `let`,
+ * those of its body, the local that it binds standing for what its value
+ * is read from, so that what the body reads on the way and does not give
+ * is none of them; and of any other term, as {@link lentFrom} says.
+ *
+ * @type {(env: _Env, x: Typed) => Names}
+ */
+const givenFrom = (env, x) => {
+    const [, t] = x
+    if (t[0] !== 'let') { return lentFrom(env, x) }
+    const from = givenFrom(env, t[3])
+    const rest = unbound(from, t[1], t[2][0])
+    return rest.size === from.size ? from : either(rest, givenFrom(env, t[2]))
+}
+
+/**
  * Why a value that is lent cannot be: the first of the locals `names`, which
  * the function owns and drops before the value is given, that the value is
  * read from, where its type is a counted one. A function that lends answers
@@ -410,7 +426,7 @@ const holdsAt = (names, x) => has(names, x) || (x.includes('[') && holdsAt(names
  */
 const lendable = (env, value, names) => {
     if (!counted(env, value[0])) { return ok(null) }
-    const reads = leaning(env, lentFrom(env, value))
+    const reads = leaning(env, givenFrom(env, value))
     const x = names.find(y => holdsAt(reads, y))
     return x === undefined ? ok(null) : no(env, `the function lends its result, which is read from ${x}, a value that it owns`)
 }
