@@ -117,6 +117,12 @@ const index = u(31)
 /** An address in the memory. */
 const address = u(32)
 
+/** An offset among the bytes of a long string's block, its length and its units, or one step past them. */
+const stringBytes = int(0n, 4n + 2n * unitsMost + 7n)
+
+/** The block of a long string by its bits, which are no short box: a static string's, or one of the IR heap, checked. @type {(b: Term) => Term} */
+const stringBlock = b => if_(isStaticStringTerm(b), blockTerm(b), call('Heap', 'check', [b]))
+
 /** The arities of a function of fixed code, whose code takes its arguments one by one (M4): 0 to 3. */
 export const arities = /** @type {const} */ ([0, 1, 2, 3])
 
@@ -325,11 +331,59 @@ const functionsOf = (block, holder) => [
         assumed('not a value')))],
     ['array_seal', fn([own('b', array)], array, b => b)],
     // Whether the key in the slot at `a` has the units of `k`.
-    ['same_key', fn([['a', address], ['k', string]], bool, (a, k) => let_('key', call('self', 'lend_key', [a]), key =>
-        let_('size', call('String', 'length', [key]), size => if_(ne(size, call('String', 'length', [k])), false_,
+    ['same_key', fn([['a', address], ['k', string]], bool, (a, k) => let_('key', call('self', 'lend_key', [a]), key => call('self', 'same_units', [key, k])))],
+    // Whether two strings have the same units. The same bits are the same string, and two short boxes of other bits
+    // are not, since a short box is the one box of its units; two blocks are compared by `blocks_alike`, and a short
+    // box and a block, which may hold the same units, unit by unit.
+    ['same_units', fn([['a', string], ['b', string]], bool, (a, b) => let_('x', unseal(a), x => let_('y', unseal(b), y =>
+        if_(eq(x, y), true_,
+            if_(isShortBits(x), if_(isShortBits(y), false_, call('self', 'units_alike', [a, b])),
+                if_(isShortBits(y), call('self', 'units_alike', [a, b]),
+                    call('self', 'blocks_alike', [stringBlock(x), stringBlock(y)])))))))],
+    ['units_alike', fn([['a', string], ['b', string]], bool, (a, b) =>
+        let_('size', call('String', 'length', [a]), size => if_(ne(size, call('String', 'length', [b])), false_,
             loop('unit', [['u', index, n(0n)]], u_ => if_(lt(u_, size),
-                if_(eq(call('String', 'unit', [key, u_]), call('String', 'unit', [k, u_])), next('unit', [['u', add(u_, n(1n))]]), false_),
-                true_))))))],
+                if_(eq(call('String', 'unit', [a, u_]), call('String', 'unit', [b, u_])), next('unit', [['u', add(u_, n(1n))]]), false_),
+                true_)))))],
+    // Whether the blocks at `p` and `q` of two long strings hold the same units: the same length, then the bytes of
+    // the length and the units eight at a time, of which the first eight hold the length, and the units that are
+    // left, three at most, one at a time, so that no load reads past the units.
+    ['blocks_alike', fn([['p', address], ['q', address]], bool, (p, q) => let_('len', memoryOf('load32', [p]), len =>
+        if_(ne(len, memoryOf('load32', [q])), false_, if_(le(len, n(unitsMost)),
+            let_('total', add(n(4n), shl(len, n(1n))), total => let_('whole', and(total, n(0xFFFF_FFF8n)), whole =>
+                loop('word', [['o', stringBytes, n(0n)]], o => if_(lt(o, whole),
+                    if_(eq(memoryOf('load64', [past(p, o)]), memoryOf('load64', [past(q, o)])), next('word', [['o', add(o, n(8n))]]), false_),
+                    loop('rest', [['t', stringBytes, o]], t => if_(lt(t, total),
+                        if_(eq(memoryOf('load16', [past(p, t)]), memoryOf('load16', [past(q, t)])), next('rest', [['t', add(t, n(2n))]]), false_),
+                        true_)))))),
+            assumed('not a value')))))],
+    // Whether the units of `a` come before those of `b`, as `<` of two strings orders them: at the first unit that
+    // differs the lesser one decides, and where neither has one the shorter string is before. Two blocks are
+    // compared by `blocks_before`, and a short box with any string unit by unit.
+    ['units_before', fn([['a', string], ['b', string]], bool, (a, b) => let_('x', unseal(a), x => let_('y', unseal(b), y =>
+        if_(eq(x, y), false_,
+            if_(if_(isShortBits(x), true_, isShortBits(y)), call('self', 'units_before_each', [a, b]),
+                call('self', 'blocks_before', [stringBlock(x), stringBlock(y)]))))))],
+    ['units_before_each', fn([['a', string], ['b', string]], bool, (a, b) =>
+        let_('la', call('String', 'length', [a]), la => let_('lb', call('String', 'length', [b]), lb =>
+            let_('least', if_(lt(la, lb), la, lb), least =>
+                loop('unit', [['u', index, n(0n)]], u_ => if_(lt(u_, least),
+                    let_('ua', call('String', 'unit', [a, u_]), ua => let_('ub', call('String', 'unit', [b, u_]), ub =>
+                        if_(eq(ua, ub), next('unit', [['u', add(u_, n(1n))]]), lt(ua, ub)))),
+                    lt(la, lb)))))))],
+    // The same of the blocks at `p` and `q` of two long strings: the units that both have eight bytes at a time
+    // while they are the same, then from the first eight that differ, or the last few, one unit at a time.
+    ['blocks_before', fn([['p', address], ['q', address]], bool, (p, q) => let_('la', memoryOf('load32', [p]), la => let_('lb', memoryOf('load32', [q]), lb =>
+        if_(le(la, n(unitsMost)), if_(le(lb, n(unitsMost)),
+            let_('both', shl(if_(lt(la, lb), la, lb), n(1n)), both => let_('whole', and(both, n(0xFFFF_FFF8n)), whole =>
+                let_('from', loop('word', [['o', stringBytes, n(0n)]], o => if_(lt(o, whole),
+                    if_(eq(memoryOf('load64', [past(p, add(o, n(4n)))]), memoryOf('load64', [past(q, add(o, n(4n)))])), next('word', [['o', add(o, n(8n))]]), o),
+                    o)), from =>
+                    loop('rest', [['t', stringBytes, from]], t => if_(lt(t, both),
+                        let_('ua', memoryOf('load16', [past(p, add(t, n(4n)))]), ua => let_('ub', memoryOf('load16', [past(q, add(t, n(4n)))]), ub =>
+                            if_(eq(ua, ub), next('rest', [['t', add(t, n(2n))]]), lt(ua, ub)))),
+                        lt(la, lb)))))),
+            assumed('not a value')), assumed('not a value')))))],
     // The slot of the key `k` among the first `len` slots of the object's block at `p`, or `len` where it has none:
     // the same bits first, and the units where either key is not a short box, since a short box is the one box of
     // its units (#4315's literals keep that).
