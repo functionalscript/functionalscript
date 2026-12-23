@@ -321,6 +321,30 @@ the same bytes as before.
 Both commits also stand on the tree that gathers the pending work for
 merging, where the driver builds WASM too. There each target of the
 driver names its two profiles, so a WASM build runs and prints `hooks`
-as a stage, and the driver's one function of budget rounds, which takes
-a target, is most of step 4: what is left of it is to make
-`compiler-wasm.mjs` call it.
+as a stage. Steps 3 and 4 were done on that tree.
+
+## Status of steps 3 and 4 (2026-12-23)
+
+Done as a third and a fourth local commit, on the tree that gathers the
+pending work.
+
+- Step 3: `fjs/ir/pipeline/codes` answers the table of codes of a
+  checked module: the functions whose code a term takes, in the order
+  of the module's functions, the slot of each, the place of every
+  function among the module's, and whether a term calls a code value.
+  `Ready` holds it as `codes`, and both emitters read it. Gone are the
+  two walks of the terms in the WASM emitter and the one in the C
+  emitter, and the WASM emitter's search of all functions for each
+  export and each entry of the table.
+- Step 4: `fjs/ir/pipeline/rounds` holds what is pure in the budget
+  rounds: the state of a round, what the lowering takes for it, and the
+  verdict on the sizes that an emitter made, which is done, stuck at a
+  function, or the next round. `fjs/ir/build` and `compiler-wasm.mjs`
+  both ask it; what each says and writes between rounds stays its own.
+
+The outputs are the same bytes as before, and with a budget too tight
+for the program the driver names the same functions round after round
+and stops at the same one.
+
+What is left of the plan is step 5, the linking steps of the lowering
+as a named list, which P1 put after these.
