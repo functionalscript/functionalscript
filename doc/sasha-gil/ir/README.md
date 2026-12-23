@@ -53,7 +53,9 @@ old NaNVM paths and proposed type forms are not current contracts.
 | [formal-verification.md](./formal-verification.md) | Investigation (2026-12-17, nothing decided): formal semantics of WASM that exist (WasmCert, WasmRef, Iris-Wasm, SpecTec), verified compilers (CompCert, CakeML, CertiCoq-Wasm), JS semantics (λJS, JSCert, KJS), translation validation; why a correctness proof would not stop refusals (completeness, not soundness); effort estimates and a staged plan; decisions F1-F3; verifying annotated FJS programs (lessons from F*, Liquid Haskell, Stainless, Dafny; Bend 2 laws/proofs workflow; options P-A..P-F; decisions P1-P4); F* as a tool, X1-X4 (F4) |
 | [benchmark.md](./benchmark.md) | A measurement of untyped programs lowered to WASM on NaNVM's `.wasm`, beside JavaScript and the counting host: after slice 12, after the first three levers, after linkAny / short strings, and after H3d (linked IR heap: `shortOps` ~4×, `repeat` ~1.6×, `longArray` ~1.2×). Where the time goes, and the levers left |
 | [second-backend.md](./second-backend.md) | Investigation (2026-12-20, nothing decided): which second backend after WASM: C (recommended), Rust from the low level, LLVM IR, Zig, Go, Cranelift/QBE, or compiling our `.wasm` with wasm2c; what the low level needs a target to spell, a wasm2c + clang measurement (native about 2.5× over V8; plain JS still faster on 6 of 9, so the runtime dominates), questions Q1-Q5 for Sergey |
+| [refusals.md](./refusals.md) | Inventory (2026-12-21, no code changed): the valid FJS that the FAST → IR → WASM path refuses, from about 500 compiled and Node-compared programs; 13 kinds (R1–R13) and 2 of the entry (E1, E2), classed as not built, run time, limit, guard or defect; where each of the 92 refusal sites of `from_fast` stands on the compiler's route; recommended fix order |
 | [c-backend.md](./c-backend.md) | Proposed (2026-12-21, nothing decided): the IR to C backend the owner chose. Where the emitter plugs in, each construct in C, memory as one buffer with guard pages, traps by setjmp/longjmp, the function table, static state, the host in C (contract, admission and readers, effect runner), file split and toolchain, tests (JS = WASM = C), choices C1-C10 and slices c1-c7 to self-compile via C |
+| [for-of-arrays.md](./for-of-arrays.md) | Decided (2026-12-21: F1 A, then F2 A; F3 postponed): why `for…of` over an array costs about 400 ns per item in the IR (L1 `tryFold`: two calls through function values, four arrays, reads by string key), the measurement (an index loop is 15× faster; the source writer's recovery run before lowering takes `forOf` from 192 to 12 ms), choices F1-F4 and the order of PRs |
 
 A note's companion files are named after it: `definition.check.mjs` and
 the other `definition.*.mjs` files belong to
@@ -62,10 +64,12 @@ the other `definition.*.mjs` files belong to
 `nan-box-patterns.check.py` to
 [nan-box-patterns.md](./nan-box-patterns.md), and the `benchmark.*.mjs`
 files to [benchmark.md](./benchmark.md), whose untyped programs live in
-[`fjs/ir/benchmark`](../../../fjs/ir/benchmark/programs.f.js). They are prototypes,
-not part of the build. Each `.mjs` among them starts with
-`// @ts-nocheck`, because the repository's tsconfig type-checks every
-`.mjs` and these are plain JavaScript without types.
+[`fjs/ir/benchmark`](../../../fjs/ir/benchmark/programs.f.js), and the
+`refusals.*.mjs` files to [refusals.md](./refusals.md). They are prototypes,
+not part of the build. Each `.mjs` among them but the `refusals.*.mjs`
+files starts with `// @ts-nocheck`, because the repository's tsconfig
+type-checks every `.mjs` and these are plain JavaScript without types;
+the `refusals.*.mjs` files are typed and pass it.
 
 ## Current priorities (2026-12-14)
 

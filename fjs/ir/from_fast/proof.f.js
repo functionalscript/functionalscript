@@ -909,7 +909,50 @@ export const proof = {
         const looping = (body, first = 1, results = [x]) => module([['loop', { target: loop, parameters: [p], initial: [first], results, body }]], ['ref', x])
         assertEq(why(fa, looping(blk([], ['break', loop, [1]]), 's')), noString)
         assertEq(why(fa, looping(blk([], ['break', loop, [1]]), ['+', 1, true])), 'f: add of f64c and bool: an operator takes integers or floats')
-        assertEq(why(fa, looping(blk([], ['break', loop, [1]]), 1, [])), 'f: a loop with 0 results is not in this slice')
+        // A loop of other than one result breaks with a record of their values, which the results read.
+        const q = id(6)
+        const two = blk([['if', [], ['<', ['ref', p], 10], blk([], ['continue', loop, [['+', ['ref', p], 1]]]), blk([], ['break', loop, [['ref', p], ['*', ['ref', p], 2]]])]], ['yield', []])
+        assertEq(ir(fa, module([['loop', { target: loop, parameters: [p], initial: [['ref', a]], results: [x, q], body: two }]], ['+', ['ref', x], ['ref', q]])), [
+            'fn f(a: f64) -> f64 =',
+            '    let #0 =',
+            '        loop L0 (#0: f64 = a)',
+            '            if lt(#0, 10.0) then br L0 { #0: add(#0, 1.0) } else { 0: #0, 1: mul(#0, 2.0) }',
+            '    let #1 = #0.0',
+            '    let #2 = #0.1',
+            '    add(#1, #2)',
+            '',
+            'export f',
+            '',
+        ].join('\n'))
+        assertEq(why(fa, module([['loop', { target: loop, parameters: [p], initial: ['s'], results: [x, q], body: two }]], ['ref', x])), noString)
+        // A loop whose results hold a counted value breaks with a record that owns it, which the results then own.
+        const r = id(7)
+        const counting = blk([['if', [], ['<', ['ref', q], 3], blk([], ['continue', loop, [['ref', p], ['+', ['ref', q], 1]]]), blk([], ['break', loop, [['ref', p], ['ref', q]]])]], ['yield', []])
+        const owning = assertOk(lower(only([['a', any]], any), runtime)(module([['loop', { target: loop, parameters: [p, q], initial: [['ref', a], 0], results: [x, r], body: counting }]], ['ref', x])))
+        const owned = assertOk(lifetime(owning))
+        assertOk(check(owned))
+        assertEq(print({ ...owned, imports: [] }), [
+            'fn f(a: any) -> any =',
+            '    let #0 =',
+            '        loop L0 (#0: any = Any.dup(a), #1: f64 = 0.0)',
+            '            if lt(#1, 3.0) then br L0 { #0: #0, #1: add(#1, 1.0) } else { 0: #0, 1: #1 }',
+            '    let #1 = #0.0',
+            '    let #2 = #0.1',
+            '    #1',
+            '',
+            'export f',
+            '',
+        ].join('\n'))
+        assertEq(ir(fa, module([['loop', { target: loop, parameters: [p], initial: [1], results: [], body: blk([], ['break', loop, []]) }]], 3)), [
+            'fn f(a: f64) -> f64 =',
+            '    let #0 =',
+            '        loop L0 (#0: f64 = 1.0)',
+            '            {}',
+            '    3.0',
+            '',
+            'export f',
+            '',
+        ].join('\n'))
         assertEq(why(fa, looping(blk([], ['yield', []]))), "f: a loop's body that ends in neither continue nor break is not in this slice")
         assertEq(why(fa, looping(blk([], ['return', target, 1]))), 'f: a return inside a loop is not in this slice')
         assertEq(why(fa, looping(blk([], ['continue', loop, ['s']]))), noString)
