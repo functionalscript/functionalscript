@@ -14,10 +14,19 @@ import type { Interface, Signature, Slot, Type, Typed } from '../../types.ts'
  * locals that must outlive it. A borrow of a parameter that borrows leans on
  * none, since the parameter outlives the body.
  */
-export type _Value = readonly ['plain'] | readonly ['owned'] | readonly ['borrowed', roots: readonly string[]]
+export type _Value =
+    | readonly ['plain']
+    | readonly ['owned']
+    | readonly ['borrowed', roots: readonly string[]]
+    | readonly ['product', fields: readonly (readonly [key: string, value: _Value])[]]
 
-/** A local: one that the function owns, a borrow that leans on owned locals, or one of a type that holds no sealed value. */
-export type _Local = readonly ['own'] | readonly ['borrow', roots: readonly string[]] | readonly ['plain']
+/**
+ * A local: one that the function owns, a borrow that leans on owned locals,
+ * one of a type that holds no sealed value, or a product whose fields are
+ * locals of their own, each named `p[k]` after the product `p` and the
+ * field `k`.
+ */
+export type _Local = readonly ['own'] | readonly ['borrow', roots: readonly string[]] | readonly ['plain'] | readonly ['parts', keys: readonly string[]]
 
 /** How a term's context takes its value: it may take an owned local's value over, or it only borrows the value. */
 export type _Mode = 'take' | 'read'
