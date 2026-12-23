@@ -13,9 +13,9 @@
 use crate::{
     sign::Sign,
     vm::{
-        Any, Nullish, Number, StaticCode,
+        Any, Nullish, Number, StaticCode, ViewAny, ViewString,
         internal::value::{Internal, Ownership, Type},
-        storage::{bigint::sign_index, string::form},
+        storage::{bigint::sign_index, object::Slot, string::form},
     },
 };
 
@@ -171,6 +171,10 @@ pub const fn ascii(units: &'static [u8]) -> StaticString {
 }
 
 impl StaticString {
+    pub(in crate::vm) const fn internal(&self) -> Internal {
+        self.0
+    }
+
     /// The constant as a value: a copy.
     pub(in crate::vm) const fn any(&self) -> Any {
         StaticAny(self.0).load()
@@ -216,35 +220,59 @@ pub const unsafe fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
     })
 }
 
-/// An array constant. It holds its items, as a counted block does after its
-/// count, and the word before them gives the constant an address no other
-/// value has: two constants of equal items, or of none, are two arrays.
+/// An array constant. It holds its items as a counted block does after its
+/// count, under the one type both are read as, and the word before them
+/// gives the constant an address no other value has: two constants of
+/// equal items, or of none, are two arrays. An array of none would
+/// otherwise have no size, and no address of its own.
 #[repr(C)]
 pub struct StaticArray<const N: usize> {
     identity: u64,
-    items: [StaticAny; N],
+    items: [ViewAny<'static>; N],
 }
 
+// SAFETY: the items are made of constants alone, which point only at
+// immutable data of the program and count nothing.
+unsafe impl<const N: usize> Sync for StaticArray<N> {}
+
 impl<const N: usize> StaticArray<N> {
-    pub const fn new(items: [StaticAny; N]) -> Self {
+    /// Takes constants, not views: a view may be of a counted value, which
+    /// a `static` cannot share between threads.
+    pub const fn new(constants: [StaticAny; N]) -> Self {
+        let mut items = [ViewAny::undefined(); N];
+        let mut i = 0;
+        while i < N {
+            items[i] = ViewAny::constant(constants[i]);
+            i += 1;
+        }
         Self { identity: 0, items }
     }
 }
 
 /// An object constant: its own properties in VM enumeration order, with
-/// unique keys, held as [`StaticArray`] holds its items.
+/// unique keys, held as [`StaticArray`] holds its items: the slots of a
+/// counted object, under the one type both are read as.
 #[repr(C)]
 pub struct StaticObject<const N: usize> {
     identity: u64,
-    slots: [[StaticAny; 2]; N],
+    slots: [Slot<'static>; N],
 }
+
+// SAFETY: as `StaticArray`: the slots are made of constants alone.
+unsafe impl<const N: usize> Sync for StaticObject<N> {}
 
 impl<const N: usize> StaticObject<N> {
     pub const fn new(properties: [(&'static StaticString, StaticAny); N]) -> Self {
-        let mut slots = [[StaticAny::nullish(Nullish::Undefined); 2]; N];
+        let mut slots = [Slot {
+            key: ViewString::literal(&super::known_strings::EMPTY),
+            value: ViewAny::undefined(),
+        }; N];
         let mut i = 0;
         while i < N {
-            slots[i] = [StaticAny::string(properties[i].0), properties[i].1];
+            slots[i] = Slot {
+                key: ViewString::literal(properties[i].0),
+                value: ViewAny::constant(properties[i].1),
+            };
             i += 1;
         }
         Self { identity: 0, slots }
@@ -306,7 +334,7 @@ mod tests {
         another.with_item(2, |value| assert_eq!(value, &Any::from(30.0)));
         assert_eq!(
             array.as_slice(),
-            [Any::from(10.0), Any::from(20.0), Any::from(30.0)]
+            ViewAny::slice(&[Any::from(10.0), Any::from(20.0), Any::from(30.0)])
         );
 
         let mut slots = array.clone().into_iter();

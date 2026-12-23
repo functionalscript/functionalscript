@@ -1,7 +1,7 @@
 use super::{Array, create::create};
 use crate::{
     common::sized_index::SizedIndex,
-    vm::{Any, Function},
+    vm::{Any, Function, ViewAny},
 };
 
 impl Array {
@@ -26,14 +26,14 @@ impl Array {
     /// its own elements as they are, and any other answer appended.
     pub(crate) fn flat_map(&self, f: &Function) -> Array {
         let answers: Vec<Any> = (0..self.length()).map(|i| self.visit(f, i)).collect();
-        let len = flat_length(answers.iter(), 1.0);
+        let len = flat_length(ViewAny::slice(&answers).iter(), 1.0);
         create(
             len,
             built(|| {
                 let mut out = Vec::with_capacity(answers.len());
                 for answer in answers {
                     match answer.typed_ref::<Array>() {
-                        Some(a) => out.extend_from_slice(a.as_slice()),
+                        Some(a) => out.extend(a.as_slice().iter().map(|v| v.keep())),
                         None => out.push(answer),
                     }
                 }
@@ -51,7 +51,7 @@ fn built(build: impl FnOnce() -> Vec<Any>) -> impl Iterator<Item = Any> {
 
 /// One array being walked: what is left of it and the `depth` it is
 /// flattened to.
-type Walk<'a> = (core::slice::Iter<'a, Any>, f64);
+type Walk<'a> = (core::slice::Iter<'a, ViewAny<'a>>, f64);
 
 /// The length [`flatten`] would answer, counted without building it. An
 /// array whose own elements are not flattened further counts as its
@@ -60,7 +60,7 @@ type Walk<'a> = (core::slice::Iter<'a, Any>, f64);
 ///
 /// The arrays being walked are a stack on the heap, so a nesting of any depth
 /// is counted in constant stack.
-fn flat_length<'a>(items: core::slice::Iter<'a, Any>, depth: f64) -> u64 {
+fn flat_length<'a>(items: core::slice::Iter<'a, ViewAny<'a>>, depth: f64) -> u64 {
     const PAST: u64 = u32::MAX as u64 + 1;
     let mut stack: Vec<Walk<'a>> = vec![(items, depth)];
     let mut n: u64 = 0;
@@ -86,7 +86,7 @@ fn flat_length<'a>(items: core::slice::Iter<'a, Any>, depth: f64) -> u64 {
 /// `FlattenIntoArray`: each item, or, for an item that is an array while
 /// `depth` is above zero, its own elements flattened one level less, on a
 /// heap stack like [`flat_length`].
-fn flatten<'a>(items: core::slice::Iter<'a, Any>, depth: f64) -> Vec<Any> {
+fn flatten<'a>(items: core::slice::Iter<'a, ViewAny<'a>>, depth: f64) -> Vec<Any> {
     let mut stack: Vec<Walk<'a>> = vec![(items, depth)];
     let mut out = Vec::new();
     while let Some((items, depth)) = stack.last_mut() {
@@ -97,7 +97,7 @@ fn flatten<'a>(items: core::slice::Iter<'a, Any>, depth: f64) -> Vec<Any> {
             }
             Some(item) => match item.typed_ref::<Array>() {
                 Some(a) if depth > 0.0 => stack.push((a.as_slice().iter(), depth - 1.0)),
-                _ => out.push(item.clone()),
+                _ => out.push(item.keep()),
             },
         }
     }
