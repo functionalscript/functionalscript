@@ -295,10 +295,7 @@ const fromLocalGroups = (debug = false) => assertOk(lifetime(fromText(new URL('.
 const fromFunctionTexts = (debug = false) => assertOk(lifetime(fromText(new URL('./functiontexts.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 
 /** The text of every function of a program. */
-const nativeText = 'function () { [native code] }'
-
-/** A value whose text, where it is a function, a twin in JavaScript reads as a program does. @type {(v: unknown) => unknown} */
-const withNativeText = v => typeof v === 'function' ? Object.defineProperty(v, 'toString', { value: () => nativeText }) : v
+const nativeText = /** @type {const} */ ('function () { [native code] }')
 
 /** What the programs of `functiontexts.f.js` answer, whose originals answer JavaScript's texts. */
 const functionTextPrograms = {
@@ -469,6 +466,19 @@ const stringInputs = (() => {
 })()
 
 /**
+ * The programs whose answers hold or hang on the text of an operand. A
+ * function's text is the runtime's, so a function joins only the programs
+ * that do not read it; `functiontexts.f.js` holds the text itself.
+ *
+ * @type {readonly string[]}
+ */
+const readText = [
+    'order', 'pair', 'sum3', 'texts', 'madeString', 'w2', 'leftEarly', 'firstPast', 'innerSum', 'keyBeforeValue', 'summed',
+    'adder', 'applied', 'local', 'methods', 'nested', 'returned', 'sameLocal', 'usesModule', 'viaCallback',
+    'builds', 'cases', 'codePoints', 'joins', 'parts', 'replaces', 'searchesWithout', 'sorts', 'splits',
+]
+
+/**
  * Runs a program's exports against their originals on the values of the
  * parity table, an object of a nested object, one of a function and a
  * function of two arguments; `abandons` names the exports that may leave
@@ -480,19 +490,23 @@ const runPrograms = (m, originals, abandons) => {
     /** @type {(f: (...xs: readonly unknown[]) => unknown) => _Twin} */
     const boxed = f => xs => ({ any: f(...xs.map(held)) })
     const values = [
-        ...withFunction.map(source => withNativeText(value(source))),
+        ...withFunction.map(value),
         { a: { b: 1 } },
-        { f: withNativeText((/** @type {unknown} */ x) => x) },
-        withNativeText((/** @type {unknown} */ a, /** @type {unknown} */ b) => [a, b]),
+        { f: (/** @type {unknown} */ x) => x },
+        (/** @type {unknown} */ a, /** @type {unknown} */ b) => [a, b],
     ]
-    const few = values.filter((_, k) => k % 4 === 0)
     /** @type {StringMap<_Twin>} */
     const twins = Object.fromEntries(Object.entries(originals).map(([k, f]) => [k, boxed(/** @type {(...xs: readonly unknown[]) => unknown} */ (f))]))
-    /** @type {(f: Function) => readonly (readonly _Value[])[]} */
-    const rows = f => f.length === 0 ? [[]] : f.length === 1 ? values.map(any => [{ any }])
-        : f.length === 2 ? values.flatMap(a => values.map(b => [{ any: a }, { any: b }]))
-        : values.flatMap(a => few.flatMap(b => few.map(c => [{ any: a }, { any: b }, { any: c }])))
-    run(m, twins, Object.fromEntries(Object.entries(originals).map(([k, f]) => [k, rows(f)])), abandons)
+    const noFunctions = values.filter(v => typeof v !== 'function')
+    /** @type {(name: string, f: Function) => readonly (readonly _Value[])[]} */
+    const rows = (name, f) => {
+        const all = readText.includes(name) ? noFunctions : values
+        const few = all.filter((_, k) => k % 4 === 0)
+        return f.length === 0 ? [[]] : f.length === 1 ? all.map(any => [{ any }])
+            : f.length === 2 ? all.flatMap(a => all.map(b => [{ any: a }, { any: b }]))
+            : all.flatMap(a => few.flatMap(b => few.map(c => [{ any: a }, { any: b }, { any: c }])))
+    }
+    run(m, twins, Object.fromEntries(Object.entries(originals).map(([k, f]) => [k, rows(k, f)])), abandons)
 }
 
 /**

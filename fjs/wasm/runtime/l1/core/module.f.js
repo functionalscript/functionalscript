@@ -114,7 +114,7 @@ const isPrimitive = v => kind(v) < ARRAY
  * [`NativeFunction`](https://tc39.es/ecma262/#prod-NativeFunction), which
  * an engine answers for a function whose source it does not have.
  */
-const functionText = 'function () { [native code] }'
+const functionText = /** @type {const} */ ('function () { [native code] }')
 
 /**
  * The result of one of an object's conversion methods, `valueOf` or

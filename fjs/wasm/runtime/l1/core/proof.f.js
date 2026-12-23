@@ -50,7 +50,7 @@ const convertible = /** @type {readonly unknown[]} */ ([
 const operands = [...convertible, ...values.filter(v => typeof v === 'bigint'), 2n, -7n, '7', '1e3', ' 12 ', 'x1']
 
 /** The text of every function in L1, where JavaScript answers its source. */
-const nativeText = 'function () { [native code] }'
+const nativeText = /** @type {const} */ ('function () { [native code] }')
 
 /** A value as an engine converts it to answer what L1 does: a function by its text in L1. @type {(v: unknown) => unknown} */
 const inEngine = v => typeof v === 'function' ? nativeText : v

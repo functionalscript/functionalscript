@@ -29,7 +29,7 @@ export const kinds = () => {
 
 /** A function whose text is read and which is called. @type {() => readonly unknown[]} */
 export const called = () => {
-    const big = 'a string that is too long to be a short one'
+    const big = /** @type {const} */ ('a string that is too long to be a short one')
     /** @type {(x: string) => string} */
     const f = x => x + big
     return [String(f).length, f('y')]
