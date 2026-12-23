@@ -95,8 +95,8 @@ use nanvm_lib::vm::{Array, ToAny};
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
     let empty_array: Any = Array::default().to_any();
-    check("itself", || { strict_eq(empty_array.clone().view(), empty_array.clone().view()) }, true.to_any());
-    check("itselfSwapped", || { strict_eq(empty_array.clone().view(), empty_array.clone().view()) }, true.to_any());
+    check("itself", || { strict_eq(empty_array.view(), empty_array.view()) }, true.to_any());
+    check("itselfSwapped", || { strict_eq(empty_array.view(), empty_array.view()) }, true.to_any());
     // TODO: not yet: check("skipped", || { strict_eq(Nullish::Null.to_any().view(), Nullish::Null.to_any().view()) }, true.to_any());
     // TODO: not yet: check("skippedSwapped", || { strict_eq(Nullish::Null.to_any().view(), Nullish::Null.to_any().view()) }, true.to_any());
 }

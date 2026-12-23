@@ -40,6 +40,12 @@ pub fn array_reduce_right_body() -> Any {
     })
 }
 
+/// Evaluate all operands before the runtime lookup and keep their owners
+/// alive through the call, even when an operand is a temporary closure.
+pub fn call_try_fold(args: [VAny<'_>; 4], body: VAny<'_>) -> Any {
+    body.call_args(Values::new(&args))
+}
+
 /// The stock runtime's `tryFold(step, complete, source, initial)` for
 /// `for…of`. The step returns [done, value]. Only exhaustion calls complete.
 pub fn try_fold_body() -> Any {

@@ -141,7 +141,7 @@ export const proof = {
             staticString(0, 'default'),
             '    static ARRAY_0: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x3ff0000000000000))]);',
             '    let _b0: Any = Array::from_static(&ARRAY_0).to_any();',
-            '    [(String::from_static(&LITERAL_0), [Any::logical_and(false.to_any(), || _b0.clone()), Any::logical_and(true.to_any(), || _b0.clone())].to_array().to_any())].to_object().to_any()',
+            '    [(String::from_static(&LITERAL_0), [ViewAny::constant(StaticAny::boolean(false)).logical_and_view(|| _b0.view()).to_any(), ViewAny::constant(StaticAny::boolean(true)).logical_and_view(|| _b0.view()).to_any()].to_array().to_any())].to_object().to_any()',
         ])
     },
     // Conditional source arms remain selected Rust branches; rest reads

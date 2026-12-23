@@ -11,7 +11,7 @@
  * @import { Exp, ExpOp, Index, StepOver } from '../types.ts'
  * @import { Block } from '../../js/ast/prepare/types.ts'
  * @import { External, Literals, Options, StaticLink, Printed, Printer, Scope } from '../../rust/serializer/types.ts'
- * @import { RuntimeUses } from './types.ts'
+ * @import { RuntimeUses, _Shared } from './types.ts'
  * @import { Result } from '../../types/result/types.ts'
  */
 
@@ -108,7 +108,7 @@ export const runtimeUses = root => runtimeUsesOf([root])
 
 /**
  * Bindings supplied to a fragment are not rediscovered by target serialization.
- * @type {(mark: Printer['mark'], root: Exp, shared: readonly (readonly [Exp, string])[], text: ((e: ExpOp) => string | undefined) | undefined, runtime: string | null, known: Literals | undefined, links?: readonly StaticLink[]) => Result<{readonly block: Block, readonly external: readonly External[], readonly options: Options}, readonly unknown[]>}
+ * @type {(mark: Printer['mark'], root: Exp, shared: readonly _Shared[], text: ((e: ExpOp) => string | undefined) | undefined, runtime: string | null, known: Literals | undefined, links?: readonly StaticLink[]) => Result<{readonly block: Block, readonly external: readonly External[], readonly options: Options}, readonly unknown[]>}
  */
 const converted = (mark, root, shared, text, runtime, known, links) => {
     const analyzed = identityAnalysis(root)
@@ -129,11 +129,11 @@ const converted = (mark, root, shared, text, runtime, known, links) => {
     const parameters = generate(Math.max(0, ...params), i => args - 3 - i)
     const captures = generate(Math.max(0, ...frames), i => args - 3 - parameters.length - i)
     const base = args - 3 - parameters.length - captures.length
-    const supplied = shared.flatMap(([node, name], i) => {
+    const supplied = shared.flatMap(([node, name, view], i) => {
         // A supplied binding is a value of the fragment's own scope: the
         // same node inside a function body is that body's computation.
         const index = a.exps.findIndex((exp, j) => exp === node && a.scope[Number(j)] === -1)
-        return index === -1 ? [] : [{ index, binding: base - i, text: name }]
+        return index === -1 ? [] : [{ index, binding: base - i, text: name, view }]
     })
     /** @type {readonly External[]} */
     const external = [
@@ -159,14 +159,14 @@ const converted = (mark, root, shared, text, runtime, known, links) => {
  * One corpus expression with the names it spells, named shared operands
  * preserved by identity. Literals are built by calls and copies because
  * an expression declares no static.
- * @type {(printer: Printer) => (shared: readonly (readonly [Exp, string])[], runtime?: string | null) => (root: Exp) => Result<Printed<string>, readonly unknown[]>}
+ * @type {(printer: Printer) => (shared: readonly _Shared[], runtime?: string | null) => (root: Exp) => Result<Printed<string>, readonly unknown[]>}
  */
 export const printedExpWith = ({ mark, value }) => (shared, runtime = null) => root => okThen(({ block, external, options }) =>
     value(['block', block], options, external))(converted(mark, root, shared, undefined, runtime, undefined))
 
 /**
  * {@link printedExpWith}'s text alone.
- * @type {(printer: Printer) => (shared: readonly (readonly [Exp, string])[], runtime?: string | null) => (root: Exp) => Result<string, readonly unknown[]>}
+ * @type {(printer: Printer) => (shared: readonly _Shared[], runtime?: string | null) => (root: Exp) => Result<string, readonly unknown[]>}
  */
 const expressionWith = printer => (shared, runtime = null) => root => mapOk((/** @type {Printed<string>} */ [text]) => text)(printedExpWith(printer)(shared, runtime)(root))
 
@@ -177,7 +177,7 @@ export const expExprTagged = expressionWith(taggedPrinter)
 export const expExpr = expressionWith(plainPrinter)
 
 /** A graph scope through the common conversion and preparation passes, with any root-scope values the caller has already bound.
- * @type {(printer: Printer) => (root: Exp, text?: (e: ExpOp) => string | undefined, runtime?: string | null, shared?: readonly (readonly [Exp, string])[], known?: Literals, links?: readonly StaticLink[], tuple?: boolean) => Result<Scope, readonly unknown[]>}
+ * @type {(printer: Printer) => (root: Exp, text?: (e: ExpOp) => string | undefined, runtime?: string | null, shared?: readonly _Shared[], known?: Literals, links?: readonly StaticLink[], tuple?: boolean) => Result<Scope, readonly unknown[]>}
  */
 export const scopeWith = ({ mark, scope }) => (root, text = undefined, runtime = null, shared = [], known = undefined, links = undefined, tuple = false) => okThen(({ block, external, options }) =>
     scope(block, { ...options, tuple }, external))(converted(mark, root, shared, text, runtime, known, links))
@@ -185,11 +185,11 @@ export const scopeWith = ({ mark, scope }) => (root, text = undefined, runtime =
 /** A graph scope with its token kinds. @type {ReturnType<typeof scopeWith>} */
 export const scopeTagged = scopeWith(taggedPrinter)
 
-/** A corpus-supplied name uses the target's ordinary prepared binding spelling, with the names it spells. @type {(shared: readonly (readonly [Exp, string])[], name: string, runtime?: string | null, links?: readonly StaticLink[]) => (root: Exp) => Result<Printed<string>, readonly unknown[]>} */
+/** A corpus-supplied name uses the target's ordinary prepared binding spelling, with the names it spells. @type {(shared: readonly _Shared[], name: string, runtime?: string | null, links?: readonly StaticLink[]) => (root: Exp) => Result<Printed<string>, readonly unknown[]>} */
 export const bindingPrinted = (shared, name, runtime = null, links = undefined) => root => okThen(({ block, external, options }) =>
     plainPrinter.binding(name, ['block', block], options, external))(converted(plainPrinter.mark, root, shared, undefined, runtime, undefined, links))
 
-/** {@link bindingPrinted}'s text alone. @type {(shared: readonly (readonly [Exp, string])[], name: string, runtime?: string | null) => (root: Exp) => Result<string, readonly unknown[]>} */
+/** {@link bindingPrinted}'s text alone. @type {(shared: readonly _Shared[], name: string, runtime?: string | null) => (root: Exp) => Result<string, readonly unknown[]>} */
 export const bindingLine = (shared, name, runtime = null) => root => mapOk((/** @type {Printed<string>} */ [text]) => text)(bindingPrinted(shared, name, runtime)(root))
 
 /** A graph's own-scope read metadata. @type {(tag: string) => (root: Exp) => boolean} */
