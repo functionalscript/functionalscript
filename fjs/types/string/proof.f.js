@@ -39,6 +39,16 @@ export const proof = {
             assert(s === 'x.x.x.x.x', s)
         }
     },
+    // many items: each lands once, in order, with one separator between two,
+    // and empty items still get their separators
+    joinMany: () => {
+        /** @type {number} */
+        const n = 100_000
+        const s = join(',')(repeatList('ab')(n))
+        assertEq(s.length, 3 * n - 1)
+        assertEq(s.slice(0, 8), 'ab,ab,ab')
+        assertEq(join(',')(repeatList('')(n)).length, n - 1)
+    },
     occurrences: {
         counts: () => {
             assertEq(occurrences('a')('banana'), 3)
