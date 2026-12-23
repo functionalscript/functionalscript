@@ -6,6 +6,7 @@ use crate::{
         internal::value::{Internal, Ownership, Type, collect, from_vec},
     },
 };
+use core::mem::ManuallyDrop;
 
 /// What a string points at, in the value's `index`.
 pub(in crate::vm) mod form {
@@ -34,7 +35,23 @@ static UNITS: [u16; 0x1_0000] = {
 /// A string's code units.
 #[derive(Clone)]
 #[repr(transparent)]
-pub struct String(Any);
+pub struct String(ManuallyDrop<Any>);
+
+/// A value known to be a string is let go of as one, with no type to find.
+impl Drop for String {
+    #[inline]
+    fn drop(&mut self) {
+        // SAFETY: the value is a string, holds one reference to what it
+        // points at, and gives it up here; the `Any` inside does not drop.
+        unsafe { crate::vm::storage::drop_string(self.0.internal()) };
+    }
+}
+
+impl String {
+    const fn of(value: Any) -> Self {
+        Self(ManuallyDrop::new(value))
+    }
+}
 
 // SAFETY: transparent over an `Any`, which every constructor makes a string.
 unsafe impl Typed for String {
@@ -42,15 +59,19 @@ unsafe impl Typed for String {
 }
 
 impl String {
+    pub(in crate::vm) fn view(&self) -> crate::vm::ViewAny<'_> {
+        self.0.view()
+    }
+
     pub(in crate::vm) fn literal(constant: &'static StaticString) -> Self {
-        Self(constant.any())
+        Self::of(constant.any())
     }
 
     /// The string of the one code unit `u`, which nothing has to allocate.
     pub(in crate::vm) fn of_unit(u: u16) -> Self {
         let unit: *const u16 = &UNITS[usize::from(u)];
         // SAFETY: one unit that lives as long as the program.
-        Self(unsafe {
+        Self::of(unsafe {
             Any::from_internal(Internal::pointer(
                 Ownership::Static,
                 Type::String,
@@ -63,7 +84,7 @@ impl String {
 
     fn owned((data, len): (*const u8, u32)) -> Self {
         // SAFETY: a new block of `len` units, kept once.
-        Self(unsafe {
+        Self::of(unsafe {
             Any::from_internal(Internal::pointer(
                 Ownership::Dyn,
                 Type::String,
