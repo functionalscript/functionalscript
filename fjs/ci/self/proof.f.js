@@ -56,7 +56,20 @@ export const proof = {
         const generated = unwrap(parseGitHubAction(unwrap(jsonParse(workflowOf(main())))))
         assertStructurallySame(generated, repositoryWorkflow)
         const checks = ciWorkflow({ nodeExtra: () => [], sourceJobs: { [selfCompileJobId]: selfCompileJob }, packageConsumer, smart: true })(true)
-        assertStructurallySame(generated, checks)
+        assertStructurallySame({ ...generated, jobs: checks.jobs }, checks)
+        assertStructurallySame(Object.keys(generated.jobs), Object.keys(checks.jobs))
+        for (const id of Object.keys(checks.jobs)) {
+            const job = assertNotNullish(entry(generated.jobs, id))
+            const original = assertNotNullish(entry(checks.jobs, id))
+            assertEq(original.environment, undefined)
+            const environment = id === 'lookup'
+                ? "${{ github.event_name == 'pull_request' && 'ci-approval' || 'ci-automatic' }}"
+                : "${{ github.event_name == 'pull_request' && needs.lookup.result != 'success' && 'ci-approval' || 'ci-automatic' }}"
+            assertStructurallySame(job, { ...original, environment })
+            if (id !== 'lookup') {
+                assert(job.needs?.includes('lookup') === true)
+            }
+        }
         // A job of its own writes the compiler twice and compares the
         // writes, as one cached check, with a limit of its own; the
         // canonical source job has none of it and keeps the general limit.
