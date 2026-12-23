@@ -36,7 +36,7 @@ the source tree stays untouched.
       In [merge group 41787698434](https://github.com/functionalscript/functionalscript/actions/runs/41787698434)
       these jobs took 58 to 119 seconds each. A shared lookup now skips
       test runners for jobs that passed on the same root tree.
-- [ ] Use native Git for individual check lookups in `ci init`.
+- [x] Use native Git for individual check lookups in `ci init`.
 - [ ] Measure cache addition cost at CI scale before changing the writer.
 
 ### Related
