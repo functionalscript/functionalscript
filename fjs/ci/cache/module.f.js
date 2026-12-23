@@ -42,6 +42,7 @@ import { select } from './inputs/module.f.js'
 import { main as publish } from './publish/module.f.js'
 
 const digest = computeSync(sha256)
+const streamDigest = contentKey(sha256)
 
 /** All version pins contribute to the cache contract. @type {typeof import('../config/module.f.js')} */
 const pins = { actions, bun, deno, images, jobTimeout, node, rust, selfCompileTimeout, spidermonkey, typescript, wasmer, wasmPlatformTimeout, wasmtime }
@@ -197,7 +198,7 @@ export const lookup = ({ env }) => {
  * @returns {Effect<O, boolean, IoChannel>}
  */
 export const matchesManifest = (key, chunks) =>
-    mapStep(contentKey(sha256)(chunks), actual => actual === key)
+    mapStep(streamDigest(chunks), actual => actual === key)
 
 /** @type {(options: NodeProgramOptions) => Effect<NodeOp, 0, number>} */
 export const init = ({ env }) => {

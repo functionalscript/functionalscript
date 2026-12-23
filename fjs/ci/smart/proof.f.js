@@ -180,7 +180,7 @@ export const proof = /** @type {const} */ ({
         assertEq(stepWith(source, fetchCache)['continue-on-error'], true)
         const publish = stepWith(source, 'mise exec -- npm start ci publish')
         assertEq(publish['continue-on-error'], true)
-        const allowed = "github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)"
+        const allowed = /** @type {const} */ ("github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)")
         assertEq(publish.if, `(success() || steps.init.outcome == 'success') && ${allowed}`)
         assertStructurallySame(publish.env, {
             GIT_AUTHOR_NAME: 'github-actions[bot]',

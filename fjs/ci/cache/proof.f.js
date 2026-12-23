@@ -58,6 +58,7 @@ const trees = treesOf(files)
 const inputs = inputKeys(trees)
 
 const idOf = of(20)
+const digest = computeSync(sha256)
 const sourceId = idOf('blob', ascii('source'))
 const regular = /** @type {const} */ ({ mode: ascii('100644'), name: ascii('package.json'), oid: sourceId })
 const tree = toArray(writeTree(20)([regular]))
@@ -304,8 +305,8 @@ export const proof = /** @type {const} */ ({
     largeManifest: () => {
         // One full vector plus one byte exceeded the old collectRead limit.
         const first = vec(maxLength)(0n)
-        const chunks = [first, vec8(1n)]
-        const key = computeSync(sha256)(chunks)
+        const chunks = /** @type {const} */ ([first, vec8(1n)])
+        const key = digest(chunks)
         assertEq(assertOk(pureResult(matchesManifest(key, fromList(chunks)))), true)
         assertEq(assertOk(pureResult(matchesManifest(key, fromList([first, vec8(2n)])))), false)
     },
