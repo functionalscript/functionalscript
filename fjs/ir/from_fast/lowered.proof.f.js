@@ -933,8 +933,12 @@ export const proof = {
         assertEq(program('export const f = o => o.every?.(0)').includes('l1.every('), true)
         assertEq(program('export const f = o => o.at?.(0).x').includes('"x"'), true)
         assertEq(assertError(over({}, 'export const f = o => ((1n + 2n) + o).at?.(0)', programRuntime)), 'f: add of int(3, 3) and any is not in this slice')
-        // A call after a guarded chain in parentheses escapes the chain's short circuit, which this slice does not lower.
-        assertEq(assertError(over({}, 'export const f = o => (o?.f)(1)', programRuntime)), 'f: a guarded or asserted step after ?. is not in this slice')
+        // A call after a guarded chain in parentheses escapes the chain's short circuit: it calls `undefined` there.
+        const escaped = program('export const f = o => (o?.f)(1)')
+        assertEq(escaped.split('l1.call(').length > program('export const f = o => o?.f(1)').split('l1.call(').length, true)
+        assertOk(over({}, 'export const f = o => (o.at?.(0).g)(1)', programRuntime))
+        assertEq(assertError(over({}, 'export const f = o => (o?.f)(...(1n + 2n))', programRuntime)), 'f: a spread of int(3, 3) is not in this slice')
+        assertEq(assertError(over({}, 'export const f = o => (o?.map?.(1).g)(1)', programRuntime)), 'f: the guarded call of map is not in this slice')
         assertEq(assertError(over({}, 'export const k = 1', programRuntime)), 'k: an export that is not a function is not in this slice')
         assertEq(program('export const f = o => o?.a.b(1)'), [
             'const #n0: any.only(number) =',

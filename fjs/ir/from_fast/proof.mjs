@@ -281,6 +281,8 @@ const identityAbandons = /** @type {const} */ (['exc', 'm8a', 'm8b', 'w5'])
 const fromOwnedFields = (debug = false) => assertOk(lifetime(fromText(new URL('./ownedfields.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromFallthrough = (debug = false) => assertOk(lifetime(fromText(new URL('./fallthrough.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromOptCalls = (debug = false) => assertOk(lifetime(fromText(new URL('./optcalls.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+/** The calls of a guarded chain in parentheses in `optcalls.f.js`. */
+const escapedCalls = /** @type {const} */ (['escaped', 'escapedSpread', 'escapedCall', 'escapedMethod', 'escapedOrder', 'escapedNone'])
 /** The calls of helpers of the module, lowered with no bound on inlining, or with `inlineLimit`. @type {(limit?: number, debug?: boolean) => Module} */
 const fromOutlines = (limit, debug = false) => assertOk(lifetime(fromText(new URL('./outlines.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(limit === undefined ? {} : { inlineLimit: limit }), ...(debug ? { debug: true } : {}) })))
 /** The member functions of the specification that L1 has a body for. @type {(debug?: boolean) => Module} */
@@ -2181,8 +2183,8 @@ export const proof = {
     immediateRunBound: () => runPrograms(fromImmediate(0), immediatePrograms, Object.keys(immediatePrograms)),
     immediateRunBoundDebug: () => runPrograms(fromImmediate(0, true), immediatePrograms, Object.keys(immediatePrograms)),
     // Guarded calls, with release and debug heaps alike: a callee that is no function throws as JavaScript's does.
-    optCallsRun: () => runPrograms(fromOptCalls(), optCallPrograms, ['call', 'member', 'chain', 'thenRead', 'method', 'methodChain', 'stringMethod', 'arrayMethod', 'arrayFilter', 'spreadAny']),
-    optCallsRunDebug: () => runPrograms(fromOptCalls(true), optCallPrograms, ['call', 'member', 'chain', 'thenRead', 'method', 'methodChain', 'stringMethod', 'arrayMethod', 'arrayFilter', 'spreadAny']),
+    optCallsRun: () => runPrograms(fromOptCalls(), optCallPrograms, ['call', 'member', 'chain', 'thenRead', 'method', 'methodChain', 'stringMethod', 'arrayMethod', 'arrayFilter', 'spreadAny', ...escapedCalls]),
+    optCallsRunDebug: () => runPrograms(fromOptCalls(true), optCallPrograms, ['call', 'member', 'chain', 'thenRead', 'method', 'methodChain', 'stringMethod', 'arrayMethod', 'arrayFilter', 'spreadAny', ...escapedCalls]),
     // Member functions of the specification, each against JavaScript, with release and debug heaps alike.
     membersRun: () => runPrograms(fromMembers(), memberPrograms, Object.keys(memberPrograms)),
     membersRunDebug: () => runPrograms(fromMembers(true), memberPrograms, Object.keys(memberPrograms)),
