@@ -422,6 +422,7 @@ export const proof = {
         productStuck: () => fine(overL0([], string, field(stuck(['product', [['x', string]]]), 'x'))),
         // A name that a match, a loop or a function binds is a local's, as a let's is.
         localNames: () => {
+            /** @type {string} */
             const message = "f: a local is named p[x], and a name with [ is a field's"
             assertEq(why(overL0([own('v', any)], u(31), match(get('v'), [[['string'], 'p[x]', length(get('p[x]'))], [null, null, lit(u(31), 0n)]]))), message)
             assertEq(why(overL0([], f64, loop('L', [['p[x]', f64, one]], () => one))), message)
