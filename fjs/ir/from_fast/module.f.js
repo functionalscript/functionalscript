@@ -58,7 +58,7 @@ import { fromValues, values as setValues } from '../../types/string_set/module.f
 import { freeBindings } from '../../js/ast/control/module.f.js'
 import { closuresOf, member } from './group/module.f.js'
 import { guarded, guardedMethod, unstep } from './guard/module.f.js'
-import { aligned, anyOf, globals, binary, bind, bindAll, boxedFor, boxedParts, boxes, breaks, calleeOf, calling, choiceOf, builtOf, codeParams, fixedCall, fixedOf, madeOf, comparable, completes, condition, count, exceeds, exitTerm, firstCast, framedRecord, holding, indexed, left, local, loopTerm, loose, meaning, nameOf, narrow, objectOfRecord, outlinedCall, padded, pickedOf, readsLocal, recordsIn, same, sameTerm, sequence, spreadBy, spreadObject, spreadRecords, stringIs, unary, unwrapped, viaL1, yieldsNone } from './flow/module.f.js'
+import { aligned, anyOf, globals, binary, bind, bindAll, boxedFor, boxedParts, boxes, breaks, calleeOf, calling, choiceOf, builtOf, codeParams, fixedCall, fixedOf, madeOf, comparable, completes, condition, count, exceeds, exitTerm, firstCast, framedRecord, holding, indexed, left, local, loopTerm, loose, meaning, nameOf, narrow, objectOfRecord, outlinedCall, calledOf, memberOf, ofConstant, pickedOf, readsLocal, recordsIn, same, sameTerm, sequence, spreadBy, spreadObject, spreadRecords, stringIs, unary, unwrapped, viaL1, yieldsNone } from './flow/module.f.js'
 import { boundHelpers, boundStatics, helperBodies, helperLength } from './bind/module.f.js'
 import { helperCode, helperCodeOf, helperFrame, helperValueOf } from './bound/module.f.js'
 
@@ -930,7 +930,7 @@ const callTerm = (lowerValue, scope, callee, items) => {
         default: {
             const xs = values(lowerValue, scope, vs)
             if (xs[0] === 'error') { return xs }
-            if (m[0] === 'function') { return ok(call('self', m[1], boxedFor(scope, m[1], padded(scope, m[1], xs[1])))) }
+            if (m[0] === 'function' || m[0] === 'code') { return calledOf(scope, m, xs[1], () => valueCall(lowerValue, scope, callee, items)) }
             // An operator of the IR takes floats: a static's argument of another type calls the static's body, where L1 has one.
             // Each static that is an operator is bound to a body.
             const name = `l1.${assertNotNullish(boundStatics.find(([id]) => staticOp(id) === m[1]))[1]}`
@@ -1029,7 +1029,7 @@ const named = (lowerValue, scope, m) => {
         : m[0] === 'refused' ? no(m[1])
         : tag !== undefined ? ok(lit(f64c, tag[1]))
         : m[0] === 'errors' ? no("L1's error table as a value is not in this slice: a term reads one of its errors")
-        : m[0] === 'function' && m[2] !== null ? ok(constant('self', m[2]))
+        : (m[0] === 'function' || m[0] === 'code') && m[2] !== null ? ok(constant('self', m[2]))
         : m[0] === 'closure' ? ok(get(m[2]))
         : m[0] === 'module' ? shared(lowerValue, scope, m[1])
         : m[0] === 'static' ? lowerValue(scope, /** @type {Value} */ ([m[1]]))
@@ -1401,17 +1401,6 @@ const reads = collect(t => t[0] === 'constant' && t[1] === 'self' ? [t[2]] : [])
 const typesOf = done => done.flatMap(([, r]) => r[0] === 'ok' ? [/** @type {const} */ ([r[1][0], r[1][1].type])] : [])
 
 /**
- * What a read of a constant stands for: its term, which borrows it, or why
- * the lowering refused it. The normalization defines a constant before
- * anything that reads it.
- *
- * @type {(made: Result<readonly [string, ConstantOf<Term>], string> | undefined) => Result<_Meaning, string>}
- */
-const ofConstant = made => made === undefined ? error('a constant that is read before its definition is not in this slice')
-    : made[0] === 'error' ? made
-    : ok(['term', constant('self', made[1][0])])
-
-/**
  * The constants that the module keeps, those after `c` first, and what
  * they and the functions read: `c` is kept where one of them reads it.
  *
@@ -1603,8 +1592,10 @@ const lowerAvoiding = (signatures, runtime, avoided) => ({ statements, exit }, i
         const helper = f.group === undefined && helpers.some(([k, g]) => k === name && g === f)
         return ['function', name, helper ? assertNotNullish(closureOf(f)).shared : null]
     }
-    /** A member of a group of the module: the constant that holds its one value. @type {(f: FastFunction) => Result<_Meaning, string>} */
-    const groupMember = f => ok(['term', constant('self', assertNotNullish(assertNotNullish(closureOf(f)).shared))])
+    /** What the constant `name` stands for where it is the one value of a function of the module. @type {(name: string) => _Meaning | null} */
+    const sharedOf = name => { const c = closures.find(([, x]) => x.shared === name); return c === undefined ? null : memberOf(fixedOf(interfaces, c[0], c[1].group), c[1].code, name) }
+    /** A member of a group of the module: its code, where that is fixed, and the constant that holds its one value. @type {(f: FastFunction) => Result<_Meaning, string>} */
+    const groupMember = f => { const c = assertNotNullish(closureOf(f)); return ok(memberOf(fixedOf(interfaces, f, c.group), c.code, assertNotNullish(c.shared))) }
     /**
      * What a term that the lowering makes reads where it reads `b`, once it
      * has made the constants in `done`: a function, which it calls or
@@ -1619,7 +1610,7 @@ const lowerAvoiding = (signatures, runtime, avoided) => ({ statements, exit }, i
         return mine !== undefined ? ok(functionOf(mine[0], mine[1]))
             : g === undefined || g[0] === 'args' ? error("a capture of the module's imports is not in this slice")
             : g[0] === 'refused' ? error(g[1])
-            : g[0] === 'constant' ? ofConstant(done.find(([x]) => x === b)?.[1])
+            : g[0] === 'constant' ? ofConstant(done.find(([x]) => x === b)?.[1], sharedOf)
             : g[0] !== 'function' ? ok(g)
             : exported !== undefined ? error(`${exported[0]} has no signature`)
             // A member of a group of the module is called through its constant, never inlined: its copies would never end.
