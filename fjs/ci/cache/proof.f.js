@@ -83,7 +83,7 @@ const withGitResult = (outcome, target = commitId, rootId = hexText(treeId), mod
         ...virtualOperationMap,
         execFile: (command, args) => state => {
             assertEq(command, 'git')
-            const ref = 'refs/heads/build-cache'
+            const ref = /** @type {const} */ ('refs/heads/build-cache')
             if (args[0] === 'for-each-ref') {
                 assertStructurallySame(args, ['for-each-ref', '--format=%(refname) %(objectname)', ref])
                 const tip = virtual(state)(readUtf8File(`.git/${ref}`))[1]

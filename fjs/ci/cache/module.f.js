@@ -216,11 +216,13 @@ const cached = (tip, key) => {
     if (tip === null) { return pureOk(false) }
     const path = toPath(key)
     const commit = hexText(tip)
-    return step(listTree(commit, [path]), lines => {
-        if (!lines.some(line => line.startsWith('100644 blob ') && line.endsWith(`\t${path}`))) { return pureOk(false) }
-        const read = execFile('git', ['cat-file', 'blob', `${commit}:${path}`], { maxBuffer: 16 * 1024 * 1024 })
-        return step(read, ({ stdout }) => matchesManifest(key, fromList(u8ListToMaxVecChunksMsb(stringToU8List(stdout)))))
-    })
+    const listed = listTree(commit, [path])
+    const blob = step(listed, lines => lines.some(line => line.startsWith('100644 blob ') && line.endsWith(`\t${path}`))
+        ? execFile('git', ['cat-file', 'blob', `${commit}:${path}`], { maxBuffer: 16 * 1024 * 1024 })
+        : pureOk(null))
+    return step(blob, result => result === null
+        ? pureOk(false)
+        : matchesManifest(key, fromList(u8ListToMaxVecChunksMsb(stringToU8List(result.stdout)))))
 }
 
 /** @type {(options: NodeProgramOptions) => Effect<NodeOp, 0, number>} */
