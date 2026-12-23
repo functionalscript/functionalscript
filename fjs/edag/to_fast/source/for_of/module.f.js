@@ -19,7 +19,8 @@
  */
 
 import { assert } from '../../../../asserts/module.f.js'
-import { established, firstFold, foldHelper, held, ref, substituted } from './fold.f.js'
+import { established, firstFold, foldHelper, guardOf, held, ref, substituted } from './fold.f.js'
+import { exited } from './exits.f.js'
 import { isSpread, operatorOperands, unskipped } from '../../../../js/ast/module.f.js'
 import { countNodes, exitValues, foldNodes, mapValues, reads, rebuild } from '../../../../js/ast/control/module.f.js'
 import { ends, forOfLoopOf, mapEnds } from '../../../../js/ast/loop/for_of/module.f.js'
@@ -209,9 +210,6 @@ const dissolved = (values, asSource) => (block, index, { id, target, test, curso
     return forOfLoopOf(candidate, place - 1 + constants.length) === null ? null : candidate
 }
 
-/** The guard of a value that is read without evaluating anything: the value where it is an array, and else an array of what it iterates. @type {(input: Value) => Value} */
-const guardOf = input => ['if', ['instanceof', input, 'Array'], { statements: [], exit: ['yield', [input]] }, { statements: [], exit: ['yield', [['array', [['...', input]]]]] }]
-
 /** Whether a conditional is the guard of such a value. @type {(value: readonly ['if', Value, Block, Block]) => boolean} */
 const isGuard = value => {
     const test = value[1]
@@ -381,7 +379,7 @@ const pass = (block, { holds, passed, privateFolds }, inherited, asSource) => {
         /** @type {(k: number) => Task<Result<Block, string>>} */
         const attempt = k => k === sites.length ? each(block, 0) : bind(fresh(0), first => {
             const [fold, place] = sites[Number(k)]
-            const made = folded(holds, block, place, fold, first, asSource)
+            const made = folded(holds, block, place, fold, first, asSource) ?? (asSource ? null : exited(holds, block, place, fold, first))
             return made === null ? call(() => attempt(k + 1)) : bind(fresh(after(made) - first), () => each(made, 0))
         })
         return attempt(0)

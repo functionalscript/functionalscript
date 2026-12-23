@@ -206,6 +206,36 @@ As decided:
 4. Count the folds left in the compiler; F3 only if enough remain.
 5. Measure the compiler-through-WASM run before and after.
 
+## Results so far
+
+F2 (2) is a separate pass for loops that need not be source,
+[`exits.f.js`](../../../fjs/edag/to_fast/source/for_of/exits.f.js), which
+`forOfLoops` tries where `folded` refuses. Each end of a round of the
+shared step either continues with the next state or breaks with what the
+fold would answer, so the loop has one result, the fold's answer, and the
+code after it reads that answer as before.
+
+| Step | Folds left in the compiler (`fjs/stable.f.js`, FAST walk) |
+|---|---|
+| none | 107 |
+| F1 (#4883) | 48 |
+| F2 (1) (#4884) | 45 |
+| F2 (2) | 18 |
+
+Of the 18 left, 12 are not the first work of their statement (inside an
+object literal, a spread, or an argument after another one), and 6 have a
+step whose body is itself a loop. A few of the 12 are not source `for…of`
+at all (EDAG data that names `tryFold`).
+
+| Program (n = 500, 1,000 items, Node 26) | Before | After |
+|---|---|---|
+| `forOf` (F1) | 192 ms | 11 ms |
+| `forOf2` (F2 (1)) | 200 ms | 11–13 ms |
+| `forOf2` with `if (x > 5000) { return -1 } if (x < 0) { break }` (F2 (2)) | 208 ms | 16 ms |
+
+With 18 folds left, F3 is worth little: hoisting a fold that is not first
+in its statement would take most of the 12, and is the better next step.
+
 ## What is left after this
 
 The recovered loop still costs about 25 ns per item against V8's 1.6: each
