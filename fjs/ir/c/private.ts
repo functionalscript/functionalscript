@@ -5,7 +5,7 @@
  */
 
 import type { OrderedMap } from '../../types/ordered_map/types.ts'
-import type { Type, Typed } from '../types.ts'
+import type { SealedDef, Type, Typed } from '../types.ts'
 import type { List } from '../../types/list/types.ts'
 
 /** The C type of a scalar: a word of a range, by its width and signedness, or a `double`. */
@@ -52,11 +52,43 @@ export type _Target =
     | readonly ['loop', label: string, params: readonly _Local[]]
     | readonly ['return', type: Type]
 
-/** A function of the module: its C name, its parameters' types and its result. */
+/** The sealed types that a module's terms name: by the module that names each, then by its name. */
+export type _Sealed = OrderedMap<OrderedMap<SealedDef>>
+
+/**
+ * A constant that a term reads: the C names of its scalars, its type, and
+ * the C name of its `ready` flag, where it is guarded, or `null`.
+ */
+export type _Constant = readonly [names: readonly string[], type: Type, ready: string | null]
+
+/**
+ * A string literal of a module: its key, its type and the static that holds
+ * it; the host's function that makes it from its units at `address`, or
+ * `null` where its bits are known, ORed with `address` where it is a block
+ * of the data segment.
+ */
+export type _Literal = {
+    readonly key: string
+    readonly type: Type
+    readonly symbol: string
+    readonly maker: string | null
+    readonly units: number
+    readonly address: number
+    readonly bits: bigint | null
+    readonly block: boolean
+}
+
+/**
+ * A function that a term calls: its C name, its parameters' types, its
+ * result, and the index of the parameter that it gives back, `returns`, or
+ * `null`: a C function of the host that answers nothing, and the caller
+ * reads that argument again.
+ */
 export type _Callee = {
     readonly symbol: string
     readonly params: readonly Type[]
     readonly result: Type
+    readonly returns: number | null
 }
 
 /**
@@ -68,7 +100,20 @@ export type _Env = {
     readonly locals: OrderedMap<_Local>
     readonly labels: OrderedMap<_Target>
     readonly next: number
-    readonly functions: OrderedMap<_Callee>
+    /** The functions that a term may call, by their module, `self` or an interface's name, then by their names. */
+    readonly modules: OrderedMap<OrderedMap<_Callee>>
+    /** The sealed types that the module's terms name, by their module, then by their names. */
+    readonly sealed: _Sealed
+    /** The constants that a term may read, by their module, `self` or an interface's name, then by their names. */
+    readonly constants: OrderedMap<OrderedMap<_Constant>>
+    /** The index in the table of each function whose code a term takes. */
+    readonly codes: OrderedMap<number>
+    /** The signature of each C pointer type of the table's functions, by its text, which `fjst_signature` holds. */
+    readonly signatures: OrderedMap<number>
+    /** How many functions the table holds. */
+    readonly tableSize: number
+    /** The static of each string literal, by its type and spelling. */
+    readonly literals: OrderedMap<string>
     readonly where: string
     /** The indent of the statements written here. */
     readonly indent: string

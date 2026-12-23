@@ -7,7 +7,8 @@
  * for the count and one for each variable. Anything else stays as it was,
  * so a helper that is not such a loop keeps its meaning and its spelling.
  *
- * Only the source writer runs this, after its other loop preparation.
+ * The source writer runs this, after its other loop preparation, and the
+ * IR's lowering runs {@link forOfLoops}, whose loops need not be source.
  *
  * @module
  *
@@ -17,7 +18,10 @@
  * @import { _Facts, _Helper } from './types.ts'
  */
 
-import { firstFold, foldHelper, held } from './fold.f.js'
+import { assert } from '../../../../asserts/module.f.js'
+import { established, firstFold, foldHelper, guardOf, held, ref, substituted } from './fold.f.js'
+import { exited } from './exits.f.js'
+import { hoisted } from './hoist.f.js'
 import { isSpread, operatorOperands, unskipped } from '../../../../js/ast/module.f.js'
 import { countNodes, exitValues, foldNodes, mapValues, reads, rebuild } from '../../../../js/ast/control/module.f.js'
 import { ends, forOfLoopOf, mapEnds } from '../../../../js/ast/loop/for_of/module.f.js'
@@ -28,30 +32,43 @@ import { empty, mapEntries, mapGet, mapHas, mapSet } from '../../../../types/map
 import { structurallySame } from '../../../../types/object/structurally_same/module.f.js'
 import { ok, unwrap } from '../../../../types/result/module.f.js'
 
-/** @type {(id: BindingId) => Value} */
-const ref = id => ['ref', id]
-
-/** Whether a value is read without evaluating anything. @type {(value: Value) => boolean} */
-const established = value => !(value instanceof Array) || value[0] === 'ref'
-
 /** A binding that can disappear when its last reader is removed. @type {(value: Value) => boolean} */
 const inert = value => !(value instanceof Array) || value[0] === 'ref'
     || value[0] === 'array' && value[1].every(item => !isSpread(item) && established(item))
     || value[0] === 'function' && value[1].captures.every(capture => established(capture.value))
 
+/** An exit whose first value is `value`, or null for a terminal loop, whose initial values its own statement makes. @type {(exit: Block['exit'], value: Value) => Block['exit'] | null} */
+const withFirst = (exit, value) => {
+    switch (exit[0]) {
+        case 'yield': { return ['yield', [value, ...exit[1].slice(1)]] }
+        case 'continue':
+        case 'break': { return [exit[0], exit[1], [value, ...exit[2].slice(1)]] }
+        case 'return': { return ['return', exit[1], value] }
+        case 'throw': { return ['throw', value] }
+        case 'loop': { return null }
+    }
+}
+
 /** @type {(block: Block, index: number) => Block} */
 const without = ({ statements, exit }, index) => ({ statements: statements.filter((_, at) => at !== index), exit })
 
-/** `value` wherever a block reads one of `from`. @type {(from: readonly BindingId[], to: readonly Value[]) => (block: Block) => Block} */
-const substituted = (from, to) => mapValues(value => {
-    const at = value instanceof Array && value[0] === 'ref' ? from.indexOf(value[1]) : -1
-    return at === -1 ? value : to[Number(at)]
-})
+/** The state an end continues with, out of the one array that it is written in, which holds no spread: no end {@link misstates}. @type {(values: readonly Value[]) => readonly Value[]} */
+const unpacked = ([state]) => {
+    assert(state instanceof Array && state[0] === 'array', state)
+    return /** @type {readonly Value[]} */ (state[1])
+}
 
-/** The state an end continues with, out of the array it is written in. @type {(values: readonly Value[]) => readonly Value[]} */
-const unpacked = values => {
-    const [state] = values
-    return values.length === 1 && state instanceof Array && state[0] === 'array' && !state[1].some(isSpread) ? /** @type {readonly Value[]} */ (state[1]) : values
+/**
+ * Whether a node is a block that continues a loop with anything but one
+ * array of `count` items, written there with no spread: a state that the
+ * next round cannot read by position.
+ *
+ * @type {(target: _Helper['target'], count: number) => (node: Value | Block) => boolean}
+ */
+const misstates = (target, count) => node => {
+    if (node === null || typeof node !== 'object' || node instanceof Array || node.exit[0] !== 'continue' || node.exit[1] !== target) { return false }
+    const [state, ...more] = node.exit[2]
+    return more.length !== 0 || !(state instanceof Array) || state[0] !== 'array' || state[1].length !== count || state[1].some(isSpread)
 }
 
 /**
@@ -96,6 +113,8 @@ const helperOf = holds => statement => {
     if (!structurallySame(fn, expected) || branch[4].exit[1] !== target || names.some(found => found.length !== 1)
         || !structurallySame(exitValues(answer).map(value => held(holds, value)), [['array', variables.map(ref)]])
         || reads(state)(body) !== projections.length || !fn.captures.every(capture => established(capture.value))) { return null }
+    // Every round continues with the whole state, written out: a state that is spread or of another size stays a call.
+    if (countNodes(misstates(target, names.length))(branch[3]) !== 0) { return null }
     return {
         id: statement[1], target, test: exitValues(inline({ statements: [], exit: ['yield', [branch[2]]] }).exit)[0],
         cursor, variables, round: mapEnds(target, unpacked)(inline(branch[3])),
@@ -121,6 +140,9 @@ const callOf = (id, value) => {
     return null
 }
 
+/** Whether a node is a block that exits by a `break` of a loop. @type {(target: _Helper['target']) => (node: Value | Block) => boolean} */
+const leaves = target => node => node !== null && typeof node === 'object' && !(node instanceof Array) && node.exit[0] === 'break' && node.exit[1] === target
+
 /**
  * A block whose helper at `index` is dissolved into the loop it is, or
  * null where a reading fails. The helper is read once, as the callee of a
@@ -131,18 +153,28 @@ const callOf = (id, value) => {
  * and nothing else may read the guard's array. A variable no round changes
  * leaves the state: it is read as its value at entry, or as one definition
  * of that value where reading it twice would evaluate it twice. The
- * results are numbered from `first`.
+ * results are numbered from `first`, and the definitions of initial values
+ * of changed variables follow them.
  *
- * @type {(values: _Facts['holds']) => (block: Block, index: number, helper: _Helper, first: BindingId) => Block | null}
+ * For `asSource`, the block is one that source can write: the guard stands
+ * right before the loop, after the definitions of variables no round
+ * changes, so it must read as a source `for…of`. Otherwise every statement
+ * keeps its place, the guard before what followed it, and the loop and
+ * those definitions stand where the call stood, so the values are made in
+ * the order the fold made them, and the loop need not read as source.
+ *
+ * @type {(values: _Facts['holds'], asSource: boolean) => (block: Block, index: number, helper: _Helper, first: BindingId) => Block | null}
  */
-const dissolved = values => (block, index, { id, target, test, cursor, variables, round }, first) => {
+const dissolved = (values, asSource) => (block, index, { id, target, test, cursor, variables, round }, first) => {
     const rest = without(block, index)
     const calls = [...rest.statements.map(statement => statement[0] === 'define' && statement[3] === 'required' ? callOf(id, statement[2]) : null),
         exitValues(rest.exit).reduce(/** @type {(found: ReturnType<typeof callOf>, value: Value) => ReturnType<typeof callOf>} */ ((found, value) => found ?? callOf(id, value)), null)]
     const site = calls.flatMap((made, place) => made === null ? [] : [{ made, place }])[0]
     const items = rest.statements.flatMap(statement => statement[0] === 'define' && structurallySame(test, ['<', ref(cursor), ['.', ref(statement[1]), 'length']]) ? [statement[1]] : [])[0]
     const guard = rest.statements.findIndex(statement => statement[0] === 'define' && statement[1] === items)
-    if (site === undefined) { return null }
+    // A round that leaves the loop early hands it the helper's answer, an array, where the loop's end hands
+    // its variables: the helper stays.
+    if (site === undefined || countNodes(leaves(target))(round) !== 0) { return null }
     const { made, place } = site
     if (items === undefined || guard >= place || reads(id)(rest) !== 1 || made[2].length !== 1
         || rest.statements.slice(guard + 1, place).some(statement => statement[0] !== 'define')) { return null }
@@ -150,6 +182,9 @@ const dissolved = values => (block, index, { id, target, test, cursor, variables
     const tuple = isSpread(argument) ? null : held(values, argument)
     if (!(tuple instanceof Array) || tuple[0] !== 'array' || tuple[1].length !== variables.length + 1 || tuple[1].some(isSpread)) { return null }
     const [zero, ...initial] = /** @type {readonly Value[]} */ (tuple[1]).map((element, k) => tuple === argument || !(element instanceof Array) ? element : /** @type {Value} */ (['.', argument, k]))
+    // The state makes the first cursor before the first values of the variables, and a loop makes it after the
+    // definitions of those: where making it evaluates something, the helper stays.
+    if (!established(zero)) { return null }
     const calling = rest.statements[Number(place)]
     const named = calling !== undefined && calling[0] === 'define' && calling[2] === made ? calling[1] : null
     /** Which variable a node reads of the helper's answer, or -1. @type {(node: Value | Block) => number} */
@@ -166,32 +201,44 @@ const dissolved = values => (block, index, { id, target, test, cursor, variables
     const outcome = variables.map((variable, k) => changed[Number(k)] ? ref(results[Number(k)]) : established(initial[Number(k)]) ? initial[Number(k)] : ref(variable))
     const counted = mapEnds(target, next => [...next.slice(0, 1), ...kept(next.slice(1))])(
         substituted(variables, variables.map((variable, k) => changed[Number(k)] ? ref(variable) : outcome[Number(k)]))(round))
+    // Where every statement keeps its place, each initial value that is
+    // made is defined before the loop, in the order the state tuple makes
+    // them, and a changed variable starts from its definition.
+    const entry = asSource ? initial : initial.map((value, k) => changed[Number(k)] && !established(value) ? ref(first + variables.length + k) : value)
     /** @type {Statement} */
-    const loop = ['loop', { target, parameters: [cursor, ...kept(variables)], initial: [zero, ...kept(initial)], results: kept(results), body: {
+    const loop = ['loop', { target, parameters: [cursor, ...kept(variables)], initial: [zero, ...kept(entry)], results: kept(results), body: {
         statements: [['if', [], test, counted, { statements: [], exit: ['break', target, kept(variables).map(ref)] }]],
         exit: ['yield', []],
     } }]
-    const constants = variables.flatMap((variable, k) => changed[Number(k)] || established(initial[Number(k)]) ? []
-        : [/** @type {Statement} */ (['define', variable, initial[Number(k)], 'required'])])
+    const constants = variables.flatMap((variable, k) => established(initial[Number(k)]) || changed[Number(k)] && asSource ? []
+        : [/** @type {Statement} */ (['define', changed[Number(k)] ? first + variables.length + k : variable, initial[Number(k)], 'required'])])
     const moved = mapValues(value => answered(value) === -1 ? value : outcome[Number(answered(value))])(rest)
+    const following = moved.statements.slice(named === null ? place : place + 1).filter(statement => statement[0] !== 'define' || !results.includes(statement[1]))
+    if (!asSource) { return { statements: [...moved.statements.slice(0, place), ...constants, loop, ...following], exit: moved.exit } }
     /** @type {Block} */
     const candidate = { statements: [
         ...moved.statements.slice(0, guard), ...moved.statements.slice(guard + 1, place), ...constants,
-        moved.statements[Number(guard)], loop,
-        ...moved.statements.slice(named === null ? place : place + 1).filter(statement => statement[0] !== 'define' || !results.includes(statement[1])),
+        moved.statements[Number(guard)], loop, ...following,
     ], exit: moved.exit }
     return forOfLoopOf(candidate, place - 1 + constants.length) === null ? null : candidate
 }
 
-/** @type {(values: _Facts['holds'], block: Block, place: number, fold: _TryFold<Value>, first: number) => Block | null} */
-const folded = (values, block, place, fold, first) => {
+/** Whether a conditional is the guard of such a value. @type {(value: readonly ['if', Value, Block, Block]) => boolean} */
+const isGuard = value => {
+    const test = value[1]
+    return test instanceof Array && test[0] === 'instanceof' && established(test[1]) && structurallySame(value, guardOf(test[1]))
+}
+
+/** The block whose fold at `place` is its loop, for `asSource` as {@link dissolved} says, or null. @type {(values: _Facts['holds'], block: Block, place: number, fold: _TryFold<Value>, first: number, asSource: boolean) => Block | null} */
+const folded = (values, block, place, fold, first, asSource) => {
     const items = first + 1
     const helper = foldHelper(values, fold, first, items, first + 2, first + 3)
     const tuple = held(values, fold[4])
     if (helper === null || !(tuple instanceof Array) || tuple[0] !== 'array' || tuple[1].some(isSpread)) { return null }
     // A native loop initializes its variables before entering the iterable.
-    // Only inert initial values may cross that admission.
-    if (tuple === fold[4] && /** @type {readonly Value[]} */ (tuple[1]).some(value => !inert(value))) { return null }
+    // Only inert initial values may cross that admission. A loop that need
+    // not be source makes them after the iterable, where the fold does.
+    if (asSource && tuple === fold[4] && /** @type {readonly Value[]} */ (tuple[1]).some(value => !inert(value))) { return null }
     const initial = /** @type {readonly Value[]} */ (tuple[1]).map((value, k) => tuple === fold[4] || !(value instanceof Array) ? value : /** @type {Value} */ (['.', fold[4], k]))
     const invoke = /** @type {Value} */ (['()', ref(first), [['array', [0, ...initial]]]])
     const mapped = mapValues(value => value === fold ? invoke : value)(block)
@@ -203,12 +250,15 @@ const folded = (values, block, place, fold, first) => {
     const prior = block.statements[Number(old)]
     const input = old === -1 ? unpacked : /** @type {import('../../../../js/ast/types.ts').Definition} */ (prior)[2]
     if (!established(input) && !(input instanceof Array && input[0] === 'if')) { return null }
-    const guard = input instanceof Array && input[0] === 'if' ? input :
-        /** @type {Value} */ (['if', ['instanceof', input, 'Array'], { statements: [], exit: ['yield', [input]] }, { statements: [], exit: ['yield', [['array', [['...', input]]]]] }])
+    // A conditional is the guard only where it is one: any other conditional may give what is not an array, which
+    // the loop would index, where the fold iterates it or refuses it. The source writer checks that as it reads the
+    // loop, and where the loop need not read as source the helper stays.
+    if (!asSource && input instanceof Array && input[0] === 'if' && !isGuard(input)) { return null }
+    const guard = input instanceof Array && input[0] === 'if' ? input : guardOf(input)
     const before = /** @type {readonly Statement[]} */ ([...sourceBlock?.statements ?? [], ['define', items, guard, 'required'], ['define', first, undefined, 'required']])
     /** @type {Block} */
     const staged = { statements: [...mapped.statements.slice(0, place).filter((_, k) => k !== old), ...before, ...mapped.statements.slice(place)], exit: mapped.exit }
-    return dissolved(values)(staged, place - (old === -1 ? 0 : 1) + before.length - 1, helper, Math.max(first + 3, after(helper.round)))
+    return dissolved(values, asSource)(staged, place - (old === -1 ? 0 : 1) + before.length - 1, helper, Math.max(first + 3, after(helper.round)))
 }
 
 /** The definitions, functions, handed bindings, folds and reference counts of one invocation. */
@@ -307,12 +357,13 @@ const factsOf = root => {
  * Every `for…of` helper of a tree dissolved into its loop, inner loops
  * first, and with it each binding that held nothing but a dissolved
  * helper's state at entry. Bindings the pass makes are numbered after the
- * tree's own.
+ * tree's own. Each loop is one that source can write where `asSource`
+ * holds, as {@link dissolved} says.
  *
- * @type {(block: Block, facts: _Facts, inherited: _Facts['passed']) => Block}
+ * @type {(block: Block, facts: _Facts, inherited: _Facts['passed'], asSource: boolean) => Block}
  */
-const pass = (block, { holds, passed, privateFolds }, inherited) => {
-    const dissolve = dissolved(holds)
+const pass = (block, { holds, passed, privateFolds }, inherited, asSource) => {
+    const dissolve = dissolved(holds, asSource)
     /** Whether a binding held a call's argument that nothing reads now. @type {(id: BindingId, scope: Block) => boolean} */
     const spent = (id, scope) => (mapHas(passed, id) || mapHas(inherited, id)) && reads(id)(scope) === 0
     /** @type {(block: Block, index: number) => Task<Result<Block, string>>} */
@@ -322,7 +373,7 @@ const pass = (block, { holds, passed, privateFolds }, inherited) => {
             return done(ok(read.length === block.statements.length ? block : { statements: read, exit: block.exit }))
         }
         const helper = helperOf(holds)(block.statements[Number(index)])
-        return helper === null ? each(block, index + 1) : bind(fresh(helper.variables.length), first => {
+        return helper === null ? each(block, index + 1) : bind(fresh((asSource ? 1 : 2) * helper.variables.length), first => {
             const made = dissolve(block, index, helper, first)
             return made === null ? each(block, index + 1) : each(made, 0)
         })
@@ -338,10 +389,24 @@ const pass = (block, { holds, passed, privateFolds }, inherited) => {
             const fold = firstFold(value)
             return fold === null || !mapHas(privateFolds, fold) ? [] : [/** @type {const} */ ([fold, place])]
         })
+        /** A fold named before the value at `place`, for loops that need not be source. @type {(place: number) => Task<Result<Block, string>>} */
+        const lifting = place => place === operands.length ? each(block, 0) : bind(fresh(0), first => {
+            const lifted = hoisted(fold => mapHas(privateFolds, fold), operands[Number(place)], first)
+            const { statements, exit } = block
+            const lastExit = lifted === null || place !== statements.length ? exit : withFirst(exit, lifted.value)
+            if (lifted === null || lastExit === null) { return call(() => lifting(place + 1)) }
+            const at = place + lifted.statements.length
+            /** @type {Block} */
+            const staged = place === statements.length
+                ? { statements: [...statements, ...lifted.statements], exit: lastExit }
+                : { statements: [...statements.slice(0, place), ...lifted.statements, ['define', /** @type {BindingId} */ (/** @type {Statement} */ (statements[Number(place)])[1]), lifted.value, 'required'], ...statements.slice(place + 1)], exit }
+            const made = folded(holds, staged, at - 1, lifted.fold, lifted.next, false) ?? exited(holds, staged, at - 1, lifted.fold, lifted.next)
+            return made === null ? call(() => lifting(place + 1)) : bind(fresh(after(made) - first), () => each(made, 0))
+        })
         /** @type {(k: number) => Task<Result<Block, string>>} */
-        const attempt = k => k === sites.length ? each(block, 0) : bind(fresh(0), first => {
+        const attempt = k => k === sites.length ? (asSource ? each(block, 0) : lifting(0)) : bind(fresh(0), first => {
             const [fold, place] = sites[Number(k)]
-            const made = folded(holds, block, place, fold, first)
+            const made = folded(holds, block, place, fold, first, asSource) ?? (asSource ? null : exited(holds, block, place, fold, first))
             return made === null ? call(() => attempt(k + 1)) : bind(fresh(after(made) - first), () => each(made, 0))
         })
         return attempt(0)
@@ -350,15 +415,28 @@ const pass = (block, { holds, passed, privateFolds }, inherited) => {
 
 }
 
-/** The recovered loops of a source block, including loops exposed by inlining a callback. @type {(block: Block) => Block} */
-export const _sourceForOf = block => {
+/** The recovered loops of a block, including loops exposed by inlining a callback, each one that source can write where `asSource` holds. @type {(block: Block, asSource: boolean) => Block} */
+const recovered = (block, asSource) => {
     let facts = factsOf(block)
     const { passed } = facts
     let current = block
     while (true) {
-        const result = pass(current, facts, passed)
+        const result = pass(current, facts, passed, asSource)
         if (result === current) { return result }
         current = result
         facts = factsOf(result)
     }
 }
+
+/** The recovered loops of a source block, including loops exposed by inlining a callback. @type {(block: Block) => Block} */
+export const _sourceForOf = block => recovered(block, true)
+
+/**
+ * The recovered loops of a block for a backend that lowers FAST loops
+ * itself, such as the IR: each fold {@link _sourceForOf} recovers, and
+ * those whose variables start at values that do something, which stay
+ * after the iterable, where the fold makes them.
+ *
+ * @type {(block: Block) => Block}
+ */
+export const forOfLoops = block => recovered(block, false)

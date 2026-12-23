@@ -45,14 +45,14 @@ pub fn module() -> Any {
             let mut _b13311: Any = Nullish::Undefined.to_any();
             '_loop57: loop {
                 let _b7682: ViewAny<'_> = _b13309.view();
-                let _b7683: Any = _b13310.clone();
+                let _b7683: ViewAny<'_> = _b13310.view();
                 if _b7682.strict_eq(f64_any(0x3ff0000000000000).view()) {
-                    let _b13312: ViewAny<'_> = _b7683.view();
+                    let _b13312: ViewAny<'_> = _b7683;
                     _b13311 = _b13312.to_any();
                     break '_loop57;
                 } else {
                     let _b13313: Any = if (_b7682 % f64_any(0x4000000000000000).view()).view().strict_eq(f64_any(0x0).view()) { _b7682 / f64_any(0x4000000000000000).view() } else { (f64_any(0x4008000000000000).view() * _b7682) + f64_any(0x3ff0000000000000) };
-                    let _b13314: Any = _b7683.view() + f64_any(0x3ff0000000000000).view();
+                    let _b13314: Any = _b7683 + f64_any(0x3ff0000000000000).view();
                     _b13309 = _b13313;
                     _b13310 = _b13314;
                     continue '_loop57;
@@ -75,10 +75,10 @@ pub fn module() -> Any {
             let _b13318: Any = _b13317.clone();
             _b13318.view().dot(Index::Element(0)).lt((_b3825.view().dot(Index::String(&LITERAL_12)) * f64_any(0x4020000000000000).view()).view())
         }).view().to_boolean() {
-            let _b3426: Any = _b13317.clone();
+            let _b3426: ViewAny<'_> = _b13317.view();
             let _b13321: Any = {
-                let _b8: ViewAny<'_> = _b3426.view().dot(Index::Element(0));
-                [_b8 + f64_any(0x3ff0000000000000).view(), (_b3426.view().dot(Index::Element(1)) * BigInt::from_static(&LITERAL_13).to_any().view()) + (if ((_b3825.view().known_dot(&member_functions::CHAR_CODE_AT).end_call_with(|call| call(Values::new(&[(_b8 >> f64_any(0x4008000000000000).view()).view()]))) >> (f64_any(0x401c000000000000) - (_b8 % f64_any(0x4020000000000000).view()))) & f64_any(0x3ff0000000000000)).view().to_boolean() { BigInt::from_static(&LITERAL_11).to_any() } else { BigInt::from_static(&LITERAL_14).to_any() })].to_array().to_any()
+                let _b8: ViewAny<'_> = _b3426.dot(Index::Element(0));
+                [_b8 + f64_any(0x3ff0000000000000).view(), (_b3426.dot(Index::Element(1)) * BigInt::from_static(&LITERAL_13).to_any().view()) + (if ((_b3825.view().known_dot(&member_functions::CHAR_CODE_AT).end_call_with(|call| call(Values::new(&[(_b8 >> f64_any(0x4008000000000000).view()).view()]))) >> (f64_any(0x401c000000000000) - (_b8 % f64_any(0x4020000000000000).view()))) & f64_any(0x3ff0000000000000)).view().to_boolean() { BigInt::from_static(&LITERAL_11).to_any() } else { BigInt::from_static(&LITERAL_14).to_any() })].to_array().to_any()
             };
             _b13317 = _b13321;
         }

@@ -6,6 +6,7 @@ use crate::{
         internal::value::{Internal, Ownership, Type, collect, from_vec},
     },
 };
+use core::mem::ManuallyDrop;
 
 /// The `index` of a negative bigint. A positive one has zero.
 pub(in crate::vm) const NEGATIVE: u16 = 1;
@@ -20,7 +21,23 @@ pub(in crate::vm) const fn sign_index(sign: Sign) -> u16 {
 /// A bigint's magnitude words, least significant first; its sign is in the value.
 #[derive(Clone)]
 #[repr(transparent)]
-pub struct BigInt(Any);
+pub struct BigInt(ManuallyDrop<Any>);
+
+/// A value known to be a bigint is let go of as one, with no type to find.
+impl Drop for BigInt {
+    #[inline]
+    fn drop(&mut self) {
+        // SAFETY: the value is a bigint, holds one reference to what it
+        // points at, and gives it up here; the `Any` inside does not drop.
+        unsafe { crate::vm::storage::drop_bigint(self.0.internal()) };
+    }
+}
+
+impl BigInt {
+    const fn of(value: Any) -> Self {
+        Self(ManuallyDrop::new(value))
+    }
+}
 
 // SAFETY: transparent over an `Any`, which every constructor makes a bigint.
 unsafe impl Typed for BigInt {
@@ -29,12 +46,12 @@ unsafe impl Typed for BigInt {
 
 impl BigInt {
     pub(in crate::vm) fn literal(descriptor: &'static StaticBigInt) -> Self {
-        Self(descriptor.any())
+        Self::of(descriptor.any())
     }
 
     fn owned(sign: Sign, (data, len): (*const u8, u32)) -> Self {
         // SAFETY: a new block of `len` words, kept once.
-        Self(unsafe {
+        Self::of(unsafe {
             Any::from_internal(Internal::pointer(
                 Ownership::Dyn,
                 Type::BigInt,

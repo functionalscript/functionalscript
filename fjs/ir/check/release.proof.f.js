@@ -129,8 +129,9 @@ export const proof = {
         assertEq(passed(looped(x => seal(token, release(x)), x => release(x))), '')
         assertEq(passed(looped(x => x, () => n(0n))), 'f: x is left over, and token is linear: nothing drops it')
         assertEq(why(looped(x => x, () => n(0n))), 'f: x is left over')
-        // a product borrows, so its field is no owner
-        assertEq(why(ownF(u(32), v => let_('p', make([['x', v]]), p => release(['field', p, 'x'])))), "f: release's operand is borrowed")
+        // a product that a let takes over takes its field over, so its field is the owner
+        assertOk(check(ownF(u(32), v => let_('p', make([['x', v]]), p => release(['field', p, 'x'])))))
+        assertEq(why(ownF(u(32), v => let_('p', make([['x', v]]), () => n(0n)))), 'f: p[x] is left over')
         // an inlined end is still one end
         assertEq(passed(inlinedEnds(1)), '')
         assertEq(passed(inlinedEnds(2)), copied)
