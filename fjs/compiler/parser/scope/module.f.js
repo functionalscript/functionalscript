@@ -102,7 +102,7 @@ export const _restoredScope = (scope, held) => {
     return {
         ..._traced({ ...outer, trace: scope.region ? { ...outer.trace, bindings: _withIds(outer.trace.bindings, trace.bindings) } : outer.trace }, [event]),
         sourceOrigins: _logMerged(outer.sourceOrigins, scope.sourceOrigins),
-        ...(scope.groups === undefined ? {} : { groups: [...outer.groups ?? [], ...scope.groups] }),
+        ...(scope.groups === undefined ? {} : { groups: concat(outer.groups ?? null)(scope.groups) }),
         captures: concat(outer.captures)(held ? kept.map(capture => ({ ...capture, escaped: true })) : kept),
     }
 }

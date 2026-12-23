@@ -12,6 +12,7 @@
  * @import { Operation, Effect } from '../../effects/types.ts'
  * @import { IoChannel, ReadWhole, ResolveFileModule } from '../../effects/node/types.ts'
  * @import { EdagValue, Object as ValueObject } from '../../edag/value/types.ts'
+ * @import { List } from '../../types/list/types.ts'
  */
 
 import { error } from '../../types/result/module.f.js'
@@ -25,8 +26,9 @@ import { parseFromTokens } from '../parser/module.f.js'
 import { parse as jsonParse } from '../../media/json/module.f.js'
 import { catchStep, foldStep, history, historyStep, mapStep, pure, pureError, pureOk, step } from '../../effects/module.f.js'
 import { errorMessage, isNotFound, readWholeBytes, resolveFileModule } from '../../effects/node/module.f.js'
+import { toArray } from '../../types/list/alt/module.f.js'
 import { fromU8List } from '../../text/utf8/module.f.js'
-import { drop, includes } from '../../types/list/module.f.js'
+import { contains, empty as noIds, remove, set as add } from '../../types/string_set/module.f.js'
 import { setReplace, at } from '../../types/ordered_map/module.f.js'
 
 /**
@@ -201,7 +203,7 @@ export const _parseJson = path => step(
  */
 const completed = (id, context) => module => [{
     complete: setReplace(id)(module)(context.complete),
-    stack: drop(1)(context.stack),
+    stack: remove(id)(context.stack),
     latest: module,
 }, module]
 
@@ -225,27 +227,27 @@ const completed = (id, context) => module => [{
  * @returns {(source: _Source) => (context: _Context<T>) => Effect<ReadWhole | ResolveFileModule, readonly [_Context<T>, T], ParseError | E>}
  */
 export const _walk = load => {
-    /** @typedef {{ readonly context: _Context<T>, readonly imports: readonly S[] }} Imports the walk so far, and the bindings of the imports loaded so far, in their order */
+    /** @typedef {{ readonly context: _Context<T>, readonly imports: List<S> }} Imports the walk so far, and the bindings of the imports loaded so far, newest first */
     /** @type {(source: _Source) => (context: _Context<T>) => Effect<ReadWhole | ResolveFileModule, readonly [_Context<T>, T], ParseError | E>} */
     const walk = source => context => {
         const { id, path, json } = source
         const mismatch = _attributeError(source)
         if (mismatch !== null) { return pureError(mismatch) }
-        if (includes(id)(context.stack)) { return pureError(_fileError(path)('circular dependency')) }
+        if (contains(id)(context.stack)) { return pureError(_fileError(path)('circular dependency')) }
         const done = at(id)(context.complete)
         if (done !== null) { return pureOk([context, done]) }
-        const entered = { ...context, stack: { first: id, tail: context.stack } }
+        const entered = { ...context, stack: add(id)(context.stack) }
         if (json) { return mapStep(_parseJson(path), value => completed(id, entered)(load.json(value, entered.latest))) }
         /** @type {(source: _ImportSource) => (state: Imports) => Effect<ReadWhole | ResolveFileModule, Imports, ParseError | E>} */
         const walkImport = source => ({ context, imports }) => step(walk(source)(context), ([next, module]) => {
             const selected = load.select(module, importName(source))
             return selected === undefined
                 ? pureError(_missingExport(source))
-                : pureOk({ context: next, imports: [...imports, selected] })
+                : pureOk({ context: next, imports: { first: selected, tail: imports } })
         })
         const parsed = history(_parseModule(path))
-        const loaded = historyStep(parsed, module => foldStep(_importSources(source)(module.imports), { context: entered, imports: [] }, walkImport))
-        const initialized = historyStep(loaded, ({ context: { latest }, imports }, module) => pure(load.module(source, imports, module, latest)))
+        const loaded = historyStep(parsed, module => foldStep(_importSources(source)(module.imports), { context: entered, imports: null }, walkImport))
+        const initialized = historyStep(loaded, ({ context: { latest }, imports }, module) => pure(load.module(source, toArray(imports).toReversed(), module, latest)))
         return mapStep(initialized, ([value, { context: next }]) => completed(id, next)(value))
     }
     return walk
@@ -294,7 +296,7 @@ export const _jsonModule = value => ['{}', [[':', 'default', jsonValue(value)]]]
 export const _programOver = (loader, finish) => {
     /** @type {(source: _Source, complete: _Context<T>['complete']) => Effect<O | ReadWhole | ResolveFileModule, readonly [_Context<T>['complete'], R], ParseError | E | LE>} */
     const walked = (source, complete) => {
-        const walk = step(loader, load => _walk(load)(source)({ complete, stack: null, latest: null }))
+        const walk = step(loader, load => _walk(load)(source)({ complete, stack: noIds, latest: null }))
         return mapStep(walk, ([context, module]) => [context.complete, finish(module)])
     }
     /** @type {(complete: _Context<T>['complete']) => (source: _Source) => Effect<O | ReadWhole | ResolveFileModule, readonly [_Context<T>['complete'], EdagValue | R], ParseError | E | LE>} */

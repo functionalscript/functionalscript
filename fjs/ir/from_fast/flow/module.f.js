@@ -10,7 +10,7 @@
  *
  * @import { Result } from '../../../types/result/types.ts'
  * @import { BindingId, Block, Entry, Exit, Item, Loop, Statement, Value } from '../../../js/ast/types.ts'
- * @import { ArmOf, LoopParamOf, Term, Type } from '../../types.ts'
+ * @import { ArmOf, Interface, LoopParamOf, Term, Type } from '../../types.ts'
  * @import { AstImport } from '../../../compiler/ast/types.ts'
  * @import { _FirstCast, _Global, _Import, _Sourced, _LowerBlock, _LowerStatement, _LowerValue, _Meaning, _Part, _Scope, _Tail } from '../types.ts'
  */
@@ -19,10 +19,11 @@ import { assertNotNullish } from '../../../asserts/module.f.js'
 import { error, mapOk, ok, okList, okThen } from '../../../types/result/module.f.js'
 import { exitTypes, joinTypes, typeOf } from '../../check/module.f.js'
 import { any, func, kinds, object, string } from '../../l0/module.f.js'
-import { block, bool, br, call, cast, constant, eq, equal, exact, f64, false_, get, if_, let_, lit, loop, lt, match, n, ne, next, not, only, product, return_, terms, throw_, true_, u } from '../../module.f.js'
+import { block, bool, br, call, cast, constant, eq, equal, exact, f64, false_, get, if_, let_, lit, loop, lt, make, match, n, ne, next, not, only, product, return_, terms, throw_, true_, u } from '../../module.f.js'
 import { asAny, boolean, isAny, isFloat, numbered, numberPath, numeric } from '../numbers/module.f.js'
 import { bindTerm, casts, getOf, isPure, l1Of, linking, pure, refuse, settled, standsFor, values } from '../scope/module.f.js'
 import { objectBuilderOf, objectBuilt } from '../spread/module.f.js'
+import { arities } from '../../runtime/containers/module.f.js'
 import { show } from '../../print/module.f.js'
 import { structurallySame } from '../../../types/object/structurally_same/module.f.js'
 import { localOf } from '../view/module.f.js'
@@ -557,6 +558,63 @@ export const calling = (s, f, ft) => {
     return ok(args => linked === null ? call('Functions', 'call', [fn, args]) : call('self', linked, [callee, args]))
 }
 
+/** The most parameters of a function of fixed code (M4). */
+const mostFixed = arities.length - 1
+
+/** Whether a module imports the `Arrays` rows of fixed code. @type {(imports: readonly (readonly [string, Interface])[]) => boolean} */
+const fixing = imports => imports.some(([k, i]) => k === 'Arrays' && i.functions.some(([name]) => name === 'call_0'))
+
+/**
+ * The arity of the fixed code of a function `f` of `group` (M4): one whose code takes its arguments one by one, not as an
+ * array; or `null` for one of a group, of a rest parameter or of more than
+ * three parameters, and in a module that imports no `Arrays` that makes one.
+ *
+ * @type {(imports: readonly (readonly [string, Interface])[], f: { readonly parameters: readonly unknown[], readonly rest: unknown }, group: unknown) => number | null}
+ */
+export const fixedOf = (imports, { parameters, rest }, group) => group === undefined && rest === null && parameters.length <= mostFixed && fixing(imports) ? parameters.length : null
+
+/** The parameters of a lifted code: `#self` and `#args`, or `#self` and one `#aj` for each of `p`, fixed. @type {(p: number | null) => readonly (readonly [string, Type])[]} */
+export const codeParams = p => [['#self', func], ...p === null ? /** @type {const} */ ([['#args', only(any, 'array')]]) : arities.slice(0, p).map(j => /** @type {const} */ ([`#a${j}`, any]))]
+
+/** The row of `Arrays` that begins a function in place: `fixed_begin_p` for a fixed code of `p` parameters, else `function_begin`. @type {(p: number | null) => string} */
+const begunOf = p => p === null ? 'function_begin' : `fixed_begin_${p}`
+
+/**
+ * A function value of code `c`, fixed of `p` parameters or not, and
+ * `length`, of no text, built in place from its captures `xs`: a slot per
+ * capture, with no frame array (M2B).
+ *
+ * @type {(p: number | null, c: Term, length: Term) => (xs: readonly Term[]) => Term}
+ */
+export const builtOf = (p, c, length) => xs => xs.reduce((g, x) => call('Arrays', 'function_push', [g, x]),
+    call('Arrays', begunOf(p), [c, n(BigInt(xs.length)), length, constant('Any', 'undefined')]))
+
+/** A function value of code `c`, the empty frame `frame` and `length`, of no text: `fixed_begin_p` of no captures for a fixed code of `p` parameters, else `make_function`. @type {(p: number | null, c: Term, frame: Term, length: Term) => Term} */
+export const madeOf = (p, c, frame, length) => p === null
+    ? call('Functions', 'make_function', [c, frame, length, constant('Any', 'undefined')])
+    : call('Arrays', begunOf(p), [c, n(0n), length, constant('Any', 'undefined')])
+
+/**
+ * The call of a callee `f` of type `ft`, a term that does nothing, on the
+ * arguments `xs`, which do nothing, with no array of them (M4): `call_k`
+ * of a value that holds functions alone, and of one of `any`, a `match`
+ * whose arm for a function is `call_k` and whose other arm is `slow`, the
+ * call on an array of them; or `null` for more than three arguments, a
+ * callee of no other type, or a module that imports no `Arrays` that
+ * calls so.
+ *
+ * @type {(s: _Scope, f: Term, ft: Type, xs: readonly Term[], slow: () => Term) => Term | null}
+ */
+export const fixedCall = (s, f, ft, xs, slow) => {
+    if (xs.length > mostFixed || !fixing(s.ir.imports) || ft[0] !== 'sealed') { return null }
+    const held = ft[3] ?? kinds
+    const k = `call_${xs.length}`
+    if (held.length > 0 && held.every(x => x === 'function')) { return call('Arrays', k, [f, ...xs]) }
+    if (!isAny(ft) || !held.includes('function') || l1Of(s, 'call') === null) { return null }
+    const name = `${localOf(f, 'call')}.fixed`
+    return match(f, [[['function'], name, call('Arrays', k, [get(name), ...xs])], [null, `${name}.other`, slow()]])
+}
+
 // operators of a program
 
 /** Whether `===` of the IR takes operands of these types: numbers of one kind, or booleans. @type {(ts: readonly Type[]) => boolean} */
@@ -736,11 +794,15 @@ export const exitTerm = (lowerValue, box, scope, exit, tail) => {
         }
         case 'break': {
             const [, target, vs] = exit
-            if (tail[0] === 'loop' && tail[1] === target) { return lowerValue(scope, vs[0]) }
+            // A loop of one result breaks with its value, and of any other count with a record of them, which the
+            // statement of the loop then reads field by field.
+            const value = vs.length === 1 ? lowerValue(scope, vs[0])
+                : mapOk(/** @type {(xs: readonly Term[]) => Term} */ (xs => make(xs.map((x, j) => /** @type {const} */ ([`${j}`, x])))))(values(lowerValue, scope, vs))
+            if (tail[0] === 'loop' && tail[1] === target) { return value }
             // Before the end of its loop's body, a break leaves the block around the loop.
             const l = scope.loops.find(([t]) => t === target)
             if (l === undefined) { return no("a break before the end of its loop's body is not in this slice") }
-            return mapOk(/** @type {(x: Term) => Term} */ (x => br(outOf(l[1]), x)))(lowerValue(scope, vs[0]))
+            return mapOk(/** @type {(x: Term) => Term} */ (x => br(outOf(l[1]), x)))(value)
         }
         case 'throw': {
             if (!scope.ir.imports.some(([k]) => k === 'Functions')) { return no('a throw is a call of Functions, which a module lowered without the runtime does not import') }
@@ -1037,22 +1099,23 @@ const direct = i => i !== null && i[0] === 'table' ? ['refused', "a read of one 
 /**
  * What each binding that the module's statements define stands for, those
  * of the blocks around a definition's value among them, in their order,
- * and the import that a value reads. A binding that no statement defines
- * holds the module's imports, and so does a definition that only names it
- * or a slot of it; a definition that reads an import from one of them is
- * that import, one that `special` answers (a static that is an operator
- * of the IR, or one that L1 binds) is that, and any other is a constant.
+ * and the import that a value reads. A binding free in the module,
+ * `free`, holds the module's imports, and so does a definition that only
+ * names it or a slot of it; a definition that reads an import from one of
+ * them is that import, one that `special` answers (a static that is an
+ * operator of the IR, or one that L1 binds) is that, and any other is a
+ * constant. A parameter of a function is no such binding, though no
+ * statement of the module defines it: `p[1].y` reads no import.
  *
- * @type {(source: (specifier: string, name: string) => _Sourced | null, imports: readonly AstImport[], statements: readonly Statement[], special: (v: Value) => _Global | null) => readonly [readonly (readonly [BindingId, _Global])[], (v: Value) => _Import | null]}
+ * @type {(source: (specifier: string, name: string) => _Sourced | null, imports: readonly AstImport[], statements: readonly Statement[], free: readonly BindingId[], special: (v: Value) => _Global | null) => readonly [readonly (readonly [BindingId, _Global])[], (v: Value) => _Import | null]}
  */
-export const globals = (source, imports, wrapped, special) => {
+export const globals = (source, imports, wrapped, free, special) => {
     const statements = wrapped.flatMap(flat)
     /** @type {(s: Statement) => readonly BindingId[]} */
     const results = s => s[0] === 'define' ? [s[1]] : s[0] === 'loop' ? s[1].results : s[1]
-    const defined = statements.flatMap(results)
-    const aliases = statements.flatMap(s => s[0] === 'define' && s[2] instanceof Array && s[2][0] === 'ref' && !defined.includes(s[2][1]) ? [s[1]] : [])
+    const aliases = statements.flatMap(s => s[0] === 'define' && s[2] instanceof Array && s[2][0] === 'ref' && free.includes(s[2][1]) ? [s[1]] : [])
     /** @type {(b: BindingId) => boolean} */
-    const args = b => aliases.includes(b) || !defined.includes(b)
+    const args = b => aliases.includes(b) || free.includes(b)
     const slots = statements.flatMap(s => {
         const i = s[0] === 'define' ? slotIn(args, s[2]) : null
         return i === null ? [] : [/** @type {const} */ ([s[1], i])]

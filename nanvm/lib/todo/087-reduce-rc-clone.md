@@ -57,10 +57,9 @@ performance claims.
       ([where the clones are](#where-the-clones-are)).
 - [x] An inspection borrows a slot: a condition, `typeof`, `!` and
       `instanceof` over a parameter or a capture read it where it is.
-- [ ] A call borrows an immutable local in place wherever it reads one. A
-      local read before a later expression operand is a copy today, since
-      that expression can write a loop's slot and the serializer does not
-      tell a slot from a definition there.
+- [x] Borrow immutable locals before computed operands in calls, member
+      access and comparisons. Keep snapshots of mutable slots. Measure
+      generated clones, retain and release calls and tokenizer time.
 - [x] Member access borrows its receiver: `dot`, `option_dot` and
       `member_present` take `&self`, a property step holds a borrowed
       receiver until a later step of its chain makes one, and the Rust
@@ -74,8 +73,15 @@ performance claims.
 - [x] `===` and `!==` borrow their operands, and one that is the condition
       of an `if` is a Rust `bool`
       ([a comparison that borrows](#a-comparison-that-borrows)).
-- [ ] A comparison under `||` or `&&`, and the guard of a `while`, are a
-      Rust `bool` where a condition reads them. Each still makes an `Any`.
+- [x] Borrow generated tryFold arguments and avoid allocating an argument array.
+- [x] Borrow string patterns, replacement callbacks, split limits and spread callees.
+- [x] Borrow loop snapshots when every overwrite immediately continues the loop.
+- [x] Borrow consecutive loop updates, while snapshots and supplied operands.
+- [x] Borrow logical operands and return a view when both alternatives can lend.
+- [x] Borrow object and array spread sources and inline destructuring receivers.
+- [x] Drop unused runtime captures, coalesce repeated references and move last-use captures.
+- [ ] Use a Rust `bool` for comparisons under `||` or `&&` and remaining
+      relational guards of a `while` where a condition reads them.
 - [x] A statement takes the local it stores where nothing else reads that
       local: a write of a loop's slot, a slot's initial value, and the
       result read out of a slot
@@ -86,20 +92,23 @@ performance claims.
 - [x] A read of an element or of a property lends the value it finds to a
       reader that only looks at it: a `ViewAny`
       ([a value seen where it lives](#a-value-seen-where-it-lives)).
-- [ ] Extend slot borrowing across branches where every path finishes
-      reading the old value before the write.
+- [x] Borrow loop snapshots across branches and nested calls where every
+      path finishes reading the old value before the write. Measure
+      tokenizer time and retain and release calls.
 - [x] Generate borrowed inputs for arithmetic, comparisons, numeric
       conversions and computed number keys.
-- [ ] The destructuring preamble, `isArray(a) ? a : [...a]`, lends its
-      argument. It copies it once per call.
-- [ ] A local moves at its last read inside a function, as it does at
-      module level.
+- [x] Borrow arrays in the destructuring preamble `isArray(a) ? a : [...a]`.
+      Measure generated clones, retain and release calls and tokenizer time.
+- [x] Move owned function locals at their last read in returns, arrays,
+      object properties and closure captures. Measure generated clones,
+      retain and release calls and tokenizer time.
 
 Truthiness, type checks and equality read a `ViewAny<'_>`; `is_nullish`,
 `is_nan` and formatting inspect borrowed values. `defined` borrows for the
 check before returning ownership. Consuming coercions and arithmetic remain
-available for ownership transfers. The Rust serializer sees a local in place
-when an inspection reads it and evaluates other inspection operands once.
+available for ownership transfers. The Rust serializer reads immutable
+locals in place even when a later operand is computed. A mutable slot
+can still need a snapshot before that computation.
 
 Native Rust now elides top-level aliases of immutable locals and moves a final
 unconditional read into a closure frame or array. A snapshot that spans a write and a read
@@ -130,10 +139,27 @@ The Rust serializer lends a known place to numeric coercions, computed
 number keys, comparisons and arithmetic. Two computed operands can still
 move. A loop guard comparing the slot to a literal can read it directly,
 as can a single update like `x = x + x`. For a named snapshot, the
-serializer counts the direct uses in consecutive eager calculations and
-compares that count with all reads of the binding. It stops at a write,
-nested evaluation or possible escape. A later use keeps the snapshot
-owned.
+serializer counts the reads consumed by calculations and fixed calls,
+including calls nested in larger expressions. It follows each branch
+separately, stopping at a write or nested statement block and leaving
+the code after a join uncounted. The snapshot can borrow when that
+count accounts for every read. It can also borrow through the final
+write of a `while` body or when every overwrite ends the iteration.
+For consecutive writes before `continue`, each later assignment must
+read a value independent of the overwritten slot. An alias or property
+that still needs the old value keeps the snapshot owned.
+
+Strict equality and inequality in a `while` guard produce a Rust `bool`.
+A comparison of a fixed property against a literal can borrow its
+receiver. Shared harness values and linked built-ins lend their values
+for inspection and keep the owned spelling for storage and captures.
+
+For `a && b` and `a || b`, a stable left operand can lend its value.
+If the right operand computes a new value, the VM keeps the left only
+on the short-circuit path. When both alternatives lend, the result is
+a `ViewAny` until a consumer needs to keep it. A temporary left operand
+can move into the owned operation. A slot that the right operand might
+overwrite still needs a snapshot.
 
 The remaining copies fall into three groups.
 
@@ -396,9 +422,15 @@ let _b737: Any = _b891;
 The count is of the values that read a binding, whatever each is spelled as,
 so a read that borrows in place counts with the rest and a move is never
 made ahead of one. A wrong move would not compile. Module locals keep
-`moduleOwnership`. A local that a statement in another list stores, such as
-a slot's snapshot written to a result from inside a branch, is still a copy:
-it waits for a move at the last read of a local.
+`moduleOwnership`.
+
+Within a function, a return, array element, object property or closure
+capture can take an owned local in the same statement list. Earlier calls
+and calculations can finish reading the local before that move. A saved
+view, another use in the same expression or a read in another branch
+still counts against the move. A loop can take a local it declares on
+each iteration. It must keep a local declared outside the loop available
+for the next iteration.
 
 ### What the three changes are worth
 

@@ -83,6 +83,14 @@ module-level function whose captures are all static and whose body needs no
 runtime can have a `StaticFunction` descriptor. Its body reads captured
 constants directly and loads its own descriptor for a self-reference.
 Functions created at run time read their captures by frame position.
+Repeated reads of one immutable binding share a slot. Each binding in the
+body still reads its original value, including when a later slot changes
+position. A closure carries the runtime only if it or a nested closure
+needs it. Members of a recursive group share the same frame.
+
+When a plain export object builds its properties in order, the serializer
+can move a local into its last capture inside a property initializer. It
+keeps the owner if another property reads it later.
 `Options.runtime` supplies the runtime expression for operations that need
 it, and `Options.text` supplies each prepared function's represented source
 text.
@@ -115,7 +123,7 @@ the program nothing; measurements are with
 
 `Options.links` names the static built-ins the module links. A direct one is
 called where it is read. Any other is a local of the module: a function that
-reads one carries it in its frame, after its captures and the runtime, and so
+reads one carries it in its frame, after its captures and any runtime slot, and so
 does every function around that one, which passes it down. Such a function
 has no `StaticFunction` descriptor. The serializer finds these functions in
 the prepared instructions it writes, as it finds every other name, and not in
@@ -130,12 +138,12 @@ needs no runtime capture.
 A slot of the function's frame or of its arguments is
 seen where it lives, `_frame.view(k)` and `Any::view_argument(_args, k)`:
 nothing writes one while the function runs. The runtime is seen the same way
-by an operation that consults it. A local is seen in place, `_b0.view()`, once
-nothing the operation still has to run is an expression: no later operand
-of a call, and for a member access neither its key nor a step after the
-read, since the chain holds its receiver until it ends. Such an expression
-can write a loop's slot, so a local read before it is a copy. A slot the
-function keeps, in a container, a frame or its result, is read as a value:
+by an operation that consults it. An immutable local is seen in place,
+`_b0.view()`, even before a computed argument or key. A mutable slot
+that owns its value needs a snapshot if a later operand can write it.
+A member chain holds its receiver until the chain ends, so the key
+and the remaining steps both matter. A slot the function
+keeps, in a container, a frame or its result, is read as a value:
 `_frame.item(k)` and `Any::argument(_args, k)`.
 
 A value is seen where it lives when it is a slot of the function's frame or

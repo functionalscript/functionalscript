@@ -22,14 +22,14 @@ pub fn module() -> Any {
     [(String::from_static(&LITERAL_0), {
         static OBJECT_3: StaticObject<2> = { static ITEM_0: StaticObject<1> = StaticObject::new([(&LITERAL_2, StaticAny::number(f64::from_bits(0x3ff0000000000000)))]); static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_2(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _b128: Any = Any::rest(_args, 0).to_any();
-            _b128.clone()
+            _b128
         } fjs_2 }, length: 0, text: Some(&LITERAL_4) }; StaticObject::new([(&LITERAL_1, StaticAny::object(&ITEM_0)), (&LITERAL_3, StaticAny::function(&ITEM_1))]) };
         let _b3: Any = Object::from_static(&OBJECT_3).to_any();
         Function::function_with_text({ fn fjs_14(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _frame = _self.frame();
             let _b704: Any = Any::rest(_args, 0).to_any();
             let _b9: Any = [_frame.item(0).to_any(), Nullish::Null.to_any()].to_array().to_any().view().dot_index(Index::Number(_b704.view().dot(Index::Element(0)).number_value())).end();
-            [_b9.clone().view().option_dot_index(|| Index::String(&LITERAL_1)).dot_index(|| Index::String(&LITERAL_2)).end(), _b9.clone().view().option_dot_index(|| Index::String(&LITERAL_3)).call_with(_frame.item(1), |call| call(Values::new(&[f64_any(0x4000000000000000).view()]))).end(), _b9.clone().view().option_dot_index(|| Index::String(&LITERAL_3)).option_call_with(_frame.item(1), |call| call(Values::new(&[f64_any(0x4008000000000000).view()]))).end()].to_array().to_any()
-        } fjs_14 }, 0, [_b3.clone(), runtime.clone()], Some(String::from_static(&LITERAL_5))).to_any()
+            [_b9.view().option_dot_index(|| Index::String(&LITERAL_1)).dot_index(|| Index::String(&LITERAL_2)).end(), _b9.view().option_dot_index(|| Index::String(&LITERAL_3)).call_with(_frame.item(1), |call| call(Values::new(&[f64_any(0x4000000000000000).view()]))).end(), _b9.view().option_dot_index(|| Index::String(&LITERAL_3)).option_call_with(_frame.item(1), |call| call(Values::new(&[f64_any(0x4008000000000000).view()]))).end()].to_array().to_any()
+        } fjs_14 }, 0, [_b3, runtime.clone()], Some(String::from_static(&LITERAL_5))).to_any()
     })].to_object().to_any()
 }

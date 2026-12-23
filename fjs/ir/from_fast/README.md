@@ -162,8 +162,8 @@ the object where it stands, once each time it is evaluated; the others are
 what the rules above make of them, which may still make an object (a
 closure's frame, a loop's parameter of `any`). D1 only adds objects. A
 literal that D1 did not see is an object, and so is every literal where
-its solver runs past its budget. `runtime.d1` sets the depth and the
-budget, or is `false` for the rules alone; the lowering answers what D1
+its solver runs past its budget. D1 is on by default; `runtime.d1` sets
+the depth and the budget, or is `false` for the rules alone; the lowering answers what D1
 counted (`lowerMade`'s `d1`). [`identity.f.js`](./identity.f.js) holds
 its witnesses, which the host proof runs as WASM against JavaScript.
 
@@ -431,7 +431,7 @@ const program = unwrap(lower({}, { ...l1Runtime(errors), l1 })(fast, imports))
 | a condition, of `?:`, `if`, `&&`, `\|\|` and `??`, that is not a `bool` | `l1.toBoolean` of it |
 | `o.k`, `o[0]`, of `any`, a float or a boolean | `l1.get` |
 | `o?.k` and the steps after it | a `match` of `o`: `undefined` where it is `undefined` or `null`, which short-circuits the whole chain, and the read and the steps of `o.value` else |
-| `o.charCodeAt(x)`, `o.at(x)`, `o.every(x)`, `o.filter(x)`, of a receiver of `any`, a float or a boolean | `l1.charCodeAt(o, x)`, `l1.at`, `l1.every`, `l1.filter`, which answer JavaScript's for a string or an array and call `o`'s own member otherwise; `l1.requireObjectCoercible(o)` first where `o` may be `undefined` or `null` and `x` is no literal, binding or arrow; refused with other than one argument |
+| `o.charCodeAt(...)`, `o.at(...)`, `o.every(...)`, `o.filter(...)`, of a receiver of `any`, a float or a boolean | `l1.charCodeAt(o, x)`, `l1.at`, `l1.every`, `l1.filter`, of the receiver and one argument, `undefined` where a string or an array omitted it, extra arguments and spreads evaluated left to right and then dropped past the first for that body; a receiver of any other kind calls `o`'s own member with the arguments as the call passed them; `l1.requireObjectCoercible(o)` first where `o` may be `undefined` or `null` and an argument is no literal, binding or arrow |
 | `o.f(...)` of another member function of the [specification](../../../spec/built-ins/member-functions/README.md) (`isAllowedCall`), in a program | `l1.fMethod(o, args)`, L1's body of it (now the array callbacks `map`, `flatMap`, `some`, `find`, `findIndex`, `findLast`, `findLastIndex`, `reduce`, `reduceRight`; the array members `includes`, `indexOf`, `lastIndexOf`, `slice`, `concat`, `join`, `flat`, `with`, `toReversed`, `toSpliced`; and the string reads `includes`, `indexOf`, `lastIndexOf`, `slice`, `concat`, `charAt`, `codePointAt`, `substring`, `startsWith`, `endsWith`), with `args` the array of the arguments as the call passed them, spreads spread and a missing one no `undefined`; it answers JavaScript's for an array or a string and calls `o`'s own member otherwise; `l1.requireObjectCoercible(o)` first where `o` may be `undefined` or `null` and an argument is no literal, binding or arrow; a name with no body in L1 is refused, `the member function f is not in this slice` |
 | a call or a value of the helpers `charCodeAt` and `slice`, whose bodies the compiler recognizes | the module's one function value of `l1.charCodeAt` or `l1.sliceMethod`: `charCodeAt` of the receiver and the position, `sliceMethod` of the receiver and exactly `start` and `end` as one array, `undefined` where the call omitted one, as the helper `(s, start, end) => s.slice(start, end)` calls the method |
 | `o.m?.(...)` where `m` is an `isAllowedCall` name other than `charCodeAt`, `at`, `every` or `filter` | refused, `the guarded call of m is not in this slice`: `l1.get` reads no prototype, so the call would skip. Any other name, an own record field among them, stays `get` and `call` |
@@ -492,6 +492,164 @@ with a rest parameter takes, and an export with a rest parameter, whose
 signature has none, are refused. Outside a program, a spread is refused as
 before, but for a single spread of a known array as the arguments of a
 call of a function value.
+
+## The rules of the lowering
+
+Each rule below is one part of the language as the lowering reads it.
+Moved here from the doc comment of [module.f.js](./module.f.js), whose
+size is capped by the website build (128 KiB a file).
+
+- **A module is the exported functions that a table names**, each by its
+  export, and a call of another one, or of itself, is a `call` of `self`.
+  The lowering reads the module's functions, not its evaluation: nothing
+  else of the module is read unless a function that it lowers reads it.
+- **A function that the module does not export is inlined at each
+  call**, typed by what the call gives, as a function inside a function
+  is; its captures are what the module's bindings are. One that calls
+  itself, by its name or through others, is refused.
+- **Each other definition of the module is a constant**, named for its
+  place among them, `#c0` first, whose term reads only the constants
+  before it, as `init` evaluates them in their order
+  ([L0 design §20](../../../doc/sasha-gil/wasm/l0-design.md#20-a-program-is-one-module-with-an-init-export)).
+  Its term is lowered as a function's body is, and reads an import itself
+  where the normalization writes the read there. The module keeps the
+  constants that the functions read, themselves or through the constants
+  that they read. A constant of a record is refused, since no global
+  holds one, and so is a read of a constant before its definition. A
+  definition of `Math.abs` or `Math.sqrt` is that operator.
+- **FAST has no types, so the table gives them**: each function's
+  parameters and result, as a TypeScript signature names and types them.
+  A `number` is an `f64`, a `boolean` a `bool`, a `bigint` the range that
+  the table gives it, and a value of unknown kind `any`.
+- **A program links L1** ([slice 11a](../todo/slices.md)): where the
+  runtime gives L1's plain stage, every export is lowered, one that the
+  table does not name of `any` alone, and an operator, a member read,
+  `?.` and a call of operands that the IR does not take, values of
+  `any` among them, is a call of L1's body, each float or boolean boxed
+  as `any`. [`link`](./link/module.f.js#link) merges the bodies that the program reaches
+  into the module, by their `l1.` names. A function of the module that
+  calls itself, not last, and that the module does not export is a
+  function of the IR there, `#h0` first, of `any` alone, which no export
+  names: its copies, inlined, would never end.
+- **An import of the L0 view is L0, and one of L1's native rows is
+  `Native`.** The caller names the runtime, the specifiers of the view
+  and of the rows, and the module then imports
+  [the interfaces of L0](../l0/module.f.js) and
+  [of the rows](../native/module.f.js). JavaScript reads a tag and a
+  length as numbers, so each is a float here: `kind(v)` is
+  `float(Any.kind(v))`, and a tag such as `BOOLEAN` is its float.
+  `undefined` and `null` are Any's constants, which the host makes
+  ([L0 design §3](../../../doc/sasha-gil/wasm/l0-design.md#3-constants-imported-immutable-globals)).
+  `asBoolean`, `asNumber`, `asString`, `asArray`, `asObject` and
+  `asFunction` are casts, to `to_bool`, `to_f64` and the value itself, and
+  `length(v)` is a `match` of `v`'s kinds, an arm for each module of L0
+  that has a `length`, and a trap for the kinds that none takes, or a call
+  where one module takes them all. `unit(s, i)` reads the integer that the
+  float `i` holds exactly, and traps where it holds none, and so do
+  `fromUnit`, `substring` and `item` with their numbers. `find(o, k)` is
+  Containers' `find` as a float, `text(f)` and `join(parts, separator)`
+  Functions' `text` and Containers' `join`. `same`, `concat` and each
+  native row cast each argument to the kinds that they take. `fromUnit`,
+  `concat`, `substring`, `join` and `text` answer a string (or
+  `undefined`, for `text`) and `item` a value that the caller owns, which
+  the [lifetime pass](../lifetime/module.f.js) drops: the lowering writes
+  the plain stage. A call of a function value is L0 `call(f, args)` with
+  an args array, built by Containers or passed as it is when a single
+  spread names a known array. `%` of two floats is the row
+  `numberRemainder`. Any other import is refused, and so is a cast of a
+  value that never holds its kind, which would always trap.
+- **A throw is `Functions.throw`** of its value
+  ([L0 design §13](../../../doc/sasha-gil/wasm/l0-design.md#13-errors-a-throw-traps)),
+  a term of type `never`, which ends its block as a `return` does, and
+  the checker types its value as `any`. A read of L1's error table,
+  `error.k`, is the string literal of its text, which the runtime gives
+  from the table's own text, so that the module throws what L1 throws.
+- **An object literal of names and values whose fields are not all
+  values of `any` is a record**, a product of its keys in their order,
+  and `r.k` its field. A record stays in its function: the checker
+  refuses one in a signature. One whose every value is of `any`, with the
+  runtime, is built by Containers as an object. A spread in an object
+  literal is refused outside a program; in one, it is L1's
+  `objectSpread` of its value, as `spreadObject` builds it.
+- **An array literal is built by Containers**
+  ([L0 design §8](../../../doc/sasha-gil/wasm/l0-design.md#8-containers-a-builder-handle-then-seal)):
+  its items first, each lowered where it stands as an argument is, then
+  `seal` of a `push` of each item, in their order, onto `begin_array` of
+  their count. Nothing between `begin_array` and `seal` traps or leaves,
+  so the builder, which is linear, is never left behind. An item is a
+  value of `any`: a number or a boolean meets it through `from_f64` or
+  `from_bool`. An array in a module lowered without the runtime is
+  refused, and so is a spread outside a program; in one, a spread in an
+  array or in the arguments of a call is L1's `toIterable` of its value,
+  and Containers' `push_all` pushes its items, as `spreadArray` builds it
+  ([slice 11c](../todo/slices.md#decisions-for-slice-11-2026-11-20)).
+  A module lowered over a runtime builds its
+  arrays in the IR heap instead, through `Arrays`: `array_begin`, `array_push`,
+  `array_append` and `array_seal`, whose builder is the array's own
+  owned box, threaded through each push
+  ([containers.md](../../../doc/sasha-gil/ir/containers.md), choices 3
+  and 7). The arrays that the lowering makes itself, a call's arguments
+  and a closure's frame, are the IR heap's too where function values
+  are, with containers (choice 3; the `functions: false` opt-out went
+  in S2 of the post-step-7 plan); L1's stay NaNVM's.
+- **`buildArray(n, s, next, at)` of the L0 view is one loop of
+  Containers' builder**
+  ([L0 design §22](../../../doc/sasha-gil/wasm/l0-design.md#22-building-in-one-pass)):
+  `begin_array` of `n`, which must hold an index exactly, then each round
+  pushes `at` of the state and, before the last item, steps it by
+  `next`, and the round after the last seals the builder. The callbacks
+  are arrow literals, inlined, so no closure is made. A throw inside one
+  is refused, since it would leave the builder behind; a call there that
+  fails abandons it, as a trap does. `asArray` is a cast.
+- **`buildObject` and object literals of values of `any`**: Containers'
+  `begin_object` / `push_property` / `seal`; arrow callbacks of
+  `buildObject` inline as `buildArray`'s do; `asObject` is a cast.
+  Float records stay products. A `{ ...v }` literal of a program copies
+  what `objectSpread` makes, key by key, with Containers' `key`. By
+  they build an object of the IR heap through
+  `Arrays`' `object_begin`, `object_push` and `object_seal`, as arrays
+  are built there.
+- **A read of an array at a number key is L1's `get` for that case**:
+  the item where the key is an index of the array, an integer from `0`
+  up to its length, and `undefined` where it is anything else. A member
+  or index of sealed `any` of another kind is a call of the module's
+  `get` where the signature table names it: `undefined` and `null`
+  throw, and an object or a string reads by a string. Without `get` in
+  the table, that read is refused.
+- **The checker types the terms** that the lowering makes, so that the
+  operand's type picks the operator where JavaScript has one for two
+  types: `-x` is `neg` of a float and `0n - x` of an integer, `===` of two
+  booleans is a `match`, and `Number(x)` is `float` of an integer.
+- **A binding is a `let`**, of a local named by how many locals of FAST
+  enclose it: `#0` is the first of a function, and the arms of a `match`
+  may each have their own. A binding of a local is that local, and a
+  `let` whose body is only its local is its value.
+- **A `return` is the body's value in the tail of a function**, and a
+  `br` to `return` anywhere else.
+- **A statement that never completes ends its block**: a block or an `if`
+  whose every path ends in a transfer stands where the block's end
+  would, and what follows it is never reached.
+- **A loop is a `loop`**, labelled by how many loops enclose it, `L0`.
+  Its parameters are locals of the types of their first values, a float
+  widened to `f64`, in a record too. `continue` is a `br` to it, and
+  `break` is its value where it ends the loop's body.
+- **A nonrecursive local function is inlined where it is called.**
+  In a program a recursive local instead calls through its closure.
+  Normalized FAST makes a function of each loop and calls it once. Its
+  parameters stand for the arguments, each lowered where it stands: a
+  term that does nothing as itself and anything else bound to a local,
+  in whose scope the arguments after it are lowered. Its captures stand
+  for what they read where the call stands, and the `return` that ends
+  its body for its value.
+- **A definition that only one function reads comes in a block around
+  that function**, where the normalization puts it: a `const` that only a
+  loop reads, or an import that only one function of the module reads.
+  The block's statements stand where the function is defined.
+- **A cast narrows the rest of its block**
+  ([definition.md, rule 4](../../../doc/sasha-gil/ir/definition.md#from-normalized-fast-to-the-ir)).
+  Where the first thing that a definition's value does is a cast of a
+  local, `asString(a)` say, a `cast` of the local wraps the definition and
+  the rest of the block, which read it at the cast's kind: `a.string`.
 
 ## What it refuses
 
@@ -607,6 +765,9 @@ that leaves its function.
   [`intrinsics.f.js`](./intrinsics.f.js), the helpers `charCodeAt` and
   `slice` called and read as values, with D1 off and on, and an own
   member that counts the arguments the helper passed it.
+  And [`arity.f.js`](./arity.f.js), missing, exact and extra arguments of
+  L1's built-in methods, a missing `slice` end among them, and a throw in
+  an extra argument.
 - [`intrinsics.proof.f.js`](./intrinsics.proof.f.js) holds the IR and the
   refusals of those helpers,
   [`optguard.proof.f.js`](./optguard.proof.f.js) the refusal of a guarded
@@ -616,6 +777,8 @@ that leaves its function.
   [`optfield.proof.f.js`](./optfield.proof.f.js) a guarded call of an own
   record field, which still lowers. The arity of an own `slice` and
   `charCodeAt` is in [`intrinsics.proof.f.js`](./intrinsics.proof.f.js).
+  [`arity.proof.f.js`](./arity.proof.f.js) holds the originals and the
+  lowering of missing, exact and extra method arguments.
 - [`random/`](./random/README.md) is a seeded host proof: a few hundred
   random programs in what the slices lower, each against JavaScript, and
   since 11a untyped programs linked with L1, since 11b closures among

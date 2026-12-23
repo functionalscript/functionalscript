@@ -65,12 +65,12 @@
  *
  * @module
  *
- * @import { Fn, Interface, Module, Sealed, Term } from '../../types.ts'
+ * @import { Code, Fn, Interface, Module, Sealed, Term } from '../../types.ts'
  */
 
-import { container, memory, object, string } from '../../l0/module.f.js'
+import { container, func, memory, object, string } from '../../l0/module.f.js'
 import {
-    add, and, bool, call, cast, eq, false_, fn, i, if_, int, le, lends, let_, loop, lt, make, mayFail, misuse, n, ne, next, only, or, own, seal, shl,
+    add, and, bool, call, cast, code, eq, false_, fn, i, if_, int, le, lends, let_, loop, lt, make, mayFail, misuse, n, ne, next, only, or, own, seal, shl,
     shr, signature, slot, sub, throw_, trap, true_, u, unit, unseal,
 } from '../../module.f.js'
 import { any, heapModules, stringNibbles } from '../any/module.f.js'
@@ -116,6 +116,12 @@ const index = u(31)
 
 /** An address in the memory. */
 const address = u(32)
+
+/** The arities of a function of fixed code, whose code takes its arguments one by one (M4): 0 to 3. */
+export const arities = /** @type {const} */ ([0, 1, 2, 3])
+
+/** The code of a function value of `p` parameters, fixed: it borrows the function itself and each argument. @type {(p: number) => Code} */
+export const fixedCode = p => code([['borrow', func], ...arities.slice(0, p).map(() => /** @type {const} */ (['borrow', any]))], any)
 
 /** A handle of the Heap's root table. */
 const handle = u(32)
@@ -221,7 +227,12 @@ const grown = (cap, need) => let_('twice', shl(cap, n(1n)), d => let_('wide', if
  * answers the builder with its items pushed; and `array_seal`, which
  * answers the builder as the array. A builder is the array's own owned
  * box (choice 7), so nothing is linear, and a builder that a failure
- * leaves behind is dropped as any value is.
+ * leaves behind is dropped as any value is. Where Any holds function
+ * values too, a function is built as an array is, in its own block, with
+ * no frame array (M2B): `function_begin(c, n, length, text)`, a function
+ * of the code `c` with room for `n` captures and none yet, and
+ * `function_push`, which takes it and a capture and answers it, the
+ * capture in the next slot of its frame.
  *
  * @type {Interface}
  */
@@ -236,6 +247,12 @@ export const iface = {
         ['object_begin', signature([['n', index]], object)],
         ['object_push', mayFail(signature([own('b', object), own('k', string), own('v', any)], object))],
         ['object_seal', signature([own('b', object)], object)],
+        ['function_begin', signature([['c', code([['borrow', func], ['borrow', array]], any)], ['n', index], ['length', index], own('text', only(any, 'string', 'undefined'))], func)],
+        ['function_push', signature([own('f', func), own('v', any)], func)],
+        // M4: a function of fixed code of `p` parameters, begun as `function_begin` begins one, and a call of a function
+        // on `k` arguments, which it borrows.
+        ...arities.map(p => /** @type {const} */ ([`fixed_begin_${p}`, signature([['c', fixedCode(p)], ['n', index], ['length', index], own('text', only(any, 'string', 'undefined'))], func)])),
+        ...arities.map(k => /** @type {const} */ ([`call_${k}`, mayFail(signature([['f', func], ...arities.slice(0, k).map(j => /** @type {const} */ ([`a${j}`, any]))], any))])),
     ],
 }
 
@@ -258,6 +275,8 @@ const functionsOf = (block, holder) => [
     ['load_dup', slot('load', fn([['a', address]], any, a => seal(any, call('self', 'dup', [memoryOf('load64', [a])]))))],
     // The item in the slot at `a`, lent: the block that holds it keeps owning it, and a caller that keeps it copies it.
     ['load_lend', slot('lend', lends(fn([['a', address]], any, a => seal(any, memoryOf('load64', [a])))))],
+    // The key in the slot at `a` of an object's block, lent: the block keeps owning it while the caller reads it.
+    ['lend_key', slot('lend', lends(fn([['a', address]], string, a => seal(string, memoryOf('load64', [a])))))],
     // A new owner of the key in the slot at `a` of an object's block.
     ['load_key', slot('load', fn([['a', address]], string, a => seal(string, call('self', 'dup', [memoryOf('load64', [a])]))))],
     // The owner in the slot at `a`, given up, before the slot takes another.
@@ -306,7 +325,7 @@ const functionsOf = (block, holder) => [
         misuse('not a value')))],
     ['array_seal', fn([own('b', array)], array, b => b)],
     // Whether the key in the slot at `a` has the units of `k`.
-    ['same_key', fn([['a', address], ['k', string]], bool, (a, k) => let_('key', call('self', 'load_key', [a]), key =>
+    ['same_key', fn([['a', address], ['k', string]], bool, (a, k) => let_('key', call('self', 'lend_key', [a]), key =>
         let_('size', call('String', 'length', [key]), size => if_(ne(size, call('String', 'length', [k])), false_,
             loop('unit', [['u', index, n(0n)]], u_ => if_(lt(u_, size),
                 if_(eq(call('String', 'unit', [key, u_]), call('String', 'unit', [k, u_])), next('unit', [['u', add(u_, n(1n))]]), false_),
@@ -337,7 +356,7 @@ const functionsOf = (block, holder) => [
     // The words move as they are, so no owner changes.
     ['place_index', fn([own('o', object), ['j', items], ['kv', indexValue]], object, (o, j, kv) => let_('p', call('Heap', 'check', [block(unseal(o))]), p =>
         let_('at', loop('before', [['i', keySlot, n(0n)]], i => if_(lt(i, j),
-            let_('iv', call('self', 'index_value', [call('self', 'load_key', [slotOf(p, i)])]), iv =>
+            let_('iv', call('self', 'index_value', [call('self', 'lend_key', [slotOf(p, i)])]), iv =>
                 if_(if_(le(n(0n), iv), lt(iv, kv), false_), next('before', [['i', add(i, n(2n))]]), i)),
             j)), at => let_('gap', sub(j, at), gap => if_(lt(n(0n), gap),
             let_('kw', memoryOf('load64', [slotOf(p, j)]), kw => let_('vw', memoryOf('load64', [slotOf(p, add(j, n(1n)))]), vw =>

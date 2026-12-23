@@ -1,4 +1,4 @@
-use core::{iter::FusedIterator, ops::Range};
+use core::{borrow::Borrow, iter::FusedIterator, ops::Range};
 use std::collections::{BTreeMap, HashSet, btree_map::Entry};
 
 use super::Object;
@@ -33,13 +33,26 @@ struct EntryIndex {
 
 /// Own enumerable properties in ECMAScript order. The iterator retains the
 /// object so a property value can be loaded when its entry is requested.
-pub struct OwnEntries {
-    object: Object,
+pub struct OwnEntries<T = Object> {
+    object: T,
     remaining: Range<u32>,
     reordered: Option<Vec<EntryIndex>>,
 }
 
-impl OwnEntries {
+impl<T: Borrow<Object>> OwnEntries<T> {
+    fn new(object: T) -> Self {
+        let reordered =
+            (!object.borrow().lists_own_entries()).then(|| object.borrow().ordered_indices());
+        let len = reordered
+            .as_ref()
+            .map_or_else(|| object.borrow().length(), |order| order.len() as u32);
+        OwnEntries {
+            object,
+            remaining: 0..len,
+            reordered,
+        }
+    }
+
     fn key_index(&self, position: u32) -> u32 {
         self.reordered
             .as_ref()
@@ -61,12 +74,15 @@ impl OwnEntries {
 
     /// The key at an offset from the current position. Panics out of bounds.
     pub fn key_at(&self, index: u32) -> String {
-        self.object.key_at(self.key_index(self.position_at(index)))
+        self.object
+            .borrow()
+            .key_at(self.key_index(self.position_at(index)))
     }
 
     /// The value at an offset from the current position. Panics out of bounds.
     pub fn value_at<'a>(&'a self, index: u32) -> crate::vm::VAny<'a> {
         self.object
+            .borrow()
             .value_at(self.value_index(self.position_at(index)))
     }
 
@@ -74,11 +90,11 @@ impl OwnEntries {
     pub fn keys(self) -> impl ExactSizeIterator<Item = String> + FusedIterator {
         self.remaining
             .clone()
-            .map(move |position| self.object.key_at(self.key_index(position)))
+            .map(move |position| self.object.borrow().key_at(self.key_index(position)))
     }
 }
 
-impl Iterator for OwnEntries {
+impl<T: Borrow<Object>> Iterator for OwnEntries<T> {
     type Item = Property;
 
     fn next(&mut self) -> Option<Property> {
@@ -88,8 +104,11 @@ impl Iterator for OwnEntries {
     fn nth(&mut self, n: usize) -> Option<Property> {
         let position = self.remaining.nth(n)?;
         Some((
-            self.object.key_at(self.key_index(position)),
-            self.object.value_at(self.value_index(position)).to_any(),
+            self.object.borrow().key_at(self.key_index(position)),
+            self.object
+                .borrow()
+                .value_at(self.value_index(position))
+                .to_any(),
         ))
     }
 
@@ -107,8 +126,8 @@ impl Iterator for OwnEntries {
     }
 }
 
-impl ExactSizeIterator for OwnEntries {}
-impl FusedIterator for OwnEntries {}
+impl<T: Borrow<Object>> ExactSizeIterator for OwnEntries<T> {}
+impl<T: Borrow<Object>> FusedIterator for OwnEntries<T> {}
 
 impl Object {
     /// Whether the property list, as it was written, already is
@@ -195,15 +214,11 @@ impl Object {
     }
 
     pub(in crate::vm) fn into_own_entries(self) -> OwnEntries {
-        let reordered = (!self.lists_own_entries()).then(|| self.ordered_indices());
-        let len = reordered
-            .as_ref()
-            .map_or_else(|| self.length(), |order| order.len() as u32);
-        OwnEntries {
-            object: self,
-            remaining: 0..len,
-            reordered,
-        }
+        OwnEntries::new(self)
+    }
+
+    pub(in crate::vm) fn borrowed_entries(&self) -> impl ExactSizeIterator<Item = Property> + '_ {
+        OwnEntries::new(self)
     }
 
     fn ordered_indices(&self) -> Vec<EntryIndex> {
