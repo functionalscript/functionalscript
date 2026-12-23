@@ -74,6 +74,16 @@
  *   `boolean`, is used as a float is: the pass writes no `dup` and no
  *   `drop` of it, and nothing owns it.
  *
+ * Whether a local is read later, which is what makes a use its last, is
+ * kept as counts: beside each term, how many times each local is read
+ * after it, and how many times from it on. The counts of a term's parts
+ * come of the term's own by taking away or adding what the smaller parts
+ * read, never the largest, so a function costs its size times a logarithm
+ * whatever its shape. A read of a borrow of a few owned locals counts as a
+ * read of each of them too, so the borrow keeps them while it is read
+ * later and no longer; a borrow of more than a few is found from what it
+ * reads and asked each time ([todo](./todo/dead-borrowers.md)).
+ *
  * New locals are named `$0`, `$1`, … in each function, past any name that
  * the function binds already.
  *
@@ -1113,7 +1123,9 @@ const letStep = (go, env, x, e, body, mode, owned, live, n) => {
     // what is read after the value: what is read after the `let`, and what the body reads but the local
     const inBody = reads(bound, body)
     const owners = aliasesOf(locals)
-    const [, later] = suffixes(live.after, live.into, [reads(env, e), unread(inBody, x, e[0], owners)])
+    const value = reads(env, e)
+    // of the two ways to it, the one that does not look at the larger of the two
+    const later = inBody.size > value.size ? minus(live.into, value) : plus(live.after, unread(inBody, x, e[0], owners))
     const v = go(aside(env), e, lent ? 'read' : 'take', owned, { ...live, after: later }, n)
     if (v[0] === 'error') { return v }
     const { term: init, owned: o1, n: n1 } = v[1]

@@ -286,4 +286,7 @@ export const plus = (a, b) => a.size === 0 ? b : b.size === 0 ? a : a.size < b.s
 export const minus = (counts, part) => numbers(part).reduce((r, [x, k]) => more(r, x, -k), counts)
 
 /** Counts without a name, however many times it is counted. @type {(counts: Counts, x: string) => Counts} */
-export const less = (counts, x) => more(counts, x, -countOf(counts, x))
+export const less = (counts, x) => {
+    if (counts.few !== null) { return more(counts, x, -countOf(counts, x)) }
+    return at(x)(counts.table) === null ? counts : { ...counts, table: removePlace(x)(counts.table), size: counts.size - 1 }
+}

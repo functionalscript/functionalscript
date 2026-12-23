@@ -116,5 +116,6 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame([plus(c, once('n3')).size, plus(once('z'), c).size, countOf(plus(c, once('n3')), 'n3')], [100, 101, 5])
         assertEq(minus(c, c).size, 0)
         assertEq(xs.reduce(less, c).size, 0)
+        assertStructurallySame([less(c, 'z').size, less(c, 'n7').size, countOf(less(c, 'n7'), 'n7')], [100, 99, 0])
     },
 })
