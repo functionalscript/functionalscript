@@ -911,6 +911,24 @@ export const proof = {
             '    let $0 = g(a)',
             '    String.length($0)',
         ]),
+        // The same in the arms of a `match`: each arm gives what its own body gives.
+        lendsArms: () => golden(module_([['a', string], ['c', bool]], u(31), length(call('self', 'g', [get('a'), get('c')])), [['g', lends(fn([['s', string], ['b', bool]], string, let_('t', concat(get('s'), get('s')), t => if_(get('b'), let_('n', length(t), () => get('s')), get('s')))))]]), [
+            'fn g(s: any.only(string), b: bool) -> any.only(string) =',
+            '    let t = String.concat(s, s)',
+            '    let $0 =',
+            '        if b',
+            '        then',
+            '            let n = String.length(t)',
+            '            s',
+            '        else',
+            '            s',
+            '    let $1 = Any.drop(t)',
+            '    $0',
+            '',
+            'fn f(a: any.only(string), c: bool) -> u(31) =',
+            '    let $0 = g(a, c)',
+            '    String.length($0)',
+        ]),
         // A result of no counted type borrows nothing, whatever it is read from.
         lendsPlain: () => golden(module_([['c', u(16)]], u(31), call('self', 'g', [c]), [['g', lends(fn([['c', u(16)]], u(31), let_('t', fromUnit(c), t => length(t))))]]), [
             'fn g(c: u(16)) -> u(31) =',

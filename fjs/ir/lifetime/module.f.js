@@ -360,10 +360,12 @@ const leaning = (env, names) => list(names).reduce((r, x) => either(r, leansOn(e
 
 /**
  * The locals that the value of a term is read from, where the value is a
- * counted one that a `let` borrows: a local is read from itself, a `match`
- * from what its arms that complete are, a name that an arm binds standing
- * for what the operand is read from, and a term of any other kind from all
- * that it reads.
+ * counted one that is borrowed: a local is read from itself, a `match` from
+ * what its arms that complete are, a name that an arm binds standing for
+ * what the operand is read from, a `let` from what its body is, the local
+ * that it binds standing for what its value is read from, so that what the
+ * body reads on the way and does not give is none of them, and a term of
+ * any other kind from all that it reads.
  *
  * @type {(env: _Env, x: Typed) => Names}
  */
@@ -380,6 +382,11 @@ const lentFrom = (env, x) => {
                     return either(r, binder !== null && has(from, binder) ? either(without(from, binder), lentFrom(env, t[1])) : from)
                 },
                 none)
+        }
+        case 'let': {
+            const from = lentFrom(env, t[3])
+            const rest = unbound(from, t[1], t[2][0])
+            return rest.size === from.size ? from : either(rest, lentFrom(env, t[2]))
         }
         default: { return free(env, x) }
     }
@@ -401,22 +408,6 @@ const viewOf = (env, e) => {
 const holdsAt = (names, x) => has(names, x) || (x.includes('[') && holdsAt(names, x.slice(0, x.lastIndexOf('['))))
 
 /**
- * The locals that the value which a term gives is read from: of a `let`,
- * those of its body, the local that it binds standing for what its value
- * is read from, so that what the body reads on the way and does not give
- * is none of them; and of any other term, as {@link lentFrom} says.
- *
- * @type {(env: _Env, x: Typed) => Names}
- */
-const givenFrom = (env, x) => {
-    const [, t] = x
-    if (t[0] !== 'let') { return lentFrom(env, x) }
-    const from = givenFrom(env, t[3])
-    const rest = unbound(from, t[1], t[2][0])
-    return rest.size === from.size ? from : either(rest, givenFrom(env, t[2]))
-}
-
-/**
  * Why a value that is lent cannot be: the first of the locals `names`, which
  * the function owns and drops before the value is given, that the value is
  * read from, where its type is a counted one. A function that lends answers
@@ -426,7 +417,7 @@ const givenFrom = (env, x) => {
  */
 const lendable = (env, value, names) => {
     if (!counted(env, value[0])) { return ok(null) }
-    const reads = leaning(env, givenFrom(env, value))
+    const reads = leaning(env, lentFrom(env, value))
     const x = names.find(y => holdsAt(reads, y))
     return x === undefined ? ok(null) : no(env, `the function lends its result, which is read from ${x}, a value that it owns`)
 }
