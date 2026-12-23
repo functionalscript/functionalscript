@@ -7,9 +7,11 @@
  * @module
  *
  * @import { BindingId, Block, Function as Fn, Loop, Value } from '../types.ts'
+ * @import { Stack } from '../../../types/stack_walk/types.ts'
  */
 
 import { foldNodes } from '../control/module.f.js'
+import { fromBottom, pushAll } from '../../../types/stack_walk/module.f.js'
 
 /** What a loop declares: its parameters, in its body, and its results, after it. @type {(loop: Loop) => readonly BindingId[]} */
 const loopBindings = loop => [...loop.parameters, ...loop.results]
@@ -47,18 +49,32 @@ const functionBindings = ({ parameters, rest, self, captures }) => [
         value instanceof Array && value[0] === 'ref' && value[1] === binding ? [] : [binding]),
 ]
 
-/** The bindings and the functions met so far in one body. @type {(found: readonly [readonly BindingId[], readonly Fn[]], node: Value | Block) => readonly [readonly BindingId[], readonly Fn[]]} */
-const collect = ([bindings, functions], node) =>
-    node === null || typeof node !== 'object' ? [bindings, functions]
-    : !(node instanceof Array) ? [[...bindings, ...blockBindings(node)], functions]
-    : node[0] === 'function' ? [bindings, [...functions, node[1]]]
-    : [bindings, functions]
+/** The blocks and the functions met so far in one body, the last on top. @type {(met: readonly [Stack<Block>, Stack<Fn>], node: Value | Block) => readonly [Stack<Block>, Stack<Fn>]} */
+const collect = ([blocks, functions], node) =>
+    node === null || typeof node !== 'object' ? [blocks, functions]
+    : !(node instanceof Array) ? [{ top: node, rest: blocks }, functions]
+    : node[0] === 'function' ? [blocks, { top: node[1], rest: functions }]
+    : [blocks, functions]
 
-/** @type {readonly [readonly BindingId[], readonly Fn[]]} */
-const none = [[], []]
+/** @type {readonly [Stack<Block>, Stack<Fn>]} */
+const none = [null, null]
 
-/** The bindings a body's blocks declare and the functions it makes, nested functions' own left to them. */
-const found = foldNodes(collect, none)
+/** The blocks and the functions of one body, each last on top. */
+const met = foldNodes(collect, none)
+
+/** What a body's blocks declare and the functions it makes, nested functions' own left to them. @type {(node: Value | Block) => readonly [readonly BindingId[], readonly Fn[]]} */
+const found = node => {
+    const [blocks, functions] = met(node)
+    return [fromBottom(blocks).flatMap(blockBindings), fromBottom(functions)]
+}
+
+/**
+ * Bodies still to walk, first on top. Nested bodies of the node just
+ * walked go in front of the rest, as `[...nested, ...rest]` did.
+ *
+ * @type {(nested: readonly Fn[], rest: Stack<Value | Block>) => Stack<Value | Block>}
+ */
+const nextBodies = (nested, rest) => pushAll(nested.map(fn => fn.body), rest)
 
 /**
  * Every binding a tree declares, one for each place that declares it, the
@@ -69,17 +85,18 @@ const found = foldNodes(collect, none)
  * @type {(root: Value | Block) => readonly BindingId[]}
  */
 export const declared = root => {
-    /** @type {readonly (Value | Block)[]} */
-    let pending = [root]
-    /** @type {readonly BindingId[]} */
-    let bindings = []
-    while (pending.length !== 0) {
-        const [node, ...rest] = pending
+    /** @type {Stack<Value | Block>} */
+    let pending = { top: root, rest: null }
+    /** @type {Stack<readonly BindingId[]>} */
+    let bindings = null
+    while (pending !== null) {
+        const node = pending.top
+        pending = pending.rest
         const [own, nested] = found(node)
-        bindings = [...bindings, ...own, ...nested.flatMap(functionBindings)]
-        pending = [...nested.map(fn => fn.body), ...rest]
+        bindings = pushAll([nested.flatMap(functionBindings), own], bindings)
+        pending = nextBodies(nested, pending)
     }
-    return bindings
+    return fromBottom(bindings).flat()
 }
 
 /**
@@ -91,8 +108,15 @@ export const declared = root => {
  */
 export const collisions = root => {
     const indices = declared(root)
-    const repeated = indices.filter((index, i) => indices.indexOf(index) !== i)
-    return repeated.filter((index, i) => repeated.indexOf(index) === i)
+    // The sort is stable, so a run of one index holds its places in order
+    // and the second of the run is where the index first repeats.
+    const places = indices.map((_, place) => place).toSorted((a, b) => indices[Number(a)] - indices[Number(b)])
+    /** @type {(at: number) => number | undefined} */
+    const indexAt = at => indices[Number(places[Number(at)])]
+    return places
+        .filter((_, at) => at !== 0 && indexAt(at) === indexAt(at - 1) && (at === 1 || indexAt(at) !== indexAt(at - 2)))
+        .toSorted((a, b) => a - b)
+        .map(place => indices[Number(place)])
 }
 
 /** The first number after `next` and every index of `ids`. @type {(next: number, ids: readonly BindingId[]) => number} */
@@ -111,14 +135,15 @@ const pastRead = (next, node) => node instanceof Array && node[0] === 'ref' ? pa
  * @type {(root: Value | Block) => number}
  */
 export const after = root => {
-    /** @type {readonly (Value | Block)[]} */
-    let pending = [root]
+    /** @type {Stack<Value | Block>} */
+    let pending = { top: root, rest: null }
     let next = 0
-    while (pending.length !== 0) {
-        const [node, ...rest] = pending
+    while (pending !== null) {
+        const node = pending.top
+        pending = pending.rest
         const [own, nested] = found(node)
         next = foldNodes(pastRead, past(past(next, own), nested.flatMap(functionBindings)))(node)
-        pending = [...nested.map(fn => fn.body), ...rest]
+        pending = nextBodies(nested, pending)
     }
     return next
 }

@@ -21,12 +21,12 @@ import { assertNotNullish } from '../../asserts/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 import { vecToCBase32 } from '../../basen/cbase32/module.f.js'
 import { contentKey, casAddFile, toPath } from '../../cas/module.f.js'
-import { branchCas, snapshot } from '../../cas/git/module.f.js'
+import { branchCas, branchRef } from '../../cas/git/module.f.js'
 import { exactArgs } from '../../cli/module.f.js'
 import { computeSync, sha256 } from '../../crypto/sha2/module.f.js'
-import { catchStep, foldStep, history, historyStep, mapStep, orElse, pureOk, refuse, resultStep, step } from '../../effects/module.f.js'
+import { foldStep, history, historyStep, mapStep, pureOk, refuse, resultStep, step } from '../../effects/module.f.js'
 import { fromList } from '../../effects/list/module.f.js'
-import { access, execFile, exitStep, isNotFound, mkdir, writeUtf8File } from '../../effects/node/module.f.js'
+import { access, execFile, exitStep, mkdir, writeUtf8File } from '../../effects/node/module.f.js'
 import { ascii } from '../../ebnf/byte/module.f.js'
 import { oidBytes } from '../../git/format/module.f.js'
 import { hexText, of, tryFromHexOf } from '../../git/oid/module.f.js'
@@ -200,6 +200,31 @@ export const lookup = ({ env }) => {
 export const matchesManifest = (key, chunks) =>
     mapStep(streamDigest(chunks), actual => actual === key)
 
+/** Pin the cache once. A missing branch is a cold cache, a broken ref is an error.
+ * @param {string} ref @param {OidBytes} width */
+const cacheTip = (ref, width) => step(execFile('git', ['for-each-ref', '--format=%(refname) %(objectname)', ref]), ({ stdout, stderr }) => {
+    const line = stdout.split('\n').find(record => record.startsWith(`${ref} `))
+    const id = line === undefined ? null : tryFromHexOf(width)(ascii(line.slice(ref.length + 1)))
+    return stderr !== '' || (line !== undefined && id === null)
+        ? refuse('ERR_CI_CACHE')('invalid build-cache ref')
+        : pureOk(id)
+})
+
+/** Let Git look up packed objects. Only read a regular file at the exact CAS path.
+ * @param {Oid | null} tip @param {Vec} key */
+const cached = (tip, key) => {
+    if (tip === null) { return pureOk(false) }
+    const path = toPath(key)
+    const commit = hexText(tip)
+    const listed = listTree(commit, [path])
+    const blob = step(listed, lines => lines.some(line => line.startsWith('100644 blob ') && line.endsWith(`\t${path}`))
+        ? execFile('git', ['cat-file', 'blob', `${commit}:${path}`], { maxBuffer: 16 * 1024 * 1024 })
+        : pureOk(null))
+    return step(blob, result => result === null
+        ? pureOk(false)
+        : matchesManifest(key, fromList(u8ListToMaxVecChunksMsb(stringToU8List(result.stdout)))))
+}
+
 /** @type {(options: NodeProgramOptions) => Effect<NodeOp, 0, number>} */
 export const init = ({ env }) => {
     const id = env.GITHUB_JOB ?? ''
@@ -209,15 +234,15 @@ export const init = ({ env }) => {
     const checkout = historyStep(checks, () => source(env))
     const files = historyStep(checkout, ({ width, commit }) => committedFiles(width)(commit))
     const trees = historyStep(files, inputTrees)
-    const cache = historyStep(trees, (_t, _f, { repo }) => snapshot(repo))
+    const cache = historyStep(trees, (_t, _f, { repo, width }) => cacheTip(branchRef(repo), width))
     const created = historyStep(cache, () => mkdir(manifestDirectory(env), { recursive: true }))
-    const prepared = mapStep(created, ([, cas, t, , , cs]) => {
+    const prepared = mapStep(created, ([, tip, t, , , cs]) => {
         const inputs = inputKeys(t)
-        return cs.checks.map(check => ({ check, manifest: checkManifest(check, cs.platform, inputs, t), cas }))
+        return cs.checks.map(check => ({ check, manifest: checkManifest(check, cs.platform, inputs, t), tip }))
     })
-    const outputs = foldStep(prepared, '', ({ check, manifest, cas }) => output => {
+    const outputs = foldStep(prepared, '', ({ check, manifest, tip }) => output => {
         const key = contentHash(manifest)
-        const hit = history(catchStep(matchesManifest(key, cas.read(key)), orElse(isNotFound, false)))
+        const hit = history(cached(tip, key))
         const written = historyStep(hit, () => writeUtf8File(join(manifestDirectory(env), `${check.id}.json`), stringifySorted(manifest)))
         return mapStep(written, ([, found]) => `${output}hit-${check.id}=${found}\n`)
     })
