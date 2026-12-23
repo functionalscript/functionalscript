@@ -13,6 +13,7 @@
  * @module
  *
  * @import { Nullable } from '../../types/nullable/types.ts'
+ * @import { List } from '../../types/list/types.ts'
  */
 
 import { isDriveLetter, isDriveRoot, root, under } from '../../path/module.f.js'
@@ -20,6 +21,7 @@ import { digitsValue, one as codePoint } from '../../text/ascii/module.f.js'
 import { codeUnitToString } from '../../text/utf16/module.f.js'
 import { untilNul } from '../bytes/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
+import { toArray } from '../../types/list/alt/module.f.js'
 
 /**
  * The single-character escapes Git's own `unquote_c_style` decodes, as a map
@@ -75,14 +77,16 @@ const octalAt = (line, i) => {
  * @type {(line: string) => Nullable<string>}
  */
 const unquoted = line => {
-    let out = ''
+    // the pieces, newest first, joined once at the closing quote
+    /** @type {List<string>} */
+    let out = null
     let i = 1
     while (true) {
         if (i === line.length) { return null }
         const c = line[Number(i)]
-        if (c === '"') { return out }
+        if (c === '"') { return toArray(out).toReversed().join('') }
         if (c !== '\\') {
-            out += c
+            out = { first: c, tail: out }
             i += 1
             continue
         }
@@ -90,13 +94,13 @@ const unquoted = line => {
         const e = line[Number(i + 1)]
         const one = entry(escapes, e)
         if (one !== undefined) {
-            out += one
+            out = { first: one, tail: out }
             i += 2
             continue
         }
         const v = octalAt(line, i + 1)
         if (v === null) { return null }
-        out += codeUnitToString(v)
+        out = { first: codeUnitToString(v), tail: out }
         i += 4
     }
 }

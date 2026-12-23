@@ -36,12 +36,14 @@
  * @module
  *
  * @import { Result } from '../../types/result/types.ts'
+ * @import { List } from '../../types/list/types.ts'
  * @import { Direction, FlowEdge, Flowchart } from './types.ts'
  * @import { _Named } from './private.ts'
  */
 
 import { charIs, isDigit, isLatinLetter } from '../../text/ascii/module.f.js'
 import { error, ok } from '../../types/result/module.f.js'
+import { toArray } from '../../types/list/alt/module.f.js'
 
 /** The directions a header may name. @type {readonly Direction[]} */
 export const directions = ['LR', 'RL', 'TB', 'TD', 'BT']
@@ -121,28 +123,30 @@ const entityAt = (text, at) => {
  * @type {(text: string) => Result<string, string>}
  */
 const readLabel = text => {
-    let out = ''
+    // the pieces, newest first, joined once at the end
+    /** @type {List<string>} */
+    let out = null
     let i = 0
     while (i < text.length) {
         const c = text[Number(i)]
         const lineEnd = breakEnd(text, i)
         if (lineEnd !== -1) {
-            out = `${out}\n`
+            out = { first: '\n', tail: out }
             i = lineEnd
             continue
         }
         const entity = c === '#' ? entityAt(text, i) : null
         if (entity !== null) {
             const [char, next] = entity
-            out = out + char
+            out = { first: char, tail: out }
             i = next
             continue
         }
         if (markup.includes(c)) { return error(`a label holding ${c}, which Mermaid does not show as written`) }
-        out = out + c
+        out = { first: c, tail: out }
         i = i + 1
     }
-    return ok(out)
+    return ok(toArray(out).toReversed().join(''))
 }
 
 /**
