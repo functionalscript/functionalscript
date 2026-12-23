@@ -35,3 +35,12 @@ const up = n => down(n, 'top')
 
 /** A call of a member with an argument missing, which is `undefined`, and with one more than it takes. @type {(n: any) => unknown} */
 export const missing = n => typeof n === 'number' && n < 100 ? [down(n), down(0), /** @type {(n: number, m: number) => unknown} */ (up)(n, 1)] : false
+
+/** @type {(n: bigint, m: bigint) => bigint} */
+const lower = (n, m) => n <= 0n ? m : higher(n - 1n, m)
+
+/** @type {(n: bigint, m: bigint) => bigint} */
+const higher = (n, m) => n <= 0n ? m + 1n : lower(n - 1n, m)
+
+/** A member called on bigints that an operator of literals makes, each a value of an integer type of one value. @type {() => unknown} */
+export const computed = () => [lower(3n, 65535n - 1n), higher(4n, 8192n + 1n), lower(8n / 2n, -(5n))]

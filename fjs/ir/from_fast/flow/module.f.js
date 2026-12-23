@@ -1018,19 +1018,26 @@ export const ofConstant = (made, shared) => {
     return ok((v[0] === 'constant' && v[1] === 'self' ? shared(v[2]) : null) ?? ['term', constant('self', name)])
 }
 
+/** Whether a term is a value of `any`, as it stands or boxed as one. @type {(scope: _Scope, x: Term) => boolean} */
+const isValue = (scope, x) => {
+    const t = typeOf(scope.ir)(x)
+    return t[0] === 'ok' && anyOf(scope, t[1], x) !== null
+}
+
 /**
  * The call of a function of the module on the arguments `xs`: of its IR
  * function, and of a function of fixed code, of the code on its one value
  * and `xs`, with no `call_k` between (direct calls, A). For a fixed code
- * that takes fewer arguments, or in a module that is no program, the call
- * is `slow`'s, of the value.
+ * that takes fewer arguments, for an argument that is no value of `any` as
+ * it stands, such as `65535n - 1n`, which the call of the value binds first,
+ * or in a module that is no program, the call is `slow`'s, of the value.
  *
  * @type {(scope: _Scope, m: readonly ['function', string, string | null] | readonly ['code', string, string], xs: readonly Term[], slow: () => Result<Term, string>) => Result<Term, string>}
  */
 export const calledOf = (scope, m, xs, slow) => {
     if (m[0] === 'function') { return ok(call('self', m[1], boxedFor(scope, m[1], padded(scope, m[1], xs)))) }
     const s = linking(scope) ? scope.ir.functions.find(([k]) => k === m[1]) : undefined
-    return s === undefined || xs.length >= s[1].params.length ? slow()
+    return s === undefined || xs.length >= s[1].params.length || !xs.every(x => isValue(scope, x)) ? slow()
         : ok(call('self', m[1], boxedFor(scope, m[1], padded(scope, m[1], [constant('self', m[2]), ...xs]))))
 }
 
