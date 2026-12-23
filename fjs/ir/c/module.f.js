@@ -779,8 +779,8 @@ const maxPages = 0x1_0000
  * it is a trap in WASM, with no check in the code: `fjsm_reserve`
  * installs a handler of `SIGSEGV` and `SIGBUS` that traps, as `fjsh_trap`
  * does, where the fault's address is in the reserved addresses, and hands
- * any other fault to the handler that was there before it (choice C2,
- * guard pages A). A stack overflow is such a fault, which c5 settles.
+ * any other fault, and a signal that a program sent, to what was there
+ * before it, a handler or the default action (choice C2, guard pages A). A stack overflow is such a fault, which c5 settles.
  * A C compiler may drop a load whose value nothing uses, and with it the
  * fault, where WASM traps: a debug build checks each address first, and
  * that check stays.
@@ -806,12 +806,16 @@ const memoryText = debug => {
         'static struct sigaction fjsm_before[2];',
         '__attribute__((unused)) static void fjsm_fault(int s, siginfo_t *info, void *context) {',
         '    uint8_t *a = (uint8_t *)info->si_addr;',
-        `    if (fjsm_memory != 0 && a >= fjsm_memory && a < fjsm_memory + ((size_t)${maxPages} + 1) * ${pageBytes}) { fjsh_trap("memory: out of bounds"); }`,
+        '    // A signal that a program sent has no access that runs again, and no address.',
+        '    int sent = info->si_code <= 0 || info->si_code == SI_USER;',
+        `    if (!sent && fjsm_memory != 0 && a >= fjsm_memory && a < fjsm_memory + ((size_t)${maxPages} + 1) * ${pageBytes}) { fjsh_trap("memory: out of bounds"); }`,
         '    struct sigaction *before = &fjsm_before[s == SIGBUS];',
         '    if (before->sa_flags & SA_SIGINFO) { before->sa_sigaction(s, info, context); return; }',
         '    if (before->sa_handler != SIG_DFL && before->sa_handler != SIG_IGN) { before->sa_handler(s); return; }',
-        '    // The fault is no access of the memory: the handler before ours takes it, here the default one, when the access runs again.',
+        '    if (sent && before->sa_handler == SIG_IGN) { return; }',
+        '    // The default action takes a signal sent again, and an ignored fault ends the process when its access runs again.',
         '    sigaction(s, before, 0);',
+        '    if (before->sa_handler == SIG_DFL) { raise(s); }',
         '}',
         `__attribute__((unused)) static int32_t fjsm_grow(uint32_t n) {`,
         '    uint32_t old = fjsm_pages;',

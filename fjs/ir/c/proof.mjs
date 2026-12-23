@@ -241,6 +241,51 @@ const faults = () => {
     for (const [cc, out] of ranBy(source)) { assert.equal(out, 'memory: out of bounds\ntheirs\n', cc) }
 }
 
+/**
+ * A `SIGSEGV` that a program sends itself has no access that runs again,
+ * so what was there before `fjs_start` takes it at once: the default
+ * action ends the process, and an ignored signal stays ignored, with the
+ * memory's handler still there. A fault of the hardware ends the process
+ * in both cases.
+ */
+const sent = () => {
+    const text = assertOk(emit(assertOk(check(modules.outside))))
+    const source = [
+        text,
+        '#include <sys/wait.h>',
+        '#include <unistd.h>',
+        'static sigjmp_buf trapped;',
+        'static void child(void (*before)(int), int raised) {',
+        '    signal(SIGSEGV, before);',
+        '    signal(SIGBUS, before);',
+        '    fjs_start();',
+        '    if (raised) { raise(SIGSEGV); } else { *(volatile int *)0 = 1; }',
+        '    if (before == SIG_DFL || !raised) { _exit(1); }',
+        '    fjs_catch = &trapped;',
+        '    if (sigsetjmp(trapped, 1) == 0) { printf("%u\\n", fjs_read32(UINT32_C(0xfffffffe))); _exit(1); }',
+        '    _exit(7);',
+        '}',
+        'static void run(void (*before)(int), int raised) {',
+        '    pid_t p = fork();',
+        '    if (p == 0) { child(before, raised); }',
+        '    int status = 0;',
+        '    waitpid(p, &status, 0);',
+        '    if (WIFSIGNALED(status)) { printf("ended by a signal\\n"); } else { printf("%d\\n", WEXITSTATUS(status)); }',
+        '    fflush(stdout);',
+        '}',
+        'int main(void) {',
+        '    run(SIG_DFL, 1);',
+        '    run(SIG_DFL, 0);',
+        '    run(SIG_IGN, 1);',
+        '    run(SIG_IGN, 0);',
+        '    return 0;',
+        '}',
+        '',
+    ].join('\n')
+    const ended = 'ended by a signal\n'
+    for (const [cc, out] of ranBy(source)) { assert.equal(out, `${ended}${ended}7\n${ended}`, cc) }
+}
+
 /** A debug build traps on a load past the memory whose value nothing uses, which a C compiler may drop in a release build. */
 const unusedLoad = () => {
     const text = assertOk(emit(assertOk(check(modules.outside)), true))
@@ -398,6 +443,7 @@ const recovery = () => {
 export const proof = {
     ...Object.fromEntries(Object.entries(modules).map(([name, m]) => [name, runs(m)])),
     faults,
+    sent,
     unusedLoad,
     // Each trap's text is its site's, as a debug build of WASM gives it, and so is the text of a guarded constant read before `init`.
     reasons: runs(trapSites, true),
