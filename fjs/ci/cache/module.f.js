@@ -5,7 +5,8 @@
  *
  * @module
  *
- * @import { Effect, IoChannel } from '../../effects/types.ts'
+ * @import { Effect, IoChannel, Operation } from '../../effects/types.ts'
+ * @import { EffectList } from '../../effects/list/types.ts'
  * @import { ExecFile, NodeOp, Env, NodeProgramOptions } from '../../effects/node/types.ts'
  * @import { DocumentedCommands } from '../../cli/types.ts'
  * @import { Oid, OidBytes } from '../../git/types.ts'
@@ -19,7 +20,7 @@
 import { assertNotNullish } from '../../asserts/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 import { vecToCBase32 } from '../../basen/cbase32/module.f.js'
-import { collectRead, casAddFile, toPath } from '../../cas/module.f.js'
+import { contentKey, casAddFile, toPath } from '../../cas/module.f.js'
 import { branchCas, snapshot } from '../../cas/git/module.f.js'
 import { exactArgs } from '../../cli/module.f.js'
 import { computeSync, sha256 } from '../../crypto/sha2/module.f.js'
@@ -41,6 +42,7 @@ import { select } from './inputs/module.f.js'
 import { main as publish } from './publish/module.f.js'
 
 const digest = computeSync(sha256)
+const streamDigest = contentKey(sha256)
 
 /** All version pins contribute to the cache contract. @type {typeof import('../config/module.f.js')} */
 const pins = { actions, bun, deno, images, jobTimeout, node, rust, selfCompileTimeout, spidermonkey, typescript, wasmer, wasmPlatformTimeout, wasmtime }
@@ -188,6 +190,16 @@ export const lookup = ({ env }) => {
     return exitStep(written)
 }
 
+/**
+ * A manifest can span many vectors. Verify every chunk before trusting a hit.
+ * @template {Operation} O
+ * @param {Vec} key
+ * @param {EffectList<O, Vec, IoChannel>} chunks
+ * @returns {Effect<O, boolean, IoChannel>}
+ */
+export const matchesManifest = (key, chunks) =>
+    mapStep(streamDigest(chunks), actual => actual === key)
+
 /** @type {(options: NodeProgramOptions) => Effect<NodeOp, 0, number>} */
 export const init = ({ env }) => {
     const id = env.GITHUB_JOB ?? ''
@@ -205,7 +217,7 @@ export const init = ({ env }) => {
     })
     const outputs = foldStep(prepared, '', ({ check, manifest, cas }) => output => {
         const key = contentHash(manifest)
-        const hit = history(catchStep(mapStep(collectRead(cas.read(key)), () => true), orElse(isNotFound, false)))
+        const hit = history(catchStep(matchesManifest(key, cas.read(key)), orElse(isNotFound, false)))
         const written = historyStep(hit, () => writeUtf8File(join(manifestDirectory(env), `${check.id}.json`), stringifySorted(manifest)))
         return mapStep(written, ([, found]) => `${output}hit-${check.id}=${found}\n`)
     })
