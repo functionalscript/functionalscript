@@ -617,7 +617,11 @@ const callRef = (emitTerm, env, type, callee, args) => {
     const pointer = pointerType(env.sealed, of[1].map(([, x]) => x), of[2])
     const signature = at(pointer)(env.signatures)
     const wrong = stringLiteral(`${env.where}: call_ref of no function of its type`)
-    if (signature === null || env.tableSize === 0) { return ended(seq(kept, code, lines(rest, [`fjsh_trap(${wrong});`]))) }
+    if (signature === null || env.tableSize === 0) {
+        const trapped = seq(kept, code, lines(rest, [`fjsh_trap(${wrong});`]))
+        // The checker takes the call as one that answers, so what follows it reads a value, which no run reaches.
+        return equal(type, never) ? ended(trapped) : { ...trapped, vals: ctypes(env.sealed, type).map(() => '0') }
+    }
     const check = lines(rest, [`if (${slot} >= UINT32_C(${env.tableSize}) || fjst_signature[${slot}] != UINT32_C(${signature})) { fjsh_trap(${wrong}); }`])
     return seq(kept, code, check, called(rest, 'call_ref', type, `((${pointer})fjst_code[${slot}])(${each.flat().join(', ')})`))
 }
