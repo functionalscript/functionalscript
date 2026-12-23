@@ -95,8 +95,10 @@ pub(crate) enum Indexed {
 ///
 /// Inlined into each read, where the key is most often a literal element
 /// and all that is left of this is a comparison with the length. Out of
-/// line, a read of `a[0]` or `s[1]` takes about a fifth longer.
-#[inline]
+/// line, a read of `a[0]` or `s[1]` takes about a fifth longer. Always:
+/// with the hint alone the compiler stopped inlining it once dropping a
+/// value held its count test in line.
+#[inline(always)]
 pub(crate) fn indexed_key(length: u32, key: Index) -> Indexed {
     match key {
         Index::Element(i) => in_bounds(length, Some(i)),
