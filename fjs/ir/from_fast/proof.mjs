@@ -28,7 +28,7 @@
  * `typeOf`, on values of every kind. So do the functions of
  * [`throws.f.js`](./throws.f.js), which throw, over L1's error table, which
  * the lowering reads from the table's text, and so does L1's
- * `functionText`: each throws what its original throws, and leaves every
+ * `requireObjectCoercible`: each throws what its original throws, and leaves every
  * cell as it found it. So do the functions of [`builds.f.js`](./builds.f.js),
  * which build arrays by the L0 view's `buildArray`, and so does L1's
  * `toIterable`, on values of every kind and strings of code points: each
@@ -67,7 +67,7 @@ import {
     replaceMethod, replaceAllMethod, splitMethod, repeatMethod, padStartMethod, padEndMethod, trimMethod, trimStartMethod, trimEndMethod, isWellFormedMethod, toWellFormedMethod, toUpperCaseMethod, toLowerCaseMethod, toFixedMethod, toExponentialMethod, toPrecisionMethod, toStringMethod,
     inOperator, refMapRead, refMapWrite, requireObjectCoercible,
     objectKeys, objectValues, objectEntries, objectFromEntries, objectIs, numberIsFinite, numberIsNaN, numberIsInteger,
-    numberIsSafeInteger, mathAbs, mathClz32, mathImul, mathLog2, mathSqrt, mathTrunc, mathFloor, mathCeil, mathMax, mathMin, fromCharCode, tryFold, toIntegerOrInfinity, divide, functionText, get as l1GetFn, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual,
+    numberIsSafeInteger, mathAbs, mathClz32, mathImul, mathLog2, mathSqrt, mathTrunc, mathFloor, mathCeil, mathMax, mathMin, fromCharCode, tryFold, toIntegerOrInfinity, divide, get as l1GetFn, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual,
     exponentiate, multiply, negate, number, objectSpread, remainder, shiftRight, strictEquals, stringEquals, stringIndex, stringLess, subtract, toBoolean,
     toIterable, toNumber, toNumeric, toPrimitive, toPropertyKey, toString as l1ToString, typeOf,
 } from '../../wasm/runtime/l1/module.f.js'
@@ -291,6 +291,22 @@ const fromClosures = (debug = false) => assertOk(lifetime(fromText(new URL('./cl
 /** The function groups that a function defines (B2 of #4631), lowered as the programs are. @type {(debug?: boolean) => Module} */
 const fromLocalGroups = (debug = false) => assertOk(lifetime(fromText(new URL('./localgroups.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 
+/** Programs that read the text of a function, lowered as the programs are. @type {(debug?: boolean) => Module} */
+const fromFunctionTexts = (debug = false) => assertOk(lifetime(fromText(new URL('./functiontexts.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+
+/** The text of every function of a program. */
+const nativeText = 'function () { [native code] }'
+
+/** A value whose text, where it is a function, a twin in JavaScript reads as a program does. @type {(v: unknown) => unknown} */
+const withNativeText = v => typeof v === 'function' ? Object.defineProperty(v, 'toString', { value: () => nativeText }) : v
+
+/** What the programs of `functiontexts.f.js` answer, whose originals answer JavaScript's texts. */
+const functionTextPrograms = {
+    conversions: () => [nativeText, `<${nativeText}>`, nativeText, nativeText, `${nativeText}|${nativeText}`],
+    kinds: () => [nativeText, nativeText, nativeText, nativeText],
+    called: () => [nativeText.length, 'ya string that is too long to be a short one'],
+}
+
 /** The spreads and rest parameters of slice 11c, lowered as the programs are. @type {(debug?: boolean) => Module} */
 const fromSpreads = (debug = false) => assertOk(lifetime(fromText(new URL('./spreads.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 
@@ -464,10 +480,10 @@ const runPrograms = (m, originals, abandons) => {
     /** @type {(f: (...xs: readonly unknown[]) => unknown) => _Twin} */
     const boxed = f => xs => ({ any: f(...xs.map(held)) })
     const values = [
-        ...withFunction.map(value),
+        ...withFunction.map(source => withNativeText(value(source))),
         { a: { b: 1 } },
-        { f: (/** @type {unknown} */ x) => x },
-        (/** @type {unknown} */ a, /** @type {unknown} */ b) => [a, b],
+        { f: withNativeText((/** @type {unknown} */ x) => x) },
+        withNativeText((/** @type {unknown} */ a, /** @type {unknown} */ b) => [a, b]),
     ]
     const few = values.filter((_, k) => k % 4 === 0)
     /** @type {StringMap<_Twin>} */
@@ -1451,15 +1467,22 @@ export const proof = {
         ].join('\n'))
     },
     throwsRun: () => run(fromThrows(true), throwTwins, {}),
-    // L1's functionText, lowered from L1's text over its error table, throws what L1's own throws.
+    // L1's requireObjectCoercible, lowered from L1's text over its error table, throws what L1's own throws.
     l1Throws: () => assertEq(print({ ...fromL1Throws(), imports: [] }), [
-        'fn functionText(t: any) -> any =',
-        '    if if eq(float(Any.kind(t)), 4.0) then false else true then Functions.throw(Any.dup("TypeError: Cannot convert a function to its text")) else Any.dup(t)',
+        'fn requireObjectCoercible(v: any) -> any =',
+        '    if',
+        '        let #0 = float(Any.kind(v))',
+        '        let #1 = eq(#0, 0.0)',
+        '        if #1 then #1 else eq(#0, 1.0)',
+        '    then',
+        '        Functions.throw(Any.dup("TypeError: Cannot convert undefined or null to object"))',
+        '    else',
+        '        Any.dup(v)',
         '',
-        'export functionText',
+        'export requireObjectCoercible',
         '',
     ].join('\n')),
-    l1ThrowsRun: () => run(fromL1Throws(true), { functionText: ([t]) => ({ any: functionText(held(t)) }) }, {}),
+    l1ThrowsRun: () => run(fromL1Throws(true), { requireObjectCoercible: ([v]) => ({ any: requireObjectCoercible(held(v)) }) }, {}),
     // buildArray is one loop of Containers' builder, and the callbacks are inlined in it.
     builds: () => assertEq(print({ ...fromBuilds(), imports: [] }).split('\n\n').find(f => f.startsWith('fn repeated(')), [
         'fn repeated(v: any, n: f64) -> any.only(array) =',
@@ -1552,13 +1575,11 @@ export const proof = {
         const text = print({ ...fromL1Coerce(), imports: [] })
         assert(text.includes('Functions.call'))
         assert(text.includes('Containers.find'))
-        assert(text.includes('Functions.text'))
         assert(text.includes('Containers.join'))
     },
     l1CoerceRun: () => {
         /** @type {StringMap<_Twin>} */
         const twins = {
-            functionText: ([t]) => ({ any: functionText(held(t)) }),
             toPrimitive: ([v, preferString]) => ({ any: toPrimitive(held(v), preferString === true) }),
             toNumber: ([v]) => toNumber(held(v)),
             toNumeric: ([v]) => ({ any: toNumeric(held(v)) }),
@@ -1642,7 +1663,6 @@ export const proof = {
     l1ArithRun: () => {
         /** @type {StringMap<_Twin>} */
         const twins = {
-            functionText: ([t]) => ({ any: functionText(held(t)) }),
             toPrimitive: ([v, preferString]) => ({ any: toPrimitive(held(v), preferString === true) }),
             toNumber: ([v]) => toNumber(held(v)),
             toNumeric: ([v]) => ({ any: toNumeric(held(v)) }),
@@ -1673,7 +1693,6 @@ export const proof = {
         // `Native.bigintDivide` or `Native.bigintRemainder` throws for a zero
         // divisor: that throw is a callee's, not `Functions.throw`.
         return run(fromL1Arith(true), twins, {
-            functionText: [[{ any: 'x' }]],
             toPrimitive: [[{ any: 1 }, false], [{ any: 'a' }, true]],
             toNumber: [[{ any: 1 }], [{ any: '2' }], [{ any: true }]],
             toNumeric: [[{ any: 1 }], [{ any: 1n }], [{ any: '1' }]],
@@ -1811,7 +1830,6 @@ export const proof = {
             stringLess: plain(stringLess),
             strictEquals: plain(strictEquals),
             stringIndex: plain(stringIndex),
-            functionText: boxed(functionText),
             toPrimitive: ([v, preferString]) => ({ any: toPrimitive(held(v), preferString === true) }),
             toNumber: plain(toNumber),
             toNumeric: boxed(toNumeric),
@@ -1905,7 +1923,6 @@ export const proof = {
             stringLess: two(strings, strings),
             strictEquals: pairs,
             stringIndex: one(strings),
-            functionText: one(strings),
             toPrimitive: [false, true].flatMap(p => values.map(any => [{ any }, p])),
             toNumber: one(values),
             toNumeric: one(values),
@@ -2126,6 +2143,8 @@ export const proof = {
         const m = fromLocalGroups()
         for (const name of ['even', 'asValue', 'four', 'twoMade', 'keys', 'eight', 'escaped']) { assertEq(grown(m, name, 3000), 0) }
     },
+    // The one text of every function, through each conversion that reads it, with release and debug heaps alike.
+    functionTextsRun: () => { for (const debug of [false, true]) { runPrograms(fromFunctionTexts(debug), functionTextPrograms, []) } },
     // Module constants that are object literals of scalars, built as objects of the heap, with release and debug heaps alike.
     constObjectsRun: () => runPrograms(fromConstObjects(), constObjectPrograms, ['withNone', 'innerSum', 'nestedSame', 'wrapped', 'viaHelper', 'sameTwice', 'sameInner', 'sameNaN', 'sameInLoop', 'sameReturned', 'keyBeforeValue', 'itemThenMember', 'repeatedKey']),
     ownedFieldsRun: () => runPrograms(fromOwnedFields(), ownedFieldPrograms, ['thenThrow', 'throwsAfter']),

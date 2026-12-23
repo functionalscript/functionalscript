@@ -5,7 +5,7 @@ import { structurallySame } from '../../../../types/object/structurally_same/mod
 import { error } from '../error/module.f.js'
 import {
     add, at, bigInt, bitwiseAnd, bitwiseNot, bitwiseOr, bitwiseXor, call, charCodeAt, divide, every, exponentiate, filter, fromCharCode,
-    functionText, get, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual, mathAbs, mathCeil, mathClz32, mathFloor, mathImul,
+    get, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual, mathAbs, mathCeil, mathClz32, mathFloor, mathImul,
     mathLog2, mathMax, mathMin, mathSqrt, mathTrunc, multiply, negate, number, numberIsFinite, numberIsInteger, numberIsNaN,
     numberIsSafeInteger, objectEntries, objectFromEntries, objectIs, objectKeys, objectSpread, objectValues, remainder,
     requireObjectCoercible, shiftLeft, shiftRight, strictEquals, stringEquals, stringLess, subtract, toBoolean, toIntegerOrInfinity,
@@ -48,6 +48,12 @@ const convertible = /** @type {readonly unknown[]} */ ([
 
 /** {@link convertible} and the bigints, the operands of the operators. */
 const operands = [...convertible, ...values.filter(v => typeof v === 'bigint'), 2n, -7n, '7', '1e3', ' 12 ', 'x1']
+
+/** The text of every function in L1, where JavaScript answers its source. */
+const nativeText = 'function () { [native code] }'
+
+/** A value as an engine converts it to answer what L1 does: a function by its text in L1. @type {(v: unknown) => unknown} */
+const inEngine = v => typeof v === 'function' ? nativeText : v
 
 /** Whether a value's primitive, a number preferred, is a string. @type {(v: unknown) => boolean} */
 const stringy = v => typeof toPrimitive(v, false) === 'string'
@@ -140,8 +146,8 @@ export const proof = {
     // `valueOf`, a non-function or a non-primitive answer skipped.
     coercions: () => {
         for (const v of convertible) {
-            assertEq(toString(v), String(v))
-            assertEq(toPropertyKey(v), Object.keys({ [/** @type {string} */ (v)]: 0 })[0])
+            assertEq(toString(v), String(inEngine(v)))
+            assertEq(toPropertyKey(v), Object.keys({ [/** @type {string} */ (inEngine(v))]: 0 })[0])
             assert(Object.is(toNumber(v), Number(v)), String(v))
         }
         for (const v of values.filter(v => typeof v === 'bigint')) { assertEq(toString(v), String(v)) }
@@ -159,7 +165,6 @@ export const proof = {
         assertEq(toPrimitive(o, true), `${o}`)
         assertEq(toPrimitive(1n, false), 1n)
         assertEq(toPrimitive([1, 2], false), '1,2')
-        assertEq(toPrimitive(f, false), String(f))
         assertEq(toPrimitive({}, false), '[object Object]')
     },
     // `toNumeric` keeps a bigint, from a primitive or from `valueOf`, and
@@ -172,16 +177,19 @@ export const proof = {
         assert(Number.isNaN(toNumeric({})))
         assert(Number.isNaN(toNumeric(f)))
     },
-    // `functionText` passes a function's text through.
+    // Every function has one text, through each conversion that reads it.
     functionText: () => {
-        assertEq(functionText('() => 0'), '() => 0')
+        assertEq(toString(f), nativeText)
+        assertEq(toString([f, [toString]]), `${nativeText},${nativeText}`)
+        assertEq(toPrimitive(f, false), nativeText)
+        assertStructurallySame(objectFromEntries([[f, 1]]), { [nativeText]: 1 })
     },
     // `add` is `+` on every pair that does not mix a bigint with a
     // number: two strings, a string with anything, or two numerics.
     add: () => {
         for (const [x, y] of pairs(operands)) {
             if (!mixed(x, y) || stringy(x) || stringy(y)) {
-                assert(Object.is(add(x, y), /** @type {any} */ (x) + y), `${String(x)} + ${String(y)}`)
+                assert(Object.is(add(x, y), /** @type {any} */ (inEngine(x)) + inEngine(y)), `${String(x)} + ${String(y)}`)
             }
         }
     },
@@ -267,7 +275,7 @@ export const proof = {
             [greaterThanOrEqual, (x, y) => x >= y],
         ]
         for (const [x, y] of pairs(operands)) {
-            for (const [op, js] of ops) { assertEq(op(x, y), js(x, y), `${String(x)} ${String(y)}`) }
+            for (const [op, js] of ops) { assertEq(op(x, y), js(inEngine(x), inEngine(y)), `${String(x)} ${String(y)}`) }
         }
     },
     // `get` reads a receiver's own members only, as NaNVM does, on every
@@ -396,7 +404,7 @@ export const proof = {
         const inputs = /** @type {readonly unknown[]} */ ([
             [], [['a', 1], ['b', 2], ['a', 3]], [[1, 'x'], [-0, 'z']], [{ 0: 'k', 1: 'v' }], [[]], [['k']],
             [[true, 1], [null, 2], [undefined, 3], [5n, 4], [1.5, 5]],
-            [f], [[f, 1]], [[[1, [2, 3]], 'a']], [[{}, 'o']], [[{ toString: () => 'k' }, 1]], [{ 0: 'k' }, { 1: 'v' }],
+            [f], [[[1, [2, 3]], 'a']], [[{}, 'o']], [[{ toString: () => 'k' }, 1]], [{ 0: 'k' }, { 1: 'v' }],
         ])
         for (const v of inputs) { assert(structurallySame(objectFromEntries(v), fromEntries(v)), String(v)) }
         assertEq(error.fromEntriesNotAnArray, 'Object.fromEntries: not an array')
@@ -509,7 +517,5 @@ export const proof = {
         // a callback must be a function, even for an empty array
         everyNotFunction: () => { every([], 1) },
         filterNotFunction: () => { filter([], undefined) },
-        // a function without text, which only a WASM runtime can hold
-        functionText: () => { functionText(undefined) },
     },
 }

@@ -120,7 +120,7 @@ export const l1 = {
 
 /** The signatures of the functions of L1 that throw its errors, which slice 7b lowers over `l1Runtime`. @type {Readonly<Record<string, Signature>>} */
 export const l1Throws = {
-    functionText: signature([['t', any]], any),
+    requireObjectCoercible: signature([['v', any]], any),
 }
 
 /**
@@ -136,12 +136,11 @@ export const l1Builders = {
 
 /**
  * The signatures of L1's coercions and `call`, which slice 9b3 lowers over
- * `l1Runtime`. `functionText` is among them so `toString` can call it.
+ * `l1Runtime`.
  *
  * @type {Readonly<Record<string, Signature>>}
  */
 export const l1Coerce = {
-    functionText: signature([['t', any]], any),
     toPrimitive: signature([['v', any], ['preferString', bool]], any),
     toNumber: signature([['v', any]], f64),
     toNumeric: signature([['v', any]], any),
@@ -164,12 +163,11 @@ export const l1Get = {
 /**
  * The signatures of L1's arithmetic and relational operators, which slice
  * 10b lowers over `l1Runtime`. Coercions and `stringLess` are among them so
- * the operators can call them; `functionText` so `toString` can.
+ * the operators can call them.
  *
  * @type {Readonly<Record<string, Signature>>}
  */
 export const l1Arith = {
-    functionText: signature([['t', any]], any),
     toPrimitive: signature([['v', any], ['preferString', bool]], any),
     toNumber: signature([['v', any]], f64),
     toNumeric: signature([['v', any]], any),

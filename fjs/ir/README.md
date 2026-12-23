@@ -344,7 +344,7 @@ const bytes = write(emit(unwrap(check({ imports: [], functions: [['max', max]], 
   `any.only(string)` of its text, which the start function makes once.
   The table as a value, a computed key, and any other export of that
   module are refused.
-- **Subjects**: L1's `functionText` runs as WASM against L1's own
+- **Subjects**: L1's `requireObjectCoercible` runs as WASM against L1's own
   function, and [`throws.f.js`](./from_fast/throws.f.js) holds a copy of
   `bigintPair`, a throw of a literal, a rethrow and two of L1's errors
   one after the other. Each throws what its original throws and leaves

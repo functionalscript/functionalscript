@@ -20,7 +20,7 @@
 import {
     ARRAY, BIGINT, BOOLEAN, FUNCTION, NULL, NUMBER, OBJECT, STRING, UNDEFINED, asArray, asBoolean, asFunction, asNumber,
     asObject, asString, buildArray, buildObject, concat, find, fromUnit, item, join, key, kind, length, same, substring,
-    text, unit,
+    unit,
 } from '../../l0/module.f.js'
 import {
     bigintAdd, bigintAnd, bigintDivide, bigintEquals, bigintLess, bigintMultiply, bigintNegate, bigintNot, bigintOr,
@@ -109,17 +109,12 @@ export const strictEquals = (a, b) => {
 const isPrimitive = v => kind(v) < ARRAY
 
 /**
- * The text of a function, which `ToPrimitive` answers for it. A WASM
- * runtime may hold a function without text, a host function, and then
- * this throws, as NaNVM does. A JavaScript host always has the text, so
- * the check is proved on the text alone.
- *
- * @type {(t: unknown) => string}
+ * The text of every function, one constant: a program holds no source of
+ * its functions. The form is ECMA-262's
+ * [`NativeFunction`](https://tc39.es/ecma262/#prod-NativeFunction), which
+ * an engine answers for a function whose source it does not have.
  */
-export const functionText = t => {
-    if (kind(t) !== STRING) { throw error.functionText }
-    return /** @type {string} */ (t)
-}
+const functionText = 'function () { [native code] }'
 
 /**
  * The result of one of an object's conversion methods, `valueOf` or
@@ -178,7 +173,7 @@ export const toString = v => {
     if (k === NUMBER) { return numberToString(asNumber(v)) }
     if (k === STRING) { return /** @type {string} */ (v) }
     if (k === BIGINT) { return bigintToString(v) }
-    if (k === FUNCTION) { return functionText(text(v)) }
+    if (k === FUNCTION) { return functionText }
     if (k === OBJECT) { return toString(objectToPrimitive(v, true)) }
     return join(buildArray(length(v), 0, i => i + 1, i => {
         const x = item(v, i)
@@ -205,8 +200,8 @@ export const toPrimitive = (v, preferString) => {
 /**
  * [`ToNumber`](https://tc39.es/ecma262/#sec-tonumber): a string through
  * the native row, a bigint throws, and an array or an object through its
- * primitive, a number preferred. A function is `NaN` without its text, as
- * in NaNVM: no function's text spells a number.
+ * primitive, a number preferred. A function is `NaN`: its text spells no
+ * number.
  *
  * @type {(v: unknown) => number}
  */
@@ -224,8 +219,7 @@ export const toNumber = v => {
 /**
  * [`ToNumeric`](https://tc39.es/ecma262/#sec-tonumeric): the primitive, a
  * number preferred, as it is when it is a bigint, else its number. A
- * function is `NaN` without its text, as in {@link toNumber}, so a
- * function without text converts too.
+ * function is `NaN`, as in {@link toNumber}.
  *
  * @type {(v: unknown) => unknown}
  */

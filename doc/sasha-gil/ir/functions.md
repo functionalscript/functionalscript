@@ -240,9 +240,8 @@ stays until step 7.
    frame would hold themselves. A slot that the block reads as `self`
    instead of a count would break the cycle for a function that calls
    itself; a group needs more. Not in this step.
-2. A function's `text` is `undefined` for every lifted function today.
-   If the lowering ever keeps it, a literal's text is a static block of
-   step 4's.
+2. Decided: a function's `text` stays `undefined`. L1's `toString` answers
+   one constant, `function () { [native code] }`, for every function.
 
 ## Sources
 

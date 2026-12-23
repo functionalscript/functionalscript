@@ -1152,10 +1152,8 @@ const value = (scope, v) => {
         // `BigInt(x)`: L1's conversion, of the operand boxed.
         case 'BigInt': { return viaL1(value, scope, 'bigInt', null, [v[1]], null) ?? no('BigInt is not in this slice') }
         // `String(x)`, which a template literal writes for each value that it holds.
-        // A function that a program makes has no text yet, so its text is refused rather than thrown at run time.
         case 'String': {
-            return viaL1(value, scope, 'toString', ts => equal(ts[0], string) || equal(ts[0], func), [v[1]],
-                (xs, ts) => equal(ts[0], string) ? ok(xs[0]) : no('the text of a function that a program makes is not in this slice')) ?? no('String is not in this slice')
+            return viaL1(value, scope, 'toString', ts => equal(ts[0], string), [v[1]], xs => ok(xs[0])) ?? no('String is not in this slice')
         }
         case '*': { return viaL1(value, scope, 'multiply', numeric, [v[1], v[2]], inOrder(mul)) ?? binary(value, scope, mul, v[1], v[2]) }
         case '/': { return viaL1(value, scope, 'divide', numeric, [v[1], v[2]], inOrder(div)) ?? binary(value, scope, div, v[1], v[2]) }

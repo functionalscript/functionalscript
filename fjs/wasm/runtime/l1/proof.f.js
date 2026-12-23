@@ -2,7 +2,7 @@ import { assertEq } from '../../../asserts/module.f.js'
 import {
     add, at, bigInt, bitwiseAnd, bitwiseNot, bitwiseOr, bitwiseXor, call, charAtMethod, charCodeAt, codePointAtMethod, concatMethod, divide,
     endsWithMethod, entry, every, exponentiate, filter, findIndexMethod, findLastIndexMethod, findLastMethod, findMethod, flatMapMethod,
-    flatMethod, fromCharCode, functionText, get, greaterThan, greaterThanOrEqual, hasEntry, inOperator, includesMethod, indexOfMethod,
+    flatMethod, fromCharCode, get, greaterThan, greaterThanOrEqual, hasEntry, inOperator, includesMethod, indexOfMethod,
     isWellFormedMethod, joinMethod, lastIndexOfMethod, lessThan, lessThanOrEqual, mapMethod, mathAbs, mathCeil, mathClz32, mathFloor,
     mathImul, mathLog2, mathMax, mathMin, mathSqrt, mathTrunc, multiply, negate, number, numberIsFinite, numberIsInteger, numberIsNaN,
     numberIsSafeInteger, objectEntries, objectFromEntries, objectIs, objectKeys, objectSpread, objectValues, padEndMethod, padStartMethod,
@@ -21,7 +21,7 @@ export const proof = {
         for (const x of [
             add, at, bigInt, bitwiseAnd, bitwiseNot, bitwiseOr, bitwiseXor, call, charAtMethod, charCodeAt, codePointAtMethod, concatMethod,
             divide, endsWithMethod, entry, every, exponentiate, filter, findIndexMethod, findLastIndexMethod, findLastMethod, findMethod,
-            flatMapMethod, flatMethod, fromCharCode, functionText, get, greaterThan, greaterThanOrEqual, hasEntry, inOperator,
+            flatMapMethod, flatMethod, fromCharCode, get, greaterThan, greaterThanOrEqual, hasEntry, inOperator,
             includesMethod, indexOfMethod, isWellFormedMethod, joinMethod, lastIndexOfMethod, lessThan, lessThanOrEqual, mapMethod, mathAbs,
             mathCeil, mathClz32, mathFloor, mathImul, mathLog2, mathMax, mathMin, mathSqrt, mathTrunc, multiply, negate, number,
             numberIsFinite, numberIsInteger, numberIsNaN, numberIsSafeInteger, objectEntries, objectFromEntries, objectIs, objectKeys,
