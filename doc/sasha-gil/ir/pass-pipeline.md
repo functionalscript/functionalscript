@@ -1,12 +1,11 @@
 # One pass pipeline for the IR's backends
 
-Proposed (2026-12-23, nothing decided). The C and the WASM backends share
-no code between the lowering and the emitter: each caller writes the chain
-of passes by hand, and each emitter prepares the module for emission on
-its own. This note proposes one module that holds the chain and one
-preparation step that both emitters read. It ends with five choices
-(P1–P5), each with a recommendation, and an order of pull requests. No
-code is written until the owner picks the choices.
+Decided (2026-12-23: the owner picked A for each of P1–P5). The C and the
+WASM backends share no code between the lowering and the emitter: each
+caller writes the chain of passes by hand, and each emitter prepares the
+module for emission on its own. This note describes one module that holds
+the chain and one preparation step that both emitters read, the five
+choices (P1–P5) with what was picked, and the order of pull requests.
 
 Facts come from main at `cc26df33` and from the local branch `lowerspeed`
 (`bec73801b7`), which holds everything not merged yet: the C backend up to
@@ -82,7 +81,7 @@ chain; they switch with the others while they stay in the tree.
    `assume` removes literals and `inlineHooks` copies them.
 6. **The budget rounds are written twice**, with the same halving rule.
 
-## The proposal
+## The design
 
 ### A module that holds the chain
 
@@ -188,8 +187,10 @@ The name is `ready` since `prepare` is taken: the checker exports a
 
 ## Choices
 
+The owner picked A for all five on 2026-12-23.
+
 **P1. What the first step covers.**
-- A (recommended): stages 5 to 9, from `lifetime` to `ready`, and all eleven
+- A (picked): stages 5 to 9, from `lifetime` to `ready`, and all eleven
   callers. Then the budget rounds as one shared pure function.
 - B: A, and the linking steps of `from_fast` moved into the pipeline now.
   Collides with the lowering work in progress.
@@ -197,26 +198,26 @@ The name is `ready` since `prepare` is taken: the checker exports a
   the two copies of the literal layout.
 
 **P2. The form of the chain.**
-- A (recommended): data, the two lists above. The driver keeps its
+- A (picked): data, the two lists above. The driver keeps its
   messages, and a proof can pin the order.
 - B: one function, `readyOf`, and nothing else. Simpler, but the driver
   either loses its per-stage messages or keeps a chain of its own.
 
 **P3. Hooks in the C build.**
-- A (recommended): record what happens today: WASM copies, C calls. The
+- A (picked): record what happens today: WASM copies, C calls. The
   profile makes it visible, and trying the other one is a one-word change.
 - B: C copies too. The C text grows and so does its compile time. Not
   measured; the C binary already grew from 16.5 to 21.9 MB when clang
   began to inline the drop hook.
 
 **P4. What an emitter accepts.**
-- A (recommended): only a `Ready`. Every proof of an emitter goes through
+- A (picked): only a `Ready`. Every proof of an emitter goes through
   the pipeline.
 - B: `emit(checked)` stays beside it for proofs of hand-written modules.
   Fewer proofs change, but the door that lost `assume` stays open.
 
 **P5. Where the profiles of the benchmarks go.**
-- A (recommended): the benchmark scripts take the release profile, as the
+- A (picked): the benchmark scripts take the release profile, as the
   driver does, so that they measure what is built. Their numbers will
   shift once, and the notes that quote them say from which commit.
 - B: they keep the checked profile, now by name.
