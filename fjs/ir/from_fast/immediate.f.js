@@ -79,3 +79,18 @@ export const identity = a => {
     const o = { a: a }
     return then(o, x => [x === o, then(o, y => y === x), x])
 }
+
+/** @type {(k: (x: any) => unknown) => unknown} */
+const listed = k => ['()', k, 1]
+
+/** @type {(k: (x: any) => unknown) => unknown} */
+const listedArray = k => ['()', k, []]
+
+/** An array that looks like a call holds the callback as a value. @type {(a: any) => unknown} */
+export const lists = a => [typeof listed(x => [a, x]), typeof listedArray(x => [x, a])]
+
+/** @type {(k: (x: any) => unknown) => unknown} */
+const named = k => ['loop', k(1), 'ref']
+
+/** A text before a call is no loop around it. @type {(a: any) => unknown} */
+export const texts = a => named(x => [a, x])

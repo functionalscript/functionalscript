@@ -4,17 +4,16 @@
  *
  * @module
  *
- * @import { BindingId, Function as FastFunction, Statement, Value } from '../../../js/ast/types.ts'
+ * @import { BindingId, Block, Exit, Function as FastFunction, Statement, Value } from '../../../js/ast/types.ts'
  * @import { OrderedMap } from '../../../types/ordered_map/types.ts'
  */
 
+import { children } from '../../../js/ast/control/module.f.js'
 import { at, fromEntries, setReplace } from '../../../types/ordered_map/module.f.js'
 import { unwrapped } from '../flow/module.f.js'
+import { isSpread } from '../scope/module.f.js'
 
 /** How a region reads a binding: nowhere, once as the callee of a call with no spread outside a loop, or in any other way. @typedef {'none' | 'called' | 'other'} _Reads */
-
-/** Whether an item of a call is a spread. @type {(i: unknown) => boolean} */
-const isSpread = i => i instanceof Array && i[0] === '...'
 
 /** The key of a binding. @type {(b: BindingId) => string} */
 const key = b => String(b)
@@ -25,23 +24,31 @@ const read = (seen, b, how) => {
     return before === null || before === 'other' ? seen : setReplace(key(b))(before === 'none' ? how : 'other')(seen)
 }
 
+/** An exit that reads nothing. @type {Exit} */
+const noExit = ['yield', []]
+
 /**
- * How a region reads the bindings that `seen` follows, after what `seen`
- * already holds: one walk of the region for all of them. `looping` says
- * whether the region is in a loop.
+ * How a node reads the bindings that `seen` follows, after what `seen`
+ * already holds: one walk of the node for all of them, over its `children`,
+ * so the items of a list are never taken for a node. A function's body
+ * reads no binding of the function around it: its captures do. `looping`
+ * says whether the node is in a loop.
  *
- * @type {(looping: boolean) => (seen: OrderedMap<_Reads>, x: unknown) => OrderedMap<_Reads>}
+ * @type {(looping: boolean) => (seen: OrderedMap<_Reads>, node: Value | Block) => OrderedMap<_Reads>}
  */
-const reads = looping => (seen, x) => {
-    if (typeof x !== 'object' || x === null) { return seen }
-    if (!(x instanceof Array)) { return Object.values(x).reduce(reads(looping), seen) }
-    const [tag, first, items] = x
-    if (tag === 'ref') { return read(seen, first, 'other') }
-    if (looping || tag !== '()' || !(first instanceof Array) || first[0] !== 'ref' || items.some(isSpread)) {
-        return x.reduce(reads(looping || tag === 'loop'), seen)
+const reads = looping => (seen, node) => {
+    if (typeof node !== 'object' || node === null) { return seen }
+    if (!(node instanceof Array)) {
+        const { statements, exit } = node
+        const before = statements.reduce((r, s) => children({ statements: [s], exit: noExit }).reduce(reads(looping || s[0] === 'loop'), r), seen)
+        return children({ statements: [], exit }).reduce(reads(looping || exit[0] === 'loop'), before)
     }
-    const [, callee] = first
-    return items.reduce(reads(looping), read(seen, callee, 'called'))
+    if (node[0] === 'ref') { return read(seen, node[1], 'other') }
+    if (looping || node[0] !== '()') { return children(node).reduce(reads(looping), seen) }
+    const [, callee, items] = node
+    if (!(callee instanceof Array) || callee[0] !== 'ref' || items.some(isSpread)) { return children(node).reduce(reads(looping), seen) }
+    const [, ...given] = children(node)
+    return given.reduce(reads(looping), read(seen, callee[1], 'called'))
 }
 
 /** Whether a function neither calls itself nor belongs to a group, so that a copy of its body ends. @type {(f: FastFunction) => boolean} */
