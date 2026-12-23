@@ -112,6 +112,19 @@ export const proof = {
         // `both` loses its last test, and the others stay as they are.
         same(fs, fs.map(([k, f]) => k === 'both' ? [k, fn([['t', int(0n, 2n)], ['a', word]], word, (t, a) => if_(le(t, n(0n)), a, n(1n)))] : [k, f]))
     },
+    // A read of a guarded constant traps before `init` reaches it, so a test over one stays, and one over a plain constant goes.
+    guarded: () => {
+        /** @type {(value: Term, body: Term) => Checked} */
+        const m = (value, body) => checked({
+            imports: [],
+            constants: [['early', { type: word, value }], ['later', { type: word, value: n(7n), guarded: true }]],
+            functions: [['f', fn([], word, () => body)]],
+            exports: ['f'],
+        })
+        /** @type {(name: string) => Term} */
+        const over = name => if_(le(constant('self', name), n(7n)), n(1n), assumed('no'))
+        assert(equal(shown(assume(m(over('later'), over('early')))), shown(m(over('later'), n(1n)))))
+    },
     // The pass writes every part of every term, and a constant's value.
     everywhere: () => {
         /** @type {(a: Term) => Term} */
