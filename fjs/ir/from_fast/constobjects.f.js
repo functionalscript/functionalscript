@@ -110,3 +110,28 @@ const picked = secondY([4, { y: 5 }])
 
 /** That constant with the argument. @type {(x: any) => unknown} */
 export const itemThenMember = x => [picked, x]
+
+// TypeScript refuses a name given twice in an object literal (TS1117), and JavaScript gives it the last value: the
+// literals below give one twice on purpose.
+const repeated = /** @type {const} */ ({
+    p: 1,
+    q: 3,
+    // @ts-expect-error TS1117
+    p: 2,
+})
+
+/** Object literals that give a name twice: the last value is the property's, at the place of the first, and each value is made in its order. @type {(x: any) => unknown} */
+export const repeatedKey = x => [repeated, repeated.p, {
+    p: 1,
+    q: x,
+    // @ts-expect-error TS1117
+    p: [x],
+    1: 'a',
+    // @ts-expect-error TS1117
+    '1': 'b',
+}, Object.keys({
+    b: x,
+    a: 1,
+    // @ts-expect-error TS1117
+    b: 2,
+})]
