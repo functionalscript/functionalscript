@@ -19,7 +19,7 @@ import { assertNotNullish } from '../../../asserts/module.f.js'
 import { error, mapOk, ok, okList, okThen } from '../../../types/result/module.f.js'
 import { exitTypes, joinTypes, typeOf } from '../../check/module.f.js'
 import { any, func, kinds, object, string } from '../../l0/module.f.js'
-import { block, bool, br, call, cast, constant, eq, equal, exact, f64, false_, get, if_, let_, lit, loop, lt, match, n, ne, next, not, only, product, return_, terms, throw_, true_, u } from '../../module.f.js'
+import { block, bool, br, call, cast, constant, eq, equal, exact, f64, false_, get, if_, let_, lit, loop, lt, make, match, n, ne, next, not, only, product, return_, terms, throw_, true_, u } from '../../module.f.js'
 import { asAny, boolean, isAny, isFloat, numbered, numberPath, numeric } from '../numbers/module.f.js'
 import { bindTerm, casts, getOf, isPure, l1Of, linking, pure, refuse, settled, standsFor, values } from '../scope/module.f.js'
 import { objectBuilderOf, objectBuilt } from '../spread/module.f.js'
@@ -794,11 +794,15 @@ export const exitTerm = (lowerValue, box, scope, exit, tail) => {
         }
         case 'break': {
             const [, target, vs] = exit
-            if (tail[0] === 'loop' && tail[1] === target) { return lowerValue(scope, vs[0]) }
+            // A loop of one result breaks with its value, and of any other count with a record of them, which the
+            // statement of the loop then reads field by field.
+            const value = vs.length === 1 ? lowerValue(scope, vs[0])
+                : mapOk(/** @type {(xs: readonly Term[]) => Term} */ (xs => make(xs.map((x, j) => /** @type {const} */ ([`${j}`, x])))))(values(lowerValue, scope, vs))
+            if (tail[0] === 'loop' && tail[1] === target) { return value }
             // Before the end of its loop's body, a break leaves the block around the loop.
             const l = scope.loops.find(([t]) => t === target)
             if (l === undefined) { return no("a break before the end of its loop's body is not in this slice") }
-            return mapOk(/** @type {(x: Term) => Term} */ (x => br(outOf(l[1]), x)))(lowerValue(scope, vs[0]))
+            return mapOk(/** @type {(x: Term) => Term} */ (x => br(outOf(l[1]), x)))(value)
         }
         case 'throw': {
             if (!scope.ir.imports.some(([k]) => k === 'Functions')) { return no('a throw is a call of Functions, which a module lowered without the runtime does not import') }
