@@ -74,7 +74,7 @@ pub fn module() -> Any {
                 }
                 let _b28751: Any = _b29502;
                 _b28751
-            } fjs_154 }, 1, [_b3.clone(), _b75.clone()], Some(String::from_static(&LITERAL_5))).to_any()
+            } fjs_154 }, 1, [_b3, _b75], Some(String::from_static(&LITERAL_5))).to_any()
         },)
     };
     static LITERAL_9: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Positive, &WORDS) };

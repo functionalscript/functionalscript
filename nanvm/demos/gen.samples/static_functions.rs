@@ -124,7 +124,7 @@ pub fn module() -> Any {
                 }
                 let _b65473: Any = _b66842;
                 _b65473
-            } fjs_240 }, 1, [_b89.clone(), _b161.clone()], Some(String::from_static(&LITERAL_13))).to_any()
+            } fjs_240 }, 1, [_b89, _b161], Some(String::from_static(&LITERAL_13))).to_any()
         },)
     };
     static LITERAL_17: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };

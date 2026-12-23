@@ -77,6 +77,9 @@ performance claims.
 - [x] Borrow string patterns, replacement callbacks, split limits and spread callees.
 - [x] Borrow loop snapshots when every overwrite immediately continues the loop.
 - [x] Borrow consecutive loop updates, while snapshots and supplied operands.
+- [x] Borrow logical operands and return a view when both alternatives can lend.
+- [x] Borrow object and array spread sources and inline destructuring receivers.
+- [x] Drop unused runtime captures, coalesce repeated references and move last-use captures.
 - [ ] Use a Rust `bool` for comparisons under `||` or `&&` and remaining
       relational guards of a `while` where a condition reads them.
 - [x] A statement takes the local it stores where nothing else reads that
@@ -150,6 +153,13 @@ Strict equality and inequality in a `while` guard produce a Rust `bool`.
 A comparison of a fixed property against a literal can borrow its
 receiver. Shared harness values and linked built-ins lend their values
 for inspection and keep the owned spelling for storage and captures.
+
+For `a && b` and `a || b`, a stable left operand can lend its value.
+If the right operand computes a new value, the VM keeps the left only
+on the short-circuit path. When both alternatives lend, the result is
+a `ViewAny` until a consumer needs to keep it. A temporary left operand
+can move into the owned operation. A slot that the right operand might
+overwrite still needs a snapshot.
 
 The remaining copies fall into three groups.
 

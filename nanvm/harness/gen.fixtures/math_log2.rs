@@ -90,7 +90,7 @@ pub fn module() -> Any {
             Function::function_with_text({ fn fjs_124(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
                 let _frame = _self.frame();
                 _frame.item(0).call_args(Values::new(&[(Any::view_argument(_args, 0) - f64_any(0x0).view()).view()]))
-            } fjs_124 }, 1, [_b115.clone()], Some(String::from_static(&LITERAL_6))).to_any()
+            } fjs_124 }, 1, [_b115], Some(String::from_static(&LITERAL_6))).to_any()
         }, { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_146(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { if Any::view_argument(_args, 0).strict_eq(Any::view_argument(_args, 1)) { strict_eq(Function::from_static(&FUNCTION_130).to_any().view().call_args(Values::new(&[Any::view_argument(_args, 0)])).view(), Function::from_static(&FUNCTION_130).to_any().view().call_args(Values::new(&[Any::view_argument(_args, 1)])).view()) } else { Any::logical_and(Function::from_static(&FUNCTION_133).to_any().view().call_args(Values::new(&[Any::view_argument(_args, 0)])), || Function::from_static(&FUNCTION_133).to_any().view().call_args(Values::new(&[Any::view_argument(_args, 1)]))) } } fjs_146 }, length: 2, text: Some(&LITERAL_7) }; Function::from_static(&VALUE).to_any() },)
     };
     static LITERAL_8: StaticString = { static UNITS: [u8; 13] = *b"()=>Math.log2"; ascii(&UNITS) };

@@ -244,6 +244,36 @@ fn logical_operators_decide_on_the_operand_they_hold() {
 }
 
 #[test]
+fn borrowed_logical_operators_select_lazily() {
+    let yes = function();
+    let no = BigInt::from(0u64).to_any();
+    let other = function();
+    borrowed(|| {
+        assert!(
+            yes.view()
+                .logical_or_view(|| panic!())
+                .strict_eq(yes.view())
+        );
+        assert!(no.view().logical_and_view(|| panic!()).strict_eq(no.view()));
+        assert!(
+            yes.view()
+                .logical_and_view(|| other.view())
+                .strict_eq(other.view())
+        );
+        assert!(
+            no.view()
+                .logical_or_view(|| other.view())
+                .strict_eq(other.view())
+        );
+        assert_eq!(yes.view().logical_and(|| n(1.0)), n(1.0));
+        assert_eq!(no.view().logical_or(|| n(2.0)), n(2.0));
+    });
+    let kept = yes.view().logical_or(|| panic!());
+    assert!(kept.view().strict_eq(yes.view()));
+    assert_eq!(no.view().logical_and(|| panic!()), no);
+}
+
+#[test]
 fn in_borrows_the_receiver_and_never_reads_a_value() {
     use crate::vm::{Object, StaticAny, StaticObject, known_strings};
 
@@ -555,6 +585,17 @@ fn member_argument_views_survive_dispatch() {
         })
         .end();
     assert!(skipped.is_undefined());
+}
+
+#[test]
+fn spread_sources_are_borrowed() {
+    use crate::vm::unstable::{spread_array, spread_entries_view, spread_item_view, spread_object};
+    let array = [n(1.0)].to_array().to_any();
+    let object = [(String::from_utf8("key"), n(2.0))].to_object().to_any();
+    let item = borrowed(|| spread_item_view(array.view()));
+    let entry = borrowed(|| spread_entries_view(object.view()));
+    assert!(spread_array([item]).is_array());
+    assert!(spread_object([entry]).view().try_object().is_some());
 }
 
 #[test]
