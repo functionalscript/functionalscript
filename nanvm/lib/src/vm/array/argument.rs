@@ -1,5 +1,5 @@
 use super::Array;
-use crate::vm::{Any, VAny, view::UNDEFINED};
+use crate::vm::{VAny, view::UNDEFINED};
 
 impl Array {
     /// The `i`-th argument of a call whose arguments this array holds, or
@@ -16,7 +16,7 @@ impl Array {
     /// `lastIndexOf(x)` searches from the end, `lastIndexOf(x, undefined)`
     /// from `0`, and an effect's optional parameter is absent.
     pub fn present<'a>(&'a self, i: u32) -> Option<VAny<'a>> {
-        self.as_slice().get(i as usize).map(Any::view)
+        self.as_slice().get(i as usize).copied()
     }
 }
 
