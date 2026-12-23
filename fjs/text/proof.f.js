@@ -34,9 +34,9 @@ export const proof = {
     // has to agree with, byte for byte, on every kind of code unit and on
     // texts that span a block's cut.
     asTheListEncoder: () => {
-        const pair = '\u{1F600}'
+        const pair = /** @type {const} */ ('\u{1F600}')
         const filler = 'a'.repeat(255)
-        const texts = [
+        const texts = /** @type {const} */ ([
             'a', '\u007f', '\u0080', '\u07ff', '\u0800', '\ud7ff', '\ue000', '\uffff', pair, '\u{10000}', '\u{10FFFF}',
             'a\u00e9\u20ac' + pair + 'z',
             // one to seven bytes left in the gathering number
@@ -46,7 +46,7 @@ export const proof = {
             filler + filler + filler + '\u20ac' + pair,
             // unpaired surrogates, alone and beside a cut
             '\ud800', '\udc00', 'a\ud800b', '\udc00\ud800', filler + '\ud800', filler + 'a\udc00' + pair,
-        ]
+        ])
         for (const text of texts) {
             assertEq(tryUtf8(text), tryU8ListToVecMsb(stringToU8List(text)))
         }

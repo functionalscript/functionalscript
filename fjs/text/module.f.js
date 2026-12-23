@@ -21,13 +21,13 @@ import { map } from '../types/list/module.f.js'
  * enough for that `bigint` to grow cheaply and long enough for the blocks of a
  * text to be few.
  */
-const blockUnits = 256
+const blockUnits = /** @type {const} */ (256)
 
 /** The bytes a `number` gathers before they go into the block's `bigint`. */
-const gatherBytes = 6
+const gatherBytes = /** @type {const} */ (6)
 
 /** What a gathering number is multiplied by to take one more code point, by the count of its bytes. */
-const scale = [1, 0x100, 0x1_0000, 0x100_0000, 0x1_0000_0000]
+const scale = /** @type {const} */ ([1, 0x100, 0x1_0000, 0x100_0000, 0x1_0000_0000])
 
 /**
  * The UTF-8 of a block of whole code points, or `null` at its first unpaired
@@ -104,12 +104,15 @@ const block = s => plain(s) ?? u8ListToVecMsb(stringToU8List(s))
  * @type {(s: string) => readonly string[]}
  */
 const blocks = s => {
+    const floor = floorCodePointBoundary(s)
     /** @type {(k: number) => number} */
-    const cutAt = k => floorCodePointBoundary(s)(k * blockUnits)
+    const cutAt = k => floor(k * blockUnits)
     return generate(Math.ceil(s.length / blockUnits), k => s.slice(cutAt(k), cutAt(k + 1)))
 }
 
 const encoded = map(block)
+
+const { tryListToVec } = msb
 
 /**
  * Converts a string to an UTF-8, represented as an MSB first bit vector,
@@ -124,7 +127,7 @@ const encoded = map(block)
  * @returns {Nullable<Utf8>} The resulting UTF-8 bit vector, MSB first, or `null` on overflow.
  */
 export const tryUtf8 = s =>
-    msb.tryListToVec(encoded(blocks(s)))
+    tryListToVec(encoded(blocks(s)))
 
 /**
  * Converts a string to an UTF-8, represented as an MSB first bit vector.
