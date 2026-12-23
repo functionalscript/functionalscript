@@ -15,7 +15,7 @@ import { structurallySame } from '../../../../types/object/structurally_same/mod
 import { fromEntries, mapGet, mapHas } from '../../../../types/map/module.f.js'
 
 /** @type {(id: BindingId) => Value} */
-const ref = id => ['ref', id]
+export const ref = id => ['ref', id]
 
 /**
  * `to[k]` wherever a block reads `from[k]`. The bindings are indexed once, so a body of n reads costs n lookups, not
