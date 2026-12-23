@@ -41,12 +41,12 @@ export type Row = {
 /**
  * How many times each of some names is counted, with how many names it
  * holds: the names `few` and their numbers `nums` while the names are few,
- * and the map `map` otherwise, where `few` is `null`. A name that is
+ * and the map `table` otherwise, where `few` is `null`. A name that is
  * counted no time is not there.
  */
 export type Counts = {
     readonly few: readonly string[] | null
     readonly nums: readonly number[]
-    readonly map: OrderedMap<number>
+    readonly table: OrderedMap<number>
     readonly size: number
 }

@@ -225,14 +225,14 @@ export const newSince = (row, from) => {
 // counts
 
 /** The counts of no name. @type {Counts} */
-export const noCounts = { few: [], nums: [], map: null, size: 0 }
+export const noCounts = { few: [], nums: [], table: null, size: 0 }
 
 /** The counts of one name, counted once. @type {(x: string) => Counts} */
-export const once = x => ({ few: [x], nums: [1], map: null, size: 1 })
+export const once = x => ({ few: [x], nums: [1], table: null, size: 1 })
 
 /** How many times a name is counted, 0 for one that is not there. @type {(counts: Counts, x: string) => number} */
 export const countOf = (counts, x) => {
-    if (counts.few === null) { return at(x)(counts.map) ?? 0 }
+    if (counts.few === null) { return at(x)(counts.table) ?? 0 }
     const k = counts.few.indexOf(x)
     return k < 0 ? 0 : counts.nums[Number(k)]
 }
@@ -247,28 +247,28 @@ export const countOf = (counts, x) => {
 export const more = (counts, x, by) => {
     if (by === 0) { return counts }
     if (counts.few === null) {
-        const old = at(x)(counts.map) ?? 0
+        const old = at(x)(counts.table) ?? 0
         const now = old + by
         assert(now >= 0)
-        return now === 0 ? { ...counts, map: removePlace(x)(counts.map), size: counts.size - 1 }
-            : { ...counts, map: setReplace(x)(now)(counts.map), size: old === 0 ? counts.size + 1 : counts.size }
+        return now === 0 ? { ...counts, table: removePlace(x)(counts.table), size: counts.size - 1 }
+            : { ...counts, table: setReplace(x)(now)(counts.table), size: old === 0 ? counts.size + 1 : counts.size }
     }
     const { nums } = counts
     const k = counts.few.indexOf(x)
     const now = (k < 0 ? 0 : nums[Number(k)]) + by
     assert(now >= 0)
     if (k < 0) {
-        if (counts.size < few) { return { few: [...counts.few, x], nums: [...nums, now], map: null, size: counts.size + 1 } }
+        if (counts.size < few) { return { few: [...counts.few, x], nums: [...nums, now], table: null, size: counts.size + 1 } }
         // past a few names, each goes to the map with its number
-        return { few: null, nums: [], map: setReplace(x)(now)(counts.few.reduce((m, y, j) => setReplace(y)(nums[Number(j)])(m), counts.map)), size: counts.size + 1 }
+        return { few: null, nums: [], table: setReplace(x)(now)(counts.few.reduce((m, y, j) => setReplace(y)(nums[Number(j)])(m), counts.table)), size: counts.size + 1 }
     }
-    return now === 0 ? { few: counts.few.filter((_, j) => j !== k), nums: nums.filter((_, j) => j !== k), map: null, size: counts.size - 1 }
+    return now === 0 ? { few: counts.few.filter((_, j) => j !== k), nums: nums.filter((_, j) => j !== k), table: null, size: counts.size - 1 }
         : { ...counts, nums: nums.map((v, j) => j === k ? now : v) }
 }
 
 /** The names that are counted, each with its number, in no order that a reader may lean on. @type {(counts: Counts) => readonly (readonly [string, number])[]} */
 export const numbers = counts => {
-    if (counts.few === null) { return toArray(entries(counts.map)) }
+    if (counts.few === null) { return toArray(entries(counts.table)) }
     const { nums } = counts
     return counts.few.map((x, k) => [x, nums[Number(k)]])
 }

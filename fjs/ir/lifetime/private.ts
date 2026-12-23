@@ -86,6 +86,8 @@ export type _Env = {
     readonly labels: OrderedMap<_Frame>
     /** Each term of the function, noted with the locals that it reads and with how many times it reads each. */
     readonly free: RefMap
+    /** Each borrow in scope of a few owners, with them: a name is bound once in a function. */
+    readonly aliased: OrderedMap<readonly string[]>
     /** For a local, the borrows in scope of more than a few owners that read it, or that read a borrow of which it is an owner. */
     readonly leaners: OrderedMap<Names>
     /** The locals in scope that their region owns, each with the number of its binding and its name; a name that an arm binds, with those of the local that its operand is read from. */
