@@ -5,11 +5,14 @@ mod values;
 
 pub use values::Values;
 
+use core::mem::ManuallyDrop;
+
 use crate::vm::{
-    Any, Array, StaticFunction, String, ViewAny, ViewFunction,
+    Any, Array, StaticFunction, String, ViewFunction,
     any::Typed,
     error,
-    internal::value::{Internal, Ownership, Type, allocate, free, retain},
+    internal::value::{Internal, Ownership, Type, allocate, retain},
+    storage::values,
     throw,
 };
 
@@ -56,7 +59,7 @@ impl CaptureFrame for Array {
     unsafe fn move_to(self, slots: *mut Any) {
         for (i, item) in self.as_slice().iter().enumerate() {
             // SAFETY: `i` is below the count the caller made room for.
-            unsafe { slots.add(i).write(item.clone()) };
+            unsafe { slots.add(i).write(item.keep()) };
         }
     }
 }
@@ -114,13 +117,16 @@ unsafe fn entries<'a>(v: Internal) -> &'a [Entry] {
     }
 }
 
-/// Drops the captured values and the members of a function group, and frees its block.
+/// Drops the members of a function group and answers the size of its
+/// block. The captured values are left to the caller, which lets go of them
+/// as it does of an array's items. Out of line: a member holds no value but
+/// the string of its text, so this never nests.
 ///
 /// # Safety
 ///
 /// `v` is a function built while the program runs, whose block nothing keeps.
-pub(in crate::vm) unsafe fn destroy(v: Internal) {
-    let frame = v.len() as usize;
+#[inline(never)]
+pub(in crate::vm) unsafe fn drop_members(v: Internal) -> usize {
     // SAFETY: by the caller's contract.
     unsafe {
         let members = members(v);
@@ -129,18 +135,30 @@ pub(in crate::vm) unsafe fn destroy(v: Internal) {
             (&raw mut (*members).entries).cast::<Entry>(),
             count,
         ));
-        core::ptr::drop_in_place(core::ptr::slice_from_raw_parts_mut(
-            v.ptr().cast_mut().cast::<Any>(),
-            frame,
-        ));
-        free(v.ptr(), block_bytes(frame, count));
+        block_bytes(v.len() as usize, count)
     }
 }
 
 /// A callable value identified by its static descriptor or its closure group and index.
 #[derive(Clone)]
 #[repr(transparent)]
-pub struct Function(Any);
+pub struct Function(ManuallyDrop<Any>);
+
+/// A value known to be a function is let go of as one, with no type to find.
+impl Drop for Function {
+    #[inline]
+    fn drop(&mut self) {
+        // SAFETY: the value is a function, holds one reference to what it
+        // points at, and gives it up here; the `Any` inside does not drop.
+        unsafe { crate::vm::storage::drop_function(self.0.internal()) };
+    }
+}
+
+impl Function {
+    const fn of(value: Any) -> Self {
+        Self(ManuallyDrop::new(value))
+    }
+}
 
 // SAFETY: transparent over an `Any`, which every constructor makes a function.
 unsafe impl Typed for Function {
@@ -209,7 +227,7 @@ impl Function {
                 .cast::<[Entry; N]>()
                 .write(entries);
             frame.move_to(data.cast());
-            Self(Any::from_internal(v))
+            Self::of(Any::from_internal(v))
         }
     }
 
@@ -244,19 +262,19 @@ impl Function {
         unsafe {
             assert!(index < entries(v).len());
             retain(v.ptr());
-            Self(Any::from_internal(v.with_index(index as u16)))
+            Self::of(Any::from_internal(v.with_index(index as u16)))
         }
     }
 
     pub const fn from_static(descriptor: &'static StaticFunction) -> Self {
-        Self(crate::vm::StaticAny::function(descriptor).load())
+        Self::of(crate::vm::StaticAny::function(descriptor).load())
     }
 
     pub fn frame(&self) -> Values<'_> {
         let v = self.0.internal();
         // SAFETY: a function points at `len` captured values, none for a
         // constant, which live while it does.
-        Values::new(unsafe { v.items::<ViewAny<'_>>(v.len() as usize) })
+        Values::new(unsafe { values(v, v.len() as usize) })
     }
 
     pub(crate) fn address(&self) -> usize {

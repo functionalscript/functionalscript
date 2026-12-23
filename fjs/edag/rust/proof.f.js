@@ -379,7 +379,7 @@ export const proof = {
         // nothing, or binds other temporaries; a shared static bound before
         // the thunk is read once, and the thunk answers the temporary
         assertStructurallySame(scoped(['&&', ['Object.is'], ['&&', true, ['Number.isNaN']]]), ['use nanvm_lib::vm::known_strings::STATIC as LITERAL_0;', 'static LITERAL_1: StaticString = { static UNITS: [u8; 9] = *b"Object.is"; ascii(&UNITS) };', 'static LITERAL_2: StaticString = { static UNITS: [u8; 12] = *b"Number.isNaN"; ascii(&UNITS) };', 'Any::logical_and(static_read_keys(runtime.view(), String::from_static(&LITERAL_0), String::from_static(&LITERAL_1)), || Any::logical_and(true.to_any(), || static_read_keys(runtime.view(), String::from_static(&LITERAL_0), String::from_static(&LITERAL_2))))'])
-        assertStructurallySame(scoped(['&&', is, ['&&', true, is]]), ['use nanvm_lib::vm::known_strings::STATIC as LITERAL_0;','static LITERAL_1: StaticString = { static UNITS: [u8; 9] = *b"Object.is"; ascii(&UNITS) };','let _b0: Any = static_read_keys(runtime.view(), String::from_static(&LITERAL_0), String::from_static(&LITERAL_1));','Any::logical_and(_b0.clone(), || Any::logical_and(true.to_any(), || _b0.clone()))'])
+        assertStructurallySame(scoped(['&&', is, ['&&', true, is]]), ['use nanvm_lib::vm::known_strings::STATIC as LITERAL_0;','static LITERAL_1: StaticString = { static UNITS: [u8; 9] = *b"Object.is"; ascii(&UNITS) };','let _b0: Any = static_read_keys(runtime.view(), String::from_static(&LITERAL_0), String::from_static(&LITERAL_1));','_b0.view().logical_and_view(|| ViewAny::constant(StaticAny::boolean(true)).logical_and_view(|| _b0.view())).to_any()'])
         // with no runtime in scope, the runtime module's own, a static is
         // refused, and a member call with it: the core may not use what it
         // defines. The one native static the core lists as itself,
@@ -712,7 +712,7 @@ export const proof = {
         sharedLazyOperation: () => {
             /** @type {Exp} */
             const x = ['||', 1n, ['/', 1n, 0n]]
-            assertStructurallySame(scoped([',', [x, ['&&', true, x]]]), ["static LITERAL_0: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Positive, &WORDS) };","static LITERAL_1: StaticBigInt = { static WORDS: [u64; 0] = []; bigint(Sign::Positive, &WORDS) };","let _b1: Any = Any::logical_or(BigInt::from_static(&LITERAL_0).to_any(), || BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any());","Any::logical_and(true.to_any(), || _b1.clone())"])
+            assertStructurallySame(scoped([',', [x, ['&&', true, x]]]), ["static LITERAL_0: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Positive, &WORDS) };","static LITERAL_1: StaticBigInt = { static WORDS: [u64; 0] = []; bigint(Sign::Positive, &WORDS) };","let _b1: Any = Any::logical_or(BigInt::from_static(&LITERAL_0).to_any(), || BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any());","ViewAny::constant(StaticAny::boolean(true)).logical_and_view(|| _b1.view()).to_any()"])
         },
         /** An empty sequence supplies undefined, including when nested. */
         emptyComma: () => {
@@ -973,10 +973,10 @@ export const proof = {
         assertStructurallySame(scoped(['?:', true, c, 2]), ['if true.to_any().view().to_boolean() { { static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() } } else { f64_any(0x4000000000000000) }'])
         assertStructurallySame(scoped(['?:', true, 1, ['[]', [c, c]]]), ['if true.to_any().view().to_boolean() { f64_any(0x3ff0000000000000) } else {','    static ARRAY_0: StaticArray<0> = StaticArray::new([]);','    let _b0: Any = Array::from_static(&ARRAY_0).to_any();','    { static VALUE: StaticArray<2> = StaticArray::new([StaticAny::array(&ARRAY_0), StaticAny::array(&ARRAY_0)]); Array::from_static(&VALUE).to_any() }','}'])
         // One eager reach is enough, wherever the lazy ones are.
-        assertStructurallySame(scoped(['[]', [['&&', true, c], c]]), ['static ARRAY_0: StaticArray<0> = StaticArray::new([]);','let _b0: Any = Array::from_static(&ARRAY_0).to_any();','[Any::logical_and(true.to_any(), || _b0.clone()), _b0.clone()].to_array().to_any()'])
+        assertStructurallySame(scoped(['[]', [['&&', true, c], c]]), ['static ARRAY_0: StaticArray<0> = StaticArray::new([]);','let _b0: Any = Array::from_static(&ARRAY_0).to_any();','[ViewAny::constant(StaticAny::boolean(true)).logical_and_view(|| _b0.view()).to_any(), _b0.clone()].to_array().to_any()'])
         // A list whose first item spells a lazy tag is a list: both `c`s
         // are items, reached.
-        assertStructurallySame(scoped(['[]', ['&&', c, ['&&', true, c]]]), ['static LITERAL_0: StaticString = { static UNITS: [u8; 2] = *b"&&"; ascii(&UNITS) };','static ARRAY_0: StaticArray<0> = StaticArray::new([]);','let _b0: Any = Array::from_static(&ARRAY_0).to_any();','[String::from_static(&LITERAL_0).to_any(), _b0.clone(), Any::logical_and(true.to_any(), || _b0.clone())].to_array().to_any()'])
+        assertStructurallySame(scoped(['[]', ['&&', c, ['&&', true, c]]]), ['static LITERAL_0: StaticString = { static UNITS: [u8; 2] = *b"&&"; ascii(&UNITS) };','static ARRAY_0: StaticArray<0> = StaticArray::new([]);','let _b0: Any = Array::from_static(&ARRAY_0).to_any();','[String::from_static(&LITERAL_0).to_any(), _b0.clone(), ViewAny::constant(StaticAny::boolean(true)).logical_and_view(|| _b0.view()).to_any()].to_array().to_any()'])
         // The root comes first, and a primitive root reaches nothing.
         assertStructurallySame(scoped(c), ['{ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }'])
         assertStructurallySame(scoped(1), ["f64_any(0x3ff0000000000000)"])
@@ -1281,13 +1281,13 @@ export const proof = {
             const a = ['.', ['args'], 'a']
             /** @type {Spread} */
             const s = ['...', a]
-            assertStructurallySame(scoped(['[]', [s, s]]), ["static LITERAL_0: StaticString = { static UNITS: [u8; 1] = *b\"a\"; ascii(&UNITS) };","let _b1: Any = args.clone().to_any().view().dot_index(Index::String(&LITERAL_0)).end();","spread_array([spread_item(_b1.clone()), spread_item(_b1.clone())])"])
+            assertStructurallySame(scoped(['[]', [s, s]]), ["static LITERAL_0: StaticString = { static UNITS: [u8; 1] = *b\"a\"; ascii(&UNITS) };","let _b1: Any = args.clone().to_any().view().dot_index(Index::String(&LITERAL_0)).end();","spread_array([spread_item_view(_b1.view()), spread_item_view(_b1.view())])"])
             // Member lookup is no barrier before the arguments' shared demand.
             assertStructurallySame(scoped(['.', ['args'], 'at', ['|()', [s, s]]]), [
                 
                 'static LITERAL_0: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };',
                 'let _b2: Any = args.clone().to_any().view().dot_index(Index::String(&LITERAL_0)).end();',
-                'args.clone().to_any().view().known_dot(&member_functions::AT).end_call(|| spread_array([spread_item(_b2.clone()), spread_item(_b2.clone())]))',
+                'args.clone().to_any().view().known_dot(&member_functions::AT).end_call(|| spread_array([spread_item_view(_b2.view()), spread_item_view(_b2.view())]))',
             ])
             /** @type {Property} */
             const p = [':', 'k', a]

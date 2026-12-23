@@ -2,12 +2,12 @@
 
 use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::{
-    f64_any, property_item, spread_array, spread_entries, spread_item, spread_object, strict_eq,
+    destructure, f64_any, property_item, spread_entries_view, spread_object, strict_eq,
 };
 use nanvm_lib::vm::{
-    Any, Array, BigInt, Constructor, Function, Index, Nullish, Object, StaticAny, StaticArray,
-    StaticBigInt, StaticFunction, StaticObject, StaticString, String, ToAny, ToArray, ToObject,
-    Values, ViewFunction, ascii, member_functions,
+    Any, Array, BigInt, Function, Index, Nullish, Object, StaticAny, StaticArray, StaticBigInt,
+    StaticFunction, StaticObject, StaticString, String, ToAny, ToArray, ToObject, Values,
+    ViewFunction, ascii, member_functions,
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
@@ -30,7 +30,7 @@ pub fn module() -> Any {
     static LITERAL_2: StaticString = { static UNITS: [u8; 35] = *b"function values() { [native code] }"; ascii(&UNITS) };
     let (runtime, builtin_object_values) = {
         let _b64: Any = Function::function_with_text({ fn object_entries(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::entries(Any::argument(_args, 0)) } object_entries }, 1, [], Some(String::from_static(&LITERAL_0))).to_any();
-        static FUNCTION_70: StaticFunction = StaticFunction { code: { fn fjs_70(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { (if Any::view_argument(_args, 0).instanceof_(Constructor::Array).view().to_boolean() { Any::argument(_args, 0) } else { spread_array([spread_item(Any::argument(_args, 0))]) }).view().dot_index(Index::Element(1)).end() } fjs_70 }, length: 1, text: Some(&LITERAL_1) };
+        static FUNCTION_70: StaticFunction = StaticFunction { code: { fn fjs_70(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { destructure(Any::view_argument(_args, 0)).view().dot(Index::Element(1)).to_any() } fjs_70 }, length: 1, text: Some(&LITERAL_1) };
         let _b70: Any = Function::from_static(&FUNCTION_70).to_any();
         ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn fjs_77(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _frame = _self.frame();
@@ -91,7 +91,7 @@ pub fn module() -> Any {
         let _b18: Any = _b12.view().known_dot(&member_functions::MAP).end_call_with(|call| call(Values::new(&[_b0.view()])));
         let _b20: Any = _b19.view().call_args(Values::new(&[_b7.view()]));
         let _b22: Any = Any::option_call(_b21.clone(), || [_b7.clone()].to_array().to_any()).end();
-        let _b24: Any = spread_object([spread_entries(_b7.clone()), property_item(String::from_static(&LITERAL_10), f64_any(0x4022000000000000)), property_item(String::from_static(&LITERAL_22), Nullish::Undefined.to_any())]);
+        let _b24: Any = spread_object([spread_entries_view(_b7.view()), property_item(String::from_static(&LITERAL_10), f64_any(0x4022000000000000)), property_item(String::from_static(&LITERAL_22), Nullish::Undefined.to_any())]);
         let _b25: Any = _b0.view().call_args(Values::new(&[_b24.view()]));
         static OBJECT_26: StaticObject<3> = StaticObject::new([(&LITERAL_23, StaticAny::number(f64::from_bits(0x3ff0000000000000))), (&LITERAL_24, StaticAny::number(f64::from_bits(0x4000000000000000))), (&LITERAL_14, StaticAny::number(f64::from_bits(0x4008000000000000)))]);
         let _b26: Any = Object::from_static(&OBJECT_26).to_any();
@@ -109,7 +109,7 @@ pub fn module() -> Any {
         let _b40: Any = _b39.view().dot(Index::String(&LITERAL_25)).to_any();
         let _b41: Any = builtin_object_values.clone();
         let _b42: Any = _b41.view().string_value().to_any();
-        let _b43: Any = [_b32.clone(), _b34.clone(), _b36.clone(), _b38.clone(), _b40.clone(), _b42.clone()].to_array().to_any();
+        let _b43: Any = [_b32, _b34, _b36, _b38, _b40, _b42].to_array().to_any();
         let _b44: Any = _b5.view().dot(Index::Element(0)).to_any();
         let _b45: Any = strict_eq(_b44.view(), _b1.view());
         let _b46: Any = _b5.view().dot(Index::Element(0)).to_any();
