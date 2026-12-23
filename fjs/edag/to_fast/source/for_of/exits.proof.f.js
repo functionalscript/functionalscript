@@ -52,13 +52,16 @@ const early = yielding(['if', ['>', ref(item), 2], yielding(iteration(true, arra
 /** @type {Block} */
 const normal = yielding(iteration(true, array([array(['normal', array([ref(total)])])])))
 
+/** The answer defined, and yielded. @type {(value: Value) => Block} */
+const defined = value => ({ statements: [define(answer, value)], exit: ['yield', [ref(answer)]] })
+
 /**
  * A block that defines the shared step and answers the first of what the
  * fold of `source` from `tuple` answers.
  *
- * @type {(parts?: { round?: Block, completion?: Block, source?: Value, tuple?: Value, before?: readonly Statement[], step?: Partial<FastFunction> }) => Block}
+ * @type {(parts?: { round?: Block, completion?: Block, source?: Value, tuple?: Value, before?: readonly Statement[], step?: Partial<FastFunction>, use?: (answer: Value) => Block }) => Block}
  */
-const program = ({ round = early, completion = normal, source = ref(given), tuple = array([0]), before = [], step = {} } = {}) => {
+const program = ({ round = early, completion = normal, source = ref(given), tuple = array([0]), before = [], step = {}, use = defined } = {}) => {
     /** @type {FastFunction} */
     const body = { target: fnTarget(1), parameters: [active, item, state], rest: null, self: null, captures: [],
         body: { statements: [define(total, ['.', ref(state), 0])], exit: ['return', fnTarget(1), ['if', ref(active), round, completion]] }, ...step }
@@ -68,7 +71,8 @@ const program = ({ round = early, completion = normal, source = ref(given), tupl
     /** @type {Value} */
     const completer = ['function', { target: fnTarget(3), parameters: [23], rest: null, self: null, captures: [{ binding: 24, value: ref(shared) }],
         body: { statements: [], exit: ['return', fnTarget(3), ['.', ['()', ref(24), [false, undefined, ref(23)]], 1]] } }]
-    return { statements: [...before, define(shared, ['function', body]), define(answer, ['.', ['tryFold', adapter, completer, source, tuple], 0])], exit: ['yield', [ref(answer)]] }
+    const used = use(['.', ['tryFold', adapter, completer, source, tuple], 0])
+    return { statements: [...before, define(shared, ['function', body]), ...used.statements], exit: used.exit }
 }
 
 /** The statements of a block's recovered loops, which no fold is left in. @type {(block: Block) => readonly Statement[]} */
@@ -146,6 +150,29 @@ export const proof = /** @type {const} */ ({
         // A capture of the shared step is read as what it holds.
         const captured = recovered(program({ round: yielding(iteration(true, ref(other))), step: { captures: [{ binding: other, value: ref(given) }] } }))
         assertEq(someBlock(block => structurallySame(block.exit, ['break', loopIn(captured).target, [ref(given)]]))(loopIn(captured).body), true)
+    },
+    // A fold that is not the first work of its statement or exit is named before it, after what comes first.
+    lifted: () => {
+        const work = /** @type {Value} */ (['()', ref(given), []])
+        const loop = /** @type {const} */ ({ kind: 'loop', index: 40 })
+        const fn = fnTarget(41)
+        for (const use of /** @type {readonly ((value: Value) => Block)[]} */ ([
+            value => ({ statements: [define(answer, ['+', work, value])], exit: ['yield', [ref(answer)]] }),
+            value => ({ statements: [], exit: ['yield', [['+', work, value], 1]] }),
+            value => ({ statements: [], exit: ['break', loop, [['+', work, value], 1]] }),
+            value => ({ statements: [], exit: ['continue', loop, [['+', work, value]]] }),
+            value => ({ statements: [], exit: ['return', fn, ['+', work, value]] }),
+            value => ({ statements: [], exit: ['throw', ['+', work, value]] }),
+        ])) {
+            const statements = recovered(program({ use }))
+            const made = statements.findIndex(statement => statement[0] === 'define' && structurallySame(statement[2], work))
+            assertEq(made !== -1 && made < statements.findIndex(statement => statement[0] === 'loop'), true)
+        }
+        // A terminal loop's initial values are made by its own statement, and a fold that is named but does not
+        // dissolve stays where it was.
+        const terminal = program({ use: value => ({ statements: [], exit: ['loop', { target: loop, parameters: [answer], initial: [['+', work, value]], results: [], body: { statements: [], exit: ['continue', loop, [ref(answer)]] } }] }) })
+        stays(terminal)
+        stays(program({ tuple: array([0, 1]), use: value => ({ statements: [define(answer, ['+', work, value])], exit: ['yield', [ref(answer)]] }) }))
     },
     // No depth of blocks or of conditionals in an arm is too deep: the arms wait on no stack of the host.
     deep: () => {
