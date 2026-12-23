@@ -409,6 +409,20 @@ builds included, checks the index and the signature number in
 `trapSites` and its own `pointers` (out-of-range and wrong-signature
 `code_at` calls included) against WASM.
 
+c2c: the memory is the program's own (C3 A, C4 A). `fjs_start` reserves 4
+GiB plus a guard page with `mmap` (`PROT_NONE`), makes the pages of the
+data segment touchable with `mprotect`, copies the segment to `data_base`
+(`0x100`, as the counting host's), and sets each string literal's static:
+packed bits, a static tag ORed with a block's address, or the result of
+the type's maker, the host's. `grow` makes more pages touchable, so an
+address past the memory faults with no check in the code. `copy` checks
+both ranges first. The proofs run `addressing`, `outside` (addresses past
+the memory, a zero-length copy past it included) and `packed` (short and
+block literals, and every byte of the segment) against WASM with a memory
+of one page. With c2, every construct of the checked IR has a C form; the
+WASM emitter's proof programs that import more of L0 than `Memory` need
+the C host of c4 to run.
+
 The earlier rough estimate was 2–3 weeks to M3. c1–c4 are about a week of
 emitter and host work. c5–c7 depend on lowering time: building the
 compiler takes about 1.5 hours of lowering on Node per attempt (the

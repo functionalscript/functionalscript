@@ -62,6 +62,23 @@ export type _Sealed = OrderedMap<OrderedMap<SealedDef>>
 export type _Constant = readonly [names: readonly string[], type: Type, ready: string | null]
 
 /**
+ * A string literal of a module: its key, its type and the static that holds
+ * it; the host's function that makes it from its units at `address`, or
+ * `null` where its bits are known, ORed with `address` where it is a block
+ * of the data segment.
+ */
+export type _Literal = {
+    readonly key: string
+    readonly type: Type
+    readonly symbol: string
+    readonly maker: string | null
+    readonly units: number
+    readonly address: number
+    readonly bits: bigint | null
+    readonly block: boolean
+}
+
+/**
  * A function that a term calls: its C name, its parameters' types, its
  * result, and the index of the parameter that it gives back, `returns`, or
  * `null`: a C function of the host that answers nothing, and the caller
@@ -95,6 +112,8 @@ export type _Env = {
     readonly signatures: OrderedMap<number>
     /** How many functions the table holds. */
     readonly tableSize: number
+    /** The static of each string literal, by its type and spelling. */
+    readonly literals: OrderedMap<string>
     readonly where: string
     /** The indent of the statements written here. */
     readonly indent: string
