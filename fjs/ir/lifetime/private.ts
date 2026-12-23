@@ -57,6 +57,8 @@ export type _Frame = {
     readonly outer: Row
     readonly target: _Target
     readonly depth: number
+    /** The number of the first binding that is dropped before the region's value is given on, where its context borrows the value. */
+    readonly since: number
     readonly owning: _Frame | null
 }
 
@@ -84,6 +86,12 @@ export type _Env = {
     readonly free: RefMap
     /** For a local, the products in scope that borrow and read it. */
     readonly leaners: OrderedMap<Names>
+    /** The locals in scope that their region owns, each with the number of its binding and its name; a name that an arm binds, with those of the local that its operand is read from. */
+    readonly held: OrderedMap<readonly [number, string]>
+    /** The number of the next binding. */
+    readonly next: number
+    /** The number of the first binding that is dropped before the value of the term is given on: those before it outlive the value. */
+    readonly since: number
 }
 
 /**
