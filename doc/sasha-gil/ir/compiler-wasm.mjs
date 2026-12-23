@@ -1,6 +1,7 @@
 /** @module */
 // Run from the repository root. See compiler-wasm.md for the protocol.
-import { readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { runNodeEffect } from '../../../fjs/effects/node/module.mjs'
 import { resolve } from '../../../fjs/compiler/edag/module.f.js'
 import { toFast } from '../../../fjs/edag/to_fast/module.f.js'
@@ -12,6 +13,7 @@ import { lifetime } from '../../../fjs/ir/lifetime/module.f.js'
 import { check } from '../../../fjs/ir/check/module.f.js'
 import { assume } from '../../../fjs/ir/assume/module.f.js'
 import { emit } from '../../../fjs/ir/wasm/module.f.js'
+import { emitUnits, header } from '../../../fjs/ir/c/module.f.js'
 import { code, write } from '../../../fjs/media/wasm/binary/write/module.f.js'
 import { contractFactory } from '../../../fjs/ir/host/js/module.mjs'
 import { loadProgram } from '../../../fjs/ir/l0/host/load.mjs'
@@ -45,8 +47,6 @@ const base = l1Runtime(errors)
 // at `startLimit`, or at `--inline-limit N` given anywhere among the arguments; a function
 // whose emitted body passes `budget` is lowered again with half its limit, alone.
 const startLimit = 5_000
-// V8 compiles no function body over 7,654,321 bytes (kV8MaxWasmFunctionSize).
-const budget = Math.floor(7_654_321 * 0.9)
 const limitAt = process.argv.indexOf('--inline-limit')
 const inlineLimit = limitAt < 0 ? startLimit : Number(process.argv[limitAt + 1])
 if (!(inlineLimit >= 0)) { throw new Error('--inline-limit takes a number of nodes, 0 or more') }
@@ -66,7 +66,29 @@ const reasons = saved.includes('--trap-reasons')
 // without it is a release build, which the assume pass (fjs/ir/assume) takes them away from. A debug build is
 // a checked build.
 const trusting = !reasons && !saved.includes('--checked')
-const argv = saved.filter(a => a !== '--trap-reasons' && a !== '--checked')
+const rest = saved.filter(a => a !== '--trap-reasons' && a !== '--checked')
+/** The value of the option `name`, anywhere among the arguments, and the arguments without it. @type {(name: string, args: readonly string[]) => readonly [string | undefined, readonly string[]]} */
+const optionOf = (name, args) => {
+    const k = args.indexOf(name)
+    if (k < 0) { return [undefined, args] }
+    if (args[k + 1] === undefined) { throw new Error(`${name} takes a value`) }
+    return [args[k + 1], [...args.slice(0, k), ...args.slice(k + 2)]]
+}
+// `--target c` writes C in place of a binary, in the directory that `--out` names, for fjs/ir/c/host/build.mjs to
+// build: `--units N` translation units of functions and the one that owns the state (c-backend.md, slice c6).
+const [target = 'wasm', targeted] = optionOf('--target', rest)
+if (target !== 'wasm' && target !== 'c') { throw new Error('--target takes wasm or c') }
+const [unitsText = '64', united] = optionOf('--units', targeted)
+const unitCount = Number(unitsText)
+if (!(unitCount >= 1)) { throw new Error('--units takes a number, 1 or more') }
+if (target === 'c' && out === undefined) { throw new Error('--target c takes --out, the directory to write') }
+if (target === 'c' && reasons) { throw new Error('--trap-reasons is of --target wasm: C always says where it traps') }
+// What a function may take, in bytes of its WASM body or characters of its C, before it is lowered again: V8 compiles
+// no function body over 7,654,321 bytes (kV8MaxWasmFunctionSize); a C compiler has no limit, but its time grows faster
+// than a function does, and none past 7,531,015 characters was measured (c-backend.md, "Status of c6").
+const [budgetText = target === 'c' ? '10000000' : String(Math.floor(7_654_321 * 0.9)), argv] = optionOf('--budget', united)
+const budget = Number(budgetText)
+if (!(budget > 0)) { throw new Error('--budget takes a number, more than 0') }
 const runtime = { ...base, l1: take('L1', lower(l1Whole, base)(l1.fast, l1.imports)) }
 const file = argv[2] ?? 'fjs/stable.f.js'
 // Keep both original exports live during normalization so dispatch is
@@ -118,34 +140,62 @@ const bodySizes = w => {
 }
 
 /**
- * The binary of a round, each limit in `limits` by name, else `inlineLimit`:
+ * What a target makes of a checked module: the output, its size in bytes and the size of each function, by its name.
+ *
+ * @template T
+ * @typedef {(checked: import('../../../fjs/ir/types.ts').Checked) => readonly [T, number, readonly (readonly [string, number])[]]} Emitted
+ */
+
+/** @type {Emitted<Uint8Array<ArrayBuffer>>} */
+const toWasm = checked => {
+    const w = emit(checked, true, reasons)
+    const bytes = Uint8Array.from(write(w))
+    return [bytes, bytes.length, bodySizes(w)]
+}
+
+/** @type {Emitted<readonly (readonly [string, string])[]>} */
+const toC = checked => {
+    const { files, sizes } = take('C', emitUnits(checked, false, unitCount))
+    const all = [...files, /** @type {const} */ (['program.h', take('program.h', header(checked))])]
+    return [all, all.reduce((n, [, text]) => n + text.length, 0), sizes]
+}
+
+/**
+ * The output of a round, each limit in `limits` by name, else `inlineLimit`:
  * it lowers again only the functions in `halved`, whose limit the last round
  * halved, and keeps the others as `made`, what the rounds before made them.
  * Where a body passes the budget, the next round halves its limit.
  *
- * @type {(round: number, limits: ReadonlyMap<string, number>, made: ReadonlyMap<string, import('../../../fjs/ir/types.ts').Fn>, halved: ReadonlySet<string>) => Uint8Array<ArrayBuffer>}
+ * @type {<T>(emitted: Emitted<T>, round: number, limits: ReadonlyMap<string, number>, made: ReadonlyMap<string, import('../../../fjs/ir/types.ts').Fn>, halved: ReadonlySet<string>) => T}
  */
-const compileRound = (round, limits, made, halved) => {
+const compileRound = (emitted, round, limits, made, halved) => {
     const lowered = take('lower', lowerMade({}, { ...runtime, inlineLimit: name => limits.get(name) ?? inlineLimit, reuse: name => halved.has(name) ? undefined : made.get(name) })(fast))
     // The program lowers with D1, the lowering's default; what D1 decided for its object literals:
     // sites, literals, objects, products, truncations, budget, steps.
     mark('D1', lowered.d1)
     const all = new Map([...made, ...lowered.made])
     const checked = take('check', check(take('lifetime', lifetime(lowered.module))))
-    const w = emit(trusting ? assume(checked) : checked, true, reasons)
-    const bytes = Uint8Array.from(write(w))
-    mark('emit', [round, bytes.length])
+    const [output, size, sizes] = emitted(trusting ? assume(checked) : checked)
+    mark('emit', [round, size])
     // An export's body is in its bracket, which the Heap's enter and leave wrap.
-    const over = bodySizes(w).filter(([, n]) => n > budget).map(([name, n]) => /** @type {const} */ ([name.replace(/^bracket\.body\./, ''), n]))
-    if (over.length === 0) { return bytes }
+    const over = sizes.filter(([, n]) => n > budget).map(([name, n]) => /** @type {const} */ ([name.replace(/^bracket\.body\./, ''), n]))
+    if (over.length === 0) { return output }
     mark('over budget', over)
     for (const [name] of over) {
         if (!all.has(name) || (limits.get(name) ?? inlineLimit) === 0) { throw new Error(`${name}: its body passes ${budget} bytes with nothing more to outline`) }
     }
     const next = new Map([...limits, ...over.map(([name]) => /** @type {const} */ ([name, Math.floor((limits.get(name) ?? inlineLimit) / 2)]))])
-    return compileRound(round + 1, next, all, new Set(over.map(([name]) => name)))
+    return compileRound(emitted, round + 1, next, all, new Set(over.map(([name]) => name)))
 }
-const bytes = compileRound(1, new Map(), new Map(), new Set())
+if (target === 'c') {
+    const dir = /** @type {string} */ (out)
+    const files = compileRound(toC, 1, new Map(), new Map(), new Set())
+    mkdirSync(dir, { recursive: true })
+    for (const [name, text] of files) { writeFileSync(join(dir, name), text) }
+    mark('out', [dir, files.length])
+    process.exit(0)
+}
+const bytes = compileRound(toWasm, 1, new Map(), new Map(), new Set())
 if (out !== undefined) {
     writeFileSync(out, bytes)
     mark('out', [out, bytes.length])
