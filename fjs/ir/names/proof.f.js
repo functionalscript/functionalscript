@@ -1,5 +1,5 @@
 import { assertEq, assertStructurallySame } from '../../asserts/module.f.js'
-import { add, among, changedSince, either, has, holding, inOrder, list, newSince, none, noRow, of, put, rowOf, take, without } from './module.f.js'
+import { add, among, changedBetween, changedSince, either, has, holding, inOrder, list, newSince, none, noRow, of, put, rowOf, take, without } from './module.f.js'
 import { generate } from '../../types/array/module.f.js'
 
 export const proof = /** @type {const} */ ({
@@ -55,6 +55,14 @@ export const proof = /** @type {const} */ ({
         const from = take(rowOf(['a', 'b', 'c', 'd']), 'a')
         const now = take(take(put(take(from, 'c'), 'e'), 'e'), 'b')
         assertStructurallySame([changedSince(now, from), changedSince(from, from), changedSince(from, noRow)], [['b', 'e', 'e', 'c'], [], ['a', 'd', 'c', 'b', 'a']])
+    },
+    // What changed in either of two rows since they parted, or nothing to say where that is too much.
+    parted: () => {
+        const from = rowOf(['a', 'b', 'c', 'd'])
+        const one = take(take(from, 'a'), 'b')
+        const other = put(take(from, 'c'), 'e')
+        const names = changedBetween(one, other, 10)
+        assertStructurallySame([names === null ? null : list(names).toSorted(), changedBetween(one, other, 3), changedBetween(one, one, 0)?.size, changedBetween(from, one, 2)?.size], [['a', 'b', 'c', 'e'], null, 0, 2])
     },
     // What a row holds that the row it was made from does not, by name: a name taken and put again is not new.
     newcomers: () => {
