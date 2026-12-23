@@ -8,12 +8,7 @@
 import { ref } from './fold.f.js'
 import { assertEq, assertStructurallySame } from '../../../../asserts/module.f.js'
 import { hoisted } from './hoist.f.js'
-
-/** @type {(value: Value) => Block} */
-const yielding = value => ({ statements: [], exit: ['yield', [value]] })
-
-/** @type {(id: BindingId, value: Value) => Statement} */
-const define = (id, value) => ['define', id, value, 'required']
+import { define, yielding } from './testlib.f.js'
 
 /** @type {_TryFold<Value>} */
 const fold = ['tryFold', ref(1), ref(2), ref(3), ['array', [0]]]
