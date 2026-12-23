@@ -25,13 +25,13 @@ On `lowerspeed`, from a source file to an output:
 | 4 | twelve steps of linking: `link(l1)`, `records`, `literals`, `whole`, `rootConstants`, `linkAny`, `linkString`, `linkHeap`, `linkBrackets`, `guardLate`, `inline`, `nameHost` | `Module` → `Module` | one expression, `linkProgram`, in `fjs/ir/from_fast` |
 | 5 | `lifetime` | `Module` → `Module` | every caller |
 | 6 | `check` | `Module` → `Checked` | every caller |
-| 7 | `assume`, in a release build | `Checked` → `Checked` | two callers of nine |
+| 7 | `assume`, in a release build | `Checked` → `Checked` | two callers of eleven |
 | 8 | `inlineHooks` | `Checked` → `Checked` | inside the WASM emitter, first line of `emit`; the C emitter has none |
 | 9 | preparation: literals, the data segment, the table of codes | `Checked` → facts | private to each emitter, written twice |
 | 10 | emission | → WASM module, or C files | `fjs/ir/wasm`, `fjs/ir/c` |
 | 11 | the budget rounds: a function whose output is too large is lowered again with half its inline limit | back to 3 | `fjs/ir/build`, and again in `compiler-wasm.mjs` |
 
-Stages 5 to 8 are the chain this note is about. Nine places write it:
+Stages 5 to 8 are the chain this note is about. Eleven places write it:
 
 | Caller | Target | `assume` |
 | --- | --- | --- |
@@ -44,8 +44,13 @@ Stages 5 to 8 are the chain this note is about. Nine places write it:
 | `fjs/nanvm/demos/ir/lower.mjs` | WASM | no |
 | `fjs/ir/wasm/testlib.mjs` | WASM | no |
 | `fjs/ir/c/testlib.f.js` and the C proofs | C | no |
+| `doc/sasha-gil/ir/representation-v2.mjs` | WASM | no |
+| `doc/sasha-gil/ir/representation-v3.mjs` | WASM | no |
 
-On main there are seven: `fjs/ir/build` and the C benchmark are not merged.
+On main there are nine: `fjs/ir/build` and the C benchmark are not merged.
+The last two are prototypes of the representation notes, which run
+experiment modules (`fjs/ir/providers-v3` and its kin) through the same
+chain; they switch with the others while they stay in the tree.
 
 ## What goes wrong
 
@@ -184,7 +189,7 @@ The name is `ready` since `prepare` is taken: the checker exports a
 ## Choices
 
 **P1. What the first step covers.**
-- A (recommended): stages 5 to 9, from `lifetime` to `ready`, and all nine
+- A (recommended): stages 5 to 9, from `lifetime` to `ready`, and all eleven
   callers. Then the budget rounds as one shared pure function.
 - B: A, and the linking steps of `from_fast` moved into the pipeline now.
   Collides with the lowering work in progress.
