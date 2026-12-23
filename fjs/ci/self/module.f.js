@@ -156,6 +156,7 @@ const checks = ciWorkflow(setup)(true)
 
 // Every check waits for lookup. A rejected environment fails lookup, which
 // normally runs every check uncached. Protect that fallback as well.
+/** @type {GitHubAction} */
 export const repositoryWorkflow = {
     ...checks,
     jobs: Object.fromEntries(definedEntries(checks.jobs).map(([id, job]) => [id, {
