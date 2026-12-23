@@ -403,7 +403,8 @@ export const proof = {
             const listed = join(work, 'd')
             // a device that is full, which a read never ends of
             const full = existsSync('/dev/full') ? [['writeFile', '/dev/full'], ['writeBytes', '/dev/full']] : []
-            for (const [mode, args] of /** @type {const} */ ([[0o755, ['all', ...failingPaths]], ...full.map(x => /** @type {const} */ ([0o755, x])), [0o444, ['readdir', 'd', '.']]])) {
+            const removed = /** @type {const} */ (['rm', 'd', '', 'in.txt/', 'in.txt/x', 'none', 'link', 'link/', 'loop', 'loop/x', 'n'.repeat(300), '.', 'in.txt'])
+            for (const [mode, args] of /** @type {const} */ ([[0o755, ['all', ...failingPaths]], [0o755, removed], ...full.map(x => /** @type {const} */ ([0o755, x])), [0o444, ['readdir', 'd', '.']]])) {
                 links()
                 chmodSync(listed, mode)
                 const [status, out, err] = onNode(path, args, work)

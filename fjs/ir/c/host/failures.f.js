@@ -1,7 +1,7 @@
 /**
  * What the file commands of the C host's effect runner answer for paths that
  * they refuse (c-backend.md, slice c5), and the entries of a directory: the first argument names a command of
- * a file or a directory, or is `all`; for each argument after it in turn, the
+ * a file or a directory, or is `all`, which is each but `rm`; for each argument after it in turn, the
  * command, or each of them, runs on that path, and its result, the code and
  * the message of an error, is written on a line. Node and the C build must
  * write the same.
@@ -14,7 +14,7 @@
  * @import { Vec } from '../../../types/bit_vec/types.ts'
  */
 
-import { errorExit, log, mkdir, readdir, readFile, readWhole, resolveFileModule, writeBytes, writeFile } from '../../../effects/node/module.f.js'
+import { errorExit, log, mkdir, readdir, readFile, readWhole, resolveFileModule, rm, writeBytes, writeFile } from '../../../effects/node/module.f.js'
 import { errorMessage, forEachStep, mapStep, pureOk, resultStep } from '../../../effects/module.f.js'
 import { utf8 } from '../../../text/module.f.js'
 import { nameOf } from '../../../types/object/name/module.f.js'
@@ -35,6 +35,7 @@ const commands = [
     ['mkdir', path => mkdir(path)],
     ['mkdir recursive', path => mkdir(path, { recursive: true })],
     ['writeFile', path => writeFile(path, data)],
+    ['rm', rm],
 ]
 
 /** The words for a command's result. @type {(r: Result<unknown, IoChannel>) => string} */
@@ -46,9 +47,9 @@ const words = ([tag, e]) =>
 /** Runs one command on `path` and writes its result. @type {(path: string) => (command: typeof commands[number]) => Effect<NodeOp, void, IoChannel>} */
 const tried = path => ([name, command]) => resultStep(command(path), r => log(`${name} ${words(r)}`))
 
-/** Runs the command `only`, or each one, on `path`. @type {(only: string) => (path: string) => Effect<NodeOp, void, IoChannel>} */
+/** Runs the command `only`, or each one but `rm`, on `path`. @type {(only: string) => (path: string) => Effect<NodeOp, void, IoChannel>} */
 const triedAll = only => {
-    const chosen = pureOk(commands.filter(([name]) => only === 'all' || name === only))
+    const chosen = pureOk(commands.filter(([name]) => only === 'all' ? name !== 'rm' : name === only))
     return path => forEachStep(chosen, tried(path))
 }
 
