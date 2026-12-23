@@ -5,7 +5,7 @@
 import { assert, assertEq } from '../asserts/module.f.js'
 import {
     abs, add, as, asInt, block, brandOfName, brandWidth, collect, bool, br, call, call_ref, cast, code, code_at, code_bits, codeOf, codeUnit, code_unit_of, compareIn, constant, div, eq, equal, exact, extractsCodeUnits, f64, f64c, false_, field, fits, float, fn,
-    freshName, get, hint, i, id6, id6_of, if_, inside, int, isCopy, isOwn, le, leaves, lends, let_, lit, loop, lt, make, mayFail, match, misuse, mul, n, ne, neg, never, next, not, only, own, return_,
+    fieldName, freshName, get, hint, i, id6, id6_of, if_, inside, int, isCopy, isLocalName, isOwn, isWithin, le, leaves, lends, let_, lit, loop, lt, make, mayFail, match, misuse, mul, n, ne, neg, never, next, not, only, own, return_,
     definedBy, interfacesOf, release, seal, rootMark, sealed, signature, slot, sqrt, sub, terms, throw_, trap, true_, trunc_sat, u, unit, unit7, unit7_of, unseal, variant,
 } from './module.f.js'
 
@@ -275,5 +275,21 @@ export const proof = {
         assertEq(`${only[0]} ${only[1].abi} ${only[1].types.map(([k]) => k).join()} ${only[1].functions.map(([k, s]) => `${k}: ${s.result[2]}`).join()}`, 'T T cell,plain tag: 1')
         assertEq(interfacesOf({ imports: [], functions }).length, 0)
         assertEq(`${definedBy({ defines: { name: 'T', types: [] } })} ${definedBy({})}`, 'T null')
+    },
+    // The name of a field of a local in the passes of ownership: no local's name, and one that no other path shares.
+    fieldNames: () => {
+        assertEq(fieldName('p', 'x'), 'p[x]')
+        assertEq(fieldName(fieldName('p', 'x'), 'y'), 'p[x][y]')
+        // a key of the brackets that would spell that path is told from it by its length
+        assertEq(fieldName('p', 'x][y'), 'p[\\4:x][y]')
+        assertEq(fieldName('p', 'a[b'), 'p[\\3:a[b]')
+        assertEq(fieldName('p', 'a\\b'), 'p[\\3:a\\b]')
+        assert(isLocalName('p'))
+        assert(!isLocalName(fieldName('p', 'x')))
+        const within = isWithin('p')
+        assert(within('p'))
+        assert(within('p[x][y]'))
+        assert(!within('pq'))
+        assert(!within('q[p]'))
     },
 }
