@@ -1,8 +1,8 @@
 /**
  * The modules that the C emitter's proofs read: those of
  * [`../testlib.f.js`](../testlib.f.js) that the emitter takes, the scalar
- * functions of `loops` and `records` among them, and `extras` and `kinds`,
- * the forms that they leave out, then `hosted`, whose host gives its
+ * functions of `loops` and `records` among them, and `extras`, `kinds` and
+ * `pointers`, the forms that they leave out, then `hosted`, whose host gives its
  * functions, so its proof is its text alone. [`proof.f.js`](./proof.f.js) holds the C text of
  * each, and [`proof.mjs`](./proof.mjs) runs it.
  *
@@ -13,11 +13,11 @@
  */
 
 import {
-    add, as, bool, call, code_unit_of, extractsCodeUnits, f64, fn, get, i, if_, int, let_, lit, loop, lt,
-    make, match, n, next, own, rem, return_, seal, sealed, signature, sub, trap, u, unit, unseal,
+    add, as, bool, call, call_ref, code, code_at, code_bits, codeOf, code_unit_of, constant, eq, extractsCodeUnits, f64, fn, get, i, if_, int,
+    let_, lit, loop, lt, make, match, mul, n, next, own, rem, return_, seal, sealed, signature, sub, trap, u, unit, unseal,
 } from '../module.f.js'
 import { at, fromEntries } from '../../types/ordered_map/module.f.js'
-import { bits, corners, counting, loops, narrowing, records, samples, sealing, tagging } from '../testlib.f.js'
+import { bits, corners, counting, guarded, loops, narrowing, records, samples, sealing, tagging, trapSites } from '../testlib.f.js'
 import { lifetime } from '../lifetime/module.f.js'
 import { assertOk } from '../../asserts/module.f.js'
 
@@ -90,15 +90,59 @@ export const kinds = {
     exports: ['made', 'pick', 'one', 'fails'],
 }
 
+/** A code value of a function of a float. */
+const ofFloat = code([['borrow', f64]], f64)
+
+/** A code value of a function of a byte, which no function of `pointers` is. */
+const ofByte = code([['borrow', u(8)]], f64)
+
+/** A code value of a function of nothing. */
+const ofNothing = code([], f64)
+
+/**
+ * Code values and `call_ref`s: two functions of one signature, picked by a
+ * `bool`, and one of another; a constant that holds a code value and one
+ * that a call through it sets at `init`; and an index made into a code
+ * value with `code_at`, which traps past the table and where its function
+ * has another signature, as `call_indirect` does, and always where no
+ * function of the table has its signature. `code_at` needs a module that
+ * defines a sealed type. A constant's loop is a label of `init`.
+ *
+ * @type {Module}
+ */
+export const pointers = {
+    imports: [],
+    defines: { name: 'P', types: [['p', { variants: ['p'], carrier: 'i32' }]] },
+    constants: [
+        ['doubler', { type: ofFloat, value: codeOf('twice') }],
+        ['eight', { type: f64, value: call_ref(constant('self', 'doubler'), [lit(f64, 4)]) }],
+        ['ten', { type: f64, value: loop('L', [['x', f64, lit(f64, 0)]], x => if_(lt(x, lit(f64, 10)), next('L', [['x', add(x, lit(f64, 1))]]), x)) }],
+    ],
+    functions: [
+        ['inc', fn([['x', f64]], f64, x => add(x, lit(f64, 1)))],
+        ['twice', fn([['x', f64]], f64, x => mul(x, lit(f64, 2)))],
+        ['seven', fn([], f64, () => lit(f64, 7))],
+        ['apply', fn([['b', bool], ['x', f64]], f64, (b, x) => call_ref(if_(b, codeOf('inc'), codeOf('twice')), [x]))],
+        ['eight', fn([], f64, () => constant('self', 'eight'))],
+        ['ten', fn([], f64, () => constant('self', 'ten'))],
+        ['index', fn([['b', bool]], u(31), b => if_(b, code_bits(codeOf('seven')), code_bits(constant('self', 'doubler'))))],
+        ['at', fn([['k', u(8)], ['x', f64]], f64, (k, x) => call_ref(code_at(ofFloat, k), [x]))],
+        ['none', fn([['k', u(8)]], f64, k => call_ref(code_at(ofNothing, k), []))],
+        ['keep', fn([['c', ofByte]], u(31), c => code_bits(c))],
+        ['wild', fn([['k', u(8)]], f64, k => call_ref(code_at(ofByte, k), [k]))],
+    ],
+    exports: ['apply', 'eight', 'ten', 'index', 'at', 'none', 'wild'],
+}
+
 /** A value of `Host`, which a host gives. */
 const h = sealed('Host', 'h')
 
 /**
  * A module that imports an interface of a sealed type, whose `kind` the
- * host answers: its functions are C functions that the host defines,
- * declared after the prelude. `grow` gives back its owned argument, so it
- * answers nothing and the call's value is that argument's. Its proof is its
- * text, since no host gives them yet.
+ * host answers: its functions are C functions that the host defines, and
+ * its constant a C constant, declared after the prelude. `grow` gives back
+ * its owned argument, so it answers nothing and the call's value is that
+ * argument's. Its proof is its text, since no host gives them yet.
  *
  * @type {Module}
  */
@@ -113,14 +157,16 @@ export const hosted = {
             ['close', signature([own('v', h)], unit)],
             ['grow', signature([['k', u(8)], own('v', h)], h, 'v')],
         ],
-    }]],
+        constants: [['origin', h]],
+    }], ['Log', { abi: 'test:log', types: [], functions: [['note', signature([['x', f64]], unit)]] }]],
     functions: [
         ['first', fn([['k', u(8)]], f64, k => let_('v', call('Host', 'make', []), v =>
             let_('a', match(v, [[['x'], 'w', call('Host', 'read', [get('w'), k])], [null, null, lit(f64, 0)]]), a =>
                 let_('g', call('Host', 'grow', [k, v]), g =>
                     let_('d', call('Host', 'close', [g]), () => a)))))],
+        ['origin', fn([['k', u(8)]], f64, k => let_('x', call('Host', 'read', [constant('Host', 'origin'), k]), x => let_('d', call('Log', 'note', [x]), () => x)))],
     ],
-    exports: ['first'],
+    exports: ['first', 'origin'],
 }
 
 /** Each module that the C emitter takes and its proofs run, by its name. */
@@ -137,4 +183,7 @@ export const modules = /** @type {const} */ ({
     // The lifetime pass adds the copies and drops of its counted cells, as a program's pipeline does.
     counting: assertOk(lifetime(counting)),
     kinds,
+    guarded,
+    trapSites,
+    pointers,
 })

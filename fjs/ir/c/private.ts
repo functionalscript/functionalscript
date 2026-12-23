@@ -56,6 +56,12 @@ export type _Target =
 export type _Sealed = OrderedMap<OrderedMap<SealedDef>>
 
 /**
+ * A constant that a term reads: the C names of its scalars, its type, and
+ * the C name of its `ready` flag, where it is guarded, or `null`.
+ */
+export type _Constant = readonly [names: readonly string[], type: Type, ready: string | null]
+
+/**
  * A function that a term calls: its C name, its parameters' types, its
  * result, and the index of the parameter that it gives back, `returns`, or
  * `null`: a C function of the host that answers nothing, and the caller
@@ -81,6 +87,14 @@ export type _Env = {
     readonly modules: OrderedMap<OrderedMap<_Callee>>
     /** The sealed types that the module's terms name, by their module, then by their names. */
     readonly sealed: _Sealed
+    /** The constants that a term may read, by their module, `self` or an interface's name, then by their names. */
+    readonly constants: OrderedMap<OrderedMap<_Constant>>
+    /** The index in the table of each function whose code a term takes. */
+    readonly codes: OrderedMap<number>
+    /** The signature of each C pointer type of the table's functions, by its text, which `fjst_signature` holds. */
+    readonly signatures: OrderedMap<number>
+    /** How many functions the table holds. */
+    readonly tableSize: number
     readonly where: string
     /** The indent of the statements written here. */
     readonly indent: string
