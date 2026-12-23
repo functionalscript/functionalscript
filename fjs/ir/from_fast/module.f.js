@@ -60,6 +60,7 @@ import { closuresOf, member } from './group/module.f.js'
 import { guarded, guardedMethod, unstep } from './guard/module.f.js'
 import { aligned, anyOf, globals, binary, bind, bindAll, boxedFor, boxedParts, boxes, breaks, calleeOf, calling, choiceOf, builtOf, codeParams, fixedCall, fixedOf, madeOf, comparable, completes, condition, count, exceeds, exitTerm, firstCast, framedRecord, holding, indexed, left, local, loopTerm, loose, meaning, nameOf, narrow, objectOfRecord, outlinedCall, padded, pickedOf, readsLocal, recordsIn, same, sameTerm, sequence, spreadBy, spreadObject, spreadRecords, stringIs, unary, unwrapped, viaL1, yieldsNone } from './flow/module.f.js'
 import { boundHelpers, boundStatics, helperBodies, helperLength } from './bind/module.f.js'
+import { helperCode, helperCodeOf, helperFrame, helperValueOf } from './bound/module.f.js'
 
 /** The static functions that are operators of the IR. @type {(id: string) => OpName | null} */
 const staticOp = id => id === 'Math.sqrt' ? 'sqrt' : id === 'Math.abs' ? 'abs' : null
@@ -774,16 +775,18 @@ const methods = ['charCodeAt', 'at', 'every', 'filter']
 
 /**
  * A call `o.name(...)` of a method in {@link methods}, in a program that
- * links L1. A string or an array takes L1's body of one argument,
- * `undefined` where the call omitted it, extras dropped. Any other
- * receiver calls its own member with the arguments as passed. JavaScript
+ * links L1. The receiver is boxed, then typed, and a checker error of that
+ * boxed term is the lowering's answer. A string or an array takes L1's
+ * body of one argument, `undefined` where the call omitted it, extras
+ * dropped. Any other receiver calls its own member with the arguments as
+ * passed. JavaScript
  * reads `o.name` before the arguments, so a receiver that may be
  * `undefined` or `null` passes `requireObjectCoercible` first where an
  * argument can throw. A record reads and calls its member as any callee.
  *
  * @type {(lowerValue: _LowerValue, scope: _Scope, receiver: Value, name: string, items: readonly Item<Value>[]) => Result<Term, string>}
  */
-const methodCall = (lowerValue, scope, receiver, name, items) => {
+export const methodCall = (lowerValue, scope, receiver, name, items) => {
     const r = lowerValue(scope, receiver)
     if (r[0] === 'error') { return r }
     return pure(scope, r[1], (s, x) => {
@@ -793,6 +796,8 @@ const methodCall = (lowerValue, scope, receiver, name, items) => {
         // A binding of no FAST binding stands for the receiver, read once.
         const id = standIn(s)
         if (o === null) { return valueCall(lowerValue, standsFor(s, id, ['term', x]), ['.', ['ref', id], name], items) }
+        const boxed = typeOf(s.ir)(o)
+        if (boxed[0] === 'error') { return boxed }
         const held = t[1][0] === 'sealed' ? t[1][3] ?? kinds : []
         const member = l1Of(s, `${name}Method`)
         if (!methods.includes(name)) {
@@ -810,14 +815,14 @@ const methodCall = (lowerValue, scope, receiver, name, items) => {
         const body = /** @type {readonly string[]} */ (name === 'at' ? ['array', 'string'] : name === 'charCodeAt' ? ['string'] : ['array'])
         /** The first item of `args`, or `undefined` where the call passed none. @type {(args: Term) => Term} */
         const firstOf = args => if_(lt(n(0n), call('Containers', 'length', [args])), call('Containers', 'item', [args, n(0n)]), constant('Any', 'undefined'))
-        /** L1's body of a kind that has it, else the own member with `a` as passed. @type {(w: _Scope, y: Term, a: Term) => Result<Term, string>} */
-        const applied = (w, y, a) => {
+        /** L1's body of a kind that has it, else the own member with `a` as passed. Kinds are those of the boxed receiver. @type {(y: Term, a: Term) => Term} */
+        const applied = (y, a) => {
             const builtin = call('self', `l1.${name}`, [y, firstOf(a)])
             const own = call('self', 'l1.call', [call('self', 'l1.get', [y, lit(string, name)]), a])
-            const kindsOf = (/** @type {{ readonly 1: { readonly 3?: readonly string[] } }} */ (typeOf(w.ir)(y)))[1][3] ?? kinds
-            return ok(kindsOf.every(k => body.includes(k)) ? builtin
+            const kindsOf = boxed[1][0] !== 'sealed' || boxed[1][3] === null ? kinds : boxed[1][3]
+            return kindsOf.every(k => body.includes(k)) ? builtin
                 : kindsOf.some(k => body.includes(k)) ? match(y, [[body, null, builtin], [null, null, own]])
-                : own)
+                : own
         }
         /** The argument, boxed, extras evaluated and dropped, where `y` stands for the receiver. @type {(s: _Scope, y: Term) => Result<Term, string>} */
         const then = (u, y) => {
@@ -830,7 +835,7 @@ const methodCall = (lowerValue, scope, receiver, name, items) => {
                 })
             }
             return okThen(/** @type {(args: Term) => Result<Term, string>} */ (args =>
-                pure(u, args, (w, a) => applied(w, y, a))))(spreadArray(lowerValue, u, items, `an argument of the method ${name}`))
+                pure(u, args, (_w, a) => ok(applied(y, a)))))(spreadArray(lowerValue, u, items, `an argument of the method ${name}`))
         }
         const f = !spreads && rest.length === 0 && v instanceof Array && v[0] === 'function' ? v[1] : null
         if (f !== null && (name === 'every' || name === 'filter') && f.rest === null && f.self === null && f.parameters.length <= 3 && isAny(t[1]) && held.includes('array')) {
@@ -1064,81 +1069,6 @@ const rowOf = (lowerValue, op, row, scope, vs) => {
 
 /** `~` of one value over L1's native row `numberXor` of it and `-1`, in a module that links no L1. @type {(lowerValue: _LowerValue, scope: _Scope, v: Value) => Result<Term, string>} */
 const notRow = (lowerValue, scope, v) => okThen(/** @type {(x: Term) => Result<Term, string>} */ (x => complementRow(scope, [x, lit(f64, -1)])))(lowerValue(scope, v))
-
-/** The lifted code of a helper that a program binds. @type {(id: string) => string} */
-const helperCodeOf = id => `#helper.${id}`
-
-/** The module's constant that holds a bound helper's one function value. @type {(id: string) => string} */
-const helperValueOf = id => `#helper.${id}.value`
-
-/** The item `j` of a lifted code's `#args`, or `undefined` past its length, as a closure's code reads a parameter. @type {(j: bigint) => Term} */
-const argOf = j => {
-    const args = get('#args')
-    return if_(lt(n(j), call('Containers', 'length', [args])), call('Containers', 'item', [args, n(j)]), constant('Any', 'undefined'))
-}
-
-/**
- * The frame of a bound helper's one value: `refMap`'s, the empty map, holds
- * its trie, `undefined`; the others' is empty.
- *
- * @type {(id: string, how: ArrayBuilder) => Term}
- */
-const helperFrame = (id, how) => how.seal(id === 'refMap' ? how.put(how.begin(n(1n)), constant('Any', 'undefined')) : how.begin(n(0n)), 'array')
-
-/**
- * The lifted code of a reference map, `refMap`'s value and each map that a
- * call of one makes: a function value whose frame holds the map's trie,
- * whose call reads the key's value with L1's `refMapRead`, and answers it
- * with the map itself where the value is `undefined`, or else with a new
- * map, of this code and the trie that L1's `refMapWrite` makes, which
- * throws for a key that is no reference. Both are made before the answer's
- * builder begins, so nothing between its `begin_array` and `seal` traps or
- * throws. A map's frame holds its trie, which holds its keys, so a key's
- * address is no other key's while the map lives (Sasha, 2026-12-15).
- *
- * @type {(how: ArrayBuilder) => Fn}
- */
-const refMapCode = how => {
-    const self = get('#self')
-    return fn([['#self', func], ['#args', array]], any,
-        let_('#root', call('Functions', 'frame', [self, n(0n)]), root =>
-            let_('#key', argOf(0n), key =>
-                let_('#value', argOf(1n), v =>
-                    let_('#old', call('self', 'l1.refMapRead', [root, key]), old =>
-                        let_('#map', if_(eq(call('Any', 'kind', [v]), n(0n)), self,
-                            call('Functions', 'make_function', [
-                                codeOf(helperCodeOf('refMap')),
-                                how.seal(how.put(how.begin(n(1n)), call('self', 'l1.refMapWrite', [root, key, v])), 'array'),
-                                n(2n),
-                                constant('Any', 'undefined'),
-                            ])), map =>
-                            how.seal(how.put(how.put(how.begin(n(2n)), old), map), 'array')))))))
-}
-
-/**
- * The lifted code of a helper or a static that a program binds to L1's
- * function `body` of `params`: each parameter an item of `#args`,
- * `undefined` past its length, as a closure's code reads them, `#args`
- * itself for a variadic static, or the receiver and exactly `start` and
- * `end` as an array for `slice`, and L1's answer, boxed as `any`; `refMap`'s
- * is {@link refMapCode}. The L1 body is the first of {@link helperBodies}.
- *
- * @type {(id: string, body: Signature, how: ArrayBuilder) => Fn}
- */
-const helperCode = (id, body, how) => {
-    if (id === 'refMap') { return refMapCode(how) }
-    const bound = boundStatics.find(([k]) => k === id)
-    // `sliceMethod` takes the receiver and exactly `start` and `end` as one
-    // array, `undefined` where the call omitted one, as the helper
-    // `(s, start, end) => s.slice(start, end)` calls the method; a variadic
-    // static takes every argument as one array.
-    const args = id === 'slice'
-        ? [argOf(0n), how.seal(how.put(how.put(how.begin(n(2n)), argOf(1n)), argOf(2n)), 'array')]
-        : bound?.[3] === true ? [get('#args')]
-        : body.params.map((_, j) => argOf(BigInt(j)))
-    const name = assertNotNullish(helperBodies(id)[0])
-    return fn([['#self', func], ['#args', array]], any, assertNotNullish(asAny(body.result, call('self', `l1.${name}`, args))))
-}
 
 /** A boolean operand as it is, which `Boolean` of it is. @type {(t: Type, x: Term) => Term | null} */
 const booleanItself = (t, x) => equal(t, bool) ? x : null

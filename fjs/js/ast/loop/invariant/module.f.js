@@ -9,6 +9,7 @@
  */
 
 import { hasLoopTransfer } from '../../control/module.f.js'
+import { fromValues, has } from '../../../../types/set/module.f.js'
 
 /** @type {(value: Value, id: BindingId) => boolean} */
 const names = (value, id) => value instanceof Array && value[0] === 'ref' && value[1] === id
@@ -23,8 +24,9 @@ const names = (value, id) => value instanceof Array && value[0] === 'ref' && val
  */
 export const invariantState = (loop, deferred = []) => {
     const unchanged = /** @type {InvariantState} */ ({ loop, aliases: [] })
-    if (loop.parameters.length < 2 || loop.results.length !== loop.parameters.length || loop.body.statements.length !== 1
-        || !loop.initial.every(value => !(value instanceof Array) || value[0] === 'ref' && !deferred.includes(value[1]))) { return unchanged }
+    if (loop.parameters.length < 2 || loop.results.length !== loop.parameters.length || loop.body.statements.length !== 1) { return unchanged }
+    const late = fromValues(deferred)
+    if (!loop.initial.every(value => !(value instanceof Array) || value[0] === 'ref' && !has(value[1])(late))) { return unchanged }
     const statement = loop.body.statements[0]
     if (statement[0] !== 'if' || statement[1].length !== 0) { return unchanged }
     const [, , condition, step, otherwise] = statement
