@@ -62,6 +62,21 @@ On a `cov` miss, the coverage command checks its own
 [per-target dependency manifests](../emergent_testing/README.md#testing-and-covering-one-module).
 Unsupported dependency analysis remains uncached.
 
+## Starting CI on a pull request
+
+In this repository, open the **CI** run and choose **Review deployments**.
+Select `ci-approval` and approve it to start `lookup`. Every other job
+depends on that lookup. A new push cancels the previous run and needs
+fresh approval. If the lookup job fails, the uncached jobs request approval
+again. Merge queue runs use `ci-automatic` throughout.
+
+Before enabling this workflow, configure `ci-approval` under **Settings →
+Environments** with at least one required reviewer. GitHub creates missing
+environments without protection, which would let PR jobs start automatically.
+Leave `ci-automatic` unrestricted and keep both environments free of secrets.
+CI approval is separate from the required pull request review. These settings
+apply only to this repository's CI workflow.
+
 ## Files
 
 - `config/module.f.js`: exact accepted tool versions and runner/action pins.
