@@ -2158,7 +2158,7 @@ export const proof = {
         for (const name of ['even', 'asValue', 'four', 'twoMade', 'keys', 'eight', 'escaped']) { assertEq(grown(m, name, 3000), 0) }
     },
     // Module constants that are object literals of scalars, built as objects of the heap, with release and debug heaps alike.
-    constObjectsRun: () => runPrograms(fromConstObjects(), constObjectPrograms, ['withNone', 'innerSum', 'nestedSame', 'wrapped', 'viaHelper', 'sameTwice', 'sameInner', 'sameNaN', 'sameInLoop', 'sameReturned', 'keyBeforeValue']),
+    constObjectsRun: () => runPrograms(fromConstObjects(), constObjectPrograms, ['withNone', 'innerSum', 'nestedSame', 'wrapped', 'viaHelper', 'sameTwice', 'sameInner', 'sameNaN', 'sameInLoop', 'sameReturned', 'keyBeforeValue', 'itemThenMember']),
     ownedFieldsRun: () => runPrograms(fromOwnedFields(), ownedFieldPrograms, ['thenThrow', 'throwsAfter']),
     identityRun: () => runPrograms(fromIdentity(), identityPrograms, identityAbandons),
     // `if` statements that give no value, whose arms go on with what follows them, with release and debug heaps alike.
@@ -2210,7 +2210,7 @@ export const proof = {
     outlinesRun: () => runPrograms(fromOutlines(), outlinePrograms, ['throwing', 'order', 'throwOwned']),
     outlinesRunBound: () => runPrograms(fromOutlines(0), outlinePrograms, ['throwing', 'order', 'throwOwned']),
     outlinesRunBoundDebug: () => runPrograms(fromOutlines(0, true), outlinePrograms, ['throwing', 'order', 'throwOwned']),
-    constObjectsRunDebug: () => runPrograms(fromConstObjects(true), constObjectPrograms, ['withNone', 'innerSum', 'nestedSame', 'wrapped', 'viaHelper', 'sameTwice', 'sameInner', 'sameNaN', 'sameInLoop', 'sameReturned', 'keyBeforeValue']),
+    constObjectsRunDebug: () => runPrograms(fromConstObjects(true), constObjectPrograms, ['withNone', 'innerSum', 'nestedSame', 'wrapped', 'viaHelper', 'sameTwice', 'sameInner', 'sameNaN', 'sameInLoop', 'sameReturned', 'keyBeforeValue', 'itemThenMember']),
     ownedFieldsRunDebug: () => runPrograms(fromOwnedFields(true), ownedFieldPrograms, ['thenThrow', 'throwsAfter']),
     identityRunDebug: () => runPrograms(fromIdentity(true), identityPrograms, identityAbandons),
     // Slice 11c: every export of the spreads, each against JavaScript.
