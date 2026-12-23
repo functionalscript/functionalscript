@@ -25,7 +25,7 @@ import {
 import {
     bigintAdd, bigintAnd, bigintDivide, bigintEquals, bigintLess, bigintMultiply, bigintNegate, bigintNot, bigintOr,
     bigintRemainder, bigintShiftRight, bigintSubtract, bigintToNumber, bigintToString, bigintXor, numberAnd, numberOr,
-    numberRemainder, numberShiftLeft, numberShiftRight, numberSqrt, numberToBigInt, numberToString,
+    numberPower, numberRemainder, numberShiftLeft, numberShiftRight, numberSqrt, numberToBigInt, numberToString,
     numberUnsignedShiftRight, numberXor, stringBefore, stringEqual, stringParseBigInt, stringToNumber,
 } from '../native/module.f.js'
 import { error } from '../error/module.f.js'
@@ -364,129 +364,9 @@ const bigintPowerFrom = (r, b, k, one) => {
     return bigintPowerFrom(power, bigintLess(next, one) === 1 ? b : bigintMultiply(b, b), next, one)
 }
 
-/** The high half of a number's 53 bits, by Veltkamp's split, for a magnitude below `2 ** 996`. @type {(a: number) => number} */
-const highHalf = a => {
-    const c = 134217729 * a
-    return c - (c - a)
-}
-
-/** `2 ** 300`, a step of {@link scaled}. @type {number} */
-const above = 2.037035976334486e+90
-
-/** `2 ** -300`, a step of {@link scaled} the other way. @type {number} */
-const below = 4.909093465297727e-91
-
 /**
- * How many steps of `2 ** 300` a nonzero finite number is from the range
- * `2 ** -300` to `2 ** 300`: positive above it, negative below.
- *
- * @type {(x: number) => number}
- */
-const stepsOf = x => {
-    let r = { m: x < 0 ? -x : x, n: 0 }
-    while (r.m >= above) { r = { m: r.m * below, n: r.n + 1 } }
-    while (r.m < below) { r = { m: r.m * above, n: r.n - 1 } }
-    return r.n
-}
-
-/** `x` times `2 ** (-300 * n)`, a step at a time, each exact where no step underflows. @type {(x: number, n: number) => number} */
-const scaled = (x, n) => {
-    let r = { x, n }
-    while (r.n > 0) { r = { x: r.x * below, n: r.n - 1 } }
-    while (r.n < 0) { r = { x: r.x * above, n: r.n + 1 } }
-    return r.x
-}
-
-/**
- * Whether `a * b` of two nonzero finite numbers is exact. Each factor is
- * scaled by powers of two into `2 ** -300` to `2 ** 300`, so that
- * Dekker's product of the two can
- * neither overflow nor underflow: its error is `0` where the scaled
- * product is exact. The product itself is then exact where it is finite
- * and scales back to the same, so that no bit was lost below the normal
- * range.
- *
- * @type {(a: number, b: number) => boolean}
- */
-const exactProduct = (a, b) => {
-    const p = a * b
-    if (p === Infinity || p === -Infinity) { return false }
-    const na = stepsOf(a)
-    const nb = stepsOf(b)
-    const x = scaled(a, na)
-    const y = scaled(b, nb)
-    const q = x * y
-    const xh = highHalf(x)
-    const xl = x - xh
-    const yh = highHalf(y)
-    const yl = y - yh
-    return ((xh * yh - q) + xh * yl + xl * yh) + xl * yl === 0 && scaled(p, na + nb) === q
-}
-
-/**
- * `|x| ** k` of a positive integer `k`, by square and multiply, while each
- * product is exact; `NaN` where one is not.
- *
- * @type {(x: number, k: number) => number}
- */
-const exactPowerOf = (x, k) => {
-    let r = { p: 1, b: x < 0 ? -x : x, k }
-    while (r.k > 0 && r.p === r.p) {
-        const odd = r.k % 2 === 1
-        const k2 = (r.k - r.k % 2) / 2
-        const exact = (!odd || exactProduct(r.p, r.b)) && (k2 === 0 || exactProduct(r.b, r.b))
-        r = { p: !exact ? NaN : odd ? r.p * r.b : r.p, b: k2 === 0 ? r.b : r.b * r.b, k: k2 }
-    }
-    return r.p
-}
-
-/**
- * [`Number::exponentiate`](https://tc39.es/ecma262/#sec-numeric-types-number-exponentiate)
- * where its result is exact, so that every correct `Math.pow` answers the
- * same: each case the specification fixes, a finite base to an integral
- * power whose every product is exact (of the reciprocal, for a negative
- * power, where it is exact itself),
- * and the square root of a square. Any other power is an approximation
- * that depends on the platform's `pow`, and throws.
- *
- * @type {(x: number, y: number) => number}
- */
-const numberPower = (x, y) => {
-    if (y !== y) { return NaN }
-    if (y === 0) { return 1 }
-    if (x !== x) { return NaN }
-    const integral = y - y % 1 === y
-    const odd = integral && y % 2 !== 0
-    if (y === Infinity || y === -Infinity) {
-        const m = x < 0 ? -x : x
-        return m === 1 ? NaN : m > 1 ? (y > 0 ? Infinity : 0) : (y > 0 ? 0 : Infinity)
-    }
-    // `1` to any finite power is `1`, exact, whichever the power.
-    if (x === 1) { return 1 }
-    if (x === Infinity) { return y > 0 ? Infinity : 0 }
-    if (x === -Infinity) { return y > 0 ? (odd ? -Infinity : Infinity) : (odd ? -0 : 0) }
-    if (x === 0) {
-        const negative = 1 / x < 0 && odd
-        return y > 0 ? (negative ? -0 : 0) : (negative ? -Infinity : Infinity)
-    }
-    if (!integral) {
-        if (x < 0) { return NaN }
-        const s = numberSqrt(x)
-        if (y === 0.5 && s * s === x && exactProduct(s, s)) { return s }
-        throw error.inexactPower
-    }
-    // A negative power is exact only where the reciprocal is, since the base is a dyadic rational: it is then the
-    // reciprocal's power.
-    const inverse = 1 / x
-    const base = y > 0 ? x : inverse * x === 1 && exactProduct(inverse, x) ? inverse : NaN
-    const p = base === base ? exactPowerOf(base, y < 0 ? -y : y) : NaN
-    if (p !== p) { throw error.inexactPower }
-    return x < 0 && odd ? -p : p
-}
-
-/**
- * The `**` operator on values of unknown type: two numbers where the power
- * is exact ({@link numberPower}), or two bigints, a negative exponent
+ * The `**` operator on values of unknown type: two numbers by the
+ * platform's `pow`, or two bigints, a negative exponent
  * throwing NaNVM's `RangeError`.
  *
  * @type {(a: unknown, b: unknown) => unknown}

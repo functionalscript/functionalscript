@@ -1,5 +1,6 @@
 /* The C host of a program that fjs/ir/c writes: see host.h. Its statics are `fjshost_`, which no export's name starts
  * with: an export of program.h is `fjs_` or `fjsx_`. */
+#include <math.h>
 #include <string.h>
 #include "host.h"
 
@@ -142,6 +143,11 @@ void fjs_write(FILE *out, uint64_t v) {
     }
     default: fprintf(out, "kind %u", kind);
     }
+}
+
+/* `a ** b` as JavaScript has it (host-contract.md, the row `pow`): C's `pow` answers 1 for 1 ** NaN and for 1 or -1 to an infinite power, JavaScript NaN. */
+double fjsi_11_fjs_3a_host_pow(double a, double b) {
+    return isnan(b) || (isinf(b) && fabs(a) == 1) ? NAN : pow(a, b);
 }
 
 /* Host functions: this host gives none (c-backend.md, choice C10 A). */

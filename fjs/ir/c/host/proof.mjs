@@ -47,6 +47,8 @@ const source = [
     // Exports of the names that the host's own statics have after their prefix.
     'export const alphabet = x => x',
     'export const of_heap = x => x',
+    '/** @type {(a: any, b: any) => any} */',
+    'export const power = (a, b) => a ** b',
     '',
 ].join('\n')
 
@@ -59,6 +61,7 @@ const twins = {
     count: a => a.length,
     alphabet: x => x,
     of_heap: x => x,
+    power: (a, b) => a ** b,
 }
 
 /** Each case: a function and its arguments, which the host admits. @type {readonly (readonly [string, readonly unknown[]])[]} */
@@ -92,6 +95,15 @@ const cases = [
     ['count', ['abcd']],
     ['alphabet', ['$_']],
     ['of_heap', ['long enough']],
+    // The host's `pow`, with the cases where C's answers 1 and JavaScript NaN.
+    ['power', [2, 10]],
+    ['power', [2, -0.5]],
+    ['power', [1, NaN]],
+    ['power', [NaN, 0]],
+    ['power', [1, Infinity]],
+    ['power', [-1, -Infinity]],
+    ['power', [-8, 1 / 3]],
+    ['power', [3n, 40n]],
 ]
 
 /**

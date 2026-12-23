@@ -680,6 +680,8 @@ const namedHost = walked(t => t[0] === 'call' ? ['call', t[1], hostRow(t[1], t[2
  * ([host-contract.md §8](../../../../doc/sasha-gil/ir/host-contract.md#8-the-rename-after-this-note)):
  * every `fjs:l0` import moves to `fjs:host`, and the host's function rows
  * take `fn_dup`, `fn_drop`, `fn_length`, `fn_text`, `fn_call` and `fn_same`.
+ * Of L1's native rows, which linking has replaced by bodies of the IR, the
+ * host's `pow` alone is left, and moves there too.
  * `kind_ref`, `memory`, `table`, `data_base` and `table_base` keep their names.
  * Calls and constants of those rows follow the new names. A module that is
  * not a linked program keeps the L0 names.
@@ -690,8 +692,11 @@ export const nameHost = program => ({
     ...program,
     imports: program.imports.map(([k, i]) => /** @type {const} */ ([k, {
         ...i,
-        abi: i.abi === 'fjs:l0' ? 'fjs:host' : i.abi,
-        functions: i.functions.map(([name, s]) => /** @type {const} */ ([hostRow(k, name), s])),
+        abi: 'fjs:host',
+        functions: i.functions.flatMap(([name, s]) => {
+            const row = hostRow(k, name)
+            return i.abi === 'fjs:l1-native' && row === name ? [] : [/** @type {const} */ ([row, s])]
+        }),
     }])),
     constants: (program.constants ?? []).map(([k, c]) => /** @type {const} */ ([k, { ...c, value: namedHost(c.value) }])),
     functions: program.functions.map(([k, f]) => /** @type {const} */ ([k, { ...f, body: namedHost(f.body) }])),
