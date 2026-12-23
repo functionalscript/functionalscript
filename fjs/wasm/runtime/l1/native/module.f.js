@@ -125,6 +125,14 @@ export const stringToNumber = s => Number(asString(s))
 export const stringEqual = (a, b) => asString(a) === asString(b)
 
 /**
+ * `<` of two strings: whether `a` sorts before `b`, unit by unit, a proper
+ * prefix first.
+ *
+ * @type {(a: unknown, b: unknown) => boolean}
+ */
+export const stringBefore = (a, b) => asString(a) < asString(b)
+
+/**
  * The bigint that a decimal integer's text spells, an optional `-` and one
  * digit or more, which a program's bigint literal is made of: of
  * [`StringToBigInt`](https://tc39.es/ecma262/#sec-stringtobigint), only
