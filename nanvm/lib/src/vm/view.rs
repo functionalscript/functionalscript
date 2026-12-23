@@ -19,7 +19,7 @@ use core::{marker::PhantomData, ops::Deref};
 use crate::{
     common::sized_index::SizedIndex,
     vm::{
-        Any, Array, BigInt, Function, Index, Object, StaticAny, String, Values,
+        Any, Array, BigInt, Function, Index, Object, StaticAny, StaticString, String, Values,
         any::{Shaped, Typed},
         error,
         internal::value::{Internal, Type},
@@ -141,7 +141,8 @@ impl<'a> ViewAny<'a> {
         self.typed()
     }
 
-    /// The values of a slice, seen where the slice holds them.
+    /// The values of a slice of owners, seen where the slice holds them: a
+    /// caller's arguments. A block already holds views.
     pub(in crate::vm) fn slice(items: &'a [Any]) -> &'a [ViewAny<'a>] {
         // SAFETY: a view is transparent over the bytes a value is, and the
         // views live no longer than the values.
@@ -153,16 +154,6 @@ impl<'a> ViewAny<'a> {
         let v = v.into_internal();
         assert!(!v.is_dyn());
         View(v, PhantomData)
-    }
-
-    /// The `count` items of `T` the value seen points at.
-    ///
-    /// # Safety
-    ///
-    /// The value points at `count` items of `T`.
-    unsafe fn items<T>(self, count: usize) -> &'a [T] {
-        // SAFETY: by the caller's contract; the owner keeps the data for `'a`.
-        unsafe { self.0.items(count) }
     }
 
     /// The same view, for a lifetime the caller answers for.
@@ -215,13 +206,20 @@ impl<'a> ViewAny<'a> {
     }
 }
 
+impl ViewString<'static> {
+    /// A string constant seen, as the key of a constant's slot.
+    pub(in crate::vm) const fn literal(v: &'static StaticString) -> Self {
+        View(v.internal(), PhantomData)
+    }
+}
+
 impl<'a> View<'a, Array> {
     /// Lend an element for the lifetime of the array's owner.
     /// Panics if the index is out of bounds.
     #[inline]
     pub fn item(self, index: u32) -> ViewAny<'a> {
         // SAFETY: an array points at len values held by its owner for 'a.
-        let items = unsafe { self.any().items::<ViewAny<'a>>(self.0.len() as usize) };
+        let items = unsafe { storage::values(self.0, self.0.len() as usize) };
         items[index as usize]
     }
 }
@@ -230,7 +228,7 @@ impl<'a> View<'a, Object> {
     /// Look up a property for as long as the owner keeps the object.
     pub fn own_property(self, key: &String) -> Option<ViewAny<'a>> {
         // SAFETY: the object points at `len` slots held by its owner for 'a.
-        let slots = unsafe { self.any().items::<Slot>(self.0.len() as usize) };
+        let slots = unsafe { self.0.items::<Slot<'a>>(self.0.len() as usize) };
         storage::Object::find(slots, key)
     }
 }

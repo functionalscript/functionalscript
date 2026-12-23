@@ -343,7 +343,7 @@ export const proof = {
             const c = ['[]', []]
             const result = toRust(['[]', [c, ['&&', false, c]]])
             assertEq(result[0], 'ok')
-            assert(result[1].includes('    static ARRAY_0: StaticArray<0> = StaticArray::new([]);\n    let _b0: Any = Array::from_static(&ARRAY_0).to_any();\n    [_b0.clone(), Any::logical_and(false.to_any(), || _b0.clone())].to_array().to_any()'), result)
+            assert(result[1].includes('    static ARRAY_0: StaticArray<0> = StaticArray::new([]);\n    let _b0: Any = Array::from_static(&ARRAY_0).to_any();\n    [_b0.clone(), ViewAny::constant(StaticAny::boolean(false)).logical_and_view(|| _b0.view()).to_any()].to_array().to_any()'), result)
         },
         /**
          * Preparation owns lazy sharing. A value used within one arm binds
