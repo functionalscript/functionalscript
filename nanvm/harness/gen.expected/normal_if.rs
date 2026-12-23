@@ -77,13 +77,13 @@ pub fn module() -> Any {
         let mut _b10778: Any = Nullish::Undefined.to_any();
         '_loop79: loop {
             let _b9488: ViewAny<'_> = _b10776.view();
-            let _b9489: Any = _b10777.clone();
+            let _b9489: ViewAny<'_> = _b10777.view();
             if _b9488.strict_eq(f64_any(0x0).view()) {
-                let _b10779: ViewAny<'_> = _b9489.view();
+                let _b10779: ViewAny<'_> = _b9489;
                 _b10778 = _b10779.to_any();
                 break '_loop79;
             } else {
-                let _b73: Any = if _b9488.gt(f64_any(0x0).view()).view().to_boolean() { _b9489.view() + f64_any(0x3ff0000000000000).view() } else { _b9489.clone() };
+                let _b73: Any = if _b9488.gt(f64_any(0x0).view()).view().to_boolean() { _b9489 + f64_any(0x3ff0000000000000).view() } else { _b9489.to_any() };
                 let _b10780: Any = _b9488 - f64_any(0x3ff0000000000000).view();
                 let _b10781: Any = _b73;
                 _b10776 = _b10780;
@@ -101,7 +101,7 @@ pub fn module() -> Any {
             let _b35: Any = _frame.item(0).call_args(Values::new(&[Any::view_argument(_args, 0), [f64_any(0x4008000000000000)].to_array().to_any().view(), [f64_any(0x401c000000000000)].to_array().to_any().view()]));
             let _b38: Any = _frame.item(0).call_args(Values::new(&[Any::view_argument(_args, 0), [f64_any(0x4008000000000000)].to_array().to_any().view(), [f64_any(0x401c000000000000)].to_array().to_any().view()]));
             [strict_eq(_b35.view().dot(Index::Element(0)), _b35.view().dot(Index::Element(1))), strict_eq(_b35.view().dot_index(Index::Element(2)).end_call_with(_frame.item(1), |call| call(Values::new(&[]))).view(), _b35.view().dot(Index::Element(0))), strict_eq(_b35.view().dot(Index::Element(0)).dot_index(Index::Element(1)).end_call_with(_frame.item(1), |call| call(Values::new(&[]))).view(), _b35.view().dot(Index::Element(0)).dot(Index::Element(0))), strict_ne(_b35.view().dot(Index::Element(0)), _b38.view().dot(Index::Element(0))), _b35.view().dot(Index::Element(0)).dot(Index::Element(0)).dot(Index::Element(0)).to_any()].to_array().to_any()
-        } fjs_58 }, 1, [_b30.clone(), runtime.clone()], Some(String::from_static(&LITERAL_9))).to_any();
+        } fjs_58 }, 1, [_b30, runtime.clone()], Some(String::from_static(&LITERAL_9))).to_any();
         [(String::from_static(&LITERAL_10), _b6.clone()), (String::from_static(&LITERAL_11), [_b12.view().call_args(Values::new(&[true.to_any().view()])), _b12.view().call_args(Values::new(&[false.to_any().view()])), _b6.view().call_args(Values::new(&[true.to_any().view()])), _b6.view().call_args(Values::new(&[false.to_any().view()])), _b58.view().call_args(Values::new(&[true.to_any().view()])), _b58.view().call_args(Values::new(&[false.to_any().view()])), _b66.view().call_args(Values::new(&[false.to_any().view()])), _b79.view().call_args(Values::new(&[f64_any(0x4008000000000000).view(), f64_any(0x401c000000000000).view()]))].to_array().to_any()), (String::from_static(&LITERAL_12), _b12.clone()), (String::from_static(&LITERAL_13), _b66.clone()), (String::from_static(&LITERAL_14), _b58.clone()), (String::from_static(&LITERAL_15), _b79.clone())].to_object().to_any()
     }), (String::from_static(&LITERAL_16), { static VALUE: StaticArray<8> = { static ITEM_0: StaticArray<5> = StaticArray::new([StaticAny::boolean(true), StaticAny::boolean(true), StaticAny::boolean(true), StaticAny::boolean(true), StaticAny::number(f64::from_bits(0x401c000000000000))]); static ITEM_1: StaticArray<5> = StaticArray::new([StaticAny::boolean(true), StaticAny::boolean(true), StaticAny::boolean(true), StaticAny::boolean(true), StaticAny::number(f64::from_bits(0x4008000000000000))]); StaticArray::new([StaticAny::number(f64::from_bits(0x4034000000000000)), StaticAny::number(f64::from_bits(0x0)), StaticAny::number(f64::from_bits(0x4034000000000000)), StaticAny::number(f64::from_bits(0x4049000000000000)), StaticAny::array(&ITEM_0), StaticAny::array(&ITEM_1), StaticAny::number(f64::from_bits(0x0)), StaticAny::number(f64::from_bits(0x4024000000000000))]) }; Array::from_static(&VALUE).to_any() })].to_object().to_any()
 }

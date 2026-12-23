@@ -54,7 +54,7 @@ mod tests {
         a.to_spliced(
             start.as_ref().map(Any::view),
             skip.as_ref().map(Any::view),
-            items.as_slice().iter().map(Any::view),
+            items.as_slice().iter().copied(),
         )
         .into_iter()
         .collect()
