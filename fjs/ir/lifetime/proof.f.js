@@ -811,12 +811,15 @@ export const proof = {
             'fn f(c: u(16), b: bool) -> never =',
             '    let s = String.from_unit(c)',
             '    let p = { inner: { s: s }, extra: String.from_unit(c) }',
-            '    let q =',
-            '        let $0 = { inner: p.inner, extra: p.extra }',
-            '        let $1 = $0.inner',
-            '        let $2 = Any.drop($0.extra)',
-            '        $1',
-            '    die(q.s)',
+            '    let q = p.inner',
+            '    let $0 = q.s',
+            '    let $1 = Any.drop(p.extra)',
+            '    die($0)',
+        ]),
+        // So a linear value that is only borrowed there is not copied.
+        madeField: () => golden(module_([['r', res]], f64, field(make([['r', get('r')], ['n', one]]), 'n')), [
+            'fn f(r: res) -> f64 =',
+            '    1.0 as f64',
         ]),
         // A field of a product that holds no counted value is read where the product is computed, as it is.
         plainField: () => golden(module_([['c', u(16)], ['b', bool], ['k', f64]], f64, let_('s', fromUnit(c), s => let_('t', field(if_(b, make([['a', get('k')]]), make([['a', one]])), 'a'), t => add(t, float(length(s)))))), [
@@ -927,6 +930,21 @@ export const proof = {
             '',
             'fn f(a: any.only(string), c: bool) -> u(31) =',
             '    let $0 = g(a, c)',
+            '    String.length($0)',
+        ]),
+        // And in a block: its value is what its body gives.
+        lendsBlock: () => golden(module_([['a', string]], u(31), length(call('self', 'g', [get('a')])), [['g', lends(fn([['s', string]], string, let_('t', concat(get('s'), get('s')), t => block('L', string, let_('n', length(t), () => get('s'))))))]]), [
+            'fn g(s: any.only(string)) -> any.only(string) =',
+            '    let t = String.concat(s, s)',
+            '    let $0 =',
+            '        block L: any.only(string)',
+            '            let n = String.length(t)',
+            '            s',
+            '    let $1 = Any.drop(t)',
+            '    $0',
+            '',
+            'fn f(a: any.only(string)) -> u(31) =',
+            '    let $0 = g(a)',
             '    String.length($0)',
         ]),
         // A result of no counted type borrows nothing, whatever it is read from.
