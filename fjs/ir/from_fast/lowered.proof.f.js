@@ -1106,6 +1106,14 @@ export const proof = {
             '',
         ].join('\n'))
         assertEq(assertError(over({}, 'export const f = o => !(1n + 2n)', programRuntime)), 'f: toBoolean of int(3, 3) is not in this slice')
+        // `Boolean(x)` and `+x` of `any` are L1's `toBoolean` and `toNumber`; of an integer they are refused, as `!` of one is.
+        assertEq(program('export const f = o => [Boolean(o), +o]').includes('l1.toBoolean(p0)'), true)
+        assertEq(program('export const f = o => [Boolean(o), +o]').includes('l1.toNumber(p0)'), true)
+        assertEq(assertError(over({}, 'export const f = o => +(1n + 2n)', programRuntime)), 'f: toNumber of int(3, 3) is not in this slice')
+        // Of a float or a boolean already, `+` and `Boolean` are the operand itself, with no call of L1.
+        const known = program('export const f = o => [+(o === 1 ? 2 : 3), Boolean(o === 1)]')
+        assertEq(known.includes('l1.toNumber('), false)
+        assertEq(known.includes('l1.toBoolean('), false)
         assertOk(over({}, 'export const f = o => (1n + 2n)[0]', programRuntime))
         assertEq(assertError(over({}, 'export const f = o => (1n + 2n).k', programRuntime)), 'f: .k of int(3, 3) is not in this slice')
         assertEq(program('export const f = o => (true)?.k'), [
