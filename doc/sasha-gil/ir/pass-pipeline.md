@@ -51,6 +51,12 @@ The last two are prototypes of the representation notes, which run
 experiment modules (`fjs/ir/providers-v3` and its kin) through the same
 chain; they switch with the others while they stay in the tree.
 
+The proofs write the chain too: on the local base (`b3b240ece4`), about thirty
+proof files call an emitter on `check(lifetime(m))`, or on `check(m)`
+alone where the author of a runtime module wrote each `dup` and `drop`
+by hand. The second kind is why the chain has a form without `lifetime`
+(`ownedChainOf` below).
+
 ## What goes wrong
 
 1. **A pass gets lost.** When the branches were merged on 2026-12-23,
@@ -113,17 +119,30 @@ function. Two lists, since the type changes at the checker:
 ```ts
 type Step<T> = readonly [stage: string, run: (x: T) => Result<T, string>]
 
-/** The steps before the checker: today `lifetime` alone. */
-const plain: (p: Profile) => readonly Step<Module>[]
-/** The steps after it: `assume`, then the hooks, each where the profile asks. */
-const typed: (p: Profile) => readonly Step<Checked>[]
-/** The names of all stages of a profile in their order, `check` and `ready` among them. */
-const stages: (p: Profile) => readonly string[]
-/** The whole chain, folded: what an emitter reads, or the refusal under its stage's name. */
+type Chain = {
+    /** The steps before the checker: `lifetime`, or none. */
+    readonly plain: readonly Step<Module>[]
+    readonly check: readonly [stage: string, run: (m: Module) => Result<Checked, string>]
+    /** The steps after it: `assume`, then the hooks, each where the profile asks. */
+    readonly typed: readonly Step<Checked>[]
+    readonly ready: readonly [stage: string, run: (m: Checked) => Result<Ready, string>]
+}
+
+/** The chain of a profile for a module with no `dup` and no `drop` written. */
+const chainOf: (p: Profile) => Chain
+/** The same with no `lifetime`, for a module whose author wrote them. */
+const ownedChainOf: (p: Profile) => Chain
+/** The names of a chain's stages in their order. */
+const stagesOf: (c: Chain) => readonly string[]
+/** The whole chain, folded: what an emitter reads, or the refusal with its stage's name apart. */
+const staged: (c: Chain) => (m: Module) => Result<Ready, readonly [stage: string, reason: string]>
+/** `staged` with the refusal as one text, and the two shorthands. */
+const run: (c: Chain) => (m: Module) => Result<Ready, string>
 const readyOf: (p: Profile) => (m: Module) => Result<Ready, string>
+const ownedReadyOf: (p: Profile) => (m: Module) => Result<Ready, string>
 ```
 
-A script or a proof calls `readyOf`. The driver folds the same lists
+A script or a proof calls `readyOf`. The driver folds the same chain
 itself, with an effect around each step, so it still says each stage's
 name on `stderr` and gives memory back between stages. Both read one
 list, so neither can run a different chain.
@@ -131,8 +150,13 @@ list, so neither can run a different chain.
 The tuple form avoids a field called `name`, which the FJS compiler
 refuses as a property name.
 
-Each step's doc says why it stands where it does (item 5 above), and a
-proof pins `stages(p)` for each named profile as a literal list. A lost
+A chain is a value, so a proof that needs an odd one says so in its own
+text: the proof that a module leaks without the lifetime pass runs a
+chain whose checker has no owned stage.
+
+The module's doc says why each stage stands where it does (item 5
+above), and a proof pins `stagesOf` for each named profile as a literal
+list. A lost
 or reordered pass is then a failing proof, not a slower program.
 
 ### One preparation that both emitters read
@@ -141,10 +165,12 @@ or reordered pass is then a failing proof, not a slower program.
 
 ```ts
 type Ready = {
-    /** The module after every pass of the profile. */
-    readonly module: Checked
+    /** The profile whose chain made it: an emitter refuses one of another target. */
+    readonly profile: Profile
     /** The stages that made it, in their order. */
     readonly stages: readonly string[]
+    /** The module after every pass of the profile. */
+    readonly module: Checked
     /** Each string literal once for its type and spelling, in the order they first stand: its form, its bits or its maker, and its offset. */
     readonly literals: readonly Literal[]
     /** The bytes of the data segment, blocks eight-aligned. */
