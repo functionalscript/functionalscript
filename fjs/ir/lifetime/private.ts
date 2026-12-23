@@ -46,9 +46,11 @@ export type _Target =
 
 /**
  * A region that a label opens, outermost first: its label, the owned locals
- * of the region around it where it begins, and what the label names.
+ * of the region around it where it begins, what the label names, and the
+ * number of the first binding that is dropped before the region's value is
+ * given on, where its context borrows the value.
  */
-export type _Frame = readonly [label: string, outer: readonly string[], target: _Target]
+export type _Frame = readonly [label: string, outer: readonly string[], target: _Target, since: number]
 
 /**
  * Where a term stands: the name of its function or its constant, the
@@ -67,6 +69,12 @@ export type _Env = {
     readonly taken: readonly string[]
     readonly locals: OrderedMap<_Local>
     readonly frames: readonly _Frame[]
+    /** The locals in scope that their region owns, each with the number of its binding and its name; a name that an arm binds, with those of the local that its operand is read from. */
+    readonly held: OrderedMap<readonly [number, string]>
+    /** The number of the next binding. */
+    readonly next: number
+    /** The number of the first binding that is dropped before the value of the term is given on: those before it outlive the value. */
+    readonly since: number
 }
 
 /**
