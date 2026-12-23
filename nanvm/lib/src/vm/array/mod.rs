@@ -56,12 +56,8 @@ unsafe impl crate::vm::any::Typed for Array {
 }
 
 impl Array {
-    pub(crate) fn with_slice<R>(&self, f: impl FnOnce(&[crate::vm::Any]) -> R) -> R {
-        f(self.as_slice())
-    }
-
-    /// The items, where the array holds them.
-    pub fn as_slice(&self) -> &[crate::vm::Any] {
+    /// The items, seen where the array holds them.
+    pub fn as_slice(&self) -> &[crate::vm::ViewAny<'_>] {
         self.0.as_slice()
     }
 

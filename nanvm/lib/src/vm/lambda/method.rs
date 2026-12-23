@@ -324,7 +324,7 @@ pub(super) fn array_join(receiver: crate::vm::ViewArray<'_>, args: Values<'_>) -
         None => receiver.join(&String::from_static(&known_strings::COMMA)),
         // Fewer than two elements still observe conversion errors.
         Some(value) if receiver.length() < 2 => {
-            value.to_any().to_string_unused();
+            value.to_string_unused();
             receiver.join(&String::default())
         }
         Some(value) => receiver.join(&value.as_text()),

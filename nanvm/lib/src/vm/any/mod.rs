@@ -120,27 +120,9 @@ impl Clone for Any {
 impl Drop for Any {
     #[inline]
     fn drop(&mut self) {
-        if self.0.is_dyn() {
-            // SAFETY: a counted value holds one reference to a live block,
-            // and gives it up here.
-            unsafe { release(self.0) };
-        }
-    }
-}
-
-/// Out of line: a value's last use is in thousands of places of compiled
-/// code, and each of them holds one test and this call.
-///
-/// # Safety
-///
-/// `v` is counted, and the caller gives up one reference to its block.
-#[inline(never)]
-unsafe fn release(v: Internal) {
-    // SAFETY: by the caller's contract, and a block nothing keeps is destroyed once.
-    unsafe {
-        if value::release(v.ptr()) {
-            storage::destroy(v);
-        }
+        // SAFETY: a value holds one reference to what it points at, and
+        // gives it up here.
+        unsafe { storage::internal_drop(self.0) };
     }
 }
 
@@ -426,16 +408,7 @@ impl Any {
     /// through its elements alone, since it owns no `toString`, so a
     /// function inside one is skipped too: `[].join([f])` is `""`.
     pub fn to_string_unused(self) {
-        match self.unpack_ref() {
-            Ref::Function(_) => (),
-            Ref::Array(_) => self
-                .cast::<Array>()
-                .into_iter()
-                .for_each(Self::to_string_unused),
-            _ => {
-                self.to_string();
-            }
-        }
+        self.view().to_string_unused();
     }
 
     pub fn to_number(self) -> Number {
