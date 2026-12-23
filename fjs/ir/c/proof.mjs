@@ -256,6 +256,8 @@ const sent = () => {
         '#include <unistd.h>',
         'static sigjmp_buf trapped;',
         'static void child(void (*before)(int), int raised) {',
+        '    // A fault that runs again without end fails the proof, and does not hang it.',
+        '    alarm(20);',
         '    signal(SIGSEGV, before);',
         '    signal(SIGBUS, before);',
         '    fjs_start();',
@@ -270,7 +272,7 @@ const sent = () => {
         '    if (p == 0) { child(before, raised); }',
         '    int status = 0;',
         '    waitpid(p, &status, 0);',
-        '    if (WIFSIGNALED(status)) { printf("ended by a signal\\n"); } else { printf("%d\\n", WEXITSTATUS(status)); }',
+        '    if (WIFSIGNALED(status)) { int s = WTERMSIG(status); printf(s == SIGSEGV || s == SIGBUS ? "ended by the fault\\n" : "ended by another signal\\n"); } else { printf("%d\\n", WEXITSTATUS(status)); }',
         '    fflush(stdout);',
         '}',
         'int main(void) {',
@@ -282,7 +284,7 @@ const sent = () => {
         '}',
         '',
     ].join('\n')
-    const ended = 'ended by a signal\n'
+    const ended = 'ended by the fault\n'
     for (const [cc, out] of ranBy(source)) { assert.equal(out, `${ended}${ended}7\n${ended}`, cc) }
 }
 
