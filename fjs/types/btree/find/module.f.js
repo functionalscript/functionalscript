@@ -8,6 +8,7 @@
  * @import { First, Path, PathItem, Result } from './types.ts'
  */
 
+import { identity } from '../../function/module.f.js'
 import { index3, index5 } from '../../function/compare/module.f.js'
 import { assert } from '../../../asserts/module.f.js'
 
@@ -121,9 +122,6 @@ const lookup = (found, missing, c, tree) => {
         }
     }
 }
-
-/** @type {<T>(value: T) => T} */
-const identity = value => value
 
 /** @type {() => true} */
 const yes = () => true
