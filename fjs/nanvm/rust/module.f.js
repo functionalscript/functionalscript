@@ -258,8 +258,8 @@ const noUses = { vm: [], unstable: [] }
  */
 const groupFile = (shared, bundle) => g => {
     const used = usedShared(shared)(g)
-    /** @type {(s: SharedNode) => readonly[Exp, string]} */
-    const binding = ([k, node]) => [node, `${snakeCase(k)}.clone()`]
+    /** @type {(s: SharedNode) => readonly [Exp, string, string]} */
+    const binding = ([k, node]) => [node, `${snakeCase(k)}.clone()`, `${snakeCase(k)}.view()`]
     const bindings = used.map(binding)
     const cases = casesOf(g).flatMap(c => orders(g)(c).map(([name, args]) => /** @type {const} */ ([c, name, caseExp(shared)(g)(args)])))
     /** @type {readonly Exp[]} */

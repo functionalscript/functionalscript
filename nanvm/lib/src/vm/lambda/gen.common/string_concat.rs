@@ -19,16 +19,16 @@ pub fn module() -> Any {
         let mut _b890: Any = _b888;
         let mut _b891: Any = Nullish::Undefined.to_any();
         '_loop14: loop {
-            let _b718: Any = _b889.clone();
+            let _b718: ViewAny<'_> = _b889.view();
             let _b719: ViewAny<'_> = _b890.view();
             if _b719.lt(_b884.view().dot(Index::String(&LITERAL_1))).view().to_boolean() {
-                let _b892: Any = _b718.view() + _b884.view().dot(Index::Number(_b719.number_value())).string_value().to_any().view();
+                let _b892: Any = _b718 + _b884.view().dot(Index::Number(_b719.number_value())).string_value().to_any().view();
                 let _b893: Any = _b719 + f64_any(0x3ff0000000000000).view();
                 _b889 = _b892;
                 _b890 = _b893;
                 continue '_loop14;
             } else {
-                let _b894: ViewAny<'_> = _b718.view();
+                let _b894: ViewAny<'_> = _b718;
                 _b891 = _b894.to_any();
                 break '_loop14;
             }

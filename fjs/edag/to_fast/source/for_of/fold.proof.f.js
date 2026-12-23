@@ -2,12 +2,13 @@
  * The canonical fold adapters share one callback. Only its state projections
  * and continuing iteration rounds can be recovered as this source loop.
  *
- * @import { Block, Function as FastFunction, Item, Statement, Value, _TryFold } from '../../../../js/ast/types.ts'
+ * @import { Block, Function as FastFunction, Statement, Value, _TryFold } from '../../../../js/ast/types.ts'
  */
 
 import { assertEq, assertNotNullish, assertStructurallySame } from '../../../../asserts/module.f.js'
 import { empty, mapSet } from '../../../../types/map/module.f.js'
-import { firstFold, foldHelper, held } from './fold.f.js'
+import { firstFold, foldHelper, held, ref } from './fold.f.js'
+import { array, define, yielding } from './testlib.f.js'
 
 const target = /** @type {const} */ ({ kind: 'function', index: 0 })
 const loop = /** @type {const} */ ({ kind: 'loop', index: 20 })
@@ -21,14 +22,6 @@ const items = /** @type {const} */ (21)
 const cursor = /** @type {const} */ (22)
 const next = /** @type {const} */ (23)
 
-/** @type {(binding: number) => Value} */
-const ref = binding => ['ref', binding]
-/** @type {(values: readonly Item<Value>[]) => Value} */
-const array = values => ['array', values]
-/** @type {(value: Value) => Block} */
-const yielding = value => ({ statements: [], exit: ['yield', [value]] })
-/** @type {(binding: number, value: Value) => Statement} */
-const define = (binding, value) => ['define', binding, value, 'required']
 /** @type {(value: Value) => Value} */
 const again = value => array([false, array([value])])
 

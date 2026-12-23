@@ -1,5 +1,10 @@
 /** Import-use metadata of the FAST-to-Rust serializer, re-exported for graph adapters. @module */
 
+import type { Exp } from '../types.ts'
+
+/** A supplied operand may have a stable view as well as an owned spelling. */
+export type _Shared = readonly [Exp, string, string?]
+
 export type { Printed, Scope, Use, Uses } from '../../rust/serializer/types.ts'
 
 /**

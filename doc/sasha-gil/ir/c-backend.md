@@ -350,10 +350,10 @@ library's admission, reader and effect functions.
 | --- | --- | --- | --- |
 | C1 | What the C emitter reads | **A** the checked IR, as a second emitter, sharing target-neutral helpers with WASM; **B** the WASM AST, as our own wasm2c; **C** first split the WASM emitter into a shared low level and two spellings ([type-system.md](./type-system.md#emitting-wasm-and-rust-from-the-same-module)) | **A**: it reads the same types as WASM and needs no refactor first. B stays WASM-shaped (wasm2c already is that witness). C is the long-run form, and can grow out of A's shared module when a third target comes |
 | C2 | Traps and throws | **A** `setjmp` per host entry, `longjmp` from the trap; **B** a failure flag tested after each call that may fail; **C** abort the process, no recovery | **A**: it is the WASM model, costs one `setjmp` per entry, and keeps R7 recovery. B, if A proves slow |
-| C3 | Memory bounds | **A** reserved 4 GiB plus guard pages in release, explicit checks in debug; **B** explicit checks always; **C** no checks in release | **A**: safe like WASM at no cost (the measurement); B is the fallback for 32-bit hosts. C trades safety for nothing, given A |
-| C4 | Program state | **A** static, one program per process; **B** an instance struct | **A**: simpler and faster; nothing needs two programs in one process yet |
-| C5 | Product results | **A** a `struct` per result shape; **B** out-parameters | **A**: clang and gcc return small structs in registers |
-| C6 | `call_ref` | **A** a static table of function pointers, cast at the call, index and signature checked in every build; **B** a `switch` dispatch per signature | **A**: one indirect call, as `call_indirect` |
+| C3 | Memory bounds | **A** reserved 4 GiB plus guard pages in release, explicit checks in debug; **B** explicit checks always; **C** no checks in release | **Decided (owner, 2026-12-21): A.** Safe like WASM at no cost (the measurement); B is the fallback for 32-bit hosts. C trades safety for nothing, given A |
+| C4 | Program state | **A** static, one program per process; **B** an instance struct | **Decided (owner, 2026-12-21): A.** Simpler and faster; nothing needs two programs in one process yet |
+| C5 | Product results | **A** a `struct` per result shape; **B** out-parameters | **Decided (owner, 2026-12-21): A.** clang and gcc return small structs in registers |
+| C6 | `call_ref` | **A** a static table of function pointers, cast at the call, index and signature checked in every build; **B** a `switch` dispatch per signature | **Decided (owner, 2026-12-21): A.** one indirect call, as `call_indirect` |
 | C7 | Compilers | **A** clang and gcc on Linux and macOS, MSVC later; **B** MSVC from the start | **Decided (owner, 2026-12-21): clang and gcc, both supported; MSVC is not planned.** Two compilers also check each other (see [Tests](#tests)). The default compiler is picked by the c4 benchmark: clang 20+ against gcc 15, at `-O2` and `-O3`, with and without `-march=native` |
 | C8 | Run proofs in CI | **A** run proofs that call the system C compiler, required on jobs that have one; **B** golden text proofs only | **Decided (owner, 2026-12-21): A.** Golden text alone cannot show that the C computes the right bits; [`fjs/ir/c/proof.mjs`](../../../fjs/ir/c/proof.mjs) builds with each of clang and gcc that a job has |
 | C9 | Output files | **A** N translation units plus a header, N an option; **B** one file | **A**: one 350 MB file cannot build in parallel |
@@ -391,6 +391,37 @@ emitter's code and from the C built by clang 18 and gcc 13 at `-O0` and
 Since C8 was decided, [`fjs/ir/c/proof.mjs`](../../../fjs/ir/c/proof.mjs)
 runs the same comparison in CI, at `-O2`, on every job that has clang or
 gcc, Windows aside.
+
+Slice c2 comes in three parts, so that each waits only on its own
+choices: **c2a** sealed types, `seal`/`unseal`/`release`, a `match` of a
+sealed type through its `kind`, and calls of interfaces as `extern` C
+functions that the host defines; **c2b** constants and `init`, `code` and
+`call_ref` (C4, C6); **c2c** L0 `Memory` and the reserved buffer, string
+literals, `start` and the data segment (C3). The checker still takes no
+result of more than one value, so no part needs a `struct` result (C5).
+
+c2b: a constant of the module is a `static` per scalar, which `fjs_init`
+sets in order, with a `ready` flag where it is guarded; a constant of an
+interface is an `extern const`. A code value indexes `fjst_code`, the
+functions whose code the module takes, and every `call_ref`, release
+builds included, checks the index and the signature number in
+`fjst_signature` before it calls. `fjs/ir/c/proof.mjs` runs `guarded`,
+`trapSites` and its own `pointers` (out-of-range and wrong-signature
+`code_at` calls included) against WASM.
+
+c2c: the memory is the program's own (C3 A, C4 A). `fjs_start` reserves 4
+GiB plus a guard page with `mmap` (`PROT_NONE`), makes the pages of the
+data segment touchable with `mprotect`, copies the segment to `data_base`
+(`0x100`, as the counting host's), and sets each string literal's static:
+packed bits, a static tag ORed with a block's address, or the result of
+the type's maker, the host's. `grow` makes more pages touchable, so an
+address past the memory faults with no check in the code. `copy` checks
+both ranges first. The proofs run `addressing`, `outside` (addresses past
+the memory, a zero-length copy past it included) and `packed` (short and
+block literals, and every byte of the segment) against WASM with a memory
+of one page. With c2, every construct of the checked IR has a C form; the
+WASM emitter's proof programs that import more of L0 than `Memory` need
+the C host of c4 to run.
 
 The earlier rough estimate was 2–3 weeks to M3. c1–c4 are about a week of
 emitter and host work. c5–c7 depend on lowering time: building the

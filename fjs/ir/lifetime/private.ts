@@ -10,15 +10,25 @@ import type { Interface, Sealed, Signature, Term, Typed } from '../types.ts'
 
 /**
  * A local as the pass sees it: one that its region owns, of its sealed
- * type; a borrow, a parameter that borrows or the name of an arm; a product
- * that holds a sealed value, or a value that is lent, with the locals that
- * it was made from, which it leans on; or one that holds no sealed value.
+ * type, which may be a field of a product local; a borrow, a parameter that
+ * borrows or the name of an arm; a value that is lent, with the locals
+ * that it was made from, which it leans on; one that holds no sealed value;
+ * or a product that a `let` binds, whose fields are locals of their own,
+ * each named `p[k]` after the product `p` and the field `k`.
  */
 export type _Local =
-    | readonly ['own', type: Sealed]
+    | readonly ['own', type: Sealed, part?: _Part]
     | readonly ['borrow']
     | readonly ['view', from: readonly string[]]
     | readonly ['plain']
+    | readonly ['parts', keys: readonly string[]]
+
+/**
+ * Where an owned field of a product local is: the product local that `let`
+ * binds, outermost, which is live while the field may be read, and the
+ * term that reads the field.
+ */
+export type _Part = readonly [product: string, at: Term]
 
 /** How a term's context takes its value: it takes it over, so that it owns it, or it only borrows it. */
 export type _Mode = 'take' | 'read'
@@ -36,9 +46,11 @@ export type _Target =
 
 /**
  * A region that a label opens, outermost first: its label, the owned locals
- * of the region around it where it begins, and what the label names.
+ * of the region around it where it begins, what the label names, and the
+ * number of the first binding that is dropped before the region's value is
+ * given on, where its context borrows the value.
  */
-export type _Frame = readonly [label: string, outer: readonly string[], target: _Target]
+export type _Frame = readonly [label: string, outer: readonly string[], target: _Target, since: number]
 
 /**
  * Where a term stands: the name of its function or its constant, the
@@ -57,6 +69,12 @@ export type _Env = {
     readonly taken: readonly string[]
     readonly locals: OrderedMap<_Local>
     readonly frames: readonly _Frame[]
+    /** The locals in scope that their region owns, each with the number of its binding and its name; a name that an arm binds, with those of the local that its operand is read from. */
+    readonly held: OrderedMap<readonly [number, string]>
+    /** The number of the next binding. */
+    readonly next: number
+    /** The number of the first binding that is dropped before the value of the term is given on: those before it outlive the value. */
+    readonly since: number
 }
 
 /**

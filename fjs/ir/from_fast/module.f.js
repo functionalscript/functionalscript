@@ -41,6 +41,7 @@ import { andRow, asAny, bitwiseNotRow, boolean, complementRow, floats, inOrder, 
 import { records } from '../records/module.f.js'
 import { inline as inlineHinted } from '../inline/module.f.js'
 import { literals } from './literals/module.f.js'
+import { forOfLoops } from '../../edag/to_fast/source/for_of/module.f.js'
 import { represent } from './d1/module.f.js'
 import { lengthRead } from './reads/module.f.js'
 import { everyLoop, filterLoops, locals as callbackLocals, names as callbackNames } from './callbacks/module.f.js'
@@ -301,8 +302,10 @@ const statement = (lowerValue, lowerBlock, scope, s, tail, rest) => {
         }
         default: {
             const [, l] = s
-            return l.results.length !== 1 ? no(`a loop with ${count(l.results.length, 'result')} is not in this slice`)
-                : bind(scope, l.results[0], loopTerm(lowerValue, lowerBlock, scope, l, anyOf), rest)
+            if (l.results.length === 1) { return bind(scope, l.results[0], loopTerm(lowerValue, lowerBlock, scope, l, anyOf), rest) }
+            // A loop of any other count of results breaks with a record of their values, which the results then read.
+            const x = loopTerm(lowerValue, lowerBlock, scope, l, anyOf)
+            return x[0] === 'error' ? x : bindTerm(scope, x[1], (next, name) => bindAll(next, l.results, l.results.map((_, j) => field(get(name), `${j}`)), rest))
         }
     }
 }
@@ -1872,11 +1875,18 @@ const lowerAvoiding = (signatures, runtime, avoided) => ({ statements, exit }, i
 }
 
 /**
- * {@link lowerAvoiding} with no IR function of `#o` avoided.
+ * {@link lowerAvoiding} with no IR function of `#o` avoided, over the FAST
+ * whose source `for…of` folds are loops again: the source writer's
+ * recovery ([`forOfLoops`](../../edag/to_fast/source/for_of/module.f.js))
+ * turns each `tryFold` of the compiler's canonical shape into a loop over
+ * the items by index, which lowers with no call of L1's `tryFold`, no
+ * callback and no array for each item
+ * ([for-of-arrays.md](../../../doc/sasha-gil/ir/for-of-arrays.md)). A
+ * fold it does not recover stays a call of L1's `tryFold`.
  *
  * @type {(signatures: Readonly<Record<string, Signature>>, runtime?: _LowerRuntime) => (fast: Block, imports?: readonly AstImport[]) => Result<_Made, string>}
  */
-export const lowerMade = (signatures, runtime = null) => lowerAvoiding(signatures, runtime, [])
+export const lowerMade = (signatures, runtime = null) => (fast, imports = []) => lowerAvoiding(signatures, runtime, [])(forOfLoops(fast), imports)
 
 /**
  * The module that {@link lowerMade} makes.
