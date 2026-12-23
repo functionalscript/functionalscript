@@ -261,10 +261,12 @@ const leansOn = (env, x) => {
 
 /**
  * The locals that the value of a term is read from, where the value is a
- * counted one that a `let` borrows: a local is read from itself, a `match`
- * from what its arms that complete are, a name that an arm binds standing
- * for what the operand is read from, and a term of any other kind from all
- * that it reads.
+ * counted one that is borrowed: a local is read from itself, a `match` from
+ * what its arms that complete are, a name that an arm binds standing for
+ * what the operand is read from, a `let` from what its body is, the local
+ * that it binds standing for what its value is read from, so that what the
+ * body reads on the way and does not give is none of them, and a term of
+ * any other kind from all that it reads.
  *
  * @type {(x: Typed) => readonly string[]}
  */
@@ -282,6 +284,11 @@ const lentFrom = x => {
                 },
                 nothing)
         }
+        case 'let': {
+            const from = lentFrom(t[3])
+            const rest = without(from, [t[1]])
+            return rest.length === from.length ? from : union(rest, lentFrom(t[2]))
+        }
         default: { return free(x) }
     }
 }
@@ -298,22 +305,6 @@ const readsOf = (env, t) => {
 }
 
 /**
- * The locals that the value which a term gives is read from: of a `let`,
- * those of its body, the local that it binds standing for what its value
- * is read from, so that what the body reads on the way and does not give
- * is none of them; and of any other term, as {@link lentFrom} says.
- *
- * @type {(x: Typed) => readonly string[]}
- */
-const givenFrom = x => {
-    const [, t] = x
-    if (t[0] !== 'let') { return lentFrom(x) }
-    const from = givenFrom(t[3])
-    const rest = without(from, [t[1]])
-    return rest.length === from.length ? from : union(rest, givenFrom(t[2]))
-}
-
-/**
  * Why a value that is lent cannot be: the first of the locals `names`, which
  * the function owns and drops before the value is given, that the value is
  * read from, where its type is a counted one. A function that lends answers
@@ -323,7 +314,7 @@ const givenFrom = x => {
  */
 const lendable = (env, value, names) => {
     if (!counted(env, value[0])) { return ok(null) }
-    const given = givenFrom(value)
+    const given = lentFrom(value)
     const reads = given.reduce((r, x) => union(r, leansOn(env, x)), given)
     const x = names.find(y => reads.some(z => overlap(y, z)))
     return x === undefined ? ok(null) : no(env, `the function lends its result, which is read from ${x}, a value that it owns`)
