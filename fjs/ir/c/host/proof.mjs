@@ -6,7 +6,11 @@
  * writes its answer by `fjs_write`, which must be what [`written`](./text/module.f.js)
  * writes of the answer of the same functions as JavaScript runs them; and a
  * module whose constant throws while `fjs_init` runs, where the host reads
- * the value thrown, as the JavaScript loader does (#4924). A
+ * the value thrown, as the JavaScript loader does (#4924). The CLI program
+ * [`cli.f.js`](./cli.f.js), built with the effect runner and `main`, writes
+ * what Node's runner writes of it, in files and on its streams, and exits
+ * with the same code (milestone M2), and a program that recurses past its
+ * stack says so. A
  * machine with neither compiler, or Windows, runs nothing here.
  *
  * @module
@@ -14,13 +18,17 @@
 
 import { strict as assert } from 'node:assert'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import { assertOk } from '../../../asserts/module.f.js'
 import { check } from '../../check/module.f.js'
-import { lower } from '../../from_fast/module.f.js'
+import { runNodeEffect } from '../../../effects/node/module.mjs'
+import { resolve } from '../../../compiler/edag/module.f.js'
+import { toFast } from '../../../edag/to_fast/module.f.js'
+import { lower, lowerMade } from '../../from_fast/module.f.js'
 import { errorTable } from '../../from_fast/link/module.f.js'
 import { readL1 } from '../../from_fast/bundle/module.mjs'
 import { l1Runtime, l1Whole, sourceOf } from '../../from_fast/testlib.f.js'
@@ -106,14 +114,46 @@ const shorts = ['', 'a', '\u00e9\u4e2d', 'abc', 'abcd', 'abcde', 'abcdef', 'abcd
     return /** @type {const} */ ([v, packed])
 })
 
-/** The module of the text `text`, lowered over the runtime as the benchmark's programs are. @type {(text: string) => import('../../types.ts').Checked} */
-const program = text => {
+/** The runtime that a program lowers over, L1 lowered in it, as the benchmark's programs are. */
+const runtimeOf = () => {
     const l1 = assertOk(readL1())
     const errorsText = readFileSync(new URL('../../../wasm/runtime/l1/error/module.f.js', import.meta.url), 'utf8')
     const errors = assertOk(errorTable(assertOk(sourceOf(errorsText)).fast))
-    const runtime = { ...l1Runtime(errors), l1: assertOk(lower(l1Whole, l1Runtime(errors))(l1.fast, l1.imports)), paged: true }
+    return { ...l1Runtime(errors), l1: assertOk(lower(l1Whole, l1Runtime(errors))(l1.fast, l1.imports)), paged: true }
+}
+
+/** The module of the text `text`, lowered over the runtime as the benchmark's programs are. @type {(text: string) => import('../../types.ts').Checked} */
+const program = text => {
     const { fast, imports } = assertOk(sourceOf(text))
-    return assertOk(check(assertOk(lifetime(assertOk(lower({}, runtime)(fast, imports))))))
+    return assertOk(check(assertOk(lifetime(assertOk(lower({}, runtimeOf())(fast, imports))))))
+}
+
+/** The program of the module file `path` and what it imports, as compiler-wasm.mjs lowers the compiler. @type {(path: string) => Promise<import('../../types.ts').Checked>} */
+const programOf = async path => {
+    const fast = assertOk(toFast(assertOk(await runNodeEffect(resolve(path)))))
+    return assertOk(check(assertOk(lifetime(assertOk(lowerMade({}, { ...runtimeOf(), d1: {} })(fast)).module))))
+}
+
+/** What Node's runner does with the CLI program `path` and `args`, in `cwd`: its exit code and what it writes. @type {(path: string, args: readonly string[], cwd: string) => readonly [number | null, string, string]} */
+const onNode = (path, args, cwd) => {
+    const at = (/** @type {string} */ x) => new URL(x, import.meta.url).href
+    const code = [
+        `const { runNodeEffect } = await import(${JSON.stringify(at('../../../effects/node/module.mjs'))})`,
+        `const { exitCode } = await import(${JSON.stringify(at('../../../effects/node/module.f.js'))})`,
+        `const { main } = await import(${JSON.stringify(path)})`,
+        "const r = await runNodeEffect(main({ args: JSON.parse(process.env.FJS_ARGS), env: {}, std: {}, packageRoot: '.', engine: 'node' }))",
+        'process.exitCode = exitCode(r)',
+    ].join('\n')
+    const ran = spawnSync(process.execPath, ['--input-type=module', '-e', code], { encoding: 'utf8', cwd, env: { ...process.env, FJS_ARGS: JSON.stringify(args) } })
+    return [ran.status, ran.stdout, ran.stderr]
+}
+
+/** A directory for the CLI program: a text file, and a directory with a file and a directory in it. @type {(dir: string) => void} */
+const tree = dir => {
+    rmSync(join(dir, 'work'), { recursive: true, force: true })
+    mkdirSync(join(dir, 'work', 'd', 'sub'), { recursive: true })
+    writeFileSync(join(dir, 'work', 'in.txt'), 'first line\nsecond\nthird\n')
+    writeFileSync(join(dir, 'work', 'd', 'a.txt'), '')
 }
 
 /** The driver: each case's arguments admitted and rooted, its answer written on a line, a trap's text where it traps. */
@@ -203,26 +243,40 @@ const callDriver = [
     '',
 ].join('\n')
 
-/** Builds `checked` with the host and `main` by each compiler, and answers what each run writes. @type {(checked: import('../../types.ts').Checked, main: string) => readonly string[]} */
-const runs = (checked, main) => {
+/**
+ * Builds `checked` with the host, the C files `mains` written beside it and
+ * the host's files `parts`, by each compiler, in a directory of its own, and
+ * answers what `f` answers of each program and the directory, which is then
+ * removed.
+ *
+ * @type {<T>(checked: import('../../types.ts').Checked, mains: readonly (readonly [string, string])[], parts: readonly string[], f: (exe: string, dir: string, cc: string) => T) => readonly T[]}
+ */
+const builds = (checked, mains, parts, f) => {
     const host = new URL('./', import.meta.url).pathname
     const dir = mkdtempSync(join(tmpdir(), 'fjs-c-host-'))
     try {
         writeFileSync(join(dir, 'program.c'), assertOk(emit(checked)))
         writeFileSync(join(dir, 'program.h'), assertOk(header(checked)))
-        writeFileSync(join(dir, 'main.c'), main)
+        for (const [name, text] of mains) { writeFileSync(join(dir, name), text) }
         return compilers.map(cc => {
             const exe = join(dir, cc)
-            const built = spawnSync(cc, ['-std=gnu11', '-O2', '-ffp-contract=off', '-w', `-I${dir}`, `-I${host}`, join(dir, 'program.c'), join(host, 'host.c'), join(dir, 'main.c'), '-o', exe, '-lm'], { encoding: 'utf8' })
+            /** @type {readonly string[]} */
+            const files = [join(dir, 'program.c'), ...['host.c', ...parts].map(x => join(host, x)), ...mains.map(([name]) => join(dir, name))]
+            const built = spawnSync(cc, ['-std=gnu11', '-O2', '-ffp-contract=off', '-w', `-I${dir}`, `-I${host}`, ...files, '-o', exe, '-lm', '-lpthread'], { encoding: 'utf8' })
             assert.equal(built.status, 0, built.stderr)
-            const ran = spawnSync(exe, [], { encoding: 'utf8' })
-            assert.equal(ran.status, 0, ran.stderr)
-            return ran.stdout
+            return f(exe, dir, cc)
         })
     } finally {
         rmSync(dir, { recursive: true, force: true })
     }
 }
+
+/** What each build of `checked` with the host and `main` writes. @type {(checked: import('../../types.ts').Checked, main: string) => readonly string[]} */
+const runs = (checked, main) => builds(checked, [['main.c', main]], [], exe => {
+    const ran = spawnSync(exe, [], { encoding: 'utf8' })
+    assert.equal(ran.status, 0, ran.stderr)
+    return ran.stdout
+})
 
 export const proof = {
     answers: () => {
@@ -232,6 +286,36 @@ export const proof = {
             const lines = out.split('\n')
             cases.forEach(([name, args], k) => assert.equal(lines[k], expected[k], `${compilers[c]}: ${name}(${args.map(String).join(', ')})`))
             shorts.forEach(([v], k) => assert.equal(lines[cases.length + k], expected[cases.length + k], `${compilers[c]}: the short string ${JSON.stringify(v)}`))
+        })
+    },
+    // M2: a small CLI program gives the same output and exit code as on Node, a failed command too, and a stack overflow says so.
+    cli: async () => {
+        if (compilers.length === 0) { return }
+        const path = new URL('./cli.f.js', import.meta.url).href
+        const checked = await programOf(fileURLToPath(path))
+        builds(checked, [], ['effects.c', 'main.c'], (exe, dir, cc) => {
+            for (const args of [['in.txt', 'd'], ['none.txt', 'd'], ['in.txt', 'none']]) {
+                tree(dir)
+                const work = join(dir, 'work')
+                const expected = onNode(path, args, work)
+                tree(dir)
+                const ran = spawnSync(exe, args, { encoding: 'utf8', cwd: work })
+                assert.deepEqual([ran.status, ran.stdout, ran.stderr], expected, `${cc} ${args.join(' ')}`)
+            }
+        })
+    },
+    overflow: () => {
+        if (compilers.length === 0) { return }
+        const deep = program([
+            '/** @type {(n: number) => number} */',
+            'const down = n => n === 0 ? 0 : 1 + down(n - 1)',
+            '/** @type {(o: any) => any} */',
+            'export const main = o => down(1e9)',
+            '',
+        ].join('\n'))
+        builds(deep, [], ['effects.c', 'main.c'], (exe, _, cc) => {
+            const ran = spawnSync(exe, [], { encoding: 'utf8', env: { ...process.env, FJS_STACK_MIB: '16' } })
+            assert.deepEqual([ran.status, ran.stderr], [134, 'fjs: stack overflow; FJS_STACK_MIB sets the stack\'s size\n'], cc)
         })
     },
     // What a module constant throws while `fjs_init` runs is the value, as Node's import throws it, not a bare trap.

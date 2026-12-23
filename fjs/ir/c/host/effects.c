@@ -1,0 +1,688 @@
+/* The effect runner of the C host (c-backend.md, slice c5): see effects.h. */
+#define _GNU_SOURCE
+#include <dirent.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <limits.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#include "effects.h"
+
+/* The boxes of `undefined`, `true` and `false`, as fjs/ir/runtime/box's. */
+#define FJS_UNDEFINED UINT64_C(0x7ff0000000000020)
+#define FJS_TRUE UINT64_C(0xfff0000000000010)
+#define FJS_FALSE UINT64_C(0x7ff0000000000010)
+/* The most bytes of one `Vec`, fjs/types/bit_vec's `maxVecBytes`. */
+#define FJS_MAX_VEC_BYTES 131072
+
+/* A growable run of bytes, which a command reads or a string's UTF-8 fills. */
+typedef struct { uint8_t *p; size_t n, cap; } fjshost_bytes;
+
+static void fjshost_put(fjshost_bytes *b, const void *p, size_t n) {
+    if (b->n + n > b->cap) {
+        size_t cap = b->cap == 0 ? 64 : b->cap;
+        while (cap < b->n + n) { cap *= 2; }
+        b->p = realloc(b->p, cap);
+        if (b->p == NULL) { fjs_fail("effects: out of memory"); }
+        b->cap = cap;
+    }
+    memcpy(b->p + b->n, p, n);
+    b->n += n;
+}
+
+static void fjshost_put_byte(fjshost_bytes *b, uint8_t x) { fjshost_put(b, &x, 1); }
+
+/* The UTF-8 of a string, NUL-terminated, a lone surrogate as WTF-8; or NULL where `v` is no string. Free it. */
+static char *fjshost_utf8(uint64_t v) {
+    uint16_t buffer[8];
+    uint32_t n;
+    const uint16_t *u = fjs_units(v, buffer, &n);
+    if (u == NULL) { return NULL; }
+    fjshost_bytes b = { 0 };
+    for (uint32_t k = 0; k < n; k++) {
+        uint32_t c = u[k];
+        if (c >= 0xd800 && c < 0xdc00 && k + 1 < n && u[k + 1] >= 0xdc00 && u[k + 1] < 0xe000) {
+            c = 0x10000 + ((c - 0xd800) << 10) + (u[k + 1] - 0xdc00);
+            k++;
+        }
+        if (c < 0x80) { fjshost_put_byte(&b, (uint8_t)c); }
+        else if (c < 0x800) { fjshost_put_byte(&b, (uint8_t)(0xc0 | c >> 6)); fjshost_put_byte(&b, (uint8_t)(0x80 | (c & 0x3f))); }
+        else if (c < 0x10000) { fjshost_put_byte(&b, (uint8_t)(0xe0 | c >> 12)); fjshost_put_byte(&b, (uint8_t)(0x80 | (c >> 6 & 0x3f))); fjshost_put_byte(&b, (uint8_t)(0x80 | (c & 0x3f))); }
+        else { fjshost_put_byte(&b, (uint8_t)(0xf0 | c >> 18)); fjshost_put_byte(&b, (uint8_t)(0x80 | (c >> 12 & 0x3f))); fjshost_put_byte(&b, (uint8_t)(0x80 | (c >> 6 & 0x3f))); fjshost_put_byte(&b, (uint8_t)(0x80 | (c & 0x3f))); }
+    }
+    fjshost_put_byte(&b, 0);
+    return (char *)b.p;
+}
+
+/* A string of the IR of UTF-8 text, a byte that starts no well-formed sequence as U+FFFD, as Node decodes text. */
+uint64_t fjs_string_utf8(const char *s) {
+    size_t len = strlen(s);
+    uint16_t *u = malloc((len + 1) * sizeof *u);
+    if (u == NULL) { fjs_fail("effects: out of memory"); }
+    uint32_t n = 0;
+    for (size_t k = 0; k < len;) {
+        uint8_t x = (uint8_t)s[k];
+        uint32_t c = 0xfffd;
+        size_t m = x < 0x80 ? 1 : x >= 0xc2 && x < 0xe0 ? 2 : x >= 0xe0 && x < 0xf0 ? 3 : x >= 0xf0 && x < 0xf5 ? 4 : 0;
+        int good = m != 0 && k + m <= len;
+        for (size_t j = 1; good && j < m; j++) { good = ((uint8_t)s[k + j] & 0xc0) == 0x80; }
+        if (good) {
+            c = m == 1 ? x : m == 2 ? (uint32_t)(x & 0x1f) : m == 3 ? (uint32_t)(x & 0xf) : (uint32_t)(x & 7);
+            for (size_t j = 1; j < m; j++) { c = c << 6 | ((uint8_t)s[k + j] & 0x3f); }
+            good = !(m == 3 && (c < 0x800 || (c >= 0xd800 && c < 0xe000))) && !(m == 4 && (c < 0x10000 || c > 0x10ffff));
+        }
+        if (!good) { c = 0xfffd; m = 1; }
+        if (c >= 0x10000) { u[n++] = (uint16_t)(0xd800 + ((c - 0x10000) >> 10)); u[n++] = (uint16_t)(0xdc00 + ((c - 0x10000) & 0x3ff)); }
+        else { u[n++] = (uint16_t)c; }
+        k += m;
+    }
+    uint64_t r = fjs_string(u, n);
+    free(u);
+    return r;
+}
+
+/* Whether the string `v` is `s`, of ASCII. */
+static int fjshost_is(uint64_t v, const char *s) {
+    uint16_t buffer[8];
+    uint32_t n;
+    const uint16_t *u = fjs_units(v, buffer, &n);
+    if (u == NULL || n != strlen(s)) { return 0; }
+    for (uint32_t k = 0; k < n; k++) { if (u[k] != (uint8_t)s[k]) { return 0; } }
+    return 1;
+}
+
+/* The value of the property `key` of the object `o`, a new owner, or `undefined` where it has none. */
+static uint64_t fjshost_field(uint64_t o, const char *key) {
+    if (fjs_kind(o) != 3) { return FJS_UNDEFINED; }
+    uint32_t n = fjsx_any_2e_length(o);
+    for (uint32_t k = 0; k < n; k++) {
+        uint64_t name = fjsx_any_2e_host_5f_raw_5f_key(o, k);
+        int found = fjshost_is(name, key);
+        fjsx_any_2e_forget(name);
+        if (found) { return fjsx_any_2e_host_5f_raw_5f_item(o, k); }
+    }
+    return FJS_UNDEFINED;
+}
+
+/* The item `k` of the array `a`, a new owner, or `undefined` past its end. */
+static uint64_t fjshost_item(uint64_t a, uint32_t k) {
+    return fjs_kind(a) == 2 && k < fjsx_any_2e_length(a) ? fjsx_any_2e_host_5f_raw_5f_item(a, k) : FJS_UNDEFINED;
+}
+
+/* The UTF-8 of the item `k` of `a`, which must be a string. */
+static char *fjshost_item_utf8(uint64_t a, uint32_t k, const char *what) {
+    uint64_t v = fjshost_item(a, k);
+    char *s = fjshost_utf8(v);
+    fjsx_any_2e_forget(v);
+    if (s == NULL) { fjs_fail(what); }
+    return s;
+}
+
+/* The number that the item `k` of `a` is, which must be one. */
+static double fjshost_item_number(uint64_t a, uint32_t k, const char *what) {
+    uint64_t v = fjshost_item(a, k);
+    double x;
+    memcpy(&x, &v, sizeof x);
+    if (fjs_kind(v) != 0 || !((v & UINT64_C(0x7ff0000000000000)) != UINT64_C(0x7ff0000000000000) || (v & UINT64_C(0x7ff00000000000ff)) == UINT64_C(0x7ff0000000000000))) {
+        fjsx_any_2e_forget(v);
+        fjs_fail(what);
+    }
+    return x;
+}
+
+/*
+ * The bytes of a `Vec` (fjs/types/bit_vec): a bigint whose bit length is
+ * the vector's, the top bit kept by a positive one and written as the sign of
+ * a negative one, the bits most significant first. A vector of no whole bytes
+ * fails.
+ */
+static fjshost_bytes fjshost_vec_bytes(uint64_t v) {
+    uint32_t count;
+    const uint8_t *limbs;
+    uint32_t short_limbs[2];
+    int negative;
+    if (fjs_kind(v) == 5) {
+        count = fjsx_any_2e_host_5f_big_5f_count(v);
+        limbs = fjs_memory_base() + fjsx_any_2e_host_5f_big_5f_limbs(v);
+        negative = fjsx_any_2e_host_5f_big_5f_sign(v) == 1;
+    } else if ((v & UINT64_C(0x7ff0000000000001)) == UINT64_C(0x7ff0000000000001)) {
+        uint64_t m = v >> 1 & UINT64_C(0x7ffffffffffff);
+        short_limbs[0] = (uint32_t)m;
+        short_limbs[1] = (uint32_t)(m >> 32);
+        count = m == 0 ? 0 : 2;
+        limbs = (const uint8_t *)short_limbs;
+        negative = v >> 63 == 1;
+    } else {
+        fjs_fail("effects: a Vec that is no bigint");
+    }
+    uint32_t l;
+    while (count > 0 && (memcpy(&l, limbs + 4 * (count - 1), 4), l == 0)) { count--; }
+    fjshost_bytes b = { 0 };
+    if (count == 0) { return b; }
+    memcpy(&l, limbs + 4 * (count - 1), 4);
+    uint32_t bits = 32 * (count - 1);
+    while (l != 0) { bits++; l >>= 1; }
+    if (bits % 8 != 0) { fjs_fail("effects: a Vec of no whole bytes"); }
+    for (uint32_t k = bits / 8; k > 0; k--) {
+        uint32_t i = k - 1, limb;
+        memcpy(&limb, limbs + 4 * (i / 4), 4);
+        uint8_t x = (uint8_t)(limb >> 8 * (i % 4));
+        // a negative vector's top bit is its sign, not a 1
+        if (negative && k == bits / 8) { x &= 0x7f; }
+        fjshost_put_byte(&b, x);
+    }
+    return b;
+}
+
+/* The `Vec` of bytes: fjs/types/uint8array's `toVec`. */
+static uint64_t fjshost_vec(const uint8_t *p, size_t n) {
+    if (n == 0) { return fjs_bigint(0, NULL, 0); }
+    uint32_t count = (uint32_t)((n + 3) / 4);
+    uint32_t *limbs = calloc(count, sizeof *limbs);
+    if (limbs == NULL) { fjs_fail("effects: out of memory"); }
+    for (size_t k = 0; k < n; k++) { size_t i = n - 1 - k; limbs[i / 4] |= (uint32_t)p[k] << 8 * (i % 4); }
+    int negative = (p[0] & 0x80) == 0;
+    limbs[(n - 1) / 4] |= UINT32_C(0x80) << 8 * ((n - 1) % 4);
+    uint64_t r = fjs_bigint(negative, limbs, count);
+    free(limbs);
+    return r;
+}
+
+/* The two-item array of a `Result`. */
+static uint64_t fjshost_result(const char *tag, uint64_t v) {
+    uint64_t items[2] = { fjs_string_ascii(tag), v };
+    return fjs_array(2, items);
+}
+
+static uint64_t fjshost_ok(uint64_t v) { return fjshost_result("ok", v); }
+
+/* libuv's words for an errno, which Node's messages use, or the C library's. */
+static const char *fjshost_uv_text(int e) {
+    switch (e) {
+    case ENOENT: return "no such file or directory";
+    case EACCES: return "permission denied";
+    case EEXIST: return "file already exists";
+    case ENOTDIR: return "not a directory";
+    case EISDIR: return "illegal operation on a directory";
+    case ENOTEMPTY: return "directory not empty";
+    case ELOOP: return "too many symbolic links encountered";
+    case EPERM: return "operation not permitted";
+    case EBADF: return "bad file descriptor";
+    case EINVAL: return "invalid argument";
+    default: return strerror(e);
+    }
+}
+
+/* The `IoError` of a failed call, as Node's: `{ code, message }`, the message `CODE: words, syscall 'path'`. */
+static uint64_t fjshost_io_error(const char *code, const char *message) {
+    const char *keys[2] = { "code", "message" };
+    uint64_t values[2] = { fjs_string_utf8(code), fjs_string_utf8(message) };
+    uint64_t info = fjs_object(2, keys, values);
+    uint64_t tagged[2] = { fjs_string_ascii("ioError"), info };
+    return fjshost_result("error", fjs_array(2, tagged));
+}
+
+static const char *fjshost_errno_name(int e) {
+    switch (e) {
+    case ENOENT: return "ENOENT";
+    case EACCES: return "EACCES";
+    case EEXIST: return "EEXIST";
+    case ENOTDIR: return "ENOTDIR";
+    case EISDIR: return "EISDIR";
+    case ENOTEMPTY: return "ENOTEMPTY";
+    case ELOOP: return "ELOOP";
+    case EPERM: return "EPERM";
+    case EBADF: return "EBADF";
+    case EINVAL: return "EINVAL";
+    default: return "EIO";
+    }
+}
+
+static uint64_t fjshost_errno_error(int e, const char *syscall, const char *path) {
+    const char *code = fjshost_errno_name(e);
+    size_t n = strlen(code) + strlen(fjshost_uv_text(e)) + strlen(syscall) + strlen(path) + 16;
+    char *m = malloc(n);
+    if (m == NULL) { fjs_fail("effects: out of memory"); }
+    snprintf(m, n, "%s: %s, %s '%s'", code, fjshost_uv_text(e), syscall, path);
+    uint64_t r = fjshost_io_error(code, m);
+    free(m);
+    return r;
+}
+
+/* An error with a message and no code, as `toIoError` makes of an `Error` that has none. */
+static uint64_t fjshost_message_error(const char *message) {
+    const char *keys[1] = { "message" };
+    uint64_t values[1] = { fjs_string_utf8(message) };
+    uint64_t tagged[2] = { fjs_string_ascii("ioError"), fjs_object(1, keys, values) };
+    return fjshost_result("error", fjs_array(2, tagged));
+}
+
+/* The bytes of the file at `path`, or -1 with errno set and `syscall` the call that failed. */
+static int fjshost_read_all(const char *path, fjshost_bytes *b, const char **syscall) {
+    *syscall = "open";
+    int fd = open(path, O_RDONLY);
+    if (fd < 0) { return -1; }
+    uint8_t chunk[65536];
+    *syscall = "read";
+    for (;;) {
+        ssize_t n = read(fd, chunk, sizeof chunk);
+        if (n < 0) { if (errno == EINTR) { continue; } int e = errno; close(fd); errno = e; return -1; }
+        if (n == 0) { break; }
+        fjshost_put(b, chunk, (size_t)n);
+    }
+    close(fd);
+    return 0;
+}
+
+/* Writes all of `p` at `offset`, or at the cursor where `offset` is -1. */
+static int fjshost_write_all(int fd, const uint8_t *p, size_t n, off_t offset) {
+    size_t done = 0;
+    while (done < n) {
+        ssize_t w = offset < 0 ? write(fd, p + done, n - done) : pwrite(fd, p + done, n - done, offset + (off_t)done);
+        if (w < 0) { if (errno == EINTR) { continue; } return -1; }
+        done += (size_t)w;
+    }
+    return 0;
+}
+
+/* `write(stream, data)`: the bytes to `stdout` or `stderr`. */
+static uint64_t fjshost_command_write(uint64_t payload) {
+    char *stream = fjshost_item_utf8(payload, 0, "effects: write takes a stream name");
+    uint64_t data = fjshost_item(payload, 1);
+    fjshost_bytes b = fjshost_vec_bytes(data);
+    fjsx_any_2e_forget(data);
+    int fd = strcmp(stream, "stdout") == 0 ? 1 : strcmp(stream, "stderr") == 0 ? 2 : -1;
+    free(stream);
+    if (fd < 0) { free(b.p); fjs_fail("effects: write to a stream that is neither stdout nor stderr"); }
+    fjshost_write_all(fd, b.p, b.n, -1);
+    free(b.p);
+    return fjshost_ok(FJS_UNDEFINED);
+}
+
+/* `readFile(path)`: the whole file as one `Vec`, refused past its bound as Node's runner refuses it. */
+static uint64_t fjshost_command_read_file(uint64_t payload) {
+    char *path = fjshost_item_utf8(payload, 0, "effects: readFile takes a path");
+    struct stat st;
+    uint64_t r;
+    if (stat(path, &st) != 0) { r = fjshost_errno_error(errno, "stat", path); free(path); return r; }
+    if (st.st_size > FJS_MAX_VEC_BYTES) {
+        char m[PATH_MAX + 128];
+        snprintf(m, sizeof m, "File size %lld exceeds maximum allowed size of %d bytes: '%s'", (long long)st.st_size, FJS_MAX_VEC_BYTES, path);
+        free(path);
+        return fjshost_message_error(m);
+    }
+    fjshost_bytes b = { 0 };
+    const char *syscall;
+    r = fjshost_read_all(path, &b, &syscall) != 0 ? fjshost_errno_error(errno, syscall, path) : fjshost_ok(fjshost_vec(b.p, b.n));
+    free(b.p);
+    free(path);
+    return r;
+}
+
+/* `readWhole(path)`: a regular file as `Vec`s of 128 KiB each, the last shorter, none for an empty file. */
+static uint64_t fjshost_command_read_whole(uint64_t payload) {
+    char *path = fjshost_item_utf8(payload, 0, "effects: readWhole takes a path");
+    struct stat st;
+    uint64_t r;
+    if (stat(path, &st) != 0) { r = fjshost_errno_error(errno, "stat", path); free(path); return r; }
+    if (!S_ISREG(st.st_mode)) {
+        char m[PATH_MAX + 64];
+        snprintf(m, sizeof m, "%s is not a regular file", path);
+        free(path);
+        return fjshost_io_error("ERR_NOT_A_FILE", m);
+    }
+    fjshost_bytes b = { 0 };
+    const char *syscall;
+    if (fjshost_read_all(path, &b, &syscall) != 0) { r = fjshost_errno_error(errno, syscall, path); free(path); return r; }
+    uint32_t n = (uint32_t)((b.n + FJS_MAX_VEC_BYTES - 1) / FJS_MAX_VEC_BYTES);
+    uint64_t *chunks = malloc((n + 1) * sizeof *chunks);
+    if (chunks == NULL) { fjs_fail("effects: out of memory"); }
+    for (uint32_t k = 0; k < n; k++) {
+        size_t at = (size_t)k * FJS_MAX_VEC_BYTES, len = b.n - at < FJS_MAX_VEC_BYTES ? b.n - at : FJS_MAX_VEC_BYTES;
+        chunks[k] = fjshost_vec(b.p + at, len);
+    }
+    r = fjshost_ok(fjs_array(n, chunks));
+    free(chunks);
+    free(b.p);
+    free(path);
+    return r;
+}
+
+/* `writeFile(path, data)`: the file replaced by the bytes. */
+static uint64_t fjshost_command_write_file(uint64_t payload) {
+    char *path = fjshost_item_utf8(payload, 0, "effects: writeFile takes a path");
+    uint64_t data = fjshost_item(payload, 1);
+    fjshost_bytes b = fjshost_vec_bytes(data);
+    fjsx_any_2e_forget(data);
+    uint64_t r;
+    int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+    if (fd < 0) { r = fjshost_errno_error(errno, "open", path); }
+    else if (fjshost_write_all(fd, b.p, b.n, -1) != 0) { r = fjshost_errno_error(errno, "write", path); close(fd); }
+    else { close(fd); r = fjshost_ok(FJS_UNDEFINED); }
+    free(b.p);
+    free(path);
+    return r;
+}
+
+/* `writeBytes(path, offset, data)`: the bytes written at the offset of a file that exists, as Node's `r+` open. */
+static uint64_t fjshost_command_write_bytes(uint64_t payload) {
+    char *path = fjshost_item_utf8(payload, 0, "effects: writeBytes takes a path");
+    double offset = fjshost_item_number(payload, 1, "effects: writeBytes takes an offset");
+    uint64_t data = fjshost_item(payload, 2);
+    fjshost_bytes b = fjshost_vec_bytes(data);
+    fjsx_any_2e_forget(data);
+    if (!(offset >= 0) || offset != (double)(off_t)offset) { free(b.p); free(path); fjs_fail("effects: writeBytes takes an offset of a whole count of bytes"); }
+    uint64_t r;
+    int fd = open(path, O_RDWR);
+    if (fd < 0) { r = fjshost_errno_error(errno, "open", path); }
+    else if (fjshost_write_all(fd, b.p, b.n, (off_t)offset) != 0) { r = fjshost_errno_error(errno, "write", path); close(fd); }
+    else { close(fd); r = fjshost_ok(FJS_UNDEFINED); }
+    free(b.p);
+    free(path);
+    return r;
+}
+
+/* `mkdir(path, { recursive? })`: as Node's, which, recursive, makes the parents and takes a directory that is there. */
+static uint64_t fjshost_command_mkdir(uint64_t payload) {
+    char *path = fjshost_item_utf8(payload, 0, "effects: mkdir takes a path");
+    uint64_t options = fjshost_item(payload, 1);
+    uint64_t recursive = fjshost_field(options, "recursive");
+    fjsx_any_2e_forget(options);
+    uint64_t r = FJS_UNDEFINED;
+    if (recursive == FJS_TRUE) {
+        size_t n = strlen(path);
+        for (size_t k = 1; k <= n && r == FJS_UNDEFINED; k++) {
+            if (k < n && path[k] != '/') { continue; }
+            char c = path[k];
+            path[k] = 0;
+            struct stat st;
+            if (mkdir(path, 0777) != 0 && !(errno == EEXIST && stat(path, &st) == 0 && S_ISDIR(st.st_mode))) {
+                int e = errno == EEXIST ? EEXIST : errno;
+                path[k] = c;
+                r = fjshost_errno_error(e, "mkdir", path);
+            }
+            path[k] = c;
+        }
+    } else if (mkdir(path, 0777) != 0) {
+        r = fjshost_errno_error(errno, "mkdir", path);
+    }
+    free(path);
+    return r == FJS_UNDEFINED ? fjshost_ok(FJS_UNDEFINED) : r;
+}
+
+/* Node's `path.normalize` of an absolute or relative POSIX path. */
+static char *fjshost_normalize(const char *p) {
+    size_t n = strlen(p);
+    char *out = malloc(n + 2);
+    if (out == NULL) { fjs_fail("effects: out of memory"); }
+    int absolute = n > 0 && p[0] == '/';
+    size_t o = 0, k = 0;
+    if (absolute) { out[o++] = '/'; }
+    size_t base = o;
+    while (k < n) {
+        while (k < n && p[k] == '/') { k++; }
+        size_t s = k;
+        while (k < n && p[k] != '/') { k++; }
+        size_t len = k - s;
+        if (len == 0 || (len == 1 && p[s] == '.')) { continue; }
+        if (len == 2 && p[s] == '.' && p[s + 1] == '.') {
+            size_t last = o;
+            while (last > base && out[last - 1] != '/') { last--; }
+            int dots = o - last == 2 && out[last] == '.' && out[last + 1] == '.';
+            if (o > base && !dots) { o = last > base ? last - 1 : base; continue; }
+            if (absolute) { continue; }
+        }
+        if (o > base) { out[o++] = '/'; }
+        memcpy(out + o, p + s, len);
+        o += len;
+    }
+    if (o == 0) { out[o++] = '.'; }
+    if (n > 0 && p[n - 1] == '/' && out[o - 1] != '/') { out[o++] = '/'; }
+    out[o] = 0;
+    return out;
+}
+
+/* A directory's entry: its name, and whether it is a file and whether a directory, a link not followed. */
+typedef struct { char *name; int file, directory; } fjshost_dirent;
+
+/* UTF-16 order of two UTF-8 names, which JavaScript's `<` on strings is: byte order but where one is past U+FFFF. */
+static int fjshost_utf16_order(const void *a, const void *b) {
+    const fjshost_dirent *x = a, *y = b;
+    uint64_t sx = fjs_string_utf8(x->name), sy = fjs_string_utf8(y->name);
+    uint16_t bx[8], by[8];
+    uint32_t nx, ny;
+    const uint16_t *ux = fjs_units(sx, bx, &nx), *uy = fjs_units(sy, by, &ny);
+    int r = 0;
+    for (uint32_t k = 0; r == 0 && k < nx && k < ny; k++) { r = (ux[k] > uy[k]) - (ux[k] < uy[k]); }
+    if (r == 0) { r = (nx > ny) - (nx < ny); }
+    fjsx_any_2e_forget(sx);
+    fjsx_any_2e_forget(sy);
+    return r;
+}
+
+/* `readdir(path, options)`: the entries of one directory, in the order of their names; `recursive` is refused. */
+static uint64_t fjshost_command_readdir(uint64_t payload) {
+    char *path = fjshost_item_utf8(payload, 0, "effects: readdir takes a path");
+    uint64_t options = fjshost_item(payload, 1);
+    uint64_t recursive = fjshost_field(options, "recursive");
+    fjsx_any_2e_forget(options);
+    if (recursive == FJS_TRUE) { free(path); fjs_fail("effects: a recursive readdir is not in the C host yet"); }
+    DIR *d = opendir(path);
+    uint64_t r;
+    if (d == NULL) { r = fjshost_errno_error(errno, "scandir", path); free(path); return r; }
+    fjshost_dirent *entries = NULL;
+    size_t n = 0, cap = 0;
+    for (struct dirent *e = readdir(d); e != NULL; e = readdir(d)) {
+        if (strcmp(e->d_name, ".") == 0 || strcmp(e->d_name, "..") == 0) { continue; }
+        size_t len = strlen(path) + strlen(e->d_name) + 2;
+        char *full = malloc(len);
+        if (full == NULL) { fjs_fail("effects: out of memory"); }
+        snprintf(full, len, "%s/%s", path, e->d_name);
+        struct stat st;
+        int known = lstat(full, &st) == 0;
+        free(full);
+        if (n == cap) {
+            cap = cap == 0 ? 16 : cap * 2;
+            entries = realloc(entries, cap * sizeof *entries);
+            if (entries == NULL) { fjs_fail("effects: out of memory"); }
+        }
+        entries[n].name = strdup(e->d_name);
+        entries[n].file = known && S_ISREG(st.st_mode);
+        entries[n].directory = known && S_ISDIR(st.st_mode);
+        n++;
+    }
+    closedir(d);
+    qsort(entries, n, sizeof *entries, fjshost_utf16_order);
+    char *parent = fjshost_normalize(path);
+    uint64_t *items = malloc((n + 1) * sizeof *items);
+    if (items == NULL) { fjs_fail("effects: out of memory"); }
+    for (size_t k = 0; k < n; k++) {
+        const char *keys[4] = { "name", "parentPath", "isFile", "isDirectory" };
+        uint64_t values[4] = { fjs_string_utf8(entries[k].name), fjs_string_utf8(parent), entries[k].file ? FJS_TRUE : FJS_FALSE, entries[k].directory ? FJS_TRUE : FJS_FALSE };
+        items[k] = fjs_object(4, keys, values);
+        free(entries[k].name);
+    }
+    r = fjshost_ok(fjs_array((uint32_t)n, items));
+    free(items);
+    free(entries);
+    free(parent);
+    free(path);
+    return r;
+}
+
+/* Whether a byte stays as it is in a file URL's path, as Node's `pathToFileURL` and the URL parser leave it. */
+static int fjshost_url_plain(uint8_t c) {
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || strchr("-._~/!$&'()*+,;=:@", c) != NULL;
+}
+
+/* The file URL of an absolute path. */
+static char *fjshost_file_url(const char *path) {
+    fjshost_bytes b = { 0 };
+    fjshost_put(&b, "file://", 7);
+    for (const uint8_t *p = (const uint8_t *)path; *p != 0; p++) {
+        if (fjshost_url_plain(*p)) { fjshost_put_byte(&b, *p); }
+        else { char h[4]; snprintf(h, sizeof h, "%%%02X", *p); fjshost_put(&b, h, 3); }
+    }
+    fjshost_put_byte(&b, 0);
+    return (char *)b.p;
+}
+
+/* The path of a file URL, its escapes decoded, or NULL where it is none. */
+static char *fjshost_url_path(const char *url) {
+    if (strncmp(url, "file://", 7) != 0) { return NULL; }
+    const char *p = url + 7;
+    if (*p != '/') { return NULL; }
+    fjshost_bytes b = { 0 };
+    for (; *p != 0 && *p != '?' && *p != '#'; p++) {
+        unsigned x;
+        if (*p == '%' && sscanf(p + 1, "%2x", &x) == 1) { fjshost_put_byte(&b, (uint8_t)x); p += 2; }
+        else { fjshost_put_byte(&b, (uint8_t)*p); }
+    }
+    fjshost_put_byte(&b, 0);
+    return (char *)b.p;
+}
+
+/*
+ * `resolveFileModule(name, parent)`: the module that `name` names, from the
+ * file URL `parent`, or the path `name` where `parent` is `null`, as Node's
+ * runner resolves it: the URL resolved, then its real path, answered as
+ * `{ id, path }`. A specifier with a colon, a backslash, a `?`, a `#` or a
+ * leading `//` is refused as `fjs/path/import`'s `decode` refuses it.
+ */
+static uint64_t fjshost_command_resolve(uint64_t payload) {
+    char *name = fjshost_item_utf8(payload, 0, "effects: resolveFileModule takes a specifier");
+    uint64_t parent = fjshost_item(payload, 1);
+    char *from = fjshost_utf8(parent);
+    fjsx_any_2e_forget(parent);
+    char *loading;
+    if (from == NULL) {
+        loading = fjshost_normalize(name);
+    } else {
+        if (strpbrk(name, ":\\?#") != NULL || strncmp(name, "//", 2) == 0) { free(name); free(from); return fjshost_message_error("invalid module specifier"); }
+        char *base = fjshost_url_path(from);
+        if (base == NULL) { free(name); free(from); return fjshost_message_error("only file modules are supported"); }
+        // a specifier spelled as a path is resolved against the parent's directory, its escapes decoded as a URL's
+        char *slash = strrchr(base, '/');
+        slash[1] = 0;
+        size_t len = strlen(base) + strlen(name) + 1;
+        char *joined = malloc(len);
+        if (joined == NULL) { fjs_fail("effects: out of memory"); }
+        snprintf(joined, len, "%s%s", name[0] == '/' ? "" : base, name);
+        char *url = fjshost_file_url(joined);
+        char *decoded = fjshost_url_path(url);
+        loading = fjshost_normalize(decoded);
+        free(decoded);
+        free(url);
+        free(joined);
+        free(base);
+        free(from);
+    }
+    char real[PATH_MAX];
+    uint64_t r;
+    if (realpath(loading, real) == NULL) {
+        r = fjshost_errno_error(errno, "realpath", loading);
+    } else {
+        char *id = fjshost_file_url(real);
+        const char *keys[2] = { "id", "path" };
+        uint64_t values[2] = { fjs_string_utf8(id), fjs_string_utf8(real) };
+        r = fjshost_ok(fjs_object(2, keys, values));
+        free(id);
+    }
+    free(loading);
+    free(name);
+    return r;
+}
+
+/* Calls the function `f` of the IR with the arguments `args`, an array that the call borrows: its answer, a new owner. */
+static uint64_t fjshost_call(uint64_t f, uint64_t args) {
+    uint32_t held = fjs_root(args);
+    uint64_t r = fjsx_any_2e_host_5f_call(f, args);
+    fjsx_any_2e_forget(fjsx_heap_2e_unroot(held));
+    return r;
+}
+
+static uint64_t fjshost_perform(uint64_t command, uint64_t payload);
+
+uint64_t fjs_run_effect(uint64_t e) {
+    for (;;) {
+        if (fjs_is_function(e)) {
+            uint64_t r = fjshost_call(e, fjs_array(0, NULL));
+            fjsx_any_2e_forget(e);
+            return r;
+        }
+        uint64_t command = fjshost_field(e, "command");
+        uint64_t payload = fjshost_field(e, "payload");
+        uint64_t continuation = fjshost_field(e, "continuation");
+        if (!fjs_is_function(continuation)) { fjs_fail("effects: an effect that is neither a function nor a command"); }
+        uint64_t answer = fjshost_perform(command, payload);
+        fjsx_any_2e_forget(command);
+        fjsx_any_2e_forget(payload);
+        uint64_t args[1] = { answer };
+        uint64_t next = fjshost_call(continuation, fjs_array(1, args));
+        fjsx_any_2e_forget(continuation);
+        // the step before gives back what it held: one step lives at a time, as compiler-wasm.run.mjs's `stepped` (#4801)
+        fjsx_any_2e_forget(e);
+        e = next;
+    }
+}
+
+/* `all(...effects)`: each run in turn, its `Result` the item of the array that the command answers. */
+static uint64_t fjshost_command_all(uint64_t payload) {
+    uint32_t n = fjsx_any_2e_length(payload);
+    uint64_t *results = malloc((n + 1) * sizeof *results);
+    if (results == NULL) { fjs_fail("effects: out of memory"); }
+    for (uint32_t k = 0; k < n; k++) { results[k] = fjs_run_effect(fjshost_item(payload, k)); }
+    uint64_t r = fjshost_ok(fjs_array(n, results));
+    free(results);
+    return r;
+}
+
+static uint64_t fjshost_perform(uint64_t command, uint64_t payload) {
+    if (fjs_kind(payload) != 2) { fjs_fail("effects: a payload that is no array"); }
+    if (fjshost_is(command, "write")) { return fjshost_command_write(payload); }
+    if (fjshost_is(command, "readFile")) { return fjshost_command_read_file(payload); }
+    if (fjshost_is(command, "readWhole")) { return fjshost_command_read_whole(payload); }
+    if (fjshost_is(command, "readdir")) { return fjshost_command_readdir(payload); }
+    if (fjshost_is(command, "writeFile")) { return fjshost_command_write_file(payload); }
+    if (fjshost_is(command, "writeBytes")) { return fjshost_command_write_bytes(payload); }
+    if (fjshost_is(command, "mkdir")) { return fjshost_command_mkdir(payload); }
+    if (fjshost_is(command, "resolveFileModule")) { return fjshost_command_resolve(payload); }
+    if (fjshost_is(command, "all")) { return fjshost_command_all(payload); }
+    char *name = fjshost_utf8(command);
+    fprintf(stderr, "effects: the command %s is not in the C host\n", name == NULL ? "(no string)" : name);
+    free(name);
+    fjs_fail("effects: a command that the C host does not perform");
+}
+
+int fjs_exit_code(uint64_t result) {
+    uint64_t code = fjshost_item(result, 1);
+    double x;
+    memcpy(&x, &code, sizeof x);
+    fjsx_any_2e_forget(code);
+    fjsx_any_2e_forget(result);
+    if (fjs_kind(code) != 0 || !(x == x) || x != (double)(int)x) { fjs_fail("effects: a program that answers no exit code"); }
+    return (int)x;
+}
+
+uint64_t fjs_options(int argc, char **argv, char **envp, const char *package_root) {
+    uint64_t *args = malloc(((size_t)argc + 1) * sizeof *args);
+    if (args == NULL) { fjs_fail("effects: out of memory"); }
+    for (int k = 0; k < argc; k++) { args[k] = fjs_string_utf8(argv[k]); }
+    size_t n = 0;
+    while (envp[n] != NULL) { n++; }
+    uint64_t b = fjsx_any_2e_object_5f_begin((uint32_t)n);
+    for (size_t k = 0; k < n; k++) {
+        char *eq = strchr(envp[k], '=');
+        if (eq == NULL) { continue; }
+        *eq = 0;
+        uint64_t key = fjs_string_utf8(envp[k]);
+        *eq = '=';
+        b = fjsx_any_2e_object_5f_push(b, key, fjs_string_utf8(eq + 1));
+    }
+    const char *keys[5] = { "args", "env", "std", "packageRoot", "engine" };
+    uint64_t values[5] = { fjs_array((uint32_t)argc, args), fjsx_any_2e_object_5f_seal(b), fjs_object(0, NULL, NULL), fjs_string_utf8(package_root), fjs_string_ascii("node") };
+    free(args);
+    return fjs_object(5, keys, values);
+}

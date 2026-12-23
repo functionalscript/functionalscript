@@ -47,5 +47,10 @@ uint32_t fjs_root(uint64_t v);
  */
 int fjs_thrown(uint64_t *v);
 void fjs_write(FILE *out, uint64_t v);
+/* The kind of a value: 0 where it is none of the IR's, else Any's `host_kind` (1 a string, short ones too, 2 an array, 3 an object, 5 a long bigint), and 13 for a function of the IR heap. */
+uint32_t fjs_kind(uint64_t v);
+int fjs_is_function(uint64_t v);
+/* The UTF-16 units of a string and their count, in `buffer` where it is short, or NULL where `v` is no string. */
+const uint16_t *fjs_units(uint64_t v, uint16_t buffer[8], uint32_t *n);
 
 #endif

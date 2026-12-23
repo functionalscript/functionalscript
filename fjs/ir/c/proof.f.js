@@ -1141,9 +1141,9 @@ export const proof = {
     },
     // An export whose `fjs_` name is the program's own or its host's is `fjsx_` and its name encoded too.
     reservedNames: () => {
-        const m = assertOk(check({ imports: [], functions: [['write', same], ['memory_base', same], ['max', same]], exports: ['write', 'memory_base', 'max'] }))
+        const m = assertOk(check({ imports: [], functions: [['write', same], ['memory_base', same], ['options', same], ['max', same]], exports: ['write', 'memory_base', 'options', 'max'] }))
         for (const t of [assertOk(emit(m)), assertOk(header(m))]) {
-            assert(t.includes('\ndouble fjsx_write(double p0_x);') && t.includes('\ndouble fjsx_memory_5f_base(double p0_x);') && t.includes('\ndouble fjs_max(double p0_x);'), t)
+            assert(t.includes('\ndouble fjsx_write(double p0_x);') && t.includes('\ndouble fjsx_memory_5f_base(double p0_x);') && t.includes('\ndouble fjsx_options(double p0_x);') && t.includes('\ndouble fjs_max(double p0_x);'), t)
         }
     },
     // A debug build checks each address of a load or a store first, and is a release build else.

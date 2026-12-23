@@ -187,14 +187,17 @@ const isIdentifier = s => s.length > 0 && !(s[0] >= '0' && s[0] <= '9') && s.spl
 
 /**
  * The names whose `fjs_` name is not an export's: the emitter's own, in
- * `program.h`, and the C host's, in [`host.h`](./host/host.h), which a
- * program is built with. `start` is not here, since `refusal` takes it not.
+ * `program.h`, and the C host's, in [`host.h`](./host/host.h) and
+ * [`effects.h`](./host/effects.h), which a program is built with. `start` is
+ * not here, since `refusal` takes it not.
  *
  * @type {readonly string[]}
  */
 const reserved = [
     'catch', 'fail', 'memory_base', 'trap_reason',
     'array', 'bigint', 'bigint_i64', 'number', 'object', 'root', 'string', 'string_ascii', 'thrown', 'write',
+    'is_function', 'kind', 'units',
+    'exit_code', 'options', 'run_effect', 'string_utf8',
 ]
 
 /**
@@ -857,7 +860,8 @@ const memoryText = debug => {
         '    struct sigaction fault;',
         '    memset(&fault, 0, sizeof fault);',
         '    fault.sa_sigaction = fjsm_fault;',
-        '    fault.sa_flags = SA_SIGINFO | SA_NODEFER;',
+        '    // on the thread\'s alternate stack where it has one, so that a stack overflow reaches the handler before ours too',
+        '    fault.sa_flags = SA_SIGINFO | SA_NODEFER | SA_ONSTACK;',
         '    sigemptyset(&fault.sa_mask);',
         '    if (sigaction(SIGSEGV, &fault, &fjsm_before[0]) != 0 || sigaction(SIGBUS, &fault, &fjsm_before[1]) != 0) { fjsh_trap("memory: no handler of faults"); }',
         '    if (fjsm_grow(pages) < 0) { fjsh_trap("memory: no pages to start with"); }',
