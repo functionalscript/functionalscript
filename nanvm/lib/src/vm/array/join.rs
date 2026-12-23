@@ -1,7 +1,7 @@
 use super::Array;
 use core::mem;
 
-use crate::vm::{Any, Ref, String, ToString};
+use crate::vm::{Ref, String, ToString, ViewAny};
 
 impl Array {
     /// `Array.prototype.join(separator)`
@@ -37,7 +37,7 @@ impl Array {
                         Ref::Array(a) => stack.push(Frame::new(a, &comma)),
                         Ref::String(s) => out.extend(s.code_units()),
                         Ref::Nullish(_) => {}
-                        _ => out.extend(v.clone().to_string()),
+                        _ => out.extend(v.keep().to_string()),
                     }
                 }
                 None => {
@@ -52,7 +52,7 @@ impl Array {
 /// An array being joined: what is left of it, whether nothing of it is written
 /// yet, and the separator between its elements.
 struct Frame<'a> {
-    items: core::slice::Iter<'a, Any>,
+    items: core::slice::Iter<'a, ViewAny<'a>>,
     first: bool,
     separator: &'a String,
 }

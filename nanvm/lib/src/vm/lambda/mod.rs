@@ -355,7 +355,7 @@ mod tests {
     /// an array of its items: a call of `identity` reached its callee.
     fn answers_arguments(chain: impl FnOnce(Thunk) -> Any) {
         let answer = Array::try_from(chain(Box::new(args))).unwrap();
-        assert_eq!(answer.as_slice(), [7.0.to_any()]);
+        assert_eq!(answer.as_slice(), [7.0.to_any().view()]);
     }
     /// `{ f: identity, n: 1, u: undefined }`
     fn object() -> Any {
