@@ -28,17 +28,6 @@ export const substituted = (from, to) => {
     return mapValues(value => value instanceof Array && value[0] === 'ref' && mapHas(at, value[1]) ? /** @type {Value} */ (mapGet(at, value[1])) : value)
 }
 
-/**
- * `to[k]` wherever a block reads `from[k]`. The bindings are indexed once, so a body of n reads costs n lookups, not
- * n scans of `from`.
- *
- * @type {(from: readonly BindingId[], to: readonly Value[]) => (block: Block) => Block}
- */
-export const substituted = (from, to) => {
-    const at = fromEntries(from.map((binding, k) => /** @type {const} */ ([binding, to[Number(k)]])))
-    return mapValues(value => value instanceof Array && value[0] === 'ref' && mapHas(at, value[1]) ? /** @type {Value} */ (mapGet(at, value[1])) : value)
-}
-
 /** @type {(values: _Facts['holds'], value: Value) => Value} */
 export const held = (values, value) => {
     let current = value
