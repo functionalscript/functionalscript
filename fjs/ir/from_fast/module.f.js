@@ -1070,6 +1070,12 @@ const rowOf = (lowerValue, op, row, scope, vs) => {
 /** `~` of one value over L1's native row `numberXor` of it and `-1`, in a module that links no L1. @type {(lowerValue: _LowerValue, scope: _Scope, v: Value) => Result<Term, string>} */
 const notRow = (lowerValue, scope, v) => okThen(/** @type {(x: Term) => Result<Term, string>} */ (x => complementRow(scope, [x, lit(f64, -1)])))(lowerValue(scope, v))
 
+/** A boolean operand as it is, which `Boolean` of it is. @type {(t: Type, x: Term) => Term | null} */
+const booleanItself = (t, x) => equal(t, bool) ? x : null
+
+/** A float operand as it is, which `+` of it is. @type {(t: Type, x: Term) => Term | null} */
+const floatItself = (t, x) => isFloat(t) ? x : null
+
 /** @type {_LowerValue} */
 const value = (scope, v) => {
     const no = refuse(scope)
@@ -1099,7 +1105,11 @@ const value = (scope, v) => {
             return v.length === 3 ? viaL1(value, scope, 'subtract', numeric, [v[1], v[2]], inOrder(sub)) ?? binary(value, scope, sub, v[1], v[2])
                 : viaL1(value, scope, 'negate', numeric, [v[1]], (xs, ts) => pickedOf(scope, '-', ts[0], xs[0], negative)) ?? unary(value, scope, '-', v[1], negative)
         }
-        case '+': { return v.length === 3 ? viaL1(value, scope, 'add', numeric, [v[1], v[2]], inOrder(add)) ?? binary(value, scope, add, v[1], v[2]) : no('+ of one operand is not in this slice') }
+        // `+x`: a float as it is, and L1's `toNumber` of the operand boxed, which throws for a bigint as `+` does.
+        case '+': {
+            return v.length === 3 ? viaL1(value, scope, 'add', numeric, [v[1], v[2]], inOrder(add)) ?? binary(value, scope, add, v[1], v[2])
+                : viaL1(value, scope, 'toNumber', floats, [v[1]], (xs, ts) => pickedOf(scope, '+', ts[0], xs[0], floatItself)) ?? unary(value, scope, '+', v[1], floatItself)
+        }
         case '!': {
             /** @type {(t: Type, x: Term) => Term | null} */
             const negation = (t, x) => equal(t, bool) ? not(x) : null
@@ -1134,6 +1144,10 @@ const value = (scope, v) => {
             /** @type {(t: Type, x: Term) => Term | null} */
             const number = (t, x) => !exactly(t) ? null : t[0] === 'int' ? float(x) : x
             return viaL1(value, scope, 'number', ts => exactly(ts[0]), [v[1]], (xs, ts) => pickedOf(scope, 'Number', ts[0], xs[0], number)) ?? unary(value, scope, 'Number', v[1], number)
+        }
+        // `Boolean(x)`: a boolean as it is, and L1's `toBoolean` of the operand boxed, as `!` reads it.
+        case 'Boolean': {
+            return viaL1(value, scope, 'toBoolean', boolean, [v[1]], (xs, ts) => pickedOf(scope, 'Boolean', ts[0], xs[0], booleanItself)) ?? unary(value, scope, 'Boolean', v[1], booleanItself)
         }
         // `BigInt(x)`: L1's conversion, of the operand boxed.
         case 'BigInt': { return viaL1(value, scope, 'bigInt', null, [v[1]], null) ?? no('BigInt is not in this slice') }
