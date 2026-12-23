@@ -13,6 +13,9 @@
 import { assert, assertEq, assertError, assertNotNullish, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import { cBase32ToVec, vecToCBase32 } from '../../basen/cbase32/module.f.js'
 import { collectRead, toPath } from '../../cas/module.f.js'
+import { computeSync, sha256 } from '../../crypto/sha2/module.f.js'
+import { fromList } from '../../effects/list/module.f.js'
+import { maxLength, vec, vec8 } from '../../types/bit_vec/module.f.js'
 import { snapshot } from '../../cas/git/module.f.js'
 import { write as writeLoose } from '../../git/loose/module.f.js'
 import { history, historyStep, ioError, runPure, step } from '../../effects/module.f.js'
@@ -31,7 +34,7 @@ import { toArray } from '../../types/list/alt/module.f.js'
 import { error, ok } from '../../types/result/module.f.js'
 import { jobs } from '../self/module.f.js'
 import { checks as jobChecks, platform as jobPlatform } from '../smart/module.f.js'
-import { checkManifest, committedFiles, init, inputKeys, inputTrees, keyOf, lookup, report } from './module.f.js'
+import { checkManifest, committedFiles, init, inputKeys, inputTrees, keyOf, lookup, matchesManifest, report } from './module.f.js'
 
 /** @type {Check} */
 const check = { id: 'suite', rung: 'js', steps: [{ run: 'node --test' }] }
@@ -55,6 +58,7 @@ const trees = treesOf(files)
 const inputs = inputKeys(trees)
 
 const idOf = of(20)
+const digest = computeSync(sha256)
 const sourceId = idOf('blob', ascii('source'))
 const regular = /** @type {const} */ ({ mode: ascii('100644'), name: ascii('package.json'), oid: sourceId })
 const tree = toArray(writeTree(20)([regular]))
@@ -297,6 +301,14 @@ export const proof = /** @type {const} */ ({
         assertEq(textAt(hit, 'tmp/output'), 'hit-suite=true\n')
         assertEq(textAt(hit, 'tmp/fjs-ci-deno/suite.json'), manifest)
         assertEq(textAt(hit, '.git/config'), config)
+    },
+    largeManifest: () => {
+        // One full vector plus one byte exceeded the old collectRead limit.
+        const first = vec(maxLength)(0n)
+        const chunks = /** @type {const} */ ([first, vec8(1n)])
+        const key = digest(chunks)
+        assertEq(assertOk(pureResult(matchesManifest(key, fromList(chunks)))), true)
+        assertEq(assertOk(pureResult(matchesManifest(key, fromList([first, vec8(2n)])))), false)
     },
     configuredJobs: () => {
         const inputTree = treesOf([['package.json', vecToCBase32(sourceId)]])

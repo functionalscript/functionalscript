@@ -30,5 +30,5 @@ pub fn module() -> Any {
                 if Any::logical_or(_b47.view().lt(f64_any(0x40eb800000000000).view()), || _b47.view().gt(f64_any(0x40ebffe000000000).view())).view().to_boolean() { _b38.clone() } else { (((_b38.view() - f64_any(0x40eb000000000000).view()) * f64_any(0x4090000000000000)) + (_b47.view() - f64_any(0x40eb800000000000).view())) + f64_any(0x40f0000000000000) }
             }
         }
-    } fjs_59 }, 2, [_b27.clone()], Some(String::from_static(&LITERAL_2))).to_any()
+    } fjs_59 }, 2, [_b27], Some(String::from_static(&LITERAL_2))).to_any()
 }
