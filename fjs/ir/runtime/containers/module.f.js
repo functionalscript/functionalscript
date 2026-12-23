@@ -65,12 +65,12 @@
  *
  * @module
  *
- * @import { Code, Fn, Interface, Module, Sealed, Term } from '../../types.ts'
+ * @import { Code, Fn, Interface, Module, Param, Sealed, Term } from '../../types.ts'
  */
 
 import { container, func, memory, object, string } from '../../l0/module.f.js'
 import {
-    add, and, assumed, bool, call, cast, code, eq, false_, fn, i, if_, int, le, lends, let_, loop, lt, make, mayFail, misuse, n, ne, next, only, or, own, seal, shl,
+    add, and, assumed, bool, call, cast, code, eq, false_, fn, get, i, if_, int, le, lends, let_, loop, lt, make, mayFail, misuse, n, ne, next, only, or, own, seal, shl,
     shr, signature, slot, sub, throw_, trap, true_, u, unit, unseal,
 } from '../../module.f.js'
 import { any, heapModules, stringNibbles } from '../any/module.f.js'
@@ -217,6 +217,21 @@ const grown = (cap, need) => let_('twice', shl(cap, n(1n)), d => let_('wide', if
 
 
 /**
+ * The lengths of the arrays that a program makes whole, each by its
+ * `array_of_k`, which takes the `k` items at once, and the numbers of
+ * properties of the objects that it makes so by `object_of_k`: 1 to 4, which are all
+ * but one in forty of the arrays of known length that the compiler's own
+ * source makes.
+ */
+export const wholes = /** @type {const} */ ([1, 2, 3, 4])
+
+/** The parameters of `array_of_k`: its `k` items, each owned. @type {(k: number) => readonly Param[]} */
+const itemsOf = k => wholes.slice(0, k).map(j => own(`v${j}`, any))
+
+/** The parameters of `object_of_k`: its `k` properties, the key and then the value of each, each owned. @type {(k: number) => readonly Param[]} */
+const propertiesOf = k => wholes.slice(0, k).flatMap(j => [own(`k${j}`, string), own(`v${j}`, any)])
+
+/**
  * The functions that a program's arrays of the IR heap call, which the
  * lowering writes, and which Any's module that
  * holds arrays defines, so that its bodies may `unseal` a value and its
@@ -244,9 +259,11 @@ export const iface = {
         ['array_push', signature([own('b', array), own('v', any)], array)],
         ['array_append', mayFail(signature([own('b', array), ['a', array]], array))],
         ['array_seal', signature([own('b', array)], array)],
+        ...wholes.map(k => /** @type {const} */ ([`array_of_${k}`, signature(itemsOf(k), array)])),
         ['object_begin', signature([['n', index]], object)],
         ['object_push', mayFail(signature([own('b', object), own('k', string), own('v', any)], object))],
         ['object_seal', signature([own('b', object)], object)],
+        ...wholes.map(k => /** @type {const} */ ([`object_of_${k}`, signature(propertiesOf(k), object)])),
         ['function_begin', signature([['c', code([['borrow', func], ['borrow', array]], any)], ['n', index], ['length', index], own('text', only(any, 'string', 'undefined'))], func)],
         ['function_push', signature([own('f', func), own('v', any)], func)],
         // M4: a function of fixed code of `p` parameters, begun as `function_begin` begins one, and a call of a function
@@ -324,6 +341,10 @@ const functionsOf = (block, holder) => [
                 acc)))),
         assumed('not a value')))],
     ['array_seal', fn([own('b', array)], array, b => b)],
+    // An array of `k` items, made whole: a block of that capacity and length, and each item stored in its slot with no
+    // read of the header, which `array_push` reads and writes once per item.
+    ...wholes.map(k => /** @type {const} */ ([`array_of_${k}`, fn(itemsOf(k), array, fresh(n(BigInt(k)), n(BigInt(k)), (a, q) =>
+        itemsOf(k).reduceRight((rest, [x], j) => let_(`stored${j}`, call('self', 'store_owned', [slotOf(q, n(BigInt(j))), get(x)]), rest), a)))])),
     // Whether the key in the slot at `a` has the units of `k`.
     ['same_key', fn([['a', address], ['k', string]], bool, (a, k) => let_('key', call('self', 'lend_key', [a]), key =>
         let_('size', call('String', 'length', [key]), size => if_(ne(size, call('String', 'length', [k])), false_,
@@ -386,6 +407,11 @@ const functionsOf = (block, holder) => [
                     misuse('out of memory'))))),
                 o => if_(le(n(0n), kv), call('self', 'place_index', [o, len, kv]), o))))))))],
     ['object_seal', fn([own('b', object)], object, b => b)],
+    // An object of `k` properties, made whole: a block of two slots per property, and each key and value stored in its
+    // slot. Its caller answers for what `object_push` tests per property: the keys differ from one another, and none
+    // is an array index.
+    ...wholes.map(k => /** @type {const} */ ([`object_of_${k}`, fn(propertiesOf(k), object, freshObject(n(BigInt(2 * k)), n(BigInt(2 * k)), (o, q) =>
+        propertiesOf(k).reduceRight((rest, [x], j) => let_(`stored${j}`, call('self', 'store_owned', [slotOf(q, n(BigInt(j))), get(x)]), rest), o)))])),
     // A host object at entry, which the host admits deep itself (no-Rust 7c2, D9): one of the IR heap answers itself,
     // and any other is misuse (S2). Linked programs export it as `any.ir_object`, which the host looks for.
     ['ir_object', fn([own('o', object)], object, o => if_(isIrObjectTerm(unseal(o)), o, misuse('not a value')))],
@@ -520,8 +546,8 @@ export const holdsOf = (holder, more, thrown = throw_) => ({
     imports: [memory, stringImport, ...bigintImports, ...more.imports],
     functions: block => [...functionsOf(block, holder), ...bigintFunctions(block, thrown), ...numberFunctions(block), ...more.functions(block)],
     exports: [
-        'root_constant', 'ir_object', 'array_begin', 'array_push', 'array_append', 'array_seal',
-        'object_begin', 'object_push', 'object_seal', 'length', 'item', 'host_kind', 'host_units', 'host_units_length', 'host_raw_item', 'host_raw_key', 'host_string', 'host_dup', 'find', 'key', 'join', ...bigintRows, 'bigint_length',
+        'root_constant', 'ir_object', 'array_begin', 'array_push', 'array_append', 'array_seal', ...wholes.map(k => `array_of_${k}`),
+        'object_begin', 'object_push', 'object_seal', ...wholes.map(k => `object_of_${k}`), 'length', 'item', 'host_kind', 'host_units', 'host_units_length', 'host_raw_item', 'host_raw_key', 'host_string', 'host_dup', 'find', 'key', 'join', ...bigintRows, 'bigint_length',
         'big_alloc', 'big_finish', 'host_big_count', 'host_big_sign', 'host_big_limbs',
         ...numberRows,
         ...more.exports,
