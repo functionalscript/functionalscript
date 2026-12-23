@@ -168,58 +168,6 @@ const unbound = (names, x, t) => pathsOf(x, t).reduce(without, without(names, x)
 /** Counts without a local of a type, and without its fields. @type {(counts: Counts, x: string, t: Type) => Counts} */
 const uncounted = (counts, x, t) => pathsOf(x, t).reduce(less, less(counts, x))
 
-/**
- * The locals that a term reads, a field of a local by its name `p[k]`, and
- * how many times it reads each, from those that its parts read, which
- * `rec` gives with the terms it has read so far.
- *
- * @type {(rec: (memo: RefMap, x: Typed) => readonly [Names, Counts, RefMap], memo: RefMap, x: Typed) => readonly [Names, Counts, RefMap]}
- */
-const freeOf = (rec, memo, [, t]) => {
-    /** @type {(acc: readonly [Names, Counts, RefMap], y: Typed) => readonly [Names, Counts, RefMap]} */
-    const next = ([names, counts, m], y) => {
-        const [f, c, m1] = rec(m, y)
-        return [either(names, f), plus(counts, c), m1]
-    }
-    /** @type {(ts: readonly Typed[]) => readonly [Names, Counts, RefMap]} */
-    const all = ts => ts.reduce(next, [none, noCounts, memo])
-    switch (t[0]) {
-        case 'get': { return [of([t[1]]), once(t[1]), memo] }
-        case 'let': {
-            const [e, ec, m1] = rec(memo, t[2])
-            const [body, bc, m2] = rec(m1, t[3])
-            return [either(e, unbound(body, t[1], t[2][0])), plus(ec, uncounted(bc, t[1], t[2][0])), m2]
-        }
-        case 'op': { return all(t[2]) }
-        case 'call': { return all(t[3]) }
-        case 'call_ref': { return all([t[1], ...t[2]]) }
-        case 'make': { return all(t[1].map(([, x]) => x)) }
-        case 'field': {
-            const p = pathOf(t)
-            return p === null ? rec(memo, t[1]) : [of([p]), once(p), memo]
-        }
-        case 'variant': { return rec(memo, t[3]) }
-        case 'match': {
-            const [operand] = t[1]
-            return t[2].reduce(
-                /** @type {(acc: readonly [Names, Counts, RefMap], arm: TypedArm) => readonly [Names, Counts, RefMap]} */
-                ([names, counts, m], [, binder, body]) => {
-                    const [f, c, m1] = rec(m, body)
-                    return binder === null ? [either(names, f), plus(counts, c), m1] : [either(names, unbound(f, binder, operand)), plus(counts, uncounted(c, binder, operand)), m1]
-                },
-                rec(memo, t[1]))
-        }
-        case 'block': { return rec(memo, t[3]) }
-        case 'loop': {
-            const [firsts, fc, m1] = all(t[2].map(([, , first]) => first))
-            const [body, bc, m2] = rec(m1, t[3])
-            return [either(firsts, t[2].reduce((r, [k, type]) => unbound(r, k, type), body)), plus(fc, t[2].reduce((r, [k, type]) => uncounted(r, k, type), bc)), m2]
-        }
-        case 'br': { return rec(memo, t[2]) }
-        default: { return [none, noCounts, memo] }
-    }
-}
-
 /** Whether a term has no term in it. @type {(t: TypedTerm) => boolean} */
 const isLeaf = t => {
     switch (t[0]) {
@@ -229,29 +177,27 @@ const isLeaf = t => {
     }
 }
 
-/**
- * The locals that a term reads, with how many times it reads each, and
- * every term in it noted with both, so that each is found once however
- * often the pass asks.
- *
- * @type {(memo: RefMap, x: Typed) => readonly [Names, Counts, RefMap]}
- */
-const freeIn = (memo, x) => {
-    const [names, counts, m] = freeOf(freeIn, memo, x)
-    // a term of no part is read as fast as it is found
-    return [names, counts, isLeaf(x[1]) ? m : m(x, /** @type {const} */ ([names, counts]))[1]]
+/** One read of a local: of the local, and of each owner of a borrow of a few owners, which it leans on. @type {(env: _Env, x: string) => Counts} */
+const seen = (env, x) => {
+    const l = at(x)(env.locals) ?? null
+    return l !== null && l[0] === 'view' && l[4] !== null ? l[4].reduce((r, z) => more(r, z, 1), once(x)) : once(x)
 }
 
-/** The locals that a term of the function reads. @type {(env: _Env, x: Typed) => Names} */
+/** The locals that a term of the function reads: a term of parts is noted with them, and one of none is read as fast as it is found. @type {(env: _Env, x: Typed) => Names} */
 const free = (env, x) => {
     const [found] = env.free(x)
-    return found === undefined ? freeIn(env.free, x)[0] : /** @type {readonly [Names, Counts]} */ (found)[0]
+    return found !== undefined ? /** @type {readonly [Names, Counts]} */ (found)[0] : x[1][0] === 'get' ? of([x[1][1]]) : none
 }
 
-/** How many times a term of the function reads each local. @type {(env: _Env, x: Typed) => Counts} */
+/**
+ * How many times a term of the function reads each local, a read of a
+ * borrow of a few owners being one of each owner too.
+ *
+ * @type {(env: _Env, x: Typed) => Counts}
+ */
 const reads = (env, x) => {
     const [found] = env.free(x)
-    return found === undefined ? freeIn(env.free, x)[1] : /** @type {readonly [Names, Counts]} */ (found)[1]
+    return found !== undefined ? /** @type {readonly [Names, Counts]} */ (found)[1] : x[1][0] === 'get' ? seen(env, x[1][1]) : noCounts
 }
 
 /** Counts with a local of a type, and its fields, as `of` counts them. @type {(counts: Counts, of: Counts, x: string, t: Type) => Counts} */
@@ -349,8 +295,12 @@ const localOf = (env, x) => assertNotNullish(at(x)(env.locals))
 const bind = (env, x, l) => ({
     ...env,
     locals: setReplace(x)(l)(env.locals),
-    // a product that borrows is found from each local that it reads
-    leaners: l[0] !== 'view' ? env.leaners : list(l[3]).reduce((m, z) => setReplace(z)(add(at(z)(m) ?? none, x))(m), env.leaners),
+    // A borrow of a few owners is found by none: a read of it counts as one of each owner.
+    leaners: l[0] !== 'view' || l[4] !== null ? env.leaners : list(l[3]).flatMap(z => {
+        // found from each local that it reads, and from the owners of a borrow of a few that it reads
+        const of = at(z)(env.locals) ?? null
+        return of !== null && of[0] === 'view' && of[4] !== null ? of[4] : [z]
+    }).reduce((m, z) => setReplace(z)(add(at(z)(m) ?? none, x))(m), env.leaners),
 })
 
 /**
@@ -433,16 +383,41 @@ const lentFrom = (env, x) => {
     }
 }
 
+/** How many owners a borrow may have for a read of it to count as a read of each. @type {number} */
+const fewOwners = 4
+
+/**
+ * The owners that a borrow leans on, from the locals that its value is
+ * read from: each of those that a region owns, or that is a field of a
+ * product local, and the owners of each that is a borrow itself. `null`
+ * where they are more than a few, or one of the borrows has more.
+ *
+ * @type {(env: _Env, reads: Names) => readonly string[] | null}
+ */
+const ownersOf = (env, reads) => list(reads).reduce(
+    /** @type {(r: readonly string[] | null, z: string) => readonly string[] | null} */
+    (r, z) => {
+        if (r === null) { return null }
+        // a name of no local is a field of a local that owns nothing
+        const l = at(z)(env.locals) ?? null
+        const found = l === null || l[0] === 'borrow' || (l[0] === 'plain' && !z.includes('[')) ? nothing : l[0] === 'view' ? l[4] : [z]
+        if (found === null) { return null }
+        const all = found.reduce((a, o) => a.includes(o) ? a : [...a, o], r)
+        return all.length > fewOwners ? null : all
+    },
+    nothing)
+
 /**
  * A local that borrows the counted value that a term gives: it leans on
- * the locals that the value is read from, and on what those lean on, and
- * is found from each of them.
+ * the locals that the value is read from, and on what those lean on. A
+ * read of it counts as a read of each of its owners where they are few,
+ * and otherwise it is found from each local that it reads.
  *
  * @type {(env: _Env, e: Typed) => _Local}
  */
 const viewOf = (env, e) => {
     const reads = lentFrom(env, e)
-    return ['view', leaning(env, reads), e[0], reads]
+    return ['view', leaning(env, reads), e[0], reads, ownersOf(env, reads)]
 }
 
 /** A scope with a local more that its region owns, noted with the number of its binding. @type {(env: _Env, x: string) => _Env} */
@@ -612,6 +587,99 @@ const localsOf = (env, x, e, lent) => {
 
 /** A scope with some locals more. @type {(env: _Env, locals: readonly (readonly [string, _Local])[]) => _Env} */
 const bindAll = (env, locals) => locals.reduce((r, [k, l]) => bind(r, k, l), env)
+
+/** The owners of the borrow that a `let` binds, where they are few, each of which a read of the borrow counts for. @type {(locals: readonly (readonly [string, _Local])[]) => readonly string[]} */
+const aliasesOf = ([[, l]]) => l[0] === 'view' && l[4] !== null ? l[4] : nothing
+
+/**
+ * Counts without a local of a type and its fields, and without what the
+ * reads of the local count for its `owners`.
+ *
+ * @type {(counts: Counts, x: string, t: Type, owners: readonly string[]) => Counts}
+ */
+const unread = (counts, x, t, owners) => {
+    const k = timesOf(counts, x)
+    return owners.reduce((r, z) => more(r, z, -k), uncounted(counts, x, t))
+}
+
+/**
+ * Counts with a local of a type and its fields as `of` counts them, and
+ * with what the reads of the local count for its `owners`.
+ *
+ * @type {(counts: Counts, of: Counts, x: string, t: Type, owners: readonly string[]) => Counts}
+ */
+const reread = (counts, of, x, t, owners) => {
+    const k = timesOf(of, x)
+    return owners.reduce((r, z) => more(r, z, k), recounted(counts, of, x, t))
+}
+
+/**
+ * The locals that a term reads, a field of a local by its name `p[k]`, and
+ * how many times it reads each, from those that its parts read, which
+ * `rec` gives with the terms it has read so far.
+ *
+ * @type {(rec: (env: _Env, memo: RefMap, x: Typed) => readonly [Names, Counts, RefMap], env: _Env, memo: RefMap, x: Typed) => readonly [Names, Counts, RefMap]}
+ */
+const freeOf = (rec, env, memo, [, t]) => {
+    /** @type {(acc: readonly [Names, Counts, RefMap], y: Typed) => readonly [Names, Counts, RefMap]} */
+    const next = ([names, counts, m], y) => {
+        const [f, c, m1] = rec(env, m, y)
+        return [either(names, f), plus(counts, c), m1]
+    }
+    /** @type {(ts: readonly Typed[]) => readonly [Names, Counts, RefMap]} */
+    const all = ts => ts.reduce(next, [none, noCounts, memo])
+    switch (t[0]) {
+        case 'get': { return [of([t[1]]), seen(env, t[1]), memo] }
+        case 'let': {
+            const [e, ec, m1] = rec(env, memo, t[2])
+            // the body is read with the local bound as the pass binds it: a read of a borrow counts for its owners
+            const here = { ...env, free: m1 }
+            const locals = localsOf(here, t[1], t[2], isLent(here, t[2]))
+            const [body, bc, m2] = rec(bindAll(here, locals), m1, t[3])
+            return [either(e, unbound(body, t[1], t[2][0])), plus(ec, unread(bc, t[1], t[2][0], aliasesOf(locals))), m2]
+        }
+        case 'op': { return all(t[2]) }
+        case 'call': { return all(t[3]) }
+        case 'call_ref': { return all([t[1], ...t[2]]) }
+        case 'make': { return all(t[1].map(([, x]) => x)) }
+        case 'field': {
+            const p = pathOf(t)
+            return p === null ? rec(env, memo, t[1]) : [of([p]), once(p), memo]
+        }
+        case 'variant': { return rec(env, memo, t[3]) }
+        case 'match': {
+            const [operand] = t[1]
+            return t[2].reduce(
+                /** @type {(acc: readonly [Names, Counts, RefMap], arm: TypedArm) => readonly [Names, Counts, RefMap]} */
+                ([names, counts, m], [, binder, body]) => {
+                    const [f, c, m1] = rec(binder === null ? env : bind(env, binder, ['borrow']), m, body)
+                    return binder === null ? [either(names, f), plus(counts, c), m1] : [either(names, unbound(f, binder, operand)), plus(counts, uncounted(c, binder, operand)), m1]
+                },
+                rec(env, memo, t[1]))
+        }
+        case 'block': { return rec(env, memo, t[3]) }
+        case 'loop': {
+            const [firsts, fc, m1] = all(t[2].map(([, , first]) => first))
+            const [body, bc, m2] = rec(t[2].reduce((r, [k, type]) => bind(r, k, bindingOf(env, type)), env), m1, t[3])
+            return [either(firsts, t[2].reduce((r, [k, type]) => unbound(r, k, type), body)), plus(fc, t[2].reduce((r, [k, type]) => uncounted(r, k, type), bc)), m2]
+        }
+        case 'br': { return rec(env, memo, t[2]) }
+        default: { return [none, noCounts, memo] }
+    }
+}
+
+/**
+ * The locals that a term reads, with how many times it reads each, and
+ * every term of parts in it noted with both, so that each is found once
+ * however often the pass asks. The scope is that of the term, since what
+ * a read counts for is the local's to say.
+ *
+ * @type {(env: _Env, memo: RefMap, x: Typed) => readonly [Names, Counts, RefMap]}
+ */
+const freeIn = (env, memo, x) => {
+    const [names, counts, m] = freeOf(freeIn, env, memo, x)
+    return [names, counts, isLeaf(x[1]) ? m : m(x, /** @type {const} */ ([names, counts]))[1]]
+}
 
 /** The number of counted values that a value of a type holds. @type {(env: _Env, t: Type) => number} */
 const countOf = (env, t) => counted(env, t) ? 1 : t[0] === 'product' ? t[1].reduce((r, [, f]) => r + countOf(env, f), 0) : 0
@@ -1007,16 +1075,18 @@ const getStep = (env, type, x, term, mode, owned, live, n) => {
 const letStep = (go, env, x, e, body, mode, owned, live, n) => {
     // A product that only reads what a local or a field holds is borrowed, as a counted value that is lent is.
     const lent = isLent(env, e)
+    const locals = localsOf(env, x, e, lent)
+    const bound = bindAll(env, locals)
     // what is read after the value: what is read after the `let`, and what the body reads but the local
-    const inBody = reads(env, body)
-    const [, later] = suffixes(live.after, live.into, [reads(env, e), uncounted(inBody, x, e[0])])
+    const inBody = reads(bound, body)
+    const owners = aliasesOf(locals)
+    const [, later] = suffixes(live.after, live.into, [reads(env, e), unread(inBody, x, e[0], owners)])
     const v = go(aside(env), e, lent ? 'read' : 'take', owned, { ...live, after: later }, n)
     if (v[0] === 'error') { return v }
     const { term: init, owned: o1, n: n1 } = v[1]
-    const locals = localsOf(env, x, e, lent)
     const mine = locals.flatMap(([k, l]) => l[0] === 'own' ? [k] : [])
-    const inner = mine.reduce(hold, bindAll(env, locals))
-    const b = go(inner, body, mode, mine.reduce(put, o1), { ...live, into: recounted(later, inBody, x, e[0]) }, n1)
+    const inner = mine.reduce(hold, bound)
+    const b = go(inner, body, mode, mine.reduce(put, o1), { ...live, into: reread(later, inBody, x, e[0], owners) }, n1)
     if (b[0] === 'error') { return b }
     const { term: rest, owned: o2, n: n2 } = b[1]
     const left = mine.filter(k => holding(o2, k))
@@ -1374,7 +1444,7 @@ const lifetimeFn = (functions, imports, own, guarded) => ([fn, { params, result,
     const odd = list(env.taken).find(x => !isLocalName(x))
     if (odd !== undefined) { return error(notLocal(fn, odd)) }
     const [plain, n] = named(env, body, 0)
-    const [, into, memo] = freeIn(noRefs, plain)
+    const [, into, memo] = freeIn(env, noRefs, plain)
     const r = go({ ...env, free: memo }, plain, mode, rowOf(locals.flatMap(([k, l]) => l[0] === 'own' ? [k] : [])), { after: noCounts, into, outer: null }, n)
     if (r[0] === 'error') { return r }
     const { term, owned, n: n1 } = r[1]
@@ -1412,7 +1482,7 @@ const lifetimeConstant = (functions, imports, own, late) => ([fn, { type, value,
     const odd = list(env.taken).find(x => !isLocalName(x))
     if (odd !== undefined) { return error(notLocal(fn, odd)) }
     const [plain, n] = named(env, value, 0)
-    const [, into, memo] = freeIn(noRefs, plain)
+    const [, into, memo] = freeIn(env, noRefs, plain)
     const r = go({ ...env, free: memo }, plain, 'take', noRow, { after: noCounts, into, outer: null }, n)
     return r[0] === 'error' ? r : ok([fn, { type, value: r[1].term, ...(guarded === true ? { guarded } : {}) }])
 }

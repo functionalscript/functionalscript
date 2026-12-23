@@ -14,14 +14,16 @@ import type { RefMap } from '../../types/ref_map/types.ts'
  * A local as the pass sees it: one that its region owns, of its sealed
  * type, which may be a field of a product local; a borrow, a parameter that
  * borrows or the name of an arm; a value that is lent, with the locals
- * that it was made from, which it leans on; one that holds no sealed value;
+ * that it was made from, which it leans on, and the `owners` among them,
+ * the locals that a region owns and the fields of product locals, where
+ * they are few, `null` where they are more; one that holds no sealed value;
  * or a product that a `let` binds, whose fields are locals of their own,
  * each named `p[k]` after the product `p` and the field `k`.
  */
 export type _Local =
     | readonly ['own', type: Sealed, part?: _Part]
     | readonly ['borrow']
-    | readonly ['view', from: Names, type: Type, reads: Names]
+    | readonly ['view', from: Names, type: Type, reads: Names, owners: readonly string[] | null]
     | readonly ['plain']
     | readonly ['parts', keys: readonly string[]]
 
@@ -84,7 +86,7 @@ export type _Env = {
     readonly labels: OrderedMap<_Frame>
     /** Each term of the function, noted with the locals that it reads and with how many times it reads each. */
     readonly free: RefMap
-    /** For a local, the products in scope that borrow and read it. */
+    /** For a local, the borrows in scope of more than a few owners that read it, or that read a borrow of which it is an owner. */
     readonly leaners: OrderedMap<Names>
     /** The locals in scope that their region owns, each with the number of its binding and its name; a name that an arm binds, with those of the local that its operand is read from. */
     readonly held: OrderedMap<readonly [number, string]>
