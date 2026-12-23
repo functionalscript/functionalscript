@@ -14,9 +14,11 @@
  *   function's `length` in the next 16, which reads as a number, and from
  *   slot 2 the frame. So the release, its worklist and the recount walk a
  *   function's block as they walk an array's.
- * - **`make_function` copies its frame**: it takes an array of the IR
- *   heap, an owner of each of its items goes into a slot, and the frame
- *   itself is dropped as an owned parameter is. A `length` past
+ * - **`make_function` takes its frame over**: it takes an array of the IR
+ *   heap; from its one owner the owners of its items move into the slots
+ *   and the frame, left at length 0, is dropped as an owned parameter is,
+ *   which frees its block alone; from a frame that others hold too, an
+ *   owner of each item goes into a slot and the frame is dropped. A `length` past
  *   `2^16 - 1` is misuse.
  * - **`call` dispatches on the callee**: a function of the IR heap is a
  *   `call_ref` of its code, `(self, args)`, which reads its arguments
@@ -47,7 +49,7 @@
 import { array, func } from '../../l0/module.f.js'
 import {
     add, and, bool, call, call_ref, code, code_at, code_bits, constant, eq, false_, fn, if_, le, lends, let_, loop, lt, make, misuse, n, next, only, or, own, seal, shl, shr, slot,
-    sub, trap, true_, never, u, unseal,
+    int, sub, trap, true_, never, u, unit, unseal,
 } from '../../module.f.js'
 import { any, heapModules } from '../any/module.f.js'
 import { blockTerm, KIND } from '../box/module.f.js'
@@ -158,12 +160,20 @@ const functionsOf = block => [
                             let_('parked', memoryOf('store64', [past(q, n(8n)), n(0n)]), () =>
                                 let_('texted', call('self', 'store_owned', [slotOf(q, n(0n)), t]), () =>
                                     let_('coded', memoryOf('store64', [slotOf(q, n(1n)), or(shl(length, n(32n)), code_bits(c))]), () =>
-                                        let_('framed', loop('capture', [['j', index, n(0n)]], j => if_(lt(j, k),
-                                            let_('captured', call('self', 'item', [frame, j]), x =>
-                                                let_('stored', call('self', 'store_owned', [slotOf(q, add(j, n(before))), x]), () =>
-                                                    next('capture', [['j', add(j, n(1n))]]))),
-                                            make([]))), () => f)))))))), misuse('out of memory'))),
+                                        let_('framed', call('self', 'capture', [q, frame, k]), () => f)))))))), misuse('out of memory'))),
             misuse('not a value')))],
+    // The `k` items of `frame`, an array of the IR heap, into the slots of the function's block at `q`. From the
+    // frame's one owner they move, and the frame is left at length 0, so that its drop frees it and nothing else, as
+    // `array_push` leaves an old block; from a frame that others hold too, a new owner of each goes into a slot.
+    ['capture', fn([['q', address], own('frame', array), ['k', int(0n, most - before)]], unit, (q, frame, k) =>
+        let_('fb', block(unseal(frame)), fb => let_('fp', call('Heap', 'check', [fb]), fp =>
+            if_(call('Heap', 'unique', [fb]),
+                let_('moved', memoryOf('copy', [slotOf(q, n(before)), slotOf(fp, n(0n)), shl(k, n(3n))]), () => memoryOf('store32', [fp, n(0n)])),
+                loop('capture', [['j', index, n(0n)]], j => if_(lt(j, k),
+                    let_('captured', call('self', 'item', [frame, j]), x =>
+                        let_('stored', call('self', 'store_owned', [slotOf(q, add(j, n(before))), x]), () =>
+                            next('capture', [['j', add(j, n(1n))]]))),
+                    make([])))))))],
     // A new function of the code `c`, its `length` and its text, built in place as an array is (M2B): room for `k`
     // captures and none yet, so its count of slots is the text and the code word alone until `function_push`.
     ['function_begin', fn([['c', functionCode], ['k', index], ['length', index], own('text', text)], func, begunOf(n(0n)))],

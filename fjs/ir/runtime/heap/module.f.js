@@ -98,6 +98,9 @@ const token = u(48)
 /** The address bits of a box or a token: a block is 8-aligned and below 4 GiB. */
 const blockBits = /** @type {const} */ (0xFFFF_FFF8n)
 
+/** Whether a block's count `count` is of one owner; a count of 0 is a block that no one holds. @type {(count: Term) => Term} */
+const onlyOwner = count => if_(eq(count, n(0n)), misuse('count of 0'), eq(count, n(1n)))
+
 /** The address of the block that box `b` names, whatever its tag and kind. @type {(b: Term) => Term} */
 const addressOf = b => and(b, n(blockBits))
 
@@ -153,7 +156,9 @@ const freeSentinel = /** @type {const} */ (0xFFFF_FFFFn)
  * the call; and on the box `b` of a block, whatever kind it carries in
  * bits 48 to 63 and 0 to 2 (H4d): `dup(b)`, one owner more; `drop(b)`,
  * one owner less, which answers whether the caller must release what the
- * block holds and `free` it; `free(b)`, after the release; `check(b)`, the
+ * block holds and `free` it; `free(b)`, after the release; `unique(b)`,
+ * whether the block has one owner, whose holder may then move what the
+ * block holds out of it (an arena that keeps no count answers no); `check(b)`, the
  * block's address for a read, after a check that the box names the block
  * that lives there; `root(b)` / `park(b)` / `unroot(h)` for
  * the root table (`root` keeps IR boxes whose tag bits 32–47 are 0 until
@@ -175,6 +180,7 @@ export const iface = {
         ['dup', signature([['b', box]], unit)],
         ['drop', signature([['b', box]], bool)],
         ['free', signature([['b', box]], unit)],
+        ['unique', signature([['b', box]], bool)],
         ['check', signature([['b', box]], address)],
         ['root', signature([['b', box]], handle)],
         ['hold', signature([['b', box]], handle)],
@@ -636,11 +642,12 @@ export const module = {
         ['dup', fn([['b', box]], unit, () => make([]))],
         ['drop', fn([['b', box]], bool, () => false_)],
         ['free', fn([['b', box]], unit, () => misuse('free in the release arena, where no drop releases a block'))],
+        ['unique', fn([['b', box]], bool, () => false_)],
         ['check', hint({ inline: 'always' }, fn([['b', box]], address, addressOf))],
         ...rootFns(releaseMeta),
         ...enterLeaveRecover(releaseMeta, make([])),
     ],
-    exports: ['alloc', 'dup', 'drop', 'free', 'check', 'root', 'hold', 'park', 'unroot', 'parked', 'enter', 'leave', 'note_throw', 'recover', 'depth', 'recover_to', 'throw_value', 'has_thrown', 'take_thrown'],
+    exports: ['alloc', 'dup', 'drop', 'free', 'unique', 'check', 'root', 'hold', 'park', 'unroot', 'parked', 'enter', 'leave', 'note_throw', 'recover', 'depth', 'recover_to', 'throw_value', 'has_thrown', 'take_thrown'],
 }
 
 /** An address that no block of the debug arena has. */
@@ -798,6 +805,7 @@ export const counted = {
                 if_(eq(count, n(0n)), misuse('count of 0'),
                     let_('dropped', memoryOf('store32', [at, sub(count, n(1n))]), () =>
                         if_(eq(count, n(1n)), released, false_))))))],
+        ['unique', fn([['b', box]], bool, b => boxedHeaderOf(b, at => onlyOwner(memoryOf('load32', [at]))))],
         // the address of a block whose count is above 0, for a read
         ['check', fn([['b', box]], address, b => untagged(b, p => headerOf(p, at =>
             if_(eq(memoryOf('load32', [at]), n(0n)), misuse('count of 0'), p))))],
@@ -813,7 +821,7 @@ export const counted = {
         ['type_of', fn([['b', box]], type, b => boxedHeaderOf(b, at =>
             if_(eq(memoryOf('load32', [at]), n(0n)), misuse('count of 0'), memoryOf('load8', [add(at, n(5n))]))))],
     ],
-    exports: ['alloc', 'dup', 'drop', 'free', 'check', 'root', 'hold', 'park', 'unroot', 'parked', 'enter', 'leave', 'note_throw', 'recover', 'depth', 'recover_to', 'throw_value', 'has_thrown', 'take_thrown', 'live', 'type_of'],
+    exports: ['alloc', 'dup', 'drop', 'free', 'unique', 'check', 'root', 'hold', 'park', 'unroot', 'parked', 'enter', 'leave', 'note_throw', 'recover', 'depth', 'recover_to', 'throw_value', 'has_thrown', 'take_thrown', 'live', 'type_of'],
 }
 
 /** A size class of the paged heap: 0 to 15 for 8 to 128 bytes in steps of 8, then 4 for each doubling to 8 KiB. */
@@ -1066,6 +1074,8 @@ const pagedFunctions = [
                     if_(eq(count, n(0n)), misuse('count of 0'),
                         let_('dropped', memoryOf('store32', [at, sub(count, n(1n))]), () =>
                             if_(eq(count, n(1n)), true_, false_))))))))],
+    ['unique', fn([['b', box]], bool, b => let_('p', addressOf(b), p =>
+        if_(lt(p, n(8n)), misuse('not a block'), onlyOwner(memoryOf('load32', [sub(p, n(8n))])))))],
     // the address of a block, for a read: the paged heap keeps no tag yet, so a box names its block by its address
     ['check', hint({ inline: 'always' }, fn([['b', box]], address, addressOf))],
     // a released block back to its page's free list, or a large block's pages to the runs; a page with no block left
@@ -1394,6 +1404,7 @@ const taggedFunctions = [
             if_(eq(count, n(0n)), misuse('count of 0'),
                 let_('dropped', memoryOf('store32', [at, sub(count, n(1n))]), () =>
                     if_(eq(count, n(1n)), lived(false, true_), false_))))))],
+    ['unique', fn([['b', box]], bool, b => taggedBlock(b, (_, at) => onlyOwner(memoryOf('load32', [at]))))],
     // the address of a block whose count is above 0 and whose tag is the box's, for a read
     ['check', fn([['b', box]], address, b => taggedBlock(b, (p, at) =>
         if_(eq(memoryOf('load32', [at]), n(0n)), misuse('count of 0'), p)))],
