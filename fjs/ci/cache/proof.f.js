@@ -68,6 +68,8 @@ const commitId = idOf('commit', commit)
 
 const sourceListing = `100644 blob ${hexText(sourceId)}\tpackage.json\u0000`
 
+const cacheRef = /** @type {const} */ ('refs/heads/build-cache')
+const cacheRefPath = /** @type {const} */ (`.git/${cacheRef}`)
 const cacheIds = Object.keys(jobs(true))
 
 /** @param {string} job @param {string} tree */
@@ -83,15 +85,14 @@ const withGitResult = (outcome, target = commitId, rootId = hexText(treeId), mod
         ...virtualOperationMap,
         execFile: (command, args) => state => {
             assertEq(command, 'git')
-            const ref = /** @type {const} */ ('refs/heads/build-cache')
             if (args[0] === 'for-each-ref') {
-                assertStructurallySame(args, ['for-each-ref', '--format=%(refname) %(objectname)', ref])
-                const tip = virtual(state)(readUtf8File(`.git/${ref}`))[1]
-                const stdout = tip[0] === 'ok' ? `${ref} ${tip[1]}` : ''
+                assertStructurallySame(args, ['for-each-ref', '--format=%(refname) %(objectname)', cacheRef])
+                const [, [tag, tip]] = virtual(state)(readUtf8File(cacheRefPath))
+                const stdout = tag === 'ok' ? `${cacheRef} ${tip}` : ''
                 return [state, ok({ stdout, stderr: '' })]
             }
-            if (args[0] === 'cat-file' || (args[0] === 'ls-tree' && args[4] !== ref && args.length > 6)) {
-                const tip = textAt(state, `.git/${ref}`).trim()
+            if (args[0] === 'cat-file' || (args[0] === 'ls-tree' && args[4] !== cacheRef && args.length > 6)) {
+                const tip = textAt(state, cacheRefPath).trim()
                 const manifest = textAt(state, 'tmp/fjs-ci-deno/suite.json')
                 const key = digest([utf8(manifest)])
                 const path = toPath(key)
@@ -109,9 +110,9 @@ const withGitResult = (outcome, target = commitId, rootId = hexText(treeId), mod
                 assertStructurallySame(args, ['rev-parse', '--verify', `${hexText(target)}^{tree}`])
                 return [state, ok({ stdout: `${rootId}\n`, stderr: '' })]
             }
-            const cache = args[4] === 'refs/heads/build-cache'
+            const cache = args[4] === cacheRef
             const paths = cache ? cacheIds.map(job => toPath(jobKey(job, rootId))) : []
-            assertStructurallySame(args, ['ls-tree', '-r', '-z', '--full-tree', cache ? 'refs/heads/build-cache' : hexText(target), '--', ...paths])
+            assertStructurallySame(args, ['ls-tree', '-r', '-z', '--full-tree', cache ? cacheRef : hexText(target), '--', ...paths])
             return [state, outcome]
         },
     }
@@ -374,7 +375,7 @@ export const proof = /** @type {const} */ ({
         /** @type {Dir} */
         const malformed = { ...root, '.git': { config: [utf8('[core]\nrepositoryformatversion = 99\n')], objects: { pack: {} } } }
         assertError(withGit()({ ...emptyState, root: malformed })(init(options))[1])
-        const [corrupt, written] = virtual(state)(writeFiles([['.git/refs/heads/build-cache', 'not a ref\n']]))
+        const [corrupt, written] = virtual(state)(writeFiles([[cacheRefPath, 'not a ref\n']]))
         assertOk(written)
         assertError(withGit()(corrupt)(init(options))[1])
     },
@@ -396,7 +397,7 @@ export const proof = /** @type {const} */ ({
         assertOk(initialized)
         const [added, reported] = virtual(miss)(report({ ...options, args: ['suite'] }))
         assertOk(reported)
-        const id = assertNotNullish(tryFromHexOf(20)(ascii(textAt(added, '.git/refs/heads/build-cache').trim())))
+        const id = assertNotNullish(tryFromHexOf(20)(ascii(textAt(added, cacheRefPath).trim())))
         const commit = assertNotNullish(assertOk(virtual(added)(readObject('.git', 20)(id))[1]))
         assertEq(commit.type, 'commit')
         const text = u8ListToString(commit.payload)
