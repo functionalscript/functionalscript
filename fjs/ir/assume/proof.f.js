@@ -77,6 +77,25 @@ export const proof = {
                 ['h', fn([['a', word], ['t', bool]], word, a => a)],
             ])
     },
+    // An operand that only computes once its own assumed test is away goes with it, however deep.
+    nested: () => {
+        same(
+            [['f', two((a, b) => if_(if_(if_(le(a, b), true_, assumed('no')), le(a, n(9n)), assumed('no')), a, assumed('no')))]],
+            [['f', two(a => a)]])
+    },
+    // A `match` that tests a tag calls the kind of its type, which may fail, so it stays, and so does a test over it.
+    kinds: () => {
+        /** @type {Module['functions']} */
+        const fs = [
+            ['tested', fn([['v', any]], word, v => match(v, [[['boolean'], null, n(1n)], [null, null, assumed('no')]]))],
+            ['over', fn([['v', any]], word, v => if_(match(v, [[['boolean'], null, true_], [null, null, le(n(1n), n(2n))]]), n(1n), assumed('no')))],
+        ]
+        same(fs, fs)
+        // one arm for every variant tests no tag
+        same(
+            [['f', fn([['v', any]], word, v => if_(match(v, [[null, null, true_]]), n(1n), assumed('no')))]],
+            [['f', fn([['v', any]], word, () => n(1n))]])
+    },
     // A test stays where its operand calls or divides, where an arm names the operand, where two arms answer, and where the trap is not assumed.
     kept: () => {
         /** @type {Module['functions']} */

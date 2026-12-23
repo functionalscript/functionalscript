@@ -18,14 +18,22 @@ import { inside } from '../../module.f.js'
 export const union = (a, b) => [...a, ...b.filter(x => !a.includes(x))]
 
 /**
+ * Whether a typed term is a `match` that calls the kind of the type of its
+ * operand: a `match` of a sealed type tests a tag where an arm before its
+ * last takes a variant, as the emitter writes it.
+ *
+ * @type {(t: TypedTerm) => boolean}
+ */
+export const testsKind = t => t[0] === 'match' && t[1][0][0] === 'sealed' && t[2].slice(0, -1).some(([vs]) => vs.length !== 0)
+
+/**
  * The kind that a typed `match` calls, by its interface and its name, or
- * `null` where it calls none: a `match` of a sealed type tests a tag where
- * an arm before its last takes a variant, as the emitter writes it.
+ * `null` where it calls none ({@link testsKind}).
  *
  * @type {(imports: OrderedMap<Interface>, t: TypedTerm) => readonly [string, string] | null}
  */
 export const kindCall = (imports, t) => {
-    if (t[0] !== 'match' || t[1][0][0] !== 'sealed' || t[2].slice(0, -1).every(([vs]) => vs.length === 0)) { return null }
+    if (t[0] !== 'match' || t[1][0][0] !== 'sealed' || !testsKind(t)) { return null }
     const [, module, name] = t[1][0]
     return [module, assertNotNullish(assertNotNullish(assertNotNullish(at(module)(imports)).types.find(([k]) => k === name))[1].kind)]
 }
