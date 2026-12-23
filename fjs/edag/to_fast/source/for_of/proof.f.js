@@ -14,7 +14,7 @@ import { mapValues } from '../../../../js/ast/control/module.f.js'
 import { ends, forOfLoopOf } from '../../../../js/ast/loop/for_of/module.f.js'
 import { after, collisions } from '../../../../js/ast/unique/module.f.js'
 import { ref } from './fold.f.js'
-import { _sourceForOf } from './module.f.js'
+import { _sourceForOf, forOfLoops } from './module.f.js'
 import { array, define, yielding } from './testlib.f.js'
 
 const given = 0
@@ -192,6 +192,15 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(loop.variables, [total])
         assertStructurallySame(loop.body.statements, [define(sum, ['+', ['+', ref(total), ['.', ref(items), ['Number', ref(cursor)]]], ref(given)])])
         assertStructurallySame(read.exit, ['yield', [array([ref(loop.results[0]), ref(given)])]])
+        // Where statements keep their place, made initial values are defined in the order of the state tuple,
+        // a changed variable's before an unchanged one's.
+        const first = /** @type {Value} */ (['()', ref(given), [1]])
+        const second = /** @type {Value} */ (['()', ref(given), [2]])
+        const placed = forOfLoops(blockOf({ ...parts, argument: array([0, first, second]) }))
+        const [, made, unchangedMade, placedLoop, ...rest] = placed.statements
+        assert(made?.[0] === 'define' && unchangedMade?.[0] === 'define' && placedLoop?.[0] === 'loop' && rest.length === 0)
+        assertStructurallySame([made[2], unchangedMade], [first, define(other, second)])
+        assertStructurallySame(placedLoop[1].initial, [0, ref(made[1])])
         const defined = _sourceForOf(blockOf({ ...parts, argument: array([0, 0, array([])]) }))
         assertStructurallySame(defined.statements[0], define(other, array([])))
         assertStructurallySame(defined.exit, ['yield', [array([ref(loopOf(defined, 1).results[0]), ref(other)])]])
@@ -349,6 +358,35 @@ export const proof = /** @type {const} */ ({
         for (const failing of [call, array([call]), array([['...', source]]), capturingCall]) {
             stays(using(source, array([failing])))
         }
+        // A backend that lowers FAST loops itself takes them too: the guard first, then that value, made after the
+        // iterable, where the fold makes it, and the loop, whose variable starts at it.
+        for (const failing of [call, array([call]), capturingCall]) {
+            const [guard, start, loop, ...others] = forOfLoops(using(source, array([failing]))).statements
+            assert(guard?.[0] === 'define' && start?.[0] === 'define' && loop?.[0] === 'loop' && others.length === 0)
+            assertStructurallySame(start[2], failing)
+            assertStructurallySame(loop[1].initial, [0, ref(start[1])])
+        }
+        // A conditional source that is not the guard may give a string, which the fold iterates by character and a
+        // loop would index by unit: there the fold stays, under a name too.
+        const either = /** @type {Value} */ (['if', ref(given), yielding('ab'), yielding('')])
+        const conditional = using(either, fold[4])
+        assertEq(forOfLoops(conditional), conditional)
+        const underName = using(ref(local), fold[4], [define(local, either)])
+        assertEq(forOfLoops(underName), underName)
+        // So it stays for a conditional that tests anything else, or a value that the test would evaluate, or whose
+        // arms are not the guard's; the guard itself, written out, is the loop's.
+        const guardOf = /** @type {(test: Value, value: Value) => Value} */ ((test, value) => ['if', test, yielding(value), yielding(array([['...', value]]))])
+        const others = /** @type {readonly Value[]} */ ([
+            ['if', true, yielding('ab'), yielding('')],
+            guardOf(['instanceof', ['()', source, []], 'Array'], ref(given)),
+            ['if', ['instanceof', ref(given), 'Array'], yielding('ab'), yielding('')],
+        ])
+        for (const other of others) {
+            const kept = using(other, fold[4])
+            assertEq(forOfLoops(kept), kept)
+        }
+        const guarded = forOfLoops(using(guardOf(['instanceof', ref(given), 'Array'], ref(given)), fold[4]))
+        assert(guarded.statements.some(statement => statement[0] === 'loop'))
         // The source must be evaluated once, before any following required work.
         stays(using(['()', source, []], fold[4]))
         const work = define(local + 1, ['()', source, []])
@@ -360,6 +398,10 @@ export const proof = /** @type {const} */ ({
         const moved = _sourceForOf(using(ref(local), fold[4], [prior, closure]))
         assertStructurallySame(moved.statements[0], closure)
         assertStructurallySame(loopOf(moved, 1).source, source)
+        // There every statement keeps its place: the work the source writer moves the guard past stays before it.
+        const kept = forOfLoops(using(ref(local), fold[4], [prior, work])).statements
+        assertStructurallySame(kept.slice(0, 2), [prior, work])
+        assertStructurallySame(kept.map(statement => statement[0]), ['define', 'define', 'define', 'loop'])
     },
     // Graphs produced before tryFold used a recursive helper over
     // [cursor, ...variables]. Spell that helper directly so this proof
@@ -388,5 +430,45 @@ export const proof = /** @type {const} */ ({
         assertEq(ends(skipping.target)(skipping.body).length, 2)
         const breaking = oldLoop('if (x < 0) { return [total]; }')
         assertEq(forOfLoopOf(breaking, 0), null)
+        // Where every statement keeps its place too: an early answer is an array, and the loop's end its variables.
+        assertEq(forOfLoops(breaking), breaking)
+        // A state that is spread into the next call is read by no position: the helper stays, however the loop is to read.
+        const spread = exported(`export default xs => {
+            const items = xs instanceof Array ? xs : [...xs];
+            const step = state => {
+                const total = state[1];
+                const i = state[0];
+                if (i < items.length) {
+                    const x = items[Number(i)];
+                    const next = total + x;
+                    return step([...[i + 1, next]]);
+                }
+                return [total];
+            };
+            return step([0, 0])[0];
+        };`)
+        assertEq(forOfLoops(spread), spread)
+        assertEq(forOfLoopOf(spread, 0), null)
+        // So does one that continues with a state of another size.
+        const short = oldLoop('if (x < 0) { return step([i + 1]); }')
+        assertEq(forOfLoops(short), short)
+        // And one whose first cursor is computed: the state makes it before the first values of the variables, and a
+        // loop would make it after them.
+        const computed = exported(`export default (xs, s) => {
+            const items = xs instanceof Array ? xs : [...xs];
+            const step = state => {
+                const total = state[1];
+                const i = state[0];
+                if (i < items.length) {
+                    const x = items[Number(i)];
+                    const next = total + x;
+                    return step([i + 1, next]);
+                }
+                return [total];
+            };
+            return step([s.i.x, s.j.y])[0];
+        };`)
+        assertEq(forOfLoops(computed), computed)
+        assertEq(forOfLoopOf(computed, 0), null)
     },
 })
