@@ -138,16 +138,13 @@ pub(super) fn trim_end(s: crate::vm::ViewString<'_>, _: Values<'_>) -> Any {
 }
 
 pub(super) fn replace(s: crate::vm::ViewString<'_>, args: Values<'_>) -> Any {
-    s.replace(argument(args, 0).to_any(), argument(args, 1).to_any())
-        .to_any()
+    s.replace(argument(args, 0), argument(args, 1)).to_any()
 }
 
 pub(super) fn replace_all(s: crate::vm::ViewString<'_>, args: Values<'_>) -> Any {
-    s.replace_all(argument(args, 0).to_any(), argument(args, 1).to_any())
-        .to_any()
+    s.replace_all(argument(args, 0), argument(args, 1)).to_any()
 }
 
 pub(super) fn split(s: crate::vm::ViewString<'_>, args: Values<'_>) -> Any {
-    s.split(argument(args, 0).to_any(), argument(args, 1).to_any())
-        .to_any()
+    s.split(argument(args, 0), argument(args, 1)).to_any()
 }

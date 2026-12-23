@@ -41,6 +41,7 @@ import { andRow, asAny, bitwiseNotRow, boolean, complementRow, floats, inOrder, 
 import { records } from '../records/module.f.js'
 import { inline as inlineHinted } from '../inline/module.f.js'
 import { literals } from './literals/module.f.js'
+import { forOfLoops } from '../../edag/to_fast/source/for_of/module.f.js'
 import { represent } from './d1/module.f.js'
 import { lengthRead } from './reads/module.f.js'
 import { everyLoop, filterLoops, locals as callbackLocals, names as callbackNames } from './callbacks/module.f.js'
@@ -56,6 +57,7 @@ import { length } from '../../types/list/module.f.js'
 import { fromValues, values as setValues } from '../../types/string_set/module.f.js'
 import { freeBindings } from '../../js/ast/control/module.f.js'
 import { closuresOf, member } from './group/module.f.js'
+import { guarded, guardedMethod, unstep } from './guard/module.f.js'
 import { aligned, anyOf, globals, binary, bind, bindAll, boxedFor, boxedParts, boxes, breaks, calleeOf, calling, choiceOf, builtOf, codeParams, fixedCall, fixedOf, madeOf, comparable, completes, condition, count, exceeds, exitTerm, firstCast, framedRecord, holding, indexed, left, local, loopTerm, loose, meaning, nameOf, narrow, objectOfRecord, outlinedCall, padded, pickedOf, readsLocal, recordsIn, same, sameTerm, sequence, spreadBy, spreadObject, spreadRecords, stringIs, unary, unwrapped, viaL1, yieldsNone } from './flow/module.f.js'
 import { boundHelpers, boundStatics, helperBodies, helperLength } from './bind/module.f.js'
 
@@ -189,8 +191,10 @@ const statement = (lowerValue, lowerBlock, scope, s, tail, rest) => {
         }
         default: {
             const [, l] = s
-            return l.results.length !== 1 ? no(`a loop with ${count(l.results.length, 'result')} is not in this slice`)
-                : bind(scope, l.results[0], loopTerm(lowerValue, lowerBlock, scope, l, anyOf), rest)
+            if (l.results.length === 1) { return bind(scope, l.results[0], loopTerm(lowerValue, lowerBlock, scope, l, anyOf), rest) }
+            // A loop of any other count of results breaks with a record of their values, which the results then read.
+            const x = loopTerm(lowerValue, lowerBlock, scope, l, anyOf)
+            return x[0] === 'error' ? x : bindTerm(scope, x[1], (next, name) => bindAll(next, l.results, l.results.map((_, j) => field(get(name), `${j}`)), rest))
         }
     }
 }
@@ -1052,101 +1056,6 @@ const errorOf = (scope, table, key) => {
  */
 const flipped = f => ([x, y]) => isPure(x) || isPure(y) ? ok(f(y, x)) : null
 
-/**
- * A member read or a call that goes on by `step`, as the read or call of
- * what it goes on from: `a.b.c` is `(a.b).c` and `o.f(x)` is `(o.f)(x)`,
- * since FunctionalScript has no `this`, and a guarded call `f?.(x)` the
- * guarded call of what it goes on from, with the steps after it. `null`
- * for a step that is asserted, which this slice does not lower.
- *
- * @type {(v: Value, step: Step<Value>) => Value | null}
- */
-const unstep = (v, step) => {
-    // A guarded call takes the steps after it, which it short-circuits.
-    if (step[0] === '|?.()') { return step.length === 2 ? ['?.()', v, step[1]] : ['?.()', v, step[1], step[2]] }
-    /** @type {Value | null} */
-    const head = step[0] === '|.' ? ['.', v, step[1]] : step[0] === '|()' ? ['()', v, step[1]] : null
-    return head === null || step.length === 2 ? head : unstep(head, step[2])
-}
-
-/**
- * `o?.k` or `f?.(...)`, and the steps after it, in a program that links
- * L1: `undefined` where `o` is `undefined` or `null`, which short-circuits
- * the whole chain, arguments included, and else what `first` makes of a
- * binding that stands for `o` at its other kinds, named `o.value`, and the
- * steps after it. `o` is read once, where it stands.
- *
- * @type {(lowerValue: _LowerValue, scope: _Scope, receiver: Value, first: (id: BindingId) => Value, step: Step<Value> | null, what: string) => Result<Term, string>}
- */
-const guarded = (lowerValue, scope, receiver, first, step, what) => {
-    const r = lowerValue(scope, receiver)
-    if (r[0] === 'error') { return r }
-    return pure(scope, r[1], (s, x) => {
-        const no = refuse(s)
-        const t = typeOf(s.ir)(x)
-        if (t[0] === 'error') { return t }
-        // A float or a boolean is boxed, as JavaScript reads its members.
-        const y = asAny(t[1], x)
-        if (y === null) { return no(`${what} of ${show(t[1])} is not in this slice`) }
-        const ty = t[1]
-        const held = ty[0] === 'sealed' ? ty[3] ?? kinds : [isFloat(ty) ? 'number' : 'boolean']
-        /** @type {readonly string[]} */
-        const nullish = held.filter(k => k === 'undefined' || k === 'null')
-        const others = held.filter(k => !nullish.includes(k))
-        const undefined_ = constant('Any', 'undefined')
-        if (others.length === 0) { return ok(undefined_) }
-        // A binding of no FAST binding stands for the receiver where it is no `undefined` or `null`.
-        const id = standIn(s)
-        const head = first(id)
-        const read = step === null ? head : unstep(head, step)
-        if (read === null) { return no(`a guarded or asserted step after ${what} is not in this slice`) }
-        const base = localOf(x, '?.')
-        const binder = `${base}.value`
-        if (nullish.length === 0) { return lowerValue(standsFor(s, id, ['term', y]), read) }
-        /** @type {_Scope} */
-        const narrowed = { ...s, ir: { ...s.ir, locals: [...s.ir.locals, [binder, only(any, ...others)]] } }
-        const inner = standsFor(narrowed, id, ['local', binder])
-        const body = lowerValue(inner, read)
-        return body[0] === 'error' ? body : ok(match(x, [[nullish, null, undefined_], [others, binder, body[1]]]))
-    })
-}
-
-/**
- * `o.name?.(...)` of a method in {@link methods}, in a program that links
- * L1 and its body of `name`: the method of a receiver whose kind has it
- * (an array's or a string's `at`, a string's `charCodeAt`, an array's
- * `every` and `filter`), which L1's body calls as {@link methodCall}
- * does, and of any other receiver the guarded
- * call of its member `name`, which is `undefined` where the member is
- * `undefined` or `null`. `o` is read once, where it stands.
- *
- * @type {(lowerValue: _LowerValue, scope: _Scope, receiver: Value, name: string, items: readonly Item<Value>[], step: Step<Value> | null) => Result<Term, string>}
- */
-const guardedMethod = (lowerValue, scope, receiver, name, items, step) => {
-    const r = lowerValue(scope, receiver)
-    if (r[0] === 'error') { return r }
-    return pure(scope, r[1], (s, x) => {
-        // A binding of no FAST binding stands for the receiver.
-        const id = standIn(s)
-        const inner = standsFor(s, id, ['term', x])
-        /** @type {Value} */
-        const ref = ['ref', id]
-        /** @type {Value} */
-        const called = ['()', ['.', ref, name], items]
-        // FAST escapes a chain by an asserted call, `(o?.k)(x)`, only right after a guarded read, never after a guarded call.
-        const read = step === null ? called : assertNotNullish(unstep(called, step))
-        /** @type {Value} */
-        const isArray = ['instanceof', ref, 'Array']
-        /** @type {Value} */
-        const isString = ['===', ['typeof', ref], 'string']
-        // Only `at` is both an array's and a string's; `charCodeAt` is a string's alone, `every` and `filter` an array's.
-        /** @type {Value} */
-        const owns = name === 'at' ? ['||', isArray, isString] : name === 'charCodeAt' ? isString : isArray
-        return choiceOf(lowerValue, inner, owns, () => lowerValue(inner, read),
-            () => guarded(lowerValue, inner, ['.', ref, name], m => ['()', ['ref', m], items], step, '?.()'))
-    })
-}
-
 /** `a % b` or a bit operator of two floats, as L1's native row `row`, of the operands lowered in their order. @type {(lowerValue: _LowerValue, op: string, row: string, scope: _Scope, vs: readonly Value[]) => Result<Term, string>} */
 const rowOf = (lowerValue, op, row, scope, vs) => {
     const xs = values(lowerValue, scope, vs)
@@ -1899,11 +1808,18 @@ const lowerAvoiding = (signatures, runtime, avoided) => ({ statements, exit }, i
 }
 
 /**
- * {@link lowerAvoiding} with no IR function of `#o` avoided.
+ * {@link lowerAvoiding} with no IR function of `#o` avoided, over the FAST
+ * whose source `for…of` folds are loops again: the source writer's
+ * recovery ([`forOfLoops`](../../edag/to_fast/source/for_of/module.f.js))
+ * turns each `tryFold` of the compiler's canonical shape into a loop over
+ * the items by index, which lowers with no call of L1's `tryFold`, no
+ * callback and no array for each item
+ * ([for-of-arrays.md](../../../doc/sasha-gil/ir/for-of-arrays.md)). A
+ * fold it does not recover stays a call of L1's `tryFold`.
  *
  * @type {(signatures: Readonly<Record<string, Signature>>, runtime?: _LowerRuntime) => (fast: Block, imports?: readonly AstImport[]) => Result<_Made, string>}
  */
-export const lowerMade = (signatures, runtime = null) => lowerAvoiding(signatures, runtime, [])
+export const lowerMade = (signatures, runtime = null) => (fast, imports = []) => lowerAvoiding(signatures, runtime, [])(forOfLoops(fast), imports)
 
 /**
  * The module that {@link lowerMade} makes.
