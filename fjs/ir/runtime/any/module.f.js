@@ -31,7 +31,7 @@ import { patterns, v1EnabledTags } from '../string/short.f.js'
 import { STATIC_STRING, isStaticStringTerm, DYN_REF, FALSE, KIND, NULL, TRUE, UNDEFINED, blockTerm, isNumberTerm, isRefTerm } from '../box/module.f.js'
 import { debugIface as debugHeap, iface as heap } from '../heap/module.f.js'
 import {
-    and, bool, call, canon, constant, eq, f64, f64c, false_, float, fn, from_bits, hint, if_, int, let_,
+    and, assumed, bool, call, canon, constant, eq, f64, f64c, false_, float, fn, from_bits, hint, if_, int, let_,
     make, misuse, n, ne, only, or, own, seal, sealed, shr, signature, to_bits, true_, u, unit, unseal,
 } from '../../module.f.js'
 
@@ -132,7 +132,7 @@ export const heapDefines = {
  * @type {(pairs: readonly (readonly [bigint, bigint])[]) => (b: Term) => Term}
  */
 export const nibbleKind = pairs => b => let_('t', and(shr(b, n(48n)), n(0xFn)), t =>
-    pairs.reduceRight((rest, [nibble, k]) => if_(eq(t, n(nibble)), n(k), rest), misuse('not a value')))
+    pairs.reduceRight((rest, [nibble, k]) => if_(eq(t, n(nibble)), n(k), rest), assumed('not a value')))
 
 /**
  * NaNVM's nibbles, each L0's own kind, 4 string to 8 function: the host's
