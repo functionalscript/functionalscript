@@ -17,6 +17,9 @@ import { fromEntries, mapGet, mapHas } from '../../../../types/map/module.f.js'
 /** @type {(id: BindingId) => Value} */
 export const ref = id => ['ref', id]
 
+/** Whether a value is read without evaluating anything. @type {(value: Value) => boolean} */
+export const established = value => !(value instanceof Array) || value[0] === 'ref'
+
 /**
  * `to[k]` wherever a block reads `from[k]`. The bindings are indexed once, so a body of n reads costs n lookups, not
  * n scans of `from`.
