@@ -120,53 +120,71 @@ export const keys = () => {
 }
 
 /**
- * A group of 8, the most a group holds: member 7 keeps 7 in its code word's
- * bits 48 to 50 and in the low 3 bits of its address, so each member is
- * itself and no other, as a value and as a key of a reference map.
+ * Whether each member of a group of 18 without captures is itself and no
+ * other, as a value and as a key of a reference map: member 17 has the
+ * address of the byte 17 of its group's block, which only an item past its
+ * captures holds. Two such groups, made one after the other, have 36 keys.
  *
  * @type {() => readonly unknown[]}
  */
-export const eight = () => {
-    /** @type {(k: number) => unknown} */
-    const f0 = k => k <= 0 ? f0 : f1(k - 1)
-    /** @type {(k: number) => unknown} */
-    const f1 = k => k <= 0 ? f1 : f2(k - 1)
-    /** @type {(k: number) => unknown} */
-    const f2 = k => k <= 0 ? f2 : f3(k - 1)
-    /** @type {(k: number) => unknown} */
-    const f3 = k => k <= 0 ? f3 : f4(k - 1)
-    /** @type {(k: number) => unknown} */
-    const f4 = k => k <= 0 ? f4 : f5(k - 1)
-    /** @type {(k: number) => unknown} */
-    const f5 = k => k <= 0 ? f5 : f6(k - 1)
-    /** @type {(k: number) => unknown} */
-    const f6 = k => k <= 0 ? f6 : f7(k - 1)
-    /** @type {(k: number) => unknown} */
-    const f7 = k => k <= 0 ? f7 : f0(k - 1)
-    const all = [f0, f1, f2, f3, f4, f5, f6, f7]
-    // member j reached from member 0 by j steps and from member 7 by j + 1; no other member is it; a reference map
-    // keyed by each member gives each its own value
+export const eighteen = () => {
+    /** @type {() => readonly ((k: number) => unknown)[]} */
+    const make = () => {
+        /** @type {(k: number) => unknown} */
+        const f0 = k => k <= 0 ? f0 : f1(k - 1)
+        /** @type {(k: number) => unknown} */
+        const f1 = k => k <= 0 ? f1 : f2(k - 1)
+        /** @type {(k: number) => unknown} */
+        const f2 = k => k <= 0 ? f2 : f3(k - 1)
+        /** @type {(k: number) => unknown} */
+        const f3 = k => k <= 0 ? f3 : f4(k - 1)
+        /** @type {(k: number) => unknown} */
+        const f4 = k => k <= 0 ? f4 : f5(k - 1)
+        /** @type {(k: number) => unknown} */
+        const f5 = k => k <= 0 ? f5 : f6(k - 1)
+        /** @type {(k: number) => unknown} */
+        const f6 = k => k <= 0 ? f6 : f7(k - 1)
+        /** @type {(k: number) => unknown} */
+        const f7 = k => k <= 0 ? f7 : f8(k - 1)
+        /** @type {(k: number) => unknown} */
+        const f8 = k => k <= 0 ? f8 : f9(k - 1)
+        /** @type {(k: number) => unknown} */
+        const f9 = k => k <= 0 ? f9 : f10(k - 1)
+        /** @type {(k: number) => unknown} */
+        const f10 = k => k <= 0 ? f10 : f11(k - 1)
+        /** @type {(k: number) => unknown} */
+        const f11 = k => k <= 0 ? f11 : f12(k - 1)
+        /** @type {(k: number) => unknown} */
+        const f12 = k => k <= 0 ? f12 : f13(k - 1)
+        /** @type {(k: number) => unknown} */
+        const f13 = k => k <= 0 ? f13 : f14(k - 1)
+        /** @type {(k: number) => unknown} */
+        const f14 = k => k <= 0 ? f14 : f15(k - 1)
+        /** @type {(k: number) => unknown} */
+        const f15 = k => k <= 0 ? f15 : f16(k - 1)
+        /** @type {(k: number) => unknown} */
+        const f16 = k => k <= 0 ? f16 : f17(k - 1)
+        /** @type {(k: number) => unknown} */
+        const f17 = k => k <= 0 ? f17 : f0(k - 1)
+        return [f0, f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f11, f12, f13, f14, f15, f16, f17]
+    }
+    /** @type {readonly ((k: number) => unknown)[]} */
+    const all = [...make(), ...make()]
     let m = empty
     let i = 0
-    while (i < 8) {
+    while (i < 36) {
         m = m(/** @type {RefMapKey} */ (all[Number(i)]), i)[1]
         i = i + 1
     }
-    /** @type {readonly unknown[]} */
-    let out = []
-    let j = 0
-    while (j < 8) {
-        const g = all[Number(j)]
-        let others = 0
-        let k = 0
-        while (k < 8) {
-            others = k !== j && all[Number(k)] === g ? others + 1 : others
-            k = k + 1
-        }
-        out = [...out, f0(j) === g && f7(j + 1) === g, others, m(/** @type {RefMapKey} */ (f0(j)))[0]]
-        j = j + 1
+    const keyed = m
+    // member j of each group, reached from its member 0 by j steps and from its member 17 by j + 1
+    /** @type {(start: number, j: number) => readonly unknown[]} */
+    const seen = (start, j) => {
+        const g = all[Number(start + j)]
+        const reached = all[Number(start)](j)
+        return [reached === g && all[Number(start + 17)](j + 1) === g, all.filter(x => x === g).length, keyed(/** @type {RefMapKey} */ (reached))[0]]
     }
-    return [...out, f7(16) === f7]
+    return all.map((_, k) => k < 18 ? seen(0, k) : seen(18, k - 18))
 }
 
 /** A group of two that captures `n`, both members and what the second gives for 0. @type {(n: readonly number[]) => readonly ((k: number) => unknown)[]} */

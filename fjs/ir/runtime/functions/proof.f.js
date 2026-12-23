@@ -32,9 +32,9 @@ export const proof = /** @type {const} */ ({
         assertEq((mostLength << 32n) + 0x7FFF_FFFFn < 0x7FF0_0000_0000_0000n, true)
         assertEq(withFunctions.functions.find(([k]) => k === 'load_text')?.[1].slot, 'load')
         // The word of a member's code keeps its fields apart: the code's index below bit 31, the `length` in bits 32
-        // to 47, the member in 48 to 50 and its mark in 52; a block is 8-aligned, so `member_address` puts the member
-        // in the 3 low bits of its group's address.
-        assertEq(0x7FFF_FFFFn < 1n << 32n && mostLength << 32n < 1n << 48n && 7n << 48n < 1n << 52n, true)
+        // to 47 and the member's mark in 52.
+        assertEq(0x7FFF_FFFFn < 1n << 32n && mostLength << 32n < 1n << 48n, true)
+        // a block is 8-aligned, so a group's address is its reference's without the 3 low bits
         assertEq(BLOCK & 7n, 0n)
     },
     // Both stages type every function. `call` fails where the function throws.
