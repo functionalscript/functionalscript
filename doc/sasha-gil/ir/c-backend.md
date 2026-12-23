@@ -350,10 +350,10 @@ library's admission, reader and effect functions.
 | --- | --- | --- | --- |
 | C1 | What the C emitter reads | **A** the checked IR, as a second emitter, sharing target-neutral helpers with WASM; **B** the WASM AST, as our own wasm2c; **C** first split the WASM emitter into a shared low level and two spellings ([type-system.md](./type-system.md#emitting-wasm-and-rust-from-the-same-module)) | **A**: it reads the same types as WASM and needs no refactor first. B stays WASM-shaped (wasm2c already is that witness). C is the long-run form, and can grow out of A's shared module when a third target comes |
 | C2 | Traps and throws | **A** `setjmp` per host entry, `longjmp` from the trap; **B** a failure flag tested after each call that may fail; **C** abort the process, no recovery | **A**: it is the WASM model, costs one `setjmp` per entry, and keeps R7 recovery. B, if A proves slow |
-| C3 | Memory bounds | **A** reserved 4 GiB plus guard pages in release, explicit checks in debug; **B** explicit checks always; **C** no checks in release | **A**: safe like WASM at no cost (the measurement); B is the fallback for 32-bit hosts. C trades safety for nothing, given A |
-| C4 | Program state | **A** static, one program per process; **B** an instance struct | **A**: simpler and faster; nothing needs two programs in one process yet |
-| C5 | Product results | **A** a `struct` per result shape; **B** out-parameters | **A**: clang and gcc return small structs in registers |
-| C6 | `call_ref` | **A** a static table of function pointers, cast at the call, index and signature checked in every build; **B** a `switch` dispatch per signature | **A**: one indirect call, as `call_indirect` |
+| C3 | Memory bounds | **A** reserved 4 GiB plus guard pages in release, explicit checks in debug; **B** explicit checks always; **C** no checks in release | **Decided (owner, 2026-12-21): A.** Safe like WASM at no cost (the measurement); B is the fallback for 32-bit hosts. C trades safety for nothing, given A |
+| C4 | Program state | **A** static, one program per process; **B** an instance struct | **Decided (owner, 2026-12-21): A.** Simpler and faster; nothing needs two programs in one process yet |
+| C5 | Product results | **A** a `struct` per result shape; **B** out-parameters | **Decided (owner, 2026-12-21): A.** clang and gcc return small structs in registers |
+| C6 | `call_ref` | **A** a static table of function pointers, cast at the call, index and signature checked in every build; **B** a `switch` dispatch per signature | **Decided (owner, 2026-12-21): A.** one indirect call, as `call_indirect` |
 | C7 | Compilers | **A** clang and gcc on Linux and macOS, MSVC later; **B** MSVC from the start | **Decided (owner, 2026-12-21): clang and gcc, both supported; MSVC is not planned.** Two compilers also check each other (see [Tests](#tests)). The default compiler is picked by the c4 benchmark: clang 20+ against gcc 15, at `-O2` and `-O3`, with and without `-march=native` |
 | C8 | Run proofs in CI | **A** run proofs that call the system C compiler, required on jobs that have one; **B** golden text proofs only | **Decided (owner, 2026-12-21): A.** Golden text alone cannot show that the C computes the right bits; [`fjs/ir/c/proof.mjs`](../../../fjs/ir/c/proof.mjs) builds with each of clang and gcc that a job has |
 | C9 | Output files | **A** N translation units plus a header, N an option; **B** one file | **A**: one 350 MB file cannot build in parallel |
@@ -391,6 +391,14 @@ emitter's code and from the C built by clang 18 and gcc 13 at `-O0` and
 Since C8 was decided, [`fjs/ir/c/proof.mjs`](../../../fjs/ir/c/proof.mjs)
 runs the same comparison in CI, at `-O2`, on every job that has clang or
 gcc, Windows aside.
+
+Slice c2 comes in three parts, so that each waits only on its own
+choices: **c2a** sealed types, `seal`/`unseal`/`release`, a `match` of a
+sealed type through its `kind`, and calls of interfaces as `extern` C
+functions that the host defines; **c2b** constants and `init`, `code` and
+`call_ref` (C4, C6); **c2c** L0 `Memory` and the reserved buffer, string
+literals, `start` and the data segment (C3). The checker still takes no
+result of more than one value, so no part needs a `struct` result (C5).
 
 The earlier rough estimate was 2–3 weeks to M3. c1–c4 are about a week of
 emitter and host work. c5–c7 depend on lowering time: building the

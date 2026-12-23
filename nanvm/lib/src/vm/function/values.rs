@@ -53,7 +53,7 @@ impl<'a> Values<'a> {
 
 impl<'a> From<&'a Array> for Values<'a> {
     fn from(array: &'a Array) -> Self {
-        Self(ViewAny::slice(array.as_slice()))
+        Self(array.as_slice())
     }
 }
 

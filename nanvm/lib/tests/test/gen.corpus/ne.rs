@@ -84,18 +84,18 @@ pub fn run() {
     static LITERAL_8: StaticString = { static UNITS: [u8; 2] = *b"12"; ascii(&UNITS) };
     check("twelveByStringTwelve", || { strict_ne(BigInt::from_static(&LITERAL_5).to_any().view(), String::from_static(&LITERAL_8).to_any().view()) }, true.to_any());
     check("twelveByStringTwelveSwapped", || { strict_ne(String::from_static(&LITERAL_8).to_any().view(), BigInt::from_static(&LITERAL_5).to_any().view()) }, true.to_any());
-    check("arrayByItself", || { strict_ne(empty_array.clone().view(), empty_array.clone().view()) }, false.to_any());
-    check("arrayByItselfSwapped", || { strict_ne(empty_array.clone().view(), empty_array.clone().view()) }, false.to_any());
+    check("arrayByItself", || { strict_ne(empty_array.view(), empty_array.view()) }, false.to_any());
+    check("arrayByItselfSwapped", || { strict_ne(empty_array.view(), empty_array.view()) }, false.to_any());
     check("arrayByEqualArray", || { strict_ne(({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }).view(), ({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }).view()) }, true.to_any());
     check("arrayByEqualArraySwapped", || { strict_ne(({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }).view(), ({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }).view()) }, true.to_any());
-    check("stringArrayByItself", || { strict_ne(string_array.clone().view(), string_array.clone().view()) }, false.to_any());
-    check("stringArrayByItselfSwapped", || { strict_ne(string_array.clone().view(), string_array.clone().view()) }, false.to_any());
-    check("objectByItself", || { strict_ne(object.clone().view(), object.clone().view()) }, false.to_any());
-    check("objectByItselfSwapped", || { strict_ne(object.clone().view(), object.clone().view()) }, false.to_any());
-    check("objectByEqualObject", || { strict_ne(object.clone().view(), ({ static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_4, StaticAny::string(&LITERAL_4))]); Object::from_static(&VALUE).to_any() }).view()) }, true.to_any());
-    check("objectByEqualObjectSwapped", || { strict_ne(({ static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_4, StaticAny::string(&LITERAL_4))]); Object::from_static(&VALUE).to_any() }).view(), object.clone().view()) }, true.to_any());
-    check("functionByItself", || { strict_ne(first.clone().view(), first.clone().view()) }, false.to_any());
-    check("functionByItselfSwapped", || { strict_ne(first.clone().view(), first.clone().view()) }, false.to_any());
+    check("stringArrayByItself", || { strict_ne(string_array.view(), string_array.view()) }, false.to_any());
+    check("stringArrayByItselfSwapped", || { strict_ne(string_array.view(), string_array.view()) }, false.to_any());
+    check("objectByItself", || { strict_ne(object.view(), object.view()) }, false.to_any());
+    check("objectByItselfSwapped", || { strict_ne(object.view(), object.view()) }, false.to_any());
+    check("objectByEqualObject", || { strict_ne(object.view(), ({ static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_4, StaticAny::string(&LITERAL_4))]); Object::from_static(&VALUE).to_any() }).view()) }, true.to_any());
+    check("objectByEqualObjectSwapped", || { strict_ne(({ static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_4, StaticAny::string(&LITERAL_4))]); Object::from_static(&VALUE).to_any() }).view(), object.view()) }, true.to_any());
+    check("functionByItself", || { strict_ne(first.view(), first.view()) }, false.to_any());
+    check("functionByItselfSwapped", || { strict_ne(first.view(), first.view()) }, false.to_any());
     static LITERAL_9: StaticString = { static UNITS: [u8; 14] = *b"(...$0)=>$0[0]"; ascii(&UNITS) };
     check("functionBySameText", || {
         strict_ne(({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_2(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {

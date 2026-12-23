@@ -28,7 +28,7 @@ import { assertOk } from '../../asserts/module.f.js'
 import { write } from '../../media/wasm/binary/write/module.f.js'
 import { bitsOf } from '../../types/number/module.f.js'
 import { check } from '../check/module.f.js'
-import { fits } from '../module.f.js'
+import { fits, interfacesOf, u } from '../module.f.js'
 import { emit as emitWasm } from '../wasm/module.f.js'
 import { emit } from './module.f.js'
 import { modules } from './testlib.f.js'
@@ -122,6 +122,14 @@ const driver = (text, cases) => [
 /** The scalars of a parameter or a result: none of `unit` and `never`, else the one it is. @type {(t: Type) => readonly Type[]} */
 const scalarsOf = t => (t[0] === 'product' && t[1].length === 0) || (t[0] === 'sum' && t[1].length === 0) ? [] : [t]
 
+/** A scalar as the word that carries it: a sealed value's carrier, as an unsigned range, and any other scalar itself. @type {(m: Module, t: Type) => Type} */
+const wordOf = (m, t) => {
+    if (t[0] !== 'sealed') { return t }
+    const [, module, name] = t
+    const types = interfacesOf(m).find(([k]) => k === module)?.[1].types ?? []
+    return types.find(([k]) => k === name)?.[1].carrier === 'i64' ? u(64) : u(32)
+}
+
 /** The answers of the cases by the WASM emitter's module, in the host's engine. @type {(m: Module, cases: readonly (readonly [string, readonly Type[], readonly Type[], readonly (bigint | number)[]])[]) => readonly string[]} */
 const wasmAnswers = (m, cases) => {
     const instance = new WebAssembly.Instance(new WebAssembly.Module(new Uint8Array(write(emitWasm(assertOk(check(m)), false)))), {})
@@ -141,8 +149,8 @@ const runs = m => () => {
     const exported = new Set(m.exports)
     const cases = checked.functions.flatMap(([name, f]) => {
         if (!exported.has(name) || endless.includes(name)) { return [] }
-        const params = f.params.flatMap(([, t]) => scalarsOf(t))
-        const results = scalarsOf(f.result)
+        const params = f.params.flatMap(([, t]) => scalarsOf(t)).map(t => wordOf(m, t))
+        const results = scalarsOf(f.result).map(t => wordOf(m, t))
         return casesOf(params.map(t => inputs(t, bounded.includes(name)))).map(args => /** @type {const} */ ([name, params, results, args]))
     })
     const expected = wasmAnswers(m, cases)
