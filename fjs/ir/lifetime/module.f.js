@@ -34,11 +34,19 @@
  *   constant, a borrow or a `match` whose arms answer such values, binds
  *   it as it is, leaning on the locals that it reads, which live while it
  *   does: nothing drops it, and a use that takes it over copies it.
- * - **A product borrows.** One that holds a sealed value leans on the
- *   locals that it was made from, which live while it does, and nothing
- *   copies or drops it. So a field of a sealed type that it is made with is
- *   a local or a field of another product: the checker refuses one that
- *   would have to be owned.
+ * - **A product takes its fields as its context takes it**, as the
+ *   [owned-stage check](../check/owned/module.f.js) says: one that a `let`,
+ *   a region or a `br` takes over takes over each field of a sealed type,
+ *   which moves a local at its last use and copies it anywhere else, and
+ *   one that is only read borrows them. A `let` of a product that holds a
+ *   sealed value binds a product local, whose fields are locals of their
+ *   own, named `p[k]`: a field moves at its last use and is copied where it
+ *   is taken over before, and what is left of the fields is dropped where
+ *   the `let` ends. A read of the product reads each field, so a field is
+ *   live while the product is: it moves at the last use of the product, and
+ *   a field taken over before it is a copy. A `get` of the product that is
+ *   taken over is a product of its fields, each so taken. So a region, a
+ *   loop among them, may answer a product of what it owns.
  * - **What a scope still owns is dropped where it ends**, after its value
  *   is computed: a `let`'s local, an `own` parameter, a loop's parameter.
  *   What one arm of a `match` consumed, each other arm drops. A term of
@@ -73,6 +81,7 @@
  *
  * @import { Result } from '../../types/result/types.ts'
  * @import { OrderedMap } from '../../types/ordered_map/types.ts'
+ * @import { List } from '../../types/list/types.ts'
  * @import { ConstantOf, FunctionOf, Interface, LoopParamOf, Module, Sealed, SealedDef, Signature, Term, Type, Typed, TypedArm, TypedTerm } from '../types.ts'
  * @import { _Env, _Frame, _Go, _Local, _Mode, _Name, _Step, _Steps } from './private.ts'
  */
@@ -81,8 +90,10 @@ import { assert, assertNotNullish } from '../../asserts/module.f.js'
 import { error, ok, okList } from '../../types/result/module.f.js'
 import { at, empty, fromEntries, setReplace } from '../../types/ordered_map/module.f.js'
 import { checkPlain } from '../check/module.f.js'
-import { definedBy, equal, freshName, inside, interfacesOf, isCopy, isOwn, leaves, never } from '../module.f.js'
+import { definedBy, equal, fieldName, freshName, inside, interfacesOf, isCopy, isLocalName, isOwn, isWithin, leaves, never } from '../module.f.js'
 import { quote, show } from '../print/module.f.js'
+import { concat } from '../../types/list/module.f.js'
+import { toArray } from '../../types/list/alt/module.f.js'
 
 // sets of names, as lists
 
@@ -94,6 +105,15 @@ const minus = (a, b) => a.filter(x => !b.includes(x))
 
 /** The names of `a`, then those of `b` that `a` does not have. @type {(a: readonly string[], b: readonly string[]) => readonly string[]} */
 const union = (a, b) => [...a, ...minus(b, a)]
+
+/** Whether a name is `x` or one of its fields' `x[k]`, at any depth. */
+const within = isWithin
+
+/** Whether two names read the same local: one is the other, or a field of it. @type {(x: string, y: string) => boolean} */
+const overlap = (x, y) => within(x)(y) || within(y)(x)
+
+/** The names of `a` that are none of `xs` and no field of one. @type {(a: readonly string[], xs: readonly string[]) => readonly string[]} */
+const without = (a, xs) => a.filter(y => !xs.some(x => within(x)(y)))
 
 // terms
 
@@ -135,22 +155,39 @@ const isSimple = (env, [, t]) => t[0] === 'get' || t[0] === 'lit' || t[0] === 'c
  */
 const completes = ([type]) => !equal(type, never)
 
-/** The locals that a term reads. @type {(t: Typed) => readonly string[]} */
+/**
+ * The name that a chain of fields of a local reads, `p[k]` for a field `k`
+ * of `p`, at any depth, which is the local that the field is where `p` is a
+ * product local; `null` for any other term.
+ *
+ * @type {(t: TypedTerm) => string | null}
+ */
+const pathOf = t => {
+    if (t[0] === 'get') { return t[1] }
+    if (t[0] !== 'field') { return null }
+    const p = pathOf(t[1][1])
+    return p === null ? null : fieldName(p, t[2])
+}
+
+/** The locals that a term reads, a field of a local by its name `p[k]`. @type {(t: Typed) => readonly string[]} */
 const free = ([, t]) => {
     /** @type {(ts: readonly Typed[]) => readonly string[]} */
     const all = ts => ts.reduce((r, x) => union(r, free(x)), nothing)
     switch (t[0]) {
         case 'get': { return [t[1]] }
-        case 'let': { return union(free(t[2]), minus(free(t[3]), [t[1]])) }
+        case 'let': { return union(free(t[2]), without(free(t[3]), [t[1]])) }
         case 'op': { return all(t[2]) }
         case 'call': { return all(t[3]) }
         case 'call_ref': { return all([t[1], ...t[2]]) }
         case 'make': { return all(t[1].map(([, x]) => x)) }
-        case 'field': { return free(t[1]) }
+        case 'field': {
+            const p = pathOf(t)
+            return p === null ? free(t[1]) : [p]
+        }
         case 'variant': { return free(t[3]) }
-        case 'match': { return t[2].reduce((r, [, binder, body]) => union(r, minus(free(body), binder === null ? nothing : [binder])), free(t[1])) }
+        case 'match': { return t[2].reduce((r, [, binder, body]) => union(r, without(free(body), binder === null ? nothing : [binder])), free(t[1])) }
         case 'block': { return free(t[3]) }
-        case 'loop': { return union(all(t[2].map(([, , first]) => first)), minus(free(t[3]), t[2].map(([k]) => k))) }
+        case 'loop': { return union(all(t[2].map(([, , first]) => first)), without(free(t[3]), t[2].map(([k]) => k))) }
         case 'br': { return free(t[2]) }
         default: { return nothing }
     }
@@ -173,6 +210,9 @@ const bound = ([, t]) => {
         default: { return nothing }
     }
 }
+
+/** Why a function with a local of a name that a field's may be is refused. @type {(fn: string, x: string) => string} */
+const notLocal = (fn, x) => `${fn}: a local is named ${x}, and a name with [ is a field's`
 
 // new names
 
@@ -202,20 +242,135 @@ const localOf = (env, x) => assertNotNullish(at(x)(env.locals))
 /** A scope with one more local. @type {(env: _Env, x: string, l: _Local) => _Env} */
 const bind = (env, x, l) => ({ ...env, locals: setReplace(x)(l)(env.locals) })
 
-/** The locals that a local leans on: what a product was made from, and nothing for any other local. @type {(env: _Env, x: string) => readonly string[]} */
+/**
+ * The local that a name reads: the local of that name, or for a field `p[k]`
+ * of a local that is no product local, the local `p`.
+ *
+ * @type {(env: _Env, x: string) => _Local}
+ */
+const localAt = (env, x) => {
+    const l = at(x)(env.locals)
+    return l !== undefined && l !== null ? l : localAt(env, x.slice(0, x.lastIndexOf('[')))
+}
+
+/** The locals that a local leans on: what a borrow that a `let` binds is read from, and nothing for any other local. @type {(env: _Env, x: string) => readonly string[]} */
 const leansOn = (env, x) => {
-    const l = localOf(env, x)
+    const l = localAt(env, x)
     return l[0] === 'view' ? l[1] : nothing
 }
 
-/** The locals that a term reads, with those that the products among them lean on. @type {(env: _Env, t: Typed) => readonly string[]} */
-const readsOf = (env, t) => free(t).reduce((r, x) => union(r, leansOn(env, x)), free(t))
+/**
+ * The locals that the value of a term is read from, where the value is a
+ * counted one that a `let` borrows: a local is read from itself, a `match`
+ * from what its arms that complete are, a name that an arm binds standing
+ * for what the operand is read from, and a term of any other kind from all
+ * that it reads.
+ *
+ * @type {(x: Typed) => readonly string[]}
+ */
+const lentFrom = x => {
+    const [, t] = x
+    switch (t[0]) {
+        case 'get': { return [t[1]] }
+        case 'match': {
+            return t[2].reduce(
+                /** @type {(r: readonly string[], arm: TypedArm) => readonly string[]} */
+                (r, [, binder, body]) => {
+                    if (!completes(body)) { return r }
+                    const from = lentFrom(body)
+                    return union(r, binder !== null && from.includes(binder) ? union(without(from, [binder]), lentFrom(t[1])) : from)
+                },
+                nothing)
+        }
+        default: { return free(x) }
+    }
+}
 
-/** Whether a local is read after a term: itself, or a product that leans on it. @type {(env: _Env, x: string, live: readonly string[]) => boolean} */
-const isLive = (env, x, live) => live.includes(x) || live.some(y => leansOn(env, y).includes(x))
+/**
+ * The locals that a value which a `let` borrows leans on: the locals that
+ * it is read from, with those that these lean on.
+ *
+ * @type {(env: _Env, t: Typed) => readonly string[]}
+ */
+const readsOf = (env, t) => {
+    const names = lentFrom(t)
+    return names.reduce((r, x) => union(r, leansOn(env, x)), names)
+}
 
-/** The local that binds a value of a type, from its initializer: owned, a product that leans on what its initializer reads, or plain. @type {(env: _Env, t: Type, e: Typed) => _Local} */
-const bindingOf = (env, t, e) => counted(env, t) ? ['own', t] : holds(env, t) ? ['view', readsOf(env, e)] : ['plain']
+/** A scope with a local more that its region owns, noted with the number of its binding. @type {(env: _Env, x: string) => _Env} */
+const hold = (env, x) => ({ ...env, held: setReplace(x)(/** @type {const} */ ([env.next, x]))(env.held), next: env.next + 1 })
+
+/**
+ * A scope for a term whose value is not given on as it is: a part of a term,
+ * or the value of a `let`. Nothing that is bound so far is dropped before
+ * such a value is used.
+ *
+ * @type {(env: _Env) => _Env}
+ */
+const aside = env => ({ ...env, since: env.next })
+
+/** The binding of a local that its region owns, or of a name that stands for one; null of any other name. @type {(env: _Env, x: string) => readonly [number, string] | null} */
+const heldAt = (env, x) => at(x)(env.held) ?? null
+
+/**
+ * A term whose value is lent, written: refused where the value, of a
+ * counted type, is read from a local that the region owns and drops before
+ * the value is given, one bound since the value's way out began, which the
+ * term itself did not consume. A function that lends answers a borrow, and
+ * none of its own value, which no caller would drop.
+ *
+ * @type {(env: _Env, typed: Typed, owned: readonly string[], step: _Step) => Result<_Step, string>}
+ */
+const lentStep = (env, typed, owned, step) => {
+    if (!counted(env, typed[0])) { return ok(step) }
+    const reads = free(typed)
+    const found = reads.reduce((r, x) => union(r, leansOn(env, x)), reads).flatMap(x => {
+        const h = heldAt(env, x)
+        return h !== null && h[0] >= env.since && !(owned.includes(h[1]) && !step.owned.includes(h[1])) ? [h[1]] : []
+    })
+    return found.length === 0 ? ok(step) : no(env, `the function lends its result, which is read from ${found[0]}, a value that it owns`)
+}
+
+/**
+ * Whether a local is read after a term: itself, a field of it or what it is
+ * a field of, or a product that leans on one of those.
+ *
+ * @type {(env: _Env, x: string, live: readonly string[]) => boolean}
+ */
+const isLive = (env, x, live) => live.some(y => overlap(x, y) || leansOn(env, y).some(z => overlap(x, z)))
+
+/** The name of the local that a field `key` of the product local `p` is. @type {(p: string, key: string) => string} */
+const partOf = fieldName
+
+/**
+ * The locals that bind a value of a type to `x`, read as `at`, where it is
+ * a field of the product local `root`, outermost first: owned where the type
+ * is counted, a product local of its fields where it is a product that holds
+ * a counted value, and plain otherwise.
+ *
+ * @type {(env: _Env, x: string, t: Type, root: string, at: Term) => readonly (readonly [string, _Local])[]}
+ */
+const partsOf = (env, x, t, root, at) => counted(env, t) ? [[x, ['own', t, [root, at]]]]
+    : t[0] === 'product' && holds(env, t) ? [[x, ['parts', t[1].map(([k]) => k)]], ...t[1].flatMap(([k, f]) => partsOf(env, partOf(x, k), f, root, ['field', at, k]))]
+    : [[x, ['plain']]]
+
+/**
+ * The name of the local that a term names, a `get`'s or a field's of a
+ * product local, at any depth, and the term without its types; `null` for
+ * any other term.
+ *
+ * @type {(env: _Env, t: Typed) => readonly [string, Term] | null}
+ */
+const nameOf = (env, [, t]) => {
+    if (t[0] === 'get') { return [t[1], t] }
+    if (t[0] !== 'field') { return null }
+    const p = nameOf(env, t[1])
+    const l = p === null ? undefined : at(p[0])(env.locals)
+    return p !== null && l !== undefined && l !== null && l[0] === 'parts' ? [partOf(p[0], t[2]), ['field', p[1], t[2]]] : null
+}
+
+/** The local that binds a value of a type that is no product of a counted value: owned where the type is counted, and plain otherwise. @type {(env: _Env, t: Type) => _Local} */
+const bindingOf = (env, t) => counted(env, t) ? ['own', t] : ['plain']
 
 /**
  * Whether a term answers a borrow, which its context copies where it keeps
@@ -238,6 +393,25 @@ const isLent = (env, [type, t]) => {
     }
 }
 
+/**
+ * The locals that a `let` of `x` binds for its value `e`: a borrow that
+ * leans on what the value reads where it is `lent`, a product local, each
+ * of whose fields is a local of its own, for a product of a counted value,
+ * and otherwise as {@link bindingOf} says.
+ *
+ * @type {(env: _Env, x: string, e: Typed, lent: boolean) => readonly (readonly [string, _Local])[]}
+ */
+const localsOf = (env, x, e, lent) => {
+    const [t] = e
+    return lent ? [[x, ['view', readsOf(env, e)]]] : t[0] === 'product' && holds(env, t) ? partsOf(env, x, t, x, ['get', x]) : [[x, bindingOf(env, t)]]
+}
+
+/** A scope with some locals more. @type {(env: _Env, locals: readonly (readonly [string, _Local])[]) => _Env} */
+const bindAll = (env, locals) => locals.reduce((r, [k, l]) => bind(r, k, l), env)
+
+/** The number of counted values that a value of a type holds. @type {(env: _Env, t: Type) => number} */
+const countOf = (env, t) => counted(env, t) ? 1 : t[0] === 'product' ? t[1].reduce((r, [, f]) => r + countOf(env, f), 0) : 0
+
 /** How a value of a type is given where a region takes it: owned, where the type is counted. @type {(env: _Env, t: Type) => _Mode} */
 const modeOf = (env, t) => counted(env, t) ? 'take' : 'read'
 
@@ -259,11 +433,13 @@ const dupOf = (env, t, e, what) => {
 const dropOf = (env, x) => {
     const l = localOf(env, x)
     assert(l[0] === 'own')
-    const [, t] = l
+    const [, t, part] = l
     const { drop } = defOf(env, t)
     if (drop === undefined) { return no(env, `${x} is left over, and ${show(t)} is linear: nothing drops it`) }
+    /** @type {Term} */
+    const read = part === undefined ? ['get', x] : part[1]
     // A type that the module defines is dropped on its bits, which `release` takes over from the local.
-    return ok(t[1] === env.own ? ['call', 'self', drop, [['op', 'release', [['get', x]]]]] : ['call', t[1], drop, [['get', x]]])
+    return ok(t[1] === env.own ? ['call', 'self', drop, [['op', 'release', [read]]]] : ['call', t[1], drop, [read]])
 }
 
 /** Terms done in their order, each bound to a new name that nothing reads, then `last`. @type {(env: _Env, terms: readonly Term[], last: Term, n: number) => readonly [Term, number]} */
@@ -388,11 +564,25 @@ const named = (env, typed, n) => {
                 xs => ['call_ref', xs[0], xs.slice(1)])
         }
         case 'make': {
+            // A field that may leave the product, by a `br` or a throw, and each before it that does something, is
+            // bound to a new local around it, so that what the fields before it own is in locals, which the exit drops.
             const [xs, n1] = each(t[1].map(([, x]) => x), n)
-            return [[type, ['make', t[1].map(([k], j) => [k, xs[Number(j)]])]], n1]
+            return settle(env, type, xs, lastLeaving(xs, true), n1, ys => ['make', t[1].map(([k], j) => [k, ys[Number(j)]])])
         }
         case 'field': {
             const [[e], n1] = each([t[1]], n)
+            // A field of a product that is made there of values that do nothing is that field's value: the
+            // product takes nothing over, so that a value that is only borrowed there needs no copy.
+            if (e[1][0] === 'make' && e[1][1].every(([, x]) => isSimple(env, x))) {
+                return [assertNotNullish(e[1][1].find(([k]) => k === t[2]))[1], n1]
+            }
+            // A product that is computed there and holds a counted value is bound to a local first, which owns
+            // what the product does or borrows it, so that nothing that it holds is dropped before the field is
+            // read, and what is left of it is dropped after.
+            if (pathOf(e[1]) === null && e[1][0] !== 'get' && holds(env, e[0])) {
+                const [y, n2] = fresh(env.taken, n1)
+                return [[type, ['let', y, e, [type, ['field', [e[0], ['get', y]], t[2]]]]], n2]
+            }
             return [[type, ['field', e, t[2]]], n1]
         }
         case 'variant': {
@@ -417,10 +607,13 @@ const named = (env, typed, n) => {
             return settle(env, type, firsts, lastLeaving(firsts, false), n2, xs => ['loop', t[1], t[2].map(([k, x], j) => [k, x, xs[Number(j)]]), body])
         }
         case 'br': {
-            const [[e], n1] = each([t[2]], n)
-            const [of, v] = e
-            if (v[0] !== 'make') { return [[type, ['br', t[1], e]], n1] }
-            const fields = v[1].map(([, x]) => x)
+            const [of, v] = t[2]
+            if (v[0] !== 'make') {
+                const [[e], n1] = each([t[2]], n)
+                return [[type, ['br', t[1], e]], n1]
+            }
+            // The fields of a product that a `br` gives are bound around the `br`, not around the product.
+            const [fields, n1] = each(v[1].map(([, x]) => x), n)
             return settle(env, type, fields, lastLeaving(fields, true), n1, xs => ['br', t[1], [of, ['make', v[1].map(([k], j) => [k, xs[Number(j)]])]]])
         }
         default: { return [typed, n] }
@@ -449,17 +642,39 @@ const sequence = (go, env, items, owned, live, n) => {
 }
 
 /**
- * A `get`: a local of no sealed type, or one that its context borrows, as
- * it is; an owned local at its last use, where its context takes it over,
- * moved; and anywhere else that its context takes it over, a copy.
+ * A `get`, or a field of a product local, `term` the read of the local `x`:
+ * a local of no sealed type, or one that its context borrows, as it is; an
+ * owned local at its last use, where its context takes it over, moved; and
+ * anywhere else that its context takes it over, a copy. A product local
+ * that its context takes over moves whole at its last use, where it still
+ * owns every field, and is a product of its fields, each so taken, otherwise.
  *
- * @type {(env: _Env, type: Type, x: string, mode: _Mode, owned: readonly string[], live: readonly string[], n: number) => Result<_Step, string>}
+ * @type {(env: _Env, type: Type, x: string, term: Term, mode: _Mode, owned: readonly string[], live: readonly string[], n: number) => Result<_Step, string>}
  */
-const getStep = (env, type, x, mode, owned, live, n) => {
-    /** @type {Term} */
-    const term = ['get', x]
-    if (!counted(env, type) || mode === 'read') { return ok({ term, owned, n }) }
+const getStep = (env, type, x, term, mode, owned, live, n) => {
+    const local = localOf(env, x)
+    if (local[0] === 'parts' && mode === 'take' && type[0] === 'product') {
+        // At its last use with every field still owned, the product moves whole, in one walk of the owned locals.
+        if (!isLive(env, x, live)) {
+            const rest = owned.filter(y => !within(x)(y))
+            if (owned.length - rest.length === countOf(env, type)) { return ok({ term, owned: rest, n }) }
+        }
+        let o = owned
+        let m = n
+        /** @type {List<readonly [string, Term]>} */
+        let fields = null
+        for (const [k, f] of type[1]) {
+            const r = getStep(env, f, partOf(x, k), ['field', term, k], mode, o, live, m)
+            if (r[0] === 'error') { return r }
+            o = r[1].owned
+            m = r[1].n
+            fields = concat(fields)([[k, r[1].term]])
+        }
+        return ok({ term: ['make', toArray(fields)], owned: o, n: m })
+    }
+    if (mode === 'read' || !holds(env, type)) { return ok({ term, owned, n }) }
     if (owned.includes(x) && !isLive(env, x, live)) { return ok({ term, owned: minus(owned, [x]), n }) }
+    assert(type[0] === 'sealed', type)
     const d = dupOf(env, type, term, x)
     return d[0] === 'error' ? d : ok({ term: d[1], owned, n })
 }
@@ -474,19 +689,21 @@ const getStep = (env, type, x, mode, owned, live, n) => {
  * @type {(go: _Go, env: _Env, x: string, e: Typed, body: Typed, mode: _Mode, owned: readonly string[], live: readonly string[], n: number) => Result<_Step, string>}
  */
 const letStep = (go, env, x, e, body, mode, owned, live, n) => {
+    // A product that only reads what a local or a field holds is borrowed, as a counted value that is lent is.
     const lent = isLent(env, e)
-    const v = go(env, e, lent ? 'read' : 'take', owned, union(live, minus(free(body), [x])), n)
+    const v = go(aside(env), e, lent ? 'read' : 'take', owned, union(live, without(free(body), [x])), n)
     if (v[0] === 'error') { return v }
     const { term: init, owned: o1, n: n1 } = v[1]
-    /** @type {_Local} */
-    const local = lent ? ['view', readsOf(env, e)] : bindingOf(env, e[0], e)
-    const inner = bind(env, x, local)
-    const b = go(inner, body, mode, local[0] === 'own' ? [...o1, x] : o1, live, n1)
+    const locals = localsOf(env, x, e, lent)
+    const mine = locals.flatMap(([k, l]) => l[0] === 'own' ? [k] : [])
+    const inner = mine.reduce(hold, bindAll(env, locals))
+    const b = go(inner, body, mode, [...o1, ...mine], live, n1)
     if (b[0] === 'error') { return b }
     const { term: rest, owned: o2, n: n2 } = b[1]
-    if (!completes(body) || !o2.includes(x)) { return ok({ term: ['let', x, init, rest], owned: o2, n: n2 }) }
-    const d = after(inner, rest, [x], n2)
-    return d[0] === 'error' ? d : ok({ term: ['let', x, init, d[1][0]], owned: minus(o2, [x]), n: d[1][1] })
+    const left = mine.filter(k => o2.includes(k))
+    if (!completes(body) || left.length === 0) { return ok({ term: ['let', x, init, rest], owned: o2, n: n2 }) }
+    const d = after(inner, rest, left, n2)
+    return d[0] === 'error' ? d : ok({ term: ['let', x, init, d[1][0]], owned: minus(o2, left), n: d[1][1] })
 }
 
 /**
@@ -499,17 +716,28 @@ const letStep = (go, env, x, e, body, mode, owned, live, n) => {
  * @type {(go: _Go, env: _Env, mode: _Mode, operand: Typed, arms: readonly TypedArm[], owned: readonly string[], live: readonly string[], n: number) => Result<_Step, string>}
  */
 const matchStep = (go, env, mode, operand, arms, owned, live, n) => {
-    const later = arms.reduce((r, [, binder, body]) => union(r, minus(free(body), binder === null ? nothing : [binder])), live)
-    const o = go(env, operand, 'read', owned, later, n)
+    const later = arms.reduce((r, [, binder, body]) => union(r, without(free(body), binder === null ? nothing : [binder])), live)
+    const o = go(aside(env), operand, 'read', owned, later, n)
     if (o[0] === 'error') { return o }
     const { term: e, owned: from, n: n1 } = o[1]
     const inside = union(live, free(operand))
+    // A name that an arm binds borrows the operand: it stands for the local that the operand is read from.
+    const reads = arms.some(([, binder]) => binder !== null) ? free(operand) : nothing
+    const lender = reads.reduce((r, x) => union(r, leansOn(env, x)), reads).flatMap(x => {
+        const h = heldAt(env, x)
+        return h === null ? [] : [h]
+    })
+    /** @type {(binder: string) => _Env} */
+    const lent = binder => {
+        const e = bind(env, binder, ['borrow'])
+        return lender.length === 0 ? e : { ...e, held: setReplace(binder)(lender[0])(e.held) }
+    }
     /** @type {(acc: Result<readonly [readonly (readonly [TypedArm, _Step])[], number], string>, arm: TypedArm) => Result<readonly [readonly (readonly [TypedArm, _Step])[], number], string>} */
     const walk = (acc, arm) => {
         if (acc[0] === 'error') { return acc }
         const [done, m] = acc[1]
         const [, binder, body] = arm
-        const r = binder === null ? go(env, body, mode, from, live, m) : go(bind(env, binder, ['borrow']), body, mode, from, inside, m)
+        const r = binder === null ? go(env, body, mode, from, live, m) : go(lent(binder), body, mode, from, inside, m)
         return r[0] === 'error' ? r : ok([[...done, [arm, r[1]]], r[1].n])
     }
     const walked = arms.reduce(walk, ok([[], n1]))
@@ -539,14 +767,17 @@ const matchStep = (go, env, mode, operand, arms, owned, live, n) => {
  * @type {(go: _Go, env: _Env, mode: _Mode, label: string, params: readonly (readonly [string, Type, Typed])[], body: Typed, owned: readonly string[], live: readonly string[], n: number) => Result<_Step, string>}
  */
 const loopStep = (go, env, mode, label, params, body, owned, live, n) => {
+    // A parameter that is a product of a counted value would borrow its fields, which no term of this slice does.
+    const nested = params.find(([, x]) => x[0] === 'product' && holds(env, x))
+    if (nested !== undefined) { return no(env, `${nested[0]} of loop ${label} is a product that holds a sealed value: not in this slice`) }
     /** @type {readonly (readonly [Typed, _Mode])[]} */
     const items = params.map(([, , first]) => [first, 'take'])
-    const r = sequence(go, env, items, owned, union(live, minus(free(body), params.map(([k]) => k))), n)
+    const r = sequence(go, aside(env), items, owned, union(live, without(free(body), params.map(([k]) => k))), n)
     if (r[0] === 'error') { return r }
     const { terms, owned: o, n: n1 } = r[1]
     /** @type {_Frame} */
-    const frame = [label, o, ['loop', params.map(([, x]) => modeOf(env, x))]]
-    const inner = { ...params.reduce((x, [k, t, first]) => bind(x, k, bindingOf(env, t, first)), env), frames: [...env.frames, frame] }
+    const frame = [label, o, ['loop', params.map(([, x]) => modeOf(env, x))], env.since]
+    const inner = { ...params.reduce((x, [k, t]) => counted(env, t) ? hold(bind(x, k, bindingOf(env, t)), k) : bind(x, k, bindingOf(env, t)), env), frames: [...env.frames, frame] }
     const b = go(inner, body, mode, params.flatMap(([k, x]) => counted(env, x) ? [k] : []), live, n1)
     if (b[0] === 'error') { return b }
     const { term: rest, owned: o2, n: n2 } = b[1]
@@ -613,11 +844,12 @@ const holdAll = (env, terms, n) => {
  */
 const brStep = (go, env, label, value, owned, n) => {
     const k = env.frames.findLastIndex(([l]) => l === label)
-    const [, , target] = env.frames[Number(k)]
+    const [, , target, since] = env.frames[Number(k)]
     const next = target[0] === 'loop' ? repeatOf(value) : []
     /** @type {readonly (readonly [Typed, _Mode])[]} */
     const items = target[0] === 'loop' ? next.map(([, x], j) => [x, target[1][Number(j)]]) : [[value, target[1]]]
-    const r = sequence(go, env, items, owned, nothing, n)
+    // What a `br` gives a block or `return` that lends is given on from there: every local bound since is dropped before.
+    const r = sequence(go, target[0] === 'loop' ? aside(env) : { ...env, since }, items, owned, nothing, n)
     if (r[0] === 'error') { return r }
     const { terms, owned: o, n: n1 } = r[1]
     /** @type {(xs: readonly Term[]) => Term} */
@@ -632,6 +864,19 @@ const brStep = (go, env, label, value, owned, n) => {
 }
 
 /**
+ * The owned locals among `all` that a call which answers `never` does not
+ * borrow: none that an argument that it borrows reads or leans on, and no
+ * field of one, since a borrow of a product leans on the fields that the
+ * product owns.
+ *
+ * @type {(env: _Env, all: readonly string[], lent: readonly string[]) => readonly string[]}
+ */
+const unlent = (env, all, lent) => {
+    const borrowed = lent.reduce((r, x) => union(r, leansOn(env, x)), lent)
+    return all.filter(x => !borrowed.some(y => within(y)(x)))
+}
+
+/**
  * A call that answers `never`, as a throw does: it never returns, so what
  * the function owns would be abandoned. Its arguments, then the drops of
  * what the function owns but what the call borrows, each argument held by
@@ -643,8 +888,7 @@ const brStep = (go, env, label, value, owned, n) => {
  */
 const failStep = (env, module, name, args, lent, owned, n) => {
     const all = env.frames.reduce((x, [, outer]) => union(x, outer), owned)
-    const borrowed = lent.reduce((r, x) => union(r, leansOn(env, x)), lent)
-    const leaving = minus(all, borrowed)
+    const leaving = unlent(env, all, lent)
     if (leaving.length === 0) { return ok({ term: ['call', module, name, args], owned, n }) }
     const drops = okList(leaving.map(x => dropOf(env, x)))
     if (drops[0] === 'error') { return drops }
@@ -653,15 +897,15 @@ const failStep = (env, module, name, args, lent, owned, n) => {
     return ok({ term: lets(exit), owned, n: n2 })
 }
 
-/** @type {_Go} */
-const go = (env, typed, mode, owned, live, n) => {
+/** One term written, its parts by `go`. @type {(go: _Go, env: _Env, typed: Typed, mode: _Mode, owned: readonly string[], live: readonly string[], n: number) => Result<_Step, string>} */
+const write = (go, env, typed, mode, owned, live, n) => {
     const [type, t] = typed
     switch (t[0]) {
-        case 'get': { return getStep(env, type, t[1], mode, owned, live, n) }
+        case 'get': { return getStep(env, type, t[1], t, mode, owned, live, n) }
         case 'let': { return letStep(go, env, t[1], t[2], t[3], mode, owned, live, n) }
         case 'op': {
             // `release` takes its operand over, as a slot function's store writes it; every other operation reads.
-            const r = sequence(go, env, t[1] === 'release' ? taking(t[2]) : reading(t[2]), owned, live, n)
+            const r = sequence(go, aside(env), t[1] === 'release' ? taking(t[2]) : reading(t[2]), owned, live, n)
             if (r[0] === 'error') { return r }
             const { terms, owned: o, n: n1 } = r[1]
             /** @type {Term} */
@@ -678,7 +922,7 @@ const go = (env, typed, mode, owned, live, n) => {
             /** @type {readonly (readonly [Typed, _Mode])[]} */
             const items = args.map((x, k) => [x, takes(x, k) ? 'take' : 'read'])
             const lent = args.reduce((r, x, k) => takes(x, k) ? r : union(r, free(x)), nothing)
-            const r = sequence(go, env, items, owned, union(live, lent), n)
+            const r = sequence(go, aside(env), items, owned, union(live, lent), n)
             if (r[0] === 'error') { return r }
             const { terms, owned: o, n: n1 } = r[1]
             if (!completes(typed)) { return failStep(env, module, name, terms, lent, o, n1) }
@@ -696,7 +940,7 @@ const go = (env, typed, mode, owned, live, n) => {
             /** @type {readonly (readonly [Typed, _Mode])[]} */
             const items = [[t[1], 'read'], ...t[2].map((x, k) => /** @type {const} */ ([x, params[Number(k)][0] === 'own' ? 'take' : 'read']))]
             const lent = t[2].reduce((r, x, k) => params[Number(k)][0] === 'own' ? r : union(r, free(x)), nothing)
-            const r = sequence(go, env, items, owned, union(live, lent), n)
+            const r = sequence(go, aside(env), items, owned, union(live, lent), n)
             if (r[0] === 'error') { return r }
             const { terms, owned: o, n: n1 } = r[1]
             const c = terms[0]
@@ -704,8 +948,7 @@ const go = (env, typed, mode, owned, live, n) => {
             // A call_ref that answers never drops what the function owns, as a failing call does.
             if (!completes(typed)) {
                 const all = env.frames.reduce((x, [, outer]) => union(x, outer), o)
-                const borrowed = lent.reduce((acc, x) => union(acc, leansOn(env, x)), lent)
-                const leaving = minus(all, borrowed)
+                const leaving = unlent(env, all, lent)
                 if (leaving.length !== 0) {
                     const drops = okList(leaving.map(x => dropOf(env, x)))
                     if (drops[0] === 'error') { return drops }
@@ -717,7 +960,8 @@ const go = (env, typed, mode, owned, live, n) => {
             return ok({ term: ['call_ref', c, args], owned: o, n: n1 })
         }
         case 'make': {
-            const r = sequence(go, env, reading(t[1].map(([, x]) => x)), owned, live, n)
+            // A product that its context takes over takes its fields over, and one that it borrows borrows them.
+            const r = sequence(go, aside(env), (mode === 'take' ? taking : reading)(t[1].map(([, x]) => x)), owned, live, n)
             if (r[0] === 'error') { return r }
             const { terms, owned: o, n: n1 } = r[1]
             /** @type {readonly (readonly [string, Term])[]} */
@@ -725,24 +969,24 @@ const go = (env, typed, mode, owned, live, n) => {
             return ok({ term: ['make', fields], owned: o, n: n1 })
         }
         case 'field': {
-            const r = go(env, t[1], 'read', owned, live, n)
+            // A field of a product local is a local of its own.
+            const part = nameOf(env, typed)
+            if (part !== null) { return getStep(env, type, part[0], part[1], mode, owned, live, n) }
+            const r = go(aside(env), t[1], 'read', owned, live, n)
             if (r[0] === 'error') { return r }
             const { term: e, owned: o, n: n1 } = r[1]
-            /** @type {Term} */
-            const read = ['field', e, t[2]]
-            if (!counted(env, type) || mode === 'read') { return ok({ term: read, owned: o, n: n1 }) }
-            const d = dupOf(env, type, read, `field ${t[2]}`)
-            return d[0] === 'error' ? d : ok({ term: d[1], owned: o, n: n1 })
+            // What holds a counted value is a product local or a field of one, so this field holds none: it is given as it is.
+            return ok({ term: ['field', e, t[2]], owned: o, n: n1 })
         }
         case 'variant': {
-            const r = go(env, t[3], 'read', owned, live, n)
+            const r = go(aside(env), t[3], 'read', owned, live, n)
             return r[0] === 'error' ? r : ok({ term: ['variant', t[1], t[2], r[1].term], owned: r[1].owned, n: r[1].n })
         }
         case 'match': { return matchStep(go, env, mode, t[1], t[2], owned, live, n) }
         case 'block': {
             const [, label, x, body] = t
             /** @type {_Frame} */
-            const frame = [label, owned, ['block', mode]]
+            const frame = [label, owned, ['block', mode], env.since]
             const r = go({ ...env, frames: [...env.frames, frame] }, body, mode, nothing, live, n)
             return r[0] === 'error' ? r : ok({ term: ['block', label, x, r[1].term], owned, n: r[1].n })
         }
@@ -754,6 +998,17 @@ const go = (env, typed, mode, owned, live, n) => {
             const d = dupOf(env, type, t, t[0] === 'constant' ? `${t[1]}.${t[2]}` : quote(`${t[2]}`))
             return d[0] === 'error' ? d : ok({ term: d[1], owned, n })
         }
+    }
+}
+
+/** @type {_Go} */
+const go = (env, typed, mode, owned, live, n) => {
+    const r = write(go, env, typed, mode, owned, live, n)
+    if (r[0] === 'error' || mode !== 'read') { return r }
+    switch (typed[1][0]) {
+        // The value of each of these is that of a term in it, which is written as lent itself.
+        case 'let': case 'match': case 'block': case 'loop': case 'br': { return r }
+        default: { return lentStep(env, typed, owned, r[1]) }
     }
 }
 
@@ -777,7 +1032,9 @@ const lifetimeFn = (functions, imports, own, guarded) => ([fn, { params, result,
     /** @type {_Mode} */
     const mode = lends === true ? 'read' : 'take'
     /** @type {_Env} */
-    const env = { fn, functions, imports, own, guarded, taken: [...params.map(([k]) => k), ...bound(body)], locals: fromEntries(locals), frames: [['return', nothing, ['return', mode]]] }
+    const env = { fn, functions, imports, own, guarded, taken: [...params.map(([k]) => k), ...bound(body)], locals: fromEntries(locals), frames: [['return', nothing, ['return', mode], 0]], held: empty, next: 0, since: 0 }
+    const odd = env.taken.find(x => !isLocalName(x))
+    if (odd !== undefined) { return error(notLocal(fn, odd)) }
     const [plain, n] = named(env, body, 0)
     const r = go(env, plain, mode, locals.flatMap(([k, l]) => l[0] === 'own' ? [k] : []), nothing, n)
     if (r[0] === 'error') { return r }
@@ -812,7 +1069,9 @@ const lifetimeFn = (functions, imports, own, guarded) => ([fn, { params, result,
  */
 const lifetimeConstant = (functions, imports, own, late) => ([fn, { type, value, guarded }]) => {
     /** @type {_Env} */
-    const env = { fn, functions, imports, own, guarded: late, taken: bound(value), locals: empty, frames: [] }
+    const env = { fn, functions, imports, own, guarded: late, taken: bound(value), locals: empty, frames: [], held: empty, next: 0, since: 0 }
+    const odd = env.taken.find(x => !isLocalName(x))
+    if (odd !== undefined) { return error(notLocal(fn, odd)) }
     const [plain, n] = named(env, value, 0)
     const r = go(env, plain, 'take', nothing, nothing, n)
     return r[0] === 'error' ? r : ok([fn, { type, value: r[1].term, ...(guarded === true ? { guarded } : {}) }])

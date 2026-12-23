@@ -18,14 +18,14 @@
  *
  * @import { List } from '../list/types.ts'
  * @import { Sign } from '../function/compare/types.ts'
- * @import { Reduce } from '../function/operator/types.ts'
  * @import { Monoid } from '../../common/monoid/types.ts'
  */
 
-import { reduce as listReduce, repeat as listRepeat } from '../list/module.f.js'
+import { repeat as listRepeat } from '../list/module.f.js'
+import { toArray } from '../list/alt/module.f.js'
 import { compose } from '../function/module.f.js'
 import { cmp as uCmp } from '../function/compare/module.f.js'
-import { addition as additionOp, join as joinOp } from '../function/operator/module.f.js'
+import { addition as additionOp } from '../function/operator/module.f.js'
 import { fold } from '../../common/monoid/module.f.js'
 import { assert } from '../../asserts/module.f.js'
 
@@ -33,16 +33,14 @@ import { assert } from '../../asserts/module.f.js'
 export const concatMonoid = { identity: '', operation: additionOp, weight: s => s.length }
 
 /**
- * `join`'s per-separator reduction is seeded at `''` but is *not* a monoid fold:
- * `joinOp(sep)` has no identity (`joinOp(sep)('')(x)` prepends a separator), so
- * it stays a hand-seeded `reduce` rather than going through `monoid.fold`.
+ * The items of `input` with `separator` between each two. The items are
+ * gathered into one array and joined once, so every unit is copied once:
+ * adding them one by one would copy the joined prefix again at each step,
+ * which is quadratic where strings are not ropes (the IR runtime).
  *
- * @type {(o: Reduce<string>) => (input: List<string>) => string}
+ * @type {(separator: string) => (input: List<string>) => string}
  */
-const reduce = o => listReduce(o)('')
-
-/** @type {(_: string) => (input: List<string>) => string} */
-export const join = compose(joinOp)(reduce)
+export const join = separator => input => toArray(input).join(separator)
 
 /**
  * String concatenation with identity `''` is a lawful monoid, so `concat` is a

@@ -19,7 +19,7 @@ import { assertNotNullish } from '../../../asserts/module.f.js'
 import { error, mapOk, ok, okList, okThen } from '../../../types/result/module.f.js'
 import { exitTypes, joinTypes, typeOf } from '../../check/module.f.js'
 import { any, func, kinds, object, string } from '../../l0/module.f.js'
-import { block, bool, br, call, cast, constant, eq, equal, exact, f64, false_, get, if_, let_, lit, loop, lt, match, n, ne, next, not, only, product, return_, terms, throw_, true_, u } from '../../module.f.js'
+import { block, bool, br, call, cast, constant, eq, equal, exact, f64, false_, get, if_, let_, lit, loop, lt, make, match, n, ne, next, not, only, product, return_, terms, throw_, true_, u } from '../../module.f.js'
 import { asAny, boolean, isAny, isFloat, numbered, numberPath, numeric } from '../numbers/module.f.js'
 import { bindTerm, casts, getOf, isPure, l1Of, linking, pure, refuse, settled, standsFor, values } from '../scope/module.f.js'
 import { objectBuilderOf, objectBuilt } from '../spread/module.f.js'
@@ -794,11 +794,15 @@ export const exitTerm = (lowerValue, box, scope, exit, tail) => {
         }
         case 'break': {
             const [, target, vs] = exit
-            if (tail[0] === 'loop' && tail[1] === target) { return lowerValue(scope, vs[0]) }
+            // A loop of one result breaks with its value, and of any other count with a record of them, which the
+            // statement of the loop then reads field by field.
+            const value = vs.length === 1 ? lowerValue(scope, vs[0])
+                : mapOk(/** @type {(xs: readonly Term[]) => Term} */ (xs => make(xs.map((x, j) => /** @type {const} */ ([`${j}`, x])))))(values(lowerValue, scope, vs))
+            if (tail[0] === 'loop' && tail[1] === target) { return value }
             // Before the end of its loop's body, a break leaves the block around the loop.
             const l = scope.loops.find(([t]) => t === target)
             if (l === undefined) { return no("a break before the end of its loop's body is not in this slice") }
-            return mapOk(/** @type {(x: Term) => Term} */ (x => br(outOf(l[1]), x)))(lowerValue(scope, vs[0]))
+            return mapOk(/** @type {(x: Term) => Term} */ (x => br(outOf(l[1]), x)))(value)
         }
         case 'throw': {
             if (!scope.ir.imports.some(([k]) => k === 'Functions')) { return no('a throw is a call of Functions, which a module lowered without the runtime does not import') }
@@ -1095,22 +1099,23 @@ const direct = i => i !== null && i[0] === 'table' ? ['refused', "a read of one 
 /**
  * What each binding that the module's statements define stands for, those
  * of the blocks around a definition's value among them, in their order,
- * and the import that a value reads. A binding that no statement defines
- * holds the module's imports, and so does a definition that only names it
- * or a slot of it; a definition that reads an import from one of them is
- * that import, one that `special` answers (a static that is an operator
- * of the IR, or one that L1 binds) is that, and any other is a constant.
+ * and the import that a value reads. A binding free in the module,
+ * `free`, holds the module's imports, and so does a definition that only
+ * names it or a slot of it; a definition that reads an import from one of
+ * them is that import, one that `special` answers (a static that is an
+ * operator of the IR, or one that L1 binds) is that, and any other is a
+ * constant. A parameter of a function is no such binding, though no
+ * statement of the module defines it: `p[1].y` reads no import.
  *
- * @type {(source: (specifier: string, name: string) => _Sourced | null, imports: readonly AstImport[], statements: readonly Statement[], special: (v: Value) => _Global | null) => readonly [readonly (readonly [BindingId, _Global])[], (v: Value) => _Import | null]}
+ * @type {(source: (specifier: string, name: string) => _Sourced | null, imports: readonly AstImport[], statements: readonly Statement[], free: readonly BindingId[], special: (v: Value) => _Global | null) => readonly [readonly (readonly [BindingId, _Global])[], (v: Value) => _Import | null]}
  */
-export const globals = (source, imports, wrapped, special) => {
+export const globals = (source, imports, wrapped, free, special) => {
     const statements = wrapped.flatMap(flat)
     /** @type {(s: Statement) => readonly BindingId[]} */
     const results = s => s[0] === 'define' ? [s[1]] : s[0] === 'loop' ? s[1].results : s[1]
-    const defined = statements.flatMap(results)
-    const aliases = statements.flatMap(s => s[0] === 'define' && s[2] instanceof Array && s[2][0] === 'ref' && !defined.includes(s[2][1]) ? [s[1]] : [])
+    const aliases = statements.flatMap(s => s[0] === 'define' && s[2] instanceof Array && s[2][0] === 'ref' && free.includes(s[2][1]) ? [s[1]] : [])
     /** @type {(b: BindingId) => boolean} */
-    const args = b => aliases.includes(b) || !defined.includes(b)
+    const args = b => aliases.includes(b) || free.includes(b)
     const slots = statements.flatMap(s => {
         const i = s[0] === 'define' ? slotIn(args, s[2]) : null
         return i === null ? [] : [/** @type {const} */ ([s[1], i])]

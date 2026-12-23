@@ -120,9 +120,9 @@ impl<const N: usize> MemberArguments for [Any; N] {
 
 impl MemberArguments for Any {
     fn with_arguments<R>(self, call: impl FnOnce(Values<'_>) -> R) -> R {
-        Array::try_from(self)
-            .unwrap_or_else(|e| throw(e))
-            .with_slice(|items| call(Values::from(items)))
+        call(Values::from(
+            &Array::try_from(self).unwrap_or_else(|e| throw(e)),
+        ))
     }
 }
 
