@@ -10,7 +10,7 @@
  *
  * @import { Result } from '../../../types/result/types.ts'
  * @import { BindingId, Block, Entry, Exit, Item, Loop, Statement, Value } from '../../../js/ast/types.ts'
- * @import { ArmOf, Interface, LoopParamOf, Term, Type } from '../../types.ts'
+ * @import { ArmOf, ConstantOf, Interface, LoopParamOf, Term, Type } from '../../types.ts'
  * @import { AstImport } from '../../../compiler/ast/types.ts'
  * @import { _FirstCast, _Global, _Import, _Sourced, _LowerBlock, _LowerStatement, _LowerValue, _Meaning, _Part, _Scope, _Tail } from '../types.ts'
  */
@@ -994,6 +994,55 @@ export const boxedFor = (scope, name, xs) => {
         const t = p === undefined || !isAny(p[1]) ? null : typeOf(scope.ir)(x)
         return t === null || t[0] === 'error' ? x : anyOf(scope, t[1], x) ?? x
     })
+}
+
+/**
+ * What a term reads where it reads a member of a group of the module, of
+ * `p` parameters where its code is fixed, by its code `code` and its one
+ * value, the constant `shared`: the function of that code, which a call
+ * calls, or, where the code is not fixed, the constant.
+ *
+ * @type {(p: number | null, code: string, shared: string) => _Meaning}
+ */
+export const memberOf = (p, code, shared) => p === null ? ['term', constant('self', shared)] : ['code', code, shared]
+
+/**
+ * What a read of a constant stands for: its term, which borrows it, or why
+ * the lowering refused it; and where the constant is only the one value of
+ * a function of the module, what `shared` says that value's constant
+ * stands for, so a call of the constant calls the function's code. The
+ * normalization defines a constant before anything that reads it.
+ *
+ * @type {(made: Result<readonly [string, ConstantOf<Term>], string> | undefined, shared: (name: string) => _Meaning | null) => Result<_Meaning, string>}
+ */
+export const ofConstant = (made, shared) => {
+    if (made === undefined) { return error('a constant that is read before its definition is not in this slice') }
+    if (made[0] === 'error') { return made }
+    const [name, { value: v }] = made[1]
+    return ok((v[0] === 'constant' && v[1] === 'self' ? shared(v[2]) : null) ?? ['term', constant('self', name)])
+}
+
+/** Whether a term is a value of `any`, as it stands or boxed as one. @type {(scope: _Scope, x: Term) => boolean} */
+const isValue = (scope, x) => {
+    const t = typeOf(scope.ir)(x)
+    return t[0] === 'ok' && anyOf(scope, t[1], x) !== null
+}
+
+/**
+ * The call of a function of the module on the arguments `xs`: of its IR
+ * function, and of a function of fixed code, of the code on its one value
+ * and `xs`, with no `call_k` between (direct calls, A). For a fixed code
+ * that takes fewer arguments, for an argument that is no value of `any` as
+ * it stands, such as `65535n - 1n`, which the call of the value binds first,
+ * or in a module that is no program, the call is `slow`'s, of the value.
+ *
+ * @type {(scope: _Scope, m: readonly ['function', string, string | null] | readonly ['code', string, string], xs: readonly Term[], slow: () => Result<Term, string>) => Result<Term, string>}
+ */
+export const calledOf = (scope, m, xs, slow) => {
+    if (m[0] === 'function') { return ok(call('self', m[1], boxedFor(scope, m[1], padded(scope, m[1], xs)))) }
+    const s = linking(scope) ? scope.ir.functions.find(([k]) => k === m[1]) : undefined
+    return s === undefined || xs.length >= s[1].params.length || !xs.every(x => isValue(scope, x)) ? slow()
+        : ok(call('self', m[1], boxedFor(scope, m[1], padded(scope, m[1], [constant('self', m[2]), ...xs]))))
 }
 
 /**

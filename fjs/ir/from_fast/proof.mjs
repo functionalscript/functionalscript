@@ -221,6 +221,22 @@ const fromIntrinsics = (debug = false, d1 = false) => assertOk(lifetime(fromText
 /** Missing, exact and extra arguments of L1's built-in methods, lowered as the programs are. @type {(debug?: boolean) => Module} */
 const fromArity = (debug = false) => assertOk(lifetime(fromText(new URL('./arity.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 
+/**
+ * A number calling `at` with no argument and with two. The compiler accepts
+ * the text; a checked `.f.js` cannot hold it, because `tsc` finds no `at` on
+ * `number`. @type {(debug?: boolean) => Module}
+ */
+const fromNumberAt = (debug = false) => {
+    const { fast, imports } = assertOk(sourceOf('/** @module */\nexport const missing = () => (1.5).at()\nexport const extra = () => (1.5).at(0, 9)\n'))
+    return assertOk(lifetime(assertOk(lower({}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })(fast, imports))))
+}
+
+/** The JavaScript originals of {@link fromNumberAt}: both throw. */
+const numberAt = /** @type {const} */ ({
+    missing: () => /** @type {{ at: () => unknown }} */ (/** @type {unknown} */ (1.5)).at(),
+    extra: () => /** @type {{ at: (i: number, extra: number) => unknown }} */ (/** @type {unknown} */ (1.5)).at(0, 9),
+})
+
 /** The guarded calls of an own record field, lowered as the programs are. @type {(debug?: boolean) => Module} */
 const fromOptfield = (debug = false) => assertOk(lifetime(fromText(new URL('./optfield.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 
@@ -2080,6 +2096,8 @@ export const proof = {
     // Missing, exact and extra arguments of L1's built-in methods, with release and debug heaps alike.
     arityRun: () => runPrograms(fromArity(), arityPrograms, Object.keys(arityPrograms)),
     arityRunDebug: () => runPrograms(fromArity(true), arityPrograms, Object.keys(arityPrograms)),
+    arityNumberRun: () => runPrograms(fromNumberAt(), numberAt, ['missing', 'extra']),
+    arityNumberRunDebug: () => runPrograms(fromNumberAt(true), numberAt, ['missing', 'extra']),
     // An own record field's guarded call runs where the field is present and skips where it is not.
     optfieldRun: () => runPrograms(fromOptfield(), optfieldPrograms, ['own', 'missing']),
     optfieldRunDebug: () => runPrograms(fromOptfield(true), optfieldPrograms, ['own', 'missing']),
@@ -2152,8 +2170,8 @@ export const proof = {
     // Each frame of a stack that a loop's parameter of `any` holds is given back.
     boxedLoopsRelease: () => assertEq(grown(fromBoxedLoops(), 'framesNested', 3000), 0),
     // Functions of the module that call each other, each called through its one value, with release and debug heaps alike.
-    groupsRun: () => runPrograms(fromGroups(), groupPrograms, ['parity', 'same']),
-    groupsRunDebug: () => runPrograms(fromGroups(true), groupPrograms, ['parity', 'same']),
+    groupsRun: () => runPrograms(fromGroups(), groupPrograms, ['parity', 'same', 'missing']),
+    groupsRunDebug: () => runPrograms(fromGroups(true), groupPrograms, ['parity', 'same', 'missing']),
     // Guarded calls, with release and debug heaps alike: a callee that is no function throws as JavaScript's does.
     optCallsRun: () => runPrograms(fromOptCalls(), optCallPrograms, ['call', 'member', 'chain', 'thenRead', 'method', 'methodChain', 'stringMethod', 'arrayMethod', 'arrayFilter', 'spreadAny']),
     optCallsRunDebug: () => runPrograms(fromOptCalls(true), optCallPrograms, ['call', 'member', 'chain', 'thenRead', 'method', 'methodChain', 'stringMethod', 'arrayMethod', 'arrayFilter', 'spreadAny']),

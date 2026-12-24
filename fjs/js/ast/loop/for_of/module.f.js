@@ -8,9 +8,13 @@
  *
  * @import { BindingId, Block, Loop, LoopTarget, Value } from '../../types.ts'
  * @import { ForOfLoop } from './types.ts'
+ * @import { Stack } from '../../../../types/stack_walk/types.ts'
+ * @import { PersistentSet } from '../../../../types/set/types.ts'
  */
 
 import { countNodes, exitValues, foldNodes, mapValues, reads, rebuild, someBlock } from '../../control/module.f.js'
+import { fromBottom, pushAll } from '../../../../types/stack_walk/module.f.js'
+import { add, empty, has, values } from '../../../../types/set/module.f.js'
 import { done, run } from '../../task/module.f.js'
 import { structurallySame } from '../../../../types/object/structurally_same/module.f.js'
 import { ok, unwrap } from '../../../../types/result/module.f.js'
@@ -39,18 +43,18 @@ const guarded = value => {
         ? [source] : null
 }
 
-/** @type {readonly [readonly LoopTarget[], readonly LoopTarget[]]} */
-const noTargets = [[], []]
+/** @type {readonly [PersistentSet<LoopTarget>, PersistentSet<LoopTarget>]} */
+const noTargets = [empty, empty]
 
 /** The loops a tree holds and the loops its transfers name. */
 const targets = foldNodes(
-    /** @type {(found: readonly [readonly LoopTarget[], readonly LoopTarget[]], node: Value | Block) => readonly [readonly LoopTarget[], readonly LoopTarget[]]} */
+    /** @type {(found: readonly [PersistentSet<LoopTarget>, PersistentSet<LoopTarget>], node: Value | Block) => readonly [PersistentSet<LoopTarget>, PersistentSet<LoopTarget>]} */
     (([held, named], node) => {
         if (node === null || typeof node !== 'object' || node instanceof Array) { return [held, named] }
         const { statements, exit } = node
         return [
-            [...held, ...statements.flatMap(statement => statement[0] === 'loop' ? [statement[1].target] : []), ...exit[0] === 'loop' ? [exit[1].target] : []],
-            exit[0] === 'break' || exit[0] === 'continue' ? [...named, exit[1]] : named,
+            [...statements, exit].reduce((all, part) => part[0] === 'loop' ? add(part[1].target)(all) : all, held),
+            exit[0] === 'break' || exit[0] === 'continue' ? add(exit[1])(named) : named,
         ]
     }), noTargets)
 
@@ -64,18 +68,21 @@ const targets = foldNodes(
  * @type {(target: LoopTarget) => (round: Block) => readonly Block[]}
  */
 export const ends = target => round => {
-    /** @type {readonly Block[]} */
-    let pending = [round]
-    /** @type {readonly Block[]} */
-    let found = []
-    while (pending.length !== 0) {
-        const [block, ...rest] = pending
+    /** @type {Stack<Block>} */
+    let pending = { top: round, rest: null }
+    /** @type {Stack<Block>} */
+    let found = null
+    while (pending !== null) {
+        /** @type {Block} */
+        const block = pending.top
+        pending = pending.rest
         const { statements, exit } = block
         const last = statements.at(-1)
-        found = exit[0] === 'continue' && exit[1] === target ? [...found, block] : found
-        pending = last !== undefined && last[0] === 'if' && last[1].length === 0 && structurallySame(exit, ['yield', []]) ? [last[3], last[4], ...rest] : rest
+        found = exit[0] === 'continue' && exit[1] === target ? { top: block, rest: found } : found
+        pending = last !== undefined && last[0] === 'if' && last[1].length === 0 && structurallySame(exit, ['yield', []])
+            ? pushAll([last[3], last[4]], pending) : pending
     }
-    return found
+    return fromBottom(found)
 }
 
 /**
@@ -100,7 +107,7 @@ const transfers = target => countNodes(node => node !== null && typeof node === 
 /** Whether a round of a loop can leave it: by an owning return, or by a transfer to a loop that is neither the round's own nor held by it. @type {(target: LoopTarget, round: Block) => boolean} */
 const leaves = (target, round) => {
     const [held, named] = targets(round)
-    return someBlock(({ exit }) => exit[0] === 'return')(round) || named.some(to => to !== target && !held.includes(to))
+    return someBlock(({ exit }) => exit[0] === 'return')(round) || values(named).some(to => to !== target && !has(to)(held))
 }
 
 /**

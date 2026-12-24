@@ -6,6 +6,7 @@
  */
 
 import { assert, assertEq, assertStructurallySame } from '../../../../asserts/module.f.js'
+import { generate } from '../../../../types/array/generate/module.f.js'
 import { invariantState } from './module.f.js'
 
 const stable = 0
@@ -64,6 +65,10 @@ export const proof = /** @type {const} */ ({
             loop({ ...step, exit: ['continue', target, [1, 2]] }),
         ])) { assertEq(invariantState(source).loop, source) }
         assertEq(invariantState(original, [entry]).loop, original)
+        // among many a deferred entry still keeps the loop
+        const deferred = generate(40, i => 10 + i)
+        assertEq(invariantState(original, deferred).loop.parameters[0], changing)
+        assertEq(invariantState(original, [...deferred, entry]).loop, original)
     },
     refusesOtherTransferShapes: () => {
         for (const source of /** @type {readonly Loop[]} */ ([

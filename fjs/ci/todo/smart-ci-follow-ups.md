@@ -10,8 +10,11 @@ and individual checks across trees. Generator checks have no individual
 entries, and local execution of the same gated steps is not yet implemented.
 
 Source enumeration and whole-job lookup each use one native `git ls-tree`
-call. Individual check lookups and cache additions still use the custom
-Git CAS reader and writer. Their cost remains to be measured.
+call. Profiling the macOS Intel job configuration locally on Linux x64 at
+`622ef63555` with a 299,032-object pack showed that opening the cache and
+reading one check took 325 of 335 seconds. The reader decoded the same
+index six times. A native Git prototype returned the same hit and identical
+manifest in 13 seconds.
 
 The [CI run 40016215099](https://github.com/functionalscript/functionalscript/actions/runs/40016215099)
 showed a concurrent push advancing `build-cache` before another job published,
@@ -33,8 +36,8 @@ the source tree stays untouched.
       In [merge group 41787698434](https://github.com/functionalscript/functionalscript/actions/runs/41787698434)
       these jobs took 58 to 119 seconds each. A shared lookup now skips
       test runners for jobs that passed on the same root tree.
-- [ ] Measure native CAS lookup and addition cost at CI scale before
-      replacing the remaining operations with Git CLI calls.
+- [x] Use native Git for individual check lookups in `ci init`.
+- [ ] Measure cache addition cost at CI scale before changing the writer.
 
 ### Related
 
