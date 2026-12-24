@@ -25,6 +25,7 @@
  * @import { Utf16 } from '../../ebnf/utf16/types.ts'
  * @import { RewriteSet } from '../../ebnf/ll1/types.ts'
  * @import { Result } from '../../types/result/types.ts'
+ * @import { Stack } from '../../types/stack_walk/types.ts'
  * @import { Align, Block, Blocks, Bolded, Document, Emphasised, Entry, Image, Inline, Italicised, Label, LinkLabel, ListMarker, Struck } from './types.ts'
  */
 
@@ -33,7 +34,9 @@ import { entry as entryRule } from '../../ebnf/lib/markdown/module.f.js'
 import { eof } from '../../ebnf/module.f.js'
 import { parser } from '../../ebnf/ll1/module.f.js'
 import { lexeme, units } from '../../ebnf/utf16/module.f.js'
+import { bsearch } from '../../types/function/compare/module.f.js'
 import { error, ok } from '../../types/result/module.f.js'
+import { fromBottom, pushAll } from '../../types/stack_walk/module.f.js'
 import { charIs, isDigit, isLatinLetter } from '../../text/ascii/module.f.js'
 
 /** @type {RewriteSet<Utf16, never>} */
@@ -60,8 +63,11 @@ const autolinkSchemes = ['https://', 'http://']
  */
 const entityAt = (text, i) => {
     if (text[Number(i)] !== '&') { return false }
-    const semi = text.indexOf(';', i)
-    const name = semi === -1 ? '' : text.slice(i + 1, semi)
+    // No name holds an `&`, so a scan ends at the next one and the scans of
+    // one text do not overlap.
+    let end = i + 1
+    while (end < text.length && text[Number(end)] !== ';' && text[Number(end)] !== '&') { end += 1 }
+    const name = text[Number(end)] === ';' ? text.slice(i + 1, end) : ''
     const body = name.startsWith('#') ? name.slice(1) : name
     return body !== '' && [...body].every(isWordChar)
 }
@@ -96,35 +102,42 @@ const emailAt = (text, i) => {
     return j > i + 1 && text[Number(j)] === '.' && isDomainChar(text[Number(j + 1)])
 }
 
+/**
+ * The spans gathered so far and a run of text after them, which is no span
+ * where it is empty.
+ *
+ * @type {<T>(spans: Stack<T | readonly ['text', string]>, text: string) => Stack<T | readonly ['text', string]>}
+ */
+const withText = (spans, text) => text === '' ? spans : { top: ['text', text], rest: spans }
+
 /** What GitHub drops from the end of an extended autolink. */
 const urlTrailing = '?!.,:*_~\'"'
 
 /**
- * The `http://` or `https://` URL `text` opens, as GitHub's extended
+ * The `http://` or `https://` URL that opens at `start`, as GitHub's extended
  * autolink reads it: up to the first space or `<`, less the punctuation
  * GitHub leaves after a link — `?!.,:*_~'"`, and a `)` that closes no `(`
  * of the URL's own. `null` where GitHub would read it otherwise: a host with
  * no dot, or a character outside letters, digits, `.`, `-` and `_`, or an
  * end like an entity, `&name;`.
  *
- * @type {(text: string) => string | null}
+ * @type {(text: string, start: number) => string | null}
  */
-export const bareUrl = text => {
-    let end = 0
+const bareUrlAt = (text, start) => {
+    let end = start
     while (end < text.length && text[Number(end)] !== ' ' && text[Number(end)] !== '\t' && text[Number(end)] !== '<') { end += 1 }
-    let url = text.slice(0, end)
+    const whole = text.slice(start, end)
+    /** How many `)` close no `(`, by count, as GitHub counts them. */
+    let unopened = whole.split(')').length - whole.split('(').length
     let trimmed = true
     while (trimmed) {
-        trimmed = false
-        const last = url[Number(url.length - 1)]
-        if (last !== undefined && urlTrailing.includes(last)) {
-            url = url.slice(0, -1)
-            trimmed = true
-        } else if (last === ')' && url.split(')').length > url.split('(').length) {
-            url = url.slice(0, -1)
-            trimmed = true
-        }
+        const last = text[Number(end - 1)]
+        const closes = last === ')' && unopened > 0
+        trimmed = end > start && (closes || urlTrailing.includes(last))
+        if (closes) { unopened -= 1 }
+        if (trimmed) { end -= 1 }
     }
+    const url = text.slice(start, end)
     if (url.endsWith(';')) { return null }
     const scheme = url.indexOf('://') + 3
     const hostEnd = [...url.slice(scheme)].findIndex(c => c === '/' || c === '?' || c === '#')
@@ -132,6 +145,9 @@ export const bareUrl = text => {
     if (!host.includes('.') || [...host].some(c => !(isWordChar(c) || c === '.' || c === '-' || c === '_'))) { return null }
     return url
 }
+
+/** The bare URL `text` opens ({@link bareUrlAt}). @type {(text: string) => string | null} */
+export const bareUrl = text => bareUrlAt(text, 0)
 
 /**
  * What GitHub reads in a run of prose that the grammar reads as text, found
@@ -161,37 +177,37 @@ export const bareUrl = text => {
  * @type {(autolinks: boolean) => (text: string) => Result<readonly Inline[], string>}
  */
 export const proseSpans = autolinks => text => {
-    /** @type {readonly Inline[]} */
-    let out = []
+    /** @type {Stack<Inline>} */
+    let out = null
     let start = 0
     for (let i = 0; i < text.length; i += 1) {
         const c = text[Number(i)]
-        const rest = text.slice(i)
         if (c === '_' && !(isWordChar(text[Number(i - 1)]) && isWordChar(text[Number(i + 1)]))) {
             return error(`an underscore that GitHub may read as emphasis at ${i}`)
         }
         if (entityAt(text, i)) { return error(`an entity, which GitHub reads as the character it names, at ${i}`) }
         if (shortcodeAt(text, i)) { return error(`an emoji shortcode candidate at ${i}`) }
         if (autolinks && c === '@' && emailAt(text, i)) { return error(`an email address, which GitHub reads as a link, at ${i}`) }
-        if (rest.startsWith('http://') || rest.startsWith('https://') || rest.startsWith('www.')) {
+        const www = c === 'w' && text.startsWith('www.', i)
+        if (www || (c === 'h' && (text.startsWith('http://', i) || text.startsWith('https://', i)))) {
             if (text[Number(i - 1)] !== '<') {
                 const before = text[Number(i - 1)]
-                const url = autolinks && !rest.startsWith('www.') && (before === undefined || before === ' ' || before === '(') ? bareUrl(rest) : null
+                const url = autolinks && !www && (before === undefined || before === ' ' || before === '(') ? bareUrlAt(text, i) : null
                 if (url === null) { return error(`a bare URL, which GitHub reads as a link, at ${i}`) }
-                out = [...out, ...(i === start ? [] : [/** @type {Inline} */(['text', text.slice(start, i)])]),
-                    ['link', [['text', url]], url]]
+                out = { top: ['link', [['text', url]], url], rest: withText(out, text.slice(start, i)) }
                 start = i + url.length
                 i = start - 1
                 continue
             }
         }
         if (c === '<') {
-            const close = text.indexOf('>', i)
-            const target = close === -1 ? '' : text.slice(i + 1, close)
-            if (autolinks && autolinkSchemes.some(scheme => target.startsWith(scheme))
-                && !target.includes(' ') && !target.includes('<')) {
-                out = [...out, ...(i === start ? [] : [/** @type {Inline} */(['text', text.slice(start, i)])]),
-                    ['link', [['text', target]], target]]
+            // Only an autolink looks for its `>`: a `<` of prose has none to
+            // find, and each would scan the rest of the text.
+            const inner = i + 1
+            const close = autolinks && autolinkSchemes.some(scheme => text.startsWith(scheme, inner)) ? text.indexOf('>', inner) : -1
+            const target = text.slice(inner, close === -1 ? inner : close)
+            if (target !== '' && !target.includes(' ') && !target.includes('<')) {
+                out = { top: ['link', [['text', target]], target], rest: withText(out, text.slice(start, i)) }
                 start = close + 1
                 i = close
                 continue
@@ -202,7 +218,7 @@ export const proseSpans = autolinks => text => {
             }
         }
     }
-    return ok([...out, ...(start === text.length ? [] : [/** @type {Inline} */(['text', text.slice(start)])])])
+    return ok(fromBottom(withText(out, text.slice(start))))
 }
 
 /**
@@ -314,24 +330,24 @@ const imageOf = ([label, src]) => {
  */
 const linkLabelOf = node => {
     const [lead, rest] = items(node)
-    /** @type {readonly LinkLabel[]} */
-    let out = items(lead).length === 0 ? [] : [['text', lexeme(lead)]]
+    /** @type {Stack<LinkLabel>} */
+    let out = withText(null, lexeme(lead))
     for (const part of items(rest)) {
         const [tag, body] = items(part)
         const [span, tail] = items(body)
-        /** @type {readonly LinkLabel[]} */
-        const after = items(tail).length === 0 ? [] : [['text', lexeme(tail)]]
+        const after = lexeme(tail)
         if (tag === 'code') {
-            out = [...out, ['code', codeText(span)], ...after]
+            out = withText({ top: ['code', codeText(span)], rest: out }, after)
             continue
         }
-        const before = beforeBang(out[Number(out.length - 1)])
+        const before = beforeBang(out?.top)
         if (before === null) { return error('a link inside a link') }
         const image = imageOf(plainLinkOf(span))
         if (image[0] === 'error') { return image }
-        out = [...out.slice(0, -1), ...before, image[1], ...after]
+        // The span before is `before` now, its `!` part of the image.
+        out = withText({ top: image[1], rest: pushAll(before, out?.rest ?? null) }, after)
     }
-    return ok(out)
+    return ok(fromBottom(out))
 }
 
 /**
@@ -345,21 +361,20 @@ const linkLabelOf = node => {
 const emphasisOf = node => {
     const [tag, body] = items(node)
     const [lead, rest] = tag === 'text' ? items(body) : [undefined, body]
-    /** @type {readonly Emphasised[]} */
-    let out = lead === undefined ? [] : [['text', lexeme(lead)]]
+    /** @type {Stack<Emphasised>} */
+    let out = lead === undefined ? null : { top: ['text', lexeme(lead)], rest: null }
     for (const part of items(rest)) {
         const [kind, pair] = items(part)
         const [span, tail] = items(pair)
-        /** @type {readonly Emphasised[]} */
-        const after = items(tail).length === 0 ? [] : [['text', lexeme(tail)]]
+        const after = lexeme(tail)
         if (kind === 'code') {
-            out = [...out, ['code', codeText(span)], ...after]
+            out = withText({ top: ['code', codeText(span)], rest: out }, after)
             continue
         }
-        if (beforeBang(out[Number(out.length - 1)]) !== null) { return error('an image inside bold or emphasis') }
-        out = [...out, ['link', ...plainLinkOf(span)], ...after]
+        if (beforeBang(out?.top) !== null) { return error('an image inside bold or emphasis') }
+        out = withText({ top: ['link', ...plainLinkOf(span)], rest: out }, after)
     }
-    return ok(out)
+    return ok(fromBottom(out))
 }
 
 /**
@@ -373,28 +388,28 @@ const strongOf = node => {
     const [, first, rest] = items(node)
     const lead = emphasisOf(first)
     if (lead[0] === 'error') { return lead }
-    /** @type {readonly Bolded[]} */
-    let out = lead[1]
+    /** The spans in runs, each run one body's. @type {Stack<readonly Bolded[]>} */
+    let out = { top: lead[1], rest: null }
     let next = rest
     while (true) {
         const [kind, body] = items(items(next)[1])
-        if (kind === 'end') { return ok(out) }
+        if (kind === 'end') { return ok(fromBottom(out).flatMap(run => run)) }
         const [em, , after] = items(body)
         const read = emphasisOf(em)
         if (read[0] === 'error') { return read }
-        out = [...out, ['em', read[1]]]
+        out = { top: [['em', read[1]]], rest: out }
         const [tail, more] = items(after)
-        if (tail === 'end') { return ok(out) }
+        if (tail === 'end') { return ok(fromBottom(out).flatMap(run => run)) }
         const [run, again] = items(more)
         const runRead = emphasisOf(run)
         if (runRead[0] === 'error') { return runRead }
-        out = [...out, ...runRead[1]]
+        out = { top: runRead[1], rest: out }
         next = again
     }
 }
 
-/** Append buffered text to the spans. @type {(spans: readonly Italicised[], chunk: string) => readonly Italicised[]} */
-const flushed = (spans, chunk) => chunk === '' ? spans : [...spans, ['text', chunk]]
+/** The spans with the words read after them as one text. @type {(spans: Stack<Italicised>, words: Stack<string>) => Stack<Italicised>} */
+const flushed = (spans, words) => withText(spans, fromBottom(words).join(''))
 
 /**
  * An emphasised body as its spans, from the grammar's states: words and
@@ -406,35 +421,36 @@ const flushed = (spans, chunk) => chunk === '' ? spans : [...spans, ['text', chu
  * @type {(node: unknown) => Result<readonly Italicised[], string>}
  */
 const emOf = node => {
-    /** @type {readonly Italicised[]} */
-    let out = []
-    let text = ''
+    /** @type {Stack<Italicised>} */
+    let out = null
+    /** The words and spaces since the last span. @type {Stack<string>} */
+    let words = null
     let state = node
     while (true) {
         const [tag, body] = items(state)
-        if (tag === 'close') { return ok(flushed(out, text)) }
+        if (tag === 'close') { return ok(fromBottom(flushed(out, words))) }
         const parts = items(body)
         if (tag === 'word' || tag === 'space') {
-            text = text + lexeme(parts[0])
+            words = { top: lexeme(parts[0]), rest: words }
             state = parts[1]
             continue
         }
-        if (tag === 'code') { out = [...flushed(out, text), ['code', codeText(parts[0])]] }
+        if (tag === 'code') { out = { top: ['code', codeText(parts[0])], rest: flushed(out, words) } }
         else if (tag === 'link') {
-            if (text.endsWith('!')) { return error('an image inside bold or emphasis') }
-            out = [...flushed(out, text), ['link', ...plainLinkOf(parts[0])]]
+            if (words !== null && words.top.endsWith('!')) { return error('an image inside bold or emphasis') }
+            out = { top: ['link', ...plainLinkOf(parts[0])], rest: flushed(out, words) }
         }
         else {
             const read = emphasisOf(parts[1])
             if (read[0] === 'error') { return read }
-            out = [...flushed(out, text), ['strong', read[1]]]
+            out = { top: ['strong', read[1]], rest: flushed(out, words) }
             const [after, rest] = items(parts[3])
-            if (after === 'close') { return ok(out) }
-            text = lexeme(items(rest)[0])
+            if (after === 'close') { return ok(fromBottom(out)) }
+            words = { top: lexeme(items(rest)[0]), rest: null }
             state = items(rest)[1]
             continue
         }
-        text = ''
+        words = null
         state = parts[1]
     }
 }
@@ -479,26 +495,26 @@ const spanOf = node => {
  */
 const entryOf = node => {
     const [lead, rest] = items(node)
-    /** @type {readonly Struck[]} */
-    let out = items(lead).length === 0 ? [] : [['text', lexeme(lead)]]
+    /** @type {Stack<Struck>} */
+    let out = withText(null, lexeme(lead))
     for (const pair of items(rest)) {
         const [node, tail] = items(pair)
-        /** @type {readonly Struck[]} */
-        const after = items(tail).length === 0 ? [] : [['text', lexeme(tail)]]
+        const after = lexeme(tail)
         const span = spanOf(node)
         if (span[0] === 'error') { return span }
         const s = span[1]
-        const before = s[0] === 'link' ? beforeBang(out[Number(out.length - 1)]) : null
+        const before = s[0] === 'link' ? beforeBang(out?.top) : null
         if (s[0] !== 'link' || before === null) {
-            out = [...out, s, ...after]
+            out = withText({ top: s, rest: out }, after)
             continue
         }
         if (s[1].some(l => l[0] === 'image')) { return error('an image inside an image') }
         const image = imageOf([/** @type {readonly Label[]} */(s[1]), s[2]])
         if (image[0] === 'error') { return image }
-        out = [...out.slice(0, -1), ...before, image[1], ...after]
+        // The span before is `before` now, its `!` part of the image.
+        out = withText({ top: image[1], rest: pushAll(before, out?.rest ?? null) }, after)
     }
-    return ok(out)
+    return ok(fromBottom(out))
 }
 
 /** Whether an entry shows an image, as itself or in a link's label. @type {(entry: Entry) => boolean} */
@@ -531,8 +547,10 @@ export const entryTexts = text => {
     // build over the editor a contributor happened to use.
     const lines = text.split('\n').map(line =>
         line.endsWith('\r') ? line.slice(0, -1) : line)
-    /** @type {readonly string[]} */
-    let out = []
+    /** @type {Stack<string>} */
+    let out = null
+    /** The lines of the entry being read, its own first. @type {Stack<string>} */
+    let entry = null
     let blankAt = -1
     let contentIndent = 2
     for (let i = 0; i < lines.length; i += 1) {
@@ -567,9 +585,10 @@ export const entryTexts = text => {
                 return refuse('an indented code block opening an entry')
             }
             contentIndent = content.trim() === '' ? 2 : 2 + content.length - content.trimStart().length
-            out = [...out, content.trimStart()]
+            if (entry !== null) { out = { top: fromBottom(entry).join(' '), rest: out } }
+            entry = { top: content.trimStart(), rest: null }
         }
-        else if (line.startsWith('  ') && out.length !== 0) {
+        else if (line.startsWith('  ') && entry !== null) {
             // The marker's padding sets this item's layout width. Remove
             // only that width; further spaces may belong to a code span.
             const leading = line.length - line.trimStart().length
@@ -581,11 +600,11 @@ export const entryTexts = text => {
             if (marker.startsWith('- ') || marker.startsWith('* ') || marker.startsWith('+ ')) {
                 return refuse('a nested list item')
             }
-            out = [...out.slice(0, -1), `${out[Number(out.length - 1)]} ${content}`]
+            entry = { top: content, rest: entry }
         }
         else { return refuse('neither an entry nor a continuation of one') }
     }
-    return ok(out)
+    return ok(fromBottom(entry === null ? out : { top: fromBottom(entry).join(' '), rest: out }))
 }
 
 /** Whether a character is ASCII punctuation. @type {(c: string) => boolean} */
@@ -662,11 +681,12 @@ const scanned = span => span[0] === 'text' ? span[1]
  * @type {(text: string, at: number, length: number) => 'inside' | 'tail' | null}
  */
 const inBareUrl = (text, at, length) => {
-    const start = Math.max(text.lastIndexOf(' ', at), text.lastIndexOf('\t', at), text.lastIndexOf('<', at)) + 1
+    let start = at
+    while (start > 0 && text[Number(start - 1)] !== ' ' && text[Number(start - 1)] !== '\t' && text[Number(start - 1)] !== '<') { start -= 1 }
     const word = text.slice(start, at)
     const scheme = Math.max(word.lastIndexOf('http://'), word.lastIndexOf('https://'))
     if (scheme === -1) { return null }
-    const url = bareUrl(text.slice(start + scheme))
+    const url = bareUrlAt(text, start + scheme)
     return url === null || at + length <= start + scheme + url.length ? 'inside' : 'tail'
 }
 
@@ -719,14 +739,26 @@ const tildeRun = (text, at, length) => {
 const strikethrough = entry => {
     const texts = entry.map(scanned)
     const text = texts.join('')
-    /** The start of each span in `text`. @type {readonly number[]} */
-    const starts = texts.map((_, k) => texts.slice(0, k).join('').length)
+    if (!text.includes('~')) { return ok(entry) }
+    /** @type {Stack<number>} */
+    let begins = null
+    let length = 0
+    for (const t of texts) {
+        begins = { top: length, rest: begins }
+        length += t.length
+    }
+    /** The start of each span in `text`. */
+    const starts = fromBottom(begins)
     /** The entry's own text span a position is in, or `-1`. @type {(at: number) => number} */
-    const spanAt = at => entry.findIndex((s, k) => s[0] === 'text' && starts[Number(k)] <= at && at < starts[Number(k)] + s[1].length)
-    /** @type {readonly (readonly [number, number])[]} */
-    let open = []
-    /** Each pair's two runs, as `[at, length]`. @type {readonly (readonly [readonly [number, number], readonly [number, number]])[]} */
-    let pairs = []
+    const spanAt = at => {
+        const k = bsearch(starts.length)(mid =>
+            at < starts[Number(mid)] ? -1 : mid + 1 < starts.length && starts[Number(mid + 1)] <= at ? 1 : 0)
+        return entry[Number(k)][0] === 'text' ? k : -1
+    }
+    /** The runs open here, the innermost on top. @type {Stack<readonly [number, number]>} */
+    let open = null
+    /** Each pair's two runs, as `[at, length]`, the last closed on top. @type {Stack<readonly [readonly [number, number], readonly [number, number]]>} */
+    let closed = null
     let i = 0
     while (i < text.length) {
         if (text[Number(i)] !== '~') { i = i + 1; continue }
@@ -736,53 +768,78 @@ const strikethrough = entry => {
         i = end
         const [tag, kind] = tildeRun(text, ...run)
         if (tag === 'error') { return error(kind) }
-        if (kind === 'open') { open = [...open, run]; continue }
-        if (kind === 'text' || open.length === 0) { continue }
-        const opener = open[Number(open.length - 1)]
+        if (kind === 'open') { open = { top: run, rest: open }; continue }
+        if (kind === 'text' || open === null) { continue }
+        const opener = open.top
         if (opener[1] !== run[1]) { return error('tilde runs of two lengths, which GitHub may pair otherwise') }
-        open = open.slice(0, -1)
-        pairs = [...pairs, [opener, run]]
+        open = open.rest
+        closed = { top: [opener, run], rest: closed }
     }
-    for (const [[o, length], [c]] of pairs) {
-        if (length === 1) { return error('a single-tilde pair, which GitHub may read as strikethrough') }
-        if (spanAt(o) === -1 || spanAt(c) === -1) { return error('strikethrough inside or across bold or emphasis') }
-        if (pairs.some(([[o2], [c2]]) => o2 < o && c < c2)) { return error('strikethrough inside strikethrough') }
+    /**
+     * The pairs in the order they closed, each with whether one stands around
+     * it: runs pair as brackets do, so such a pair closes later and opens
+     * earlier.
+     *
+     * @type {Stack<readonly [readonly [number, number], readonly [number, number], boolean]>}
+     */
+    let pairs = null
+    let earliest = text.length
+    for (let rest = closed; rest !== null; rest = rest.rest) {
+        const [opener, closer] = rest.top
+        pairs = { top: [opener, closer, earliest < opener[0]], rest: pairs }
+        earliest = Math.min(earliest, opener[0])
+    }
+    /** @type {Stack<readonly [readonly [number, number], 'open' | 'close']>} */
+    let ends = null
+    for (let rest = pairs; rest !== null; rest = rest.rest) {
+        const [opener, closer, nested] = rest.top
+        if (opener[1] === 1) { return error('a single-tilde pair, which GitHub may read as strikethrough') }
+        if (spanAt(opener[0]) === -1 || spanAt(closer[0]) === -1) { return error('strikethrough inside or across bold or emphasis') }
+        if (nested) { return error('strikethrough inside strikethrough') }
+        ends = pushAll([[opener, 'open'], [closer, 'close']], ends)
     }
     /** Each pair's runs, as `[[at, length], end]`, in the order they stand. */
-    const cuts = pairs.flatMap(([o, c]) => [/** @type {const} */ ([o, 'open']), /** @type {const} */ ([c, 'close'])])
-        .toSorted(([[a]], [[b]]) => a - b)
+    const cuts = fromBottom(ends).toSorted(([[a]], [[b]]) => a - b)
     /**
      * The entry's spans, each text span cut at the runs in it, and the
      * ends of each strikethrough where its runs stood.
      *
-     * @type {readonly (Struck | 'open' | 'close')[]}
+     * @type {Stack<Struck | 'open' | 'close'>}
      */
-    const pieces = entry.flatMap((span, k) => {
-        if (span[0] !== 'text') { return [span] }
-        /** @type {readonly (Struck | 'open' | 'close')[]} */
-        let cut = []
+    let pieces = null
+    let next = 0
+    for (let k = 0; k < entry.length; k += 1) {
+        const span = entry[Number(k)]
+        if (span[0] !== 'text') {
+            pieces = { top: span, rest: pieces }
+            continue
+        }
+        const start = starts[Number(k)]
         let from = 0
-        for (const [[at, length], end] of cuts.filter(([[at]]) => spanAt(at) === k)) {
-            const to = at - starts[Number(k)]
-            cut = [...cut, ...(to > from ? [/** @type {Struck} */ (['text', span[1].slice(from, to)])] : []), end]
-            from = to + length
+        while (next < cuts.length && cuts[Number(next)][0][0] < start + span[1].length) {
+            const [[at, size], end] = cuts[Number(next)]
+            pieces = { top: end, rest: withText(pieces, span[1].slice(from, at - start)) }
+            from = at - start + size
+            next += 1
         }
-        return from < span[1].length ? [...cut, ['text', span[1].slice(from)]] : cut
-    })
-    /** @type {readonly Inline[]} */
-    let out = []
-    /** The body of the strikethrough open here, if one is. @type {readonly Struck[] | null} */
-    let struck = null
-    for (const piece of pieces) {
-        if (piece === 'open') { struck = [] }
-        else if (piece === 'close') {
-            out = [...out, ['del', /** @type {readonly Struck[]} */ (struck)]]
-            struck = null
-        }
-        else if (struck === null) { out = [...out, piece] }
-        else { struck = [...struck, piece] }
+        pieces = withText(pieces, span[1].slice(from))
     }
-    return ok(out)
+    /** @type {Stack<Inline>} */
+    let out = null
+    /** The body of the strikethrough open here, if one is. @type {Stack<Struck>} */
+    let struck = null
+    let inside = false
+    for (const piece of fromBottom(pieces)) {
+        if (piece === 'open') { inside = true }
+        else if (piece === 'close') {
+            out = { top: ['del', fromBottom(struck)], rest: out }
+            struck = null
+            inside = false
+        }
+        else if (inside) { struck = { top: piece, rest: struck } }
+        else { out = { top: piece, rest: out } }
+    }
+    return ok(fromBottom(out))
 }
 
 /**
@@ -817,17 +874,17 @@ const readProse = entry => {
         return ok(undefined)
     }
 
-    /** @type {readonly Inline[]} */
-    let out = []
+    /** @type {Stack<Inline>} */
+    let out = null
     if (codeSideBySide(entry)) { return error('two code spans side by side, which GitHub reads as one') }
     for (let i = 0; i < entry.length; i += 1) {
         const span = entry[Number(i)]
-        if (span[0] === 'code') { out = [...out, span]; continue }
+        if (span[0] === 'code') { out = { top: span, rest: out }; continue }
         // A strikethrough body is checked as an entry is.
         if (span[0] === 'del') {
             const read = readProse(span[1])
             if (read[0] === 'error') { return read }
-            out = [...out, ['del', /** @type {readonly Struck[]} */ (read[1])]]
+            out = { top: ['del', /** @type {readonly Struck[]} */ (read[1])], rest: out }
             continue
         }
         // `*a**b*` is one emphasis holding `**` in CommonMark, not two.
@@ -842,13 +899,14 @@ const readProse = entry => {
         if (span[0] === 'text') {
             const read = proseSpans(true)(span[1])
             if (read[0] === 'error') { return read }
-            out = [...out, ...read[1]]
+            // The run's first span is pushed first, and its last ends on top.
+            out = pushAll(read[1].toReversed(), out)
             continue
         }
         // CommonMark reads an entity in a source as the character it names.
         if (span[0] === 'image') {
             if (entityIn(span[2])) { return error('an entity in an image source') }
-            out = [...out, span]
+            out = { top: span, rest: out }
             continue
         }
         const texts = span[1].flatMap(l => l[0] === 'text' ? [l[1]] : [])
@@ -890,9 +948,9 @@ const readProse = entry => {
             if (read[0] === 'error') { return error(read[1]) }
             if (read[1].some(s => s[0] === 'link')) { return error('an autolink inside bold or emphasis') }
         }
-        out = [...out, span]
+        out = { top: span, rest: out }
     }
-    return ok(out)
+    return ok(fromBottom(out))
 }
 
 /**
@@ -929,15 +987,15 @@ export const tryParseEntry = parseInline(false)
 export const tryParse = text => {
     const texts = entryTexts(text)
     if (texts[0] === 'error') { return texts }
-    /** @type {readonly Entry[]} */
-    let out = []
+    /** @type {Stack<Entry>} */
+    let out = null
     for (let i = 0; i < texts[1].length; i += 1) {
         const t = texts[1][Number(i)]
         const one = tryParseEntry(t)
         if (one[0] === 'error') { return error(`entry ${i}: ${one[1]}`) }
-        out = [...out, one[1]]
+        out = { top: one[1], rest: out }
     }
-    return ok(out)
+    return ok(fromBottom(out))
 }
 
 /**
@@ -1059,21 +1117,24 @@ const inlineAt = (line, text) => {
 const cells = row => {
     const t = row.trim()
     const inner = t.slice(1, t.endsWith('|') && !t.endsWith('\\|') && t.length > 1 ? -1 : t.length)
-    /** @type {readonly string[]} */
-    let out = []
-    let cell = ''
+    /** @type {Stack<string>} */
+    let out = null
+    /** The cell's text up to `from`, cut at each backslash an escape drops. @type {Stack<string>} */
+    let cell = null
+    let from = 0
     for (let k = 0; k < inner.length; k += 1) {
-        if (inner[Number(k)] === '\\' && inner[Number(k + 1)] === '|') {
-            cell = `${cell}|`
-            k += 1
-        } else if (inner[Number(k)] === '|') {
-            out = [...out, cell.trim()]
-            cell = ''
-        } else {
-            cell = `${cell}${inner[Number(k)]}`
+        const escaped = inner[Number(k)] === '\\' && inner[Number(k + 1)] === '|'
+        if (!escaped && inner[Number(k)] !== '|') { continue }
+        cell = { top: inner.slice(from, k), rest: cell }
+        from = k + 1
+        if (escaped) { k += 1 }
+        else {
+            out = { top: fromBottom(cell).join('').trim(), rest: out }
+            cell = null
         }
     }
-    return [...out, cell.trim()]
+    const last = fromBottom({ top: inner.slice(from), rest: cell }).join('').trim()
+    return fromBottom({ top: last, rest: out })
 }
 
 /**
@@ -1159,8 +1220,8 @@ const taskMarker = text =>
  * @type {(base: number, container: string | null) => (lines: readonly string[]) => Result<readonly (readonly [Block, number, number])[], string>}
  */
 const readBlocks = (base, container) => lines => {
-    /** @type {readonly (readonly [Block, number, number])[]} */
-    let out = []
+    /** @type {Stack<readonly [Block, number, number]>} */
+    let out = null
     let i = 0
     /** @type {(at: number, why: string) => Result<readonly (readonly [Block, number, number])[], string>} */
     const refuseAt = (at, why) => error(`line ${base + at + 1}: ${why}`)
@@ -1174,9 +1235,10 @@ const readBlocks = (base, container) => lines => {
             if (info.includes('\\')) { return refuseAt(i, 'a code fence whose info string contains a backslash escape') }
             if ([...info].some((_, index) => entityAt(info, index))) { return refuseAt(i, 'an entity in a code fence info string') }
             const start = i
-            const close = lines.findIndex((candidate, index) => index > start && isClosingFence(candidate))
-            if (close === -1) { return refuseAt(i, 'a code fence that is never closed') }
-            out = [...out, [['code', info, close === i + 1 ? '' : lines.slice(i + 1, close).join('\n') + '\n'], i, close]]
+            let close = start + 1
+            while (close < lines.length && !isClosingFence(lines[Number(close)])) { close += 1 }
+            if (close === lines.length) { return refuseAt(i, 'a code fence that is never closed') }
+            out = { top: [['code', info, close === i + 1 ? '' : lines.slice(i + 1, close).join('\n') + '\n'], i, close], rest: out }
             i = close + 1
             continue
         }
@@ -1189,7 +1251,7 @@ const readBlocks = (base, container) => lines => {
             if (content === '' || content.endsWith('#')) { return refuseAt(i, 'a heading that is empty or closed by `#`') }
             const spans = inlineAt(at, content)
             if (spans[0] === 'error') { return spans }
-            out = [...out, [['heading', level, spans[1]], i, i]]
+            out = { top: [['heading', level, spans[1]], i, i], rest: out }
             i += 1
             continue
         }
@@ -1197,29 +1259,29 @@ const readBlocks = (base, container) => lines => {
             // Each line drops its `>` and the one space after it, as
             // GitHub's quote reads it; the rest are the quote's own lines.
             let end = i
-            /** @type {readonly string[]} */
-            let body = []
+            /** @type {Stack<string>} */
+            let body = null
             while (end < lines.length && lines[Number(end)].startsWith('>')) {
                 const rest = lines[Number(end)].slice(1)
                 // A tab after the marker counts columns this reader does not.
                 if (rest.startsWith('\t')) { return refuseAt(end, 'a tab after a block quote marker') }
-                body = [...body, rest.startsWith(' ') ? rest.slice(1) : rest]
+                body = { top: rest.startsWith(' ') ? rest.slice(1) : rest, rest: body }
                 end += 1
             }
             // GitHub continues a quote's paragraph on a line with no `>`.
             if (end < lines.length && lines[Number(end)].trim() !== '') {
                 return refuseAt(end, 'a line right after a block quote, which GitHub may read as part of it')
             }
-            const read = readBlocks(base + i, 'a block quote')(body)
+            const read = readBlocks(base + i, 'a block quote')(fromBottom(body))
             if (read[0] === 'error') { return read }
-            out = [...out, [['quote', read[1].map(p => p[0])], i, end - 1]]
+            out = { top: [['quote', read[1].map(p => p[0])], i, end - 1], rest: out }
             i = end
             continue
         }
         // Under a paragraph's line, a `---` is that paragraph's heading
         // underline, which the paragraph refuses; here, a block starts.
         if (isThematicBreak(line)) {
-            out = [...out, [['rule'], i, i]]
+            out = { top: [['rule'], i, i], rest: out }
             i += 1
             continue
         }
@@ -1230,8 +1292,8 @@ const readBlocks = (base, container) => lines => {
                 const m = listMarker(l)
                 return m !== null && m.delimiter === marker.delimiter ? m : null
             }
-            /** @type {readonly Blocks[]} */
-            let items = []
+            /** @type {Stack<Blocks>} */
+            let items = null
             let loose = false
             let j = i
             let more = true
@@ -1251,8 +1313,8 @@ const readBlocks = (base, container) => lines => {
                 if (checked !== null && (first.trim() === '' || first.startsWith(' '))) {
                     return refuseAt(j, 'a task item whose text does not follow its checkbox')
                 }
-                /** @type {readonly string[]} */
-                let body = [first]
+                /** The item's lines, `start` to `j`. @type {Stack<string>} */
+                let body = { top: first, rest: null }
                 j += 1
                 while (j < lines.length && sameList(lines[Number(j)]) === null) {
                     const l = lines[Number(j)]
@@ -1263,17 +1325,17 @@ const readBlocks = (base, container) => lines => {
                         let k = j
                         while (k < lines.length && lines[Number(k)].trim() === '') { k += 1 }
                         if (k === lines.length || !lines[Number(k)].startsWith(indent)) { break }
-                        body = [...body, ...lines.slice(j, k).map(() => '')]
+                        body = pushAll(lines.slice(j, k).map(() => ''), body)
                         j = k
                         continue
                     }
                     if (!l.startsWith(indent)) {
                         return refuseAt(j, 'a line that GitHub reads as part of the list item above it')
                     }
-                    body = [...body, l.slice(width)]
+                    body = { top: l.slice(width), rest: body }
                     j += 1
                 }
-                const read = readBlocks(base + start, 'a list item')(body)
+                const read = readBlocks(base + start, 'a list item')(fromBottom(body))
                 if (read[0] === 'error') { return read }
                 const placed = read[1]
                 // The checkbox sits in the item's first paragraph on GitHub;
@@ -1285,17 +1347,17 @@ const readBlocks = (base, container) => lines => {
                 loose = loose || placed.some((p, k) => k !== 0 && p[1] > placed[Number(k - 1)][2] + 1)
                 /** @type {Blocks} */
                 const task = checked === null ? [] : [['task', checked]]
-                items = [...items, [...task, ...placed.map(p => p[0])]]
+                items = { top: [...task, ...placed.map(p => p[0])], rest: items }
                 let k = j
                 while (k < lines.length && lines[Number(k)].trim() === '') { k += 1 }
                 more = k < lines.length && sameList(lines[Number(k)]) !== null
                 // So does one between two items.
                 loose = loose || (more && k !== j)
-                j = more ? k : start + body.length
+                if (more) { j = k }
             }
             /** @type {Block} */
-            const list = marker.start === null ? ['list', loose, items] : ['olist', marker.start, loose, items]
-            out = [...out, [list, i, j - 1]]
+            const list = marker.start === null ? ['list', loose, fromBottom(items)] : ['olist', marker.start, loose, fromBottom(items)]
+            out = { top: [list, i, j - 1], rest: out }
             i = j
             continue
         }
@@ -1304,8 +1366,8 @@ const readBlocks = (base, container) => lines => {
             let end = i + 2
             while (end < lines.length && lines[Number(end)].trim() !== '') { end += 1 }
             const rows = lines.slice(i, end)
-            /** @type {(readonly Entry[])[]} */
-            let read = []
+            /** @type {Stack<readonly Entry[]>} */
+            let read = null
             for (let r = 0; r < rows.length; r += 1) {
                 const row = rows[Number(r)]
                 if (r === 1) { continue }
@@ -1315,16 +1377,17 @@ const readBlocks = (base, container) => lines => {
                 if (!row.startsWith('|')) { return refuseAt(i + r, 'a table row that does not open with a pipe') }
                 const texts = cells(row)
                 if (texts.length !== aligns.length) { return refuseAt(i + r, 'a table row whose cells do not match its header') }
-                /** @type {readonly Entry[]} */
-                let entries = []
+                /** @type {Stack<Entry>} */
+                let entries = null
                 for (const t of texts) {
                     const spans = inlineAt(at + r, t)
                     if (spans[0] === 'error') { return spans }
-                    entries = [...entries, spans[1]]
+                    entries = { top: spans[1], rest: entries }
                 }
-                read = [...read, entries]
+                read = { top: fromBottom(entries), rest: read }
             }
-            out = [...out, [['table', aligns, read[0], read.slice(1)], i, end - 1]]
+            const [header, ...body] = fromBottom(read)
+            out = { top: [['table', aligns, header, body], i, end - 1], rest: out }
             i = end
             continue
         }
@@ -1345,10 +1408,10 @@ const readBlocks = (base, container) => lines => {
         // spaces are content there, so trimming each line would change it.
         const spans = inlineAt(at, lines.slice(i, end).join(' '))
         if (spans[0] === 'error') { return spans }
-        out = [...out, [['paragraph', spans[1]], i, end - 1]]
+        out = { top: [['paragraph', spans[1]], i, end - 1], rest: out }
         i = end
     }
-    return ok(out)
+    return ok(fromBottom(out))
 }
 
 /**

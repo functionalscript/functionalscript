@@ -4,7 +4,9 @@
  * make a host for that layout, instantiate the module with the host's
  * imports, bind the host to the module's exports and to what its traps
  * read as, run `init` where the module has one, then `keep` what its
- * constants hold. A trap of a debug build's `init` throws its site's text
+ * constants hold. Where a module constant throws, `init` throws that
+ * value, as Node's import of the module does; any other trap of a debug
+ * build's `init` throws its site's text
  * ([host-contract.md R8](../../../../doc/sasha-gil/ir/host-contract.md#5-rules)), and so does a trap that
  * `trapped` reads, which the loader gives for the caller's own calls of
  * the exports. Each kind of host
@@ -20,7 +22,28 @@
 
 import { layoutOf } from '../../wasm/layout.mjs'
 import { reasonsOf } from '../../wasm/traps.mjs'
-import { admitHostObjects, contractRows, dropAdmitted } from '../../host/js/module.mjs'
+import { admitHostObjects, contractRows, dropAdmitted, reachesFunction } from '../../host/js/module.mjs'
+
+/**
+ * What a failed `init` throws to the loader's caller: the value that a
+ * module constant threw, where one waits in the host, read as the host
+ * reads a thrown value of a call (a `TypeError` of L1 is the string
+ * `'TypeError: …'`), as Node's import of the module throws it; else the
+ * trap as `trapped` reads it. The host takes the value over and recovers
+ * at its top, as after any throw that reaches it. A value that holds a
+ * function of the IR stays held, so that the function stays callable;
+ * any other is given back at once.
+ *
+ * @type {(host: import('./types.ts').ContractHost, trapped: (e: unknown) => unknown, e: unknown) => unknown}
+ */
+const initThrown = (host, trapped, e) => {
+    if (host.has_thrown() === 0) { return trapped(e) }
+    const t = host.thrown()
+    const value = host.take(t)
+    host.recover()
+    if (!reachesFunction(value)) { host.drop(t) }
+    return value
+}
 
 /**
  * Instantiates `compiled` with the imports `importsOf` takes from the host,
@@ -37,7 +60,7 @@ const open = (factory, compiled, values, module, importsOf) => {
     host.bind?.(exports, trapped)
     const { init } = exports
     if (typeof init === 'function') {
-        try { init() } catch (e) { throw trapped(e) }
+        try { init() } catch (e) { throw initThrown(host, trapped, e) }
     }
     // a long string of the first values becomes the IR's, now that its heap is set up (Codex P2 on #4554)
     host.admitFirst?.()

@@ -150,9 +150,14 @@ ref preserves the initial publication baseline.
 Initialization uses `GITHUB_JOB` to select the checks and platform directly
 from the same repository configuration used by the CI generator. It takes no
 arguments and needs no custom environment variables or generated settings files.
-Initialization hashes the cached manifest one chunk at a time and compares
-the result with the expected key. This supports manifests larger than the
-128 KiB limit of a single vector. A key mismatch counts as a miss.
+Initialization pins the local branch tip once with `git for-each-ref`. For
+each check, `git ls-tree` looks up the expected CAS path at that commit.
+Only a regular blob at that path is read with `git cat-file`. Git handles
+pack indexes and delta chains. Initialization hashes the UTF-8 manifest in
+chunks so it can exceed the 128 KiB limit of one vector. A missing branch,
+missing file, or key mismatch counts as a miss. If Git fails or its output
+exceeds the 16 MiB blob capture limit, initialization fails before publishing
+any hit flags and the workflow runs the checks.
 
 Initialization writes one hit flag per check to `$GITHUB_OUTPUT` and saves the
 original check manifests under `$RUNNER_TEMP`.
