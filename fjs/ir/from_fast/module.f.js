@@ -49,6 +49,7 @@ import { records } from '../records/module.f.js'
 import { inline as inlineHinted } from '../inline/module.f.js'
 import { literals } from './literals/module.f.js'
 import { forOfLoops } from '../../edag/to_fast/source/for_of/module.f.js'
+import { apart } from './apart/module.f.js'
 import { represent } from './d1/module.f.js'
 import { lengthRead } from './reads/module.f.js'
 import { everyLoop, filterLoops, locals as callbackLocals, names as callbackNames } from './callbacks/module.f.js'
@@ -1880,7 +1881,7 @@ const lowerLoops = (signatures, runtime) => ({ statements, exit }, imports) => {
  *
  * @type {(signatures: Readonly<Record<string, Signature>>, runtime?: _LowerRuntime) => (fast: Block, imports?: readonly AstImport[]) => Result<_Made, string>}
  */
-export const lowerMade = (signatures, runtime = null) => (fast, imports = []) => lowerLoops(signatures, runtime)(forOfLoops(fast), imports)
+export const lowerMade = (signatures, runtime = null) => (fast, imports = []) => lowerLoops(signatures, runtime)(apart(forOfLoops(fast)), imports)
 
 /**
  * The module that {@link lowerMade} makes.
