@@ -961,10 +961,19 @@ export const proof = {
         assertEq(refused('return r?.b'), 'f: ?. of { b: f64 } is not in this slice')
     },
     // A group of functions that call each other: of the module, each member is its one constant, which its peers and
-    // the program call and read; of local functions, each member a value of its own over one shared group array.
+    // the program read, and call where its code is not fixed; of local functions, each member a value of its own over one shared group array.
     groupsOfModule: () => {
         const group = /** @type {const} */ ('const even = n => n === 0 ? true : odd(n - 1)\nconst odd = n => n === 0 ? false : even(n - 1)\n')
         assertEq(program(`${group}export const f = n => [even(n), odd]`).includes('const #v'), true)
+        // A call of a member of fixed code calls the code on the member's one value, a missing argument `undefined`
+        // (direct calls, A); one of more arguments than the code takes, or of a member of generic code, calls the value.
+        const pair = /** @type {const} */ ('const even = (n, m) => n === 0 ? m : odd(n - 1)\nconst odd = n => n === 0 ? false : even(n - 1, n, 5)\n')
+        const direct = program(`${pair}export const f = n => [even(n), odd(n, 1)]`)
+        assertEq(direct.includes('#f0(self.#v0, p0, Any.undefined)'), true)
+        assertEq(direct.includes('Any.call_2(self.#v1, p0, '), true)
+        assertEq(direct.includes('Any.call_3(self.#v0, '), true)
+        const rest = /** @type {const} */ ('const ev = (n, ...r) => n === 0 ? r : od(n - 1)\nconst od = n => n === 0 ? [] : ev(n - 1, 2)\n')
+        assertEq(program(`${rest}export const f = n => ev(n)`).includes('Any.call_1(self.#v0, p0)'), true)
         const local = /** @type {const} */ ('export const f = a => {\n const ev = n => n === 0 ? true : od(n - 1)\n const od = n => n === 0 ? false : ev(n - 1)\n')
         assertOk(over({}, `${local} return [ev] }`, programRuntime))
         assertOk(over({}, `${local} return ev(a) }`, programRuntime))
@@ -975,6 +984,37 @@ export const proof = {
         // A local function whose value a program cannot make where it is defined is lifted where it is read, and refused
         // there as such.
         assertEq(assertError(over(only([['a', u(32)]], any), 'export const f = a => {\n const g = () => a\n return [g, g] }', programRuntime)),
+            'f: an item of an array is a value of any, and item 0 is u(32)')
+    },
+    // A function literal called where it is made builds no closure: a callback that an inlined function calls once, and
+    // the answer of one called at once, bound or not. One read as a value is built.
+    immediate: () => {
+        /** Whether the program builds a closure, whose lifted code is a function of it. @type {(text: string, r?: _LowerRuntime) => boolean} */
+        const builds = (text, r = programRuntime) => {
+            /** @type {Module} */
+            const m = assertOk(over({}, text, r))
+            return m.functions.some(([k]) => k.startsWith('#f'))
+        }
+        const then = /** @type {const} */ ('const then = (r, k) => r === null ? 0 : k(r)\n')
+        assertEq(builds(`${then}export const f = (a, b) => then(a, x => then(b, y => [x, y]))`), false)
+        assertEq(builds('const both = k => [k(1), k(2)]\nexport const f = a => both(x => [x, a])'), true)
+        assertEq(builds('const all = (k, ...r) => k(r)\nexport const f = a => all(x => x, a, a)'), false)
+        const pair = /** @type {const} */ ('const pair = a => {\n const x = a.length\n return b => [x, b] }\n')
+        assertEq(builds(`${pair}export const f = (a, b) => pair(a)(b)`), false)
+        assertEq(builds(`${pair}export const f = (a, b) => pair(a)(b.length)`), false)
+        assertEq(builds(`${pair}export const f = (a, b) => {\n const g = pair(a)\n return [g(b), g(a)] }`), false)
+        assertEq(builds('const pair = (a, c) => b => [a, b, c]\nexport const f = (a, b) => pair(a)(b)'), false)
+        assertEq(builds(`${pair}export const f = a => [pair(a)]`), true)
+        assertEq(builds(`${pair}export const f = (a, b) => {\n const g = pair(a)\n return [g(b), g] }`), true)
+        assertEq(builds(`${pair}export const f = (a, b) => pair(a)(...b)`), true)
+        assertEq(builds('export const f = (a, b) => {\n const pair = x => y => [x, y, b]\n return [pair(a)(b), pair(b)(a.length)] }'), false)
+        // A function with a rest parameter, or one that comes to be called inside its own body, is called as before.
+        assertEq(builds('const pair = (...a) => b => [a, b]\nexport const f = (a, b) => pair(a)(b)'), true)
+        assertEq(builds('const use = g => g(g)(1)\nexport const f = a => use(x => y => [x, y, a])'), true)
+        // Past the program's bound on inlining the closure is built and called.
+        assertEq(builds(`${pair}export const f = (a, b) => pair(a)(b)`, { ...programRuntime, inlineLimit: 0 }), true)
+        assertEq(builds(`${pair}export const f = (a, b) => pair(a)(b.length)`, { ...programRuntime, inlineLimit: 0 }), true)
+        assertEq(assertError(over(only([['a', u(32)]], any), 'const pair = a => b => [a, b]\nexport const f = a => pair(a)([a].length)', programRuntime)),
             'f: an item of an array is a value of any, and item 0 is u(32)')
     },
     // A loop parameter whose type no bound loosens is a value of `any` in a program, its first value boxed, and each

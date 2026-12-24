@@ -13,6 +13,7 @@ import {
 } from '../../module.f.js'
 import { check } from '../module.f.js'
 import { counting } from '../../testlib.f.js'
+import { generate } from '../../../types/array/generate/module.f.js'
 
 /** A module of one function `f` over L0, and any more functions before it. @type {(params: readonly Param[], result: Type, body: Term, more?: Module['functions']) => Module} */
 const overL0 = (params, result, body, more = []) => ({
@@ -57,6 +58,15 @@ const none = make([])
 const leak = v => let_('s', fromUnit(lit(u(16), 0x61n)), () => v)
 
 const left = 'f: s is left over'
+
+/** The names of twenty owned values, more than a row keeps in a list. @type {readonly string[]} */
+const many = generate(20, j => `v${j}`)
+
+/** The function's `own` parameters of those names, and a bool `b`, a unit `c` and a count `k`. @type {readonly Param[]} */
+const manyOwned = [...many.map(v => own(v, any)), ['b', bool], ['c', u(16)], ['k', f64]]
+
+/** The drops of some of those values in their order, then a term. @type {(names: readonly string[], then: Term) => Term} */
+const dropping = (names, then) => names.reduceRight((rest, v) => let_(`d${v}`, drop(get(v)), () => rest), then)
 
 /** `c`, a unit for `from_unit`, and `b`, a condition. */
 const cb = /** @type {const} */ ([['c', u(16)], ['b', bool]])
@@ -420,6 +430,18 @@ export const proof = {
         ),
         // A field of a product that is never made has no value to own or to borrow.
         productStuck: () => fine(overL0([], string, field(stuck(['product', [['x', string]]]), 'x'))),
+        // The exits of the parts of a term are all the term's: two to one block, to a block that only the second part
+        // leaves for, and where the first part leaves for fewer blocks than the second.
+        exitsMeet: () => {
+            fine(overL0([['b', bool]], f64, block('L', f64, if_(b, br('L', one), br('L', zero)))))
+            fine(overL0([['b', bool]], f64, block('A', f64, block('B', f64, add(if_(b, br('A', one), one), if_(b, br('B', zero), one))))))
+            fine(overL0([['b', bool]], f64, block('A', f64, block('B', f64, add(if_(b, br('A', one), one), if_(b, br('A', zero), if_(b, br('B', zero), one)))))))
+        },
+        // The second of two parts is walked from what the first leaves, and no part after one that never completes.
+        partsInOrder: () => {
+            assertEq(why(overL0([['a', string]], unit, let_('t', concat(a, a), t => both(t, t)), [pair])), 'f: t is used after it was consumed')
+            fine(overL0([], f64, field(make([['a', stuck(f64)], ['b', one], ['c', one]]), 'a')))
+        },
         // A name that a match, a loop or a function binds is a local's, as a let's is.
         localNames: () => {
             /** @type {string} */
@@ -538,4 +560,46 @@ export const proof = {
         assertEq(why(plus([['copy', slot('lend', lends(fn([['w', cell]], cell, w => seal(cell, call('self', 'dup', [unseal(w)])))))]])), 'copy: the result is owned, and the function lends it: its caller would never drop it')
     },
 
+    // Twenty owned values alive at once, which a row keeps in trees: the same rules, by the same names.
+    manyAlive: {
+        // The arms consume the same values in another order, and a block's exits agree.
+        agree: () => {
+            fine(overL0(manyOwned, unit, if_(b, dropping(many, none), dropping(many.toReversed(), none))))
+            fine(overL0(manyOwned, unit, let_('r', block('L', unit, if_(b, dropping(many.slice(0, 3), br('L', none)), dropping(many.slice(0, 3).toReversed(), none))), () => dropping(many.slice(3), none))))
+            fine(overL0(manyOwned, unit, let_('s', fromUnit(c), s => dropping(many, drop(s)))))
+        },
+        // One arm leaves a value that the other consumes: the first such value is named, as the arms hold them.
+        arms: () => {
+            assertEq(why(overL0(manyOwned, unit, if_(b, dropping(many, none), dropping(many.filter(v => v !== 'v7' && v !== 'v12'), let_('r', none, () => dropping(['v12'], none)))))),
+                'f: v7 is consumed on one arm of a match and not on another')
+            assertEq(why(overL0(manyOwned, unit, let_('r', if_(b, dropping(['v3'], none), none), () => dropping(many, none)))),
+                'f: v3 is consumed on one arm of a match and not on another')
+            assertEq(why(overL0(manyOwned, unit, if_(b, dropping(many.filter(v => v !== 'v7'), none), dropping(many, none)))),
+                'f: v7 is consumed on one arm of a match and not on another')
+        },
+        exits: () => assertEq(
+            why(overL0(manyOwned, unit, let_('r', block('L', unit, if_(b, dropping(['v3'], br('L', none)), none)), () => dropping(many, none)))),
+            'f: v3 is consumed on one exit of block L and not on another',
+        ),
+        // A value made in a block is left over where a `br` leaves the block, and at the function's end.
+        left: () => {
+            assertEq(why(overL0(manyOwned, unit, let_('r', block('L', unit, let_('s', fromUnit(c), () => br('L', none))), () => dropping(many, none)))), 'f: s is left over')
+            assertEq(why(overL0(manyOwned, unit, dropping(many.filter(v => v !== 'v4' && v !== 'v15'), none))), 'f: v4, v15 are left over')
+            assertEq(why(overL0(manyOwned, unit, let_('s', fromUnit(c), () => dropping(many, none)))), 'f: s is left over')
+        },
+        // A loop repeats with what was alive where it began, and with nothing more.
+        repeats: () => {
+            const i = get('i')
+            assertEq(why(overL0(manyOwned, unit, let_('r', loop('L', [['i', f64, zero]], () => if_(lt(i, k), dropping(['v9'], next('L', [['i', add(i, one)]])), none)), () => dropping(many, none)))),
+                'f: loop L repeats after v9 was consumed')
+            assertEq(why(overL0(manyOwned, unit, let_('r', loop('L', [['i', f64, zero]], () => if_(lt(i, k), let_('s', fromUnit(c), () => next('L', [['i', add(i, one)]])), none)), () => dropping(many, none)))),
+                'f: s is left over')
+            fine(overL0(manyOwned, unit, let_('r', loop('L', [['i', f64, zero]], () => if_(lt(i, k), next('L', [['i', add(i, one)]]), none)), () => dropping(many, none))))
+        },
+        // A value is read while it is alive, and a product that took it over leaves it consumed.
+        reads: () => {
+            assertEq(why(overL0(manyOwned, unit, dropping(many, let_('z', drop(get('v11')), () => none)))), 'f: v11 is used after it was consumed')
+            assertEq(why(overL0(manyOwned, unit, let_('q', make([['x', get('v5')]]), q => dropping(many, drop(field(q, 'x')))))), 'f: v5 is used after it was consumed')
+        },
+    },
 }

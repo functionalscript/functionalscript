@@ -148,8 +148,14 @@ export type Br = readonly ['br', string, Term]
  * bug of the caller leads, or memory that cannot grow, as L0's traps on
  * misuse do ([L0 design §11](../../doc/sasha-gil/wasm/l0-design.md#11-misuse-traps-and-only-calls-fail)),
  * so it traps the same way and the checker does not count it as failing.
+ * One marked `assumed` stands where only a bug of the module itself or of
+ * the compiler leads, or memory that something else wrote over: an
+ * invariant of data that the module alone writes, as a block's length
+ * within its capacity, or a count that is 0. The checker does not count it
+ * as failing either, and the [assume pass](./assume/module.f.js) takes
+ * the test that leads to it away, so only a checked build traps there.
  */
-export type Trap = readonly ['trap', reason: string, mark?: 'misuse']
+export type Trap = readonly ['trap', reason: string, mark?: 'misuse' | 'assumed']
 
 /**
  * A constant, borrowed: one of the module's own, `self`, which `init`
@@ -430,7 +436,7 @@ export type Module = ModuleOf<Term>
 /**
  * A function that the checker took: its body typed, and whether a call of
  * it may fail, which the checker inferred from the body: a `trap` in it
- * that is not marked `misuse`, or a call of a function that may fail, of
+ * that has no mark, or a call of a function that may fail, of
  * an interface, which declares it, or of the module, to a fixed point.
  */
 export type CheckedFn = FunctionOf<Typed> & { readonly fails: boolean }

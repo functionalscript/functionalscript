@@ -6,20 +6,26 @@
 
 import type { OrderedMap } from '../../types/ordered_map/types.ts'
 import type { Result } from '../../types/result/types.ts'
-import type { Interface, Sealed, Signature, Term, Typed } from '../types.ts'
+import type { Interface, Sealed, Signature, Term, Type, Typed } from '../types.ts'
+import type { Counts, Names, Row } from '../names/types.ts'
+import type { RefMap } from '../../types/ref_map/types.ts'
 
 /**
  * A local as the pass sees it: one that its region owns, of its sealed
  * type, which may be a field of a product local; a borrow, a parameter that
- * borrows or the name of an arm; a value that is lent, with the locals
- * that it was made from, which it leans on; one that holds no sealed value;
- * or a product that a `let` binds, whose fields are locals of their own,
- * each named `p[k]` after the product `p` and the field `k`.
+ * borrows or the name of an arm; a value that is lent, with its `owners`,
+ * the locals that a region owns and the fields of product locals that it
+ * is read from, through other borrows too, where they are few, and `null`
+ * where they are more, with what it `keeps` then while it is in scope, and
+ * with the newest binding that it is read from and that a region owns;
+ * one that holds no sealed value; or a product that a `let` binds, whose
+ * fields are locals of their own, each named `p[k]` after the product `p`
+ * and the field `k`.
  */
 export type _Local =
     | readonly ['own', type: Sealed, part?: _Part]
     | readonly ['borrow']
-    | readonly ['view', from: readonly string[]]
+    | readonly ['view', owners: readonly string[] | null, keeps: Names, lender: readonly [number, string] | null]
     | readonly ['plain']
     | readonly ['parts', keys: readonly string[]]
 
@@ -45,12 +51,20 @@ export type _Target =
     | readonly ['loop', modes: readonly _Mode[]]
 
 /**
- * A region that a label opens, outermost first: its label, the owned locals
- * of the region around it where it begins, what the label names, and the
- * number of the first binding that is dropped before the region's value is
- * given on, where its context borrows the value.
+ * A region that a label opens: its label, the owned locals of the region
+ * around it where it begins, what the label names, how many regions are
+ * around it, and the nearest region around it that keeps owned locals so,
+ * or `null`.
  */
-export type _Frame = readonly [label: string, outer: readonly string[], target: _Target, since: number]
+export type _Frame = {
+    readonly label: string
+    readonly outer: Row
+    readonly target: _Target
+    readonly depth: number
+    /** The number of the first binding that is dropped before the region's value is given on, where its context borrows the value. */
+    readonly since: number
+    readonly owning: _Frame | null
+}
 
 /**
  * Where a term stands: the name of its function or its constant, the
@@ -66,9 +80,18 @@ export type _Env = {
     readonly own: string | null
     /** The constants that the module guards, whose reads keep their place. */
     readonly guarded: readonly string[]
-    readonly taken: readonly string[]
+    readonly taken: Names
     readonly locals: OrderedMap<_Local>
-    readonly frames: readonly _Frame[]
+    /** The innermost region, or `null` outside every one. */
+    readonly frames: _Frame | null
+    /** The region that each label in scope names. */
+    readonly labels: OrderedMap<_Frame>
+    /** Each term of the function, noted with the locals that it reads and with how many times it reads each. */
+    readonly free: RefMap
+    /** Each borrow in scope of a few owners, with them: a name is bound once in a function. */
+    readonly aliased: OrderedMap<readonly string[]>
+    /** What the borrows in scope of more than a few owners keep. */
+    readonly pinned: Names
     /** The locals in scope that their region owns, each with the number of its binding and its name; a name that an arm binds, with those of the local that its operand is read from. */
     readonly held: OrderedMap<readonly [number, string]>
     /** The number of the next binding. */
@@ -78,25 +101,51 @@ export type _Env = {
 }
 
 /**
+ * What is read around a term. `after` counts each local by the reads of it
+ * that follow the term, and `into` by those and the term's own, so that
+ * what follows a part of the term comes of either: of `into` without the
+ * parts before, or of `after` with the parts behind, whichever are less.
+ * Inside an argument that a call borrows, every local that was in scope
+ * where the argument begins, `outer`, is read after the term whatever the
+ * counts say, since the call reads the argument's value, and the counts are
+ * of the argument alone.
+ */
+export type _Live = {
+    readonly after: Counts
+    readonly into: Counts
+    readonly outer: OrderedMap<_Local> | null
+}
+
+/**
  * A term written in the owned stage: the term, the owned locals of its
  * region alive after it, which mean nothing where its type is `never`,
  * since it never completes, and the number of the next new name.
  */
 export type _Step = {
     readonly term: Term
-    readonly owned: readonly string[]
+    readonly owned: Row
     readonly n: number
 }
 
 /** Terms written in their order: the terms, the owned locals alive after the last, and the number of the next new name. */
 export type _Steps = {
     readonly terms: readonly Term[]
-    readonly owned: readonly string[]
+    readonly owned: Row
     readonly n: number
 }
 
-/** Write one term in the owned stage, from the owned locals of its region alive before it and the locals that are read after it. */
-export type _Go = (env: _Env, t: Typed, mode: _Mode, owned: readonly string[], live: readonly string[], n: number) => Result<_Step, string>
+/** Write one term in the owned stage, from the owned locals of its region alive before it and what is read around it. */
+export type _Go = (env: _Env, t: Typed, mode: _Mode, owned: Row, live: _Live, n: number) => Result<_Step, string>
 
-/** Name the temporaries of one term, from the number of the next new name. */
-export type _Name = (env: _Env, t: Typed, n: number) => readonly [Typed, number]
+/**
+ * How a term may be left before it gives its value: the labels that a `br`
+ * in it leaves to, which no `block` or `loop` in it binds, and whether a
+ * call in it answers `never`, as a throw does.
+ */
+export type _Exits = {
+    readonly labels: Names
+    readonly throws: boolean
+}
+
+/** Name the temporaries of one term, from the number of the next new name: the term, the number after the new names and how the term may be left. */
+export type _Name = (env: _Env, t: Typed, n: number) => readonly [Typed, number, _Exits]

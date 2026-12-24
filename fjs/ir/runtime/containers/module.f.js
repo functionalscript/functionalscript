@@ -70,7 +70,7 @@
 
 import { container, func, memory, object, string } from '../../l0/module.f.js'
 import {
-    add, and, bool, call, cast, code, eq, false_, fn, i, if_, int, le, lends, let_, loop, lt, make, mayFail, misuse, n, ne, next, only, or, own, seal, shl,
+    add, and, assumed, bool, call, cast, code, eq, false_, fn, i, if_, int, le, lends, let_, loop, lt, make, mayFail, misuse, n, ne, next, only, or, own, seal, shl,
     shr, signature, slot, sub, throw_, trap, true_, u, unit, unseal,
 } from '../../module.f.js'
 import { any, heapModules, stringNibbles } from '../any/module.f.js'
@@ -209,7 +209,7 @@ const freshObject = (cap, len, body) => freshOf(object, IR_OBJECT, objectType)(c
  */
 export const sizes = (p, body) => let_('word', memoryOf('load64', [p]), w =>
     let_('cap', shr(w, n(32n)), cap => let_('len', and(w, n(0xFFFF_FFFFn)), len =>
-        if_(le(cap, n(most)), if_(le(len, cap), body(len, cap), misuse('not a value')), misuse('not a value')))))
+        if_(le(cap, n(most)), if_(le(len, cap), body(len, cap), assumed('not a value')), assumed('not a value')))))
 
 /** The capacity past `cap` that holds `need` items: the largest of twice `cap`, `need` and 4. @type {(cap: Term, need: Term) => Term} */
 const grown = (cap, need) => let_('twice', shl(cap, n(1n)), d => let_('wide', if_(lt(d, need), need, d), m =>
@@ -322,7 +322,7 @@ const functionsOf = (block, holder) => [
                 let_('loaded', call('self', 'load_dup', [slotOf(pa, j)]), x =>
                     let_('pushed', call('self', 'array_push', [acc, x]), next_ => next('item', [['j', add(j, n(1n))], ['acc', next_]]))),
                 acc)))),
-        misuse('not a value')))],
+        assumed('not a value')))],
     ['array_seal', fn([own('b', array)], array, b => b)],
     // Whether the key in the slot at `a` has the units of `k`.
     ['same_key', fn([['a', address], ['k', string]], bool, (a, k) => let_('key', call('self', 'lend_key', [a]), key =>
@@ -394,11 +394,11 @@ const functionsOf = (block, holder) => [
     ['find', fn([['o', object], ['k', string]], i(32), (o, k) => if_(isIrObjectTerm(unseal(o)),
         let_('p', call('Heap', 'check', [block(unseal(o))]), p => sizes(p, len =>
             let_('slot', call('self', 'find_slot', [p, len, k]), j => if_(lt(j, len), shr(j, n(1n)), n(-1n))))),
-        misuse('not a value')))],
+        assumed('not a value')))],
     ['key', fn([['o', object], ['i', index]], string, (o, i_) => if_(isIrObjectTerm(unseal(o)),
         let_('p', call('Heap', 'check', [block(unseal(o))]), p => sizes(p, len =>
             if_(lt(shl(i_, n(1n)), len), call('self', 'load_key', [slotOf(p, shl(i_, n(1n)))]), trap('not an index')))),
-        misuse('not a value')))],
+        assumed('not a value')))],
     // The units of the string `t`, of `len` units, written at `to`: a block's by one `copy`, and a short box's or
     // NaNVM's string's one by one.
     ['put_text', fn([['to', address], ['t', string], ['len', index]], unit, (to, t, len) => let_('tb', unseal(t), tb =>
@@ -446,13 +446,13 @@ const functionsOf = (block, holder) => [
         let_('jp', call('Heap', 'check', [block(unseal(a))]), p => sizes(p, len =>
             let_('gap', call('String', 'length', [s]), gap => let_('total', call('self', 'join_length', [p, len, gap]), total =>
                 if_(le(total, n(2n)), call('self', 'join_few', [p, len, s]), call('self', 'join_block', [p, len, s, gap, total])))))),
-        misuse('not a value')))],
+        assumed('not a value')))],
     // L0's Containers' `length` and `item`, over an array or an object of the IR heap; any other value is misuse (S2).
     ['length', fn([['c', container]], index, c => if_(isIrArrayTerm(unseal(c)),
         let_('p', call('Heap', 'check', [block(unseal(c))]), p => sizes(p, len => len)),
         if_(isIrObjectTerm(unseal(c)),
             let_('po', call('Heap', 'check', [block(unseal(c))]), po => sizes(po, slots => shr(slots, n(1n)))),
-            misuse('not a value'))))],
+            assumed('not a value'))))],
     // An object's item `i` is the value of its property `i`. The item is lent: `c` keeps it while the caller uses it.
     ['item', lends(fn([['c', container], ['i', index]], any, (c, i_) => if_(isIrArrayTerm(unseal(c)),
         let_('p', call('Heap', 'check', [block(unseal(c))]), p => sizes(p, len =>
@@ -460,7 +460,7 @@ const functionsOf = (block, holder) => [
         if_(isIrObjectTerm(unseal(c)),
             let_('po', call('Heap', 'check', [block(unseal(c))]), po => sizes(po, slots =>
                 if_(lt(shl(i_, n(1n)), slots), call('self', 'load_lend', [slotOf(po, add(shl(i_, n(1n)), n(1n)))]), trap('not an index')))),
-            misuse('not a value')))))],
+            assumed('not a value')))))],
     // The readers of a value that the host reads as it is (no-Rust 7c1, host-boundary-inventory.md D1 B): what kind
     // of the IR's it is, 0 for none, which the host reads itself (a scalar, a short string, a host's reference), 1 for
     // a string of the IR's units (static or of the IR heap), 2 for an array and 3 for an object of the IR heap, 5 for

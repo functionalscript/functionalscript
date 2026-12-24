@@ -18,7 +18,10 @@ import { fold } from '../list/module.f.js'
 import { map as nullableMap } from '../nullable/module.f.js'
 
 /** @type {(a: string) => <T>(b: Entry<T>) => Sign} */
-const keyCmp = a => ([b]) => cmp(a)(b)
+const keyCmp = a => {
+    const c = cmp(a)
+    return ([b]) => c(b)
+}
 
 /**
  * Projects a found entry to its value, passing a miss through as `null`.

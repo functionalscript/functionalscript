@@ -17,7 +17,9 @@ import type { D1Stats, Represented } from './d1/types.ts'
  * nothing, which an argument of an inlined function or a constant gave, a
  * function of the module that the lowering makes, a function that the
  * function defines, a function of the module that it does not export, both
- * inlined, an operator, a name of the L0 view, one of L1's native rows,
+ * inlined, with the place where it is made if another function's body is
+ * that place, a function literal that an inlined function is given and calls
+ * once, an operator, a name of the L0 view, one of L1's native rows,
  * L1's error table, or,
  * where a constant's term reads the module's bindings, why the lowering
  * refuses a term that reads it.
@@ -26,8 +28,11 @@ export type _Meaning =
     | readonly ['local', name: string]
     | readonly ['term', Term]
     | readonly ['function', name: string, shared: string | null]
+    /** A function of fixed code `code` whose one value is the constant `shared`: a call of it calls the code. */
+    | readonly ['code', code: string, shared: string]
     | readonly ['inline', FastFunction]
-    | readonly ['closure', FastFunction, name: string]
+    | readonly ['closure', FastFunction, name: string, made?: _Place]
+    | readonly ['callback', FastFunction, made: _Place]
     | readonly ['module', FastFunction]
     | readonly ['op', OpName]
     | readonly ['static', id: string]
@@ -35,6 +40,9 @@ export type _Meaning =
     | readonly ['native', name: string]
     | readonly ['errors', table: _Errors]
     | readonly ['refused', reason: string]
+
+/** Where a function literal of another function's body is made: what the bindings stand for there, and what is being inlined. */
+export type _Place = Pick<_Scope, 'bindings' | 'inlining' | 'returnTo'>
 
 /** The tables of L1, as the runtime gives them: each export's name and its value, an array literal of numbers and strings, which the lowering makes a constant of. */
 export type _Tables = readonly (readonly [name: string, value: Value])[]
@@ -204,7 +212,7 @@ export type _Scope = {
     readonly depth: number
     readonly loops: readonly _Loop[]
     readonly inlining: readonly FastFunction[]
-    readonly returnTo?: string
+    readonly returnTo?: string | undefined
     readonly building: readonly string[]
     readonly module: (v: Value) => Result<_Meaning, string>
     readonly closureOf: (f: FastFunction) => _Closure | null
@@ -224,6 +232,9 @@ export type _LowerValue = (scope: _Scope, v: Value) => Result<Term, string>
 
 /** Lower a block, using the recursive value lowering for its values. */
 export type _LowerBlock = (lowerValue: _LowerValue, scope: _Scope, b: Block, tail: _Tail) => Result<Term, string>
+
+/** What an inlined body ends with in place of its own exit: its statements, and what is lowered in the scope that they leave. */
+export type _End = readonly [statements: readonly Statement[], rest: (scope: _Scope) => Result<Term, string>]
 
 /** Lower a statement around the continuation in the scope that it leaves. */
 export type _LowerStatement = (

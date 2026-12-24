@@ -23,7 +23,7 @@
  * @import { Providers } from './composition/types.ts'
  * @import { ConstantOf, Fn, LoopParamOf, Module, OpName, Param, Signature, Term, Type } from '../types.ts'
  * @import { ArrayBuilder } from './spread/module.f.js'
- * @import { _Closure, _Context, _LowerRuntime, _Made, _Errors, _FirstCast, _Global, _Import, _Lowered, _Sourced, _LowerBlock, _LowerStatement, _LowerValue, _Meaning, _Part, _Scope, _Tail } from './types.ts'
+ * @import { _Closure, _Context, _End, _LowerRuntime, _Made, _Errors, _FirstCast, _Global, _Import, _Lowered, _Sourced, _LowerBlock, _LowerStatement, _LowerValue, _Meaning, _Part, _Place, _Scope, _Tail } from './types.ts'
  */
 
 import { assertNotNullish } from '../../asserts/module.f.js'
@@ -53,11 +53,15 @@ import { link, linkAny, linkBrackets, linkHeap, linkString, linkedName, nameHost
 import { show } from '../print/module.f.js'
 import { fromUnitTerm, localOf, paramsOf, tags, viewFunctions, viewTerm } from './view/module.f.js'
 import { lengthOf, logicalChoice } from '../../js/ast/module.f.js'
+import { length } from '../../types/list/module.f.js'
+import { fromValues, values as setValues } from '../../types/string_set/module.f.js'
 import { freeBindings } from '../../js/ast/control/module.f.js'
 import { closuresOf, member } from './group/module.f.js'
+import { answered, calledOnce } from './fresh/module.f.js'
 import { guarded, guardedMethod, unstep } from './guard/module.f.js'
-import { aligned, anyOf, globals, binary, bind, bindAll, boxedFor, boxedParts, boxes, breaks, calleeOf, calling, choiceOf, builtOf, codeParams, fixedCall, fixedOf, madeOf, comparable, completes, condition, count, exceeds, exitTerm, firstCast, framedRecord, holding, indexed, left, local, loopTerm, loose, meaning, nameOf, narrow, objectOfRecord, outlinedCall, padded, pickedOf, readsLocal, recordsIn, same, sameTerm, sequence, spreadBy, spreadObject, spreadRecords, stringIs, unary, unwrapped, viaL1, yieldsNone } from './flow/module.f.js'
+import { aligned, anyOf, globals, binary, bind, bindAll, boxedFor, boxedParts, boxes, breaks, calleeOf, calling, choiceOf, builtOf, codeParams, fixedCall, fixedOf, madeOf, comparable, completes, condition, count, exceeds, exitTerm, firstCast, framedRecord, holding, indexed, left, local, loopTerm, loose, meaning, nameOf, narrow, objectOfRecord, outlinedCall, calledOf, memberOf, ofConstant, pickedOf, readsLocal, recordsIn, same, sameTerm, sequence, spreadBy, spreadObject, spreadRecords, stringIs, unary, unwrapped, viaL1, yieldsNone } from './flow/module.f.js'
 import { boundHelpers, boundStatics, helperBodies, helperLength } from './bind/module.f.js'
+import { helperCode, helperCodeOf, helperFrame, helperValueOf } from './bound/module.f.js'
 
 /** The static functions that are operators of the IR. @type {(id: string) => OpName | null} */
 const staticOp = id => id === 'Math.sqrt' ? 'sqrt' : id === 'Math.abs' ? 'abs' : null
@@ -130,6 +134,118 @@ const defineFunction = (lowerValue, scope, b, f, rest) => {
     return ok(readsLocal(name)(body[1]) ? let_(name, made[1], body[1]) : body[1])
 }
 
+/** What a parameter stands for where its argument does nothing: the local that the argument reads, or its term. @type {(x: Term) => _Meaning} */
+const argument = x => x[0] === 'get' ? ['local', x[1]] : ['term', x]
+
+/**
+ * The body of a function that the lowering inlines, applied to terms that
+ * do nothing, one for each of its parameters and one more for its rest
+ * parameter, which the caller has checked: its parameters stand for them,
+ * its captures for what `resolve`
+ * makes of them, and the `return` that ends its body for its value.
+ *
+ * A parameter in `callbacks` stands for its function literal instead. Where
+ * `end` is given, the body is its statements, and `end` lowers what its
+ * value is used for in their scope.
+ *
+ * The lowerings of a statement and a block, which call it, are its first arguments.
+ *
+ * @type {(lowerStatement: _LowerStatement, lowerBlock: _LowerBlock) => (lowerValue: _LowerValue, scope: _Scope, f: FastFunction, xs: readonly Term[], resolve: (v: Value) => Result<_Meaning, string>, callbacks?: readonly (_Meaning | null)[], end?: _End | null) => Result<Term, string>}
+ */
+const inlineTermsBy = (lowerStatement, lowerBlock) => (lowerValue, scope, f, xs, resolve, callbacks = [], end = null) => {
+    const no = refuse(scope)
+    const captured = okList(f.captures.map(({ binding, value: v }) => {
+        const m = resolve(v)
+        return m[0] === 'error' ? no(m[1]) : ok(/** @type {const} */ ([binding, m[1]]))
+    }))
+    if (captured[0] === 'error') { return captured }
+    // A `return` before the end of the body leaves the block around it.
+    const returnTo = `#r${scope.depth}`
+    /** @type {_Scope} */
+    const inner = {
+        ...scope,
+        ir: { ...scope.ir, labels: [...scope.ir.labels ?? [], [returnTo, ['open']]] },
+        bindings: [
+            ...scope.bindings,
+            ...captured[1],
+            ...f.parameters.map((b, j) => /** @type {const} */ ([b, callbacks[Number(j)] ?? argument(xs[Number(j)])])),
+            ...(f.rest === null ? [] : [/** @type {const} */ ([f.rest, argument(xs[Number(f.parameters.length)])])]),
+        ],
+        inlining: [f, ...scope.inlining],
+        returnTo,
+    }
+    const ended = okThen(left(scope, returnTo, 'an inlined function whose returns before the end of its body'))
+    if (end === null) { return ended(lowerBlock(lowerValue, inner, f.body, ['return'])) }
+    const [statements, rest] = end
+    return ended(sequence(lowerStatement, lowerValue, lowerBlock, inner, statements, ['return'], rest))
+}
+
+/**
+ * The arguments of an inlined call, where a program builds a record
+ * literal among them as an object: each such object built once, in a
+ * local, so that each use of its parameter is the same object, as in
+ * JavaScript, and not a new one boxed at each use.
+ *
+ * @type {(s: _Scope, xs: readonly Term[], next: (s: _Scope, xs: readonly Term[]) => Result<Term, string>) => Result<Term, string>}
+ */
+const objectsOnce = (s, xs, next) => {
+    // Only a program boxes a record as an object, and only a program's inlined calls come here.
+    const j = xs.findIndex(x => x[0] === 'make' && objectOfRecord(s, x) !== null)
+    if (j < 0) { return next(s, xs) }
+    const o = /** @type {Term} */ (objectOfRecord(s, xs[Number(j)]))
+    return pure(s, o, (t, r) => objectsOnce(t, [...xs.slice(0, j), r, ...xs.slice(j + 1)], next))
+}
+
+/** A scope at the place where a function literal is made, for its body. @type {(made: _Place) => (s: _Scope) => _Scope} */
+const within = ({ bindings, inlining, returnTo }) => s => ({ ...s, bindings, inlining, returnTo })
+
+/**
+ * A call in a program of a function that is inlined and answers with a
+ * function literal: the function, what its captures resolve by, its
+ * arguments, its statements, and the literal. `null` where it is no such
+ * call.
+ *
+ * @type {(scope: _Scope, v: Value) => readonly [f: FastFunction, resolve: (v: Value) => Result<_Meaning, string>, given: readonly Value[], statements: readonly Statement[], answer: FastFunction] | null}
+ */
+const answering = (scope, v) => {
+    if (!linking(scope) || !(v instanceof Array) || v[0] !== '()') { return null }
+    const [, callee, items] = v
+    const m = calleeOf(scope, callee)
+    if (m === null || (m[0] !== 'inline' && m[0] !== 'module' && (m[0] !== 'closure' || m[3] !== undefined)) || items.some(isSpread)) { return null }
+    const [, f] = m
+    const a = f.rest !== null || scope.inlining.includes(f) ? null : answered(f)
+    if (a === null) { return null }
+    const [statements, answer] = a
+    return [f, m[0] === 'module' ? scope.module : local(scope), /** @type {readonly Value[]} */ (items), statements, answer]
+}
+
+/**
+ * A binding of an `answering` call, as FAST binds the callee of `f(a)(b)`:
+ * the statements of the function, then what follows, where the binding
+ * stands for the literal, whose body each call inlines. The closure is
+ * built only where something reads its value. `null` where the value is no
+ * such call.
+ *
+ * @type {(lowerStatement: _LowerStatement, lowerBlock: _LowerBlock, lowerValue: _LowerValue, scope: _Scope, b: BindingId, v: Value, rest: (scope: _Scope) => Result<Term, string>) => Result<Term, string> | null}
+ */
+const defineAnswer = (lowerStatement, lowerBlock, lowerValue, scope, b, v, rest) => {
+    const a = answering(scope, v)
+    if (a === null) { return null }
+    const [f, resolve, given, statements, g] = a
+    /** @type {(s: _Scope) => Result<Term, string>} */
+    const define = s => {
+        const made = lowerValue(s, ['function', g])
+        if (made[0] === 'error') { return made }
+        const name = `#${s.depth}`
+        const inner = standsFor(within(scope)({ ...s, ir: { ...s.ir, locals: [...s.ir.locals, /** @type {const} */ ([name, func])] }, depth: s.depth + 1 }),
+            b, ['closure', g, name, s])
+        return mapOk(/** @type {(t: Term) => Term} */ (t => readsLocal(name)(t) ? let_(name, made[1], t) : t))(rest(inner))
+    }
+    // What follows is lowered once, so an object among the arguments is built before it, for every use.
+    return settled(lowerValue, scope, [...given, ...f.parameters.slice(given.length).map(() => undefined)], (s, xs) =>
+        objectsOnce(s, xs, (t, ys) => inlineTermsBy(lowerStatement, lowerBlock)(lowerValue, t, f, ys, resolve, [], [statements, define])))
+}
+
 /** @type {(lowerValue: _LowerValue, lowerBlock: _LowerBlock, scope: _Scope, s: Statement, tail: _Tail, rest: (scope: _Scope) => Result<Term, string>) => Result<Term, string>} */
 const statement = (lowerValue, lowerBlock, scope, s, tail, rest) => {
     const no = refuse(scope)
@@ -148,7 +264,7 @@ const statement = (lowerValue, lowerBlock, scope, s, tail, rest) => {
             const bound = boundStaticOf(v)
             if (bound !== null) { return rest(standsFor(scope, b, ['static', bound])) }
             const c = firstCast(scope, v)
-            return c instanceof Array ? narrow(scope, c, next => statement(lowerValue, lowerBlock, next, s, tail, rest)) : bind(scope, b, framedRecord(scope, b, lowerValue(scope, v)), rest)
+            return c instanceof Array ? narrow(scope, c, next => statement(lowerValue, lowerBlock, next, s, tail, rest)) : defineAnswer(statement, lowerBlock, lowerValue, scope, b, v, rest) ?? bind(scope, b, framedRecord(scope, b, lowerValue(scope, v)), rest)
         }
         case 'block': {
             const [, results, b] = s
@@ -206,57 +322,8 @@ const statement = (lowerValue, lowerBlock, scope, s, tail, rest) => {
  */
 const block = (lowerValue, scope, { statements, exit }, tail) => sequence(statement, lowerValue, block, scope, statements, tail, next => exitTerm(lowerValue, anyOf, next, exit, tail))
 
-/** What a parameter stands for where its argument does nothing: the local that the argument reads, or its term. @type {(x: Term) => _Meaning} */
-const argument = x => x[0] === 'get' ? ['local', x[1]] : ['term', x]
-
-/**
- * The body of a function that the lowering inlines, applied to terms that
- * do nothing, one for each of its parameters and one more for its rest
- * parameter, which the caller has checked: its parameters stand for them,
- * its captures for what `resolve`
- * makes of them, and the `return` that ends its body for its value.
- *
- * @type {(lowerValue: _LowerValue, scope: _Scope, f: FastFunction, xs: readonly Term[], resolve: (v: Value) => Result<_Meaning, string>) => Result<Term, string>}
- */
-const inlineTerms = (lowerValue, scope, f, xs, resolve) => {
-    const no = refuse(scope)
-    const captured = okList(f.captures.map(({ binding, value: v }) => {
-        const m = resolve(v)
-        return m[0] === 'error' ? no(m[1]) : ok(/** @type {const} */ ([binding, m[1]]))
-    }))
-    if (captured[0] === 'error') { return captured }
-    // A `return` before the end of the body leaves the block around it.
-    const returnTo = `#r${scope.depth}`
-    const body = block(lowerValue, {
-        ...scope,
-        ir: { ...scope.ir, labels: [...scope.ir.labels ?? [], [returnTo, ['open']]] },
-        bindings: [
-            ...scope.bindings,
-            ...captured[1],
-            ...f.parameters.map((b, j) => /** @type {const} */ ([b, argument(xs[Number(j)])])),
-            ...(f.rest === null ? [] : [/** @type {const} */ ([f.rest, argument(xs[Number(f.parameters.length)])])]),
-        ],
-        inlining: [f, ...scope.inlining],
-        returnTo,
-    }, f.body, ['return'])
-    return okThen(left(scope, returnTo, 'an inlined function whose returns before the end of its body'))(body)
-}
-
-/**
- * The arguments of an inlined call, where a program builds a record
- * literal among them as an object: each such object built once, in a
- * local, so that each use of its parameter is the same object, as in
- * JavaScript, and not a new one boxed at each use.
- *
- * @type {(s: _Scope, xs: readonly Term[], next: (s: _Scope, xs: readonly Term[]) => Result<Term, string>) => Result<Term, string>}
- */
-const objectsOnce = (s, xs, next) => {
-    // Only a program boxes a record as an object, and only a program's inlined calls come here.
-    const j = xs.findIndex(x => x[0] === 'make' && objectOfRecord(s, x) !== null)
-    if (j < 0) { return next(s, xs) }
-    const o = /** @type {Term} */ (objectOfRecord(s, xs[Number(j)]))
-    return pure(s, o, (t, r) => objectsOnce(t, [...xs.slice(0, j), r, ...xs.slice(j + 1)], next))
-}
+/** {@link inlineTermsBy} of the lowerings above. */
+const inlineTerms = inlineTermsBy(statement, block)
 
 /**
  * A call of a function that the lowering inlines, one that the function
@@ -274,22 +341,28 @@ const objectsOnce = (s, xs, next) => {
  * refused, since its copies would never end; in a program, one of the
  * module is a function of the IR instead, and is called, not inlined.
  *
- * @type {(lowerValue: _LowerValue, scope: _Scope, f: FastFunction, vs: readonly Value[], resolve: (v: Value) => Result<_Meaning, string>) => Result<Term, string>}
+ * The body is lowered in the scope that `at` makes of the arguments' own.
+ * In a program, a function literal among the arguments that the body calls
+ * once is not built: its body is inlined at that call (`calledOnce`).
+ *
+ * @type {(lowerValue: _LowerValue, scope: _Scope, f: FastFunction, vs: readonly Value[], resolve: (v: Value) => Result<_Meaning, string>, at?: (s: _Scope) => _Scope) => Result<Term, string>}
  */
-const inline = (lowerValue, scope, f, vs, resolve) => {
+const inline = (lowerValue, scope, f, vs, resolve, at = s => s) => {
     const no = refuse(scope)
-    if (f.self !== null || scope.inlining.includes(f)) { return no('a function that calls itself is not in this slice') }
+    if (f.self !== null || at(scope).inlining.includes(f)) { return no('a function that calls itself is not in this slice') }
     const p = f.parameters.length
     if (f.rest !== null && !scope.ir.imports.some(([k]) => k === 'Containers')) {
         return no('a rest parameter is an array that Containers builds, which a module lowered without the runtime does not import')
     }
+    /** @type {readonly (_Meaning | null)[]} */
+    const callbacks = linking(scope) ? calledOnce(f, vs).map(g => g === null ? null : ['callback', g, scope]) : []
     // A parameter that the call gives no argument for is `undefined`; an
     // argument past the parameters is lowered where it stands, and stands
     // for none of them.
-    const given = [...vs, ...f.parameters.slice(vs.length).map(() => undefined)]
+    const given = [...vs.map((v, j) => (callbacks[Number(j)] ?? null) === null ? v : undefined), ...f.parameters.slice(vs.length).map(() => undefined)]
     /** The body applied to the arguments `xs`, lowered in `s`. @type {(s: _Scope, xs: readonly Term[]) => Result<Term, string>} */
     const applied = (s, xs) => {
-        if (f.rest === null) { return inlineTerms(lowerValue, s, f, xs, resolve) }
+        if (f.rest === null) { return inlineTerms(lowerValue, at(s), f, xs, resolve, callbacks) }
         // The rest parameter is an array of the arguments past the others, each a value of `any`, built once.
         const typed = okList(xs.slice(p).map(x => typeOf(s.ir)(x)))
         if (typed[0] === 'error') { return typed }
@@ -300,7 +373,7 @@ const inline = (lowerValue, scope, f, vs, resolve) => {
         if (boxed[0] === 'error') { return boxed }
         const how = arrayBuilderOf(s.ir.imports)
         const rest = how.seal(boxed[1].reduce((b, x) => how.put(b, x), how.begin(n(BigInt(boxed[1].length)))), 'array')
-        return pure(s, rest, (t, r) => inlineTerms(lowerValue, t, f, [...xs.slice(0, p), r], resolve))
+        return pure(s, rest, (t, r) => inlineTerms(lowerValue, at(t), f, [...xs.slice(0, p), r], resolve, callbacks))
     }
     return settled(lowerValue, scope, given, (s, xs) => {
         const plain = applied(s, xs)
@@ -314,6 +387,9 @@ const inline = (lowerValue, scope, f, vs, resolve) => {
         return twice ? objectsOnce(s, xs, applied) : plain
     })
 }
+
+/** Whether a term is past the program's bound on inlining, where it has one. @type {(scope: _Scope, t: Term) => boolean} */
+const pastLimit = (scope, t) => scope.outline !== undefined && exceeds(scope.outline.limitOf(assertNotNullish(entry(scope.ir, 'name'))), t)
 
 /** Whether a value is a function literal. @type {(v: Value) => v is readonly ['function', FastFunction]} */
 const isFunction = v => v instanceof Array && v[0] === 'function'
@@ -566,6 +642,17 @@ const objectOf = (lowerValue, scope, entries) => {
 }
 
 /**
+ * Whether an object literal whose every entry is a name and its value gives a name twice, `{ p: 1, p: 2 }`: its
+ * names, as a set, are fewer than they are.
+ *
+ * @type {(entries: readonly Entry<Value>[]) => boolean}
+ */
+const namesTwice = entries => {
+    const names = entries.map(e => assertNotNullish(nameOf(e)))
+    return length(setValues(fromValues(names))) !== names.length
+}
+
+/**
  * An object literal: a Containers object where every value is of `any` and
  * the runtime is present, otherwise a record. One that holds a spread is
  * `spreadObject`'s in a program, and refused elsewhere, unless each spread
@@ -579,8 +666,9 @@ const objectLiteral = (lowerValue, scope, entries) => {
         if (plain !== null) { return objectLiteral(lowerValue, scope, plain) }
         return linking(scope) ? spreadObject(lowerValue, scope, entries) : refuse(scope)('a spread in an object literal is not in this slice')
     }
-    // A computed key: a program builds the object, reading each key before its value.
-    if (linking(scope) && entries.some(e => nameOf(e) === null)) { return spreadObject(lowerValue, scope, entries) }
+    // A computed key, or a name given twice, which a record cannot hold: a program builds the object, reading each key
+    // before its value, and the last value of a name is its property's, at the place of its first.
+    if (linking(scope) && (entries.some(e => nameOf(e) === null) || namesTwice(entries))) { return spreadObject(lowerValue, scope, entries) }
     if (!scope.ir.imports.some(([k]) => k === 'Containers')) { return record(lowerValue, scope, entries) }
     return objectOf(lowerValue, scope, entries)
 }
@@ -760,16 +848,18 @@ const methods = ['charCodeAt', 'at', 'every', 'filter']
 
 /**
  * A call `o.name(...)` of a method in {@link methods}, in a program that
- * links L1. A string or an array takes L1's body of one argument,
- * `undefined` where the call omitted it, extras dropped. Any other
- * receiver calls its own member with the arguments as passed. JavaScript
+ * links L1. The receiver is boxed, then typed, and a checker error of that
+ * boxed term is the lowering's answer. A string or an array takes L1's
+ * body of one argument, `undefined` where the call omitted it, extras
+ * dropped. Any other receiver calls its own member with the arguments as
+ * passed. JavaScript
  * reads `o.name` before the arguments, so a receiver that may be
  * `undefined` or `null` passes `requireObjectCoercible` first where an
  * argument can throw. A record reads and calls its member as any callee.
  *
  * @type {(lowerValue: _LowerValue, scope: _Scope, receiver: Value, name: string, items: readonly Item<Value>[]) => Result<Term, string>}
  */
-const methodCall = (lowerValue, scope, receiver, name, items) => {
+export const methodCall = (lowerValue, scope, receiver, name, items) => {
     const r = lowerValue(scope, receiver)
     if (r[0] === 'error') { return r }
     return pure(scope, r[1], (s, x) => {
@@ -779,6 +869,8 @@ const methodCall = (lowerValue, scope, receiver, name, items) => {
         // A binding of no FAST binding stands for the receiver, read once.
         const id = standIn(s)
         if (o === null) { return valueCall(lowerValue, standsFor(s, id, ['term', x]), ['.', ['ref', id], name], items) }
+        const boxed = typeOf(s.ir)(o)
+        if (boxed[0] === 'error') { return boxed }
         const held = t[1][0] === 'sealed' ? t[1][3] ?? kinds : []
         const member = l1Of(s, `${name}Method`)
         if (!methods.includes(name)) {
@@ -796,14 +888,14 @@ const methodCall = (lowerValue, scope, receiver, name, items) => {
         const body = /** @type {readonly string[]} */ (name === 'at' ? ['array', 'string'] : name === 'charCodeAt' ? ['string'] : ['array'])
         /** The first item of `args`, or `undefined` where the call passed none. @type {(args: Term) => Term} */
         const firstOf = args => if_(lt(n(0n), call('Containers', 'length', [args])), call('Containers', 'item', [args, n(0n)]), constant('Any', 'undefined'))
-        /** L1's body of a kind that has it, else the own member with `a` as passed. @type {(w: _Scope, y: Term, a: Term) => Result<Term, string>} */
-        const applied = (w, y, a) => {
+        /** L1's body of a kind that has it, else the own member with `a` as passed. Kinds are those of the boxed receiver. @type {(y: Term, a: Term) => Term} */
+        const applied = (y, a) => {
             const builtin = call('self', `l1.${name}`, [y, firstOf(a)])
             const own = call('self', 'l1.call', [call('self', 'l1.get', [y, lit(string, name)]), a])
-            const kindsOf = (/** @type {{ readonly 1: { readonly 3?: readonly string[] } }} */ (typeOf(w.ir)(y)))[1][3] ?? kinds
-            return ok(kindsOf.every(k => body.includes(k)) ? builtin
+            const kindsOf = boxed[1][0] !== 'sealed' || boxed[1][3] === null ? kinds : boxed[1][3]
+            return kindsOf.every(k => body.includes(k)) ? builtin
                 : kindsOf.some(k => body.includes(k)) ? match(y, [[body, null, builtin], [null, null, own]])
-                : own)
+                : own
         }
         /** The argument, boxed, extras evaluated and dropped, where `y` stands for the receiver. @type {(s: _Scope, y: Term) => Result<Term, string>} */
         const then = (u, y) => {
@@ -816,7 +908,7 @@ const methodCall = (lowerValue, scope, receiver, name, items) => {
                 })
             }
             return okThen(/** @type {(args: Term) => Result<Term, string>} */ (args =>
-                pure(u, args, (w, a) => applied(w, y, a))))(spreadArray(lowerValue, u, items, `an argument of the method ${name}`))
+                pure(u, args, (_w, a) => ok(applied(y, a)))))(spreadArray(lowerValue, u, items, `an argument of the method ${name}`))
         }
         const f = !spreads && rest.length === 0 && v instanceof Array && v[0] === 'function' ? v[1] : null
         if (f !== null && (name === 'every' || name === 'filter') && f.rest === null && f.self === null && f.parameters.length <= 3 && isAny(t[1]) && held.includes('array')) {
@@ -897,11 +989,19 @@ const callTerm = (lowerValue, scope, callee, items) => {
         case 'l0': { return viewCall(lowerValue, scope, m[1], vs) }
         case 'native': { return nativeCall(lowerValue, scope, m[1], vs) }
         case 'inline':
-        case 'closure': { return inline(lowerValue, scope, m[1], vs, local(scope)) }
+        case 'callback':
+        case 'closure': {
+            const [, f] = m
+            const made = m[0] === 'callback' ? m[2] : m[3]
+            if (made === undefined) { return inline(lowerValue, scope, f, vs, local(scope)) }
+            const t = inline(lowerValue, scope, f, vs, local(within(made)(scope)), within(made))
+            // An answer kept as a value is called as one past the program's bound.
+            return m[0] === 'closure' && t[0] === 'ok' && pastLimit(scope, t[1]) ? valueCall(lowerValue, scope, callee, items) : t
+        }
         case 'module': {
             const t = inline(lowerValue, scope, m[1], vs, scope.module)
             // Past the program's bound, the call is of the function's own IR function, where it has one, not its body inlined.
-            const name = scope.outline === undefined || t[0] === 'error' || !exceeds(scope.outline.limitOf(assertNotNullish(entry(scope.ir, 'name'))), t[1]) ? null : scope.outline.nameOf(m[1])
+            const name = scope.outline === undefined || t[0] === 'error' || !pastLimit(scope, t[1]) ? null : scope.outline.nameOf(m[1])
             if (name === null) { return t }
             return okThen(/** @type {(xs: readonly Term[]) => Result<Term, string>} */ (xs => {
                 const o = outlinedCall(scope, name, xs, /** @type {Term} */ (t[1]))
@@ -911,7 +1011,7 @@ const callTerm = (lowerValue, scope, callee, items) => {
         default: {
             const xs = values(lowerValue, scope, vs)
             if (xs[0] === 'error') { return xs }
-            if (m[0] === 'function') { return ok(call('self', m[1], boxedFor(scope, m[1], padded(scope, m[1], xs[1])))) }
+            if (m[0] === 'function' || m[0] === 'code') { return calledOf(scope, m, xs[1], () => valueCall(lowerValue, scope, callee, items)) }
             // An operator of the IR takes floats: a static's argument of another type calls the static's body, where L1 has one.
             // Each static that is an operator is bound to a body.
             const name = `l1.${assertNotNullish(boundStatics.find(([id]) => staticOp(id) === m[1]))[1]}`
@@ -1010,7 +1110,7 @@ const named = (lowerValue, scope, m) => {
         : m[0] === 'refused' ? no(m[1])
         : tag !== undefined ? ok(lit(f64c, tag[1]))
         : m[0] === 'errors' ? no("L1's error table as a value is not in this slice: a term reads one of its errors")
-        : m[0] === 'function' && m[2] !== null ? ok(constant('self', m[2]))
+        : (m[0] === 'function' || m[0] === 'code') && m[2] !== null ? ok(constant('self', m[2]))
         : m[0] === 'closure' ? ok(get(m[2]))
         : m[0] === 'module' ? shared(lowerValue, scope, m[1])
         : m[0] === 'static' ? lowerValue(scope, /** @type {Value} */ ([m[1]]))
@@ -1051,80 +1151,11 @@ const rowOf = (lowerValue, op, row, scope, vs) => {
 /** `~` of one value over L1's native row `numberXor` of it and `-1`, in a module that links no L1. @type {(lowerValue: _LowerValue, scope: _Scope, v: Value) => Result<Term, string>} */
 const notRow = (lowerValue, scope, v) => okThen(/** @type {(x: Term) => Result<Term, string>} */ (x => complementRow(scope, [x, lit(f64, -1)])))(lowerValue(scope, v))
 
-/** The lifted code of a helper that a program binds. @type {(id: string) => string} */
-const helperCodeOf = id => `#helper.${id}`
+/** A boolean operand as it is, which `Boolean` of it is. @type {(t: Type, x: Term) => Term | null} */
+const booleanItself = (t, x) => equal(t, bool) ? x : null
 
-/** The module's constant that holds a bound helper's one function value. @type {(id: string) => string} */
-const helperValueOf = id => `#helper.${id}.value`
-
-/** The item `j` of a lifted code's `#args`, or `undefined` past its length, as a closure's code reads a parameter. @type {(j: bigint) => Term} */
-const argOf = j => {
-    const args = get('#args')
-    return if_(lt(n(j), call('Containers', 'length', [args])), call('Containers', 'item', [args, n(j)]), constant('Any', 'undefined'))
-}
-
-/**
- * The frame of a bound helper's one value: `refMap`'s, the empty map, holds
- * its trie, `undefined`; the others' is empty.
- *
- * @type {(id: string, how: ArrayBuilder) => Term}
- */
-const helperFrame = (id, how) => how.seal(id === 'refMap' ? how.put(how.begin(n(1n)), constant('Any', 'undefined')) : how.begin(n(0n)), 'array')
-
-/**
- * The lifted code of a reference map, `refMap`'s value and each map that a
- * call of one makes: a function value whose frame holds the map's trie,
- * whose call reads the key's value with L1's `refMapRead`, and answers it
- * with the map itself where the value is `undefined`, or else with a new
- * map, of this code and the trie that L1's `refMapWrite` makes, which
- * throws for a key that is no reference. Both are made before the answer's
- * builder begins, so nothing between its `begin_array` and `seal` traps or
- * throws. A map's frame holds its trie, which holds its keys, so a key's
- * address is no other key's while the map lives (Sasha, 2026-12-15).
- *
- * @type {(how: ArrayBuilder) => Fn}
- */
-const refMapCode = how => {
-    const self = get('#self')
-    return fn([['#self', func], ['#args', array]], any,
-        let_('#root', call('Functions', 'frame', [self, n(0n)]), root =>
-            let_('#key', argOf(0n), key =>
-                let_('#value', argOf(1n), v =>
-                    let_('#old', call('self', 'l1.refMapRead', [root, key]), old =>
-                        let_('#map', if_(eq(call('Any', 'kind', [v]), n(0n)), self,
-                            call('Functions', 'make_function', [
-                                codeOf(helperCodeOf('refMap')),
-                                how.seal(how.put(how.begin(n(1n)), call('self', 'l1.refMapWrite', [root, key, v])), 'array'),
-                                n(2n),
-                                constant('Any', 'undefined'),
-                            ])), map =>
-                            how.seal(how.put(how.put(how.begin(n(2n)), old), map), 'array')))))))
-}
-
-/**
- * The lifted code of a helper or a static that a program binds to L1's
- * function `body` of `params`: each parameter an item of `#args`,
- * `undefined` past its length, as a closure's code reads them, `#args`
- * itself for a variadic static, or the receiver and exactly `start` and
- * `end` as an array for `slice`, and L1's answer, boxed as `any`; `refMap`'s
- * is {@link refMapCode}. The L1 body is the first of {@link helperBodies}.
- *
- * @type {(id: string, body: Signature, how: ArrayBuilder) => Fn}
- */
-const helperCode = (id, body, how) => {
-    if (id === 'refMap') { return refMapCode(how) }
-    const bound = boundStatics.find(([k]) => k === id)
-    // `sliceMethod` takes the receiver and exactly `start` and `end` as one
-    // array, `undefined` where the call omitted one, as the helper
-    // `(s, start, end) => s.slice(start, end)` calls the method; a variadic
-    // static takes every argument as one array.
-    const args = id === 'slice'
-        ? [argOf(0n), how.seal(how.put(how.put(how.begin(n(2n)), argOf(1n)), argOf(2n)), 'array')]
-        : bound?.[3] === true ? [get('#args')]
-        : body.params.map((_, j) => argOf(BigInt(j)))
-    const name = assertNotNullish(helperBodies(id)[0])
-    return fn([['#self', func], ['#args', array]], any, assertNotNullish(asAny(body.result, call('self', `l1.${name}`, args))))
-}
+/** A float operand as it is, which `+` of it is. @type {(t: Type, x: Term) => Term | null} */
+const floatItself = (t, x) => isFloat(t) ? x : null
 
 /** @type {_LowerValue} */
 const value = (scope, v) => {
@@ -1155,7 +1186,11 @@ const value = (scope, v) => {
             return v.length === 3 ? viaL1(value, scope, 'subtract', numeric, [v[1], v[2]], inOrder(sub)) ?? binary(value, scope, sub, v[1], v[2])
                 : viaL1(value, scope, 'negate', numeric, [v[1]], (xs, ts) => pickedOf(scope, '-', ts[0], xs[0], negative)) ?? unary(value, scope, '-', v[1], negative)
         }
-        case '+': { return v.length === 3 ? viaL1(value, scope, 'add', numeric, [v[1], v[2]], inOrder(add)) ?? binary(value, scope, add, v[1], v[2]) : no('+ of one operand is not in this slice') }
+        // `+x`: a float as it is, and L1's `toNumber` of the operand boxed, which throws for a bigint as `+` does.
+        case '+': {
+            return v.length === 3 ? viaL1(value, scope, 'add', numeric, [v[1], v[2]], inOrder(add)) ?? binary(value, scope, add, v[1], v[2])
+                : viaL1(value, scope, 'toNumber', floats, [v[1]], (xs, ts) => pickedOf(scope, '+', ts[0], xs[0], floatItself)) ?? unary(value, scope, '+', v[1], floatItself)
+        }
         case '!': {
             /** @type {(t: Type, x: Term) => Term | null} */
             const negation = (t, x) => equal(t, bool) ? not(x) : null
@@ -1190,6 +1225,10 @@ const value = (scope, v) => {
             /** @type {(t: Type, x: Term) => Term | null} */
             const number = (t, x) => !exactly(t) ? null : t[0] === 'int' ? float(x) : x
             return viaL1(value, scope, 'number', ts => exactly(ts[0]), [v[1]], (xs, ts) => pickedOf(scope, 'Number', ts[0], xs[0], number)) ?? unary(value, scope, 'Number', v[1], number)
+        }
+        // `Boolean(x)`: a boolean as it is, and L1's `toBoolean` of the operand boxed, as `!` reads it.
+        case 'Boolean': {
+            return viaL1(value, scope, 'toBoolean', boolean, [v[1]], (xs, ts) => pickedOf(scope, 'Boolean', ts[0], xs[0], booleanItself)) ?? unary(value, scope, 'Boolean', v[1], booleanItself)
         }
         // `BigInt(x)`: L1's conversion, of the operand boxed.
         case 'BigInt': { return viaL1(value, scope, 'bigInt', null, [v[1]], null) ?? no('BigInt is not in this slice') }
@@ -1443,17 +1482,6 @@ const reads = collect(t => t[0] === 'constant' && t[1] === 'self' ? [t[2]] : [])
 const typesOf = done => done.flatMap(([, r]) => r[0] === 'ok' ? [/** @type {const} */ ([r[1][0], r[1][1].type])] : [])
 
 /**
- * What a read of a constant stands for: its term, which borrows it, or why
- * the lowering refused it. The normalization defines a constant before
- * anything that reads it.
- *
- * @type {(made: Result<readonly [string, ConstantOf<Term>], string> | undefined) => Result<_Meaning, string>}
- */
-const ofConstant = made => made === undefined ? error('a constant that is read before its definition is not in this slice')
-    : made[0] === 'error' ? made
-    : ok(['term', constant('self', made[1][0])])
-
-/**
  * The constants that the module keeps, those after `c` first, and what
  * they and the functions read: `c` is kept where one of them reads it.
  *
@@ -1645,8 +1673,10 @@ const lowerAvoiding = (signatures, runtime, avoided) => ({ statements, exit }, i
         const helper = f.group === undefined && helpers.some(([k, g]) => k === name && g === f)
         return ['function', name, helper ? assertNotNullish(closureOf(f)).shared : null]
     }
-    /** A member of a group of the module: the constant that holds its one value. @type {(f: FastFunction) => Result<_Meaning, string>} */
-    const groupMember = f => ok(['term', constant('self', assertNotNullish(assertNotNullish(closureOf(f)).shared))])
+    /** What the constant `name` stands for where it is the one value of a function of the module. @type {(name: string) => _Meaning | null} */
+    const sharedOf = name => { const c = closures.find(([, x]) => x.shared === name); return c === undefined ? null : memberOf(fixedOf(interfaces, c[0], c[1].group), c[1].code, name) }
+    /** A member of a group of the module: its code, where that is fixed, and the constant that holds its one value. @type {(f: FastFunction) => Result<_Meaning, string>} */
+    const groupMember = f => { const c = assertNotNullish(closureOf(f)); return ok(memberOf(fixedOf(interfaces, f, c.group), c.code, assertNotNullish(c.shared))) }
     /**
      * What a term that the lowering makes reads where it reads `b`, once it
      * has made the constants in `done`: a function, which it calls or
@@ -1661,7 +1691,7 @@ const lowerAvoiding = (signatures, runtime, avoided) => ({ statements, exit }, i
         return mine !== undefined ? ok(functionOf(mine[0], mine[1]))
             : g === undefined || g[0] === 'args' ? error("a capture of the module's imports is not in this slice")
             : g[0] === 'refused' ? error(g[1])
-            : g[0] === 'constant' ? ofConstant(done.find(([x]) => x === b)?.[1])
+            : g[0] === 'constant' ? ofConstant(done.find(([x]) => x === b)?.[1], sharedOf)
             : g[0] !== 'function' ? ok(g)
             : exported !== undefined ? error(`${exported[0]} has no signature`)
             // A member of a group of the module is called through its constant, never inlined: its copies would never end.

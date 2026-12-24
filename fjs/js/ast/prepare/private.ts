@@ -4,6 +4,8 @@ import type { BindingId, Block as NormalBlock, Exit as NormalExit, Function as N
 import type { Block, Statement, Value } from './types.ts'
 import type { Task } from '../task/types.ts'
 import type { PersistentMap } from '../../../types/map/types.ts'
+import type { PersistentSet } from '../../../types/set/types.ts'
+import type { Stack } from '../../../types/stack_walk/types.ts'
 
 /** Suspended immutable computations keep syntax depth off the host stack. */
 export type _Task<T> = Task<T>
@@ -51,10 +53,12 @@ export type _Context = {
     readonly flows: _Flows
     readonly owner: FunctionTarget | null
     readonly next: number
-    readonly memos: readonly BindingId[]
-    readonly loops: readonly _Loop[]
+    readonly memos: PersistentSet<BindingId>
+    /** The loops around, the innermost on top. */
+    readonly loops: Stack<_Loop>
     readonly yields: readonly BindingId[] | null
-    readonly reads: readonly (readonly [BindingId, BindingId])[]
+    /** The binding each loop variable is read as here. */
+    readonly reads: PersistentMap<BindingId, BindingId>
     /** The slot a `for…of` loop of a round counts a result in: the round's variable it took at entry. */
     readonly slots: readonly (readonly [BindingId, BindingId])[]
     /** The function is prepared for its text, which asks no function in it for a text of its own. */

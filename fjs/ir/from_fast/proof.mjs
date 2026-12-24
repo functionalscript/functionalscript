@@ -108,10 +108,12 @@ import * as optCallPrograms from './optcalls.f.js'
 import * as outlinePrograms from './outlines.f.js'
 import * as memberPrograms from './members.f.js'
 import * as groupPrograms from './groups.f.js'
+import * as immediatePrograms from './immediate.f.js'
 import * as boxedLoopPrograms from './boxedloops.f.js'
 import * as bitPrograms from './bitops.f.js'
 import * as inPrograms from './inops.f.js'
 import * as toBigIntPrograms from './tobigint.f.js'
+import * as conversionPrograms from './conversions.f.js'
 import * as intValuePrograms from './intvalues.f.js'
 import * as stringLiteralPrograms from './strlit.f.js'
 import { runtime as jsRuntime } from '../../js/runtime/module.f.js'
@@ -220,6 +222,22 @@ const fromIntrinsics = (debug = false, d1 = false) => assertOk(lifetime(fromText
 /** Missing, exact and extra arguments of L1's built-in methods, lowered as the programs are. @type {(debug?: boolean) => Module} */
 const fromArity = (debug = false) => assertOk(lifetime(fromText(new URL('./arity.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 
+/**
+ * A number calling `at` with no argument and with two. The compiler accepts
+ * the text; a checked `.f.js` cannot hold it, because `tsc` finds no `at` on
+ * `number`. @type {(debug?: boolean) => Module}
+ */
+const fromNumberAt = (debug = false) => {
+    const { fast, imports } = assertOk(sourceOf('/** @module */\nexport const missing = () => (1.5).at()\nexport const extra = () => (1.5).at(0, 9)\n'))
+    return assertOk(lifetime(assertOk(lower({}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })(fast, imports))))
+}
+
+/** The JavaScript originals of {@link fromNumberAt}: both throw. */
+const numberAt = /** @type {const} */ ({
+    missing: () => /** @type {{ at: () => unknown }} */ (/** @type {unknown} */ (1.5)).at(),
+    extra: () => /** @type {{ at: (i: number, extra: number) => unknown }} */ (/** @type {unknown} */ (1.5)).at(0, 9),
+})
+
 /** The guarded calls of an own record field, lowered as the programs are. @type {(debug?: boolean) => Module} */
 const fromOptfield = (debug = false) => assertOk(lifetime(fromText(new URL('./optfield.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 
@@ -239,6 +257,8 @@ const fromStatics = (debug = false) => assertOk(lifetime(fromText(new URL('./sta
 /** The programs of integers that the lowering knows, lowered as the programs are. @type {(debug?: boolean) => Module} */
 const fromStringLiterals = (debug = false) => assertOk(lifetime(fromText(new URL('./strlit.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromIntValues = (debug = false) => assertOk(lifetime(fromText(new URL('./intvalues.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+/** The programs of the conversions `Boolean` and `+`, lowered as the programs are. @type {(debug?: boolean) => Module} */
+const fromConversions = (debug = false) => assertOk(lifetime(fromText(new URL('./conversions.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromToBigInt = (debug = false) => assertOk(lifetime(fromText(new URL('./tobigint.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromIns = (debug = false) => assertOk(lifetime(fromText(new URL('./inops.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromBits = (debug = false) => assertOk(lifetime(fromText(new URL('./bitops.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
@@ -251,6 +271,8 @@ const powerTwins = /** @type {const} */ ({
 })
 const fromBoxedLoops = (debug = false) => assertOk(lifetime(fromText(new URL('./boxedloops.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromGroups = (debug = false) => assertOk(lifetime(fromText(new URL('./groups.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+/** The function literals that are called where they are made, with no bound on inlining, or with `inlineLimit`. @type {(limit?: number, debug?: boolean) => Module} */
+const fromImmediate = (limit, debug = false) => assertOk(lifetime(fromText(new URL('./immediate.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(limit === undefined ? {} : { inlineLimit: limit }), ...(debug ? { debug: true } : {}) })))
 const fromConstObjects = (debug = false) => assertOk(lifetime(fromText(new URL('./constobjects.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 /** D1's witnesses of identity, lowered with D1. @type {(debug?: boolean) => Module} */
 const fromIdentity = (debug = false) => assertOk(lifetime(fromText(new URL('./identity.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
@@ -660,6 +682,7 @@ export const proof = {
         "    fn numberToString(n: f64) -> any.only(string)",
         "    fn stringToNumber(s: any.only(string)) -> f64",
         "    fn stringEqual(a: any.only(string), b: any.only(string)) -> bool",
+        "    fn stringBefore(a: any.only(string), b: any.only(string)) -> bool",
         "    fn stringToBigInt(s: any.only(string)) -> any.only(bigint) may fail",
         "    fn bigintToString(b: any.only(bigint)) -> any.only(string)",
         "    fn bigintAdd(a: any.only(bigint), b: any.only(bigint)) -> any.only(bigint) may fail",
@@ -875,54 +898,19 @@ export const proof = {
         "        ).value",
         "",
         "fn stringLess(a: any, b: any) -> bool =",
-        "    match a",
-        "      string as a.string =>",
-        "        let #0 = float(String.length(a.string))",
-        "        match b",
-        "          string as b.string =>",
-        "            let #1 = float(String.length(b.string))",
-        "            loop L0 (#2: f64 = 0.0)",
-        "                if",
-        "                    let #3 =",
-        "                        let #3 = lt(#2, #0)",
-        "                        if #3 then lt(#2, #1) else #3",
-        "                    if #3",
-        "                    then",
-        "                        eq(",
-        "                            float(",
-        "                                let #2.index = trunc_sat(u(31), #2)",
-        "                                if eq(float(#2.index), #2) then String.unit(a.string, #2.index) else trap('inexact')",
-        "                            ),",
-        "                            float(",
-        "                                let #2.index = trunc_sat(u(31), #2)",
-        "                                if eq(float(#2.index), #2) then String.unit(b.string, #2.index) else trap('inexact')",
-        "                            )",
-        "                        )",
-        "                    else",
-        "                        #3",
-        "                then",
-        "                    br L0 { #2: add(#2, 1.0) }",
-        "                else",
-        "                    if",
-        "                        let #3 = lt(#2, #0)",
-        "                        if #3 then lt(#2, #1) else #3",
-        "                    then",
-        "                        lt(",
-        "                            float(",
-        "                                let #2.index = trunc_sat(u(31), #2)",
-        "                                if eq(float(#2.index), #2) then String.unit(a.string, #2.index) else trap('inexact')",
-        "                            ),",
-        "                            float(",
-        "                                let #2.index = trunc_sat(u(31), #2)",
-        "                                if eq(float(#2.index), #2) then String.unit(b.string, #2.index) else trap('inexact')",
-        "                            )",
-        "                        )",
-        "                    else",
-        "                        lt(#0, #1)",
+        "    let #0 =",
+        "        match a",
+        "          string as a.string =>",
+        "            a.string",
         "          else =>",
         "            trap('not string')",
-        "      else =>",
-        "        trap('not string')",
+        "    let #1 =",
+        "        match b",
+        "          string as b.string =>",
+        "            b.string",
+        "          else =>",
+        "            trap('not string')",
+        "    Native.stringBefore(#0, #1)",
         "",
         "fn toBoolean(v: any) -> bool =",
         "    let #0 = float(Any.kind(v))",
@@ -2111,6 +2099,8 @@ export const proof = {
     // Missing, exact and extra arguments of L1's built-in methods, with release and debug heaps alike.
     arityRun: () => runPrograms(fromArity(), arityPrograms, Object.keys(arityPrograms)),
     arityRunDebug: () => runPrograms(fromArity(true), arityPrograms, Object.keys(arityPrograms)),
+    arityNumberRun: () => runPrograms(fromNumberAt(), numberAt, ['missing', 'extra']),
+    arityNumberRunDebug: () => runPrograms(fromNumberAt(true), numberAt, ['missing', 'extra']),
     // An own record field's guarded call runs where the field is present and skips where it is not.
     optfieldRun: () => runPrograms(fromOptfield(), optfieldPrograms, ['own', 'missing']),
     optfieldRunDebug: () => runPrograms(fromOptfield(true), optfieldPrograms, ['own', 'missing']),
@@ -2140,7 +2130,7 @@ export const proof = {
         for (const name of ['even', 'asValue', 'four', 'twoMade', 'keys', 'eight', 'escaped']) { assertEq(grown(m, name, 3000), 0) }
     },
     // Module constants that are object literals of scalars, built as objects of the heap, with release and debug heaps alike.
-    constObjectsRun: () => runPrograms(fromConstObjects(), constObjectPrograms, ['withNone', 'innerSum', 'nestedSame', 'wrapped', 'viaHelper', 'sameTwice', 'sameInner', 'sameNaN', 'sameInLoop', 'sameReturned', 'keyBeforeValue', 'itemThenMember']),
+    constObjectsRun: () => runPrograms(fromConstObjects(), constObjectPrograms, ['withNone', 'innerSum', 'nestedSame', 'wrapped', 'viaHelper', 'sameTwice', 'sameInner', 'sameNaN', 'sameInLoop', 'sameReturned', 'keyBeforeValue', 'itemThenMember', 'repeatedKey']),
     ownedFieldsRun: () => runPrograms(fromOwnedFields(), ownedFieldPrograms, ['thenThrow', 'throwsAfter']),
     identityRun: () => runPrograms(fromIdentity(), identityPrograms, identityAbandons),
     // `if` statements that give no value, whose arms go on with what follows them, with release and debug heaps alike.
@@ -2151,6 +2141,9 @@ export const proof = {
     toBigIntRunDebug: () => runPrograms(fromToBigInt(true), toBigIntPrograms, ['big', 'wide']),
     // a number past the short range that has a fraction throws L1's error, as JavaScript's `RangeError` says it does
     toBigIntFraction: () => run(fromToBigInt(), { big: fraction, wide: fraction, edges: fraction, fraction }, { big: [], wide: [], edges: [], fraction: [[]] }),
+    // `Boolean(x)` and `+x`, L1's `toBoolean` and `toNumber` where the operand is not a boolean or a float, with release and debug heaps alike.
+    conversionsRun: () => runPrograms(fromConversions(), conversionPrograms, ['truthy', 'known', 'plus', 'numbers']),
+    conversionsRunDebug: () => runPrograms(fromConversions(true), conversionPrograms, ['truthy', 'known', 'plus', 'numbers']),
     // The `in` operator of keys the parser admits, with release and debug heaps alike.
     insRun: () => runPrograms(fromIns(), inPrograms, ['has', 'guarded']),
     insRunDebug: () => runPrograms(fromIns(true), inPrograms, ['has', 'guarded']),
@@ -2180,8 +2173,13 @@ export const proof = {
     // Each frame of a stack that a loop's parameter of `any` holds is given back.
     boxedLoopsRelease: () => assertEq(grown(fromBoxedLoops(), 'framesNested', 3000), 0),
     // Functions of the module that call each other, each called through its one value, with release and debug heaps alike.
-    groupsRun: () => runPrograms(fromGroups(), groupPrograms, ['parity', 'same']),
-    groupsRunDebug: () => runPrograms(fromGroups(true), groupPrograms, ['parity', 'same']),
+    groupsRun: () => runPrograms(fromGroups(), groupPrograms, ['parity', 'same', 'missing']),
+    groupsRunDebug: () => runPrograms(fromGroups(true), groupPrograms, ['parity', 'same', 'missing']),
+    // Function literals called where they are made, inlined or, past a bound of 0, called, with release and debug heaps alike.
+    immediateRun: () => runPrograms(fromImmediate(), immediatePrograms, Object.keys(immediatePrograms)),
+    immediateRunDebug: () => runPrograms(fromImmediate(undefined, true), immediatePrograms, Object.keys(immediatePrograms)),
+    immediateRunBound: () => runPrograms(fromImmediate(0), immediatePrograms, Object.keys(immediatePrograms)),
+    immediateRunBoundDebug: () => runPrograms(fromImmediate(0, true), immediatePrograms, Object.keys(immediatePrograms)),
     // Guarded calls, with release and debug heaps alike: a callee that is no function throws as JavaScript's does.
     optCallsRun: () => runPrograms(fromOptCalls(), optCallPrograms, ['call', 'member', 'chain', 'thenRead', 'method', 'methodChain', 'stringMethod', 'arrayMethod', 'arrayFilter', 'spreadAny']),
     optCallsRunDebug: () => runPrograms(fromOptCalls(true), optCallPrograms, ['call', 'member', 'chain', 'thenRead', 'method', 'methodChain', 'stringMethod', 'arrayMethod', 'arrayFilter', 'spreadAny']),
@@ -2192,7 +2190,7 @@ export const proof = {
     outlinesRun: () => runPrograms(fromOutlines(), outlinePrograms, ['throwing', 'order', 'throwOwned']),
     outlinesRunBound: () => runPrograms(fromOutlines(0), outlinePrograms, ['throwing', 'order', 'throwOwned']),
     outlinesRunBoundDebug: () => runPrograms(fromOutlines(0, true), outlinePrograms, ['throwing', 'order', 'throwOwned']),
-    constObjectsRunDebug: () => runPrograms(fromConstObjects(true), constObjectPrograms, ['withNone', 'innerSum', 'nestedSame', 'wrapped', 'viaHelper', 'sameTwice', 'sameInner', 'sameNaN', 'sameInLoop', 'sameReturned', 'keyBeforeValue', 'itemThenMember']),
+    constObjectsRunDebug: () => runPrograms(fromConstObjects(true), constObjectPrograms, ['withNone', 'innerSum', 'nestedSame', 'wrapped', 'viaHelper', 'sameTwice', 'sameInner', 'sameNaN', 'sameInLoop', 'sameReturned', 'keyBeforeValue', 'itemThenMember', 'repeatedKey']),
     ownedFieldsRunDebug: () => runPrograms(fromOwnedFields(true), ownedFieldPrograms, ['thenThrow', 'throwsAfter']),
     identityRunDebug: () => runPrograms(fromIdentity(true), identityPrograms, identityAbandons),
     // Slice 11c: every export of the spreads, each against JavaScript.
