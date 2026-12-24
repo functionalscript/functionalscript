@@ -39,7 +39,7 @@ import { at, fromEntries } from '../../../types/ordered_map/module.f.js'
 import { error, ok } from '../../../types/result/module.f.js'
 import { contains, empty as emptySet, fromValues, set } from '../../../types/string_set/module.f.js'
 import {
-    as, call, collect, constant, definedBy, fn, get, let_, sameBlock, u, walked,
+    as, call, collect, constant, definedBy, fn, get, lends, let_, sameBlock, u, walked,
 } from '../../module.f.js'
 
 /**
@@ -532,6 +532,34 @@ export const linkString = stringModule => program => {
         functions,
         exports: program.exports,
     })
+}
+
+/** L1's reads of a member, whose answer the container that they read keeps. */
+const l1Reads = fromValues(['get', 'getOther'].map(linkedName))
+
+/** The linked function that answers an item of a container. */
+const itemName = linkedAnyName('item')
+
+/** The runtime's functions that L1's reads answer from: an item of a container, and the string of one unit. */
+const readSources = fromValues([itemName, linkedStringName('from_unit')])
+
+/**
+ * A program whose L1 reads of a member, `l1.get` and `l1.getOther`, lend
+ * what they answer, so that a program that only reads it counts nothing:
+ * the item stays its container's, and the string of one unit holds no
+ * block. It asks this where the runtime's functions that they answer from,
+ * as linked, lend too, so it follows Any and String; over any other runtime
+ * the reads answer an owner, as before. The
+ * [check of the owned stage](../../check/owned/module.f.js) refuses a body
+ * that would lend what it owns.
+ *
+ * @type {(program: Module) => Module}
+ */
+export const lendReads = program => {
+    const { functions } = program
+    const lent = functions.some(([k]) => k === itemName)
+        && functions.every(([k, f]) => !contains(k)(readSources) || f.lends === true)
+    return lent ? { ...program, functions: functions.map(([k, f]) => [k, contains(k)(l1Reads) ? lends(f) : f]) } : program
 }
 
 /** The name of a Heap function or constant in a program that links it: `heap.alloc`. @type {(name: string) => string} */
