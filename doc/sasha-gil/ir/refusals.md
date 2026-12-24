@@ -7,7 +7,8 @@ why, and what kind of refusal each one is. It changes no code.
 
 **Update, 2026-12-24, at `main` 63a2066.** The whole corpus ran again.
 R1, R2, R9, R12 and R13 are fixed, and so is the host defect of a throw
-in `init`; one new defect, R14, was found behind R1. The text below
+in `init`; one new defect, R14, was found behind R1, and is fixed since
+by [#4956](https://github.com/functionalscript/functionalscript/pull/4956). The text below
 keeps the counts and line numbers of 2026-12-21, and marks what was
 fixed since; [the second run](#the-second-run) has the new counts.
 
@@ -52,7 +53,7 @@ the loader throws the value that the constant threw.
 | R11 | a call or spread of a parenthesized optional chain: `(a?.f)(b)`, `(o?.a.f)(...[i, 2])` | `a guarded or asserted step after ?. is not in this slice` | guard | the chain's value first, then an ordinary call of it; `(a?.x).y` and `(a?.x)[0]` compile |
 | R12 | a module constant object with a repeated key, `const c = { p: 1, p: 2 }` | `#c0: a product names p twice` | defect; fixed by [#4886](https://github.com/functionalscript/functionalscript/pull/4886) | the record (product) of a constant keeps the last value of a key, as JavaScript does; the same literal of parameters compiles |
 | R13 | a module constant made by a call that reads an item and then a member of its argument: `const f = p => p[1].y; const c = f([4, { y: 5 }])` | `#c0: no import 1` | defect; fixed by [#4885](https://github.com/functionalscript/functionalscript/pull/4885) | `imported` in `from_fast/flow` reads a number key as an import's slot; it should look only at reads of an import |
-| R14 | a `throw` of a value whose type the lowering knows as a number, a boolean or a bigint literal: `throw 1`, `throw true`, `throw Number(a) + 1`, `throw 1n` (found on 2026-12-24) | `any.throw's v is any, not f64c`; `not bool`, `not f64` and `not int(1, 1)` for the others | defect | box the value to `any` before `Functions.throw`, in the `throw` case of `from_fast/flow`; `throw 'text'` and `throw a` of a parameter compile |
+| R14 | a `throw` of a value whose type the lowering knows as a number, a boolean or a bigint literal: `throw 1`, `throw true`, `throw Number(a) + 1`, `throw 1n` (found on 2026-12-24) | `any.throw's v is any, not f64c`; `not bool`, `not f64` and `not int(1, 1)` for the others | defect; fixed by [#4956](https://github.com/functionalscript/functionalscript/pull/4956) | box the value to `any` before `Functions.throw`, in the `throw` case of `from_fast/flow`; `throw 'text'` and `throw a` of a parameter compile |
 
 Two more refusals are about the program's entry, not its body, and
 hold for any driver that exports `main`:
@@ -128,8 +129,9 @@ those. The whole corpus takes about 4 minutes.
 
 Every program that compiled gave Node's answer, throws included, but the
 witnesses of R6 and R7. Three witnesses of R14 were added after the run
-(`throw-number`, `throw-boolean`, `throw-computed`); all three are
-refused.
+(`throw-number`, `throw-boolean`, `throw-computed`); all three were
+refused. Since [#4956](https://github.com/functionalscript/functionalscript/pull/4956)
+they and the `Boolean` example compile and answer as Node does.
 
 ## The refusal sites
 
@@ -179,7 +181,7 @@ no witness that throws a number, a boolean or a bigint literal.
 
 ## Next
 
-Recommended order, each a small PR with its witness from the table: R14
-(a defect); R3 and R4; E1 and E2; then the fallback rule (step 2), which
-takes in R10 and R11; R5–R7 and R8 need a design first. R13, R12, R1 and
-R2, first in the order of 2026-12-21, are done, and so is R9.
+Recommended order, each a small PR with its witness from the table: R3
+and R4; E1 and E2; then the fallback rule (step 2), which takes in R10
+and R11; R5–R7 and R8 need a design first. R1, R2, R9, R12, R13 and R14
+are done.
