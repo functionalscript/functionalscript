@@ -71,13 +71,16 @@
  *
  * @module
  *
- * @import { OrderedMap } from '../../types/ordered_map/types.ts'
+ * @import { List } from '../../types/list/types.ts'
+ * @import { Entry, OrderedMap } from '../../types/ordered_map/types.ts'
  * @import { Fn, Match, Module, Term, Type } from '../types.ts'
  * @import { _Env, _Fact, _Label, _Local, _Site, _Source, _Split } from './private.ts'
  */
 
 import { assertNotNullish } from '../../asserts/module.f.js'
-import { at, fromEntries, setReduce } from '../../types/ordered_map/module.f.js'
+import { toArray } from '../../types/list/alt/module.f.js'
+import { map, reverse } from '../../types/list/module.f.js'
+import { at, entries, fromEntries, setReplace } from '../../types/ordered_map/module.f.js'
 import { contains, fromValues as stringSet } from '../../types/string_set/module.f.js'
 import { any } from '../l0/module.f.js'
 import { collect, freshName } from '../module.f.js'
@@ -371,6 +374,9 @@ const sourceText = s => s[0] === 'opaque' ? s[0] : `${s[0]}:${s[1]}`
 /** The keys of a list, as one text, to compare. @type {(keys: readonly string[]) => string} */
 const keyText = keys => keys.map(k => `${k.length}:${k}`).join('')
 
+/** The values that a local takes, in order, from the last one first. @type {(e: Entry<List<_Source>>) => Entry<readonly _Source[]>} */
+const inOrder = ([target, taken]) => [target, toArray(reverse(taken))]
+
 /**
  * What to split, from a function's facts: the locals and the objects that
  * no fact keeps, removed one round at a time until none is.
@@ -388,9 +394,14 @@ const solve = fs => {
     const bad = stringSet(fs.flatMap(f => f[0] === 'bad' ? [f[1]] : []))
     const splittable = fs.flatMap(f => f[0] === 'local' && f[2] === 'split' && !contains(f[1])(bad) ? [f[1]] : [])
     const pureSites = stringSet(allSites.flatMap(([id, , pure]) => pure ? [id] : []))
-    /** The values that each local takes, from where. */
-    const sources = defs.reduce((/** @type {OrderedMap<readonly _Source[]>} */ m, [, target, from]) =>
-        setReduce((/** @type {readonly _Source[]} */ a) => b => [...a, ...b])(target)([from])(m), null)
+    /**
+     * The values that each local takes, from where, the last one first: a
+     * list grows by one with no copy of the rest.
+     */
+    const taken = defs.reduce((/** @type {OrderedMap<List<_Source>>} */ m, [, target, from]) =>
+        setReplace(target)(/** @type {List<_Source>} */ ({ first: from, tail: at(target)(m) }))(m), null)
+    /** The values that each local takes, from where, in order. */
+    const sources = fromEntries(map(inOrder)(entries(taken)))
     /**
      * One round: what is left after removing what a fact keeps, given the
      * locals, their keys, and the objects that are still left.
