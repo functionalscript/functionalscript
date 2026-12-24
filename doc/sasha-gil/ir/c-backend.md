@@ -642,6 +642,18 @@ node fjs/ir/build/main.mjs build app.f.js out
 make -C out CC=clang
 ```
 
+[`compiler.mjs`](../../../fjs/ir/build/compiler.mjs) builds the command itself
+as a native program, `out/program`, with PGO, which it trains on the build of
+the C host's CLI program; `--no-pgo` leaves that out:
+
+```sh
+node fjs/ir/build/compiler.mjs out
+```
+
+That build is small, yet goes through every stage of the command. The command
+built so builds itself in 322 s, and without PGO in 348 s (clang 18, one core
+each, side by side, once; 2026-12-27).
+
 Its C is that of `compiler-wasm.mjs --target c`, byte for byte, on four
 programs: a one-line one, a small CLI (`--cli`), and the tokenizer with one
 round and with two. The one-line program takes 3.8 s in place of 8.1 s, since
