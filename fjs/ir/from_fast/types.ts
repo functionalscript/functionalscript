@@ -74,8 +74,8 @@ export type _Global =
     | readonly ['constant', Value]
     | _Import
 
-/** A module-level definition that the lowering made a constant of: its binding, and the constant or why the lowering refused it. */
-export type _Lowered = readonly [BindingId, Result<readonly [name: string, ConstantOf<Term>], string>]
+/** What the lowering made of a module-level definition: its constant, or why the lowering refused it. */
+export type _Lowered = Result<readonly [name: string, ConstantOf<Term>], string>
 
 /** A function or a constant that the lowering made, by its name, with the module's constants that it reads and the functions and constants that it calls or reads, each name once. */
 export type _Reading<T extends Fn | ConstantOf<Term>> = {
