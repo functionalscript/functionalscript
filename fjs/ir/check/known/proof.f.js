@@ -2,23 +2,26 @@
  * Proofs of the known bits of typed terms and of the patterns that they
  * prove, on words of this file's own: no runtime's layout is read here.
  *
- * @import { Term, Type, Typed } from '../../types.ts'
+ * @import { Module, Term, Type, Typed } from '../../types.ts'
  * @import { Known, Shapes } from './types.ts'
  */
 
-import { assertEq, assertOk } from '../../../asserts/module.f.js'
+import { assertEq, assertError, assertOk } from '../../../asserts/module.f.js'
 import { add, and, block, bool, br, fn, get, i, if_, int, let_, loop, match, n, next, or, shl, shr, trap, u, xor } from '../../module.f.js'
 import { checkPlain } from '../module.f.js'
 import { excludes, isFree, isOwner, known, malformed, matches, ofRange, unknown } from './module.f.js'
 
 const all = 0xFFFF_FFFF_FFFF_FFFFn
 
-/** The typed body of a function of `x: u(16)`, `w: u(64)`, `s: i(8)` and `c: bool`, as the checker answers it. @type {(result: Type, body: Term) => Typed} */
-const typed = (result, body) => assertOk(checkPlain({
+/** A module of one function of `x: u(16)`, `w: u(64)`, `s: i(8)` and `c: bool`. @type {(result: Type, body: Term) => Module} */
+const module = (result, body) => ({
     imports: [],
     functions: [['f', fn([['x', u(16)], ['w', u(64)], ['s', i(8)], ['c', bool]], result, body)]],
     exports: [],
-})).functions[0][1].body
+})
+
+/** The typed body of that function, as the checker answers it. @type {(result: Type, body: Term) => Typed} */
+const typed = (result, body) => assertOk(checkPlain(module(result, body))).functions[0][1].body
 
 /** What is known is as told. @type {(k: Known, told: Known) => void} */
 const is = ([zero, one], [z, o]) => {
@@ -86,6 +89,18 @@ export const proof = {
         is(known(typed(u(64), and(w, n(0xF0n)))), [all ^ 0xF0n, 0n])
         is(known(typed(u(64), shl(x, n(8n)))), [all ^ 0xFF_FF00n, 0n])
         is(known(typed(u(64), shr(or(w, n(0xFF00n)), n(8n)))), [all ^ (all >> 8n), 0xFFn])
+        // the counts at the edges of a word: 31, 32 and 63 are exact, and the checker refuses 64 before anything is known of it
+        is(known(typed(u(64), shl(and(w, n(1n)), n(31n)))), [all ^ 0x8000_0000n, 0n])
+        is(known(typed(u(64), shl(and(w, n(1n)), n(32n)))), [all ^ 0x1_0000_0000n, 0n])
+        is(known(typed(u(64), shl(and(w, n(1n)), n(63n)))), [all ^ (1n << 63n), 0n])
+        is(known(typed(u(64), or(shl(n(1n), n(63n)), shl(n(1n), n(31n))))), [all ^ 0x8000_0000_8000_0000n, 0x8000_0000_8000_0000n])
+        is(known(typed(u(64), shr(w, n(63n)))), [all ^ 1n, 0n])
+        assertEq(assertError(checkPlain(module(u(64), shl(n(2n), n(64n))))), 'f: shl of int(2, 2) by int(64, 64): a shift count is below 64')
+        assertEq(assertError(checkPlain(module(u(64), shr(w, n(64n))))), 'f: shr of u(64) by int(64, 64): a shift count is below 64')
+        assertEq(assertError(checkPlain(module(u(64), shl(w, n(1n))))).includes('needs more than one word'), true)
+        assertEq(assertError(checkPlain(module(u(64), or(get('s'), n(1n))))).includes('a bit operator takes unsigned integers'), true)
+        // a count that is a literal past a word, in a term typed by hand, is not read
+        is(known([u(64), ['op', 'shl', [one, [u(8), ['lit', u(8), 64n]]]]]), unknown)
         // a shift by a count that is no literal is known by its type alone
         is(known(typed(u(64), shl(x, and(w, n(7n))))), [all ^ 0x7F_FFFFn, 0n])
         is(known(typed(u(64), shr(w, and(w, n(7n))))), unknown)
