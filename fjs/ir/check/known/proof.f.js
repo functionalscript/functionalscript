@@ -7,7 +7,7 @@
  */
 
 import { assertEq, assertError, assertOk } from '../../../asserts/module.f.js'
-import { add, and, block, bool, br, fn, get, i, if_, int, let_, loop, match, n, next, or, shl, shr, trap, u, xor } from '../../module.f.js'
+import { add, and, block, bool, br, fn, get, i, if_, int, let_, loop, n, next, or, shl, shr, trap, u, xor } from '../../module.f.js'
 import { checkPlain } from '../module.f.js'
 import { excludes, isFree, isOwner, known, malformed, matches, ofRange, unknown } from './module.f.js'
 
