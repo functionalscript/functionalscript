@@ -1,7 +1,7 @@
 import { assertEq } from '../../../asserts/module.f.js'
 import { caseTables, l1Runtime, l1Throws, l1Whole } from './module.f.js'
 
-export const proof = {
+export const proof = /** @type {const} */ ({
     runtime: () => {
         const { errors, tables } = l1Runtime([['a', 'A']])
         assertEq(errors.table[0][1], 'A')
@@ -13,4 +13,4 @@ export const proof = {
         assertEq(l1Whole.functionText.params.length, l1Throws.functionText.params.length)
         assertEq(l1Whole.mapMethod.params.map(([name]) => name).join(), 'o,args')
     },
-}
+})
