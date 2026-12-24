@@ -11,14 +11,17 @@ export type MapKey = undefined | null | boolean | number | bigint | string | Ref
 export type MapEntry<K, V> = readonly [key: K, value: V]
 
 /**
- * Reference and primitive indexes point into the same ordered tree. Values
- * live inside slots, so undefined is a value distinct from a missing key.
+ * The indexes point into the same ordered tree: references in one, numbers
+ * in another, where numbers are compared, and every other primitive, `NaN`
+ * too, which no order places, in the third. Values live inside slots, so
+ * undefined is a value distinct from a missing key.
  * Treat this representation as a handle and use the module's operations.
  */
 export type PersistentMap<K, V> = {
     readonly references: RefMap
-    readonly primitives: OrderedMap<bigint>
-    readonly ordered: Tree<readonly [id: bigint, key: K, value: V]>
+    readonly numbers: Tree<readonly [key: number, id: number]>
+    readonly primitives: OrderedMap<number>
+    readonly ordered: Tree<readonly [id: number, key: K, value: V]>
     readonly count: number
-    readonly next: bigint
+    readonly next: number
 }
