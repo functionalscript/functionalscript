@@ -46,13 +46,15 @@
  * @import { Result } from '../../../../types/result/types.ts'
  * @import { Split } from '../../../split/types.ts'
  * @import { SplitStep } from '../../../pipeline/types.ts'
+ * @import { Known } from '../../../check/typing/types.ts'
  * @import { Module } from '../../../types.ts'
  * @import { Providers } from '../../composition/types.ts'
  */
 
 import { ok } from '../../../../types/result/module.f.js'
-import { guardLateSplit } from '../../../check/module.f.js'
-import { inlineSplit } from '../../../inline/module.f.js'
+import { guardKnownSplit } from '../../../check/module.f.js'
+import { untyped } from '../../../check/typing/module.f.js'
+import { inlineKnownSplit } from '../../../inline/module.f.js'
 import { any } from '../../../l0/module.f.js'
 import { recordsSplit } from '../../../records/module.f.js'
 import { done, settleSplit, splitOk, splitThen } from '../../../split/module.f.js'
@@ -60,10 +62,13 @@ import { literalsSplit } from '../../literals/module.f.js'
 import { wholeSplit } from '../../whole/module.f.js'
 import { lendReads, linkAnySplit, linkBracketsSplit, linkHeapSplit, linkSplit, linkStringSplit, nameHost, rootConstants } from '../module.f.js'
 
+/** A step over the module alone, before any check has typed it. @type {(step: SplitStep<Module>) => SplitStep<Known>} */
+const plain = ([stage, run]) => [stage, ({ module }) => splitOk(m => done(ok(untyped(m))), run(module))]
+
 /** The parts of a step that refuses nothing. @type {(split: (m: Module) => Split<Module>) => (m: Module) => Split<Result<Module, string>>} */
 const total = split => m => splitThen(x => done(ok(x)), split(m))
 
-/** The steps that link the modules of the runtime: those that hold values, then the Heap; and what follows them in every chain but `guardLate`. @type {(selected: Providers) => { readonly valueModules: readonly SplitStep<Module>[], readonly heapModules: readonly SplitStep<Module>[], readonly last: readonly SplitStep<Module>[] }} */
+/** The steps that link the modules of the runtime: those that hold values, then the Heap; and what follows them in every chain but `guardLate`. @type {(selected: Providers) => { readonly valueModules: readonly SplitStep<Module>[], readonly heapModules: readonly SplitStep<Module>[], readonly last: readonly SplitStep<Known>[] }} */
 const shared = selected => ({
     valueModules: [
         ['any', linkAnySplit(selected.any)],
@@ -74,8 +79,8 @@ const shared = selected => ({
         ['brackets', linkBracketsSplit],
     ],
     last: [
-        ['inline', inlineSplit],
-        ['nameHost', m => done(ok(nameHost(m)))],
+        ['inline', inlineKnownSplit],
+        ['nameHost', ({ module, typing }) => done(ok({ module: nameHost(module), typing }))],
     ],
 })
 
@@ -84,11 +89,12 @@ const shared = selected => ({
  * the runtime, and `arrays` is whether a constant that may hold an array
  * of the IR heap is rooted too.
  *
- * @type {(l1: Module, selected: Providers, arrays: boolean) => readonly SplitStep<Module>[]}
+ * @type {(l1: Module, selected: Providers, arrays: boolean) => readonly SplitStep<Known>[]}
  */
 export const programSteps = (l1, selected, arrays) => {
     const { valueModules, heapModules, last } = shared(selected)
-    return [
+    /** @type {readonly SplitStep<Module>[]} */
+    const linking = [
         ['link', linkSplit(l1)],
         ['records', total(recordsSplit('l1.get', any))],
         ['literals', total(literalsSplit)],
@@ -97,24 +103,20 @@ export const programSteps = (l1, selected, arrays) => {
         ...valueModules,
         ['lendReads', m => done(ok(lendReads(m)))],
         ...heapModules,
-        ['guardLate', guardLateSplit],
-        ...last,
     ]
+    return [...linking.map(plain), ['guardLate', ({ module }) => guardKnownSplit(module)], ...last]
 }
 
-/** The steps that link a module with no L1, alone: each of its constants that may hold a function or a block is rooted. @type {(selected: Providers) => readonly SplitStep<Module>[]} */
+/** The steps that link a module with no L1, alone: each of its constants that may hold a function or a block is rooted. @type {(selected: Providers) => readonly SplitStep<Known>[]} */
 export const aloneSteps = selected => {
     const { valueModules, heapModules, last } = shared(selected)
-    return [
-        ['rootConstants', m => done(rootConstants(m, true))],
-        ...valueModules,
-        ...heapModules,
-        ...last,
-    ]
+    /** @type {readonly SplitStep<Module>[]} */
+    const linking = [['rootConstants', m => done(rootConstants(m, true))], ...valueModules, ...heapModules]
+    return [...linking.map(plain), ...last]
 }
 
-/** A module through every step, or the refusal of the first step that refuses it, as that step's own text. @type {(steps: readonly SplitStep<Module>[]) => (m: Module) => Split<Result<Module, string>>} */
-export const linkedSplit = steps => m => steps.reduce((r, [, run]) => splitOk(run, r), /** @type {Split<Result<Module, string>>} */ (done(ok(m))))
+/** A module through every step, with what the last check typed of it, or the refusal of the first step that refuses it, as that step's own text. @type {(steps: readonly SplitStep<Known>[]) => (m: Module) => Split<Result<Known, string>>} */
+export const linkedSplit = steps => m => steps.reduce((r, [, run]) => splitOk(run, r), /** @type {Split<Result<Known, string>>} */ (done(ok(untyped(m)))))
 
-/** {@link linkedSplit}, one part after another. @type {(steps: readonly SplitStep<Module>[]) => (m: Module) => Result<Module, string>} */
+/** {@link linkedSplit}, one part after another. @type {(steps: readonly SplitStep<Known>[]) => (m: Module) => Result<Known, string>} */
 export const linkedBy = steps => m => settleSplit(linkedSplit(steps)(m))

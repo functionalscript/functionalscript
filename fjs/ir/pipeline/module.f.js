@@ -40,6 +40,7 @@
  *
  * @import { Result } from '../../types/result/types.ts'
  * @import { Checked, Module } from '../types.ts'
+ * @import { Typing } from '../check/typing/types.ts'
  * @import { Split } from '../split/types.ts'
  * @import { Chain, Profile, Ready, Refusal, SplitChain, SplitStep, Step } from './types.ts'
  */
@@ -70,8 +71,8 @@ export const wasmChecked = { target: 'wasm', assumed: false, hooks: 'copy' }
 
 // ── the chain ─────────────────────────────────────────────────────────────────
 
-/** @type {SplitStep<Module>} */
-const lifetimeStep = ['lifetime', lifetimeSplit]
+/** @type {(typing: Typing | null) => SplitStep<Module>} */
+const lifetimeStep = typing => ['lifetime', module => lifetimeSplit({ module, typing })]
 
 /** @type {SplitStep<Checked>} */
 const assumeStep = ['assume', m => splitThen(x => done(ok(x)), assumeSplit(m))]
@@ -102,11 +103,17 @@ const settledStep = ([name, run]) => [name, m => settleSplit(run(m))]
 /** A chain whose stages compute their parts one after the other. @type {(c: SplitChain) => Chain} */
 const settledChain = ({ plain, check, typed, ready }) => ({ plain: plain.map(settledStep), check: settledStep(check), typed: typed.map(settledStep), ready: settledStep(ready) })
 
-/** {@link chainOf} with each stage in its parts, for a driver that picks who computes them. @type {(profile: Profile) => SplitChain} */
-export const splitChainOf = chain([lifetimeStep])
+/**
+ * {@link chainOf} with each stage in its parts, for a driver that picks who
+ * computes them. `typing` is what the last check before the chain typed,
+ * where the driver has it: `lifetime` types the rest.
+ *
+ * @type {(profile: Profile, typing: Typing | null) => SplitChain}
+ */
+export const splitChainOf = (profile, typing) => chain([lifetimeStep(typing)])(profile)
 
 /** The chain of a profile for a module with no `dup` and no `drop` written, as the lowering makes one. @type {(profile: Profile) => Chain} */
-export const chainOf = profile => settledChain(splitChainOf(profile))
+export const chainOf = profile => settledChain(splitChainOf(profile, null))
 
 /** The chain of {@link ownedChainOf}, each stage in its parts. */
 const ownedSplitChainOf = chain([])

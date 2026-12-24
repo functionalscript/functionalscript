@@ -5,10 +5,10 @@
  * @import { Module, Term } from '../types.ts'
  */
 
-import { assertEq, assertError, assertOk } from '../../asserts/module.f.js'
+import { assertEq, assertError, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import { call_ref, code, codeOf, constant, f64, f64c, fn, lit } from '../module.f.js'
 import { l0 } from '../l0/module.f.js'
-import { check, guardLate, lateConstants } from './module.f.js'
+import { check, checkKnown, checkPlain, guardKnown, guardLate, lateConstants } from './module.f.js'
 
 const one_ = lit(f64c, 1)
 
@@ -33,6 +33,8 @@ export const proof = /** @type {const} */ ({
         assertEq((fixed.constants ?? []).map(([k, c]) => `${k}${c.guarded === true ? '!' : ''}`).join(), 'c,j,k!')
         assertOk(check(fixed))
         assertEq(lateConstants(fixed).join(), 'ok,')
+        // What the check of `guardLate` typed stands for the next one, the guards beside it.
+        assertStructurallySame(assertOk(checkKnown(assertOk(guardKnown(unguarded))))[0], assertOk(checkPlain(fixed)))
         assertEq(assertError(guardLate({ ...unguarded, exports: ['none'] })), 'no function none to export')
         assertEq(assertOk(guardLate({ imports: l0, functions: [], exports: [] })).constants?.length, 0)
         assertEq(lateConstants(withConstants([['j', { type: f64, value: one_ }]])).join(), 'ok,')

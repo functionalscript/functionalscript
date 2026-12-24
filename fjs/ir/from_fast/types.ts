@@ -9,6 +9,7 @@
 
 import type { Error as ErrorResult, Ok, Result } from '../../types/result/types.ts'
 import type { BindingId, Block, Capture, Function as FastFunction, Item, LoopTarget, Statement, Value } from '../../js/ast/types.ts'
+import type { Typing } from '../check/typing/types.ts'
 import type { ConstantOf, Fn, Interface, Module, OpName, Scope, Term, Type } from '../types.ts'
 import type { Split } from '../split/types.ts'
 import type { Represented, Stats as D1Stats } from './d1/bodies/types.ts'
@@ -166,6 +167,8 @@ export type _LowerRuntime = {
 /** A module that a lowering made, and the functions that it lowered, before it linked anything in. */
 export type _Made = {
     readonly module: Module
+    /** What the last check of its linking typed, or `null` where it was not linked. */
+    readonly typing: Typing | null
     readonly made: readonly (readonly [string, Fn])[]
     /** What D1 decided for a program's object literals: absent for a module that is not a program. */
     readonly d1?: D1Stats

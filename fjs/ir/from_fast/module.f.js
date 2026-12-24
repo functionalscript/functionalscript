@@ -28,6 +28,7 @@
  * @import { Providers } from './composition/types.ts'
  * @import { ConstantOf, Fn, Module, Param, Prepared, Signature, Term, Type } from '../types.ts'
  * @import { ArrayBuilder } from './spread/module.f.js'
+ * @import { Known } from '../check/typing/types.ts'
  * @import { _Numbered } from './reached/types.ts'
  * @import { _Answers, _Closure, _Context, _LowerRuntime, _Made, _Errors, _Global, _Held, _Import, _Lowered, _LoweredOf, _LoweredTerm, _Opened, _Sourced, _LowerValue, _Meaning, _Reading, _Scope, _Tasks } from './types.ts'
  */
@@ -985,16 +986,16 @@ const lowerTasks = (signatures, runtime, plain) => ({ statements, exit }, import
             const functions = [...reached, ...bound].map(f => f.entry)
             /** @type {Module} */
             const m = { imports: interfaces, constants: keptBy(bound).map(c => c.entry), functions, exports: lowered.map(([key]) => key) }
-            if (runtime === null || l1 === null) { return settledAs(ok({ module: literals(m), made: functions })) }
+            if (runtime === null || l1 === null) { return settledAs(ok({ module: literals(m), typing: null, made: functions })) }
             // A program is linked by the steps of the linking chain, in its order (./link/chain).
             // `debug` links every debug variant; `checkedKind` is the Any part's name and also
             // selects the debug heap (checkedPaged, or the counted arena under `paged: false`),
             // since checkedWithFunctions asks Heap.type_of.
             const linking = splitOk(selected => linkedSplit(programSteps(l1, selected, irArrays))(m), settledAs(compose(runtime)))
-            /** @type {(linked: Result<Module, string>) => Result<_Made, string>} */
+            /** @type {(linked: Result<Known, string>) => Result<_Made, string>} */
             const ended = ([tag, value]) =>
                 // linkBrackets moves export bodies to `bracket.body.*`; refuse under the export's own name.
-                tag === 'ok' ? ok({ module: value, made: functions, ...(represented === null ? {} : { d1: represented.stats }) }) : blamed(value, reached)
+                tag === 'ok' ? ok({ ...value, made: functions, ...(represented === null ? {} : { d1: represented.stats }) }) : blamed(value, reached)
             return splitThen(linked => settledAs(ended(linked)), linking)
         }
         /**
@@ -1152,7 +1153,7 @@ export const lower = (signatures, runtime = null) => (fast, imports = []) => map
  */
 export const linkAlone = (options = {}) => m => {
     /** @type {(selected: Providers) => Result<Module, string>} */
-    const linkModule = selected => linkedBy(aloneSteps(selected))(m)
+    const linkModule = selected => mapOk(/** @type {(k: Known) => Module} */ (({ module }) => module))(linkedBy(aloneSteps(selected))(m))
     const linked = okThen(linkModule)(compose(options))
     return linked[0] === 'error' ? error(withoutBracketBody(linked[1])) : linked
 }

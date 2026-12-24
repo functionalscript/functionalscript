@@ -104,13 +104,15 @@
  * @import { OrderedMap } from '../../types/ordered_map/types.ts'
  * @import { InterfaceView, View } from '../view/types.ts'
  * @import { Split } from '../split/types.ts'
+ * @import { Fact, ModuleFacts } from '../facts/types.ts'
+ * @import { Known, Standing, Typing } from './typing/types.ts'
  * @import { StringSet } from '../../types/string_set/types.ts'
  * @import { ArmOf, BlockLayout, Brand, Call, Checked, CheckedFn, Code, ConstantOf, FunctionOf, Int, Interface, Module, Param, Prepared, Product, Scope, Sealed, SealedDef, Signature, Term, Type, Typed } from '../types.ts'
  * @import { _CheckTerm, _Env, _Join, _Label } from './types.ts'
  * @import { Reference } from './binding/types.ts'
  */
 
-import { error, ok, okList, unwrap } from '../../types/result/module.f.js'
+import { error, mapOk, ok, okList, unwrap } from '../../types/result/module.f.js'
 import { assertNotNullish } from '../../asserts/module.f.js'
 import {
     compared,
@@ -128,9 +130,10 @@ import { moduleView, viewOf } from '../view/module.f.js'
 import { done, settleSplit, splitMap, splitOk } from '../split/module.f.js'
 import { checkOwnedSplit } from './owned/module.f.js'
 import { count, isFloat, opType } from './operators/module.f.js'
-import { moduleFacts } from '../facts/module.f.js'
+import { factsOf } from '../facts/module.f.js'
 import { failing, givesCode, misplaced, uncoded } from './bodies/module.f.js'
 import { inOrder, lateReads, unordered } from './order/module.f.js'
+import { standing, typingOf } from './typing/module.f.js'
 import { hostRename, memory, ref } from '../l0/module.f.js'
 import { shared as sharedIn, unbound as unboundIn } from './binding/module.f.js'
 import { misinlined } from './hints/module.f.js'
@@ -1502,11 +1505,28 @@ const misslotted = (m, own) => {
         : null
 }
 
-/** The rules of a whole module, which {@link checkStage} asks once its functions are typed. @type {(m: Module, env: _Env, typed: readonly (readonly [string, FunctionOf<Typed>])[]) => Result<Checked, string>} */
-const checkWhole = (m, { view, constants, own, owned }, typed) => {
-    const values = okList((m.constants ?? []).map(checkConstant(view, constants, own, owned)))
+/**
+ * The rules of a whole module, which {@link checkStageSplit} asks once its
+ * functions are typed, each with its facts, where `stands` is what stands of
+ * its constants.
+ *
+ * @type {(m: Module, env: _Env, stands: Standing['constants'], functions: readonly (readonly [readonly [string, FunctionOf<Typed>], readonly Fact[]])[]) => Result<readonly [Checked, ModuleFacts], string>}
+ */
+const checkWhole = (m, { view, constants, own, owned }, stands, functions) => {
+    const typed = functions.map(([f]) => f)
+    const typeConstant = checkConstant(view, constants, own, owned)
+    const values = okList((m.constants ?? []).map((entry, j) => {
+        const before = stands[Number(j)]
+        if (before === null) { return typeConstant(entry) }
+        const [k, { type, guarded }] = entry
+        return ok(/** @type {const} */ ([k, { type, value: before[1], ...(guarded === true ? { guarded } : {}) }]))
+    }))
     if (values[0] === 'error') { return values }
-    const facts = moduleFacts({ functions: typed, constants: values[1] })
+    /** @type {ModuleFacts} */
+    const facts = {
+        functions: functions.map(([[k], f]) => [k, f]),
+        constants: values[1].map(([k, { value }], j) => [k, stands[Number(j)]?.[2] ?? factsOf(value)]),
+    }
     const late = unordered(view, own, givesCode(m.imports), values[1], facts)
     if (late !== null) { return error(late) }
     const forged = uncoded(m.imports, [
@@ -1552,11 +1572,19 @@ const checkWhole = (m, { view, constants, own, owned }, typed) => {
                 ? `${name} counts new, so only heap.alloc does`
                 : `${name} counts new, so it answers one word of bits, u(64), u(48) or u(32), and does not fail`)
     }
-    return ok({ imports: m.imports, ...(m.defines === undefined ? {} : { defines: m.defines }), constants: values[1], functions: checked, exports: m.exports })
+    return ok([{ imports: m.imports, ...(m.defines === undefined ? {} : { defines: m.defines }), constants: values[1], functions: checked, exports: m.exports }, facts])
 }
 
-/** {@link checkStage} in parts, a run of functions each. @type {(m: Module, owned: boolean) => Split<Result<Checked, string>>} */
-const checkStageSplit = (m, owned) => {
+/**
+ * A module's stage, checked in parts, a run of functions each: the plain stage, or the owned one, which the
+ * lifetime pass writes and where alone the pass's forms for a counted type
+ * that the module defines stand. See
+ * `checkPlain`. What of `typing`, which
+ * a check before this one left, still stands is not typed again.
+ *
+ * @type {(m: Module, owned: boolean, typing: Typing | null) => Split<Result<readonly [Checked, ModuleFacts], string>>}
+ */
+const checkStageSplit = (m, owned, typing) => {
     const interfaces = interfacesOf(m)
     const view = viewOf(m.functions, interfaces)
     const declared = m.constants ?? []
@@ -1585,20 +1613,20 @@ const checkStageSplit = (m, owned) => {
     if (names.includes('init') || names.includes('trap_reason')) { return done(error('init and trap_reason are the module\'s own exports, so no function has either name')) }
     if (constant !== undefined) { return done(error(`two constants are named ${constant}`)) }
     if (typeof kept === 'string') { return done(error(kept)) }
-    return splitMap(checkFn(view, constants, own, owned), m.functions, answers => {
+    const stands = standing(typing, m)
+    const typeFn = checkFn(view, constants, own, owned)
+    /** A function typed, with its facts: both as they were, where they stand. @type {(entry: Module['functions'][number], j: number) => Result<readonly [readonly [string, FunctionOf<Typed>], readonly Fact[]], string>} */
+    const typedOf = (entry, j) => {
+        const before = stands.functions[Number(j)]
+        if (before !== null) { return ok([[entry[0], before[1]], before[2]]) }
+        const [tag, value] = typeFn(entry)
+        return tag === 'error' ? error(value) : ok([value, factsOf(value[1].body)])
+    }
+    return splitMap(typedOf, m.functions, answers => {
         const typed = okList(answers)
-        return done(typed[0] === 'error' ? typed : checkWhole(m, env, typed[1]))
+        return done(typed[0] === 'error' ? typed : checkWhole(m, env, stands.constants, typed[1]))
     })
 }
-
-/**
- * A module's stage, checked: the plain stage, or the owned one, which the
- * lifetime pass writes and where alone the pass's forms for a counted type
- * that the module defines stand. See `checkPlain`.
- *
- * @type {(m: Module, owned: boolean) => Result<Checked, string>}
- */
-const checkStage = (m, owned) => settleSplit(checkStageSplit(m, owned))
 
 /**
  * A module's plain stage, checked: the interfaces it imports, its constants
@@ -1614,7 +1642,33 @@ const checkStage = (m, owned) => settleSplit(checkStageSplit(m, owned))
  *
  * @type {(m: Module) => Result<Checked, string>}
  */
-export const checkPlain = m => checkStage(m, false)
+export const checkPlain = m => mapOk(([checked]) => checked)(settleSplit(checkStageSplit(m, false, null)))
+
+/** {@link checkKnown} in parts. @type {(known: Known) => Split<Result<readonly [Checked, Typing], string>>} */
+export const checkKnownSplit = ({ module, typing }) =>
+    splitOk(([checked, facts]) => done(ok([checked, typingOf(module, checked, facts)])), checkStageSplit(module, false, typing))
+
+/**
+ * {@link checkPlain} of a module with what a check before it left, which
+ * types only what does not stand, and what this check leaves for the next.
+ *
+ * @type {(known: Known) => Result<readonly [Checked, Typing], string>}
+ */
+export const checkKnown = known => settleSplit(checkKnownSplit(known))
+
+/**
+ * {@link lateConstants}, with what its check leaves for the next, in parts.
+ *
+ * @type {(m: Module) => Split<Result<readonly [readonly string[], Typing], string>>}
+ */
+const lateKnownSplit = m => {
+    const declared = m.constants ?? []
+    return splitOk(([checked, facts]) => {
+        const constants = checked.constants.map(([k, c], j) => /** @type {const} */ ([k, declared[Number(j)][1].guarded === true ? c : { type: c.type, value: c.value }]))
+        const reads = lateReads(moduleView(m), definedBy(m), givesCode(m.imports), constants, facts)
+        return done(ok([reads.map(([, c]) => c), typingOf(m, checked, facts)]))
+    }, checkStageSplit({ ...m, constants: declared.map(([k, c]) => /** @type {const} */ ([k, { ...c, guarded: true }])) }, false, null))
+}
 
 /**
  * The constants of a module's plain stage that `init` may read before it
@@ -1622,44 +1676,38 @@ export const checkPlain = m => checkStage(m, false)
  * calls, each once: the ones to guard, so that the module checks. Any
  * other reason that the module does not check is its error.
  *
- * @type {(m: Module) => Split<Result<readonly string[], string>>}
+ * @type {(m: Module) => Result<readonly string[], string>}
  */
-const lateConstantsSplit = m => {
-    const declared = m.constants ?? []
-    return splitOk(({ constants, functions }) => {
-        const guarded = constants.map(([k, c], j) => /** @type {const} */ ([k, declared[Number(j)][1].guarded === true ? c : { type: c.type, value: c.value }]))
-        const reads = lateReads(moduleView(m), definedBy(m), givesCode(m.imports), guarded, moduleFacts({ functions, constants: guarded }))
-        return done(ok(reads.map(([, c]) => c)))
-    }, checkStageSplit({ ...m, constants: declared.map(([k, c]) => /** @type {const} */ ([k, { ...c, guarded: true }])) }, false))
-}
-
-/** {@link lateConstantsSplit}, one part after another. @type {(m: Module) => Result<readonly string[], string>} */
-export const lateConstants = m => settleSplit(lateConstantsSplit(m))
+export const lateConstants = m => mapOk(/** @type {(r: readonly [readonly string[], Typing]) => readonly string[]} */ (([late]) => late))(settleSplit(lateKnownSplit(m)))
 
 /**
  * A module with each constant that `init` may read before it evaluates it
  * guarded, so that the read traps, as JavaScript's temporal dead zone
  * throws: a constant whose term calls a code value that no `code(f)`
- * resolves may run any function whose code the module takes.
+ * resolves may run any function whose code the module takes. The answer
+ * has what the check left: a guard changes no type.
  *
- * @type {(m: Module) => Split<Result<Module, string>>}
+ * @type {(m: Module) => Split<Result<Known, string>>}
  */
-export const guardLateSplit = m => splitOk(late => {
+export const guardKnownSplit = m => splitOk(([late, typing]) => {
     const names = fromValues(late)
     return done(ok({
-        ...m,
-        constants: (m.constants ?? []).map(([k, c]) => /** @type {const} */ ([k, contains(k)(names) ? { ...c, guarded: /** @type {const} */ (true) } : c])),
+        module: {
+            ...m,
+            constants: (m.constants ?? []).map(([k, c]) => /** @type {const} */ ([k, contains(k)(names) ? { ...c, guarded: /** @type {const} */ (true) } : c])),
+        },
+        typing,
     }))
-}, lateConstantsSplit(m))
+}, lateKnownSplit(m))
 
-/** {@link guardLateSplit}, one part after another. @type {(m: Module) => Result<Module, string>} */
-export const guardLate = m => settleSplit(guardLateSplit(m))
+/** {@link guardKnownSplit}, one part after another. @type {(m: Module) => Result<Known, string>} */
+export const guardKnown = m => settleSplit(guardKnownSplit(m))
 
-/** {@link checkPlain} in parts. @type {(m: Module) => Split<Result<Checked, string>>} */
-export const checkPlainSplit = m => checkStageSplit(m, false)
+/** The module that {@link guardKnown} answers. @type {(m: Module) => Result<Module, string>} */
+export const guardLate = m => mapOk(/** @type {(k: Known) => Module} */ (({ module }) => module))(guardKnown(m))
 
 /** {@link check} in parts: the functions typed, then their owned stage checked. @type {(m: Module) => Split<Result<Checked, string>>} */
-export const checkSplit = m => splitOk(typed => splitOk(() => done(ok(typed)), checkOwnedSplit(typed)), checkStageSplit(m, true))
+export const checkSplit = m => splitOk(([typed]) => splitOk(() => done(ok(typed)), checkOwnedSplit(typed)), checkStageSplit(m, true, null))
 
 /**
  * A module, checked: its plain stage typed, and its owned stage checked,

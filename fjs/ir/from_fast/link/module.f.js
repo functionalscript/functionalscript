@@ -841,10 +841,13 @@ export const linkBrackets = program => settleSplit(linkBracketsSplit(program))
 /** The import name of a host function of a linked program. @type {(module: string, name: string) => string} */
 const hostRow = (module, name) => hostRename.find(([m, n]) => m === module && n === name)?.[2] ?? name
 
-/** A term of a linked program, with each host call and constant named as the host contract names it. @type {(t: Term) => Term} */
-const namedHost = walked(t => t[0] === 'call' ? ['call', t[1], hostRow(t[1], t[2]), t[3]]
-    : t[0] === 'constant' ? ['constant', t[1], hostRow(t[1], t[2])]
-    : t)
+/** A term of a linked program, with each host call and constant named as the host contract names it, and the very term where none is renamed. @type {(t: Term) => Term} */
+const namedHost = walked(t => {
+    if (t[0] !== 'call' && t[0] !== 'constant') { return t }
+    const [, module, name] = t
+    const to = hostRow(module, name)
+    return to === name ? t : t[0] === 'call' ? ['call', module, to, t[3]] : ['constant', module, to]
+})
 
 /**
  * A linked program's imports, named as the host contract names them
