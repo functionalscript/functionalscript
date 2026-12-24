@@ -263,7 +263,7 @@ const functions = [
         own('text', text),
     ], func)],
     // a member of a group that a function defines (B2 of #4631), which only Any makes, where it holds function values
-    ['make_member', signature([['c', functionCode], own('group', array), ['m', u(3)], ['length', index]], func)],
+    ['make_member', signature([['c', functionCode], own('group', array), ['m', index], ['length', index]], func)],
     ['call', mayFail(signature([['f', func], ['args', array]], any))],
     ['text', signature([['f', func]], text)],
     ['throw', mayFail(signature([own('v', any)], never))],

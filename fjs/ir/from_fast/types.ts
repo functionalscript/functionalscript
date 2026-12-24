@@ -77,12 +77,19 @@ export type _Global =
 /** A module-level definition that the lowering made a constant of: its binding, and the constant or why the lowering refused it. */
 export type _Lowered = readonly [BindingId, Result<readonly [name: string, ConstantOf<Term>], string>]
 
+/** A function or a constant that the lowering made, by its name, with the module's constants that it reads and the functions and constants that it calls or reads, each name once. */
+export type _Reading<T extends Fn | ConstantOf<Term>> = {
+    readonly entry: readonly [name: string, T]
+    readonly reads: readonly string[]
+    readonly uses: readonly string[]
+}
+
 /** What every term of a module sees: the signatures of its functions, the interfaces it imports and the types of the constants that it may read. */
 export type _Context = {
     readonly functionOf: (name: string, f: FastFunction) => _Meaning
     readonly functions: Scope['functions']
     readonly imports: Scope['imports']
-    readonly constants: readonly (readonly [name: string, Type])[]
+    readonly constants: Scope['constants']
     /** The checker's view of `functions`, `imports` and `constants`, made once (`Scope['prepared']`). */
     readonly prepared?: Scope['prepared']
     readonly closureOf: (f: FastFunction) => _Closure | null
