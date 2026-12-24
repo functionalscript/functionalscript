@@ -73,7 +73,8 @@
  *   it answers writes the bit beside each function. A `trap` marked
  *   `misuse` does not count, as L0's traps on misuse declare nothing
  *   ([L0 design §11](../../../doc/sasha-gil/wasm/l0-design.md#11-misuse-traps-and-only-calls-fail)),
- *   so a hook may trap on misuse.
+ *   so a hook may trap on misuse. Nor does one marked `assumed`, which a
+ *   release build takes away ([assume pass](../assume/module.f.js)).
  * - **An inline hint is one that the inline pass can keep.** A function
  *   hinted `always` reaches itself through no chain of calls of such
  *   functions, is read as no value, and is no `kind` of a type that the
@@ -113,6 +114,7 @@ import {
 } from './refinement/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 import { at, empty, fromEntries, setReplace } from '../../types/ordered_map/module.f.js'
+import { contains, fromValues } from '../../types/string_set/module.f.js'
 import { asInt, bool, brandOfName, brandWidth, collect, compareIn, definedBy, equal, f64, f64c, fits, inside, int, interfacesOf, isCopy, isOwn, never, product, u, unit } from '../module.f.js'
 import { quote, show } from '../print/module.f.js'
 import { checkOwned } from './owned/module.f.js'
@@ -1679,7 +1681,7 @@ const declared = (imports, module, name) => assertNotNullish(assertNotNullish(at
 
 /**
  * What a typed term does that may fail: whether it may fail itself, by a
- * `trap` that is not marked `misuse` or by a call of a function of an
+ * `trap` that has no mark or by a call of a function of an
  * interface that may fail, and the module's functions that it calls, each
  * once.
  *
@@ -1691,7 +1693,7 @@ const failures = (imports, own) => ([, t]) => {
     // A `match` that tests a tag calls its kind: the module's own, for a type that it defines.
     const kind = kindCall(imports, t)
     const mine = kind !== null && kind[0] === own ? kind[1] : null
-    const itself = (t[0] === 'trap' && t[2] !== 'misuse')
+    const itself = (t[0] === 'trap' && t[2] === undefined)
         || (t[0] === 'call' && t[1] !== 'self' && declared(imports, t[1], t[2]))
         || (t[0] === 'call_ref' && known === null)
         || (kind !== null && mine === null && declared(imports, kind[0], kind[1]))
@@ -2063,7 +2065,7 @@ export const lateConstants = m => {
     if (typed[0] === 'error') { return typed }
     const guarded = typed[1].constants.map(([k, c], j) => /** @type {const} */ ([k, declared[Number(j)][1].guarded === true ? c : { type: c.type, value: c.value }]))
     const reads = lateReads(fromEntries(interfacesOf(m)), definedBy(m), givesCode(m.imports), guarded, typed[1].functions)
-    return ok(reads.reduce((/** @type {readonly string[]} */ r, [, c]) => union(r, [c]), []))
+    return ok(reads.map(([, c]) => c))
 }
 
 /**
@@ -2074,10 +2076,13 @@ export const lateConstants = m => {
  *
  * @type {(m: Module) => Result<Module, string>}
  */
-export const guardLate = m => mapOk(late => ({
-    ...m,
-    constants: (m.constants ?? []).map(([k, c]) => /** @type {const} */ ([k, late.includes(k) ? { ...c, guarded: /** @type {const} */ (true) } : c])),
-}))(lateConstants(m))
+export const guardLate = m => mapOk(late => {
+    const names = fromValues(late)
+    return {
+        ...m,
+        constants: (m.constants ?? []).map(([k, c]) => /** @type {const} */ ([k, contains(k)(names) ? { ...c, guarded: /** @type {const} */ (true) } : c])),
+    }
+})(lateConstants(m))
 
 /**
  * A module, checked: its plain stage typed, and its owned stage checked,
