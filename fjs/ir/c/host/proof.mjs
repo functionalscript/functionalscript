@@ -18,7 +18,7 @@
 
 import { strict as assert } from 'node:assert'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -153,8 +153,25 @@ const tree = dir => {
     rmSync(join(dir, 'work'), { recursive: true, force: true })
     mkdirSync(join(dir, 'work', 'd', 'sub'), { recursive: true })
     writeFileSync(join(dir, 'work', 'in.txt'), 'first line\nsecond\nthird\n')
-    writeFileSync(join(dir, 'work', 'd', 'a.txt'), '')
+    for (const name of ['a.txt', 'b c.txt', 'b%20c.txt', 'é.txt']) { writeFileSync(join(dir, 'work', 'd', name), '') }
 }
+
+/**
+ * The arguments of each run of the CLI program: a file, a directory and a
+ * specifier, which are there or missing, or spelled as a URL spells them.
+ *
+ * @type {readonly (readonly string[])[]}
+ */
+const cliRuns = [
+    ['none.txt', 'd', './d/a.txt'],
+    ['in.txt', 'none', './d/a.txt'],
+    ...[
+        './d/a.txt', 'd/a.txt', './d/b c.txt', './d/b%20c.txt', './d/b%2520c.txt', './d/%C3%A9.txt', './d/é.txt',
+        './d/sub/%2E%2e/./a.txt', './bad%/../d/a.txt', './d//../d/a.txt', './d/sub/..', '',
+        './none', './d/a%2Fb', './d/a%5Cb', './d/a%3Ab', './d/a%00', './d/a%zz', './d/a%4', './d/%FF', './d/a.txt?q', './d/a.txt#h',
+        '//d/a.txt', '///none', '////none//a.txt', '/none/a.txt', 'node:fs',
+    ].map(x => ['in.txt', 'd', x]),
+]
 
 /** The driver: each case's arguments admitted and rooted, its answer written on a line, a trap's text where it traps. */
 const driver = [
@@ -294,13 +311,23 @@ export const proof = {
         const path = new URL('./cli.f.js', import.meta.url).href
         const checked = await programOf(fileURLToPath(path))
         builds(checked, [], ['effects.c', 'main.c'], (exe, dir, cc) => {
-            for (const args of [['in.txt', 'd'], ['none.txt', 'd'], ['in.txt', 'none']]) {
+            for (const args of cliRuns) {
                 tree(dir)
                 const work = join(dir, 'work')
                 const expected = onNode(path, args, work)
                 tree(dir)
                 const ran = spawnSync(exe, args, { encoding: 'utf8', cwd: work })
                 assert.deepEqual([ran.status, ran.stdout, ran.stderr], expected, `${cc} ${args.join(' ')}`)
+            }
+            // A stream that takes no bytes ends the run, whose exit code says so.
+            if (existsSync('/dev/full')) {
+                const full = openSync('/dev/full', 'w')
+                try {
+                    const ran = spawnSync(exe, ['in.txt', 'd', './d/a.txt'], { encoding: 'utf8', cwd: join(dir, 'work'), stdio: ['ignore', full, 'pipe'] })
+                    assert.deepEqual([ran.status, ran.stderr], [1, 'fjs: trap: effects: write to stdout failed\n'], cc)
+                } finally {
+                    closeSync(full)
+                }
             }
         })
     },

@@ -4,6 +4,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
+#include <poll.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -56,6 +57,20 @@ static char *fjshost_utf8(uint64_t v) {
     return (char *)b.p;
 }
 
+/* The code point that the UTF-8 at `s`, of `len` bytes, starts with, in `c`, and its bytes; or 0 where it starts with no well-formed sequence. */
+static size_t fjshost_code_point(const uint8_t *s, size_t len, uint32_t *c) {
+    uint8_t x = s[0];
+    size_t m = x < 0x80 ? 1 : x >= 0xc2 && x < 0xe0 ? 2 : x >= 0xe0 && x < 0xf0 ? 3 : x >= 0xf0 && x < 0xf5 ? 4 : 0;
+    if (m == 0 || m > len) { return 0; }
+    *c = m == 1 ? x : m == 2 ? (uint32_t)(x & 0x1f) : m == 3 ? (uint32_t)(x & 0xf) : (uint32_t)(x & 7);
+    for (size_t j = 1; j < m; j++) {
+        if ((s[j] & 0xc0) != 0x80) { return 0; }
+        *c = *c << 6 | (s[j] & 0x3f);
+    }
+    int bad = (m == 3 && (*c < 0x800 || (*c >= 0xd800 && *c < 0xe000))) || (m == 4 && (*c < 0x10000 || *c > 0x10ffff));
+    return bad ? 0 : m;
+}
+
 /* A string of the IR of UTF-8 text, a byte that starts no well-formed sequence as U+FFFD, as Node decodes text. */
 uint64_t fjs_string_utf8(const char *s) {
     size_t len = strlen(s);
@@ -63,17 +78,9 @@ uint64_t fjs_string_utf8(const char *s) {
     if (u == NULL) { fjs_fail("effects: out of memory"); }
     uint32_t n = 0;
     for (size_t k = 0; k < len;) {
-        uint8_t x = (uint8_t)s[k];
-        uint32_t c = 0xfffd;
-        size_t m = x < 0x80 ? 1 : x >= 0xc2 && x < 0xe0 ? 2 : x >= 0xe0 && x < 0xf0 ? 3 : x >= 0xf0 && x < 0xf5 ? 4 : 0;
-        int good = m != 0 && k + m <= len;
-        for (size_t j = 1; good && j < m; j++) { good = ((uint8_t)s[k + j] & 0xc0) == 0x80; }
-        if (good) {
-            c = m == 1 ? x : m == 2 ? (uint32_t)(x & 0x1f) : m == 3 ? (uint32_t)(x & 0xf) : (uint32_t)(x & 7);
-            for (size_t j = 1; j < m; j++) { c = c << 6 | ((uint8_t)s[k + j] & 0x3f); }
-            good = !(m == 3 && (c < 0x800 || (c >= 0xd800 && c < 0xe000))) && !(m == 4 && (c < 0x10000 || c > 0x10ffff));
-        }
-        if (!good) { c = 0xfffd; m = 1; }
+        uint32_t c;
+        size_t m = fjshost_code_point((const uint8_t *)s + k, len - k, &c);
+        if (m == 0) { c = 0xfffd; m = 1; }
         if (c >= 0x10000) { u[n++] = (uint16_t)(0xd800 + ((c - 0x10000) >> 10)); u[n++] = (uint16_t)(0xdc00 + ((c - 0x10000) & 0x3ff)); }
         else { u[n++] = (uint16_t)c; }
         k += m;
@@ -281,13 +288,18 @@ static int fjshost_write_all(int fd, const uint8_t *p, size_t n, off_t offset) {
     size_t done = 0;
     while (done < n) {
         ssize_t w = offset < 0 ? write(fd, p + done, n - done) : pwrite(fd, p + done, n - done, offset + (off_t)done);
-        if (w < 0) { if (errno == EINTR) { continue; } return -1; }
+        if (w < 0) {
+            if (errno == EINTR) { continue; }
+            // a stream that does not block, as a pipe that Node shares, takes the rest once it has room
+            if (errno == EAGAIN) { struct pollfd room = { .fd = fd, .events = POLLOUT }; poll(&room, 1, -1); continue; }
+            return -1;
+        }
         done += (size_t)w;
     }
     return 0;
 }
 
-/* `write(stream, data)`: the bytes to `stdout` or `stderr`. */
+/* `write(stream, data)`: the bytes to `stdout` or `stderr`. A stream that takes them not ends the run, as Node ends on a stream's error. */
 static uint64_t fjshost_command_write(uint64_t payload) {
     char *stream = fjshost_item_utf8(payload, 0, "effects: write takes a stream name");
     uint64_t data = fjshost_item(payload, 1);
@@ -296,7 +308,7 @@ static uint64_t fjshost_command_write(uint64_t payload) {
     int fd = strcmp(stream, "stdout") == 0 ? 1 : strcmp(stream, "stderr") == 0 ? 2 : -1;
     free(stream);
     if (fd < 0) { free(b.p); fjs_fail("effects: write to a stream that is neither stdout nor stderr"); }
-    fjshost_write_all(fd, b.p, b.n, -1);
+    if (fjshost_write_all(fd, b.p, b.n, -1) != 0) { fjs_fail(fd == 1 ? "effects: write to stdout failed" : "effects: write to stderr failed"); }
     free(b.p);
     return fjshost_ok(FJS_UNDEFINED);
 }
@@ -529,27 +541,107 @@ static char *fjshost_file_url(const char *path) {
     return (char *)b.p;
 }
 
-/* The path of a file URL, its escapes decoded, or NULL where it is none. */
-static char *fjshost_url_path(const char *url) {
-    if (strncmp(url, "file://", 7) != 0) { return NULL; }
-    const char *p = url + 7;
-    if (*p != '/') { return NULL; }
-    fjshost_bytes b = { 0 };
-    for (; *p != 0 && *p != '?' && *p != '#'; p++) {
-        unsigned x;
-        if (*p == '%' && sscanf(p + 1, "%2x", &x) == 1) { fjshost_put_byte(&b, (uint8_t)x); p += 2; }
-        else { fjshost_put_byte(&b, (uint8_t)*p); }
+/* A segment of a URL's path, its escapes as written, and whether the specifier has it rather than its parent. */
+typedef struct { const char *p; size_t n; int named; } fjshost_segment;
+
+/* The dots that a segment stands for, 1 or 2, `%2e` as `.`, or 0 where it is a name. */
+static int fjshost_dots(const char *p, size_t n) {
+    int dots = 0;
+    for (size_t k = 0; k < n; dots++) {
+        if (p[k] == '.') { k++; }
+        else if (n - k >= 3 && p[k] == '%' && p[k + 1] == '2' && (p[k + 2] == 'e' || p[k + 2] == 'E')) { k += 3; }
+        else { return 0; }
     }
+    return dots <= 2 ? dots : 0;
+}
+
+/* The value of a hexadecimal digit, or -1. */
+static int fjshost_hex(char c) {
+    return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
+}
+
+/* Adds `/` and the segment to the path `b`, its escapes decoded: whether it is UTF-8 that names a file, with none of the characters that `fjs/path/import` refuses in a specifier. */
+static int fjshost_put_segment(fjshost_bytes *b, fjshost_segment s) {
+    fjshost_put_byte(b, '/');
+    size_t start = b->n;
+    for (size_t k = 0; k < s.n; k++) {
+        uint8_t x = (uint8_t)s.p[k];
+        if (x == '%') {
+            int high = k + 2 < s.n ? fjshost_hex(s.p[k + 1]) : -1, low = k + 2 < s.n ? fjshost_hex(s.p[k + 2]) : -1;
+            if (high < 0 || low < 0) { return 0; }
+            x = (uint8_t)(high << 4 | low);
+            k += 2;
+        }
+        if (x == 0 || x == '/' || (s.named && (x == '\\' || x == ':'))) { return 0; }
+        fjshost_put_byte(b, x);
+    }
+    for (size_t k = start; k < b->n;) {
+        uint32_t c;
+        size_t m = fjshost_code_point(b->p + k, b->n - k, &c);
+        if (m == 0) { return 0; }
+        k += m;
+    }
+    return 1;
+}
+
+/*
+ * The path of the file that the specifier `name` names from the file URL
+ * `parent`, or NULL where it names none. As a URL does, it takes the dots
+ * away first, so that an escape that they cancel is not read, and then
+ * decodes the escapes of what is left; an empty segment stays.
+ */
+static char *fjshost_url_resolve(const char *parent, const char *name) {
+    const char *from = parent + 7;
+    size_t length = strcspn(from, "?#"), size = strlen(name);
+    fjshost_segment *segments = malloc((length + size + 2) * sizeof *segments);
+    if (segments == NULL) { fjs_fail("effects: out of memory"); }
+    size_t count = 0;
+    // the parent's path, then the specifier's: an empty one is the parent, a rooted one leaves the parent out
+    for (int named = name[0] == '/'; named < 2; named++) {
+        const char *p = named ? name : from, *end = p + (named ? size : length);
+        if (named && size == 0) { break; }
+        if (named && name[0] != '/' && count > 0) { count--; }
+        if (*p == '/') { p++; }
+        for (;; p++) {
+            const char *stop = memchr(p, '/', (size_t)(end - p));
+            size_t n = (size_t)((stop == NULL ? end : stop) - p);
+            int dots = fjshost_dots(p, n);
+            if (dots == 2 && count > 0) { count--; }
+            if (dots == 0) { segments[count++] = (fjshost_segment){ p, n, named }; }
+            else if (stop == NULL) { segments[count++] = (fjshost_segment){ p, 0, named }; }
+            if (stop == NULL) { break; }
+            p = stop;
+        }
+    }
+    fjshost_bytes b = { 0 };
+    int good = 1;
+    for (size_t k = 0; good && k < count; k++) { good = fjshost_put_segment(&b, segments[k]); }
+    free(segments);
+    if (!good) { free(b.p); return NULL; }
     fjshost_put_byte(&b, 0);
     return (char *)b.p;
+}
+
+/* The absolute path of `path`, normalized, as Node's `path.resolve` of the working directory and it. */
+static char *fjshost_absolute(const char *path) {
+    char cwd[PATH_MAX];
+    if (path[0] == '/' || getcwd(cwd, sizeof cwd) == NULL) { return fjshost_normalize(path); }
+    size_t len = strlen(cwd) + strlen(path) + 2;
+    char *joined = malloc(len);
+    if (joined == NULL) { fjs_fail("effects: out of memory"); }
+    snprintf(joined, len, "%s/%s", cwd, path);
+    char *r = fjshost_normalize(joined);
+    free(joined);
+    return r;
 }
 
 /*
  * `resolveFileModule(name, parent)`: the module that `name` names, from the
  * file URL `parent`, or the path `name` where `parent` is `null`, as Node's
  * runner resolves it: the URL resolved, then its real path, answered as
- * `{ id, path }`. A specifier with a colon, a backslash, a `?`, a `#` or a
- * leading `//` is refused as `fjs/path/import`'s `decode` refuses it.
+ * `{ id, path }`. A specifier that `fjs/path/import`'s `decode` refuses is
+ * refused with its message. A tab, a line feed or a carriage return, and a
+ * space or a control character at either end, which a URL drops, fail the run.
  */
 static uint64_t fjshost_command_resolve(uint64_t payload) {
     char *name = fjshost_item_utf8(payload, 0, "effects: resolveFileModule takes a specifier");
@@ -558,26 +650,16 @@ static uint64_t fjshost_command_resolve(uint64_t payload) {
     fjsx_any_2e_forget(parent);
     char *loading;
     if (from == NULL) {
-        loading = fjshost_normalize(name);
+        loading = fjshost_absolute(name);
     } else {
-        if (strpbrk(name, ":\\?#") != NULL || strncmp(name, "//", 2) == 0) { free(name); free(from); return fjshost_message_error("invalid module specifier"); }
-        char *base = fjshost_url_path(from);
-        if (base == NULL) { free(name); free(from); return fjshost_message_error("only file modules are supported"); }
-        // a specifier spelled as a path is resolved against the parent's directory, its escapes decoded as a URL's
-        char *slash = strrchr(base, '/');
-        slash[1] = 0;
-        size_t len = strlen(base) + strlen(name) + 1;
-        char *joined = malloc(len);
-        if (joined == NULL) { fjs_fail("effects: out of memory"); }
-        snprintf(joined, len, "%s%s", name[0] == '/' ? "" : base, name);
-        char *url = fjshost_file_url(joined);
-        char *decoded = fjshost_url_path(url);
-        loading = fjshost_normalize(decoded);
-        free(decoded);
-        free(url);
-        free(joined);
-        free(base);
+        size_t n = strlen(name);
+        if (n > 0 && (strpbrk(name, "\t\n\r") != NULL || (uint8_t)name[0] <= ' ' || (uint8_t)name[n - 1] <= ' ')) { fjs_fail("effects: resolveFileModule of a specifier with a space that a URL drops"); }
+        int file = strncmp(from, "file:///", 8) == 0;
+        int refused = strpbrk(name, ":\\?#") != NULL || (strncmp(name, "//", 2) == 0 && name[2] != '/');
+        // three slashes and more are an empty host and the path from the root
+        loading = file && !refused ? fjshost_url_resolve(from, strncmp(name, "///", 3) == 0 ? name + 2 : name) : NULL;
         free(from);
+        if (loading == NULL) { free(name); return fjshost_message_error(file || refused ? "invalid module specifier" : "only file modules are supported"); }
     }
     char real[PATH_MAX];
     uint64_t r;

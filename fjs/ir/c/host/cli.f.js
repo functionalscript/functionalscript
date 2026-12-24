@@ -4,30 +4,30 @@
  * names as UTF-8 and writes how many lines it has and its first, lists the
  * directory that the second names, writes a file there and reads it back,
  * patches its first bytes and reads it whole, makes a directory twice over,
- * resolves the first file as a module and a sibling of it, writes to
- * `stderr`, and ends with the exit code 3, or with 1 where a
- * command failed, whose message it writes to `stderr`. Node and the C build
+ * resolves the first file as a module, and from it the specifier that its
+ * third argument is, writes to `stderr`, and ends with the exit code 3, or
+ * with 1 where a command failed, whose message it writes to `stderr`. Node and the C build
  * must give the same output and exit code.
  *
  * @module
  */
 
-import { error, errorMessage, log, mkdir, readdir, readUtf8File, readWhole, resolveFileModule, writeBytes, writeFile } from '../../../effects/node/module.f.js'
-import { pureError, resultStep, step } from '../../../effects/module.f.js'
+import { error, errorExit, errorMessage, log, mkdir, readdir, readUtf8File, readWhole, resolveFileModule, writeBytes, writeFile } from '../../../effects/node/module.f.js'
+import { history, historyStep, pureError, resultStep, step } from '../../../effects/module.f.js'
 import { utf8 } from '../../../text/module.f.js'
 import { nameOf } from '../../../types/object/name/module.f.js'
 
 /** @type {(x: { readonly name: string, readonly isDirectory: boolean }) => string} */
 const entryName = x => x.isDirectory ? `${nameOf(x)}/` : nameOf(x)
 
-/** The exit code of a run that did every step. */
+/** The exit code of a run that did every step. @type {number} */
 const ioExit = 3
 
 /**
  * @type {import('../../../effects/node/types.ts').NodeProgram}
  */
 export const main = ({ args, packageRoot }) => {
-    const [file, dir] = args
+    const [file, dir, sibling] = args
     const out = `${dir}/out.txt`
     const said = log(`args: ${args.join(' ')}; root is a ${typeof packageRoot}`)
     const read = step(said, () => readUtf8File(file))
@@ -45,9 +45,10 @@ export const main = ({ args, packageRoot }) => {
     const counted = step(whole, chunks => log(`${chunks.length} chunk`))
     const made = step(counted, () => mkdir(`${dir}/m/n`, { recursive: true }))
     const again = step(made, () => mkdir(`${dir}/m/n`, { recursive: true }))
-    const found = step(again, () => resolveFileModule(file, null))
-    const sibling = step(found, ({ id, path }) => step(log(`${id.endsWith(file)} ${path.endsWith(file)}`), () => resolveFileModule('./d/a.txt', id)))
-    const resolved = step(sibling, ({ id }) => log(`resolved: ${id.endsWith('/d/a.txt')}`))
+    const found = history(step(again, () => resolveFileModule(file, null)))
+    const told = historyStep(found, ({ id, path }) => log(`${id.endsWith(file)} ${path.endsWith(file)}`))
+    const next = step(told, ([, { id }]) => resolveFileModule(sibling, id))
+    const resolved = step(next, ({ id, path }) => log(`resolved: ${id.split('/').at(-1)} ${path.split('/').at(-1)}`))
     const warned = step(resolved, () => error('to stderr'))
-    return resultStep(warned, ([tag, e]) => tag === 'ok' ? pureError(ioExit) : resultStep(error(`failed: ${errorMessage(e)}`), () => pureError(1)))
+    return resultStep(warned, ([tag, e]) => tag === 'ok' ? pureError(ioExit) : errorExit(errorMessage(e)))
 }
