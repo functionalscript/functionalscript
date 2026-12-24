@@ -17,7 +17,7 @@ import { match, only } from '../../module.f.js'
 import { show } from '../../print/module.f.js'
 import { choiceOf } from '../flow/module.f.js'
 import { asAny, isFloat } from '../numbers/module.f.js'
-import { pure, refuse, standIn, standsFor, withoutType } from '../scope/module.f.js'
+import { knowing, pure, refuse, standIn, standsFor, withoutType } from '../scope/module.f.js'
 import { localOf } from '../view/module.f.js'
 
 /**
@@ -63,7 +63,7 @@ const skipped = step => step === null ? undefined
 export const guarded = (lowerValue, scope, receiver, first, step, what) => {
     const r = lowerValue(scope, receiver)
     if (r[0] === 'error') { return r }
-    return pure(scope, r[1], (s, x) => {
+    return pure(knowing(scope, r), r[1], (s, x) => {
         const no = refuse(s)
         const t = typeOf(s.ir)(x)
         if (t[0] === 'error') { return t }
@@ -107,7 +107,7 @@ export const guarded = (lowerValue, scope, receiver, first, step, what) => {
 export const guardedMethod = (lowerValue, scope, receiver, name, items, step) => {
     const r = lowerValue(scope, receiver)
     if (r[0] === 'error') { return r }
-    return pure(scope, r[1], (s, x) => {
+    return pure(knowing(scope, r), r[1], (s, x) => {
         // A binding of no FAST binding stands for the receiver.
         const id = standIn(s)
         const inner = standsFor(s, id, ['term', x])
@@ -123,7 +123,7 @@ export const guardedMethod = (lowerValue, scope, receiver, name, items, step) =>
         // Only `at` is both an array's and a string's; `charCodeAt` is a string's alone, `every` and `filter` an array's.
         /** @type {Value} */
         const owns = name === 'at' ? ['||', isArray, isString] : name === 'charCodeAt' ? isString : isArray
-        return choiceOf(lowerValue, inner, owns, () => lowerValue(inner, read),
-            () => guarded(lowerValue, inner, ['.', ref, name], m => ['()', ['ref', m], items], step, '?.()'))
+        return choiceOf(lowerValue, inner, owns, u => lowerValue(u, read),
+            u => guarded(lowerValue, u, ['.', ref, name], m => ['()', ['ref', m], items], step, '?.()'))
     })
 }
