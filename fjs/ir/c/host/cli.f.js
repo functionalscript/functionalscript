@@ -17,8 +17,8 @@ import { history, historyStep, pureError, resultStep, step } from '../../../effe
 import { utf8 } from '../../../text/module.f.js'
 import { nameOf } from '../../../types/object/name/module.f.js'
 
-/** @type {(x: { readonly name: string, readonly isDirectory: boolean }) => string} */
-const entryName = x => x.isDirectory ? `${nameOf(x)}/` : nameOf(x)
+/** @type {(x: { readonly name: string, readonly parentPath: string, readonly isDirectory: boolean }) => string} */
+const entryName = x => `[${x.parentPath}] ${nameOf(x)}${x.isDirectory ? '/' : ''}`
 
 /** The exit code of a run that did every step. @type {number} */
 const ioExit = 3

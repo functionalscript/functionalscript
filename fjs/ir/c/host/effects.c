@@ -60,21 +60,30 @@ static char *fjshost_utf8(uint64_t v) {
     return (char *)b.p;
 }
 
-/* The code point that the UTF-8 at `s`, of `len` bytes, starts with, in `c`, and its bytes; or 0 where it starts with no well-formed sequence. */
-static size_t fjshost_code_point(const uint8_t *s, size_t len, uint32_t *c) {
+/*
+ * Reads what the UTF-8 at `s`, of `len` bytes, starts with: whether it is a
+ * well-formed sequence, with its code point in `c`, or U+FFFD where it is not,
+ * and in `used` its bytes, or the longest start of a sequence that is there,
+ * at least one, which Node decodes as one U+FFFD.
+ */
+static int fjshost_code_point(const uint8_t *s, size_t len, uint32_t *c, size_t *used) {
     uint8_t x = s[0];
     size_t m = x < 0x80 ? 1 : x >= 0xc2 && x < 0xe0 ? 2 : x >= 0xe0 && x < 0xf0 ? 3 : x >= 0xf0 && x < 0xf5 ? 4 : 0;
-    if (m == 0 || m > len) { return 0; }
-    *c = m == 1 ? x : m == 2 ? (uint32_t)(x & 0x1f) : m == 3 ? (uint32_t)(x & 0xf) : (uint32_t)(x & 7);
-    for (size_t j = 1; j < m; j++) {
-        if ((s[j] & 0xc0) != 0x80) { return 0; }
-        *c = *c << 6 | (s[j] & 0x3f);
+    // the second byte's bounds leave out the overlong forms, the surrogates and what is past U+10FFFF
+    uint8_t low = x == 0xe0 ? 0xa0 : x == 0xf0 ? 0x90 : 0x80, high = x == 0xed ? 0x9f : x == 0xf4 ? 0x8f : 0xbf;
+    uint32_t r = m == 1 ? x : m == 2 ? (uint32_t)(x & 0x1f) : m == 3 ? (uint32_t)(x & 0xf) : (uint32_t)(x & 7);
+    size_t k = 1;
+    for (; k < m && k < len && s[k] >= low && s[k] <= high; k++) {
+        r = r << 6 | (s[k] & 0x3f);
+        low = 0x80;
+        high = 0xbf;
     }
-    int bad = (m == 3 && (*c < 0x800 || (*c >= 0xd800 && *c < 0xe000))) || (m == 4 && (*c < 0x10000 || *c > 0x10ffff));
-    return bad ? 0 : m;
+    *used = k;
+    *c = k == m ? r : 0xfffd;
+    return k == m;
 }
 
-/* A string of the IR of UTF-8 text, a byte that starts no well-formed sequence as U+FFFD, as Node decodes text. */
+/* A string of the IR of UTF-8 text, what is not well-formed as U+FFFD, as Node decodes text. */
 uint64_t fjs_string_utf8(const char *s) {
     size_t len = strlen(s);
     uint16_t *u = malloc((len + 1) * sizeof *u);
@@ -82,8 +91,8 @@ uint64_t fjs_string_utf8(const char *s) {
     uint32_t n = 0;
     for (size_t k = 0; k < len;) {
         uint32_t c;
-        size_t m = fjshost_code_point((const uint8_t *)s + k, len - k, &c);
-        if (m == 0) { c = 0xfffd; m = 1; }
+        size_t m;
+        fjshost_code_point((const uint8_t *)s + k, len - k, &c, &m);
         if (c >= 0x10000) { u[n++] = (uint16_t)(0xd800 + ((c - 0x10000) >> 10)); u[n++] = (uint16_t)(0xdc00 + ((c - 0x10000) & 0x3ff)); }
         else { u[n++] = (uint16_t)c; }
         k += m;
@@ -427,15 +436,12 @@ static uint64_t fjshost_command_mkdir(uint64_t payload) {
     return r == FJS_UNDEFINED ? fjshost_ok(FJS_UNDEFINED) : r;
 }
 
-/* Node's `path.normalize` of an absolute or relative POSIX path. */
-static char *fjshost_normalize(const char *p) {
-    size_t n = strlen(p);
+/* The path `p`, whose first `base` bytes are its root, with its empty and dot segments folded: `..` leaves no root, and no slash ends it. */
+static char *fjshost_fold(const char *p, size_t base) {
+    size_t n = strlen(p), o = base, k = base;
     char *out = malloc(n + 2);
     if (out == NULL) { fjs_fail("effects: out of memory"); }
-    int absolute = n > 0 && p[0] == '/';
-    size_t o = 0, k = 0;
-    if (absolute) { out[o++] = '/'; }
-    size_t base = o;
+    memcpy(out, p, base);
     while (k < n) {
         while (k < n && p[k] == '/') { k++; }
         size_t s = k;
@@ -447,24 +453,34 @@ static char *fjshost_normalize(const char *p) {
             while (last > base && out[last - 1] != '/') { last--; }
             int dots = o - last == 2 && out[last] == '.' && out[last + 1] == '.';
             if (o > base && !dots) { o = last > base ? last - 1 : base; continue; }
-            if (absolute) { continue; }
+            if (base > 0) { continue; }
         }
         if (o > base) { out[o++] = '/'; }
         memcpy(out + o, p + s, len);
         o += len;
     }
-    if (o == 0) { out[o++] = '.'; }
-    if (n > 0 && p[n - 1] == '/' && out[o - 1] != '/') { out[o++] = '/'; }
     out[o] = 0;
     return out;
+}
+
+/* `normalize` of fjs/path: `\\` as `/`, and the root `/`, `//`, `C:/` or none. */
+static char *fjshost_normalize(const char *path) {
+    char *p = strdup(path);
+    if (p == NULL) { fjs_fail("effects: out of memory"); }
+    for (char *q = p; *q != 0; q++) { if (*q == '\\') { *q = '/'; } }
+    size_t slashes = strspn(p, "/");
+    int drive = ((p[0] >= 'a' && p[0] <= 'z') || (p[0] >= 'A' && p[0] <= 'Z')) && p[1] == ':' && p[2] == '/';
+    char *r = fjshost_fold(p, drive ? 3 : slashes == 2 ? 2 : slashes > 0 ? 1 : 0);
+    free(p);
+    return r;
 }
 
 /* A directory's entry: its name, and whether it is a file and whether a directory, a link not followed. */
 typedef struct { char *name; int file, directory; } fjshost_dirent;
 
 /*
- * The order of Node's runner: that of the names' UTF-8, a byte that starts no
- * well-formed sequence as U+FFFD (`_compareNames`). Names that decode to the
+ * The order of Node's runner: that of the names' UTF-8, what is not
+ * well-formed as U+FFFD (`_compareNames`). Names that decode to the
  * same text go by their bytes, as libuv lists them.
  */
 static int fjshost_name_order(const void *a, const void *b) {
@@ -473,9 +489,9 @@ static int fjshost_name_order(const void *a, const void *b) {
     while (i < nx && j < ny) {
         // the order of code points is that of their UTF-8
         uint32_t cx, cy;
-        size_t mx = fjshost_code_point((const uint8_t *)x + i, nx - i, &cx), my = fjshost_code_point((const uint8_t *)y + j, ny - j, &cy);
-        if (mx == 0) { cx = 0xfffd; mx = 1; }
-        if (my == 0) { cy = 0xfffd; my = 1; }
+        size_t mx, my;
+        fjshost_code_point((const uint8_t *)x + i, nx - i, &cx, &mx);
+        fjshost_code_point((const uint8_t *)y + j, ny - j, &cy, &my);
         if (cx != cy) { return cx < cy ? -1 : 1; }
         i += mx;
         j += my;
@@ -587,8 +603,8 @@ static int fjshost_put_segment(fjshost_bytes *b, fjshost_segment s) {
     }
     for (size_t k = start; k < b->n;) {
         uint32_t c;
-        size_t m = fjshost_code_point(b->p + k, b->n - k, &c);
-        if (m == 0) { return 0; }
+        size_t m;
+        if (!fjshost_code_point(b->p + k, b->n - k, &c, &m)) { return 0; }
         k += m;
     }
     return 1;
@@ -632,17 +648,21 @@ static char *fjshost_url_resolve(const char *parent, const char *name) {
     return (char *)b.p;
 }
 
-/* The absolute path of `path`, normalized, as Node's `path.resolve` of the working directory and it. */
+/* The absolute path of `path`, as Node's `pathToFileURL` makes it: from the working directory, folded, a slash at its end kept. */
 static char *fjshost_absolute(const char *path) {
     char cwd[PATH_MAX];
-    if (path[0] == '/' || getcwd(cwd, sizeof cwd) == NULL) { return fjshost_normalize(path); }
+    if (path[0] == '/') { cwd[0] = 0; }
+    else if (getcwd(cwd, sizeof cwd) == NULL) { fjs_fail("effects: no working directory"); }
     size_t len = strlen(cwd) + strlen(path) + 2;
     char *joined = malloc(len);
     if (joined == NULL) { fjs_fail("effects: out of memory"); }
     snprintf(joined, len, "%s/%s", cwd, path);
-    char *r = fjshost_normalize(joined);
+    char *folded = fjshost_fold(joined, 1);
     free(joined);
-    return r;
+    size_t n = strlen(folded), m = strlen(path);
+    // fjshost_fold leaves room for it
+    if (m > 0 && path[m - 1] == '/' && folded[n - 1] != '/') { folded[n] = '/'; folded[n + 1] = 0; }
+    return folded;
 }
 
 /*

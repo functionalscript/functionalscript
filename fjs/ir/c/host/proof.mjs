@@ -153,18 +153,25 @@ const tree = dir => {
     rmSync(join(dir, 'work'), { recursive: true, force: true })
     mkdirSync(join(dir, 'work', 'd', 'sub'), { recursive: true })
     writeFileSync(join(dir, 'work', 'in.txt'), 'first line\nsecond\nthird\n')
+    // names that are no UTF-8, which Linux takes: a sequence cut short, a surrogate, an overlong form and a stray byte
+    const bytes = process.platform === 'linux' ? [[0xe2, 0x82], [0xf0, 0x9f, 0x98, 0x61], [0xed, 0xa0, 0x80], [0xc0, 0x80], [0xf4, 0x90, 0x80, 0x80], [0xff, 0x62]] : []
+    for (const name of bytes) { writeFileSync(Buffer.concat([Buffer.from(join(dir, 'work', 'd', 'x')), Buffer.from(name)]), '') }
     for (const name of ['a.txt', 'b c.txt', 'b%20c.txt', 'é.txt', '\ue000.txt', '\u{1f600}.txt']) { writeFileSync(join(dir, 'work', 'd', name), '') }
 }
 
 /**
  * The arguments of each run of the CLI program: a file, a directory and a
- * specifier, which are there or missing, or spelled as a URL spells them.
+ * specifier, which are there or missing, or spelled as a URL spells them;
+ * `@` is the path of the working directory.
  *
  * @type {readonly (readonly string[])[]}
  */
 const cliRuns = [
     ['none.txt', 'd', './d/a.txt'],
     ['in.txt', 'none', './d/a.txt'],
+    ...['.', './', 'd/', './/d/sub/../', '../work/d', 'd/../../work', '@', '/@/d', '//@/./d/', '@/d/../../work/d'].map(x => ['in.txt', x, './d/a.txt']),
+    ['./d/..//in.txt', 'd', './d/a.txt'],
+    ['in.txt/', 'd', './d/a.txt'],
     ...[
         './d/a.txt', 'd/a.txt', './d/b c.txt', './d/b%20c.txt', './d/b%2520c.txt', './d/%C3%A9.txt', './d/é.txt',
         './d/sub/%2E%2e/./a.txt', './bad%/../d/a.txt', './d//../d/a.txt', './d/sub/..', '',
@@ -311,9 +318,10 @@ export const proof = {
         const path = new URL('./cli.f.js', import.meta.url).href
         const checked = await programOf(fileURLToPath(path))
         builds(checked, [], ['effects.c', 'main.c'], (exe, dir, cc) => {
-            for (const args of cliRuns) {
+            const work = join(dir, 'work')
+            for (const run of cliRuns) {
+                const args = run.map(x => x.replaceAll('@', work))
                 tree(dir)
-                const work = join(dir, 'work')
                 const expected = onNode(path, args, work)
                 tree(dir)
                 const ran = spawnSync(exe, args, { encoding: 'utf8', cwd: work })
