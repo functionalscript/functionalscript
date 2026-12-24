@@ -100,7 +100,7 @@
  * @import { View } from '../view/types.ts'
  * @import { Split } from '../split/types.ts'
  * @import { ConstantOf, FunctionOf, LoopParamOf, Module, Sealed, Term, Type, Typed, TypedArm, TypedTerm } from '../types.ts'
- * @import { _Env, _Exits, _Frame, _Go, _Live, _Local, _Mode, _Name, _Step, _Steps, _Target } from './private.ts'
+ * @import { _Env, _Exits, _Frame, _Go, _Live, _Local, _Mode, _Name, _Note, _Step, _Steps, _Target } from './private.ts'
  */
 
 import { assert, assertNotNullish } from '../../asserts/module.f.js'
@@ -186,7 +186,7 @@ const seen = (env, x) => {
 const free = (env, x) => {
     if (x[1][0] === 'get') { return of([x[1][1]]) }
     const [found] = env.free(x)
-    return found !== undefined ? /** @type {readonly [Names, Counts]} */ (found)[0] : none
+    return found !== undefined ? /** @type {_Note} */ (found)[0] : none
 }
 
 /**
@@ -198,7 +198,7 @@ const free = (env, x) => {
 const reads = (env, x) => {
     if (x[1][0] === 'get') { return seen(env, x[1][1]) }
     const [found] = env.free(x)
-    return found !== undefined ? /** @type {readonly [Names, Counts]} */ (found)[1] : noCounts
+    return found !== undefined ? /** @type {_Note} */ (found)[1] : noCounts
 }
 
 /** Counts with a local of a type, and its fields, as `of` counts them. @type {(counts: Counts, of: Counts, x: string, t: Type) => Counts} */
@@ -306,6 +306,18 @@ const bind = (env, x, l) => ({
 })
 
 /**
+ * A scope with more locals, for the reads to be counted in: what is found
+ * from a local is the pass's to note.
+ *
+ * @type {(env: _Env, locals: readonly (readonly [string, _Local])[]) => _Env}
+ */
+const known = (env, locals) => ({
+    ...env,
+    locals: locals.reduce((r, [k, l]) => setReplace(k)(l)(r), env.locals),
+    aliased: locals.reduce(aliasing, env.aliased),
+})
+
+/**
  * A scope inside one region more, which a label opens: `outer` are the
  * owned locals of the region around it where it begins.
  *
@@ -342,8 +354,9 @@ const ownedWithin = (env, depth) => {
  * The locals that the value of a term is read from, where the value is a
  * counted one that a `let` borrows: a local is read from itself, a `match`
  * from what its arms that complete are, a name that an arm binds standing
- * for what the operand is read from, and a term of any other kind from all
- * that it reads.
+ * for what the operand is read from, a `let` from what its body is, its
+ * local standing for what its value is read from, and a term of any other
+ * kind from all that it reads.
  *
  * @type {(env: _Env, x: Typed) => Names}
  */
@@ -360,6 +373,11 @@ const lentFrom = (env, x) => {
                     return either(r, binder !== null && has(from, binder) ? either(without(from, binder), lentFrom(env, t[1])) : from)
                 },
                 none)
+        }
+        // the local of a lent `let` borrows its value, as the name of an arm does the operand, or holds no counted value
+        case 'let': {
+            const from = lentFrom(env, t[3])
+            return has(from, t[1]) ? either(without(from, t[1]), lentFrom(env, t[2])) : from
         }
         default: { return free(env, x) }
     }
@@ -502,19 +520,38 @@ const bindingOf = (env, t) => isCounted(env.view, t) ? ['own', t] : ['plain']
 /**
  * Whether a term answers a borrow, which its context copies where it keeps
  * it: a call of a function that lends, a constant or a literal, a local that the
- * function does not own, or a `match` whose arms that complete each answer
- * one or a value of no counted type.
+ * function does not own, a `match` whose arms that complete each answer
+ * one or a value of no counted type, or a `let` whose body answers one
+ * and whose local owns nothing, so that no drop follows the body. A term
+ * of parts is noted with the answer, so that it is found once.
  *
  * @type {(env: _Env, e: Typed) => boolean}
  */
-const isLent = (env, [type, t]) => {
+const isLent = (env, x) => {
+    const [type, t] = x
+    if (!isCounted(env.view, type)) { return false }
+    switch (t[0]) {
+        case 'get': { return localOf(env, t[1])[0] !== 'own' }
+        case 'constant': case 'lit': { return true }
+        default: {
+            const [found] = env.free(x)
+            return found !== undefined && /** @type {_Note} */ (found)[2]
+        }
+    }
+}
+
+/** {@link isLent} of a term of parts, each noted before it. @type {(env: _Env, e: Typed) => boolean} */
+const lentIn = (env, [type, t]) => {
     if (!isCounted(env.view, type)) { return false }
     switch (t[0]) {
         case 'call': { return signatureOf(env.view, t[1], t[2]).lends === true }
-        case 'get': { return localOf(env, t[1])[0] !== 'own' }
-        case 'constant': case 'lit': { return true }
+        case 'let': {
+            const [, x, e, body] = t
+            const lent = isLent(env, e)
+            return (lent || !holds(env.view, e[0])) && isLent(known(env, [[x, lent ? ['borrow'] : ['plain']]]), body)
+        }
         case 'match': {
-            return t[2].every(([, binder, body]) => !completes(body) || !isCounted(env.view, body[0]) || isLent(binder === null ? env : bind(env, binder, ['borrow']), body))
+            return t[2].every(([, binder, body]) => !completes(body) || !isCounted(env.view, body[0]) || isLent(binder === null ? env : known(env, [[binder, ['borrow']]]), body))
         }
         default: { return false }
     }
@@ -562,18 +599,6 @@ const reread = (counts, of, x, t, owners) => {
 }
 
 /**
- * A scope with more locals, for the reads to be counted in: what is found
- * from a local is the pass's to note.
- *
- * @type {(env: _Env, locals: readonly (readonly [string, _Local])[]) => _Env}
- */
-const known = (env, locals) => ({
-    ...env,
-    locals: locals.reduce((r, [k, l]) => setReplace(k)(l)(r), env.locals),
-    aliased: locals.reduce(aliasing, env.aliased),
-})
-
-/**
  * The locals that a term reads, a field of a local by its name `p[k]`, and
  * how many times it reads each, from those that its parts read, which
  * `rec` gives with the terms it has read so far.
@@ -593,8 +618,9 @@ const freeOf = (rec, env, memo, [, t]) => {
         case 'let': {
             const [e, ec, m1] = rec(env, memo, t[2])
             // the body is read with the local bound as the pass binds it: a read of a borrow counts for its owners
-            const lent = isLent(env, t[2])
-            const locals = localsOf(lent ? { ...env, free: m1 } : env, t[1], t[2], lent)
+            const noted = { ...env, free: m1 }
+            const lent = isLent(noted, t[2])
+            const locals = localsOf(noted, t[1], t[2], lent)
             const [body, bc, m2] = rec(known(env, locals), m1, t[3])
             return [either(e, unbound(body, t[1], t[2][0])), plus(ec, unread(bc, t[1], t[2][0], aliasesOf(locals))), m2]
         }
@@ -630,7 +656,8 @@ const freeOf = (rec, env, memo, [, t]) => {
 
 /**
  * The locals that a term reads, with how many times it reads each, and
- * every term of parts in it noted with both, so that each is found once
+ * every term of parts in it noted with both and with whether its value is
+ * lent, so that each is found once
  * however often the pass asks. The scope is that of the term, since what
  * a read counts for is the local's to say.
  *
@@ -638,7 +665,10 @@ const freeOf = (rec, env, memo, [, t]) => {
  */
 const freeIn = (env, memo, x) => {
     const [names, counts, m] = freeOf(freeIn, env, memo, x)
-    return [names, counts, isLeaf(x[1]) ? m : m(x, /** @type {const} */ ([names, counts]))[1]]
+    if (isLeaf(x[1])) { return [names, counts, m] }
+    /** @type {_Note} */
+    const note = [names, counts, lentIn({ ...env, free: m }, x)]
+    return [names, counts, m(x, note)[1]]
 }
 
 /** The number of counted values that a value of a type holds. @type {(env: _Env, t: Type) => number} */
