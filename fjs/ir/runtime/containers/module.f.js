@@ -70,11 +70,11 @@
 
 import { container, func, memory, object, string } from '../../l0/module.f.js'
 import {
-    add, and, assumed, bool, call, cast, code, eq, false_, fn, get, i, if_, int, le, lends, let_, loop, lt, make, mayFail, misuse, n, ne, next, only, or, own, seal, shl,
-    shr, signature, slot, sub, throw_, trap, true_, u, unit, unseal,
+    add, and, assumed, bool, call, cast, code, eq, f64, false_, float, fn, get, i, if_, int, le, lends, let_, lit, loop, lt, make, mayFail, misuse, n, ne, next, only, or, own, seal, shl,
+    shr, signature, slot, sub, throw_, trap, true_, trunc_sat, u, unit, unseal,
 } from '../../module.f.js'
 import { any, heapModules } from '../any/module.f.js'
-import { EMPTY, blockTerm, isShortBigintTerm } from '../box/module.f.js'
+import { EMPTY, NAN, blockTerm, isRefTerm, isShortBigintTerm } from '../box/module.f.js'
 import { functions as bigintFunctions, imports as bigintImports, isIrBigintTerm, rows as bigintRows } from '../bigint/module.f.js'
 import { functions as numberFunctions, rows as numberRows } from '../number/module.f.js'
 import { checked as stringBlock } from '../string/heap.f.js'
@@ -115,6 +115,12 @@ export const most = /** @type {const} */ (0x1FFF_FFFDn)
 
 /** An array of `any`. */
 const array = only(any, 'array')
+
+/** What `arrayIndexOf` looks for: any value but a bigint and a function. */
+const sought = only(any, 'undefined', 'null', 'boolean', 'number', 'string', 'array', 'object')
+
+/** Whether the bits of a box are a string's: a short one's, or one's of module data or of the IR heap. @type {(b: Term) => Term} */
+const isStringBits = b => if_(isRefTerm(b), rep.isBlock(b), if_(isShortBits(b), true_, rep.isStatic(b)))
 
 /** L0's index. */
 const index = u(31)
@@ -363,6 +369,31 @@ const functionsOf = (block, holder) => [
         itemsOf(k).reduceRight((rest, [x], j) => let_(`stored${j}`, call('self', 'store_owned', [slotOf(q, n(BigInt(j))), get(x)]), rest), a)))])),
     // Whether the key in the slot at `a` has the units of `k`.
     ['same_key', fn([['a', address], ['k', string]], bool, (a, k) => let_('key', call('self', 'lend_key', [a]), key => call('self', 'same_units', [key, k])))],
+    // L1's native row `arrayIndexOf`: the first index from `from` on whose item of `a` is `x` by `===`, or -1. The box
+    // of any value that the row takes tells it from every other, but for a string, which `text_index` looks for, a zero,
+    // whose two boxes are one but for the sign, and `NaN`, which is equal to no item.
+    ['arrayIndexOf', fn([['a', array], ['x', sought], ['from', f64]], f64, (a, x, from) => if_(isIrArrayTerm(unseal(a)),
+        let_('p', call('Heap', 'check', [block(unseal(a))]), p => sizes(p, len => let_('sought', unseal(x), b =>
+            let_('start', trunc_sat(items, from), start =>
+                let_('found', if_(isStringBits(b), call('self', 'text_index', [p, len, cast(string, x, 'text', t => t), start]),
+                    if_(eq(b, n(NAN)), len,
+                        if_(eq(and(b, n(0x7FFF_FFFF_FFFF_FFFFn)), n(0n)), call('self', 'box_index', [p, len, n(0n), n(0x7FFF_FFFF_FFFF_FFFFn), start]),
+                            call('self', 'box_index', [p, len, b, n(0xFFFF_FFFF_FFFF_FFFFn), start])))), j =>
+                    if_(lt(j, len), float(j), lit(f64, -1))))))),
+        assumed('not a value')))],
+    // The first index from `start` on of an item of the block at `p`, of `len` items, whose bits under `mask` are
+    // `bits`, or `len` or more where none is.
+    ['box_index', fn([['p', address], ['len', items], ['bits', u(64)], ['mask', u(64)], ['start', items]], items, (p, len, bits_, mask, start) =>
+        loop('box', [['j', items, start]], j => if_(lt(j, len),
+            if_(eq(and(memoryOf('load64', [slotOf(p, j)]), mask), bits_), j, next('box', [['j', add(j, n(1n))]])),
+            j)))],
+    // The same of an item that is a string of the units of `t`: its box, or, where one of the two is a block, its units.
+    ['text_index', fn([['p', address], ['len', items], ['t', string], ['start', items]], items, (p, len, t, start) => let_('tb', unseal(t), b =>
+        loop('text', [['j', items, start]], j => if_(lt(j, len),
+            let_('at', memoryOf('load64', [slotOf(p, j)]), y => if_(eq(y, b), j,
+                if_(if_(isStringBits(y), if_(if_(isShortBits(y), isShortBits(b), false_), false_, call('self', 'same_key', [slotOf(p, j), t])), false_),
+                    j, next('text', [['j', add(j, n(1n))]])))),
+            j))))],
     // Whether two strings have the same units. The same bits are the same string, and two short boxes of other bits
     // are not, since a short box is the one box of its units; the rest is `long_units`'s, so that these tests are
     // small enough for a compiler of the emitted code to write them at each comparison.
@@ -633,7 +664,7 @@ export const holdsOf = (holder, more, thrown = throw_) => ({
     functions: block => [...functionsOf(block, holder), ...bigintFunctions(block, thrown), ...numberFunctions(block), ...more.functions(block)],
     exports: [
         'root_constant', 'ir_object', 'array_begin', 'array_push', 'array_append', 'array_seal', ...wholes.map(k => `array_of_${k}`),
-        'object_begin', 'object_push', 'object_seal', ...wholes.map(k => `object_of_${k}`), 'length', 'item', 'host_kind', 'host_units', 'host_units_length', 'host_raw_item', 'host_raw_key', 'host_string', 'host_dup', 'find', 'key', 'join', ...bigintRows, 'bigint_length',
+        'object_begin', 'object_push', 'object_seal', ...wholes.map(k => `object_of_${k}`), 'length', 'item', 'host_kind', 'host_units', 'host_units_length', 'host_raw_item', 'host_raw_key', 'host_string', 'host_dup', 'find', 'key', 'join', 'arrayIndexOf', ...bigintRows, 'bigint_length',
         'big_alloc', 'big_finish', 'host_big_count', 'host_big_sign', 'host_big_limbs',
         ...numberRows,
         ...more.exports,

@@ -28,7 +28,7 @@ export const proof = {
         assertEq(withArrays.imports.map(([k]) => k).join(), 'Ref,Heap,Memory,String,Functions')
         assertEq(definedBy(withArrays), 'Any')
         assertEq(withArrays.exports.slice(17).join(),
-            'root_constant,ir_object,array_begin,array_push,array_append,array_seal,array_of_1,array_of_2,array_of_3,array_of_4,object_begin,object_push,object_seal,object_of_1,object_of_2,object_of_3,object_of_4,length,item,host_kind,host_units,host_units_length,host_raw_item,host_raw_key,host_string,host_dup,find,key,join,'
+            'root_constant,ir_object,array_begin,array_push,array_append,array_seal,array_of_1,array_of_2,array_of_3,array_of_4,object_begin,object_push,object_seal,object_of_1,object_of_2,object_of_3,object_of_4,length,item,host_kind,host_units,host_units_length,host_raw_item,host_raw_key,host_string,host_dup,find,key,join,arrayIndexOf,'
             + 'bigintAdd,bigintSubtract,bigintMultiply,bigintDivide,bigintRemainder,bigintShiftRight,bigintAnd,bigintOr,bigintXor,bigintNot,bigintNegate,bigintEquals,bigintLess,bigintToNumber,bigintToString,stringToBigInt,numberToBigInt,stringParseBigInt,bigint_length,'
             + 'big_alloc,big_finish,host_big_count,host_big_sign,host_big_limbs,'
             + 'numberRemainder,numberShiftRight,numberShiftLeft,numberUnsignedShiftRight,numberAnd,numberOr,numberXor,numberSqrt,numberToString,stringToNumber,stringEqual,stringBefore')
@@ -55,11 +55,11 @@ export const proof = {
             assertEq(owned.functions.map(([k]) => k).join(), plain.join())
             return owned.functions.filter(([k]) => m.exports.slice(17).includes(k)).map(([k, { fails }]) => `${k}: ${fails}`).join(', ')
         }
-        // `object_push` and `find` compare a long key's units through L0's `unit`, which may fail; `key` fails past
+        // `object_push`, `find` and `arrayIndexOf` compare long texts' units through L0's `unit`, which may fail; `key` fails past
         // the end; a bigint row fails where its result may pass NaNVM's limit or it divides, and a row that only
         // reads its operands cannot, as every bigint it reads is the IR's (no-Rust 7e5); `ir_object` answers an IR
         // object or is misuse, which no caller handles (S2)
-        const want = 'root_constant: false, array_begin: false, array_push: false, array_append: false, array_seal: false, array_of_1: false, array_of_2: false, array_of_3: false, array_of_4: false, '
+        const want = 'root_constant: false, array_begin: false, array_push: false, array_append: false, array_seal: false, array_of_1: false, array_of_2: false, array_of_3: false, array_of_4: false, arrayIndexOf: true, '
             + 'object_begin: false, object_push: true, object_seal: false, object_of_1: false, object_of_2: false, object_of_3: false, object_of_4: false, ir_object: false, find: true, key: true, join: true, length: false, item: true, host_kind: false, host_units: false, host_units_length: false, host_raw_item: true, host_raw_key: true, host_string: false, host_dup: false, big_alloc: false, big_finish: false, '
             + 'bigintDivide: true, bigintRemainder: true, bigintAnd: true, bigintOr: true, bigintXor: true, bigintShiftRight: true, bigintAdd: true, bigintSubtract: true, bigintMultiply: true, bigintNot: true, bigintNegate: false, bigintEquals: false, bigintLess: true, bigintToNumber: false, numberToBigInt: true, stringParseBigInt: true, stringToBigInt: true, bigintToString: false, bigint_length: false, host_big_count: false, host_big_sign: false, host_big_limbs: false, '
             + 'numberRemainder: false, numberShiftRight: false, numberAnd: false, numberOr: false, numberXor: false, numberShiftLeft: false, numberSqrt: false, numberUnsignedShiftRight: false, numberToString: false, stringToNumber: true, stringEqual: true, stringBefore: true'

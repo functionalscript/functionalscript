@@ -698,6 +698,7 @@ export const proof = {
         "    fn stringToNumber(s: any.only(string)) -> f64",
         "    fn stringEqual(a: any.only(string), b: any.only(string)) -> bool",
         "    fn stringBefore(a: any.only(string), b: any.only(string)) -> bool",
+        "    fn arrayIndexOf(a: any.only(array), x: any.only(undefined, null, boolean, number, string, array, object), from: f64) -> f64",
         "    fn stringToBigInt(s: any.only(string)) -> any.only(bigint) may fail",
         "    fn bigintToString(b: any.only(bigint)) -> any.only(string)",
         "    fn bigintAdd(a: any.only(bigint), b: any.only(bigint)) -> any.only(bigint) may fail",

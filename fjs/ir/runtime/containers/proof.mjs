@@ -126,6 +126,7 @@ const load = (heapModule, arrayModule, stringModule) => {
         readonly object_seal: (b: bigint) => bigint
         readonly find: (o: bigint, k: bigint) => number
         readonly key: (o: bigint, i: number) => bigint
+        readonly arrayIndexOf: (a: bigint, x: bigint, from: number) => number
         readonly ir_object: (b: bigint) => bigint
         readonly join: (parts: bigint, separator: bigint) => bigint
     }} */ (/** @type {unknown} */ (new WebAssembly.Instance(arrayModule, imports).exports))
@@ -342,6 +343,30 @@ const steps = (heapModule, arrayModule, stringModule, trusting) => {
         assertEq(a.key(o, 1), short('b'))
         assert(fails(() => a.key(o, 2)))
         assert(fails(() => a.item(o, 2)))
+        a.forget(o)
+    })
+    // `arrayIndexOf` finds a value by its bits, a zero of either sign, and a string of another block by its units, from
+    // an index on; it finds no `NaN`, and no array of the same items
+    clean(() => {
+        const s = long()
+        const inner = arrayOf(1, [num(1)])
+        const same = arrayOf(1, [num(1)])
+        const o = arrayOf(8, [num(-0), num(NaN), short('ab'), long(), num(2.5), short('ab'), a.keep(inner), num(0)])
+        assertEq(a.arrayIndexOf(o, num(0), 0), 0)
+        assertEq(a.arrayIndexOf(o, num(-0), 1), 7)
+        assertEq(a.arrayIndexOf(o, num(NaN), 0), -1)
+        assertEq(a.arrayIndexOf(o, num(2.5), 0), 4)
+        assertEq(a.arrayIndexOf(o, short('ab'), 0), 2)
+        assertEq(a.arrayIndexOf(o, short('ab'), 3), 5)
+        assertEq(a.arrayIndexOf(o, short('ac'), 0), -1)
+        assertEq(a.arrayIndexOf(o, s, 0), 3)
+        assertEq(a.arrayIndexOf(o, s, 4), -1)
+        assertEq(a.arrayIndexOf(o, inner, 0), 6)
+        assertEq(a.arrayIndexOf(o, same, 0), -1)
+        assertEq(a.arrayIndexOf(o, num(2.5), 8), -1)
+        a.forget(s)
+        a.forget(inner)
+        a.forget(same)
         a.forget(o)
     })
     // a long key is found by its units: another block of the same units names the same property, and replaces its
