@@ -22,15 +22,13 @@
 
 import { at, empty, setReplace } from '../../../types/ordered_map/module.f.js'
 import { asInt, equal, never } from '../../module.f.js'
+import { ones } from '../operators/module.f.js'
 
 /** All 64 bits. */
 const all = 0xFFFF_FFFF_FFFF_FFFFn
 
 /** Nothing known. @type {Known} */
 export const unknown = [0n, 0n]
-
-/** The least `2^k - 1` at or above `v`, for `v >= 0`. @type {(v: bigint) => bigint} */
-const ones = v => v === 0n ? 0n : (1n << BigInt(v.toString(2).length)) - 1n
 
 /**
  * What is known of an integer from `lo` to `hi`: the bits above the highest
