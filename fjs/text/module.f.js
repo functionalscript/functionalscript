@@ -29,63 +29,65 @@ const gatherBytes = /** @type {const} */ (6)
 /** What a gathering number is multiplied by to take one more code point, by the count of its bytes. */
 const scale = /** @type {const} */ ([1, 0x100, 0x1_0000, 0x100_0000, 0x1_0000_0000])
 
+/** The code point of the high surrogate `a` before the unit `b`: `a` itself where `b` is no low one. @type {(a: number, b: number) => number} */
+const pair = (a, b) => b < 0xdc00 || b > 0xdfff ? a : 0x1_0000 + ((a - 0xd800) << 10) + (b - 0xdc00)
+
+/** The code point of `s` at the unit `i`, a surrogate itself where it is unpaired, or -1 at the end. @type {(s: string, i: number) => number} */
+const pointAt = (s, i) => {
+    if (i >= s.length) { return -1 }
+    const a = s.charCodeAt(i)
+    return a < 0xd800 || a > 0xdbff || i + 1 === s.length ? a : pair(a, s.charCodeAt(i + 1))
+}
+
+/** The bytes of a code point: none of an unpaired surrogate, nor of the end. @type {(p: number) => number} */
+const bytesOf = p =>
+    p < 0x80 ? (p < 0 ? 0 : 1)
+    : p < 0x800 ? 2
+    : p > 0xffff ? 4
+    : p < 0xd800 || p > 0xdfff ? 3
+    : 0
+
+/** The UTF-8 of a code point as one number. @type {(p: number) => number} */
+const encoding = p =>
+    p < 0x80 ? p
+    : p < 0x800 ? ((0xc0 | (p >> 6)) << 8) | (0x80 | (p & 0x3f))
+    : p < 0x1_0000 ? ((0xe0 | (p >> 12)) << 16) | ((0x80 | ((p >> 6) & 0x3f)) << 8) | (0x80 | (p & 0x3f))
+    : (0xf0 | (p >> 18)) * 0x100_0000
+        + (((0x80 | ((p >> 12) & 0x3f)) << 16) | ((0x80 | ((p >> 6) & 0x3f)) << 8) | (0x80 | (p & 0x3f)))
+
 /**
  * The UTF-8 of a block of whole code points, or `null` at its first unpaired
  * surrogate, which {@link block} leaves to the general encoder.
  *
- * One loop over the code units: the bytes of a code point are one `number`,
- * up to {@link gatherBytes} bytes gather in a `number`, and only then are they
- * shifted into the `bigint`. A cell and a `bigint` per byte, as the list
- * encoder spends, is what this saves.
+ * The bytes of a code point are one `number`, up to {@link gatherBytes} bytes
+ * gather in a `number` in the inner loop, and only then are they shifted into
+ * the `bigint`. A cell and a `bigint` per byte, as the list encoder spends, is
+ * what this saves. No `if` sets several variables: the IR lowering would
+ * carry them out of it in an array, one per code unit.
  *
  * @type {(s: string) => Nullable<Utf8>}
  */
 const plain = s => {
-    const n = s.length
     let i = 0
     let uint = 0n
     let bytes = 0
-    let gathered = 0
-    let count = 0
-    // an unpaired surrogate ends the loop: it is a code point of no bytes, and the answer is `null`
-    let unpaired = false
-    while (i < n && !unpaired) {
-        const a = s.charCodeAt(i)
-        i += 1
-        let v = a
-        let c = 1
-        if (a >= 0x80) {
-            if (a < 0x800) {
-                v = ((0xc0 | (a >> 6)) << 8) | (0x80 | (a & 0x3f))
-                c = 2
-            } else if (a < 0xd800 || a > 0xdfff) {
-                v = ((0xe0 | (a >> 12)) << 16) | ((0x80 | ((a >> 6) & 0x3f)) << 8) | (0x80 | (a & 0x3f))
-                c = 3
-            } else {
-                const b = a > 0xdbff || i === n ? 0 : s.charCodeAt(i)
-                if (b < 0xdc00 || b > 0xdfff) {
-                    unpaired = true
-                    v = 0
-                    c = 0
-                } else {
-                    i += 1
-                    const p = 0x1_0000 + ((a - 0xd800) << 10) + (b - 0xdc00)
-                    v = (0xf0 | (p >> 18)) * 0x100_0000
-                        + (((0x80 | ((p >> 12) & 0x3f)) << 16) | ((0x80 | ((p >> 6) & 0x3f)) << 8) | (0x80 | (p & 0x3f)))
-                    c = 4
-                }
-            }
+    let point = pointAt(s, 0)
+    let size = bytesOf(point)
+    while (size > 0) {
+        let gathered = 0
+        let count = 0
+        while (size > 0 && count + size <= gatherBytes) {
+            gathered = gathered * scale[Number(size)] + encoding(point)
+            count += size
+            i += size === 4 ? 2 : 1
+            point = pointAt(s, i)
+            size = bytesOf(point)
         }
-        if (count + c > gatherBytes) {
-            uint = (uint << BigInt(count << 3)) | BigInt(gathered)
-            bytes += count
-            gathered = 0
-            count = 0
-        }
-        gathered = gathered * scale[Number(c)] + v
-        count += c
+        uint = (uint << BigInt(count << 3)) | BigInt(gathered)
+        bytes += count
     }
-    return unpaired ? null : vec(BigInt((bytes + count) << 3))((uint << BigInt(count << 3)) | BigInt(gathered))
+    // the end is no code point, and an unpaired surrogate is one of no bytes
+    return point < 0 ? vec(BigInt(bytes << 3))(uint) : null
 }
 
 /**
