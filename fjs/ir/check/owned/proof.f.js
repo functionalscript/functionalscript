@@ -8,11 +8,12 @@
 import { assertEq, assertError, assertOk } from '../../../asserts/module.f.js'
 import { any, l0, memory, string } from '../../l0/module.f.js'
 import {
-    add, block, bool, br, call, call_ref, code, codeOf, constant, f64, field, float, fn, get, if_, let_, lit, loop, lt, make, match, never, next, only, own, release, return_, seal, sealed, trap, true_,
+    add, block, bool, br, call, call_ref, code, codeOf, constant, f64, field, float, fn, get, if_, let_, lit, loop, lt, make, match, never, next, only, own, release, return_, seal, sealed, throw_, trap, true_,
     u, unit, unseal, variant, lends, slot,
 } from '../../module.f.js'
 import { check } from '../module.f.js'
 import { counting } from '../../testlib.f.js'
+import { generate } from '../../../types/array/generate/module.f.js'
 
 /** A module of one function `f` over L0, and any more functions before it. @type {(params: readonly Param[], result: Type, body: Term, more?: Module['functions']) => Module} */
 const overL0 = (params, result, body, more = []) => ({
@@ -57,6 +58,15 @@ const none = make([])
 const leak = v => let_('s', fromUnit(lit(u(16), 0x61n)), () => v)
 
 const left = 'f: s is left over'
+
+/** The names of twenty owned values, more than a row keeps in a list. @type {readonly string[]} */
+const many = generate(20, j => `v${j}`)
+
+/** The function's `own` parameters of those names, and a bool `b`, a unit `c` and a count `k`. @type {readonly Param[]} */
+const manyOwned = [...many.map(v => own(v, any)), ['b', bool], ['c', u(16)], ['k', f64]]
+
+/** The drops of some of those values in their order, then a term. @type {(names: readonly string[], then: Term) => Term} */
+const dropping = (names, then) => names.reduceRight((rest, v) => let_(`d${v}`, drop(get(v)), () => rest), then)
 
 /** `c`, a unit for `from_unit`, and `b`, a condition. */
 const cb = /** @type {const} */ ([['c', u(16)], ['b', bool]])
@@ -108,6 +118,12 @@ export const proof = {
         borrows: () => fine(overL0(ab, u(31), length(if_(b, a, a)))),
         exitBorrows: () => fine(overL0(ab, u(31), length(block('L', string, if_(b, br('L', a), a))))),
         product: () => fine(overL0([['a', string]], u(31), let_('p', make([['x', a], ['n', one]]), p => length(field(p, 'x'))))),
+        // A field of a product local is a local of its own: it borrows, moves and is dropped alone.
+        productField: () => fine(overL0([['a', string]], u(31), let_('p', make([['x', concat(a, a)], ['y', concat(a, a)]]),
+            p => let_('d', drop(field(p, 'y')), () => let_('n', length(field(p, 'x')), n => let_('e', drop(field(p, 'x')), () => n)))))),
+        // A loop may answer a product of owned values, which the let around it then owns field by field.
+        productOut: () => fine(overL0([['a', string]], u(31), let_('r', loop('L', [['s', string, concat(a, a)]], s => make([['x', s], ['n', one]])),
+            r => let_('n', length(field(r, 'x')), n => let_('d', drop(field(r, 'x')), () => n))))),
         // The exits of a block agree: each consumes v, and each owns its value.
         exits: () => fine(overL0([own('v', any), ['b', bool]], unit, block('L', unit, if_(b, br('L', drop(get('v'))), drop(get('v')))))),
         exitOwns: () => fine(overL0(cb, string, block('L', string, if_(b, br('L', fromUnit(c)), fromUnit(c))))),
@@ -364,14 +380,83 @@ export const proof = {
             ],
             exports: ['f'],
         }), 'f: call_ref answers an owned value that nothing takes over: bind it first'),
+        // A product that a let takes over takes its fields over, so a field moves its local.
         productAfter: () => assertEq(
             why(overL0([['a', string]], u(31), let_('t', concat(a, a), t => let_('p', make([['x', t]]), p => let_('d', drop(t), () => length(field(p, 'x'))))))),
-            'f: p is used after t, which it borrows, was consumed',
+            'f: t is used after it was consumed',
         ),
+        // A product that is only read borrows its fields, which no later field may consume.
         productConsumed: () => assertEq(
-            why(overL0([['a', string]], f64, let_('t', concat(a, a), t => let_('p', make([['x', t], ['d', drop(t)]]), () => one)))),
+            why(overL0([['a', string]], u(31), let_('t', concat(a, a), t => length(field(make([['x', t], ['d', drop(t)]]), 'x'))))),
             'f: a product borrows t, which one of its fields consumes',
         ),
+        // Each field that a product local owns is consumed by the end of its scope.
+        productLeft: () => assertEq(
+            why(overL0([['a', string]], f64, let_('p', make([['x', concat(a, a)], ['n', one]]), () => one))),
+            'f: p[x] is left over',
+        ),
+        // A field that may leave the product strands what a field before it owns.
+        productStrands: () => assertEq(
+            why(overL0([['a', string], ['b', bool]], f64, block('L', f64, let_('p', make([['x', concat(a, a)], ['y', if_(b, br('L', one), one)]]), p => let_('u', drop(field(p, 'x')), () => field(p, 'y')))))),
+            'f: a product: the field y may leave before the product takes the field x over: bind it first',
+        ),
+        // So does a field that may throw.
+        productThrows: () => assertEq(
+            why(overL0([['a', string], ['b', bool]], f64, let_('p', make([['x', concat(a, a)], ['y', if_(b, throw_(concat(a, a)), one)]]), p => let_('u', drop(field(p, 'x')), () => field(p, 'y'))))),
+            'f: a product: the field y may leave before the product takes the field x over: bind it first',
+        ),
+        // A product local that still owns every field moves whole.
+        productWhole: () => fine(overL0([['a', string]], unit, let_('p', make([['x', concat(a, a)], ['y', concat(a, a)]]), p => let_('q', p, q => let_('u', drop(field(q, 'x')), () => drop(field(q, 'y'))))))),
+        // So it does with fields that it borrows and plain ones, which move with it as they are.
+        productWholeMixed: () => fine(overL0([['a', string]], unit, let_('p', make([['x', concat(a, a)], ['n', one], ['y', a]]), p => let_('q', p, q => drop(field(q, 'x')))))),
+        // A field that borrows what was consumed does not move.
+        productWholeGone: () => assertEq(
+            why(overL0([['a', string]], unit, let_('t', concat(a, a), t => let_('p', make([['x', concat(a, a)], ['y', call('self', 'id', [t])]]), p => let_('d', drop(t), () => let_('q', p, q => drop(field(q, 'x')))))),
+                [['id', lends(fn([['x', string]], string, x => x))]])),
+            'f: p[y] is used after t, which it borrows, was consumed',
+        ),
+        // A product local that is read whole lends each field, while each is alive.
+        productRead: () => fine(overL0([['a', string]], u(31), let_('p', make([['x', concat(a, a)]]), p => let_('n', length(field(field(make([['in', p]]), 'in'), 'x')), n => let_('d', drop(field(p, 'x')), () => n))))),
+        productReadGone: () => assertEq(
+            why(overL0([['a', string]], u(31), let_('p', make([['x', concat(a, a)], ['y', concat(a, a)]]), p => let_('d', drop(field(p, 'x')), () => let_('n', length(field(field(make([['in', p]]), 'in'), 'y')), n => let_('e', drop(field(p, 'y')), () => n)))))),
+            'f: p[x] is used after it was consumed',
+        ),
+        // The arms of a match that each give a product give one, whose fields are what the arms' fields are.
+        productJoin: () => fine(overL0(ab, unit, let_('p', if_(b, make([['x', concat(a, a)]]), make([['x', concat(a, a)]])), p => drop(field(p, 'x'))))),
+        // The arms of a match agree field by field: a field that one owns and another borrows is neither.
+        productArms: () => assertEq(
+            why(overL0(ab, u(31), let_('p', if_(b, make([['x', concat(a, a)]]), make([['x', a]])), p => length(field(p, 'x'))))),
+            'f: one arm of a match owns its value and another borrows it',
+        ),
+        // A field of a product that is never made has no value to own or to borrow.
+        productStuck: () => fine(overL0([], string, field(stuck(['product', [['x', string]]]), 'x'))),
+        // The exits of the parts of a term are all the term's: two to one block, to a block that only the second part
+        // leaves for, and where the first part leaves for fewer blocks than the second.
+        exitsMeet: () => {
+            fine(overL0([['b', bool]], f64, block('L', f64, if_(b, br('L', one), br('L', zero)))))
+            fine(overL0([['b', bool]], f64, block('A', f64, block('B', f64, add(if_(b, br('A', one), one), if_(b, br('B', zero), one))))))
+            fine(overL0([['b', bool]], f64, block('A', f64, block('B', f64, add(if_(b, br('A', one), one), if_(b, br('A', zero), if_(b, br('B', zero), one)))))))
+        },
+        // The second of two parts is walked from what the first leaves, and no part after one that never completes.
+        partsInOrder: () => {
+            assertEq(why(overL0([['a', string]], unit, let_('t', concat(a, a), t => both(t, t)), [pair])), 'f: t is used after it was consumed')
+            fine(overL0([], f64, field(make([['a', stuck(f64)], ['b', one], ['c', one]]), 'a')))
+        },
+        // A name that a match, a loop or a function binds is a local's, as a let's is.
+        localNames: () => {
+            /** @type {string} */
+            const message = "f: a local is named p[x], and a name with [ is a field's"
+            assertEq(why(overL0([own('v', any)], u(31), match(get('v'), [[['string'], 'p[x]', length(get('p[x]'))], [null, null, lit(u(31), 0n)]]))), message)
+            assertEq(why(overL0([], f64, loop('L', [['p[x]', f64, one]], () => one))), message)
+            assertEq(why(overL0([['p[x]', f64]], f64, one)), message)
+        },
+        // Two paths of fields never share a name, whatever their keys hold.
+        productPaths: () => assertEq(
+            why(overL0([['a', string]], unit, let_('p', make([['x', make([['y', concat(a, a)]])], ['x][y', concat(a, a)]]), p => drop(field(field(p, 'x'), 'y'))))),
+            'f: p[\\4:x][y] is left over',
+        ),
+        // A local's name is not one that a field's may be.
+        localName: () => assertEq(why(overL0([], f64, let_('p[x]', one, () => one))), "f: a local is named p[x], and a name with [ is a field's"),
         // Every owned value is consumed by the end of its scope, or of the function.
         leftOver: () => assertEq(why(overL0([['c', u(16)]], f64, let_('s', fromUnit(c), () => one))), 'f: s is left over'),
         ownLeft: () => assertEq(why(overL0([own('v', any), own('w', any)], unit, none)), 'f: v, w are left over'),
@@ -475,4 +560,46 @@ export const proof = {
         assertEq(why(plus([['copy', slot('lend', lends(fn([['w', cell]], cell, w => seal(cell, call('self', 'dup', [unseal(w)])))))]])), 'copy: the result is owned, and the function lends it: its caller would never drop it')
     },
 
+    // Twenty owned values alive at once, which a row keeps in trees: the same rules, by the same names.
+    manyAlive: {
+        // The arms consume the same values in another order, and a block's exits agree.
+        agree: () => {
+            fine(overL0(manyOwned, unit, if_(b, dropping(many, none), dropping(many.toReversed(), none))))
+            fine(overL0(manyOwned, unit, let_('r', block('L', unit, if_(b, dropping(many.slice(0, 3), br('L', none)), dropping(many.slice(0, 3).toReversed(), none))), () => dropping(many.slice(3), none))))
+            fine(overL0(manyOwned, unit, let_('s', fromUnit(c), s => dropping(many, drop(s)))))
+        },
+        // One arm leaves a value that the other consumes: the first such value is named, as the arms hold them.
+        arms: () => {
+            assertEq(why(overL0(manyOwned, unit, if_(b, dropping(many, none), dropping(many.filter(v => v !== 'v7' && v !== 'v12'), let_('r', none, () => dropping(['v12'], none)))))),
+                'f: v7 is consumed on one arm of a match and not on another')
+            assertEq(why(overL0(manyOwned, unit, let_('r', if_(b, dropping(['v3'], none), none), () => dropping(many, none)))),
+                'f: v3 is consumed on one arm of a match and not on another')
+            assertEq(why(overL0(manyOwned, unit, if_(b, dropping(many.filter(v => v !== 'v7'), none), dropping(many, none)))),
+                'f: v7 is consumed on one arm of a match and not on another')
+        },
+        exits: () => assertEq(
+            why(overL0(manyOwned, unit, let_('r', block('L', unit, if_(b, dropping(['v3'], br('L', none)), none)), () => dropping(many, none)))),
+            'f: v3 is consumed on one exit of block L and not on another',
+        ),
+        // A value made in a block is left over where a `br` leaves the block, and at the function's end.
+        left: () => {
+            assertEq(why(overL0(manyOwned, unit, let_('r', block('L', unit, let_('s', fromUnit(c), () => br('L', none))), () => dropping(many, none)))), 'f: s is left over')
+            assertEq(why(overL0(manyOwned, unit, dropping(many.filter(v => v !== 'v4' && v !== 'v15'), none))), 'f: v4, v15 are left over')
+            assertEq(why(overL0(manyOwned, unit, let_('s', fromUnit(c), () => dropping(many, none)))), 'f: s is left over')
+        },
+        // A loop repeats with what was alive where it began, and with nothing more.
+        repeats: () => {
+            const i = get('i')
+            assertEq(why(overL0(manyOwned, unit, let_('r', loop('L', [['i', f64, zero]], () => if_(lt(i, k), dropping(['v9'], next('L', [['i', add(i, one)]])), none)), () => dropping(many, none)))),
+                'f: loop L repeats after v9 was consumed')
+            assertEq(why(overL0(manyOwned, unit, let_('r', loop('L', [['i', f64, zero]], () => if_(lt(i, k), let_('s', fromUnit(c), () => next('L', [['i', add(i, one)]])), none)), () => dropping(many, none)))),
+                'f: s is left over')
+            fine(overL0(manyOwned, unit, let_('r', loop('L', [['i', f64, zero]], () => if_(lt(i, k), next('L', [['i', add(i, one)]]), none)), () => dropping(many, none))))
+        },
+        // A value is read while it is alive, and a product that took it over leaves it consumed.
+        reads: () => {
+            assertEq(why(overL0(manyOwned, unit, dropping(many, let_('z', drop(get('v11')), () => none)))), 'f: v11 is used after it was consumed')
+            assertEq(why(overL0(manyOwned, unit, let_('q', make([['x', get('v5')]]), q => dropping(many, drop(field(q, 'x')))))), 'f: v5 is used after it was consumed')
+        },
+    },
 }

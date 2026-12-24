@@ -206,6 +206,48 @@ As decided:
 4. Count the folds left in the compiler; F3 only if enough remain.
 5. Measure the compiler-through-WASM run before and after.
 
+## Results so far
+
+F2 (2) is a separate pass for loops that need not be source,
+[`exits.f.js`](../../../fjs/edag/to_fast/source/for_of/exits.f.js), which
+`forOfLoops` tries where `folded` refuses. Each end of a round of the
+shared step either continues with the next state or breaks with what the
+fold would answer, so the loop has one result, the fold's answer, and the
+code after it reads that answer as before.
+
+| Step | Folds left in the compiler (`fjs/stable.f.js`, FAST walk) |
+|---|---|
+| none | 107 |
+| F1 (#4883) | 48 |
+| F2 (1) (#4884) | 45 |
+| F2 (2) (#4895) | 18 |
+| hoisting | 12, of which 6 are source `for…of` |
+
+Of the 18 left after F2, 12 were not the first work of their statement
+(inside an object literal, a spread, or an argument after another one),
+and 6 have a step whose body is itself a loop. A walk of the FAST also
+counts EDAG data that names `tryFold`, and 6 of the 18 were that.
+
+The next step, which Sasha agreed to (2026-12-22), names such a fold
+before its statement,
+[`hoist.f.js`](../../../fjs/edag/to_fast/source/for_of/hoist.f.js): each
+operand the statement makes before the fold is defined first, in order,
+then the fold, so the work happens in the same order and the fold is the
+first work of a definition. A step that can fail between operands keeps
+the fold where it is: a spread into an array or into arguments, a computed
+key, and the member read of a method whose arguments hold the fold. All
+the source folds of that kind in the compiler are recovered now; the 6
+left have a step whose body is a loop.
+
+| Program (n = 500, 1,000 items, Node 26) | Before | After |
+|---|---|---|
+| `forOf` (F1) | 192 ms | 11 ms |
+| `forOf2` (F2 (1)) | 200 ms | 11–13 ms |
+| `forOf2` with `if (x > 5000) { return -1 } if (x < 0) { break }` (F2 (2)) | 208 ms | 16 ms |
+
+With 6 source folds left, F3 is worth little, and Sasha dropped it
+(2026-12-22).
+
 ## What is left after this
 
 The recovered loop still costs about 25 ns per item against V8's 1.6: each

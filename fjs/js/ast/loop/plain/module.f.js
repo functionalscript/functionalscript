@@ -4,15 +4,21 @@
  * dependencies are restricted to established, identity-free projections.
  *
  * @module
- * @import { Block, Definition, Loop, LoopTarget, Value } from '../../types.ts'
+ * @import { BindingId, Block, Definition, Loop, LoopTarget, Value } from '../../types.ts'
  * @import { ScalarLoop } from '../types.ts'
  * @import { PlainLoop } from './types.ts'
  * @import { Task } from '../../task/types.ts'
+ * @import { PersistentMap } from '../../../../types/map/types.ts'
+ * @import { PersistentSet } from '../../../../types/set/types.ts'
+ * @import { Stack } from '../../../../types/stack_walk/types.ts'
  */
 
 import { freeBindings } from '../../control/module.f.js'
 import { run } from '../../task/module.f.js'
 import { terminalTree } from '../terminal/module.f.js'
+import { fromEntries, mapGet } from '../../../../types/map/module.f.js'
+import { add, empty, has } from '../../../../types/set/module.f.js'
+import { fromBottom, pushAll } from '../../../../types/stack_walk/module.f.js'
 
 /**
  * Fixed numeric reads preserve established values. Named properties can mint
@@ -27,56 +33,64 @@ const projection = value => {
     return !(current instanceof Array) || current[0] === 'ref'
 }
 
+/** Where each binding of a prefix is defined. @type {(prefix: readonly Definition[]) => PersistentMap<BindingId, number>} */
+const placesOf = prefix => fromEntries(prefix.map((definition, place) => [definition[1], place]))
+
+/**
+ * The definitions of `prefix` that `ids` read, with their earlier prefix
+ * inputs, in prefix order. One already `taken` is left out: its inputs were
+ * taken with it. The second result is `taken` with what this call selected.
+ *
+ * @type {(prefix: readonly Definition[], places: PersistentMap<BindingId, number>, taken: PersistentSet<BindingId>, ids: readonly BindingId[]) => readonly [readonly Definition[], PersistentSet<BindingId>]}
+ */
+const select = (prefix, places, taken, ids) => {
+    let held = taken
+    let pending = pushAll(ids, null)
+    /** @type {Stack<number>} */
+    let selected = null
+    while (pending !== null) {
+        const id = pending.top
+        pending = pending.rest
+        const place = mapGet(places, id)
+        if (place === undefined || has(id)(held)) { continue }
+        held = add(id)(held)
+        selected = { top: place, rest: selected }
+        pending = pushAll(freeBindings({ statements: [], exit: ['yield', [prefix[Number(place)][2]]] }), pending)
+    }
+    return [fromBottom(selected).toSorted((a, b) => a - b).map(place => prefix[Number(place)]), held]
+}
+
 /**
  * The condition already executes every required prefix definition. Copy only
  * dependencies another region reads, including their earlier prefix inputs.
  * @type {(prefix: readonly Definition[], block: Block) => readonly Definition[]}
  */
-const prefixFor = (prefix, block) => {
-    let needed = freeBindings(block)
-    /** @type {readonly Definition[]} */
-    let selected = []
-    for (const definition of prefix.toReversed()) {
-        if (!needed.includes(definition[1])) { continue }
-        selected = [definition, ...selected]
-        needed = [...needed, ...freeBindings({ statements: [], exit: ['yield', [definition[2]]] })]
-    }
-    return selected
-}
-
-/**
- * Independent copies follow the body's first reads, while each read keeps its
- * transitive prerequisites in dependency order. The condition has already
- * established these projections; its own required prefix stays unchanged.
- * @type {(prefix: readonly Definition[], block: Block) => readonly Definition[]}
- */
-const prefixForUses = (prefix, block) => {
-    /** @type {readonly Definition[]} */
-    let selected = []
-    for (const id of freeBindings(block)) {
-        const s = selected
-        const remaining = prefix.filter(definition => !s.some(previous => previous[1] === definition[1]))
-        selected = [...selected, ...prefixFor(remaining, { statements: [], exit: ['yield', [['ref', id]]] })]
-    }
-    return selected
-}
+const prefixFor = (prefix, block) => select(prefix, placesOf(prefix), empty, freeBindings(block))[0]
 
 /**
  * Copies read values already established by the condition. Keep them beside
  * their first body use so they do not acquire required anchors ahead of
  * unrelated initializers or selected branch results during a source parse.
+ * Within a statement they follow its first reads, while each read keeps its
+ * transitive prerequisites in dependency order.
  * @type {(prefix: readonly Definition[], step: ScalarLoop['step']) => ScalarLoop['step']}
  */
 const withPrefix = (prefix, step) => {
-    let remaining = prefix
-    /** @type {readonly Definition[]} */
-    let statements = []
+    const places = placesOf(prefix)
+    /** @type {PersistentSet<BindingId>} */
+    let taken = empty
+    /** @type {Stack<readonly Definition[]>} */
+    let parts = null
     for (const statement of step.statements) {
-        const needed = prefixForUses(remaining, { statements: [statement], exit: ['yield', []] })
-        statements = [...statements, ...needed, statement]
-        remaining = remaining.filter(definition => !needed.some(required => required[1] === definition[1]))
+        for (const id of freeBindings({ statements: [statement], exit: ['yield', []] })) {
+            const [needed, held] = select(prefix, places, taken, [id])
+            taken = held
+            parts = { top: needed, rest: parts }
+        }
+        parts = { top: [statement], rest: parts }
     }
-    return { statements: [...statements, ...remaining], exit: step.exit }
+    const used = taken
+    return { statements: [...fromBottom(parts).flat(), ...prefix.filter(definition => !has(definition[1])(used))], exit: step.exit }
 }
 
 /**

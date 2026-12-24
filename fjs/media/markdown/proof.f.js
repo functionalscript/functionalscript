@@ -34,6 +34,11 @@ export const proof = {
     entryTexts: {
         one: () => assertStructurallySame(unwrap(entryTexts('- a\n')), ['a']),
         several: () => assertStructurallySame(unwrap(entryTexts('- a\n- b\n')), ['a', 'b']),
+        // One pass over the lines, however many an entry wraps to.
+        joinsMany: () => {
+            const many = ' b'.repeat(50_000)
+            assertStructurallySame(unwrap(entryTexts(`- a${'\n  b'.repeat(50_000)}\n- c`)), [`a${many}`, 'c'])
+        },
         // A wrapped line joins with one space, so the entry reads as the
         // sentence it was written as rather than as its layout.
         joinsWrapped: () => assertStructurallySame(unwrap(entryTexts('- a\n  b\n  c\n')), ['a b c']),
@@ -327,6 +332,8 @@ export const proof = {
      * recognition.
      */
     proseSpans: {
+        // Each link starts its scan where it stands, not at the text's start.
+        many: () => assertEq(unwrap(proseSpans(true)('https://e.x & < '.repeat(10_000))).length, 20_000),
         plain: () => assertStructurallySame(unwrap(proseSpans(true)('a b')), [['text', 'a b']]),
         empty: () => assertStructurallySame(unwrap(proseSpans(true)('')), []),
         // The one autolink form read, as the link it is on GitHub.

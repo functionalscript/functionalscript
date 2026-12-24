@@ -264,6 +264,11 @@ export const proof = {
         assertEq(why(only([['a', bool]], bool), fast('export const f = a => -a')), 'f: - of bool is not in this slice')
         assertEq(why(fa, fast('export const f = a => !a')), 'f: ! of f64 is not in this slice')
         assertEq(why(only([['a', bool]], f64), fast('export const f = a => Number(a)')), 'f: Number of bool is not in this slice')
+        // `Boolean` of a boolean and `+` of a float are the operand itself; of another type they are L1's, refused here without it.
+        assertEq(ir(only([['a', bool]], bool), fast('export const f = a => Boolean(a)')), 'fn f(a: bool) -> bool =\n    a\n\nexport f\n')
+        assertEq(ir(fa, fast('export const f = a => +a')), 'fn f(a: f64) -> f64 =\n    a\n\nexport f\n')
+        assertEq(why(fa, fast('export const f = a => Boolean(a)')), 'f: Boolean of f64 is not in this slice')
+        assertEq(why(only([['a', bool]], f64), fast('export const f = a => +a')), 'f: + of bool is not in this slice')
         // `float` of an integer wider than ±2^53 would not be exact, so it is refused here, where L1 does not round it.
         assertEq(why(only([['a', u(64)]], f64), fast('export const f = a => Number(a)')), 'f: Number of u(64) is not in this slice')
     },
@@ -920,6 +925,24 @@ export const proof = {
             '',
         ].join('\n'))
         assertEq(why(fa, module([['loop', { target: loop, parameters: [p], initial: ['s'], results: [x, q], body: two }]], ['ref', x])), noString)
+        // A loop whose results hold a counted value breaks with a record that owns it, which the results then own.
+        const r = id(7)
+        const counting = blk([['if', [], ['<', ['ref', q], 3], blk([], ['continue', loop, [['ref', p], ['+', ['ref', q], 1]]]), blk([], ['break', loop, [['ref', p], ['ref', q]]])]], ['yield', []])
+        const owning = assertOk(lower(only([['a', any]], any), runtime)(module([['loop', { target: loop, parameters: [p, q], initial: [['ref', a], 0], results: [x, r], body: counting }]], ['ref', x])))
+        const owned = assertOk(lifetime(owning))
+        assertOk(check(owned))
+        assertEq(print({ ...owned, imports: [] }), [
+            'fn f(a: any) -> any =',
+            '    let #0 =',
+            '        loop L0 (#0: any = Any.dup(a), #1: f64 = 0.0)',
+            '            if lt(#1, 3.0) then br L0 { #0: #0, #1: add(#1, 1.0) } else { 0: #0, 1: #1 }',
+            '    let #1 = #0.0',
+            '    let #2 = #0.1',
+            '    #1',
+            '',
+            'export f',
+            '',
+        ].join('\n'))
         assertEq(ir(fa, module([['loop', { target: loop, parameters: [p], initial: [1], results: [], body: blk([], ['break', loop, []]) }]], 3)), [
             'fn f(a: f64) -> f64 =',
             '    let #0 =',
@@ -1053,7 +1076,6 @@ export const proof = {
         ].join('\n'))
         assertEq(why(fa, module([], ['block', blk([], ['yield', [1, 2]])])), 'f: a region that yields 2 values is not in this slice')
         assertEq(why(fa, module([], ['block', blk([], ['break', loop, []])])), "f: a break before the end of its loop's body is not in this slice")
-        assertEq(why(fa, module([], ['+', ['ref', a]])), 'f: + of one operand is not in this slice')
     },
     modules: () => {
         // The table names the functions to lower; the module's other bindings are read where they are captured.

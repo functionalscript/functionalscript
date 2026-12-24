@@ -6,6 +6,7 @@
  */
 
 import { assert, assertEq, assertNotNullish, assertStructurallySame } from '../../../../asserts/module.f.js'
+import { generate } from '../../../../types/array/generate/module.f.js'
 import { ends, forOfLoopOf, mapEnds, round } from './module.f.js'
 
 const given = 0
@@ -190,6 +191,16 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(ends(target)({ statements: [], exit: ['yield', []] }), [])
         assertStructurallySame(ends(target)({ ...nested, exit: ['yield', [1]] }), [])
         assertStructurallySame(ends(target)(mapEnds(target, ([value]) => [value, 0])(nested)).map(end => end.exit[2]), [[1, 0], [2, 0]])
+        // many ends stay in the same order
+        /** @type {(n: number) => Block} */
+        const many = n => n === 0 ? again(1) : decided(many(n - 1), again(2))
+        assertEq(ends(target)(many(40)).length, 41)
+        const loops = generate(40, i => {
+            const inner = /** @type {const} */ ({ kind: 'loop', index: 42 - i })
+            return /** @type {Statement} */ (['loop', { target: inner, parameters: [], initial: [], results: [], body: { statements: [], exit: ['break', inner, []] } }])
+        })
+        assert(forOfLoopOf(rounded([...loops, ...adding]), 0) !== null)
+        assertEq(forOfLoopOf(rounded([...loops, ['if', [], true, { statements: [], exit: ['break', outer, []] }, { statements: [], exit: ['yield', []] }], ...adding]), 0), null)
     },
     // A round with one end reads the array and the count by its item
     // alone, and nothing else leaves it.

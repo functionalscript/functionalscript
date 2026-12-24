@@ -961,10 +961,19 @@ export const proof = {
         assertEq(refused('return r?.b'), 'f: ?. of { b: f64 } is not in this slice')
     },
     // A group of functions that call each other: of the module, each member is its one constant, which its peers and
-    // the program call and read; of local functions, each member a value of its own over one shared group array.
+    // the program read, and call where its code is not fixed; of local functions, each member a value of its own over one shared group array.
     groupsOfModule: () => {
         const group = /** @type {const} */ ('const even = n => n === 0 ? true : odd(n - 1)\nconst odd = n => n === 0 ? false : even(n - 1)\n')
         assertEq(program(`${group}export const f = n => [even(n), odd]`).includes('const #v'), true)
+        // A call of a member of fixed code calls the code on the member's one value, a missing argument `undefined`
+        // (direct calls, A); one of more arguments than the code takes, or of a member of generic code, calls the value.
+        const pair = /** @type {const} */ ('const even = (n, m) => n === 0 ? m : odd(n - 1)\nconst odd = n => n === 0 ? false : even(n - 1, n, 5)\n')
+        const direct = program(`${pair}export const f = n => [even(n), odd(n, 1)]`)
+        assertEq(direct.includes('#f0(self.#v0, p0, Any.undefined)'), true)
+        assertEq(direct.includes('Any.call_2(self.#v1, p0, '), true)
+        assertEq(direct.includes('Any.call_3(self.#v0, '), true)
+        const rest = /** @type {const} */ ('const ev = (n, ...r) => n === 0 ? r : od(n - 1)\nconst od = n => n === 0 ? [] : ev(n - 1, 2)\n')
+        assertEq(program(`${rest}export const f = n => ev(n)`).includes('Any.call_1(self.#v0, p0)'), true)
         const local = /** @type {const} */ ('export const f = a => {\n const ev = n => n === 0 ? true : od(n - 1)\n const od = n => n === 0 ? false : ev(n - 1)\n')
         assertOk(over({}, `${local} return [ev] }`, programRuntime))
         assertOk(over({}, `${local} return ev(a) }`, programRuntime))
@@ -1195,6 +1204,33 @@ export const proof = {
         assertEq(print(withoutLinkedAny(assertOk(over({}, text, withBody)))).includes('l1.tryFold('), true)
         // An operand that the lowering refuses refuses the fold.
         assertEq(assertError(over({}, text.replace(', s, 0)', ', s, Math.log2)'), withBody)), 'f: Math.log2 is not in this slice')
+    },
+    // A source `for…of` whose fold the lowering recovers is a loop over the items by index: it lowers with no L1
+    // `tryFold`, so the stand-in, which has none, takes it, also where a variable starts at a value that does
+    // something, or where a `return` or a `break` ends the loop early.
+    forOfLoops: () => {
+        for (const loop of [
+            'export const f = a => { let t = 0; for (const x of a) { t = t + x } return t }\n',
+            'export const f = (a, s) => { let t = s.i; for (const x of a) { t = t + x } return t }\n',
+            'export const f = a => { let t = 0; for (const x of a) { if (x > 2) { return x } t = t + x } return t }\n',
+            'export const f = a => { let t = 0; for (const x of a) { if (x > 2) { break } t = t + x } return t }\n',
+            'export const f = (a, b) => { let t = 0; for (const x of a) { let i = 0; while (i < x) { if (i > 5) { break } i = i + 1 } if (i > b) { return i } t = t + i } return t }\n',
+            'export const f = a => { let t = 0; for (const x of a) { for (const y of x) { if (y) { return t } t = t + 1 } } return t }\n',
+        ]) { assertEq(print(withoutLinkedAny(assertOk(over({}, loop, programRuntime)))).includes('tryFold'), false) }
+        // A fold that is not the first work of its statement is named before it, after what the statement makes
+        // first, unless a step between those operands can fail: a spread into an array, a method's member read,
+        // or a computed key. Then it stays a fold, and the lowering refuses it.
+        const sum = /** @type {string} */ ('(() => { let t = 0; for (const x of a) { t = t + x } return t })()')
+        for (const text of [
+            'export const f = (a, o) => { let t = o; for (const x of a) { t = { ...t, [x]: 1 } } return { ...t, z: 1 } }\n',
+            `export const f = (a, g) => g(1, ${sum})\n`,
+            `export const f = (a, o) => ({ k: o.k, v: ${sum} })\n`,
+        ]) { assertEq(print(withoutLinkedAny(assertOk(over({}, text, programRuntime)))).includes('tryFold'), false) }
+        for (const text of [
+            `export const f = (a, b) => [...b, ${sum}]\n`,
+            `export const f = (a, o) => o.m(1, ${sum})\n`,
+            `export const f = (a, o) => ({ [o]: 1, v: ${sum} })\n`,
+        ]) { assertEq(assertError(over({}, text, programRuntime)), 'f: tryFold is not in this slice') }
     },
     // `in`, which a program binds to L1's body, and refuses without it.
     inOperator: () => {

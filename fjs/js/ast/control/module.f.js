@@ -10,13 +10,172 @@
  * @module
  *
  * @import { BindingId, Block, Exit, Loop, LoopTarget, Statement, Value } from '../types.ts'
- * @import { _Context as Context, _Link as Link, _Task as Task } from './private.ts'
+ * @import { _Bound as Bound, _ById as ById, _Context as Context, _LargeBound as LargeBound, _Link as Link, _Task as Task } from './private.ts'
  * @import { Rebuild, Rebuilt } from './types.ts'
+ * @import { Stack } from '../../../types/stack_walk/types.ts'
+ * @import { Sign } from '../../../types/function/compare/types.ts'
+ * @import { PersistentMap } from '../../../types/map/types.ts'
  */
 
 import { mapOperator, operatorOperands } from '../module.f.js'
 import { bind as taskBind, call, done as taskDone, run } from '../task/module.f.js'
 import { ok, unwrap } from '../../../types/result/module.f.js'
+import { fromBottom } from '../../../types/stack_walk/module.f.js'
+import { findValue } from '../../../types/btree/find/module.f.js'
+import { set as btreeSet } from '../../../types/btree/set/module.f.js'
+import { bsearch, cmp } from '../../../types/function/compare/module.f.js'
+import { empty as noGroups, mapGet, mapSet } from '../../../types/map/module.f.js'
+
+/**
+ * Up to this many identities, a scan of the few there are is cheaper than a
+ * tree; the work it does is bounded by this number squared.
+ *
+ * @type {number}
+ */
+const smallList = 32
+
+/**
+ * Up to this many local bindings a scope keeps no tree: a lookup reads the
+ * array. Past it the tree is built once and kept.
+ *
+ * @type {number}
+ */
+const smallBound = 64
+
+/** Order by binding identity, whatever an entry maps it to. @type {(id: BindingId) => (entry: readonly [BindingId, any]) => Sign} */
+const byId = id => ([other]) => cmp(id)(other)
+
+/** @type {<T>(map: ById<T>, id: BindingId) => readonly [BindingId, T] | null} */
+const idGet = (map, id) => findValue(byId(id))(map)
+
+/** Whether `map` holds `id`. A non-number is never a binding: `cmp` answers equal for `undefined` against every number. @type {(map: ById<true>, id: BindingId) => boolean} */
+const idHas = (map, id) => typeof id === 'number' && idGet(map, id) !== null
+
+/** A non-number is left out: `cmp` answers equal for `undefined` against every number, so inserting one would replace a numeric entry. @type {<T>(map: ById<T>, id: BindingId, value: T) => ById<T>} */
+const idSet = (map, id, value) => typeof id === 'number'
+    ? btreeSet(byId(id))(() => /** @type {const} */ ([id, value]))(map)
+    : map
+
+/** @type {(ids: readonly BindingId[]) => ById<true>} */
+const idFrom = ids => ids.reduce(
+    /** @type {(map: ById<true>, id: BindingId) => ById<true>} */
+    ((map, id) => idSet(map, id, true)),
+    null)
+
+/** Whether `ids` holds `id`, newest first. @type {(ids: Stack<BindingId>, id: BindingId) => boolean} */
+const holdsStack = (ids, id) => {
+    let rest = ids
+    while (rest !== null) {
+        if (rest.top === id) { return true }
+        rest = rest.rest
+    }
+    return false
+}
+
+/** @type {(bound: Bound) => bound is readonly BindingId[]} */
+const listed = bound => bound instanceof Array
+
+/**
+ * The tree after one more identity: none while the collection is small;
+ * built from every identity once it outgrows that; else the old tree with
+ * the new identity added.
+ *
+ * @type {(known: ById<true> | undefined, ids: Stack<BindingId>, count: number, id: BindingId, limit: number) => ById<true> | undefined}
+ */
+const knownOf = (known, ids, count, id, limit) => known !== undefined
+    ? idSet(known, id, true)
+    : count <= limit
+    ? undefined
+    : idFrom(fromBottom(ids))
+
+/** A large scope of `ids`, in that order. @type {(ids: readonly BindingId[]) => LargeBound} */
+const largeOf = ids => {
+    /** @type {Stack<BindingId>} */
+    let stack = null
+    for (const id of ids) { stack = { top: id, rest: stack } }
+    return { ids: stack, count: ids.length, known: ids.length <= smallBound ? undefined : idFrom(ids), extra: undefined }
+}
+
+/** The scope a walk of `bound` starts from. @type {(bound: readonly BindingId[]) => Bound} */
+const boundOf = bound => bound.length <= smallBound ? bound : largeOf(bound)
+
+/** @type {(bound: LargeBound, id: BindingId) => LargeBound} */
+const withId = (bound, id) => {
+    /** @type {Stack<BindingId>} */
+    const ids = { top: id, rest: bound.ids }
+    const count = bound.count + 1
+    return { ids, count, known: knownOf(bound.known, ids, count, id, smallBound), extra: bound.extra }
+}
+
+/** @type {(bound: LargeBound, ids: readonly BindingId[]) => LargeBound} */
+const withIds = (bound, ids) => ids.reduce(withId, bound)
+
+/** Whether `id` is local to `bound`. @type {(bound: Bound, id: BindingId) => boolean} */
+const holds = (bound, id) => listed(bound)
+    ? bound.includes(id)
+    : (bound.extra !== undefined && idHas(bound.extra, id))
+        || (bound.known === undefined ? holdsStack(bound.ids, id) : idHas(bound.known, id))
+
+/**
+ * Whether `group` names `id`. A short group is searched; a longer one is
+ * sorted once and looked up.
+ *
+ * @type {(group: readonly BindingId[]) => (id: BindingId) => boolean}
+ */
+const inGroup = group => {
+    if (group.length <= smallList) { return id => group.includes(id) }
+    const sorted = group.toSorted((a, b) => a - b)
+    return id => {
+        const place = bsearch(sorted.length)(middle => cmp(id)(sorted[Number(middle)]))
+        return place < sorted.length && sorted[Number(place)] === id
+    }
+}
+
+/** Define ids of `statements`. @type {(statements: Block['statements']) => readonly BindingId[]} */
+const defineIds = statements => statements.flatMap(statement => statement[0] === 'define' ? [statement[1]] : [])
+
+/**
+ * `scope` with the group peers this block declares: a helper may scan a
+ * slice of a block, and only peers declared in that slice are local to its
+ * member initializers. A short peer list is added to the scope; a longer one
+ * is the tree {@link peerExtra} built once for the group.
+ *
+ * @type {(scope: LargeBound, peers: readonly BindingId[], extra: ById<true> | undefined) => LargeBound}
+ */
+const withPeers = (scope, peers, extra) => extra === undefined
+    ? withIds(scope, peers)
+    : { ...scope, extra }
+
+/**
+ * The peer tree of a long group. A nested group keeps the peers its incoming
+ * scope already held, united once rather than once per member.
+ *
+ * @type {(scope: LargeBound, peers: readonly BindingId[]) => ById<true> | undefined}
+ */
+const peerExtra = (scope, peers) => {
+    if (peers.length <= smallList) { return undefined }
+    const own = idFrom(peers)
+    return scope.extra === undefined ? own : peers.reduce(
+        /** @type {(map: ById<true>, id: BindingId) => ById<true>} */
+        ((map, id) => idSet(map, id, true)),
+        scope.extra)
+}
+
+/**
+ * The peers of `group` declared in `statements`.
+ *
+ * @type {(group: readonly BindingId[], statements: Block['statements'], declared: ById<true> | undefined) => readonly BindingId[]}
+ */
+const peersOf = (group, statements, declared) => declared === undefined
+    ? defineIds(statements).filter(inGroup(group))
+    : group.filter(id => idHas(declared, id))
+
+/** Tasks pushed in order. @type {(tasks: Stack<Task>, items: readonly Task[]) => Stack<Task>} */
+const pushed = (tasks, items) => {
+    let result = tasks
+    for (const item of items) { result = { top: item, rest: result } }
+    return result
+}
 
 /** @type {(tasks: readonly Task[], tail: Link<Task> | null) => Link<Task> | null} */
 const prepend = (tasks, tail) => tasks.reduceRight((tail, first) => ({ first, tail }), tail)
@@ -104,41 +263,91 @@ export const reads = id => countNodes(node => node instanceof Array && node[0] =
 const bodyBindings = (/** @type {Loop} */ loop) => loop.fold === undefined ? loop.parameters : [...loop.parameters, loop.fold.active, loop.fold.item]
 
 /**
+ * A short block whose incoming scope is still an array: the same copies and
+ * scans as before, bounded by {@link smallList} and {@link smallBound}.
+ *
+ * @type {(block: Block, scope: readonly BindingId[]) => readonly Task[]}
+ */
+const listedTasks = (block, scope) => {
+    let bound = scope
+    /** @type {readonly Task[]} */
+    let tasks = []
+    for (const statement of block.statements) {
+        const inner = { bound }
+        if (statement[0] === 'define') {
+            const value = statement[2]
+            const group = value instanceof Array && value[0] === 'function' ? value[1].group : undefined
+            // A helper may scan a slice of a block. Only peers declared in
+            // that slice are local to its member initializers.
+            const local = group === undefined ? bound : [...bound, ...block.statements.flatMap(peer =>
+                peer[0] === 'define' && group.includes(peer[1]) ? [peer[1]] : [])]
+            tasks = [...tasks, ...valueTasks([value], { bound: local })]
+            bound = [...bound, statement[1]]
+            continue
+        }
+        if (statement[0] === 'loop') {
+            const loop = statement[1]
+            tasks = [...tasks, ...valueTasks(loop.fold === undefined ? loop.initial : [['ref', loop.fold.source], ...loop.initial], inner), blockTask(loop.body, { bound: [...bound, ...bodyBindings(loop)] })]
+            bound = [...bound, ...loop.results]
+            continue
+        }
+        tasks = [...tasks, ...(statement[0] === 'block' ? [blockTask(statement[2], inner)]
+            : [...valueTasks([statement[2]], inner), blockTask(statement[3], inner), blockTask(statement[4], inner)])]
+        bound = [...bound, ...statement[1]]
+    }
+    const exit = block.exit
+    return [...tasks, ...valueTasks(exitValues(exit), { bound }),
+        ...exit[0] === 'loop' ? [blockTask(exit[1].body, { bound: [...bound, ...exit[1].parameters] })] : []]
+}
+
+/**
  * Expand statements in lexical order. Each work item holds its immutable
  * scope snapshot, so sibling block locals never become caller bindings.
  *
  * @type {(block: Block, context: Context) => readonly Task[]}
  */
 const blockTasks = (block, context) => {
-    let scope = context.bound
-    /** @type {readonly Task[]} */
-    let tasks = []
+    if (listed(context.bound) && context.bound.length <= smallBound && block.statements.length <= smallList) {
+        return listedTasks(block, context.bound)
+    }
+    let scope = listed(context.bound) ? largeOf(context.bound) : context.bound
+    /** @type {Stack<Task>} */
+    let tasks = null
+    const declared = block.statements.length <= smallList ? undefined : idFrom(defineIds(block.statements))
+    /** @type {PersistentMap<readonly BindingId[], readonly [readonly BindingId[], ById<true> | undefined]>} */
+    let cached = noGroups
     for (const statement of block.statements) {
         const inner = { bound: scope }
         if (statement[0] === 'define') {
             const value = statement[2]
             const group = value instanceof Array && value[0] === 'function' ? value[1].group : undefined
-            // A helper may scan a slice of a block. Only peers declared in
-            // that slice are local to its member initializers.
-            const bound = group === undefined ? scope : [...scope, ...block.statements.flatMap(peer =>
-                peer[0] === 'define' && group.includes(peer[1]) ? [peer[1]] : [])]
-            tasks = [...tasks, ...valueTasks([value], { bound })]
-            scope = [...scope, statement[1]]
+            let bound = scope
+            if (group !== undefined) {
+                const known = mapGet(cached, group)
+                const peers = known === undefined ? peersOf(group, block.statements, declared) : known[0]
+                const extra = known === undefined ? peerExtra(scope, peers) : known[1]
+                if (known === undefined) { cached = mapSet(cached, group, [peers, extra]) }
+                bound = withPeers(scope, peers, extra)
+            }
+            tasks = pushed(tasks, valueTasks([value], { bound }))
+            scope = withId(scope, statement[1])
             continue
         }
         if (statement[0] === 'loop') {
             const loop = statement[1]
-            tasks = [...tasks, ...valueTasks(loop.fold === undefined ? loop.initial : [['ref', loop.fold.source], ...loop.initial], inner), blockTask(loop.body, { bound: [...scope, ...bodyBindings(loop)] })]
-            scope = [...scope, ...loop.results]
+            tasks = pushed(tasks, valueTasks(loop.fold === undefined ? loop.initial : [['ref', loop.fold.source], ...loop.initial], inner))
+            tasks = pushed(tasks, [blockTask(loop.body, { bound: withIds(scope, bodyBindings(loop)) })])
+            scope = withIds(scope, loop.results)
             continue
         }
-        tasks = [...tasks, ...(statement[0] === 'block' ? [blockTask(statement[2], inner)]
-            : [...valueTasks([statement[2]], inner), blockTask(statement[3], inner), blockTask(statement[4], inner)])]
-        scope = [...scope, ...statement[1]]
+        tasks = pushed(tasks, statement[0] === 'block' ? [blockTask(statement[2], inner)]
+            : [...valueTasks([statement[2]], inner), blockTask(statement[3], inner), blockTask(statement[4], inner)])
+        scope = withIds(scope, statement[1])
     }
     const exit = block.exit
-    return [...tasks, ...valueTasks(exitValues(exit), { bound: scope }),
-        ...exit[0] === 'loop' ? [blockTask(exit[1].body, { bound: [...scope, ...exit[1].parameters] })] : []]
+    tasks = pushed(tasks, valueTasks(exitValues(exit), { bound: scope }))
+    if (exit[0] === 'loop') { tasks = pushed(tasks, [blockTask(exit[1].body, { bound: withIds(scope, exit[1].parameters) })]) }
+    return fromBottom(tasks)
 }
 
 /**
@@ -151,16 +360,42 @@ const blockTasks = (block, context) => {
  */
 export const freeBindings = (block, bound = []) => {
     /** @type {Link<Task> | null} */
-    let pending = { first: blockTask(block, { bound }), tail: null }
+    let pending = { first: blockTask(block, { bound: boundOf(bound) }), tail: null }
     /** @type {readonly BindingId[]} */
-    let bindings = []
+    let listedFree = []
+    /** @type {Stack<BindingId>} */
+    let stacked = null
+    /** @type {ById<true> | undefined} */
+    let seen = undefined
+    /** Non-number free refs already emitted once the free list left the array. @type {Stack<BindingId>} */
+    let other = null
+    let listing = true
     while (pending !== null) {
         const { first: task, tail: rest } = /** @type {Link<Task>} */ (pending)
         if (task.kind === 'block') { pending = prepend(blockTasks(task.block, task), rest); continue }
         const { value } = task
         if (value === null || typeof value !== 'object') { pending = rest; continue }
         if (value[0] === 'ref') {
-            if (!task.bound.includes(value[1]) && !bindings.includes(value[1])) { bindings = [...bindings, value[1]] }
+            const id = value[1]
+            const already = listing ? listedFree.includes(id)
+                : typeof id === 'number' ? idHas(/** @type {ById<true>} */ (seen), id)
+                : holdsStack(other, id)
+            if (!holds(task.bound, id) && !already) {
+                if (listing && listedFree.length < smallList) { listedFree = [...listedFree, id] }
+                else {
+                    if (listing) {
+                        listing = false
+                        for (const free of listedFree) {
+                            stacked = { top: free, rest: stacked }
+                            if (typeof free !== 'number') { other = { top: free, rest: other } }
+                        }
+                        seen = idFrom(listedFree)
+                    }
+                    stacked = { top: id, rest: stacked }
+                    if (typeof id === 'number') { seen = idSet(/** @type {ById<true>} */ (seen), id, true) }
+                    else { other = { top: id, rest: other } }
+                }
+            }
             pending = rest
             continue
         }
@@ -169,7 +404,9 @@ export const freeBindings = (block, bound = []) => {
         if (value[0] === 'if') { pending = prepend([...valueTasks([value[1]], task), blockTask(value[2], task), blockTask(value[3], task)], rest); continue }
         pending = prepend(valueTasks(operatorOperands(value), task), rest)
     }
-    return bindings
+    if (listing) { return listedFree }
+    /** The first free binding is at the bottom of `stacked`. */
+    return fromBottom(stacked)
 }
 
 /** @type {(loop: Loop) => readonly BindingId[]} */
@@ -192,7 +429,8 @@ const rebuilt = value => taskDone(ok(value))
 const then = (task, next) => taskBind(task, result => result[0] === 'error' ? taskDone(result) : next(result[1]))
 
 /**
- * Each item in order; the same array where no item changed.
+ * Each item in order; the same array where no item changed. A short list
+ * grows by copying; a longer one is stacked and read once.
  *
  * @template T
  * @param {readonly T[]} items
@@ -200,11 +438,18 @@ const then = (task, next) => taskBind(task, result => result[0] === 'error' ? ta
  * @returns {Rebuilt<readonly T[]>}
  */
 const each = (items, visit) => {
-    /** @type {(index: number, values: readonly T[]) => Rebuilt<readonly T[]>} */
-    const next = (index, values) => call(() => index === items.length
-        ? rebuilt(values.every((value, index) => Object.is(value, items[Number(index)])) ? items : values)
-        : then(visit(items[Number(index)]), value => next(index + 1, [...values, value])))
-    return next(0, [])
+    if (items.length <= smallList) {
+        /** @type {(index: number, values: readonly T[]) => Rebuilt<readonly T[]>} */
+        const next = (index, values) => call(() => index === items.length
+            ? rebuilt(values.every((value, index) => Object.is(value, items[Number(index)])) ? items : values)
+            : then(visit(items[Number(index)]), value => next(index + 1, [...values, value])))
+        return next(0, [])
+    }
+    /** @type {(index: number, values: Stack<T>, same: boolean) => Rebuilt<readonly T[]>} */
+    const next = (index, values, same) => call(() => index === items.length
+        ? rebuilt(same ? items : fromBottom(values))
+        : then(visit(items[Number(index)]), value => next(index + 1, { top: value, rest: values }, same && Object.is(value, items[Number(index)]))))
+    return next(0, null, true)
 }
 
 /**
