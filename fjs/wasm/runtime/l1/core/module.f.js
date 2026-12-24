@@ -91,9 +91,9 @@ export const stringLess = (a, b) => stringBefore(asString(a), asString(b))
 export const strictEquals = (a, b) => {
     const k = kind(a)
     if (k !== kind(b)) { return false }
-    if (k === BOOLEAN) { return asBoolean(a) === asBoolean(b) }
-    if (k === NUMBER) { return asNumber(a) === asNumber(b) }
     if (k === STRING) { return stringEqual(a, b) }
+    if (k === NUMBER) { return asNumber(a) === asNumber(b) }
+    if (k === BOOLEAN) { return asBoolean(a) === asBoolean(b) }
     if (k === BIGINT) { return bigintEquals(a, b) }
     if (k === ARRAY || k === OBJECT || k === FUNCTION) { return same(a, b) }
     return true

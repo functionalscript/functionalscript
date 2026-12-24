@@ -356,13 +356,15 @@ const functionsOf = (block, holder) => [
     // Whether the key in the slot at `a` has the units of `k`.
     ['same_key', fn([['a', address], ['k', string]], bool, (a, k) => let_('key', call('self', 'lend_key', [a]), key => call('self', 'same_units', [key, k])))],
     // Whether two strings have the same units. The same bits are the same string, and two short boxes of other bits
-    // are not, since a short box is the one box of its units; two blocks are compared by `blocks_alike`, and a short
-    // box and a block, which may hold the same units, unit by unit.
+    // are not, since a short box is the one box of its units; the rest is `long_units`'s, so that these tests are
+    // small enough for a compiler of the emitted code to write them at each comparison.
     ['same_units', fn([['a', string], ['b', string]], bool, (a, b) => let_('x', unseal(a), x => let_('y', unseal(b), y =>
-        if_(eq(x, y), true_,
-            if_(isShortBits(x), if_(isShortBits(y), false_, call('self', 'units_alike', [a, b])),
-                if_(isShortBits(y), call('self', 'units_alike', [a, b]),
-                    call('self', 'blocks_alike', [stringBlock(x), stringBlock(y)])))))))],
+        if_(eq(x, y), true_, if_(if_(isShortBits(x), isShortBits(y), false_), false_, call('self', 'long_units', [a, b]))))))],
+    // The same of two strings of which one at least is a block: two blocks are compared by `blocks_alike`, and a short
+    // box and a block, which may hold the same units, unit by unit.
+    ['long_units', fn([['a', string], ['b', string]], bool, (a, b) => let_('x', unseal(a), x => let_('y', unseal(b), y =>
+        if_(if_(isShortBits(x), true_, isShortBits(y)), call('self', 'units_alike', [a, b]),
+            call('self', 'blocks_alike', [stringBlock(x), stringBlock(y)])))))],
     ['units_alike', fn([['a', string], ['b', string]], bool, (a, b) =>
         let_('size', call('String', 'length', [a]), size => if_(ne(size, call('String', 'length', [b])), false_,
             loop('unit', [['u', index, n(0n)]], u_ => if_(lt(u_, size),
