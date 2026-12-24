@@ -52,7 +52,7 @@ the loader throws the value that the constant threw.
 | R11 | a call or spread of a parenthesized optional chain: `(a?.f)(b)`, `(o?.a.f)(...[i, 2])` | `a guarded or asserted step after ?. is not in this slice` | guard | the chain's value first, then an ordinary call of it; `(a?.x).y` and `(a?.x)[0]` compile |
 | R12 | a module constant object with a repeated key, `const c = { p: 1, p: 2 }` | `#c0: a product names p twice` | defect; fixed by [#4886](https://github.com/functionalscript/functionalscript/pull/4886) | the record (product) of a constant keeps the last value of a key, as JavaScript does; the same literal of parameters compiles |
 | R13 | a module constant made by a call that reads an item and then a member of its argument: `const f = p => p[1].y; const c = f([4, { y: 5 }])` | `#c0: no import 1` | defect; fixed by [#4885](https://github.com/functionalscript/functionalscript/pull/4885) | `imported` in `from_fast/flow` reads a number key as an import's slot; it should look only at reads of an import |
-| R14 | a `throw` of a value whose type the lowering knows as a number or a boolean: `throw 1`, `throw true`, `throw Number(a) + 1` (found on 2026-12-24) | `any.throw's v is any, not f64c` | defect | box the value to `any` before `Functions.throw`, in the `throw` case of `from_fast/flow`; `throw 'text'` and `throw a` of a parameter compile |
+| R14 | a `throw` of a value whose type the lowering knows as a number, a boolean or a bigint literal: `throw 1`, `throw true`, `throw Number(a) + 1`, `throw 1n` (found on 2026-12-24) | `any.throw's v is any, not f64c`; `not bool`, `not f64` and `not int(1, 1)` for the others | defect | box the value to `any` before `Functions.throw`, in the `throw` case of `from_fast/flow`; `throw 'text'` and `throw a` of a parameter compile |
 
 Two more refusals are about the program's entry, not its body, and
 hold for any driver that exports `main`:
@@ -159,7 +159,7 @@ pass's errors (`check`, 100 sites; `lifetime`) state invariants of the
 IR: on a valid program, one of them means the lowering emitted bad IR,
 a defect, not a refusal. None was met on 2026-12-21; R14, of 2026-12-24,
 is one, and the same program is refused at 9d92701 too: the inventory had
-no witness that throws a number or a boolean.
+no witness that throws a number, a boolean or a bigint literal.
 
 ## What this does not cover
 
