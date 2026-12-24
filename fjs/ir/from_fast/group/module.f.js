@@ -21,6 +21,7 @@ import { lengthOf } from '../../../js/ast/module.f.js'
 import { stateScan } from '../../../types/list/module.f.js'
 import { at, setReplace } from '../../../types/ordered_map/module.f.js'
 import { empty as noRefs } from '../../../types/ref_map/module.f.js'
+import { fromValues as stringSet, values as bindings } from '../../../types/string_set/module.f.js'
 import { toArray } from '../../../types/list/alt/module.f.js'
 import { call, codeOf, n } from '../../module.f.js'
 
@@ -168,12 +169,13 @@ export const closuresOf = (tops, shared, root) => {
     const groups = groupsOf(fns, tops).reduce((/** @type {RefMap} */ m, [g, group]) => m(g, group)[1], noRefs)
     return fns.map((f, k) => {
         const group = /** @type {_Group | undefined} */ (groups(f)[0])
-        const mine = f.captures.flatMap(({ binding }) => toArray(at(String(binding))(statics)?.[1] ?? null)).toSorted(([a], [b]) => a - b)
+        // each binding once, though two captures of the function may be of one
+        const names = toArray(bindings(stringSet(f.captures.map(({ binding }) => String(binding)))))
+        const mine = names.flatMap(name => toArray(at(name)(statics)?.[1] ?? null)).toSorted(([a], [b]) => a - b)
         return /** @type {const} */ ([f, {
             code: `#f${k}`,
             shared: isShared(f) ? `#v${k}` : null,
-            // each once, where two captures of the function are of one binding
-            statics: mine.filter(([place], j) => j === 0 || mine[Number(j - 1)][0] !== place).map(([, x]) => x),
+            statics: mine.map(([, x]) => x),
             // a member of a group that a function defines reads its peers from its group, not its frame
             frame: (group === undefined ? f.captures : own(f)).filter(({ binding }) => at(String(binding))(statics) === null),
             ...(group === undefined ? {} : { group }),
