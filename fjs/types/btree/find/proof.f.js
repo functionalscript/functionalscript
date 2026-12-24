@@ -4,7 +4,7 @@
  * @import { TNode } from '../types/types.ts'
  */
 
-import { find as btreeFind, findValue, contains } from './module.f.js'
+import { find as btreeFind, findValue, contains, value, isFound } from './module.f.js'
 import { map } from '../../list/module.f.js'
 import { toArray } from '../../list/alt/module.f.js'
 import { cmp } from '../../string/module.f.js'
@@ -128,8 +128,27 @@ export const proof = {
         assert(contains(cmp('4'))(_map), '4')
         assert(!contains(cmp('5'))(_map), '5')
     },
+    // `findValue` and `contains` walk without a path; they answer what the
+    // path `find` builds answers, for every key and every gap between keys,
+    // in trees of each size up to 40.
+    lookupMatchesFind: () => {
+        for (let n = 1; n <= 40; n += 1) {
+            const _map = squares(n)
+            const stored = toArray(values(_map))
+            /** @type {readonly string[]} */
+            const keys = ['', '~', ...stored, ...stored.map(v => `${v}!`)]
+            for (const k of keys) {
+                const { first } = btreeFind(cmp(k))(_map)
+                assertEq(findValue(cmp(k))(_map), value(first))
+                assertEq(contains(cmp(k))(_map), isFound(first))
+            }
+        }
+    },
     throw: {
+        // A comparison that is no sign is refused, as `find` refuses it.
+        lookupRejectsSign: () => findValue(() => /** @type {never} */ (2))(squares(1)),
         // A node of no B-tree width is refused, not searched into `undefined`.
         findRejectsWidth: () => btreeFind(cmp('1'))(/** @type {never} */ (['1', '2', '3', '4'])),
+        lookupRejectsWidth: () => contains(cmp('1'))(/** @type {never} */ (['1', '2', '3', '4'])),
     },
 }

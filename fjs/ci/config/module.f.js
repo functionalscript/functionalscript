@@ -48,7 +48,7 @@ export const wasmPlatformTimeout = /** @type {const} */ (45)
  */
 export const selfCompileTimeout = /** @type {const} */ (90)
 
-export const wasmtime = '51.0.2'
+export const wasmtime = '52.0.0'
 
 export const wasmer = '7.6.0'
 

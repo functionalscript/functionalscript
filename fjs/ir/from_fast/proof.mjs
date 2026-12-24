@@ -2170,8 +2170,8 @@ export const proof = {
     // Each frame of a stack that a loop's parameter of `any` holds is given back.
     boxedLoopsRelease: () => assertEq(grown(fromBoxedLoops(), 'framesNested', 3000), 0),
     // Functions of the module that call each other, each called through its one value, with release and debug heaps alike.
-    groupsRun: () => runPrograms(fromGroups(), groupPrograms, ['parity', 'same']),
-    groupsRunDebug: () => runPrograms(fromGroups(true), groupPrograms, ['parity', 'same']),
+    groupsRun: () => runPrograms(fromGroups(), groupPrograms, ['parity', 'same', 'missing']),
+    groupsRunDebug: () => runPrograms(fromGroups(true), groupPrograms, ['parity', 'same', 'missing']),
     // Guarded calls, with release and debug heaps alike: a callee that is no function throws as JavaScript's does.
     optCallsRun: () => runPrograms(fromOptCalls(), optCallPrograms, ['call', 'member', 'chain', 'thenRead', 'method', 'methodChain', 'stringMethod', 'arrayMethod', 'arrayFilter', 'spreadAny']),
     optCallsRunDebug: () => runPrograms(fromOptCalls(true), optCallPrograms, ['call', 'member', 'chain', 'thenRead', 'method', 'methodChain', 'stringMethod', 'arrayMethod', 'arrayFilter', 'spreadAny']),
