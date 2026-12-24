@@ -81,8 +81,11 @@
  * read, never the largest, so a function costs its size times a logarithm
  * whatever its shape. A read of a borrow of a few owned locals counts as a
  * read of each of them too, so the borrow keeps them while it is read
- * later and no longer; a borrow of more than a few is found from what it
- * reads and asked each time ([todo](./todo/dead-borrowers.md)).
+ * later and no longer. A borrow of more than a few, where each read would
+ * cost that many, keeps what it is read from while it is in scope: a use
+ * there that takes one of them over is a copy, and one of a linear type
+ * is refused. No borrow is noted with all that it leans on through other
+ * borrows, which chains of borrows would make quadratic.
  *
  * New locals are named `$0`, `$1`, … in each function, past any name that
  * the function binds already.
@@ -106,7 +109,7 @@ import { definedBy, equal, fieldName, freshName, interfacesOf, isCopy, isLocalNa
 import { quote, show } from '../print/module.f.js'
 import { concat } from '../../types/list/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
-import { add, among, changedSince, countOf as timesOf, either, has, holding, inOrder, less, list, minus, more, namesIn, noCounts, none, noRow, of, of as of_, once, plus, put, rowOf, take, without } from '../names/module.f.js'
+import { add, among, changedSince, countOf as timesOf, either, has, holding, inOrder, less, list, minus, more, noCounts, none, noRow, of, of as of_, once, plus, put, rowOf, take, without } from '../names/module.f.js'
 import { empty as noRefs } from '../../types/ref_map/module.f.js'
 
 /** No name. @type {readonly string[]} */
@@ -308,19 +311,17 @@ const signatureOf = (env, module, name) => module === 'self' ? assertNotNullish(
 const localOf = (env, x) => assertNotNullish(at(x)(env.locals))
 
 /** The borrows of a few owners, with a local more where it is one that has an owner. @type {(aliased: OrderedMap<readonly string[]>, local: readonly [string, _Local]) => OrderedMap<readonly string[]>} */
-const aliasing = (aliased, [x, l]) => l[0] === 'view' && l[4] !== null && l[4].length !== 0 ? setReplace(x)(l[4])(aliased) : aliased
+const aliasing = (aliased, [x, l]) => l[0] === 'view' && l[1] !== null && l[1].length !== 0 ? setReplace(x)(l[1])(aliased) : aliased
 
 /** A scope with one more local. @type {(env: _Env, x: string, l: _Local) => _Env} */
 const bind = (env, x, l) => ({
     ...env,
     locals: setReplace(x)(l)(env.locals),
     aliased: aliasing(env.aliased, [x, l]),
-    // A borrow of a few owners is found by none: a read of it counts as one of each owner.
-    leaners: l[0] !== 'view' || l[4] !== null ? env.leaners : list(l[3]).flatMap(z => {
-        // found from each local that it reads, and from the owners of a borrow of a few that it reads
-        const of = at(z)(env.locals) ?? null
-        return of !== null && of[0] === 'view' && of[4] !== null ? of[4] : [z]
-    }).reduce((m, z) => setReplace(z)(add(at(z)(m) ?? none, x))(m), env.leaners),
+    // A borrow of more than a few owners keeps what it reads while it is in scope.
+    pinned: l[0] === 'view' && l[1] === null ? either(env.pinned, l[2]) : env.pinned,
+    // A borrow stands for the newest local that it is read from and that a region owns.
+    held: l[0] === 'view' && l[3] !== null ? setReplace(x)(l[3])(env.held) : env.held,
 })
 
 /**
@@ -357,26 +358,6 @@ const ownedWithin = (env, depth) => {
 }
 
 /**
- * The local that a name reads: the local of that name, or for a field `p[k]`
- * of a local that is no product local, the local `p`.
- *
- * @type {(env: _Env, x: string) => _Local}
- */
-const localAt = (env, x) => {
-    const l = at(x)(env.locals)
-    return l !== undefined && l !== null ? l : localAt(env, x.slice(0, x.lastIndexOf('[')))
-}
-
-/** The locals that a local leans on: what a borrow that a `let` binds is read from, and nothing for any other local. @type {(env: _Env, x: string) => Names} */
-const leansOn = (env, x) => {
-    const l = localAt(env, x)
-    return l[0] === 'view' ? l[1] : none
-}
-
-/** Some locals, with those that the products among them lean on. @type {(env: _Env, names: Names) => Names} */
-const leaning = (env, names) => list(names).reduce((r, x) => either(r, leansOn(env, x)), names)
-
-/**
  * The locals that the value of a term is read from, where the value is a
  * counted one that a `let` borrows: a local is read from itself, a `match`
  * from what its arms that complete are, a name that an arm binds standing
@@ -406,38 +387,48 @@ const lentFrom = (env, x) => {
 /** How many owners a borrow may have for a read of it to count as a read of each. @type {number} */
 const fewOwners = 4
 
-/**
- * The owners that a borrow leans on, from the locals that its value is
- * read from: each of those that a region owns, or that is a field of a
- * product local, and the owners of each that is a borrow itself. `null`
- * where they are more than a few, or one of the borrows has more.
- *
- * @type {(env: _Env, reads: Names) => readonly string[] | null}
- */
-const ownersOf = (env, reads) => list(reads).reduce(
-    /** @type {(r: readonly string[] | null, z: string) => readonly string[] | null} */
-    (r, z) => {
-        if (r === null) { return null }
-        // a name of no local is a field of a local that owns nothing
-        const l = at(z)(env.locals) ?? null
-        const found = l === null || l[0] === 'borrow' || (l[0] === 'plain' && !z.includes('[')) ? nothing : l[0] === 'view' ? l[4] : [z]
-        if (found === null) { return null }
-        const all = found.reduce((a, o) => a.includes(o) ? a : [...a, o], r)
-        return all.length > fewOwners ? null : all
+/** The binding of a local that its region owns, or of a name that stands for one; null of any other name. @type {(env: _Env, x: string) => readonly [number, string] | null} */
+const heldAt = (env, x) => at(x)(env.held) ?? null
+
+/** The newest binding among those of some names: of the locals that a region owns and of the names that stand for one. @type {(env: _Env, names: readonly string[]) => readonly [number, string] | null} */
+const newest = (env, names) => names.reduce(
+    /** @type {(r: readonly [number, string] | null, x: string) => readonly [number, string] | null} */
+    (r, x) => {
+        const h = heldAt(env, x)
+        return h !== null && (r === null || h[0] > r[0]) ? h : r
     },
-    nothing)
+    null)
 
 /**
- * A local that borrows the counted value that a term gives: it leans on
- * the locals that the value is read from, and on what those lean on. A
- * read of it counts as a read of each of its owners where they are few,
- * and otherwise it is found from each local that it reads.
+ * What a borrow keeps of one local that its value is read from: the local
+ * where a region owns it or it is a field of a product local, the owners
+ * of a borrow of a few, and nothing of any other; `null` of a borrow of
+ * more than a few, which keeps its own.
+ *
+ * @type {(env: _Env, z: string) => readonly string[] | null}
+ */
+const keptOf = (env, z) => {
+    // a name of no local is a field of a local that owns nothing
+    const l = at(z)(env.locals) ?? null
+    return l === null || l[0] === 'borrow' || (l[0] === 'plain' && !z.includes('[')) ? nothing : l[0] === 'view' ? l[1] : [z]
+}
+
+/**
+ * A local that borrows the counted value that a term gives. Where what it
+ * keeps is a few owners, a read of it counts as a read of each, so that
+ * it keeps them while it is read later. Where they are more, or one of
+ * the borrows that it reads keeps more, it keeps what it reads while it
+ * is in scope, so that a read of it costs nothing of them. It stands for
+ * the newest local that it is read from and that a region owns.
  *
  * @type {(env: _Env, e: Typed) => _Local}
  */
 const viewOf = (env, e) => {
-    const reads = lentFrom(env, e)
-    return ['view', leaning(env, reads), e[0], reads, ownersOf(env, reads)]
+    const reads = list(lentFrom(env, e))
+    const kept = reads.map(z => keptOf(env, z))
+    const all = kept.reduce((r, k) => k === null ? r : k.reduce(add, r), none)
+    const owners = kept.includes(null) || all.size > fewOwners ? null : list(all)
+    return ['view', owners, owners === null ? all : none, newest(env, reads)]
 }
 
 /** A scope with a local more that its region owns, noted with the number of its binding. @type {(env: _Env, x: string) => _Env} */
@@ -452,9 +443,6 @@ const hold = (env, x) => ({ ...env, held: setReplace(x)(/** @type {const} */ ([e
  */
 const aside = env => ({ ...env, since: env.next })
 
-/** The binding of a local that its region owns, or of a name that stands for one; null of any other name. @type {(env: _Env, x: string) => readonly [number, string] | null} */
-const heldAt = (env, x) => at(x)(env.held) ?? null
-
 /**
  * A term whose value is lent, written: refused where the value, of a
  * counted type, is read from a local that the region owns and drops before
@@ -466,7 +454,7 @@ const heldAt = (env, x) => at(x)(env.held) ?? null
  */
 const lentStep = (env, typed, owned, step) => {
     if (!counted(env, typed[0])) { return ok(step) }
-    const found = list(leaning(env, free(env, typed))).flatMap(x => {
+    const found = list(free(env, typed)).flatMap(x => {
         const h = heldAt(env, x)
         return h !== null && h[0] >= env.since && !(holding(owned, h[1]) && !holding(step.owned, h[1])) ? [h[1]] : []
     })
@@ -482,60 +470,19 @@ const chainOf = t => {
 }
 
 /**
- * Whether one of some names is read later through a local that borrows:
- * one that reads the name and is read later, itself or a field of it, or
- * that a borrower so read later reads in turn. `seen` are the borrowers
- * looked at, each of which is looked at once. The walk looks at no more
- * borrowers than there are names read later, and answers `null` where
- * there are more, so that borrowers that are read no more cost a read of
- * the name nothing: the names read later tell then, in `isLentLater`.
- *
- * @type {(env: _Env, names: readonly string[], live: Counts, seen: Names) => readonly [boolean | null, Names]}
- */
-const isReadThrough = (env, names, live, seen) => {
-    let done = seen
-    for (const z of names) {
-        const borrowers = at(z)(env.leaners) ?? none
-        if (done.size + borrowers.size > live.size) { return [null, done] }
-        for (const v of list(borrowers)) {
-            if (!has(done, v)) {
-                done = add(done, v)
-                const l = localOf(env, v)
-                assert(l[0] === 'view')
-                const all = [v, ...pathsOf(v, l[2])]
-                if (all.some(y => timesOf(live, y) > 0)) { return [true, done] }
-                const [found, next] = isReadThrough(env, all, live, done)
-                if (found !== false) { return [found, next] }
-                done = next
-            }
-        }
-    }
-    return [false, done]
-}
-
-/** Whether a name that is read later is a local that borrows, or a field of one, and leans on one of some names. @type {(env: _Env, names: readonly string[]) => (y: string) => boolean} */
-const isLentLater = (env, names) => y => {
-    const l = localAt(env, y)
-    return l[0] === 'view' && names.some(z => has(l[1], z))
-}
-
-/**
  * Whether a local, which `term` reads and which is of a type, is read after
- * a term: itself, a field of it or what it is a field of, or a local that
- * leans on one of those. Its borrowers are walked where they are no more
- * than the names read later, and those names otherwise, so that the cost
- * is that of the fewer. Inside an argument that a call borrows, a local
- * from outside the argument is read after: by the call.
+ * a term: itself, a field of it or what it is a field of, where a read of
+ * a borrow of a few owners counts as one of each. A local that a borrow
+ * of more owners in scope keeps is read after, too, and inside an
+ * argument that a call borrows, so is a local from outside the argument:
+ * by the call.
  *
  * @type {(env: _Env, x: string, term: Term, type: Type, live: _Live) => boolean}
  */
 const isLive = (env, x, term, type, live) => {
     if (live.outer !== null && (at(x)(live.outer) ?? null) !== null) { return true }
     const { after } = live
-    const names = [...chainOf(term), ...pathsOf(x, type)]
-    if (names.some(y => timesOf(after, y) > 0)) { return true }
-    const [found] = isReadThrough(env, names, after, none)
-    return found ?? namesIn(after).some(isLentLater(env, names))
+    return [...chainOf(term), ...pathsOf(x, type)].some(y => timesOf(after, y) > 0 || has(env.pinned, y))
 }
 
 /** The name of the local that a field `key` of the product local `p` is. @type {(p: string, key: string) => string} */
@@ -609,7 +556,7 @@ const localsOf = (env, x, e, lent) => {
 const bindAll = (env, locals) => locals.reduce((r, [k, l]) => bind(r, k, l), env)
 
 /** The owners of the borrow that a `let` binds, where they are few, each of which a read of the borrow counts for. @type {(locals: readonly (readonly [string, _Local])[]) => readonly string[]} */
-const aliasesOf = ([[, l]]) => l[0] === 'view' && l[4] !== null ? l[4] : nothing
+const aliasesOf = ([[, l]]) => l[0] === 'view' && l[1] !== null ? l[1] : nothing
 
 /**
  * Counts without a local of a type and its fields, and without what the
@@ -1171,14 +1118,11 @@ const matchStep = (go, env, mode, operand, arms, owned, live, n) => {
         return { ...live, after: base, into: binder === null ? rest : recounted(rest, reads(env, body), binder, operand[0]) }
     }
     // A name that an arm binds borrows the operand: it stands for the local that the operand is read from.
-    const lender = list(arms.some(([, binder]) => binder !== null) ? leaning(env, free(env, operand)) : none).flatMap(x => {
-        const h = heldAt(env, x)
-        return h === null ? [] : [h]
-    })
+    const lender = naming ? newest(env, list(free(env, operand))) : null
     /** @type {(binder: string) => _Env} */
     const lent = binder => {
         const e = bind(env, binder, ['borrow'])
-        return lender.length === 0 ? e : { ...e, held: setReplace(binder)(lender[0])(e.held) }
+        return lender === null ? e : { ...e, held: setReplace(binder)(lender)(e.held) }
     }
     /** @type {List<readonly [TypedArm, _Step]>} */
     let walked = null
@@ -1319,8 +1263,11 @@ const brStep = (go, env, label, value, owned, n) => {
  * @type {(env: _Env, all: readonly string[], lent: Names) => readonly string[]}
  */
 const unlent = (env, all, lent) => {
-    const borrowed = leaning(env, lent)
-    if (borrowed.size === 0) { return all }
+    if (lent.size === 0) { return all }
+    // what a borrow among them keeps is borrowed with it
+    const kept = list(lent).map(x => keptOf(env, x))
+    const named = kept.reduce((r, k) => k === null ? r : k.reduce(add, r), lent)
+    const borrowed = kept.includes(null) ? either(named, env.pinned) : named
     return all.filter(x => {
         const l = localOf(env, x)
         // an owned field is read by its name and by the names of the products that it is in
@@ -1486,7 +1433,7 @@ const lifetimeFn = (functions, imports, own, guarded) => ([fn, { params, result,
     /** @type {_Mode} */
     const mode = lends === true ? 'read' : 'take'
     /** @type {_Env} */
-    const outside = { fn, functions, imports, own, guarded, taken: boundIn(of(params.map(([k]) => k)), body), locals: fromEntries(locals), frames: null, labels: empty, free: noRefs, aliased: empty, leaners: empty, held: empty, next: 0, since: 0 }
+    const outside = { fn, functions, imports, own, guarded, taken: boundIn(of(params.map(([k]) => k)), body), locals: fromEntries(locals), frames: null, labels: empty, free: noRefs, aliased: empty, pinned: none, held: empty, next: 0, since: 0 }
     const env = entered(outside, 'return', noRow, ['return', mode])
     const odd = list(env.taken).find(x => !isLocalName(x))
     if (odd !== undefined) { return error(notLocal(fn, odd)) }
@@ -1525,7 +1472,7 @@ const lifetimeFn = (functions, imports, own, guarded) => ([fn, { params, result,
  */
 const lifetimeConstant = (functions, imports, own, late) => ([fn, { type, value, guarded }]) => {
     /** @type {_Env} */
-    const env = { fn, functions, imports, own, guarded: late, taken: boundIn(none, value), locals: empty, frames: null, labels: empty, free: noRefs, aliased: empty, leaners: empty, held: empty, next: 0, since: 0 }
+    const env = { fn, functions, imports, own, guarded: late, taken: boundIn(none, value), locals: empty, frames: null, labels: empty, free: noRefs, aliased: empty, pinned: none, held: empty, next: 0, since: 0 }
     const odd = list(env.taken).find(x => !isLocalName(x))
     if (odd !== undefined) { return error(notLocal(fn, odd)) }
     const [plain, n] = named(env, value, 0)

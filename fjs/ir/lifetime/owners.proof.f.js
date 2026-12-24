@@ -11,7 +11,7 @@
 import { assertEq, assertOk } from '../../asserts/module.f.js'
 import { check } from '../check/module.f.js'
 import { any, l0 } from '../l0/module.f.js'
-import { bool, call, field, fn, get, if_, lends, let_, lit, make, match, only, own, u } from '../module.f.js'
+import { bool, call, field, fn, get, if_, lends, let_, lit, make, match, never, only, own, trap, u } from '../module.f.js'
 import { print } from '../print/module.f.js'
 import { lifetime } from './module.f.js'
 
@@ -19,7 +19,8 @@ const string = only(any, 'string')
 
 /**
  * `pick`, `pick2`, `pick5` and `pickAt`, each of which lends the first string
- * that it borrows, `eat`, which owns a string, and `idn`, which reads a number.
+ * that it borrows, `eat`, which owns a string, `idn`, which reads a number, and
+ * `die`, which borrows a string and answers nothing.
  */
 const helpers = /** @type {Module['functions']} */ ([
     ['pick', lends(fn([['s', string]], string, s => s))],
@@ -28,6 +29,7 @@ const helpers = /** @type {Module['functions']} */ ([
     ['pickAt', lends(fn([['s', string], ['n', u(31)]], string, s => s))],
     ['eat', fn([own('s', string)], u(31), s => let_('d', call('Any', 'drop', [s]), () => lit(u(31), 0n)))],
     ['idn', fn([['n', u(31)]], u(31), n => n)],
+    ['die', fn([['s', string]], never, trap('die'))],
 ])
 
 /** A module of the helpers and one function `f` over L0. @type {(params: readonly Param[], result: Type, body: Term) => Module} */
@@ -57,6 +59,9 @@ const eat = s => call('self', 'eat', [s])
 
 /** @type {(n: Term) => Term} */
 const idn = n => call('self', 'idn', [n])
+
+/** @type {(s: Term) => Term} */
+const die = s => call('self', 'die', [s])
 
 /** @type {(s: Term) => Term} */
 const length = s => call('String', 'length', [s])
@@ -136,30 +141,33 @@ export const proof = {
         '        let $1 = Any.drop(t1)',
         '        $0',
     ]),
-    // A borrow of more than a few owners that is read no more keeps none of them.
+    // A borrow of more than a few owners keeps what it is read from while it is in scope, read later or not: each is copied where it is taken over.
     many: () => golden(module_(unit, u(31), five(let_('w', all, () => eat(t1)))), [
         'fn f(c: u(16)) -> u(31) =',
         '    let t1 = String.from_unit(c)',
-        '    let t2 = String.from_unit(c)',
-        '    let $6 =',
-        '        let t3 = String.from_unit(c)',
-        '        let $4 =',
-        '            let t4 = String.from_unit(c)',
-        '            let $2 =',
-        '                let t5 = String.from_unit(c)',
-        '                let $0 =',
-        '                    let w = pick5(t1, t2, t3, t4, t5)',
-        '                    eat(t1)',
-        '                let $1 = Any.drop(t5)',
-        '                $0',
-        '            let $3 = Any.drop(t4)',
-        '            $2',
-        '        let $5 = Any.drop(t3)',
-        '        $4',
-        '    let $7 = Any.drop(t2)',
-        '    $6',
+        '    let $8 =',
+        '        let t2 = String.from_unit(c)',
+        '        let $6 =',
+        '            let t3 = String.from_unit(c)',
+        '            let $4 =',
+        '                let t4 = String.from_unit(c)',
+        '                let $2 =',
+        '                    let t5 = String.from_unit(c)',
+        '                    let $0 =',
+        '                        let w = pick5(t1, t2, t3, t4, t5)',
+        '                        eat(Any.dup(t1))',
+        '                    let $1 = Any.drop(t5)',
+        '                    $0',
+        '                let $3 = Any.drop(t4)',
+        '                $2',
+        '            let $5 = Any.drop(t3)',
+        '            $4',
+        '        let $7 = Any.drop(t2)',
+        '        $6',
+        '    let $9 = Any.drop(t1)',
+        '    $8',
     ]),
-    // One that is read later keeps each.
+    // So it does where it is read later.
     manyRead: () => golden(module_(unit, u(31), five(let_('w', all, w => let_('n', eat(t1), () => length(w))))), [
         'fn f(c: u(16)) -> u(31) =',
         '    let t1 = String.from_unit(c)',
@@ -186,32 +194,35 @@ export const proof = {
         '    let $9 = Any.drop(t1)',
         '    $8',
     ]),
-    // One that is read no more keeps none, whatever else is read later.
+    // And whatever else is read later.
     manyBeside: () => golden(module_(unit, u(31), five(let_('w', all, () => let_('n', eat(t1), n => let_('m', length(t2), () => idn(n)))))), [
         'fn f(c: u(16)) -> u(31) =',
         '    let t1 = String.from_unit(c)',
-        '    let t2 = String.from_unit(c)',
-        '    let $6 =',
-        '        let t3 = String.from_unit(c)',
-        '        let $4 =',
-        '            let t4 = String.from_unit(c)',
-        '            let $2 =',
-        '                let t5 = String.from_unit(c)',
-        '                let $0 =',
-        '                    let w = pick5(t1, t2, t3, t4, t5)',
-        '                    let n = eat(t1)',
-        '                    let m = String.length(t2)',
-        '                    idn(n)',
-        '                let $1 = Any.drop(t5)',
-        '                $0',
-        '            let $3 = Any.drop(t4)',
-        '            $2',
-        '        let $5 = Any.drop(t3)',
-        '        $4',
-        '    let $7 = Any.drop(t2)',
-        '    $6',
+        '    let $8 =',
+        '        let t2 = String.from_unit(c)',
+        '        let $6 =',
+        '            let t3 = String.from_unit(c)',
+        '            let $4 =',
+        '                let t4 = String.from_unit(c)',
+        '                let $2 =',
+        '                    let t5 = String.from_unit(c)',
+        '                    let $0 =',
+        '                        let w = pick5(t1, t2, t3, t4, t5)',
+        '                        let n = eat(Any.dup(t1))',
+        '                        let m = String.length(t2)',
+        '                        idn(n)',
+        '                    let $1 = Any.drop(t5)',
+        '                    $0',
+        '                let $3 = Any.drop(t4)',
+        '                $2',
+        '            let $5 = Any.drop(t3)',
+        '            $4',
+        '        let $7 = Any.drop(t2)',
+        '        $6',
+        '    let $9 = Any.drop(t1)',
+        '    $8',
     ]),
-    // A borrow of many that reads a borrow of a few is found from the owner of that one.
+    // A borrow of many that reads a borrow of a few keeps the owners of that one.
     manyOfFew: () => golden(module_(unit, u(31), five(let_('x', pick(t1), x => let_('w', pick5(x, t2, t3, t4, t5), w => let_('n', eat(t1), () => length(w)))))), [
         'fn f(c: u(16)) -> u(31) =',
         '    let t1 = String.from_unit(c)',
@@ -239,7 +250,7 @@ export const proof = {
         '    let $9 = Any.drop(t1)',
         '    $8',
     ]),
-    // A borrow that reads a borrow of many is one of many, found from it and from what it reads besides.
+    // A borrow that reads a borrow of many is one of many: it keeps what it reads besides, and the other keeps its own.
     fewOfMany: () => golden(module_(unit, u(31), five(let_('w', all, w => let_('y', pick2(w, t1), y => let_('n', eat(t1), () => let_('m', eat(t2), () => length(y))))))), [
         'fn f(c: u(16)) -> u(31) =',
         '    let t1 = String.from_unit(c)',
@@ -297,7 +308,32 @@ export const proof = {
         '    let $9 = Any.drop(t1)',
         '    $8',
     ]),
-    // Of two borrows of many, the one read later keeps what both lean on.
+    // Where the scope of the borrow ends, what it kept moves at its last use again.
+    manyEnds: () => golden(module_(unit, u(31), five(let_('n', let_('w', all, w => length(w)), () => eat(t1)))), [
+        'fn f(c: u(16)) -> u(31) =',
+        '    let t1 = String.from_unit(c)',
+        '    let t2 = String.from_unit(c)',
+        '    let $6 =',
+        '        let t3 = String.from_unit(c)',
+        '        let $4 =',
+        '            let t4 = String.from_unit(c)',
+        '            let $2 =',
+        '                let t5 = String.from_unit(c)',
+        '                let $0 =',
+        '                    let n =',
+        '                        let w = pick5(t1, t2, t3, t4, t5)',
+        '                        String.length(w)',
+        '                    eat(t1)',
+        '                let $1 = Any.drop(t5)',
+        '                $0',
+        '            let $3 = Any.drop(t4)',
+        '            $2',
+        '        let $5 = Any.drop(t3)',
+        '        $4',
+        '    let $7 = Any.drop(t2)',
+        '    $6',
+    ]),
+    // Two borrows of many keep the same.
     manyTwice: () => golden(module_(unit, u(31), five(let_('w1', all, w1 => let_('w2', all, () => let_('n', eat(t1), () => length(w1)))))), [
         'fn f(c: u(16)) -> u(31) =',
         '    let t1 = String.from_unit(c)',
@@ -324,6 +360,28 @@ export const proof = {
         '        $6',
         '    let $9 = Any.drop(t1)',
         '    $8',
+    ]),
+    // A call that answers nothing leaves what a borrow that it borrows keeps, and drops the rest first.
+    neverFew: () => golden(module_(unit, u(31), let_('t1', made, () => let_('t2', made, () => let_('x', pick(t1), x => die(x))))), [
+        'fn f(c: u(16)) -> u(31) =',
+        '    let t1 = String.from_unit(c)',
+        '    let t2 = String.from_unit(c)',
+        '    let x = pick(t1)',
+        '    let $0 = Any.drop(t2)',
+        '    die(x)',
+    ]),
+    // So it leaves what a borrow of many in scope keeps.
+    neverMany: () => golden(module_(unit, u(31), five(let_('w', all, w => let_('t6', made, () => die(w))))), [
+        'fn f(c: u(16)) -> u(31) =',
+        '    let t1 = String.from_unit(c)',
+        '    let t2 = String.from_unit(c)',
+        '    let t3 = String.from_unit(c)',
+        '    let t4 = String.from_unit(c)',
+        '    let t5 = String.from_unit(c)',
+        '    let w = pick5(t1, t2, t3, t4, t5)',
+        '    let t6 = String.from_unit(c)',
+        '    let $0 = Any.drop(t6)',
+        '    die(w)',
     ]),
     // Inside an argument that a call borrows, a local from outside it is read after: by the call.
     argument: () => golden(module_([own('s', string)], u(31), idn(eat(get('s')))), [
