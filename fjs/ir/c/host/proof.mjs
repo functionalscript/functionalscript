@@ -416,6 +416,18 @@ export const proof = {
             }
         })
     },
+    // A pipe has no size to refuse before the read, so `readFile` refuses the bytes past its bound, as Node's runner does.
+    pipe: async () => {
+        if (compilers.length === 0) { return }
+        const checked = await programOf(fileURLToPath(new URL('./failures.f.js', import.meta.url).href))
+        builds(checked, [], ['effects.c', 'main.c'], (exe, dir, cc) => {
+            assert.equal(spawnSync('mkfifo', [`${cc}.pipe`], { cwd: dir }).status, 0)
+            for (const [size, out] of /** @type {const} */ ([[131_072, 'readFile ok\n'], [131_073, 'readFile undefined: the array is too big\n']])) {
+                const ran = spawnSync('sh', ['-c', 'head -c "$1" /dev/zero > "$2" & exec "$0" readFile "$2"', exe, `${size}`, `${cc}.pipe`], { encoding: 'utf8', cwd: dir })
+                assert.deepEqual([ran.status, ran.stdout], [0, out], cc)
+            }
+        })
+    },
     // A program's exit code is an integer that `int` holds, and what is none ends the run.
     exitCode: () => {
         if (compilers.length === 0) { return }

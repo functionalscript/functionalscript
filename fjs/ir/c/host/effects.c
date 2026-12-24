@@ -308,14 +308,14 @@ static uint64_t fjshost_written(int fd, int written) {
     return fjshost_close(fd) != 0 ? fjshost_errno_error(errno, "close", NULL) : fjshost_ok(FJS_UNDEFINED);
 }
 
-/* The bytes of the file at `path`, or -1 with errno set and `syscall` the call that failed: `open` of the path, or `read` or `close` of the open file. */
-static int fjshost_read_all(const char *path, fjshost_bytes *b, const char **syscall) {
+/* The bytes of the file at `path`, all of them or, past `most`, some more than `most`; or -1 with errno set and `syscall` the call that failed: `open` of the path, or `read` or `close` of the open file. */
+static int fjshost_read_all(const char *path, size_t most, fjshost_bytes *b, const char **syscall) {
     *syscall = "open";
     int fd = open(path, O_RDONLY);
     if (fd < 0) { return -1; }
     uint8_t chunk[65536];
     *syscall = "read";
-    for (;;) {
+    while (b->n <= most) {
         ssize_t n = read(fd, chunk, sizeof chunk);
         if (n < 0) { if (errno == EINTR) { continue; } int e = errno; close(fd); errno = e; return -1; }
         if (n == 0) { break; }
@@ -374,7 +374,10 @@ static uint64_t fjshost_command_read_file(uint64_t payload) {
     }
     fjshost_bytes b = { 0 };
     const char *syscall;
-    r = fjshost_read_all(path, &b, &syscall) != 0 ? fjshost_read_error(syscall, path) : fjshost_ok(fjshost_vec(b.p, b.n));
+    // `stat` tells no size of a pipe, and a file may grow after it
+    r = fjshost_read_all(path, FJS_MAX_VEC_BYTES, &b, &syscall) != 0 ? fjshost_read_error(syscall, path)
+        : b.n > FJS_MAX_VEC_BYTES ? fjshost_message_error("the array is too big")
+        : fjshost_ok(fjshost_vec(b.p, b.n));
     free(b.p);
     free(path);
     return r;
@@ -394,7 +397,7 @@ static uint64_t fjshost_command_read_whole(uint64_t payload) {
     }
     fjshost_bytes b = { 0 };
     const char *syscall;
-    if (fjshost_read_all(path, &b, &syscall) != 0) { r = fjshost_read_error(syscall, path); free(b.p); free(path); return r; }
+    if (fjshost_read_all(path, SIZE_MAX, &b, &syscall) != 0) { r = fjshost_read_error(syscall, path); free(b.p); free(path); return r; }
     uint32_t n = (uint32_t)((b.n + FJS_MAX_VEC_BYTES - 1) / FJS_MAX_VEC_BYTES);
     uint64_t *chunks = malloc((n + 1) * sizeof *chunks);
     if (chunks == NULL) { fjs_fail("effects: out of memory"); }
