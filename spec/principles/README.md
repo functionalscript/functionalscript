@@ -37,13 +37,10 @@ component of a recognized pattern that lowers to a FunctionalScript primitive
 — the bracketed `__proto__` key ([below](../values/objects/README.md#the-__proto__-key)) is the current
 example.
 
-**Every pattern instruction must be recognized after statement and expression
-structure is known.** The parser owns JavaScript's syntax, line-terminator
-restrictions and statement boundaries. Pattern recognition operates on that
-parsed structure with validated binding relationships; it never reinterprets
-source tokens, joins statements or repairs syntax. Syntactic recognition does
-not by itself admit a construct into FunctionalScript: the complete pattern
-must pass the whitelist, and protected operations cannot escape it.
+Pattern recognition must respect JavaScript's syntax, statement boundaries,
+expression structure, and binding relationships. Recognizing a syntactic
+pattern does not make it valid FunctionalScript: the complete pattern must pass
+the whitelist.
 
 Outside the explicitly specified exceptions, rule 2 also decides what to do
 when JavaScript gives one text a meaning FunctionalScript cannot reproduce:
