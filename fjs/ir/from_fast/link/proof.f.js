@@ -739,6 +739,7 @@ export const proof = {
                 ['Ref', { abi: 'fjs:l0', types: [], functions: [['dup_ref', sig], ['drop_ref', { params: [['b', u(64)]], result: unit }], ['same_ref', { params: [['a', u(64)], ['b', u(64)]], result: u(32) }], ['kind_ref', { params: [['b', u(64)]], result: u(32) }]] }],
                 ['Functions', { abi: 'fjs:l0', types: [], functions: [['length', sig], ['text', sig], ['call', { params: [['f', u(64)], ['args', u(64)]], result: u(64) }]] }],
                 ['Native', { abi: 'fjs:l1-native', types: [], functions: [['numberToString', sig], ['numberPower', signature([['a', f64], ['b', f64]], f64)]] }],
+                ['Other', { abi: 'test:other', types: [], functions: [['row', sig]] }],
             ],
             constants: [['#c', { type: u(64), value: call('Ref', 'dup_ref', [constant('Functions', 'length')]) }]],
             functions: [
@@ -755,7 +756,7 @@ export const proof = {
             exports: [],
         })
         assertEq(named.imports.map(([k, i]) => `${k}:${i.abi}:${i.functions.map(([n]) => n).join(',')}`).join(' '),
-            'Ref:fjs:host:fn_dup,fn_drop,fn_same,kind_ref Functions:fjs:host:fn_length,fn_text,fn_call Native:fjs:host:pow')
+            'Ref:fjs:host:fn_dup,fn_drop,fn_same,kind_ref Functions:fjs:host:fn_length,fn_text,fn_call Native:fjs:host:pow Other:test:other:row')
         assertEq(named.functions.map(([k, f]) => `${k}:${f.body[0] === 'call' ? `${f.body[1]}.${f.body[2]}` : f.body[0]}`).join(' '),
             'dup:Ref.fn_dup drop:Ref.fn_drop same:Ref.fn_same kind:Ref.kind_ref len:Functions.fn_length txt:Functions.fn_text go:Functions.fn_call pow:Native.pow id:get')
         assertEq(named.constants?.[0]?.[1].value[0] === 'call' ? `${named.constants[0][1].value[1]}.${named.constants[0][1].value[2]}` : '', 'Ref.fn_dup')

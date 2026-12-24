@@ -682,7 +682,8 @@ const namedHost = walked(t => t[0] === 'call' ? ['call', t[1], hostRow(t[1], t[2
  * take `fn_dup`, `fn_drop`, `fn_length`, `fn_text`, `fn_call` and `fn_same`.
  * Of L1's native rows, which linking has replaced by bodies of the IR, the
  * host's `pow` alone is left, and moves there too.
- * `kind_ref`, `memory`, `table`, `data_base` and `table_base` keep their names.
+ * `kind_ref`, `memory`, `table`, `data_base` and `table_base` keep their names,
+ * and an import of any other ABI keeps that.
  * Calls and constants of those rows follow the new names. A module that is
  * not a linked program keeps the L0 names.
  *
@@ -692,7 +693,7 @@ export const nameHost = program => ({
     ...program,
     imports: program.imports.map(([k, i]) => /** @type {const} */ ([k, {
         ...i,
-        abi: 'fjs:host',
+        abi: i.abi === 'fjs:l0' || i.abi === 'fjs:l1-native' ? 'fjs:host' : i.abi,
         functions: i.functions.flatMap(([name, s]) => {
             const row = hostRow(k, name)
             return i.abi === 'fjs:l1-native' && row === name ? [] : [/** @type {const} */ ([row, s])]
