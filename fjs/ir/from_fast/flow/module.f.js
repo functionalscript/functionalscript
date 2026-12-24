@@ -71,7 +71,11 @@ export const returned = (scope, x) => {
 }
 
 /** What a binding stands for, or `null` for one from outside the function. @type {(scope: _Scope, b: BindingId) => _Meaning | null} */
-export const meaning = (scope, b) => scope.bindings.find(([x]) => x === b)?.[1] ?? scope.outer(b)
+export const meaning = (scope, b) => {
+    // a loop, not `find`: a scope holds many bindings, and each name that a function reads is looked for here
+    for (const m of scope.bindings) { if (m[0] === b) { return m[1] } }
+    return scope.outer(b)
+}
 
 /** What the callee of a call stands for: a binding, or an import that a constant's term reads where it calls it. @type {(scope: _Scope, callee: Value) => _Meaning | null} */
 export const calleeOf = (scope, callee) => callee instanceof Array && callee[0] === 'ref' ? meaning(scope, callee[1]) : scope.imported(callee)

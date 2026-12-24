@@ -179,11 +179,26 @@ const unmade = (env, t, v) => {
         : null
 }
 
+/**
+ * Whether `only` names some of `variants`, in their order: then each of its
+ * names is a variant and, as an interface names its variants once each, none
+ * is there twice.
+ *
+ * @type {(only: readonly string[], variants: readonly string[]) => boolean}
+ */
+const inOrder = (only, variants) => {
+    let j = 0
+    for (const v of variants) { if (v === only[Number(j)]) { j += 1 } }
+    return j === only.length
+}
+
 /** Why a module may not write a sealed type, or `null` where it may: an imported type, with some of its variants, each once. @type {(env: _Env, t: Sealed) => string | null} */
 const unsealed = (env, t) => {
     const d = definition(env, t)
     if (d[0] === 'error') { return d[1] }
     const only = t[3] ?? d[1].variants
+    // Every type that a pass makes names its variants so, and it is asked about at each term of the type.
+    if (only.length !== 0 && inOrder(only, d[1].variants)) { return null }
     const stranger = only.find(v => !d[1].variants.includes(v))
     const twice = only.find((v, k) => only.indexOf(v) !== k)
     return only.length === 0 ? `${show(t)} holds no value`
