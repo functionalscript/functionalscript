@@ -11,7 +11,8 @@
  */
 
 import { mapOk } from '../../../types/result/module.f.js'
-import { typeOf, withLocals } from '../../check/module.f.js'
+import { typeOf } from '../../check/module.f.js'
+import { withLocals } from '../../check/scope/module.f.js'
 import { any, kinds } from '../../l0/module.f.js'
 import { match, only } from '../../module.f.js'
 import { show } from '../../print/module.f.js'

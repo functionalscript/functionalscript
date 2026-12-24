@@ -33,7 +33,8 @@ import { assertNotNullish } from '../../asserts/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 import { isAllowedCall } from '../../js/prototype/module.f.js'
 import { error, mapOk, ok, okList, okThen } from '../../types/result/module.f.js'
-import { extend, guardLate, prepare, typeOf, withLabels, withLocals } from '../check/module.f.js'
+import { extend, guardLate, prepare, typeOf } from '../check/module.f.js'
+import { withLabels, withLocals } from '../check/scope/module.f.js'
 import { any, array, builder, func, kinds, l0, object, string } from '../l0/module.f.js'
 import {
     add, bool, call, cast, codeOf, collect, constant, div, eq, equal, exact, f64, f64c, false_, field, float, fn, get, if_, le, let_, lit, loop, lt,
@@ -53,7 +54,7 @@ import { represent } from './d1/module.f.js'
 import { lengthRead } from './reads/module.f.js'
 import { everyLoop, filterLoops, locals as callbackLocals, names as callbackNames } from './callbacks/module.f.js'
 import { arrayBuilderOf, arrayBuilt, objectBuilderOf, objectBuilt } from './spread/module.f.js'
-import { bindTerm, castCall, getOf, hasFunction, isPure, isSpread, l1Of, linking, pure, refuse, settled, settledDeep, settledParts, signatureOf, standIn, standsFor, values } from './scope/module.f.js'
+import { bindTerm, castCall, getOf, hasFunction, isPure, isSpread, l1Of, letIn, linking, pure, refuse, settled, settledDeep, settledParts, signatureOf, standIn, standsFor, typeHint, values } from './scope/module.f.js'
 import { components, compose } from './composition/module.f.js'
 import { iface as arraysIface } from '../runtime/containers/module.f.js'
 import { whole } from './whole/module.f.js'
@@ -65,7 +66,7 @@ import { freeBindings } from '../../js/ast/control/module.f.js'
 import { closuresOf, groupFrame, member } from './group/module.f.js'
 import { answered, calledOnce } from './fresh/module.f.js'
 import { guarded, guardedMethod, unstep } from './guard/module.f.js'
-import { aligned, anyOf, globals, binary, bind, bindAll, boxedFor, boxedParts, boxes, breaks, calleeOf, calling, choiceOf, builtOf, codeParams, fixedCall, fixedOf, madeOf, comparable, completes, condition, count, exceeds, exitTerm, firstCast, framedRecord, holding, indexed, left, local, loopTerm, loose, meaning, nameOf, narrow, objectOfRecord, outlinedCall, calledOf, memberOf, ofConstant, pickedOf, readsLocal, recordsIn, same, sameTerm, sequence, spreadBy, spreadObject, spreadRecords, stringIs, unary, unwrapped, viaL1, yieldsNone } from './flow/module.f.js'
+import { anyOf, globals, binary, bind, bindAll, boxedFor, boxedParts, boxes, breaks, calleeOf, calling, choiceOf, builtOf, codeParams, fixedCall, fixedOf, madeOf, comparable, completes, condition, conditional, count, exceeds, exitTerm, firstCast, framedRecord, holding, indexed, leftOf, local, loopTerm, loose, meaning, nameOf, narrow, objectOfRecord, outlinedCall, calledOf, memberOf, ofConstant, pickedOf, readsLocal, recordsIn, same, sameTerm, sequence, spreadBy, spreadObject, spreadRecords, stringIs, unary, unwrapped, viaL1, yieldsNone } from './flow/module.f.js'
 import { boundHelpers, boundStatics, helperBodies, helperLength } from './bind/module.f.js'
 import { helperCode, helperCodeOf, helperFrame, helperValueOf } from './bound/module.f.js'
 
@@ -135,7 +136,7 @@ const defineFunction = (lowerValue, scope, b, f, rest) => {
     const inner = { ...scope, ir: withLocals(ir, [/** @type {const} */ ([name, func])]), depth: depth + 1 }
     const body = rest(standsFor(inner, b, inlined.self === null ? ['closure', inlined, name] : ['local', name]))
     if (body[0] === 'error') { return body }
-    return ok(readsLocal(name)(body[1]) ? let_(name, made[1], body[1]) : body[1])
+    return readsLocal(name)(body[1]) ? letIn(scope, name, made[1], func, body) : body
 }
 
 /** What a parameter stands for where its argument does nothing: the local that the argument reads, or its term. @type {(x: Term) => _Meaning} */
@@ -178,7 +179,7 @@ const inlineTermsBy = (lowerStatement, lowerBlock) => (lowerValue, scope, f, xs,
         inlining: [f, ...scope.inlining],
         returnTo,
     }
-    const ended = okThen(left(scope, returnTo, 'an inlined function whose returns before the end of its body'))
+    const ended = leftOf(scope, returnTo, 'an inlined function whose returns before the end of its body')
     if (end === null) { return ended(lowerBlock(lowerValue, inner, f.body, ['return'])) }
     const [statements, rest] = end
     return ended(sequence(lowerStatement, lowerValue, lowerBlock, inner, statements, ['return'], rest))
@@ -243,7 +244,8 @@ const defineAnswer = (lowerStatement, lowerBlock, lowerValue, scope, b, v, rest)
         const name = `#${s.depth}`
         const inner = standsFor(within(scope)({ ...s, ir: withLocals(s.ir, [/** @type {const} */ ([name, func])]), depth: s.depth + 1 }),
             b, ['closure', g, name, s])
-        return mapOk(/** @type {(t: Term) => Term} */ (t => readsLocal(name)(t) ? let_(name, made[1], t) : t))(rest(inner))
+        const body = rest(inner)
+        return body[0] === 'error' || !readsLocal(name)(body[1]) ? body : letIn(s, name, made[1], func, body)
     }
     // What follows is lowered once, so an object among the arguments is built before it, for every use.
     return settled(lowerValue, scope, [...given, ...f.parameters.slice(given.length).map(() => undefined)], (s, xs) =>
@@ -295,7 +297,7 @@ const statement = (lowerValue, lowerBlock, scope, s, tail, rest) => {
                 /** Where an arm yields, a record of the results' values, which it binds as the arms' tail does. @type {_Tail} */
                 const made = ['rest', results, next => mapOk(/** @type {(xs: readonly Term[]) => Term} */ (xs => make(xs.map((x, j) => /** @type {const} */ ([`${j}`, x])))))(values(lowerValue, next, results.map(r => /** @type {Value} */ (['ref', r])))), ['value']]
                 const x = choiceOf(lowerValue, scope, c, () => lowerBlock(lowerValue, scope, a, made), () => lowerBlock(lowerValue, scope, b, made))
-                return x[0] === 'error' ? x : bindTerm(scope, x[1], (next, name) => bindAll(next, results, results.map((_, j) => field(get(name), `${j}`)), rest))
+                return x[0] === 'error' ? x : bindTerm(scope, x[1], (next, name) => bindAll(next, results, results.map((_, j) => field(get(name), `${j}`)), rest), typeHint(x))
             }
             if (results.length !== 1 || breaks(a) || breaks(b)) {
                 // One arm completes, of other than one result or where an arm may break: where it yields, it binds the
@@ -1008,7 +1010,7 @@ const callTerm = (lowerValue, scope, callee, items) => {
             const name = scope.outline === undefined || t[0] === 'error' || !pastLimit(scope, t[1]) ? null : scope.outline.nameOf(m[1])
             if (name === null) { return t }
             return okThen(/** @type {(xs: readonly Term[]) => Result<Term, string>} */ (xs => {
-                const o = outlinedCall(scope, name, xs, /** @type {Term} */ (t[1]))
+                const o = outlinedCall(scope, name, xs, t)
                 return o === null ? t : ok(o)
             }))(values(lowerValue, scope, vs))
         }
@@ -1174,10 +1176,10 @@ const value = (scope, v) => {
         case 'block': { return block(value, scope, v[1], ['value']) }
         case 'if': { return choice(value, block, scope, v[1], v[2], v[3], ['value']) }
         case '?:': {
-            const parts = values(value, scope, [v[1], v[2], v[3]])
+            const rs = [v[1], v[2], v[3]].map(x => value(scope, x))
+            const parts = okList(rs)
             if (parts[0] === 'error') { return parts }
-            const [left, right] = aligned(scope, parts[1][1], parts[1][2])
-            return ok(if_(condition(scope, parts[1][0]), left, right))
+            return conditional(scope, condition(scope, parts[1][0], typeHint(rs[0])), parts[1][1], parts[1][2], typeHint(rs[1]), typeHint(rs[2]))
         }
         // `&&`, `||` and `??` as the conditional each selects with, the left
         // value named by a stand-in: the right operand is an arm, lowered
@@ -1193,7 +1195,7 @@ const value = (scope, v) => {
         // `+x`: a float as it is, and L1's `toNumber` of the operand boxed, which throws for a bigint as `+` does.
         case '+': {
             return v.length === 3 ? viaL1(value, scope, 'add', numeric, [v[1], v[2]], inOrder(add)) ?? binary(value, scope, add, v[1], v[2])
-                : viaL1(value, scope, 'toNumber', ts => ts.every(isFloat), [v[1]], (xs, ts) => pickedOf(scope, '+', ts[0], xs[0], floatItself)) ?? unary(value, scope, '+', v[1], floatItself)
+                : viaL1(value, scope, 'toNumber', floats, [v[1]], (xs, ts) => pickedOf(scope, '+', ts[0], xs[0], floatItself)) ?? unary(value, scope, '+', v[1], floatItself)
         }
         case '!': {
             /** @type {(t: Type, x: Term) => Term | null} */

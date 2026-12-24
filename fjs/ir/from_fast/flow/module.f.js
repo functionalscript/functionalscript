@@ -17,11 +17,12 @@
 
 import { assertNotNullish } from '../../../asserts/module.f.js'
 import { error, mapOk, ok, okList, okThen } from '../../../types/result/module.f.js'
-import { exitTypes, joinTypes, typeOf, withLocals, withLabels } from '../../check/module.f.js'
+import { exitTypes, joinTypes, typeOf } from '../../check/module.f.js'
+import { ifType, withLabels, withLocals } from '../../check/scope/module.f.js'
 import { any, func, kinds, object, string } from '../../l0/module.f.js'
 import { block, bool, br, call, cast, constant, eq, equal, exact, f64, false_, get, if_, let_, lit, loop, lt, make, match, n, ne, next, not, only, product, return_, terms, throw_, true_, u } from '../../module.f.js'
 import { asAny, boolean, isAny, isFloat, numbered, numberPath, numeric } from '../numbers/module.f.js'
-import { bindTerm, casts, getOf, isPure, l1Of, linking, pure, refuse, settled, signatureOf, standsFor, values } from '../scope/module.f.js'
+import { bindTerm, casts, getOf, isPure, l1Of, linking, okTyped, pure, refuse, settled, signatureOf, standsFor, typeHint, values } from '../scope/module.f.js'
 import { objectBuilderOf, objectBuilt } from '../spread/module.f.js'
 import { arities } from '../../runtime/containers/module.f.js'
 import { show } from '../../print/module.f.js'
@@ -31,17 +32,24 @@ import { localOf } from '../view/module.f.js'
 /** A count in a message: `one parameter`, `2 values`. @type {(k: number, noun: string) => string} */
 export const count = (k, noun) => k === 1 ? `one ${noun}` : `${k} ${noun}s`
 
+/** The type of a lowered term in the scope that it was lowered in: the one that came with it, or the checker's. @type {(scope: _Scope, r: Result<Term, string>) => Result<Type, string>} */
+export const typeIn = (scope, r) => {
+    if (r[0] === 'error') { return r }
+    const known = typeHint(r)
+    return known === undefined ? typeOf(scope.ir)(r[1]) : ok(known)
+}
+
 /**
  * The condition of a choice: a `bool`, or, in a program that links L1, L1's
  * `toBoolean` of a value of `any`, or of a float boxed as one, as
  * JavaScript reads one.
  *
- * @type {(scope: _Scope, c: Term) => Term}
+ * @type {(scope: _Scope, c: Term, known?: Type) => Term}
  */
-export const condition = (scope, c) => {
+export const condition = (scope, c, known) => {
     const f = l1Of(scope, 'toBoolean')
     if (f === null) { return c }
-    const t = typeOf(scope.ir)(c)
+    const t = known === undefined ? typeOf(scope.ir)(c) : ok(known)
     const x = t[0] === 'error' || equal(t[1], bool) ? null : asAny(t[1], c)
     return x === null ? c : call('self', f, [x])
 }
@@ -88,7 +96,7 @@ export const bind = (scope, b, r, rest) => {
     if (r[0] === 'error') { return r }
     const [, x] = r
     return x[0] === 'get' ? rest(standsFor(scope, b, ['local', x[1]]))
-        : bindTerm(scope, x, (next, name) => rest(standsFor(next, b, ['local', name])))
+        : bindTerm(scope, x, (next, name) => rest(standsFor(next, b, ['local', name])), typeHint(r))
 }
 
 /**
@@ -239,29 +247,65 @@ const madeObject = (scope, x) => {
     }
 }
 
+/** The local that stands for a term of a known type where a term around it is typed. */
+const standInLocal = /** @type {const} */ ('#typed')
+
+/**
+ * The type of an arm that {@link alignedTyped} made of one of type `t`: of
+ * a float or a boolean boxed, the type of the box of a local of `t`, which
+ * reads none of the arm; of a record made an object, the type of the term.
+ *
+ * @type {(scope: _Scope, t: Type, made: Term) => Type | null}
+ */
+const boxedType = (scope, t, made) => {
+    const boxed = asAny(t, get(standInLocal))
+    const r = boxed === null ? typeOf(scope.ir)(made) : typeOf(withLocals(scope.ir, [[standInLocal, t]]))(boxed)
+    return r[0] === 'error' ? null : r[1]
+}
+
 /**
  * Two arms of an `if` at the same type: a float or boolean that meets
  * `any` is boxed
  * ([definition.md's rule 6](../../../doc/sasha-gil/ir/definition.md#from-normalized-fast-to-the-ir)).
  *
- * @type {(scope: _Scope, a: Term, b: Term) => readonly [Term, Term]}
+ * Each arm comes with its type in the scope, where the caller knows it, and
+ * goes with the type of what it became, or `null` where that is not known.
+ *
+ * @type {(scope: _Scope, a: Term, b: Term, knownA?: Type, knownB?: Type) => readonly [Term, Term, Type | null, Type | null]}
  */
-export const aligned = (scope, a, b) => {
+export const alignedTyped = (scope, a, b, knownA, knownB) => {
     // Leave an arm that typeOf cannot place yet under `scope.ir` (a nested
     // `br` to a loop label inside a non-transfer arm, as in a chain of
     // `if`s that ends in continue), and an arm that no `any` holds, as they
     // are: the checker types every arm again and refuses arms that no one
     // type holds, so nothing is boxed wrongly or let through.
-    const ta = typeOf(scope.ir)(a)
-    const tb = typeOf(scope.ir)(b)
-    if (ta[0] === 'error' || tb[0] === 'error') { return [a, b] }
+    const ta = knownA === undefined ? typeOf(scope.ir)(a) : ok(knownA)
+    const tb = knownB === undefined ? typeOf(scope.ir)(b) : ok(knownB)
+    if (ta[0] === 'error' || tb[0] === 'error') { return [a, b, null, null] }
     // In a program, arms of two other types, a float and a boolean, meet as `any` too.
     const both = linking(scope) && !equal(ta[1], tb[1])
     // A record literal that meets `any` is the object that JavaScript makes there.
     const left = both || isAny(tb[1]) ? asAny(ta[1], a) ?? (isAny(tb[1]) ? madeObject(scope, a) : null) : a
     const right = both || isAny(ta[1]) ? asAny(tb[1], b) ?? (isAny(ta[1]) ? madeObject(scope, b) : null) : b
-    if (left === null || right === null) { return [a, b] }
+    if (left === null || right === null) { return [a, b, ta[1], tb[1]] }
+    return [left, right, left === a ? ta[1] : boxedType(scope, ta[1], left), right === b ? tb[1] : boxedType(scope, tb[1], right)]
+}
+
+/** {@link alignedTyped}'s arms. @type {(scope: _Scope, a: Term, b: Term) => readonly [Term, Term]} */
+export const aligned = (scope, a, b) => {
+    const [left, right] = alignedTyped(scope, a, b)
     return [left, right]
+}
+
+/**
+ * The `if` of a condition and two arms that do not transfer, aligned, with
+ * its type where the arms' types tell it.
+ *
+ * @type {(scope: _Scope, cond: Term, x: Term, y: Term, knownX?: Type, knownY?: Type) => Result<Term, string>}
+ */
+export const conditional = (scope, cond, x, y, knownX, knownY) => {
+    const [left, right, tl, tr] = alignedTyped(scope, x, y, knownX, knownY)
+    return okTyped(if_(cond, left, right), tl === null || tr === null ? null : ifType(scope.ir)(cond, tl, tr))
 }
 
 /**
@@ -279,13 +323,14 @@ export const choiceOf = (lowerValue, scope, c, a, b) => {
     if (test[0] === 'error') { return test }
     if (structurallySame(test[1], true_)) { return a() }
     if (structurallySame(test[1], false_)) { return b() }
-    const parts = okList([a(), b()])
+    const ra = a()
+    const rb = b()
+    const parts = okList([ra, rb])
     if (parts[0] === 'error') { return parts }
     const [x, y] = parts[1]
-    const cond = condition(scope, test[1])
+    const cond = condition(scope, test[1], typeHint(test))
     if (isTransfer(x) || isTransfer(y)) { return ok(if_(cond, x, y)) }
-    const [left, right] = aligned(scope, x, y)
-    return ok(if_(cond, left, right))
+    return conditional(scope, cond, x, y, typeHint(ra), typeHint(rb))
 }
 
 // loops and inlined functions
@@ -334,8 +379,16 @@ export const left = (scope, out, what) => l => {
     const ts = exitTypes(withLabels(scope.ir, [[out, ['open']]]))(l, out)
     if (ts[0] === 'error') { return ts }
     const t = joinTypes(scope.ir)(ts[1])
-    return t === null ? refuse(scope)(`${what} give ${ts[1].map(show).join(', ')}, which no one type holds`) : ok(block(out, t, l))
+    return t === null ? refuse(scope)(`${what} give ${ts[1].map(show).join(', ')}, which no one type holds`) : okTyped(block(out, t, l), t)
 }
+
+/**
+ * {@link left} of a lowered term, which keeps the type that came with one
+ * that no `br` leaves: the term reads no label that the scope lacks.
+ *
+ * @type {(scope: _Scope, out: string, what: string) => (r: Result<Term, string>) => Result<Term, string>}
+ */
+export const leftOf = (scope, out, what) => r => r[0] === 'error' || !leavesTo(out)(r[1]) ? r : left(scope, out, what)(r[1])
 
 /**
  * The bindings that a `continue` to `target`, anywhere in `x`, a part of
@@ -408,30 +461,46 @@ export const loopTerm = (lowerValue, lowerBlock, scope, { target, parameters, in
     // end of the body leaves to the loop's open label. A body that fails to lower narrowed, as where a term bound to
     // a local holds a `continue` of a wider value, is lowered widened as well.
     const open = withLabels(ir, [[outOf(label), ['open']]])
-    /** Whether the checker takes a lowered loop. @type {(r: Result<Term, string>) => boolean} */
-    const taken = ([tag, x]) => {
-        if (tag !== 'ok') { return false }
-        const [checked] = typeOf(open)(x)
-        return checked === 'ok'
+    /**
+     * The type of a lowered loop that the checker takes, and `null` of one that it refuses or that did not lower. The
+     * loop is asked once: what is taken keeps its type, which is its type in the scope as well where no `br` leaves it.
+     *
+     * @type {(r: Result<Term, string>) => Type | null}
+     */
+    const taken = r => {
+        if (r[0] !== 'ok') { return null }
+        const checked = typeOf(open)(r[1])
+        return checked[0] === 'ok' ? checked[1] : null
     }
-    const leave = okThen(left(scope, outOf(label), 'a loop whose breaks before the end of its body'))
+    const leave = leftOf(scope, outOf(label), 'a loop whose breaks before the end of its body')
+    /** A loop that leaves with the type that the checker gave it. @type {(r: Result<Term, string>, t: Type | null) => Result<Term, string>} */
+    const leaveTyped = (r, t) => leave(r[0] === 'ok' && t !== null ? okTyped(r[1], t) : r)
     const first = lowered(wide, firsts)
     const widened = wide.map(unnarrowed)
-    const second = widened.every((t, j) => t === wide[Number(j)]) || taken(first) ? first : lowered(widened, firsts)
+    const same = widened.every((t, j) => t === wide[Number(j)])
+    const firstType = same ? null : taken(first)
+    const second = same || firstType !== null ? first : lowered(widened, firsts)
     // In a program, a float or boolean parameter that a `continue` gives a value of `any` is a value of `any` too,
     // its first value boxed, as a parameter that no bound loosens is. Each such parameter is tried as it is in turn,
     // and stays unboxed where the checker then still takes the loop, so only those that need it are boxed.
     const floats = widened.flatMap((t, j) => !isAny(t) && asAny(t, firsts[Number(j)]) !== null ? [j] : [])
-    if (!linking(scope) || floats.length === 0 || taken(second)) { return leave(second) }
+    if (!linking(scope) || floats.length === 0) { return leaveTyped(second, firstType) }
+    const secondType = firstType ?? taken(second)
+    if (secondType !== null) { return leaveTyped(second, secondType) }
     /** The loop with the parameters `js` boxed, as `asAny` boxes a float or a boolean. @type {(js: readonly number[]) => Result<Term, string>} */
     const boxing = js => lowered(
         widened.map((t, j) => js.includes(j) ? any : t),
         firsts.map((x, j) => js.includes(j) ? assertNotNullish(asAny(widened[Number(j)], x)) : x))
     const all = boxing(floats)
-    return leave(!taken(all) ? all : boxing(floats.reduce((js, j) => {
-        const fewer = js.filter(k => k !== j)
-        return taken(boxing(fewer)) ? fewer : js
-    }, floats)))
+    const allType = taken(all)
+    if (allType === null) { return leave(all) }
+    const fewest = floats.reduce((kept, j) => {
+        const fewer = kept.js.filter(k => k !== j)
+        const r = boxing(fewer)
+        const t = taken(r)
+        return t === null ? kept : { js: fewer, r, t }
+    }, { js: floats, r: all, t: allType })
+    return leaveTyped(fewest.r, fewest.t)
 }
 
 /**
@@ -478,7 +547,7 @@ export const pickedOf = (scope, tag, t, x, pick) => {
 export const unary = (lowerValue, scope, tag, x, pick) => {
     const r = lowerValue(scope, x)
     if (r[0] === 'error') { return r }
-    const t = typeOf(scope.ir)(r[1])
+    const t = typeIn(scope, r)
     return t[0] === 'error' ? t : pickedOf(scope, tag, t[1], r[1], pick)
 }
 
@@ -640,9 +709,10 @@ export const comparable = ts => numeric(ts) || boolean(ts)
 export const viaL1 = (lowerValue, scope, name, fits, vs, native, wrap = x => x) => {
     const f = l1Of(scope, name)
     if (f === null) { return null }
-    const xs = values(lowerValue, scope, vs)
+    const rs = vs.map(v => lowerValue(scope, v))
+    const xs = okList(rs)
     if (xs[0] === 'error') { return xs }
-    const ts = okList(xs[1].map(x => typeOf(scope.ir)(x)))
+    const ts = okList(rs.map(r => typeIn(scope, r)))
     if (ts[0] === 'error') { return ts }
     if (fits !== null && fits(ts[1])) { return assertNotNullish(native)(xs[1], ts[1]) }
     const types = ts[1]
@@ -1071,10 +1141,10 @@ const anyable = t => isAny(t) || (t[0] === 'product' && t[1].every(([, f]) => an
  * stays inlined there, so a number or a boolean that it answers keeps its
  * type.
  *
- * @type {(scope: _Scope, name: string, xs: readonly Term[], body: Term) => Term | null}
+ * @type {(scope: _Scope, name: string, xs: readonly Term[], body: Result<Term, string>) => Term | null}
  */
 export const outlinedCall = (scope, name, xs, body) => {
-    const answer = typeOf(scope.ir)(body)
+    const answer = typeIn(scope, body)
     if (answer[0] === 'error' || !anyable(answer[1])) { return null }
     const ys = boxedFor(scope, name, padded(scope, name, xs))
     const { params } = assertNotNullish(signatureOf(scope, name))
