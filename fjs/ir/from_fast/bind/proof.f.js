@@ -20,6 +20,7 @@ export const proof = {
         assertEq(boundStatics.find(([id]) => id === 'entry'), undefined)
     },
     helpers: () => {
+        assertEq(boundHelpers.includes('encodeURIComponent'), true)
         assertEq(boundHelpers.includes('entry'), true)
         assertEq(boundHelpers.includes('hasEntry'), true)
         assertEq(boundHelpers.includes('refMap'), true)

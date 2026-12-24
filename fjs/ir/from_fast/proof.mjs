@@ -67,7 +67,7 @@ import {
     replaceMethod, replaceAllMethod, splitMethod, repeatMethod, padStartMethod, padEndMethod, trimMethod, trimStartMethod, trimEndMethod, isWellFormedMethod, toWellFormedMethod, toUpperCaseMethod, toLowerCaseMethod, toFixedMethod, toExponentialMethod, toPrecisionMethod, toStringMethod,
     inOperator, refMapRead, refMapWrite, requireObjectCoercible,
     objectKeys, objectValues, objectEntries, objectFromEntries, objectIs, numberIsFinite, numberIsNaN, numberIsInteger,
-    numberIsSafeInteger, mathAbs, mathClz32, mathImul, mathLog2, mathSqrt, mathTrunc, mathFloor, mathCeil, mathMax, mathMin, fromCharCode, tryFold, toIntegerOrInfinity, divide, functionText, get as l1GetFn, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual,
+    numberIsSafeInteger, mathAbs, mathClz32, mathImul, mathLog2, mathSqrt, mathTrunc, mathFloor, mathCeil, mathRound, mathFround, mathMax, mathMin, encodeUriComponent, fromCharCode, tryFold, toIntegerOrInfinity, divide, functionText, get as l1GetFn, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual,
     exponentiate, multiply, negate, number, objectSpread, remainder, shiftRight, strictEquals, stringEquals, stringIndex, stringLess, subtract, toBoolean,
     toIterable, toNumber, toNumeric, toPrimitive, toPropertyKey, toString as l1ToString, typeOf,
 } from '../../wasm/runtime/l1/module.f.js'
@@ -1888,6 +1888,9 @@ export const proof = {
             mathLog2: plain(mathLog2),
             mathFloor: plain(mathFloor),
             mathCeil: plain(mathCeil),
+            mathRound: plain(mathRound),
+            mathFround: plain(mathFround),
+            encodeUriComponent: boxed(encodeUriComponent),
             mathMax: plain(mathMax),
             mathMin: plain(mathMin),
             fromCharCode: boxed(fromCharCode),
@@ -2010,6 +2013,10 @@ export const proof = {
             mathLog2: [...one(values), ...[2 ** -1074, 2 ** -1022 * 1.5, 1 + 2 ** -52, 1 - 2 ** -53, Math.SQRT2, 1 + 0x6A09C / 0x10_0000, 3, 10, 1e300, 1.7976931348623157e308].map(x => [{ any: x }])],
             mathFloor: one(values),
             mathCeil: one(values),
+            mathRound: one([...values, 0.5, -0.5, 2.5, -2.5, 0.49999999999999994, -0.49999999999999994, 4503599627370495.5, 1e300]),
+            mathFround: one([...values, 2 ** -149, 2 ** -150, -(2 ** -150), 1 + 2 ** -24, 1 + 3 * 2 ** -24, 2 ** 128 - 2 ** 104, 2 ** 128 - 2 ** 103, 0.1, 1e-40]),
+            // a lone surrogate throws, as the common runtime's body does
+            encodeUriComponent: one([...values, "AZaz09-_.!~*'()", ' ?&=/#%', '\u0080\u07ff\u0800\uffff', 'a\u{10FFFF}b', '\ud800', 'x\ud83d', 'a\udc00', '\udc00\ud800']),
             mathMax: one([[], [1, NaN], [0, -0], [-0, 0], ...values.map(v => [v, 1])]),
             mathMin: one([[], [1, NaN], [0, -0], [-0, 0], ...values.map(v => [v, 1])]),
             fromCharCode: one([[], [0x1_0041, -1, 65.9, 'x'], ...values.map(v => [v])]),
@@ -2129,8 +2136,8 @@ export const proof = {
     refMapsRun: () => runPrograms(fromRefMaps(), refMapPrograms, ['setRead']),
     refMapsRunDebug: () => runPrograms(fromRefMaps(true), refMapPrograms, ['setRead']),
     // The statics as a program calls them and reads them as values, with release and debug heaps alike.
-    staticsRun: () => runPrograms(fromStatics(), staticTwins, ['properties', 'fromEntries', 'maths', 'units', 'asValues']),
-    staticsRunDebug: () => runPrograms(fromStatics(true), staticTwins, ['properties', 'fromEntries', 'maths', 'units', 'asValues']),
+    staticsRun: () => runPrograms(fromStatics(), staticTwins, ['properties', 'fromEntries', 'maths', 'uri', 'units', 'asValues']),
+    staticsRunDebug: () => runPrograms(fromStatics(true), staticTwins, ['properties', 'fromEntries', 'maths', 'uri', 'units', 'asValues']),
     // The common runtime's fold as a program calls it, with release and debug heaps alike: a step's throw, and a
     // source that is no array or string, throw as JavaScript's do.
     foldsRun: () => {
