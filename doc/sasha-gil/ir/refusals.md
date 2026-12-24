@@ -6,7 +6,7 @@ which valid FunctionalScript the FAST → IR → WASM path refuses today,
 why, and what kind of refusal each one is. It changes no code.
 
 **Update, 2026-12-24.** The whole corpus ran again, at `main` 63a2066 and
-at d44b134. R1–R4, R8, R9 and R11–R14 are fixed (R14 is a defect that
+at c1f80f1. R1–R4, R7–R9 and R11–R14 are fixed (R14 is a defect that
 the second run found), and so is the host defect of a throw in `init`.
 The text below keeps the counts and line numbers of 2026-12-21, and marks
 what was fixed since; [the second](#the-second-run) and
@@ -46,7 +46,7 @@ the loader throws the value that the constant threw.
 | R4 | a function the parser recognizes as `structEq` (the source in `fjs/types/object/struct_eq/source.f.js`) | `structEq is not in this slice` | not built; fixed by [#4977](https://github.com/functionalscript/functionalscript/pull/4977) | bind the helper to an L1 body, or keep the user's own function |
 | R5 | `String(f)`, `` `${f}` `` of a function | `the text of a function that a program makes is not in this slice` | not built | function text from the EDAG ([function-source exception](../../../spec/principles/README.md#function-source-representation-exception)): a string constant per function template |
 | R6 | `f.toString()` of a function | compiles; throws L1's `functionText` `TypeError` at run time | run time | same as R5 |
-| R7 | `a ** b` whose result is not exact, `2 ** 0.3`, `3 ** -1`, `10 ** 0.5` | compiles; throws L1's `inexactPower` `RangeError` at run time | run time, by choice | a `pow` in L1 (fdlibm `e_pow.c`, as `Math.log2` was ported); Sasha chose exact cases only on 2026-12-16 |
+| R7 | `a ** b` whose result is not exact, `2 ** 0.3`, `3 ** -1`, `10 ** 0.5` | compiles; throws L1's `inexactPower` `RangeError` at run time | run time, by choice; fixed by [#4979](https://github.com/functionalscript/functionalscript/pull/4979) | the host's `pow` ([host contract](./host-contract.md)); before it, Sasha chose exact cases only on 2026-12-16 |
 | R8 | more than 8 functions in one local group (functions a function defines that call each other) | `a group of 9 functions is not in this slice: a group holds at most 8` | limit; fixed by [#4969](https://github.com/functionalscript/functionalscript/pull/4969) | a member index that does not live in the 3 low bits of the group's address |
 | R9 | `at`, `every`, `filter`, `charCodeAt` with other than one argument: `a.at()`, `a.at(0, b)`, `a.every(f, t)`, `s.charCodeAt()` | `a call of the method at with other than one argument is not in this slice` | guard; fixed by [#4816](https://github.com/functionalscript/functionalscript/pull/4816) | one argument rule for all L1 methods: a missing one is `undefined`, an extra one is evaluated and dropped |
 | R10 | a guarded call of a prototype method other than those four: `a.map?.(f)` | `the guarded call of map is not in this slice` | guard, kept | Sasha kept this refusal on 2026-12-20; `a.at?.(0)` compiles |
@@ -135,7 +135,7 @@ they and the `Boolean` example compile and answer as Node does.
 
 ### The third run
 
-2026-12-24, `main` d44b134, 505 programs, the three of R14 among them:
+2026-12-24, `main` c1f80f1, 505 programs, the three of R14 among them:
 
 | Corpus | Programs | Compiled | Left |
 | --- | --- | --- | --- |
@@ -144,7 +144,7 @@ they and the `Boolean` example compile and answer as Node does.
 | each admitted method with each argument count | 140 | 140 | none |
 
 Every program that compiled gave Node's answer, throws included, but the
-witnesses of R6 and R7. Each valid example compiles, once wrapped where
+witness of R6. Each valid example compiles, once wrapped where
 it stops at E1 or E2.
 
 ## The refusal sites
@@ -196,5 +196,5 @@ no witness that throws a number, a boolean or a bigint literal.
 ## Next
 
 Recommended order, each a small PR with its witness from the table: E1
-and E2; then the fallback rule (step 2), which takes in R10; R5–R7 need
-a design first. R1–R4, R8, R9 and R11–R14 are done.
+and E2; then the fallback rule (step 2), which takes in R10; R5 and R6
+need a design first. R1–R4, R7–R9 and R11–R14 are done.
