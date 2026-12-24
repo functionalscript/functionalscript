@@ -25,10 +25,16 @@
  * @import { Block } from '../../../js/ast/types.ts'
  * @import { Result } from '../../../types/result/types.ts'
  * @import { ConstantOf, Fn, Module, Param, Term, Type } from '../../types.ts'
+ * @import { StringSet } from '../../../types/string_set/types.ts'
+ * @import { _Pending } from './private.ts'
  */
 
 import { hostRename } from '../../l0/module.f.js'
+import { toArray } from '../../../types/list/alt/module.f.js'
+import { stateScan } from '../../../types/list/module.f.js'
+import { at, fromEntries } from '../../../types/ordered_map/module.f.js'
 import { error, ok } from '../../../types/result/module.f.js'
+import { contains, empty as emptySet, fromValues, set } from '../../../types/string_set/module.f.js'
 import {
     and, as, call, collect, definedBy, fn, get, let_, misuse, n, or, u, unseal,
 } from '../../module.f.js'
@@ -122,9 +128,10 @@ export const uses = collect(t => t[0] === 'call' && t[1] === 'self' ? [t[2]] : t
  */
 const merged = ({ prefix, redirect, roots, rename = (_, name) => name }) => (runtime, program) => {
     const runtimeConstants = runtime.constants ?? []
-    const names = [...runtime.functions.map(([k]) => k), ...runtimeConstants.map(([k]) => k)]
+    // The runtime's names as a set: each term of its bodies asks whether a name is one of them.
+    const names = fromValues([...runtime.functions.map(([k]) => k), ...runtimeConstants.map(([k]) => k)])
     // The runtime's bodies: a call, value or read of its own `self` name.
-    const own = renamed((module, name) => module === 'self' && names.includes(name) ? prefix(name) : null)
+    const own = renamed((module, name) => module === 'self' && contains(name)(names) ? prefix(name) : null)
     // The program's bodies: the imports that the runtime takes over.
     const taken = renamed((module, name, use) => redirect(module, name, use) ? prefix(rename(module, name)) : null)
     /** @type {readonly (readonly [string, Fn])[]} */
@@ -135,33 +142,51 @@ const merged = ({ prefix, redirect, roots, rename = (_, name) => name }) => (run
     const functions = program.functions.map(([k, f]) => [k, { ...f, body: taken(f.body) }])
     /** @type {readonly (readonly [string, ConstantOf<Term>])[]} */
     const constants = (program.constants ?? []).map(([k, c]) => [k, { type: c.type, value: taken(c.value) }])
+    // What the runtime links under each name, a function's body or a constant's value, by the name.
+    const bodies = fromEntries([
+        ...linkedFunctions.map(([k, f]) => /** @type {const} */ ([k, f.body])),
+        ...linkedConstants.map(([k, c]) => /** @type {const} */ ([k, c.value])),
+    ])
     /** @type {(name: string) => readonly string[]} */
     const usesOf = name => {
-        const f = linkedFunctions.find(([k]) => k === name)
-        const c = linkedConstants.find(([k]) => k === name)
-        return f !== undefined ? uses(f[1].body) : c !== undefined ? uses(c[1].value) : []
+        const x = at(name)(bodies)
+        return x === null ? [] : uses(x)
     }
-    let todo = [
-        ...roots.map(prefix),
-        ...functions.flatMap(([, f]) => uses(f.body)),
-        ...constants.flatMap(([, c]) => uses(c.value)),
-    ]
-    /** @type {readonly string[]} */
-    let reached = []
-    let k = 0
-    while (k < todo.length) {
-        const x = todo[Number(k)]
-        k = k + 1
-        if (!reached.includes(x)) {
-            reached = [...reached, x]
-            todo = [...todo, ...usesOf(x)]
-        }
+    // The names that the program reaches, as a set, from a stack of the lists of names still to read: a program
+    // names the runtime at each of its calls, so neither a list of all of them nor of those reached is searched.
+    /** @type {_Pending} */
+    const pending = {
+        names: [
+            ...roots.map(prefix),
+            ...functions.flatMap(([, f]) => uses(f.body)),
+            ...constants.flatMap(([, c]) => uses(c.value)),
+        ],
+        k: 0,
+        next: null,
+    }
+    /** The names reached and the stack after the name on top of it is read. @type {(reached: StringSet, top: _Pending) => readonly [StringSet, _Pending | null]} */
+    const read = (reached, { names: list, k, next }) => {
+        if (k === list.length) { return [reached, next] }
+        const x = list[Number(k)]
+        /** @type {_Pending} */
+        const here = { names: list, k: k + 1, next }
+        return contains(x)(reached) ? [reached, here] : [set(x)(reached), { names: usesOf(x), k: 0, next: here }]
+    }
+    /** @type {StringSet} */
+    let reached = emptySet
+    /** @type {_Pending | null} */
+    let top = pending
+    while (top !== null) {
+        /** @type {readonly [StringSet, _Pending | null]} */
+        const [more, next] = read(reached, top)
+        reached = more
+        top = next
     }
     const all = reached
     /** @type {(name: string) => boolean} */
-    const kept = name => all.includes(name)
+    const kept = name => contains(name)(all)
     /** @type {(name: string) => boolean} */
-    const linked = name => kept(name) && (linkedFunctions.find(([x]) => x === name) !== undefined || linkedConstants.find(([x]) => x === name) !== undefined)
+    const linked = name => kept(name) && at(name)(bodies) !== null
     const collide = [...functions, ...constants].find(([x]) => linked(x))
     return collide !== undefined ? error(`${collide[0]} is already a function or constant of the program`) : ok({
         constants: [...linkedConstants.filter(([x]) => kept(x)), ...constants],
@@ -466,6 +491,12 @@ const heapHostNames = /** @type {const} */ (['depth', 'recover_to', 'root', 'hol
 /** Heap exports supplied by the linker for host coordination. */
 export const linkedHeapHostNames = heapHostNames.map(linkedHeapName)
 
+/** Whether a use of the heap is met for the first time, and the uses met with it. @type {(use: readonly ['call' | 'constant', string], seen: StringSet) => readonly [boolean, StringSet]} */
+const isFirst = ([use, name], seen) => {
+    const key = `${use} ${name}`
+    return [!contains(key)(seen), set(key)(seen)]
+}
+
 /**
  * A program that links a Heap arena
  * ([crossing.md](../../../../doc/sasha-gil/ir/crossing.md) H3d): drops the
@@ -501,9 +532,9 @@ export const linkHeap = heapModule => program => {
         ...program.functions.flatMap(([, f]) => heapUses(f.body)),
         ...(program.constants ?? []).flatMap(([, c]) => heapUses(c.value)),
     ]
-    /** @type {readonly (readonly ['call' | 'constant', string])[]} */
-    const needed = raw.filter((item, i) =>
-        raw.findIndex(([u, n]) => u === item[0] && n === item[1]) === i)
+    // Each use once, in the order of its first: a program has a use at each of its calls of the heap.
+    const firsts = toArray(stateScan(isFirst)(emptySet)(raw))
+    const needed = raw.filter((_, k) => firsts[Number(k)])
     const missing = needed.find(([use, name]) =>
         !(use === 'constant' ? arenaConsts.includes(name) : arenaFns.includes(name)))
     if (missing !== undefined) {

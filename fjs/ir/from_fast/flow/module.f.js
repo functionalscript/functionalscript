@@ -20,7 +20,7 @@ import { error, mapOk, ok, okList, okThen } from '../../../types/result/module.f
 import { exitTypes, joinTypes, typeOf } from '../../check/module.f.js'
 import { ifType, withLabels, withLocals } from '../../check/scope/module.f.js'
 import { any, func, kinds, object, string } from '../../l0/module.f.js'
-import { block, bool, br, call, cast, constant, eq, equal, exact, f64, false_, get, if_, let_, lit, loop, lt, make, match, n, ne, next, not, only, product, return_, terms, throw_, true_, u } from '../../module.f.js'
+import { block, bool, br, call, cast, constant, eq, equal, exact, f64, false_, get, if_, let_, lit, loop, lt, make, match, n, ne, next, not, only, product, return_, someTerm, terms, throw_, true_, u } from '../../module.f.js'
 import { asAny, boolean, isAny, isFloat, numbered, numberPath, numeric } from '../numbers/module.f.js'
 import { bindTerm, casts, getOf, isPure, l1Of, linking, lowerThen, okTyped, pure, refuse, settled, signatureOf, standsFor, typeHint, values, withoutType } from '../scope/module.f.js'
 import { objectBuilderOf, objectBuilt } from '../spread/module.f.js'
@@ -368,7 +368,7 @@ const unnarrowed = t => {
 export const outOf = label => `${label}.out`
 
 /** Whether a term has a `br` to `label`. @type {(label: string) => (t: Term) => boolean} */
-const leavesTo = label => t => (t[0] === 'br' && t[1] === label) || terms(t).some(leavesTo(label))
+const leavesTo = label => someTerm(t => t[0] === 'br' && t[1] === label)
 
 /**
  * A term that a `br` to the open label `out` may leave, `what` naming
@@ -528,7 +528,7 @@ export const sequence = (lowerStatement, lowerValue, lowerBlock, scope, statemen
 }
 
 /** Whether a term reads the local `name`. @type {(name: string) => (t: Term) => boolean} */
-export const readsLocal = name => t => (t[0] === 'get' && t[1] === name) || terms(t).some(readsLocal(name))
+export const readsLocal = name => someTerm(t => t[0] === 'get' && t[1] === name)
 
 /** What a capture of a function that the function defines stands for: what it reads where the call stands. @type {(scope: _Scope) => (v: Value) => Result<_Meaning, string>} */
 export const local = scope => v => {

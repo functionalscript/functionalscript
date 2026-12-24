@@ -240,6 +240,15 @@ export const proof = {
         assertEq(why(fa, fast('export const f = a => { const s = Math.sqrt; return s(a) + s }')), 'f: a function as a value is not in this slice')
         assertEq(why(fa, fast('export const f = a => Math.floor(a)')), 'f: Math.floor is not in this slice')
         assertEq(why(fa, fast('export const f = a => BigInt(a)')), 'f: BigInt is not in this slice')
+        // A leaf that the lowering binds no body to is refused by its name: the language has none today, so this one is made up.
+        {
+            /** @type {(x: unknown) => unknown} */
+            const renamed = x => x instanceof Array ? (x.length === 1 && x[0] === 'Math.floor' ? ['Math.nope'] : x.map(renamed))
+                : typeof x === 'object' && x !== null ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, renamed(v)]))
+                : x
+            const unbound = /** @type {Block} */ (renamed(fast('export const f = a => Math.floor')))
+            assertEq(why(fa, unbound), 'f: Math.nope is not in this slice')
+        }
         assertEq(why(fa, module([], ['()', ['ref', id(99)], []])), 'f: a call of a value uses Functions.call, which a module lowered without the runtime does not import')
         assertEq(why(fa, module([], ['()', 1, []])), 'f: a call of a value uses Functions.call, which a module lowered without the runtime does not import')
     },

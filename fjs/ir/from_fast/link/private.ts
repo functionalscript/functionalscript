@@ -14,3 +14,13 @@ export type _Loaded = {
     readonly exports: WebAssembly.Exports
     readonly host: ContractHost
 }
+
+/**
+ * The names that a linking still has to read, as a stack: a list of names
+ * from its `k`th on, and the lists under it.
+ */
+export type _Pending = {
+    readonly names: readonly string[]
+    readonly k: number
+    readonly next: _Pending | null
+}

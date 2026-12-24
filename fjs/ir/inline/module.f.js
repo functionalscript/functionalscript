@@ -55,6 +55,7 @@
  */
 
 import { assertNotNullish } from '../../asserts/module.f.js'
+import { at, fromEntries } from '../../types/ordered_map/module.f.js'
 import { error, ok } from '../../types/result/module.f.js'
 import { checkPlain } from '../check/module.f.js'
 import { block, equal, freshName, get, inside, interfacesOf, isCopy, isOwn, leaves } from '../module.f.js'
@@ -297,10 +298,14 @@ export const inline = m => {
     if (typed[0] === 'error') { return typed }
     const { functions, constants } = typed[1]
     const hooked = hooksOf(m)
-    /** The hint of a function of the module, as the plain stage reads it: a hook's is the emitter's to keep. @type {(name: string) => Fn['inline']} */
-    const hintOf = name => hooked.includes(name) ? undefined : assertNotNullish(m.functions.find(([k]) => k === name))[1].inline
+    // The checked functions that the pass copies, by their names: those of the hint `always`, as the plain stage reads
+    // it, where a hook's is the emitter's to keep. The pass asks for one at each call of the module, so the names are
+    // looked up in a map, not in the list of every function.
+    const always = fromEntries(m.functions.flatMap(([k, f], j) => f.inline === 'always' && !hooked.includes(k) ? [/** @type {const} */ ([k, functions[Number(j)][1]])] : []))
     /** @type {_Hooks['inlined']} */
-    const inlined = name => hintOf(name) === 'always' ? assertNotNullish(functions.find(([k]) => k === name))[1] : null
+    const inlined = name => at(name)(always)
+    /** Whether the pass copies the function at each of its calls. @type {(name: string) => boolean} */
+    const copied = name => inlined(name) !== null
     const imports = interfacesOf(m)
     /** Whether a type is a linear sealed type: one that names no `dup`, with a variant that is not copy. @type {(t: Type) => boolean} */
     const linear = t => {
@@ -309,14 +314,14 @@ export const inline = m => {
         return def.dup === undefined && !isCopy(def, t)
     }
     // Only what the module keeps is written, with the copies that it holds: a function inlined everywhere goes, unread.
-    const kept = functions.filter(([k]) => hintOf(k) !== 'always' || m.exports.includes(k))
+    const kept = functions.filter(([k]) => !copied(k) || m.exports.includes(k))
     const why = [...kept.map(([, f]) => f.body), ...constants.map(([, c]) => c.value)].map(uncopied(inlined, linear)).find(x => x !== null)
     if (why !== undefined && why !== null) { return error(why) }
     const late = constants.flatMap(([k, c]) => c.guarded === true ? [k] : [])
     /** @type {readonly (readonly [string, Fn])[]} */
     const written = m.functions.flatMap(([k, f], j) => {
         const { params, body } = functions[Number(j)][1]
-        return hintOf(k) === 'always' && !m.exports.includes(k) ? []
+        return copied(k) && !m.exports.includes(k) ? []
             : [[k, { ...f, body: top(inlined, late, [...params.map(([x]) => x), ...bound(body)], body) }]]
     })
     /** @type {readonly (readonly [string, ConstantOf<Term>])[]} */
