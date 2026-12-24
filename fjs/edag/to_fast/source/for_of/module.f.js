@@ -265,18 +265,20 @@ const folded = (values, block, place, fold, first, asSource) => {
 /** What the walks of a tree have gathered so far, and nothing yet. @type {_Gathered} */
 const nothing = { holds: empty, handed: null, folds: null, bodies: null }
 
+/** The bindings handed so far, with the one that `value` names, where it names one. @type {(handed: _Gathered['handed'], value: Value | readonly ['...', Value]) => _Gathered['handed']} */
+const handing = (handed, value) => value instanceof Array && value[0] === 'ref' ? { first: value[1], tail: handed } : handed
+
 /**
  * What a walk has gathered, with one node more: what a definition or a
  * capture holds, the binding a call or a break was handed, a fold, and
- * the body of a function, which is walked after the tree that makes it. Each list grows at its front, so a node costs
- * what it holds and not what was gathered before it.
+ * the body of a function, which is walked after the tree that makes it.
+ * Each list grows at its front, so a node costs what it holds and not what
+ * was gathered before it.
  *
  * @type {(acc: _Gathered, node: Value | Block) => _Gathered}
  */
 const gathered = (acc, node) => {
     if (node === null || typeof node !== 'object') { return acc }
-    /** @type {(handed: _Gathered['handed'], value: Value | readonly ['...', Value]) => _Gathered['handed']} */
-    const handing = (handed, value) => value instanceof Array && value[0] === 'ref' ? { first: value[1], tail: handed } : handed
     if (!(node instanceof Array)) {
         const { statements, exit } = node
         const holds = statements.reduce((holds, statement) => statement[0] === 'define' ? mapSet(holds, statement[1], statement[2]) : holds, acc.holds)
@@ -403,6 +405,19 @@ const readAmong = ids => foldNodes(
     ((read, node) => node instanceof Array && node[0] === 'ref' && mapHas(ids, node[1]) ? mapSet(read, node[1], true) : read), empty)
 
 /**
+ * Which of some bindings that held a call's argument nothing in `scope` reads now: the scope is walked once
+ * for all of them, and not at all for none.
+ *
+ * @type {(ids: readonly BindingId[], scope: Block) => _Facts['passed']}
+ */
+const spent = (ids, scope) => {
+    if (ids.length === 0) { return empty }
+    const all = ids.reduce((all, id) => mapSet(all, id, true), /** @type {_Facts['passed']} */ (empty))
+    const read = readAmong(all)(scope)
+    return ids.reduce((idle, id) => mapHas(read, id) ? idle : mapSet(idle, id, true), /** @type {_Facts['passed']} */ (empty))
+}
+
+/**
  * Every `for…of` helper of a tree dissolved into its loop, inner loops
  * first, and with it each binding that held nothing but a dissolved
  * helper's state at entry. Bindings the pass makes are numbered after the
@@ -415,18 +430,6 @@ const pass = (block, { holds, passed, privateFolds }, inherited, asSource) => {
     const dissolve = dissolved(holds, asSource)
     /** Whether a binding held a call's argument. @type {(id: BindingId) => boolean} */
     const handed = id => mapHas(passed, id) || mapHas(inherited, id)
-    /**
-     * Which of some bindings that held a call's argument nothing in `scope` reads now: the scope is walked once
-     * for all of them, and not at all for none.
-     *
-     * @type {(ids: readonly BindingId[], scope: Block) => _Facts['passed']}
-     */
-    const spent = (ids, scope) => {
-        if (ids.length === 0) { return empty }
-        const all = ids.reduce((all, id) => mapSet(all, id, true), /** @type {_Facts['passed']} */ (empty))
-        const read = readAmong(all)(scope)
-        return ids.reduce((idle, id) => mapHas(read, id) ? idle : mapSet(idle, id, true), /** @type {_Facts['passed']} */ (empty))
-    }
     /** @type {(block: Block, index: number) => Task<Result<Block, string>>} */
     const each = (block, index) => call(() => {
         if (index === block.statements.length) {
