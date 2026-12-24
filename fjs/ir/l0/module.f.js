@@ -301,7 +301,8 @@ export const ref = ['Ref', {
 }]
 
 /**
- * The host name of each L0 function that a linked program renames
+ * The host name of each function of L0, and of L1's native rows, that a
+ * linked program renames
  * ([host-contract.md §8](../../../doc/sasha-gil/ir/host-contract.md#8-the-rename-after-this-note)):
  * the interface, the L0 name, and the name the program imports.
  * `kind_ref`, `memory`, `table`, `data_base` and `table_base` keep their names
@@ -317,6 +318,7 @@ export const hostRename = [
     ['Functions', 'length', 'fn_length'],
     ['Functions', 'text', 'fn_text'],
     ['Functions', 'call', 'fn_call'],
+    ['Native', 'numberPower', 'pow'],
 ]
 
 /**

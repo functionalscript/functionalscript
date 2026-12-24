@@ -113,6 +113,7 @@ export type Imports = {
     readonly fn_length: (h: bigint) => number
     readonly fn_text: (f: bigint) => bigint
     readonly fn_call: (f: bigint, args: bigint) => bigint
+    readonly pow: (a: number, b: number) => number
 }
 
 /**
@@ -141,11 +142,11 @@ export type Imports = {
  */
 /**
  * The rows of a program's `fjs:host` imports that the contract host
- * answers: the ten of [host-contract.md §3](../../../../doc/sasha-gil/ir/host-contract.md),
+ * answers: the eleven of [host-contract.md §3](../../../../doc/sasha-gil/ir/host-contract.md),
  * and `kind_ref`, which only a debug or checked program imports, for the
  * kind of a host reference.
  */
-export type ContractImports = Pick<Imports, 'memory' | 'table' | 'data_base' | 'table_base' | 'fn_dup' | 'fn_drop' | 'fn_length' | 'fn_text' | 'fn_call' | 'fn_same' | 'kind_ref'>
+export type ContractImports = Pick<Imports, 'memory' | 'table' | 'data_base' | 'table_base' | 'fn_dup' | 'fn_drop' | 'fn_length' | 'fn_text' | 'fn_call' | 'fn_same' | 'pow' | 'kind_ref'>
 
 /**
  * The [contract host](../../host/js/module.mjs): a counting host whose

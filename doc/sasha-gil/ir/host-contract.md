@@ -48,10 +48,11 @@ entry (D9) or is a scalar.
 ## 3. Imports: what a host provides
 
 A program imports these, module `fjs:host`; the benchmark programs and
-Collatz import exactly these nine, pinned by `benchmark/proof.mjs`
+Collatz import exactly the first nine, pinned by `benchmark/proof.mjs`
 `imports` and the Collatz proof. `fn_same` is the tenth contract import
-([C7](#7-decisions)). `frame` of a host function is misuse, so a program
-imports at most the nine below and `fn_same`:
+([C7](#7-decisions)), and `pow`, for a program that raises a number to a
+power, the eleventh (Sasha, 2026-12-22). `frame` of a host function is
+misuse, so a program imports at most the eleven below:
 
 | Import | Type | Contract |
 |---|---|---|
@@ -65,6 +66,7 @@ imports at most the nine below and `fn_same`:
 | `fn_text(f)` | i64 → i64 | `f` is a borrowed host function: its text, as a new IR string the caller owns. |
 | `fn_call(f, args)` | i64, i64 → i64 | `f` (host function) and `args` (an IR array) are borrowed. The host calls `f` with the items read in place, and answers a value the caller owns (§5 R2). A throw of `f` is a JavaScript exception that passes the program's frames (R7). |
 | `fn_same(a, b)` | i64, i64 → i32 | `a` and `b` are borrowed host references: 1 where the cells hold the same JavaScript value, else 0 (R1, C7). |
+| `pow(a, b)` | f64, f64 → f64 | `a ** b` as ECMAScript's `Number::exponentiate` has it, by the platform's `pow`: `Math.pow` in JavaScript. C's `pow` differs in two cases, where the host answers `NaN`: `b` is `NaN` and `a` is 1, and `a` is 1 or -1 and `b` is infinite. |
 
 A debug or checked program also imports `kind_ref`, which asks the kind of a host reference. That row stays outside this contract: a plain program does not import it, and the table does not list it. The program loader and the contract host `jsHost` offer it, and no other row outside the table: a module that imports one fails to instantiate.
 
@@ -312,7 +314,7 @@ Each had a recommendation; Sasha's pick is marked.
 
 Sasha picked the names on 2026-12-14. A program imports module `fjs:host`.
 The host function rows are `fn_dup`, `fn_drop`, `fn_length`, `fn_text`,
-`fn_call` and `fn_same`. `memory`, `table`, `data_base` and `table_base`
+`fn_call`, `fn_same` and `pow`. `memory`, `table`, `data_base` and `table_base`
 keep their names. The JavaScript host is `fjs/ir/host/js/`, and its maker
 is `jsHost`. The L0 view rows of a module that is not a program stay on
 `fjs:l0`. The rename changes names only. The host's rules move into FJS
