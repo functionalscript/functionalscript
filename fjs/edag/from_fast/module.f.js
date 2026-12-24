@@ -9,18 +9,23 @@
  * @import { Exp, ExpOp, Group, GroupMember } from '../types.ts'
  * @import { BindingId, Block, Definition, Exit, Function as FastFunction, Loop, Operator, Statement, Step, Value } from '../../js/ast/types.ts'
  * @import { Environment, Lowered, Transfer } from './types.ts'
- * @import { Binding, Context, ExitOwner, Link, Node, Ordered, OrderScope, Scope, Summaries, Summary, Visit, _BlockTask, _Control, _ControlTask, _Owning, _ValueTask } from './private.ts'
+ * @import { Binding, Context, ExitOwner, Link, Node, OrderScope, Scope, Summaries, Summary, Visit, _Anchor, _BlockTask, _Control, _ControlTask, _Demand, _Owning, _Pending, _ValueTask } from './private.ts'
  * @import { Task } from '../../js/ast/task/types.ts'
  * @import { List } from '../../types/list/types.ts'
  * @import { Monoid } from '../../common/monoid/types.ts'
  * @import { PersistentMap } from '../../types/map/types.ts'
+ * @import { ById, Ids } from '../../js/ast/by_id/types.ts'
+ * @import { Stack } from '../../types/stack_walk/types.ts'
  */
 
 import { assert, assertNotNullish } from '../../asserts/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
-import { empty as noEntries, fromEntries as mapOf, mapEntries, mapGet, mapHas, mapSet, size as mapSize } from '../../types/map/module.f.js'
+import { empty as noEntries, fromEntries as mapOf, mapEntries, mapGet, mapSet, size as mapSize } from '../../types/map/module.f.js'
 import { fromValues as setOf, values as setValues } from '../../types/set/module.f.js'
+import { empty as noNodes } from '../../types/ref_map/module.f.js'
+import { fromBottom } from '../../types/stack_walk/module.f.js'
+import { idGet, idHas, idRemove, idSet, idsOf, idsWith } from '../../js/ast/by_id/module.f.js'
 import { isSpread, lengthOf, mapOperator, operatorOperands } from '../../js/ast/module.f.js'
 import { scalarLoopOf } from '../../js/ast/loop/module.f.js'
 import { invariantState } from '../../js/ast/loop/invariant/module.f.js'
@@ -35,7 +40,7 @@ import { bind, call, done, fresh, runFrom } from '../../js/ast/task/module.f.js'
 import { after } from '../../js/ast/unique/module.f.js'
 import { step } from '../../common/monoid/module.f.js'
 import { maxLength } from '../../types/function/length/module.f.js'
-import { demandsInOrder, requiredPrefixLength } from '../demand/module.f.js'
+import { demandedAfter, demandsInOrder, establish, requiredPrefixLength } from '../demand/module.f.js'
 import { arrow, member } from '../module.f.js'
 
 /** @type {<T>(items: readonly T[], tail: Link<T> | null) => Link<T> | null} */
@@ -46,17 +51,18 @@ const plain = exp => ({ exp, anchors: [] })
 
 /** Retain the required prefix before the result's naturally demanded suffix. @type {(value: Lowered, established?: readonly Exp[], selected?: readonly (readonly [Exp, boolean])[]) => Exp} */
 export const anchored = (value, established = [], selected = []) => {
-    /** @type {readonly Exp[]} */
-    let anchors = []
+    if (value.anchors.length === 0) { return value.exp }
+    const base = establish(noNodes, [...established, ...selected.map(([test]) => test)])
+    /** @type {Stack<_Anchor>} */
+    let held = null
     for (const exp of value.anchors) {
         if (exp instanceof Array && exp[0] === 'undefined') { continue }
         // A following required root can own the preceding suffix before the
         // final result proves whether that root itself needs an anchor.
-        while (anchors.length !== 0 && demandsInOrder(exp, [anchors[Number(anchors.length - 1)]], [...established, ...anchors.slice(0, -1)], selected)) {
-            anchors = anchors.slice(0, -1)
-        }
-        anchors = [...anchors, exp]
+        while (held !== null && demandedAfter(exp, held.top.exp, held.top.before, selected)) { held = held.rest }
+        held = { top: { exp, before: held === null ? base : establish(held.top.before, [held.top.exp]) }, rest: held }
     }
+    const anchors = fromBottom(held).map(({ exp }) => exp)
     const count = requiredPrefixLength(value.exp, anchors, established, selected)
     return count === 0 ? value.exp : [',', [...anchors.slice(0, count), value.exp]]
 }
@@ -157,30 +163,28 @@ const children = node => {
     return operatorOperands(value).map(value => ['value', value])
 }
 
-/** @type {(dependencies: PersistentMap<BindingId, readonly BindingId[]>, roots: readonly BindingId[]) => readonly BindingId[]} */
+/** @type {(dependencies: ById<readonly BindingId[]>, roots: readonly BindingId[]) => { readonly order: readonly BindingId[]; readonly ids: Ids }} */
 const closure = (dependencies, roots) => {
     let pending = prepend(roots, null)
-    /** @type {readonly BindingId[]} */
-    let found = []
+    /** @type {Stack<BindingId>} */
+    let order = null
+    /** @type {Ids} */
+    let ids = null
     while (pending !== null) {
         const { first: id, tail } = pending
         pending = tail
-        if (found.includes(id)) { continue }
-        found = [...found, id]
-        pending = prepend(mapGet(dependencies, id) ?? [], pending)
+        if (idHas(ids, id)) { continue }
+        ids = idSet(ids, id, true)
+        order = { top: id, rest: order }
+        pending = prepend(idGet(dependencies, id) ?? [], pending)
     }
-    return found
+    return { order: fromBottom(order), ids }
 }
 
 /** Reads of preceding operands stay before the selected execution barrier. @type {(parts: readonly Summary[], divergent?: boolean) => readonly BindingId[]} */
 const prefixReads = (parts, divergent = false) => {
-    /** @type {readonly BindingId[]} */
-    let prefix = []
-    for (const part of parts) {
-        prefix = [...prefix, ...(divergent ? part.demand : part.prefix)]
-        if (part.diverges || !divergent && part.fails) { break }
-    }
-    return prefix
+    const barrier = parts.findIndex(part => part.diverges || !divergent && part.fails)
+    return (barrier < 0 ? parts : parts.slice(0, barrier + 1)).flatMap(part => divergent ? part.demand : part.prefix)
 }
 
 /** Calls, runtime operators, coercions, and computed keys can invoke functions. @type {(value: Operator<Value>) => boolean} */
@@ -222,51 +226,101 @@ const prefixEnd = (value, divergent = false) => {
     return Infinity
 }
 
-/** A deferred or substituted graph read can execute work before later reads. @type {(dependencies: PersistentMap<BindingId, readonly BindingId[]>, opaque: readonly BindingId[], roots: readonly BindingId[]) => { readonly references: readonly BindingId[]; readonly work: boolean }} */
-const firstDemands = (dependencies, opaque, roots) => {
-    /** @type {Link<BindingId | null> | null} */
-    let pending = prepend(roots, null)
-    /** @type {readonly BindingId[]} */
-    let references = []
-    while (pending !== null) {
-        const { first: id, tail } = pending
+/** @type {(id: BindingId) => _Demand} */
+const enter = id => ['enter', id]
+
+/**
+ * A deferred or substituted graph read can execute work before later reads.
+ * `walked` holds the ids earlier walks met, and whether each leads to work:
+ * one that does ends this walk, and any other is passed over, so that the
+ * references are only those no earlier walk met.
+ * @type {(dependencies: ById<readonly BindingId[]>, opaque: Ids, roots: readonly BindingId[], walked?: ById<boolean>) => { readonly references: readonly BindingId[]; readonly work: boolean; readonly walked: ById<boolean> }}
+ */
+const firstDemands = (dependencies, opaque, roots, walked = null) => {
+    let pending = prepend(roots.map(enter), null)
+    /** @type {Stack<BindingId>} */
+    let references = null
+    let work = false
+    while (!work && pending !== null) {
+        const { first: [kind, id], tail } = pending
         pending = tail
-        if (id === null) { return { references, work: true } }
-        if (references.includes(id)) { continue }
-        references = [...references, id]
-        pending = prepend(mapGet(dependencies, id) ?? [], opaque.includes(id) ? { first: null, tail: pending } : pending)
+        if (kind === 'leave') { continue }
+        const known = kind === 'work' ? true : idGet(walked, id)
+        if (known !== undefined) {
+            work = known
+            continue
+        }
+        walked = idSet(walked, id, false)
+        references = { top: id, rest: references }
+        const reads = idGet(dependencies, id) ?? []
+        const isOpaque = idHas(opaque, id)
+        if (reads.length === 0 && !isOpaque) { continue }
+        /** @type {Link<_Demand>} */
+        const leave = { first: ['leave', id], tail: pending }
+        pending = prepend(reads.map(enter), isOpaque ? { first: ['work', id], tail: leave } : leave)
     }
-    return { references, work: false }
+    // Every id still open when the walk met work leads to it.
+    while (pending !== null) {
+        const { first: [kind, id], tail } = pending
+        pending = tail
+        if (kind === 'leave') { walked = idSet(walked, id, true) }
+    }
+    return { references: fromBottom(references), work, walked }
 }
 
-/** Keep failures ordered around divergence and distinct explicit thrown values. @type {(scope: OrderScope, pending: readonly Ordered[], value: Pick<Summary, 'prefix' | 'demand' | 'fails' | 'diverges'>) => { readonly pending: readonly Ordered[]; readonly required: readonly BindingId[]; readonly fails: boolean; readonly diverges: boolean }} */
+/** @type {_Pending} */
+const nonePending = { failing: null, diverging: null }
+
+/**
+ * Keep failures ordered around divergence and distinct explicit thrown values.
+ *
+ * Every step leaves no pending computation that its walks met: what they read
+ * is consumed, and work forces the rest. A computation that becomes pending
+ * later is not read by an id defined before it. So the ids earlier steps
+ * walked name nothing pending, and one walk of each is enough.
+ *
+ * @type {(scope: OrderScope, pending: _Pending, value: Pick<Summary, 'prefix' | 'demand' | 'fails' | 'diverges'>) => { readonly scope: OrderScope; readonly pending: _Pending; readonly required: readonly BindingId[]; readonly fails: boolean; readonly diverges: boolean }}
+ */
 const orderedStep = (scope, pending, value) => {
-    const first = firstDemands(scope.reads, scope.opaque, value.prefix)
-    const beforeDivergence = firstDemands(scope.demands, scope.deferred, value.demand)
+    const first = firstDemands(scope.reads, scope.opaque, value.prefix, scope.readsWalked)
+    const beforeDivergence = firstDemands(scope.demands, scope.deferred, value.demand, scope.demandsWalked)
     const { fails: mayFail, diverges: mayDiverge } = value
     const fails = mayFail || first.work
     const diverges = mayDiverge || beforeDivergence.work
-    const consumed = pending.filter(owner => owner.bindings.some(binding => (owner.diverges ? first.references : beforeDivergence.references).includes(binding)))
-    const forced = pending.filter(owner => !consumed.includes(owner) && (diverges || owner.diverges && fails))
+    // Work that diverges forces all before it, so one diverging computation
+    // is pending at most, and reading any of its results consumes it.
+    const divergingRead = first.references.some(id => idHas(pending.diverging, id))
+    const failingRead = beforeDivergence.references.filter(id => idHas(pending.failing, id))
+    const diverging = divergingRead ? null : pending.diverging
+    const failing = failingRead.reduce(idRemove, pending.failing)
     return {
-        pending: pending.filter(owner => !consumed.includes(owner) && !forced.includes(owner)),
-        required: forced.flatMap(owner => owner.bindings),
-        fails: fails || consumed.length !== 0,
-        diverges: diverges || consumed.some(owner => owner.diverges),
+        scope: { ...scope, readsWalked: first.walked, demandsWalked: beforeDivergence.walked },
+        pending: diverges ? nonePending : { failing, diverging: fails ? null : diverging },
+        required: diverges ? [...idsOf(failing), ...idsOf(diverging)] : fails ? idsOf(diverging) : [],
+        fails: fails || divergingRead || failingRead.length !== 0,
+        diverges: diverges || divergingRead,
     }
 }
+
+/** The computation of `bindings` waits for the next work. @type {(pending: _Pending, bindings: readonly BindingId[], diverges: boolean) => _Pending} */
+const waiting = (pending, bindings, diverges) => diverges
+    ? { ...pending, diverging: idsWith(null, bindings) }
+    : { ...pending, failing: idsWith(pending.failing, bindings) }
+
+/** The groups in the order they were pushed, as one list. @type {(groups: Stack<readonly BindingId[]>) => readonly BindingId[]} */
+const flattened = groups => fromBottom(groups).flatMap(ids => ids)
 
 /** @type {(ids: readonly BindingId[], value: Value) => number} */
 const peerIndex = (ids, value) => value instanceof Array && value[0] === 'ref' ? ids.indexOf(value[1]) : -1
 
-/** @type {(node: Node, parts: readonly Summary[], external: readonly BindingId[]) => Summary} */
+/** @type {(node: Node, parts: readonly Summary[], external: Ids) => Summary} */
 const summary = (node, parts, external) => {
     /** @type {Summary} */
-    const empty = { references: [], required: [], reached: [], entry: [], returns: false, normal: true, prefix: [], demand: [], fails: false, diverges: false }
+    const empty = { references: [], required: null, reached: null, entry: null, returns: false, normal: true, prefix: [], demand: [], fails: false, diverges: false }
     if (node[0] === 'value') {
         const value = node[1]
         if (!(value instanceof Array)) { return empty }
-        if (value[0] === 'ref') { return { ...empty, references: [value[1]], prefix: [value[1]], demand: [value[1]], fails: external.includes(value[1]), diverges: external.includes(value[1]) } }
+        if (value[0] === 'ref') { return { ...empty, references: [value[1]], prefix: [value[1]], demand: [value[1]], fails: idHas(external, value[1]), diverges: idHas(external, value[1]) } }
         if (value[0] === 'function') {
             const group = value[1].group
             const captures = group === undefined ? parts.slice(0, -1) : parts.slice(0, -1).filter((_, i) => peerIndex(group, value[1].captures[Number(i)].value) < 0)
@@ -283,50 +337,53 @@ const summary = (node, parts, external) => {
             || value[0] === 'object' && value[1].every(entry => entry[0] === ':' && typeof entry[1] === 'string')
         return { ...empty, references: eager.flatMap(part => part.references), prefix: prefixReads(parts.filter((_, index) => index < end && !isLazyOperand(value, index))), demand: prefixReads(parts.filter((_, index) => index < demandEnd && !isLazyOperand(value, index)), true), fails: !total || parts.some(part => part.fails), diverges: invokes(value) || parts.some(part => part.diverges) }
     }
-    /** @type {PersistentMap<BindingId, readonly BindingId[]>} */
-    let relations = noEntries
+    /** @type {ById<readonly BindingId[]>} */
+    let relations = null
     /** @type {OrderScope} */
-    let orderScope = { reads: noEntries, opaque: external, demands: noEntries, deferred: external }
-    /** @type {readonly BindingId[]} */
-    let required = []
-    /** @type {readonly BindingId[]} */
-    let entry = []
+    let orderScope = { reads: null, opaque: external, readsWalked: null, demands: null, deferred: external, demandsWalked: null }
+    /** @type {Stack<readonly BindingId[]>} */
+    let required = null
+    /** @type {Stack<readonly BindingId[]>} */
+    let entry = null
     let entering = true
     let position = 0
     let active = 0
     let returns = false
     let normal = true
-    /** @type {readonly Ordered[]} */
-    let pending = []
-    /** @type {readonly BindingId[]} */
-    let ordered = []
-    /** @type {readonly Summary[]} */
-    let executions = []
+    let pending = nonePending
+    /** @type {Stack<readonly BindingId[]>} */
+    let ordered = null
+    /** @type {Stack<Summary>} */
+    let executions = null
     for (const statement of node[1].statements) {
         if (!normal) { break }
         active += 1
         const part = parts[Number(position)]
         if (statement[0] === 'define') {
-            relations = mapSet(relations, statement[1], part.references)
-            orderScope = { ...orderScope, reads: mapSet(orderScope.reads, statement[1], part.prefix), demands: mapSet(orderScope.demands, statement[1], part.demand) }
+            relations = idSet(relations, statement[1], part.references)
+            orderScope = { ...orderScope, reads: idSet(orderScope.reads, statement[1], part.prefix), demands: idSet(orderScope.demands, statement[1], part.demand) }
             if (statement[3] === 'required') {
-                required = [...required, ...part.references]
-                if (entering) { entry = [...entry, ...part.references] }
+                required = { top: part.references, rest: required }
+                if (entering) { entry = { top: part.references, rest: entry } }
                 const order = orderedStep(orderScope, pending, part)
-                pending = [...order.pending, ...(order.fails || order.diverges ? [{ bindings: [statement[1]], diverges: order.diverges }] : [])]
-                ordered = [...ordered, ...order.required]
-                executions = [...executions, { ...part, fails: order.fails, diverges: order.diverges }]
+                pending = order.fails || order.diverges ? waiting(order.pending, [statement[1]], order.diverges) : order.pending
+                orderScope = order.scope
+                ordered = { top: order.required, rest: ordered }
+                executions = { top: { ...part, fails: order.fails, diverges: order.diverges }, rest: executions }
             } else if (part.fails || part.diverges) {
-                orderScope = { ...orderScope, opaque: [...orderScope.opaque, statement[1]], deferred: [...orderScope.deferred, ...(part.diverges ? [statement[1]] : [])] }
+                orderScope = { ...orderScope, opaque: idSet(orderScope.opaque, statement[1], true), deferred: part.diverges ? idSet(orderScope.deferred, statement[1], true) : orderScope.deferred }
             }
             position += 1
         } else if (statement[0] === 'block') {
             const order = orderedStep(orderScope, pending, part)
             pending = order.pending
-            ordered = [...ordered, ...order.required]
-            executions = [...executions, { ...part, fails: order.fails, diverges: order.diverges }]
-            required = [...required, ...part.references]
-            if (entering) { entry = [...entry, ...part.entry.filter(binding => part.references.includes(binding))] }
+            orderScope = order.scope
+            ordered = { top: order.required, rest: ordered }
+            executions = { top: { ...part, fails: order.fails, diverges: order.diverges }, rest: executions }
+            required = { top: part.references, rest: required }
+            if (entering) {
+                entry = { top: part.references.filter(binding => idHas(part.entry, binding)), rest: entry }
+            }
             entering = false
             returns = returns || part.returns
             normal = part.normal
@@ -336,10 +393,11 @@ const summary = (node, parts, external) => {
             const execution = /** @type {Summary} */ ({ ...part, fails: part.fails || arms.some(part => part.fails), diverges: part.diverges || arms.some(part => part.diverges) })
             const order = orderedStep(orderScope, pending, execution)
             pending = order.pending
-            ordered = [...ordered, ...order.required]
-            executions = [...executions, execution]
-            required = [...required, ...part.references]
-            if (entering) { entry = [...entry, ...part.references] }
+            orderScope = order.scope
+            ordered = { top: order.required, rest: ordered }
+            executions = { top: execution, rest: executions }
+            required = { top: part.references, rest: required }
+            if (entering) { entry = { top: part.references, rest: entry } }
             entering = false
             returns = returns || parts[Number(position + 1)].returns || parts[Number(position + 2)].returns
             normal = parts[Number(position + 1)].normal || parts[Number(position + 2)].normal
@@ -352,13 +410,15 @@ const summary = (node, parts, external) => {
             const prefix = [...freeLoopBindings(statement[1]), ...prefixReads(parts.slice(position, position + length))]
             /** @type {readonly BindingId[]} */
             const demand = [...freeLoopBindings(statement[1]), ...prefixReads(parts.slice(position, position + length), true)]
+            /** @type {Summary} */
             const execution = { ...empty, prefix, demand, fails: true, diverges: true }
             const order = orderedStep(orderScope, pending, execution)
-            pending = [...order.pending, { bindings: statement[1].results, diverges: true }]
-            ordered = [...ordered, ...order.required]
-            executions = [...executions, execution]
-            required = [...required, ...references]
-            if (entering) { entry = [...entry, ...references] }
+            pending = waiting(order.pending, statement[1].results, true)
+            orderScope = order.scope
+            ordered = { top: order.required, rest: ordered }
+            executions = { top: execution, rest: executions }
+            required = { top: references, rest: required }
+            if (entering) { entry = { top: references, rest: entry } }
             position += length + 1
         }
     }
@@ -374,20 +434,22 @@ const summary = (node, parts, external) => {
         normal: false, returns: parts[Number(parts.length - 1)].returns, fails: true, diverges: true }]
     const terminal = orderedStep(orderScope, pending, { prefix: prefixReads(tail), demand: prefixReads(tail, true),
         fails: exit[0] === 'throw' || tail.some(part => part.fails), diverges: exit[0] === 'throw' || tail.some(part => part.diverges) })
-    const reached = closure(relations, [...(normal ? references : []), ...required])
-    const unused = node[1].statements.slice(0, active).flatMap(statement => statement[0] === 'define' && statement[3] === 'required' && !reached.includes(statement[1]) ? [statement[1]] : [])
+    const reached = closure(relations, [...(normal ? references : []), ...flattened(required)])
+    const unused = node[1].statements.slice(0, active).flatMap(statement => statement[0] === 'define' && statement[3] === 'required' && !idHas(reached.ids, statement[1]) ? [statement[1]] : [])
     const local = relations
+    /** @type {readonly Summary[]} */
+    const execution = [...fromBottom(executions), ...tail]
     return {
-        references: reached.filter(id => !mapHas(local, id)),
-        required: [...ordered, ...terminal.required, ...unused],
-        reached,
-        entry: closure(relations, [...entry, ...(entering ? references : [])]),
+        references: reached.order.filter(id => !idHas(local, id)),
+        required: idsWith(null, [...flattened(ordered), ...terminal.required, ...unused]),
+        reached: reached.ids,
+        entry: closure(relations, [...flattened(entry), ...(entering ? references : [])]).ids,
         returns: returns || (normal && (exit[0] === 'return' || terminalLoop !== null && parts[Number(parts.length - 1)].returns)),
         normal: normal && exit[0] === 'yield',
-        prefix: firstDemands(orderScope.reads, orderScope.opaque, prefixReads([...executions, ...tail])).references.filter(id => !mapHas(local, id)),
-        demand: firstDemands(orderScope.demands, orderScope.deferred, prefixReads([...executions, ...tail], true)).references.filter(id => !mapHas(local, id)),
-        fails: executions.some(part => part.fails) || terminal.fails,
-        diverges: executions.some(part => part.diverges) || terminal.diverges,
+        prefix: firstDemands(orderScope.reads, orderScope.opaque, prefixReads(execution)).references.filter(id => !idHas(local, id)),
+        demand: firstDemands(orderScope.demands, orderScope.deferred, prefixReads(execution, true)).references.filter(id => !idHas(local, id)),
+        fails: execution.some(part => part.fails) || terminal.fails,
+        diverges: execution.some(part => part.diverges) || terminal.diverges,
     }
 }
 
@@ -398,6 +460,7 @@ const summary = (node, parts, external) => {
  * @type {(root: Node, known?: Summaries, external?: readonly BindingId[]) => Summaries}
  */
 const summaries = (root, known = noEntries, external = []) => {
+    const substituted = idsWith(null, external)
     /** @type {Link<Visit> | null} */
     let work = { first: ['enter', root], tail: null }
     /** @type {Link<Summary> | null} */
@@ -421,12 +484,15 @@ const summaries = (root, known = noEntries, external = []) => {
             results = result.tail
             parts = { first: result.first, tail: parts }
         }
-        const value = summary(visit[1], toArray(parts), external)
+        const value = summary(visit[1], toArray(parts), substituted)
         results = { first: value, tail: results }
         entries = { first: [visit[1][1], value], tail: entries }
     }
     return mapOf(toArray(entries))
 }
+
+/** The summaries with those of a further root. @type {(known: Summaries, added: Summaries) => Summaries} */
+const withSummaries = (known, added) => mapEntries(added).reduce((/** @type {Summaries} */ all, [node, value]) => mapSet(all, node, value), known)
 
 /** @type {(block: Block, context: Context) => Summary} */
 const blockSummary = (block, context) => mapGet(context.summaries, block) ?? assertNotNullish(mapGet(summaries(['block', block], context.summaries, context.external), block))
@@ -531,7 +597,7 @@ const functionBody = (blockTask, valueTask, source, fn, captures, self, context)
     ]
     const known = context.external.length === 0 ? context.summaries : noEntries
     /** @type {Context} */
-    const local = { ...context, external: [], summaries: fn === source && context.external.length === 0 ? known : mapOf([...mapEntries(known), ...mapEntries(summaries(['block', fn.body], known))]), scope: scopeOf(inner), transfer: { kind: 'default' }, functionTarget: fn.target, memoPrepared: true }
+    const local = { ...context, external: [], summaries: fn === source && context.external.length === 0 ? known : withSummaries(known, summaries(['block', fn.body], known)), scope: scopeOf(inner), transfer: { kind: 'default' }, functionTarget: fn.target, memoPrepared: true }
     const root = rootLoopOf(fn)
     const length = lengthOf(fn)
     // A rest array starts after the parameters, and the node's `length`
@@ -678,7 +744,7 @@ const regionTask = (blockTask, block, context, normalize = false) => call(() => 
         return bind(completeBlockTransfersTask(memoized), normalized => blockTask(normalized, { ...context,
             functionTarget: null,
             memoPrepared: true,
-            summaries: normalized === block ? context.summaries : mapOf([...mapEntries(context.summaries), ...mapEntries(summaries(['block', normalized], context.summaries, context.external))]),
+            summaries: normalized === block ? context.summaries : withSummaries(context.summaries, summaries(['block', normalized], context.summaries, context.external)),
         }))
     })
 })
@@ -736,18 +802,18 @@ const transferTask = (blockTask, valueTask, exit, context) => call(() => {
 /** Bind ordered results without changing their established identity. @type {(bindings: readonly BindingId[], exp: Exp) => Environment} */
 const resultBindings = (bindings, exp) => bindings.map((binding, i) => [binding, bindings.length === 1 ? exp : ['.', exp, i]])
 
-/** Deferred initializers plan their own regions; control paths anchor required work. @type {(valueTask: _ValueTask, statement: Definition, context: Context, required: readonly BindingId[], eager?: boolean) => Task<{ readonly scope: Scope; readonly anchors: readonly Exp[] }>} */
+/** Deferred initializers plan their own regions; control paths anchor required work. @type {(valueTask: _ValueTask, statement: Definition, context: Context, required: Ids, eager?: boolean) => Task<{ readonly scope: Scope; readonly anchors: readonly Exp[] }>} */
 const definitionTask = (valueTask, statement, context, required, eager = false) => bind(valueTask(statement[2], statement[3] === 'lazy' ? { ...context, memoPrepared: false } : context), value => {
     const initializer = statement[2]
     const deferred = statement[3] === 'lazy' && initializer !== null && typeof initializer === 'object'
         && (initializer[0] !== 'ref' || lazyBinding(context.scope, initializer[1]))
     const scope = scopeOf([deferred ? [statement[1], anchored(value), 'lazy'] : [statement[1], statement[3] === 'lazy' ? anchored(value) : value.exp]], context.scope)
-    const anchors = statement[3] === 'required' ? [...value.anchors, ...(eager || required.includes(statement[1]) ? [value.exp] : [])] : []
+    const anchors = statement[3] === 'required' ? [...value.anchors, ...(eager || idHas(required, statement[1]) ? [value.exp] : [])] : []
     return done({ scope, anchors })
 })
 
-/** Established invariant result aliases do not demand the helper itself. @type {(results: readonly BindingId[], value: Lowered, reached: readonly BindingId[], eager?: boolean) => readonly Exp[]} */
-const loopAnchors = (results, value, reached, eager = false) => [...value.anchors, ...(eager || !results.some(binding => reached.includes(binding)) ? [value.exp] : [])]
+/** Established invariant result aliases do not demand the helper itself. @type {(results: readonly BindingId[], value: Lowered, reached: Ids, eager?: boolean) => readonly Exp[]} */
+const loopAnchors = (results, value, reached, eager = false) => [...value.anchors, ...(eager || !results.some(binding => idHas(reached, binding)) ? [value.exp] : [])]
 
 /** @type {(statement: Extract<Statement, readonly ['block' | 'if', ...unknown[]]>, context: Context) => boolean} */
 const regionHasControl = (statement, context) => {
@@ -851,13 +917,13 @@ const controlTaskWith = (blockTask, valueTask) => {
             const statement = block.statements[Number(index)]
             if (statement[0] === 'define') {
                 const group = statement[2] instanceof Array && statement[2][0] === 'function' ? statement[2][1].group : undefined
-                const task = group === undefined ? definitionTask(valueTask, statement, current, required, !entry.includes(statement[1]))
+                const task = group === undefined ? definitionTask(valueTask, statement, current, required, !idHas(entry, statement[1]))
                     : groupTask(blockTask, valueTask, block.statements, index, group, current)
                 return bind(task, value => each(index + (group?.length ?? 1), value.scope, { head: anchors, tail: value.anchors }))
             }
             if (statement[0] === 'loop') {
                 return bind(loopTask(blockTask, valueTask, statement[1], current), ({ value, bindings, results }) => each(index + 1, scopeOf(bindings, scope),
-                    { head: anchors, tail: loopAnchors(results, value, reached, results.some(binding => required.includes(binding)) || !results.some(binding => entry.includes(binding))) }))
+                    { head: anchors, tail: loopAnchors(results, value, reached, results.some(binding => idHas(required, binding)) || !results.some(binding => idHas(entry, binding))) }))
             }
             if (!regionHasControl(statement, current)) {
                 const task = statement[0] === 'block' ? regionTask(blockTask, statement[2], current)
@@ -907,7 +973,7 @@ const blockTask = (block, context) => {
             if (statement[0] === 'loop') {
                 return bind(loopTask(blockTask, valueTask, statement[1], current), ({ value, bindings, results }) => each(index + 1,
                     scopeOf(bindings, scope),
-                    { head: anchors, tail: loopAnchors(results, value, reached, results.some(binding => required.includes(binding))) }))
+                    { head: anchors, tail: loopAnchors(results, value, reached, results.some(binding => idHas(required, binding))) }))
             }
             const task = statement[0] === 'block' ? regionTask(blockTask, statement[2], current)
                 : conditional(blockTask, valueTask, statement[2], statement[3], statement[4], current)

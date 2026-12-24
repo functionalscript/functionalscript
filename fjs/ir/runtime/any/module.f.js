@@ -388,7 +388,7 @@ const sameOf = (irRef, check, members = false) => (a, b) => {
 const addressOf = (irRef, check, members = false) => a => {
     const none = float(n(0n))
     if (irRef === null) { return none }
-    // a member of a group: its group's address, which tells the members apart in its low 3 bits
+    // a member of a group: the byte of its group's block at its place in the group
     const at = /** @type {(x: Term) => Term} */ (x => members ? float(call('self', 'member_address', [x])) : float(and(x, n(0xFFFF_FFFFn))))
     return let_('x', unseal(a), x => if_(irRef(x),
         check === null ? at(x) : let_('x.block', check(x), () => at(x)),

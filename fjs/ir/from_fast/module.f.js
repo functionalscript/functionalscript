@@ -57,7 +57,7 @@ import { lengthOf, logicalChoice } from '../../js/ast/module.f.js'
 import { length } from '../../types/list/module.f.js'
 import { fromValues, values as setValues } from '../../types/string_set/module.f.js'
 import { freeBindings } from '../../js/ast/control/module.f.js'
-import { closuresOf, member } from './group/module.f.js'
+import { closuresOf, member, groupFrame } from './group/module.f.js'
 import { answered, calledOnce } from './fresh/module.f.js'
 import { guarded, guardedMethod, unstep } from './guard/module.f.js'
 import { aligned, anyOf, globals, binary, bind, bindAll, boxedFor, boxedParts, boxes, breaks, calleeOf, calling, choiceOf, builtOf, codeParams, fixedCall, fixedOf, madeOf, comparable, completes, condition, count, exceeds, exitTerm, firstCast, framedRecord, holding, indexed, left, local, loopTerm, loose, meaning, nameOf, narrow, objectOfRecord, outlinedCall, calledOf, memberOf, ofConstant, pickedOf, readsLocal, recordsIn, same, sameTerm, sequence, spreadBy, spreadObject, spreadRecords, stringIs, unary, unwrapped, viaL1, yieldsNone } from './flow/module.f.js'
@@ -94,8 +94,6 @@ const choice = (lowerValue, lowerBlock, scope, c, a, b, tail) =>
  * @type {(lowerValue: _LowerValue, scope: _Scope, f: FastFunction, members: readonly FastFunction[], rest: (scope: _Scope) => Result<Term, string>) => Result<Term, string>}
  */
 const defineGroup = (lowerValue, scope, f, members, rest) => {
-    // a member's place is in the low 3 bits of its group's 8-aligned address, which `address` answers for it
-    if (members.length > 8) { return refuse(scope)(`a group of ${members.length} functions is not in this slice: a group holds at most 8`) }
     const cs = members.map(m => assertNotNullish(scope.closureOf(m)))
     const { ir, depth } = scope
     const names = [`#${depth}`, ...members.map((_, k) => `#${depth + 1 + k}`)]
@@ -105,7 +103,7 @@ const defineGroup = (lowerValue, scope, f, members, rest) => {
     /** The group's frame, then each member made of it, around what follows them. @type {(frame: Term) => Result<Term, string>} */
     const around = frame => mapOk(/** @type {(body: Term) => Term} */ (body => let_(names[0], frame, cs.reduceRight((x, c, k) => let_(names[Number(k + 1)], member(members, k, c.code, get(names[0])), x), body))))(
         rest(peers.reduce((s, b, k) => standsFor(s, b, ['local', names[Number(k + 1)]]), inner)))
-    return okThen(around)(lowerValue(scope, ['array', cs.flatMap(c => c.frame.map(({ value: v }) => v))]))
+    return okThen(around)(lowerValue(scope, ['array', groupFrame(cs)]))
 }
 
 /**
