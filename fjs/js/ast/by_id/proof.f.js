@@ -38,4 +38,4 @@ const sets = () => {
     assertEq(idHas(ids, 4), false)
 }
 
-export const proof = { emptyMap, lookup, persistent, undefinedValue, sets }
+export const proof = /** @type {const} */ ({ emptyMap, lookup, persistent, undefinedValue, sets })

@@ -9,7 +9,7 @@
  * @import { Exp, ExpOp, Group, GroupMember } from '../types.ts'
  * @import { BindingId, Block, Definition, Exit, Function as FastFunction, Loop, Operator, Statement, Step, Value } from '../../js/ast/types.ts'
  * @import { Environment, Lowered, Transfer } from './types.ts'
- * @import { Binding, Context, ExitOwner, Link, Node, OrderScope, Pending, Scope, Summaries, Summary, Visit, _Anchor, _BlockTask, _Control, _ControlTask, _Demand, _Owning, _ValueTask } from './private.ts'
+ * @import { Binding, Context, ExitOwner, Link, Node, OrderScope, Scope, Summaries, Summary, Visit, _Anchor, _BlockTask, _Control, _ControlTask, _Demand, _Owning, _Pending, _ValueTask } from './private.ts'
  * @import { Task } from '../../js/ast/task/types.ts'
  * @import { List } from '../../types/list/types.ts'
  * @import { Monoid } from '../../common/monoid/types.ts'
@@ -268,7 +268,7 @@ const firstDemands = (dependencies, opaque, roots, walked = null) => {
     return { references: fromBottom(references), work, walked }
 }
 
-/** @type {Pending} */
+/** @type {_Pending} */
 const nonePending = { failing: null, diverging: null }
 
 /**
@@ -279,7 +279,7 @@ const nonePending = { failing: null, diverging: null }
  * later is not read by an id defined before it. So the ids earlier steps
  * walked name nothing pending, and one walk of each is enough.
  *
- * @type {(scope: OrderScope, pending: Pending, value: Pick<Summary, 'prefix' | 'demand' | 'fails' | 'diverges'>) => { readonly scope: OrderScope; readonly pending: Pending; readonly required: readonly BindingId[]; readonly fails: boolean; readonly diverges: boolean }}
+ * @type {(scope: OrderScope, pending: _Pending, value: Pick<Summary, 'prefix' | 'demand' | 'fails' | 'diverges'>) => { readonly scope: OrderScope; readonly pending: _Pending; readonly required: readonly BindingId[]; readonly fails: boolean; readonly diverges: boolean }}
  */
 const orderedStep = (scope, pending, value) => {
     const first = firstDemands(scope.reads, scope.opaque, value.prefix, scope.readsWalked)
@@ -302,7 +302,7 @@ const orderedStep = (scope, pending, value) => {
     }
 }
 
-/** The computation of `bindings` waits for the next work. @type {(pending: Pending, bindings: readonly BindingId[], diverges: boolean) => Pending} */
+/** The computation of `bindings` waits for the next work. @type {(pending: _Pending, bindings: readonly BindingId[], diverges: boolean) => _Pending} */
 const waiting = (pending, bindings, diverges) => diverges
     ? { ...pending, diverging: idsWith(null, bindings) }
     : { ...pending, failing: idsWith(pending.failing, bindings) }

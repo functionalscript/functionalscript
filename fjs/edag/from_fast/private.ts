@@ -49,7 +49,7 @@ export type Summary = {
  * read. A failing computation has one binding. One diverging computation
  * waits at most, and several normal loop results may name it.
  */
-export type Pending = { readonly failing: Ids; readonly diverging: Ids }
+export type _Pending = { readonly failing: Ids; readonly diverging: Ids }
 
 /** A step of a demand walk: meet an id, run an opaque id's work, or end an id's reads. */
 export type _Demand = readonly ['enter' | 'work' | 'leave', BindingId]
