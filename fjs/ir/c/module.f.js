@@ -1,7 +1,7 @@
 /**
  * The C emitter: a module that the [checker](../check/module.f.js) took, as
  * the text of one C translation unit, which clang or gcc compiles
- * ([c-backend.md](../../../doc/sasha-gil/ir/c-backend.md), slices c1 and c2).
+ * ([c-backend.md](../../../doc/sasha-gil/ir/c-backend.md), slices c1 to c3).
  *
  * It reads the types that the checker answered, as the
  * [WASM emitter](../wasm/module.f.js) does, and maps each to what C has:
@@ -49,7 +49,15 @@
  *   `to_bits` and `from_bits` copy the bits with `memcpy`, and `canon`
  *   gives the one NaN for every NaN.
  * - **A `trap` calls `fjsh_trap`** with the text of its site,
- *   `where: reason`, which prints it and aborts, in this slice.
+ *   `where: reason`, which keeps it in `fjs_trap_reason` and jumps to
+ *   the host's catch point, `fjs_catch` (choice C2 A): before each call into
+ *   the program, the host sets `fjs_catch` to a `sigjmp_buf` of its own that
+ *   it `sigsetjmp`ed, and sets the one before back after the call, so a
+ *   host function that calls into the program again catches that entry's
+ *   traps itself. Nothing between the trap and the catch point has
+ *   anything to clean up: the host recovers the heap from its roots, as it
+ *   does for WASM. A host function fails by `fjs_fail`, which traps the
+ *   same way. With no catch point set, a trap prints its text and aborts.
  *
  * A function of the module is `static` unless the module exports it, and an
  * export keeps its name after `fjs_`, so a host calls `fjs_max`. The C
@@ -609,7 +617,11 @@ const callRef = (emitTerm, env, type, callee, args) => {
     const pointer = pointerType(env.sealed, of[1].map(([, x]) => x), of[2])
     const signature = at(pointer)(env.signatures)
     const wrong = stringLiteral(`${env.where}: call_ref of no function of its type`)
-    if (signature === null || env.tableSize === 0) { return ended(seq(kept, code, lines(rest, [`fjsh_trap(${wrong});`]))) }
+    if (signature === null || env.tableSize === 0) {
+        const trapped = seq(kept, code, lines(rest, [`fjsh_trap(${wrong});`]))
+        // The checker takes the call as one that answers, so what follows it reads a value, which no run reaches.
+        return equal(type, never) ? ended(trapped) : { ...trapped, vals: ctypes(env.sealed, type).map(() => '0') }
+    }
     const check = lines(rest, [`if (${slot} >= UINT32_C(${env.tableSize}) || fjst_signature[${slot}] != UINT32_C(${signature})) { fjsh_trap(${wrong}); }`])
     return seq(kept, code, check, called(rest, 'call_ref', type, `((${pointer})fjst_code[${slot}])(${each.flat().join(', ')})`))
 }
@@ -718,7 +730,8 @@ const refusal = m => {
 
 /**
  * The prelude of every translation unit: the C headers it needs, a note of
- * how to compile it, and the helpers that the functions call.
+ * how to compile it, the catch point of traps, `fjs_fail`, and the helpers
+ * that the functions call.
  */
 export const prelude = [
     '/* Written by fjs/ir/c. Compile with -ffp-contract=off, so that a float operator rounds as WASM\'s does. */',
@@ -726,11 +739,17 @@ export const prelude = [
     '#include <stdio.h>',
     '#include <stdlib.h>',
     '#include <string.h>',
+    '#include <setjmp.h>',
     '',
-    '__attribute__((noreturn, cold, unused)) static void fjsh_trap(const char *where) {',
-    '    fprintf(stderr, "trap: %s\\n", where);',
+    'sigjmp_buf *fjs_catch = 0;',
+    'const char *fjs_trap_reason = 0;',
+    '__attribute__((noreturn, cold)) static void fjsh_trap(const char *where) {',
+    '    fjs_trap_reason = where;',
+    '    if (fjs_catch != 0) { siglongjmp(*fjs_catch, 1); }',
+    '    fprintf(stderr, "trap with no catch: %s\\n", where);',
     '    abort();',
     '}',
+    '__attribute__((noreturn, cold)) void fjs_fail(const char *why) { fjsh_trap(why); }',
     '__attribute__((unused)) static inline uint64_t fjsh_to_bits(double x) { uint64_t b; memcpy(&b, &x, sizeof b); return b; }',
     '__attribute__((unused)) static inline double fjsh_from_bits(uint64_t b) { double x; memcpy(&x, &b, sizeof x); return x; }',
     '__attribute__((unused)) static inline double fjsh_canon(double x) { return x != x ? fjsh_from_bits(UINT64_C(0x7ff8000000000000)) : x; }',
@@ -757,44 +776,91 @@ const maxPages = 0x1_0000
  * GiB of addresses and a guard page past them, none of which a process may
  * touch, and `fjsm_grow` lets it touch more pages, so an address past the
  * memory, read or written by up to 8 bytes, is a fault of the hardware, as
- * it is a trap in WASM, with no check in the code. `copy` checks both of
+ * it is a trap in WASM, with no check in the code: `fjsm_reserve`
+ * installs a handler of `SIGSEGV` and `SIGBUS` that traps, as `fjsh_trap`
+ * does, where the fault's address is in the reserved addresses, and hands
+ * any other fault, and a signal that a program sent, to what was there
+ * before it, a handler or the default action (choice C2, guard pages A). A stack overflow is such a fault, which c5 settles.
+ * A C compiler may drop a load whose value nothing uses, and with it the
+ * fault, where WASM traps: a debug build checks each address first, and
+ * that check stays.
+ * `copy` checks both of
  * its ranges first, as WASM's does, since `memmove` would write some bytes
  * before a fault, and would not fault where it copies none.
+ *
+ * A debug build checks each address of a load and a store first, by
+ * `fjsm_check`, as WASM's engine does, so that a load whose value nothing
+ * uses traps too (choice C2, debug A).
+ *
+ * @type {(debug: boolean) => string}
  */
-export const memoryPrelude = [
-    '#include <sys/mman.h>',
-    '',
-    'static uint8_t *fjsm_memory = 0;',
-    'static uint32_t fjsm_pages = 0;',
-    `__attribute__((unused)) static int32_t fjsm_grow(uint32_t n) {`,
-    '    uint32_t old = fjsm_pages;',
-    `    if ((uint64_t)old + n > UINT64_C(${maxPages})) { return -1; }`,
-    `    if (n != 0 && mprotect(fjsm_memory + (size_t)old * ${pageBytes}, (size_t)n * ${pageBytes}, PROT_READ | PROT_WRITE) != 0) { return -1; }`,
-    '    fjsm_pages = old + n;',
-    '    return (int32_t)old;',
-    '}',
-    `__attribute__((unused)) static void fjsm_reserve(uint32_t pages) {`,
-    `    void *p = mmap(0, ((size_t)${maxPages} + 1) * ${pageBytes}, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);`,
-    '    if (p == MAP_FAILED) { fjsh_trap("memory: no addresses to reserve"); }',
-    '    fjsm_memory = (uint8_t *)p;',
-    '    if (fjsm_grow(pages) < 0) { fjsh_trap("memory: no pages to start with"); }',
-    '}',
-    '__attribute__((unused)) static inline uint32_t fjsm_size(void) { return fjsm_pages; }',
-    '__attribute__((unused)) static inline uint32_t fjsm_load8(uint32_t a) { uint8_t v; memcpy(&v, fjsm_memory + a, 1); return v; }',
-    '__attribute__((unused)) static inline uint32_t fjsm_load16(uint32_t a) { uint16_t v; memcpy(&v, fjsm_memory + a, 2); return v; }',
-    '__attribute__((unused)) static inline uint32_t fjsm_load32(uint32_t a) { uint32_t v; memcpy(&v, fjsm_memory + a, 4); return v; }',
-    '__attribute__((unused)) static inline uint64_t fjsm_load64(uint32_t a) { uint64_t v; memcpy(&v, fjsm_memory + a, 8); return v; }',
-    '__attribute__((unused)) static inline void fjsm_store8(uint32_t a, uint32_t v) { uint8_t x = (uint8_t)v; memcpy(fjsm_memory + a, &x, 1); }',
-    '__attribute__((unused)) static inline void fjsm_store16(uint32_t a, uint32_t v) { uint16_t x = (uint16_t)v; memcpy(fjsm_memory + a, &x, 2); }',
-    '__attribute__((unused)) static inline void fjsm_store32(uint32_t a, uint32_t v) { memcpy(fjsm_memory + a, &v, 4); }',
-    '__attribute__((unused)) static inline void fjsm_store64(uint32_t a, uint64_t v) { memcpy(fjsm_memory + a, &v, 8); }',
-    `__attribute__((unused)) static inline void fjsm_copy(uint32_t to, uint32_t from, uint32_t n) {`,
-    `    uint64_t size = (uint64_t)fjsm_pages * ${pageBytes};`,
-    '    if ((uint64_t)to + n > size || (uint64_t)from + n > size) { fjsh_trap("memory: copy out of bounds"); }',
-    '    memmove(fjsm_memory + to, fjsm_memory + from, n);',
-    '}',
-    '_Static_assert(__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__, "the memory of fjs/ir/c is little-endian, as the memory of WASM is");',
-].join('\n')
+const memoryText = debug => {
+    /** What a load or a store of `n` bytes checks first: in a debug build, its address. @type {(n: number) => string} */
+    const check = n => debug ? `fjsm_check(a, ${n}); ` : ''
+    return [
+        '#include <signal.h>',
+        '#include <sys/mman.h>',
+        '',
+        'static uint8_t *fjsm_memory = 0;',
+        'static uint32_t fjsm_pages = 0;',
+        'static struct sigaction fjsm_before[2];',
+        '__attribute__((unused)) static void fjsm_fault(int s, siginfo_t *info, void *context) {',
+        '    uint8_t *a = (uint8_t *)info->si_addr;',
+        '    // A signal that a program sent has no access that runs again, and no address.',
+        '    // macOS gives a sent `SIGBUS`, and on arm64 a sent `SIGSEGV`, the code of a fault, so there it is taken as one.',
+        '    int sent = info->si_code <= 0 || info->si_code == SI_USER;',
+        `    if (!sent && fjsm_memory != 0 && a >= fjsm_memory && a < fjsm_memory + ((size_t)${maxPages} + 1) * ${pageBytes}) { fjsh_trap("memory: out of bounds"); }`,
+        '    struct sigaction *before = &fjsm_before[s == SIGBUS];',
+        '    // `SIG_DFL` and `SIG_IGN` are no functions to call, whatever the flags are.',
+        '    if (before->sa_handler != SIG_DFL && before->sa_handler != SIG_IGN) {',
+        '        if (before->sa_flags & SA_SIGINFO) { before->sa_sigaction(s, info, context); } else { before->sa_handler(s); }',
+        '        return;',
+        '    }',
+        '    if (sent && before->sa_handler == SIG_IGN) { return; }',
+        '    // No handler takes it, so the default action ends the process, for an ignored fault too: its access would run again without end, as on macOS.',
+        '    signal(s, SIG_DFL);',
+        '    raise(s);',
+        '}',
+        `__attribute__((unused)) static int32_t fjsm_grow(uint32_t n) {`,
+        '    uint32_t old = fjsm_pages;',
+        `    if ((uint64_t)old + n > UINT64_C(${maxPages})) { return -1; }`,
+        `    if (n != 0 && mprotect(fjsm_memory + (size_t)old * ${pageBytes}, (size_t)n * ${pageBytes}, PROT_READ | PROT_WRITE) != 0) { return -1; }`,
+        '    fjsm_pages = old + n;',
+        '    return (int32_t)old;',
+        '}',
+        `__attribute__((unused)) static void fjsm_reserve(uint32_t pages) {`,
+        `    void *p = mmap(0, ((size_t)${maxPages} + 1) * ${pageBytes}, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);`,
+        '    if (p == MAP_FAILED) { fjsh_trap("memory: no addresses to reserve"); }',
+        '    fjsm_memory = (uint8_t *)p;',
+        '    struct sigaction fault;',
+        '    memset(&fault, 0, sizeof fault);',
+        '    fault.sa_sigaction = fjsm_fault;',
+        '    fault.sa_flags = SA_SIGINFO | SA_NODEFER;',
+        '    sigemptyset(&fault.sa_mask);',
+        '    if (sigaction(SIGSEGV, &fault, &fjsm_before[0]) != 0 || sigaction(SIGBUS, &fault, &fjsm_before[1]) != 0) { fjsh_trap("memory: no handler of faults"); }',
+        '    if (fjsm_grow(pages) < 0) { fjsh_trap("memory: no pages to start with"); }',
+        '}',
+        '__attribute__((unused)) static inline uint32_t fjsm_size(void) { return fjsm_pages; }',
+        ...(debug ? [`static inline void fjsm_check(uint32_t a, uint32_t n) { if ((uint64_t)a + n > (uint64_t)fjsm_pages * ${pageBytes}) { fjsh_trap("memory: out of bounds"); } }`] : []),
+        `__attribute__((unused)) static inline uint32_t fjsm_load8(uint32_t a) { ${check(1)}uint8_t v; memcpy(&v, fjsm_memory + a, 1); return v; }`,
+        `__attribute__((unused)) static inline uint32_t fjsm_load16(uint32_t a) { ${check(2)}uint16_t v; memcpy(&v, fjsm_memory + a, 2); return v; }`,
+        `__attribute__((unused)) static inline uint32_t fjsm_load32(uint32_t a) { ${check(4)}uint32_t v; memcpy(&v, fjsm_memory + a, 4); return v; }`,
+        `__attribute__((unused)) static inline uint64_t fjsm_load64(uint32_t a) { ${check(8)}uint64_t v; memcpy(&v, fjsm_memory + a, 8); return v; }`,
+        `__attribute__((unused)) static inline void fjsm_store8(uint32_t a, uint32_t v) { ${check(1)}uint8_t x = (uint8_t)v; memcpy(fjsm_memory + a, &x, 1); }`,
+        `__attribute__((unused)) static inline void fjsm_store16(uint32_t a, uint32_t v) { ${check(2)}uint16_t x = (uint16_t)v; memcpy(fjsm_memory + a, &x, 2); }`,
+        `__attribute__((unused)) static inline void fjsm_store32(uint32_t a, uint32_t v) { ${check(4)}memcpy(fjsm_memory + a, &v, 4); }`,
+        `__attribute__((unused)) static inline void fjsm_store64(uint32_t a, uint64_t v) { ${check(8)}memcpy(fjsm_memory + a, &v, 8); }`,
+        `__attribute__((unused)) static inline void fjsm_copy(uint32_t to, uint32_t from, uint32_t n) {`,
+        `    uint64_t size = (uint64_t)fjsm_pages * ${pageBytes};`,
+        '    if ((uint64_t)to + n > size || (uint64_t)from + n > size) { fjsh_trap("memory: copy out of bounds"); }',
+        '    memmove(fjsm_memory + to, fjsm_memory + from, n);',
+        '}',
+        '_Static_assert(__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__, "the memory of fjs/ir/c is little-endian, as the memory of WASM is");',
+    ].join('\n')
+}
+
+/** The memory of a release build. */
+export const memoryPrelude = memoryText(false)
 
 /**
  * The C parameters of a function, for each of its parameters: one for each
@@ -982,11 +1048,13 @@ const initText = (env, constants) => {
  * the table of the functions whose code it takes, with the signature of
  * each; each function; `fjs_start`, which every module has, empty where
  * it has no memory; then `fjs_init`, where it has constants. Or why the C
- * emitter takes not the module.
+ * emitter takes not the module. A `debug` build checks each address of the
+ * memory before it reads or writes there; a release build, the default,
+ * leans on the guard pages (choice C3).
  *
- * @type {(m: Checked) => Result<string, string>}
+ * @type {(m: Checked, debug?: boolean) => Result<string, string>}
  */
-export const emit = m => {
+export const emit = (m, debug = false) => {
     const why = refusal(m)
     if (why !== null) { return error(`${why}: not in the C emitter`) }
     const interfaces = interfacesOf(m)
@@ -1075,7 +1143,7 @@ export const emit = m => {
     const bodies = m.functions.map(([name, f], k) => functionText({ ...env, where: name }, f, heads[Number(k)]))
     return ok([
         prelude, '',
-        ...(memory ? [memoryPrelude, ''] : []),
+        ...(memory ? [memoryText(debug), ''] : []),
         ...(externs.length === 0 ? [] : [...externs, '']),
         ...(statics.length === 0 ? [] : [...statics, '']),
         ...(data.length === 0 ? [] : [...data, '']),
