@@ -53,6 +53,7 @@ programs faster, and a program's module functions may call themselves.
 |[`print`](./print/module.f.js)           |the IR as text, for review and golden proofs                           |
 |[`records`](./records/module.f.js)       |the records pass: an object only read back by its keys, split in locals|
 |[`inline`](./inline/module.f.js)         |the inline pass: a function's body at each call that its hint asks for |
+|[`assume`](./assume/module.f.js)         |the assume pass: a release build without the tests of `assumed` traps  |
 |[`wasm`](./wasm/module.f.js)             |the emitter, to the AST of [`fjs/media/wasm`](../media/wasm/README.md) |
 |[`c`](./c/module.f.js)                   |the C emitter, to the text of one translation unit (slices c1 to c3: every construct of the checked IR, the memory with guard pages, traps to the host)|
 |[`from_fast`](./from_fast/README.md)      |the lowering from normalized FAST, with the types from a table         |

@@ -322,7 +322,7 @@ export const proof = {
         const debug = emittedWat(checkedWithHeap)
         assert(!plain.includes('call $Ref.kind_ref') && !plain.includes('call $Heap.type_of'))
         assert(debug.includes('call $Ref.kind_ref') && debug.includes('call $Heap.type_of'))
-        assert(print(assertOk(lifetime(withHeap))).includes("if eq(t, 8) then 8 else if eq(t, 9) then 4 else misuse('not a value')"))
-        assert(print(assertOk(lifetime(module))).includes("if eq(t, 8) then 8 else misuse('not a value')"))
+        assert(print(assertOk(lifetime(withHeap))).includes("if eq(t, 8) then 8 else if eq(t, 9) then 4 else assumed('not a value')"))
+        assert(print(assertOk(lifetime(module))).includes("if eq(t, 8) then 8 else assumed('not a value')"))
     },
 }

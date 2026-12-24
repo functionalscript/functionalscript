@@ -151,7 +151,7 @@ const transfer = label => label === 'return' ? 'return' : `br ${label}`
 /** Whether a `match` is an `if_`: its arms are `true`, then `false`, and name nothing. @type {(arms: readonly ArmOf<Term>[]) => boolean} */
 const isIf = arms => equal(arms.map(([variants, binder]) => [variants, binder]), [[['true'], null], [['false'], null]])
 
-/** A trap as its builder writes it, the reason quoted: `trap('not number')`, or `misuse('count of 0')` for one on misuse. @type {(t: Trap) => string} */
+/** A trap as its builder writes it, the reason quoted: `trap('not number')`, or `misuse('count of 0')` for one on misuse, and `assumed('count of 0')` for one that a release build assumes away. @type {(t: Trap) => string} */
 const showTrap = ([, reason, mark]) => {
     const quoted = [...reason].map(c => c === "'" || c === '\\' ? `\\${c}` : c).join('')
     return `${mark ?? 'trap'}('${quoted}')`

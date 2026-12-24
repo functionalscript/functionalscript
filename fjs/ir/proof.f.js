@@ -4,7 +4,7 @@
 
 import { assert, assertEq } from '../asserts/module.f.js'
 import {
-    abs, add, as, asInt, block, brandOfName, brandWidth, collect, bool, br, call, call_ref, cast, code, code_at, code_bits, codeOf, codeUnit, code_unit_of, compareIn, constant, div, eq, equal, exact, extractsCodeUnits, f64, f64c, false_, field, fits, float, fn,
+    abs, add, as, asInt, assumed, block, brandOfName, brandWidth, collect, bool, br, call, call_ref, cast, code, code_at, code_bits, codeOf, codeUnit, code_unit_of, compareIn, constant, div, eq, equal, exact, extractsCodeUnits, f64, f64c, false_, field, fits, float, fn,
     fieldName, freshName, get, hint, i, id6, id6_of, if_, inside, int, isCopy, isLocalName, isOwn, isWithin, le, leaves, lends, let_, lit, loop, lt, make, mayFail, match, misuse, mul, n, ne, neg, never, next, not, only, own, return_,
     definedBy, interfacesOf, release, seal, rootMark, sealed, signature, slot, sqrt, sub, terms, throw_, trap, true_, trunc_sat, u, unit, unit7, unit7_of, unseal, variant,
 } from './module.f.js'
@@ -200,6 +200,8 @@ export const proof = {
         assert(equal(trap('no'), ['trap', 'no']))
         // A trap on misuse is a trap with a mark.
         assert(equal(misuse('no'), ['trap', 'no', 'misuse']))
+        // A trap that a release build assumes away has its own mark.
+        assert(equal(assumed('no'), ['trap', 'no', 'assumed']))
         // A cast is a `match` whose other arm traps, and a cast to every variant is a `let`.
         assert(equal(cast(only(any, 'number'), get('v'), 'x', x => x), match(get('v'), [[['number'], 'x', get('x')], [null, null, trap('not number')]])))
         assert(equal(cast(only(any, 'null', 'undefined'), get('v'), 'x', n(1n)), match(get('v'), [[['null', 'undefined'], 'x', n(1n)], [null, null, trap('not null or undefined')]])))
