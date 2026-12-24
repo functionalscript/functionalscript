@@ -35,8 +35,9 @@ import { assertNotNullish } from '../../asserts/module.f.js'
 import { isAllowedCall } from '../../js/prototype/module.f.js'
 import { error, mapOk, ok, okList, okThen } from '../../types/result/module.f.js'
 import { extend, prepare, typeOf } from '../check/module.f.js'
+import { namesOf } from '../facts/module.f.js'
 import { any, array, func, kinds, l0, string } from '../l0/module.f.js'
-import { add, bool, call, cast, codeOf, collect, constant, div, equal, exact, f64, f64c, false_, float, fn, get, if_, le, let_, lit, loop, lt, match, mul, n, neg, next, not, signature, sub, true_, u } from '../module.f.js'
+import { add, bool, call, cast, codeOf, constant, div, equal, exact, f64, f64c, false_, float, fn, get, if_, le, let_, lit, loop, lt, match, mul, n, neg, next, not, signature, sub, true_, u } from '../module.f.js'
 import { native } from '../native/module.f.js'
 import { andRow, arithmetic, asAny, bitwiseNotRow, boolean, complementRow, floats, inOrder, isAny, isFloat, numberRow, numeric, orRow, primitive, remainderRow, shiftLeftRow, shiftRightRow, unsignedShiftRightRow, xorRow } from './numbers/module.f.js'
 import { concat } from '../../types/list/module.f.js'
@@ -55,7 +56,7 @@ import { lengthRead } from './reads/module.f.js'
 import { arrayBuilderOf } from './spread/module.f.js'
 import { bindTerm, getOf, hasFunction, inTurn, isPure, knowing, l1Of, linking, lowerThen, pastOf, refuse, settled, standIn, typeHint, values, withPast, withoutType } from './scope/module.f.js'
 import { compose } from './composition/module.f.js'
-import { linkedName, uses } from './link/module.f.js'
+import { linkedName, ownName } from './link/module.f.js'
 import { aloneSteps, linkedBy, linkedSplit, programSteps } from './link/chain/module.f.js'
 import { done as settledAs, settleSplit, splitOk, splitThen } from '../split/module.f.js'
 import { localOf, tags } from './view/module.f.js'
@@ -533,14 +534,14 @@ const lowerConstant = ({ functions, imports, constants, prepared, closureOf, rep
 /** A refusal `first` of D1's decisions, and `second`, the one without D1: both, D1's first, or one that is the same both ways. @type {(first: string, second: string) => string} */
 const refusedTwice = (first, second) => second === first ? first : `${first}; without D1: ${second}`
 
-/** The module's own constants that a term reads. @type {(t: Term) => readonly string[]} */
-const reads = collect(t => t[0] === 'constant' && t[1] === 'self' ? [t[2]] : [])
-
 /** The names of `xs`, each once, where it is first. @type {(xs: readonly string[]) => readonly string[]} */
 const distinct = xs => setValues(fromValues(xs))
 
 /** A name and its function or constant, with the constants and the functions that its term reads and calls. @type {<T extends Fn | ConstantOf<Term>>(entry: readonly [string, T], t: Term) => _Reading<T>} */
-const readingOf = (entry, t) => ({ entry, reads: distinct(reads(t)), uses: distinct(uses(t)) })
+const readingOf = (entry, t) => {
+    const names = namesOf(t)
+    return { entry, reads: distinct(names.flatMap(f => f[0] === 'constant' ? ownName(f) : [])), uses: distinct(names.flatMap(ownName)) }
+}
 
 /** A function with what it reads and calls. @type {(entry: readonly [string, Fn]) => _Reading<Fn>} */
 const readingFn = entry => readingOf(entry, entry[1].body)

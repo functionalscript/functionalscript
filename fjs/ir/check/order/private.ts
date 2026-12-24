@@ -4,23 +4,17 @@
  * @module
  */
 
-import type { Stack } from '../../../types/stack_walk/types.ts'
+import type { Fact } from '../../facts/types.ts'
 import type { StringSet } from '../../../types/string_set/types.ts'
 
-/**
- * What a part of a term does, in the order of its terms from the bottom:
- * the module's constants that it reads, the module's functions that it
- * calls, those whose code value it takes, and whether it calls a code value
- * that is not a known `code(f)`.
- */
-export type _Gathered = {
-    readonly reads: Stack<string>
-    readonly calls: Stack<string>
-    readonly codes: Stack<string>
-    readonly unresolved: boolean
-}
+/** The fact of a `match` of a sealed type that has an arm to pick. */
+export type _KindFact = Extract<Fact, readonly ['kind', ...unknown[]]>
 
-/** What a whole term does: {@link _Gathered}, as arrays in the order of its terms. */
+/**
+ * What a term does, in the order of its terms: the module's constants that
+ * it reads, the module's functions that it calls, those whose code value it
+ * takes, and whether it calls a code value that is not a known `code(f)`.
+ */
 export type _Uses = {
     readonly reads: readonly string[]
     readonly calls: readonly string[]

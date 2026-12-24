@@ -9,39 +9,28 @@
  * A module whose terms call a code value, `call_ref`, needs a table even
  * where it fills none.
  *
- * The collection is one walk of the terms and one ordered map.
+ * The table reads [the facts](../../facts/module.f.js) of the terms, not the
+ * terms.
  *
  * @module
  *
- * @import { List } from '../../../types/list/types.ts'
- * @import { Checked, Typed } from '../../types.ts'
+ * @import { Fact } from '../../facts/types.ts'
+ * @import { Checked } from '../../types.ts'
  * @import { Codes } from './types.ts'
  */
 
-import { concat } from '../../../types/list/module.f.js'
-import { toArray } from '../../../types/list/alt/module.f.js'
-import { at, fromEntries } from '../../../types/ordered_map/module.f.js'
-import { inside } from '../../module.f.js'
+import { fromEntries } from '../../../types/ordered_map/module.f.js'
+import { contains, fromValues } from '../../../types/string_set/module.f.js'
 
-/** The names of the functions that a typed term takes as `code` values, as a list. @type {(x: Typed) => List<string>} */
-const taken = ([, t]) => t[0] === 'code'
-    ? [t[1]]
-    : inside(t).reduce((list, x) => concat(list)(taken(x)), /** @type {List<string>} */ (null))
-
-/** Whether a typed term has a `call_ref`. @type {(x: Typed) => boolean} */
-const callsRef = ([, t]) => t[0] === 'call_ref' || inside(t).some(callsRef)
-
-/** The table of codes of a checked module. @type {(m: Checked) => Codes} */
-export const codesIn = m => {
-    /** @type {readonly Typed[]} */
-    const terms = [...m.functions.map(([, f]) => f.body), ...m.constants.map(([, c]) => c.value)]
-    const named = fromEntries(toArray(terms.reduce((list, x) => concat(list)(taken(x)), /** @type {List<string>} */ (null))).map(x => /** @type {const} */ ([x, true])))
-    const names = m.functions.flatMap(([k]) => at(k)(named) === null ? [] : [k])
+/** The table of codes of a checked module, by the facts of its terms. @type {(m: Checked, facts: readonly Fact[]) => Codes} */
+export const codesIn = (m, facts) => {
+    const taken = fromValues(facts.flatMap(f => f[0] === 'code' ? [f[1]] : []))
+    const names = m.functions.flatMap(([k]) => contains(k)(taken) ? [k] : [])
     return {
         names,
         slots: fromEntries(names.map((k, j) => /** @type {const} */ ([k, j]))),
         // The first of a name: a later entry of the reversed list replaces an earlier one.
         places: fromEntries(m.functions.map(([k], j) => /** @type {const} */ ([k, j])).toReversed()),
-        callsRefs: terms.some(callsRef),
+        callsRefs: facts.some(([k]) => k === 'run' || k === 'unknown'),
     }
 }

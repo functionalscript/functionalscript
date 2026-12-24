@@ -88,10 +88,12 @@ host.drop(input)
 |[`types.ts`](./types.ts)                  |the data: types, terms, functions, modules, and the checker's answer   |
 |[`.`](./module.f.js)                     |the constructors, and the facts about types that the stages share      |
 |[`view`](./view/module.f.js)              |what a module says of its types, functions and constants, by name      |
+|[`facts`](./facts/module.f.js)            |what the terms of a body do, by one walk that the later stages read    |
 |[`check`](./check/module.f.js)           |the checker: a type for every term, or the module refused with a reason|
 |[`check/owned`](./check/owned/module.f.js)|the owned-stage check: each owned value consumed once on every path    |
 |[`check/binding`](./check/binding/module.f.js)|the agreement of a module's imports with what binds them             |
 |[`check/hints`](./check/hints/module.f.js)|the rules of the inline hints                                          |
+|[`check/bodies`](./check/bodies/module.f.js)|the rules of whole bodies: what may fail, the hooks, the made codes   |
 |[`lifetime`](./lifetime/module.f.js)      |the lifetime pass: a module's plain stage to its owned stage           |
 |[`split`](./split/module.f.js)           |work in parts as data, one part of a run of functions, for a host that does several at once|
 |[`print`](./print/module.f.js)           |the IR as text, for review and golden proofs                           |

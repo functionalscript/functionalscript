@@ -20,20 +20,20 @@
  *
  * @module
  *
- * @import { Checked, Typed } from '../../types.ts'
+ * @import { Checked, Type } from '../../types.ts'
+ * @import { Fact, ModuleFacts } from '../../facts/types.ts'
  * @import { OrderedMap } from '../../../types/ordered_map/types.ts'
  * @import { _Level, _Own } from './private.ts'
  */
 
 import { assertNotNullish } from '../../../asserts/module.f.js'
-import { concat } from '../../../types/list/module.f.js'
-import { toArray } from '../../../types/list/alt/module.f.js'
 import { at, empty, fromEntries, setReplace } from '../../../types/ordered_map/module.f.js'
-import { definedBy, inside } from '../../module.f.js'
-import { definitionOf, moduleView } from '../../view/module.f.js'
+import { kindOf } from '../../check/order/module.f.js'
+import { definedBy } from '../../module.f.js'
+import { moduleView } from '../../view/module.f.js'
 
 /** @type {(level: _Level) => _Own} */
-const only = level => ({ level, calls: null })
+const only = level => ({ level, calls: [] })
 
 /** @type {(name: string) => _Own} */
 const calling = name => ({ level: 0, calls: [name] })
@@ -50,42 +50,35 @@ const reads = /** @type {const} */ (['load8', 'load16', 'load32', 'load64', 'siz
  * `literal(type, text)` whether a string literal, is a constant of C, which
  * no code sets.
  *
- * @type {(m: Checked, debug: boolean, known: (name: string) => boolean, literal: (x: Typed) => boolean) => OrderedMap<'const' | 'pure'>}
+ * @type {(m: Checked, facts: ModuleFacts, debug: boolean, known: (name: string) => boolean, literal: (type: Type, text: string) => boolean) => OrderedMap<'const' | 'pure'>}
  */
-export const effectsOf = (m, debug, known, literal) => {
+export const effectsOf = (m, facts, debug, known, literal) => {
     const defined = definedBy(m)
     const instructions = fromEntries(m.imports.flatMap(([name, x]) => x.instructions === true ? [/** @type {const} */ ([name, true])] : []))
     const view = moduleView(m)
     const guarded = fromEntries(m.constants.flatMap(([name, c]) => c.guarded === true ? [/** @type {const} */ ([name, true])] : []))
-    /** What a term does, but for the terms inside it. @type {(x: Typed) => _Own} */
-    const here = x => {
-        const [, t] = x
-        switch (t[0]) {
-            case 'lit': { return only(typeof t[2] !== 'string' || literal(x) ? 0 : 1) }
+    /** What a term does by one of its facts. @type {(f: Fact) => _Own} */
+    const here = f => {
+        switch (f[0]) {
+            case 'text': { return only(literal(f[1], f[2]) ? 0 : 1) }
             case 'call': {
-                return t[1] === 'self' ? calling(t[2])
-                    : only(at(t[1])(instructions) !== null && reads.some(k => k === t[2]) && !(debug && t[2] !== 'size') ? 1 : 2)
+                return f[1] === 'self' ? calling(f[2])
+                    : only(at(f[1])(instructions) !== null && reads.some(k => k === f[2]) && !(debug && f[2] !== 'size') ? 1 : 2)
             }
             // A constant of an interface is an `extern const`; a read of a guarded one may trap.
-            case 'constant': { return only(t[1] !== 'self' || known(t[2]) ? 0 : at(t[2])(guarded) !== null ? 2 : 1) }
-            case 'match': {
-                const [of] = t[1]
-                // A `match` of a sealed type calls its `kind`, where it has an arm to pick.
-                if (of[0] !== 'sealed' || t[2].length === 1) { return only(0) }
-                if (of[1] !== defined) { return only(2) }
-                return calling(assertNotNullish(definitionOf(view, of).kind))
-            }
-            case 'trap': case 'call_ref': case 'loop': { return only(2) }
+            case 'constant': { return only(f[1] !== 'self' || known(f[2]) ? 0 : at(f[2])(guarded) !== null ? 2 : 1) }
+            // A `match` of a sealed type calls its `kind`, where it has an arm to pick.
+            case 'kind': { return f[1] !== defined ? only(2) : calling(kindOf(view, f)) }
+            case 'trap': case 'run': case 'unknown': case 'loop': { return only(2) }
             default: { return only(0) }
         }
     }
-    /** What a term does. @type {(x: Typed) => _Own} */
-    const all = x => inside(x[1]).reduce(
-        (a, y) => {
-            const b = all(y)
-            return { level: worse(a.level, b.level), calls: concat(a.calls)(b.calls) }
-        }, here(x))
-    const functions = fromEntries(m.functions)
+    /** What a function does by its facts: the most of any, and the functions that they call. @type {(facts: readonly Fact[]) => _Own} */
+    const all = facts => {
+        const owns = facts.map(here)
+        return { level: owns.reduce((a, { level }) => worse(a, level), /** @type {_Level} */ (0)), calls: owns.flatMap(({ calls }) => calls) }
+    }
+    const functions = fromEntries(facts.functions)
     /**
      * The levels of the functions seen, with `name`'s. A function is `2`
      * while its calls are read, so each function of a cycle, which reaches
@@ -95,14 +88,13 @@ export const effectsOf = (m, debug, known, literal) => {
      */
     const visit = (levels, name) => {
         if (at(name)(levels) !== null) { return levels }
-        const own = all(assertNotNullish(at(name)(functions)).body)
+        const own = all(assertNotNullish(at(name)(functions)))
         /** @type {OrderedMap<_Level>} */
         const open = setReplace(name)(/** @type {_Level} */ (2))(levels)
         // A function that does more by itself needs no look at its calls.
         if (own.level === 2) { return open }
-        const callees = toArray(own.calls)
-        const after = callees.reduce(visit, open)
-        const level = callees.reduce((a, k) => worse(a, assertNotNullish(at(k)(after))), /** @type {_Level} */ (own.level))
+        const after = own.calls.reduce(visit, open)
+        const level = own.calls.reduce((a, k) => worse(a, assertNotNullish(at(k)(after))), /** @type {_Level} */ (own.level))
         return setReplace(name)(/** @type {_Level} */ (level))(after)
     }
     const levels = m.functions.map(([name]) => name).reduce(visit, /** @type {OrderedMap<_Level>} */ (empty))
