@@ -368,7 +368,7 @@ export const l1Members = Object.fromEntries([
 /**
  * The signatures of the language's helpers that L1 has a body for, which a
  * program binds the helper to, called or read as a value: `entry` answers
- * a value of `any`, `hasEntry` a boolean; and those that `refMap`'s calls
+ * a value of `any`, `hasEntry` and `structEq` a boolean; and those that `refMap`'s calls
  * read and set a map's trie with, each a value of `any`.
  *
  * @type {Readonly<Record<string, Signature>>}
@@ -379,6 +379,7 @@ export const l1Helpers = {
     inOperator: signature([['k', any], ['o', any]], bool),
     refMapRead: signature([['root', any], ['key', any]], any),
     refMapWrite: signature([['root', any], ['key', any], ['value', any]], any),
+    structEq: signature([['a', any], ['b', any]], bool),
 }
 
 /**
@@ -409,6 +410,9 @@ export const l1Statics = {
     mathLog2: signature([['v', any]], f64),
     mathFloor: signature([['v', any]], f64),
     mathCeil: signature([['v', any]], f64),
+    mathRound: signature([['v', any]], f64),
+    mathFround: signature([['v', any]], f64),
+    encodeUriComponent: signature([['v', any]], any),
     mathMax: signature([['args', any]], f64),
     mathMin: signature([['args', any]], f64),
     fromCharCode: signature([['args', any]], any),

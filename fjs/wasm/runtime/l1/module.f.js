@@ -33,14 +33,16 @@
 import {
     add as addBody, at as atBody, bigInt as bigIntBody, bitwiseAnd as bitwiseAndBody, bitwiseNot as bitwiseNotBody,
     bitwiseOr as bitwiseOrBody, bitwiseXor as bitwiseXorBody, call as callBody, charCodeAt as charCodeAtBody,
-    divide as divideBody, every as everyBody, exponentiate as exponentiateBody, filter as filterBody,
-    fromCharCode as fromCharCodeBody, functionText as functionTextBody, get as getBody, greaterThan as greaterThanBody,
+    divide as divideBody, encodeUriComponent as encodeUriComponentBody, every as everyBody,
+    exponentiate as exponentiateBody, filter as filterBody, fromCharCode as fromCharCodeBody,
+    functionText as functionTextBody, get as getBody, greaterThan as greaterThanBody,
     greaterThanOrEqual as greaterThanOrEqualBody, lessThan as lessThanBody, lessThanOrEqual as lessThanOrEqualBody,
     mathAbs as mathAbsBody, mathCeil as mathCeilBody, mathClz32 as mathClz32Body, mathFloor as mathFloorBody,
-    mathImul as mathImulBody, mathLog2 as mathLog2Body, mathMax as mathMaxBody, mathMin as mathMinBody,
-    mathSqrt as mathSqrtBody, mathTrunc as mathTruncBody, multiply as multiplyBody, negate as negateBody,
-    number as numberBody, numberIsFinite as numberIsFiniteBody, numberIsInteger as numberIsIntegerBody,
-    numberIsNaN as numberIsNaNBody, numberIsSafeInteger as numberIsSafeIntegerBody, objectEntries as objectEntriesBody,
+    mathFround as mathFroundBody, mathImul as mathImulBody, mathLog2 as mathLog2Body, mathMax as mathMaxBody,
+    mathMin as mathMinBody, mathRound as mathRoundBody, mathSqrt as mathSqrtBody, mathTrunc as mathTruncBody,
+    multiply as multiplyBody, negate as negateBody, number as numberBody, numberIsFinite as numberIsFiniteBody,
+    numberIsInteger as numberIsIntegerBody, numberIsNaN as numberIsNaNBody,
+    numberIsSafeInteger as numberIsSafeIntegerBody, objectEntries as objectEntriesBody,
     objectFromEntries as objectFromEntriesBody, objectIs as objectIsBody, objectKeys as objectKeysBody,
     objectSpread as objectSpreadBody, objectValues as objectValuesBody, remainder as remainderBody,
     requireObjectCoercible as requireObjectCoercibleBody, shiftLeft as shiftLeftBody, shiftRight as shiftRightBody,
@@ -74,7 +76,7 @@ import {
 } from './number/module.f.js'
 import {
     entry as entryBody, hasEntry as hasEntryBody, inOperator as inOperatorBody, refMapRead as refMapReadBody,
-    refMapWrite as refMapWriteBody, tryFold as tryFoldBody,
+    refMapWrite as refMapWriteBody, structEq as structEqBody, tryFold as tryFoldBody,
 } from './hooks/module.f.js'
 
 export const add = addBody
@@ -90,6 +92,7 @@ export const charCodeAt = charCodeAtBody
 export const codePointAtMethod = codePointAtMethodBody
 export const concatMethod = concatMethodBody
 export const divide = divideBody
+export const encodeUriComponent = encodeUriComponentBody
 export const endsWithMethod = endsWithMethodBody
 export const entry = entryBody
 export const every = everyBody
@@ -120,10 +123,12 @@ export const mathAbs = mathAbsBody
 export const mathCeil = mathCeilBody
 export const mathClz32 = mathClz32Body
 export const mathFloor = mathFloorBody
+export const mathFround = mathFroundBody
 export const mathImul = mathImulBody
 export const mathLog2 = mathLog2Body
 export const mathMax = mathMaxBody
 export const mathMin = mathMinBody
+export const mathRound = mathRoundBody
 export const mathSqrt = mathSqrtBody
 export const mathTrunc = mathTruncBody
 export const multiply = multiplyBody
@@ -160,6 +165,7 @@ export const strictEquals = strictEqualsBody
 export const stringEquals = stringEqualsBody
 export const stringIndex = stringIndexBody
 export const stringLess = stringLessBody
+export const structEq = structEqBody
 export const substringMethod = substringMethodBody
 export const subtract = subtractBody
 export const toBoolean = toBooleanBody
