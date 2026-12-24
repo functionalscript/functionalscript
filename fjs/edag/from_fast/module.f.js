@@ -410,6 +410,7 @@ const summary = (node, parts, external) => {
             const prefix = [...freeLoopBindings(statement[1]), ...prefixReads(parts.slice(position, position + length))]
             /** @type {readonly BindingId[]} */
             const demand = [...freeLoopBindings(statement[1]), ...prefixReads(parts.slice(position, position + length), true)]
+            /** @type {Summary} */
             const execution = { ...empty, prefix, demand, fails: true, diverges: true }
             const order = orderedStep(orderScope, pending, execution)
             pending = waiting(order.pending, statement[1].results, true)
@@ -436,6 +437,7 @@ const summary = (node, parts, external) => {
     const reached = closure(relations, [...(normal ? references : []), ...flattened(required)])
     const unused = node[1].statements.slice(0, active).flatMap(statement => statement[0] === 'define' && statement[3] === 'required' && !idHas(reached.ids, statement[1]) ? [statement[1]] : [])
     const local = relations
+    /** @type {readonly Summary[]} */
     const execution = [...fromBottom(executions), ...tail]
     return {
         references: reached.order.filter(id => !idHas(local, id)),
