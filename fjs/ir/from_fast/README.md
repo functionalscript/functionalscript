@@ -561,7 +561,8 @@ size is capped by the website build (128 KiB a file).
 - **A throw is `Functions.throw`** of its value
   ([L0 design §13](../../../doc/sasha-gil/wasm/l0-design.md#13-errors-a-throw-traps)),
   a term of type `never`, which ends its block as a `return` does, and
-  the checker types its value as `any`. A read of L1's error table,
+  the checker types its value as `any`, so a float, a boolean or a
+  bigint literal is boxed. A read of L1's error table,
   `error.k`, is the string literal of its text, which the runtime gives
   from the table's own text, so that the module throws what L1 throws.
 - **An object literal of names and values whose fields are not all
@@ -588,7 +589,11 @@ size is capped by the website build (128 KiB a file).
   `array_append` and `array_seal`, whose builder is the array's own
   owned box, threaded through each push
   ([containers.md](../../../doc/sasha-gil/ir/containers.md), choices 3
-  and 7). The arrays that the lowering makes itself, a call's arguments
+  and 7). A program's array of one to four items whose builder is
+  written out whole is then one call, `array_of_k` of the items, which
+  the [whole pass](./whole/module.f.js) writes in place of the pushes,
+  and so is an object of one to four properties whose keys are known,
+  differ and are no array index, `object_of_k`. The arrays that the lowering makes itself, a call's arguments
   and a closure's frame, are the IR heap's too where function values
   are, with containers (choice 3; the `functions: false` opt-out went
   in S2 of the post-step-7 plan); L1's stay NaNVM's.

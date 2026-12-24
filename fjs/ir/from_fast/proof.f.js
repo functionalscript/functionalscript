@@ -1577,8 +1577,7 @@ export const proof = {
             'export f',
             '',
         ].join('\n'))
-        // An error that the table has not, the table as a value or called, another export of its module, and a throw of
-        // a value that is no `any`.
+        // An error that the table has not, the table as a value or called, and another export of its module.
         assertEq(assertError(over(av, `${errors}export const f = v => { throw error.c }`, l1Runtime(table))), "f: L1's error table has no c")
         assertEq(assertError(over(av, `${errors}export const f = v => error`, l1Runtime(table))), "f: L1's error table as a value is not in this slice: a term reads one of its errors")
         assertEq(assertError(over(av, `${errors}export const f = v => error.a(v)`, l1Runtime(table))), "f: a read of L1's error table at a computed key, or with a further step, is not in this slice")
@@ -1587,7 +1586,9 @@ export const proof = {
         assertEq(assertError(over(av, "export const f = v => 'ab'.x", l1Runtime(table))), 'f: .x of any.only(string) is not in this slice')
         assertEq(assertError(over(av, "import { other } from './error/module.f.js'\nexport const f = v => { throw other }", l1Runtime(table))), 'f: ./error/module.f.js exports error, and no other that is in this slice')
         assertEq(assertError(over(av, `${errors}export const f = v => { throw error.a }`)), 'f: an import of ./error/module.f.js is not in this slice')
-        assertEq(assertError(check(assertOk(over(fa, 'export const f = a => { throw a }')))), "f: Functions.throw's v is any, not f64")
+        // A float is boxed; a record of a module that is no program is no value of `any`.
+        assertEq(print({ ...assertOk(over(fa, 'export const f = a => { throw a }')), imports: [] }).includes('Functions.throw(Any.from_f64(a))'), true)
+        assertEq(assertError(check(assertOk(over(fa, 'export const f = a => { throw { a } }')))).startsWith("f: Functions.throw's v is any, not "), true)
         // The table is an object literal of strings that the module exports as error.
         assertEq(assertError(errorTable(fast('export const x = 1'))), 'the module exports no object literal error')
         assertEq(assertError(errorTable(fast("export const error = { a: 'a' }\nexport const other = 1"))), 'an error module exports error and nothing else')

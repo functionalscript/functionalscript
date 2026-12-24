@@ -655,23 +655,8 @@ export const functions = (_block) => [
                                             if_(call('self', 'num_is_infinity', [s, st, hi]),
                                                 if_(minus, neg(bits(INF_BITS)), bits(INF_BITS)),
                                                 call('self', 'num_digits_f64', [s, st, hi, if_(minus, n(1n), n(0n)), ne(st, lo)]))))))))))))],
-    // `===` of two strings: one value (the same box) is equal at once; else by length, then unit by unit.
-    ['stringEqual', fn([['a', string], ['b', string]], bool, (a, b) =>
-        if_(eq(unseal(a), unseal(b)), true_,
-            let_('qn', call('String', 'length', [a]), len =>
-                if_(ne(len, call('String', 'length', [b])), false_,
-                    loop('qe', [['qi', u(31), n(0n)]], i => if_(lt(i, len),
-                        if_(eq(call('String', 'unit', [a, i]), call('String', 'unit', [b, i])), next('qe', [['qi', at(add(i, n(1n)))]]), false_),
-                        true_))))))],
-    // `<` of two strings: the first unit that differs decides; with none, the shorter string is first.
-    ['stringBefore', fn([['a', string], ['b', string]], bool, (a, b) =>
-        let_('bn', call('String', 'length', [a]), na =>
-            let_('bm', call('String', 'length', [b]), nb =>
-                loop('bf', [['bi', u(31), n(0n)]], i => if_(lt(i, na),
-                    if_(lt(i, nb),
-                        let_('bx', call('String', 'unit', [a, i]), x =>
-                            let_('by', call('String', 'unit', [b, i]), y =>
-                                if_(eq(x, y), next('bf', [['bi', at(add(i, n(1n)))]]), lt(x, y)))),
-                        false_),
-                    lt(i, nb))))))],
+    // `===` of two strings: the same units, as Any's `same_units` says.
+    ['stringEqual', fn([['a', string], ['b', string]], bool, (a, b) => call('self', 'same_units', [a, b]))],
+    // `<` of two strings: the first unit that differs decides; with none, the shorter string is first. Any's `units_before`.
+    ['stringBefore', fn([['a', string], ['b', string]], bool, (a, b) => call('self', 'units_before', [a, b]))],
 ]
