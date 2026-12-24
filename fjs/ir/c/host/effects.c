@@ -602,13 +602,23 @@ static int fjshost_url_plain(uint8_t c) {
     return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || strchr("-._~/!$&'()*+,;=:@", c) != NULL;
 }
 
-/* The file URL of an absolute path. */
+/* The file URL of an absolute path, of the text that Node reads it as: what is no UTF-8 in it is U+FFFD. */
 static char *fjshost_file_url(const char *path) {
     fjshost_bytes b = { 0 };
     fjshost_put(&b, "file://", 7);
-    for (const uint8_t *p = (const uint8_t *)path; *p != 0; p++) {
-        if (fjshost_url_plain(*p)) { fjshost_put_byte(&b, *p); }
-        else { char h[4]; snprintf(h, sizeof h, "%%%02X", *p); fjshost_put(&b, h, 3); }
+    size_t n = strlen(path);
+    for (size_t k = 0; k < n;) {
+        const uint8_t *p = (const uint8_t *)path + k;
+        uint32_t c;
+        size_t m;
+        if (!fjshost_code_point(p, n - k, &c, &m)) { fjshost_put(&b, "%EF%BF%BD", 9); }
+        else {
+            for (size_t j = 0; j < m; j++) {
+                if (fjshost_url_plain(p[j])) { fjshost_put_byte(&b, p[j]); }
+                else { char h[4]; snprintf(h, sizeof h, "%%%02X", p[j]); fjshost_put(&b, h, 3); }
+            }
+        }
+        k += m;
     }
     fjshost_put_byte(&b, 0);
     return (char *)b.p;

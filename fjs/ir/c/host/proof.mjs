@@ -157,6 +157,8 @@ const tree = dir => {
     // names that are no UTF-8, which Linux takes: a sequence cut short, a surrogate, an overlong form and a stray byte
     const bytes = process.platform === 'linux' ? [[0xe2, 0x82], [0xf0, 0x9f, 0x98, 0x61], [0xed, 0xa0, 0x80], [0xc0, 0x80], [0xf4, 0x90, 0x80, 0x80], [0xff, 0x62]] : []
     for (const name of bytes) { writeFileSync(Buffer.concat([Buffer.from(join(dir, 'work', 'd', 'x')), Buffer.from(name)]), '') }
+    // a link of a plain name to one of them, whose real path is no UTF-8
+    if (bytes.length > 0) { symlinkSync(Buffer.concat([Buffer.from('d/x'), Buffer.from([0xff, 0x62])]), join(dir, 'work', 'bytes.txt')) }
     for (const name of ['a.txt', 'b c.txt', 'b%20c.txt', 'é.txt', '\ue000.txt', '\u{1f600}.txt']) { writeFileSync(join(dir, 'work', 'd', name), '') }
 }
 
@@ -172,6 +174,7 @@ const cliRuns = [
     ['in.txt', 'none', './d/a.txt'],
     ...['.', './', 'd/', './/d/sub/../', '../work/d', 'd/../../work', '@', '/@/d', '//@/./d/', '@/d/../../work/d'].map(x => ['in.txt', x, './d/a.txt']),
     ['./d/..//in.txt', 'd', './d/a.txt'],
+    ['in.txt', 'd', './bytes.txt'],
     ['in.txt/', 'd', './d/a.txt'],
     ...[
         './d/a.txt', 'd/a.txt', './d/b c.txt', './d/b%20c.txt', './d/b%2520c.txt', './d/%C3%A9.txt', './d/é.txt',
