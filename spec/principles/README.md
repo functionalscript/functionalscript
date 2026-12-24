@@ -22,11 +22,12 @@ source text, do not constitute a compatibility issue in themselves.
 Compatibility is determined by the observable results of executing the same
 program in a FunctionalScript VM and a JavaScript engine.
 
-The execution profile declares its ECMAScript and host-resolution environment.
-An exception names its profile, affected operations and observable consequences;
-an identity exception is not an excuse for arbitrary differences in another
-profile. Missing support may be refused, but accepted source must not silently
-receive a different successful meaning.
+Each execution profile specifies the ECMAScript environment and module
+resolution rules. Semantic exceptions must explicitly identify the execution
+profiles and operations they apply to, as well as their observable consequences.
+Unsupported constructs may be rejected, and an accepted program may fail, but it
+must never succeed with a result that differs from JavaScript's, except where
+explicitly defined otherwise.
 
 Compatibility runs one way only. Every FunctionalScript module is JavaScript;
 most JavaScript is not FunctionalScript. So the language is a **whitelist**,
