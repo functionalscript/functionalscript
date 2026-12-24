@@ -8,10 +8,9 @@
 
 import { assert, assertEq, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import { write } from '../../media/wasm/binary/write/module.f.js'
-import { check } from '../check/module.f.js'
-import { lifetime } from '../lifetime/module.f.js'
 import { emit } from './module.f.js'
 import { call, f64, fn, let_, mayFail, misuse, own, sealed, signature, trap } from '../module.f.js'
+import { readyOf, wasmChecked } from '../pipeline/module.f.js'
 
 const resource = sealed('External', 'handle')
 const open = call('External', 'open', [])
@@ -37,7 +36,7 @@ const client = {
     exports: ['transfer', 'parent', 'trap', 'misuse'],
 }
 
-const compiled = () => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(assertOk(lifetime(client))))))))
+const compiled = () => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(readyOf(wasmChecked)(client))))))
 
 const failure = new Error('provider failure')
 const busy = new Error('outstanding obligation')

@@ -19,14 +19,12 @@
  * Prefer `node --test` for this file
  * ([fjs/AGENTS.md §1.6](../../../AGENTS.md#16-a-host-proof-is-for-an-effect-and-for-nothing-else)).
  *
- * @import { Checked, Module } from '../../types.ts'
+ * @import { Module } from '../../types.ts'
+ * @import { Profile } from '../../pipeline/types.ts'
  */
 
 import { assert, assertEq, assertOk } from '../../../asserts/module.f.js'
 import { write } from '../../../media/wasm/binary/write/module.f.js'
-import { assume } from '../../assume/module.f.js'
-import { check } from '../../check/module.f.js'
-import { lifetime } from '../../lifetime/module.f.js'
 import { emit } from '../../wasm/module.f.js'
 import { hostOf, layoutOf } from '../../wasm/testlib.mjs'
 import { BLOCK, STATIC_STRING, isIrStringBits } from '../box/module.f.js'
@@ -35,25 +33,22 @@ import { checkedPaged, paged } from '../heap/module.f.js'
 import { withHeap as strings } from '../string/heap.f.js'
 import { pack } from '../string/short.f.js'
 import { IR_ARRAY, checkedWithArrays, withArrays } from './module.f.js'
+import { readyOf, wasmChecked, wasmRelease } from '../../pipeline/module.f.js'
 
-/** A module as the checker answers it, after the lifetime pass. @type {(m: Module) => Checked} */
-const checkedOf = m => assertOk(check(assertOk(lifetime(m))))
+/** A module's WebAssembly module, through the chain of a profile, compiled once. @type {(profile: Profile) => (m: Module) => WebAssembly.Module} */
+const compile = profile => m => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(readyOf(profile)(m))))))
 
-/** A checked module's WebAssembly module, compiled once. @type {(m: Checked) => WebAssembly.Module} */
-const compile = m => new WebAssembly.Module(new Uint8Array(write(emit(m))))
+const checked = compile(wasmChecked)
+const release = compile(wasmRelease)
 
-const checkedHeap = checkedOf(paged)
-const checkedArrays = checkedOf(withArrays)
-const checkedStrings = checkedOf(strings)
-
-const debugHeap = compile(checkedOf(checkedPaged))
-const releaseHeap = compile(checkedHeap)
-const assumedHeap = compile(assume(checkedHeap))
-const debugArrays = compile(checkedOf(checkedWithArrays))
-const releaseArrays = compile(checkedArrays)
-const assumedArrays = compile(assume(checkedArrays))
-const stringModule = compile(checkedStrings)
-const assumedStrings = compile(assume(checkedStrings))
+const debugHeap = checked(checkedPaged)
+const releaseHeap = checked(paged)
+const assumedHeap = release(paged)
+const debugArrays = checked(checkedWithArrays)
+const releaseArrays = checked(withArrays)
+const assumedArrays = release(withArrays)
+const stringModule = checked(strings)
+const assumedStrings = release(strings)
 
 /** Whether `f` throws: a trap, or a failure of the host's. @type {(f: () => unknown) => boolean} */
 const fails = f => {

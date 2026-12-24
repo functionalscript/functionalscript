@@ -23,7 +23,6 @@
 
 import { assert, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import { write } from '../../media/wasm/binary/write/module.f.js'
-import { check } from '../check/module.f.js'
 import { emit } from './module.f.js'
 import { inline } from '../inline/module.f.js'
 import { lifetime } from '../lifetime/module.f.js'
@@ -33,6 +32,7 @@ import { any, array, container, func, l0 } from '../l0/module.f.js'
 import { add, call, call_ref, code, codeOf, constant, eq, f64, fn, get, hint, if_, let_, lit, make, n, own, release, seal as sealValue, sealed, signature, u, unit, unseal } from '../module.f.js'
 import { addressing, arrays, bits, constants, corners, counter, counting, guarded, holding, ledger, literals, loops, narrowing, records, samples, sharing, tagging, token, unknown } from '../testlib.f.js'
 import { edges, held, product, run, spellings, trap } from './testlib.mjs'
+import { ownedReadyOf, wasmChecked } from '../pipeline/module.f.js'
 
 // arrays
 
@@ -361,7 +361,7 @@ const inputs = {
 /** Compile a fixture for direct instantiation, without the runtime host.
  * @type {(m: Module) => WebAssembly.Module}
  */
-export const compiledOf = m => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(m))))))
+export const compiledOf = m => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(ownedReadyOf(wasmChecked)(m))))))
 
 /**
  * What a call throws, `null` where it returns: an engine's refusal or trap,

@@ -8,6 +8,7 @@ import { any, string } from '../l0/module.f.js'
 import { write } from '../../media/wasm/binary/write/module.f.js'
 import { emit } from '../wasm/module.f.js'
 import { compatible, constructorOf, lower, project } from './module.f.js'
+import { ownedReadyOf, readyOf, wasmChecked } from '../pipeline/module.f.js'
 
 const protocol = /** @type {const} */ ([32, [
     [28n, 4n, 0xan], [16n, 12n, ['sequence', u(12)]], [0n, 16n, ['payload', u(16)]],
@@ -33,7 +34,7 @@ export const proof = {
             [pair, [first, second], fn([first, second], u(64), (a, b) =>
                 or(or(n(0x7ff0_0000_0000_0028n), shl(a, n(8n))), shl(b, n(24n)))), 83],
         ])
-        const bytes = /** @type {(f: Fn) => readonly number[]} */ (f => [...write(emit(assertOk(check(one(f)))))])
+        const bytes = /** @type {(f: Fn) => readonly number[]} */ (f => [...write(emit(assertOk(ownedReadyOf(wasmChecked)(one(f)))))])
         for (const [layout, parts, baseline, size] of cases) {
             const expected = bytes(baseline)
             assertEq(expected.length, size)
@@ -52,7 +53,7 @@ export const proof = {
             ['pack', pack], ['read', fn([], u(16), assertNotNullish(project(protocol, 'payload', packed)))],
         ], exports: ['read'] })
         const inlined = assertOk(inline(m))
-        const wasm = emit(assertOk(check(assertOk(lifetime(inlined)))))
+        const wasm = emit(assertOk(readyOf(wasmChecked)(inlined)))
         const calls = wasm.functions[0].body.filter(x => x[0] === 'call')
         assertEq(calls.map(x => x.join(' ')).join(), 'call 0,call 1')
     },
@@ -85,11 +86,11 @@ export const proof = {
         assertEq(lower(['product', parts, 'flat']), null)
         assertEq(lower(['product', parts, [32, []]]), null)
         assertEq(lower(['product', [], xy]), null)
-        assertEq(emit(assertOk(check(one(assertNotNullish(lower(p2)))))).functions[0].body.join(),
-            emit(assertOk(check(one(assertNotNullish(lower(p3)))))).functions[0].body.join())
+        assertEq(emit(assertOk(ownedReadyOf(wasmChecked)(one(assertNotNullish(lower(p2)))))).functions[0].body.join(),
+            emit(assertOk(ownedReadyOf(wasmChecked)(one(assertNotNullish(lower(p3)))))).functions[0].body.join())
     },
     constructors: () => {
-        assertEq(emit(assertOk(check(one(packet())))).functions[0].body.length, 7)
+        assertEq(emit(assertOk(ownedReadyOf(wasmChecked)(one(packet())))).functions[0].body.length, 7)
         assertOk(check(one(short())))
         assertOk(check(one(fn([['w', u(32)]], u(12), w => assertNotNullish(project(protocol, 'sequence', w))))))
         assertOk(check(one(fn([['w', u(32)]], u(16), w => assertNotNullish(project(protocol, 'payload', w))))))

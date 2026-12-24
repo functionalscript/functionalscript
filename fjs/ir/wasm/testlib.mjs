@@ -40,9 +40,8 @@
  * @import { _Any, _Outcome, _Twin, _Value } from './types.ts'
  */
 
-import { assert, assertNotNullish } from '../../asserts/module.f.js'
+import { assert, assertNotNullish, assertOk } from '../../asserts/module.f.js'
 import { write } from '../../media/wasm/binary/write/module.f.js'
-import { check } from '../check/module.f.js'
 import { linkedAnyEntryNames, linkedAnyHostNames, linkedHeapHostNames } from '../from_fast/link/module.f.js'
 import { exportOf, isIrFunction, isIrValueBits } from '../host/js/module.mjs'
 import { jsTestHost } from '../host/js/test/module.mjs'
@@ -51,6 +50,7 @@ import { fits, isOwn } from '../module.f.js'
 import { emitA } from '../runtime/string/short.f.js'
 import { emit } from './module.f.js'
 import { layoutOf } from './layout.mjs'
+import { ownedReadyOf, wasmChecked } from '../pipeline/module.f.js'
 
 export { layoutOf }
 
@@ -373,9 +373,9 @@ const agrees = given => (got, expected) => got[0] === 'trapped'
  * @type {(m: Module, twins: StringMap<_Twin>, inputs: StringMap<readonly (readonly _Value[])[]>, abandons?: readonly string[]) => void}
  */
 export const run = (m, twins, inputs, abandons = []) => {
-    const [tag, checked] = check(m)
-    assert(tag === 'ok', checked)
-    const bytes = new Uint8Array(write(emit(checked)))
+    const ready = assertOk(ownedReadyOf(wasmChecked)(m))
+    const { module: checked } = ready
+    const bytes = new Uint8Array(write(emit(ready)))
     assert(WebAssembly.validate(bytes))
     const compiled = new WebAssembly.Module(bytes)
     const loaded = loadAdmitting((values, { data, scratch, entries }) => isProgram(compiled)

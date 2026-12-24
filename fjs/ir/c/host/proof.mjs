@@ -25,7 +25,6 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { assertOk } from '../../../asserts/module.f.js'
-import { check } from '../../check/module.f.js'
 import { runNodeEffect } from '../../../effects/node/module.mjs'
 import { resolve } from '../../../compiler/edag/module.f.js'
 import { toFast } from '../../../edag/to_fast/module.f.js'
@@ -34,7 +33,7 @@ import { errorTable } from '../../from_fast/link/module.f.js'
 import { readL1 } from '../../from_fast/bundle/module.mjs'
 import { l1Runtime, l1Whole, sourceOf } from '../../from_fast/testlib.f.js'
 import { valueExport } from '../../from_fast/values/module.f.js'
-import { lifetime } from '../../lifetime/module.f.js'
+import { cChecked, readyOf } from '../../pipeline/module.f.js'
 import { emit, emitUnits, exportName, header } from '../module.f.js'
 import { pack } from '../../runtime/string/short.f.js'
 import { build, hasLto } from './build.mjs'
@@ -137,16 +136,16 @@ const runtimeOf = () => {
     return { ...l1Runtime(errors), l1: assertOk(lower(l1Whole, l1Runtime(errors))(l1.fast, l1.imports)), paged: true }
 }
 
-/** The module of the text `text`, lowered over the runtime as the benchmark's programs are. @type {(text: string) => import('../../types.ts').Checked} */
+/** The module of the text `text`, lowered over the runtime as the benchmark's programs are. @type {(text: string) => import('../../pipeline/types.ts').Ready} */
 const program = text => {
     const { fast, imports } = assertOk(sourceOf(text))
-    return assertOk(check(assertOk(lifetime(assertOk(lower({}, runtimeOf())(fast, imports))))))
+    return assertOk(readyOf(cChecked)(assertOk(lower({}, runtimeOf())(fast, imports))))
 }
 
-/** The program of the module file `path` and what it imports, as compiler-wasm.mjs lowers the compiler. @type {(path: string) => Promise<import('../../types.ts').Checked>} */
+/** The program of the module file `path` and what it imports, as compiler-wasm.mjs lowers the compiler. @type {(path: string) => Promise<import('../../pipeline/types.ts').Ready>} */
 const programOf = async path => {
     const fast = assertOk(toFast(assertOk(await runNodeEffect(resolve(path)))))
-    return assertOk(check(assertOk(lifetime(assertOk(lowerMade({}, { ...runtimeOf(), d1: {} })(fast)).module))))
+    return assertOk(readyOf(cChecked)(assertOk(lowerMade({}, { ...runtimeOf(), d1: {} })(fast)).module))
 }
 
 /** What Node's runner does with the CLI program `path` and `args`, in `cwd`: its exit code and what it writes. @type {(path: string, args: readonly string[], cwd: string) => readonly [number | null, string, string]} */
@@ -341,7 +340,7 @@ const valuedDriver = [
  * answers what `f` answers of each program and the directory, which is then
  * removed.
  *
- * @type {<T>(checked: import('../../types.ts').Checked, mains: readonly (readonly [string, string])[], parts: readonly string[], f: (exe: string, dir: string, cc: string) => T) => readonly T[]}
+ * @type {<T>(checked: import('../../pipeline/types.ts').Ready, mains: readonly (readonly [string, string])[], parts: readonly string[], f: (exe: string, dir: string, cc: string) => T) => readonly T[]}
  */
 const builds = (checked, mains, parts, f) => {
     const host = new URL('./', import.meta.url).pathname
@@ -363,7 +362,7 @@ const builds = (checked, mains, parts, f) => {
     }
 }
 
-/** What each build of `checked` with the host and `main` writes. @type {(checked: import('../../types.ts').Checked, main: string) => readonly string[]} */
+/** What each build of `checked` with the host and `main` writes. @type {(checked: import('../../pipeline/types.ts').Ready, main: string) => readonly string[]} */
 const runs = (checked, main) => builds(checked, [['main.c', main]], [], exe => {
     const ran = spawnSync(exe, [], { encoding: 'utf8' })
     assert.equal(ran.status, 0, ran.stderr)

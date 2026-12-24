@@ -20,6 +20,7 @@ import { check } from '../../check/module.f.js'
 import { equal, u } from '../../module.f.js'
 import { emit } from '../../wasm/module.f.js'
 import { checkedPaged, counted, debugIface, iface, module, paged } from './module.f.js'
+import { ownedReadyOf, wasmChecked } from '../../pipeline/module.f.js'
 
 /** The interface's functions by name. */
 const names = iface.functions.map(([k]) => k)
@@ -29,9 +30,9 @@ const debugNames = debugIface.functions.map(([k]) => k)
 
 /** The WAT of a module's function `name`. @type {(m: Module, name: string) => string} */
 const wat = (m, name) => {
-    const checked = assertOk(check(m))
-    const k = checked.functions.findIndex(([f]) => f === name)
-    return functions(emit(checked))[Number(k)]
+    const ready = assertOk(ownedReadyOf(wasmChecked)(m))
+    const k = ready.module.functions.findIndex(([f]) => f === name)
+    return functions(emit(ready))[Number(k)]
 }
 
 export const proof = {

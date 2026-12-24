@@ -54,7 +54,6 @@
 
 import { readFileSync } from 'node:fs'
 import { write } from '../../media/wasm/binary/write/module.f.js'
-import { check } from '../check/module.f.js'
 import { jsTestHost } from '../host/js/test/module.mjs'
 import { loadAdmitting } from '../l0/host/load.mjs'
 import { emitA } from '../runtime/string/short.f.js'
@@ -129,6 +128,7 @@ import {
 } from './testlib.f.js'
 import { l1, l1Arith, l1Builders, l1Coerce, l1Get, l1Iterable, l1Runtime, l1Throws, l1Whole } from './l1/module.f.js'
 import { runtime, sourceOf } from './l1/source/module.f.js'
+import { ownedReadyOf, wasmChecked } from '../pipeline/module.f.js'
 
 /** The module that the lowering makes of a module's text, read from `url`, for the functions that `table` names, over the runtime `r`. @type {(url: URL, table: Parameters<typeof lower>[0], r?: Parameters<typeof lower>[1]) => Module} */
 const fromText = (url, table, r = null) => {
@@ -505,8 +505,7 @@ const runPrograms = (m, originals, abandons) => {
  * @type {(m: Module, name: string, times: number) => number}
  */
 const grown = (m, name, times) => {
-    const checked = assertOk(check(m))
-    const compiled = new WebAssembly.Module(new Uint8Array(write(emit(checked))))
+    const compiled = new WebAssembly.Module(new Uint8Array(write(emit(assertOk(ownedReadyOf(wasmChecked)(m))))))
     const loaded = loadAdmitting((values, { data, scratch, entries }) => jsTestHost(values, data, entries, emitA, scratch))
     const { exports, host } = loaded(compiled, [])
     const f = /** @type {() => bigint} */ (exports[name])

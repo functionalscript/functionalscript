@@ -11,6 +11,7 @@ import {
 } from '../module.f.js'
 import { check } from '../check/module.f.js'
 import { lifetime } from '../lifetime/module.f.js'
+import { readyOf, wasmChecked } from '../pipeline/module.f.js'
 import { print } from '../print/module.f.js'
 import { module as anyModule } from '../runtime/any/module.f.js'
 import { emit } from '../wasm/module.f.js'
@@ -44,11 +45,14 @@ const selfCalls = ([, t]) => {
     return [...(t[0] === 'call' && t[1] === 'self' ? [t[2]] : []), ...parts.flatMap(selfCalls)]
 }
 
-/** Any's module with `dup` hinted too, through both passes and the checker. @type {() => Checked} */
-const anyChecked = () => {
+/** Any's module with `dup` hinted too, through the plain pass. @type {() => Module} */
+const anyInlined = () => {
     const hinted = { ...anyModule, functions: anyModule.functions.map(([k, f]) => /** @type {const} */ ([k, k === 'dup' ? hint({ inline: 'always' }, f) : f])) }
-    return assertOk(check(assertOk(lifetime(assertOk(inline(hinted))))))
+    return assertOk(inline(hinted))
 }
+
+/** {@link anyInlined} through the lifetime pass and the checker. @type {() => Checked} */
+const anyChecked = () => assertOk(check(assertOk(lifetime(anyInlined()))))
 
 export const proof = {
     // A guarded constant stays guarded.
@@ -288,8 +292,8 @@ export const proof = {
         const out = inlineHooks(m)
         assertEq(out.functions.map(([k]) => k).join(' '), m.functions.map(([k]) => k).join(' '))
         assertEq(out.functions.flatMap(([, f]) => selfCalls(f.body)).filter(k => k === 'dup' || k === 'drop').join(' '), '')
-        // The emitter takes the copies.
-        emit(out)
+        // The emitter takes the copies, which the pipeline writes for it.
+        emit(assertOk(readyOf(wasmChecked)(anyInlined())))
     },
     // A copy of a hook is written into terms of every kind, and the module still emits.
     hookShapes: () => {
@@ -314,7 +318,7 @@ export const proof = {
         const after = selfCalls(assertNotNullish(out.functions.find(([k]) => k === 'shape'))[1].body)
         assertEq(before.includes('drop'), true)
         assertEq(after.includes('drop'), false)
-        emit(out)
+        emit(assertOk(readyOf(wasmChecked)(assertOk(inline(hinted)))))
     },
     // A module with no hook hinted is left as it is.
     noHooks: () => {

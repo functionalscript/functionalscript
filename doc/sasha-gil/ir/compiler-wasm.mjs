@@ -9,9 +9,7 @@ import { lower, lowerMade } from '../../../fjs/ir/from_fast/module.f.js'
 import { l1Runtime, l1Whole, sourceOf } from '../../../fjs/ir/from_fast/testlib.f.js'
 import { errorTable } from '../../../fjs/ir/from_fast/link/module.f.js'
 import { readL1 } from '../../../fjs/ir/from_fast/bundle/module.mjs'
-import { lifetime } from '../../../fjs/ir/lifetime/module.f.js'
-import { check } from '../../../fjs/ir/check/module.f.js'
-import { assume } from '../../../fjs/ir/assume/module.f.js'
+import { cChecked, cRelease, readyOf, wasmChecked, wasmRelease } from '../../../fjs/ir/pipeline/module.f.js'
 import { emit } from '../../../fjs/ir/wasm/module.f.js'
 import { emitUnits, header, isUnitName } from '../../../fjs/ir/c/module.f.js'
 import { code, write } from '../../../fjs/media/wasm/binary/write/module.f.js'
@@ -83,6 +81,8 @@ const unitCount = Number(unitsText)
 if (!(unitCount >= 1)) { throw new Error('--units takes a number, 1 or more') }
 if (target === 'c' && out === undefined) { throw new Error('--target c takes --out, the directory to write') }
 if (target === 'c' && reasons) { throw new Error('--trap-reasons is of --target wasm: C always says where it traps') }
+// The chain of passes between the lowering and the emitter, by the target and whether the build is a release one.
+const profile = target === 'c' ? (trusting ? cRelease : cChecked) : (trusting ? wasmRelease : wasmChecked)
 // What a function may take, in bytes of its WASM body or characters of its C, before it is lowered again: V8 compiles
 // no function body over 7,654,321 bytes (kV8MaxWasmFunctionSize); a C compiler has no limit, but its time grows faster
 // than a function does, and none past 7,531,015 characters was measured (c-backend.md, "Status of c6").
@@ -140,8 +140,8 @@ const bodySizes = w => {
 }
 
 /** @type {import('./compiler-wasm.types.ts').Emitted<Uint8Array<ArrayBuffer>>} */
-const toWasm = checked => {
-    const w = emit(checked, true, reasons)
+const toWasm = ready => {
+    const w = emit(ready, true, reasons)
     const bytes = Uint8Array.from(write(w))
     return [bytes, bytes.length, bodySizes(w)]
 }
@@ -170,8 +170,7 @@ const compileRound = (emitted, round, limits, made, halved) => {
     // sites, literals, objects, products, truncations, budget, steps.
     mark('D1', lowered.d1)
     const all = new Map([...made, ...lowered.made])
-    const checked = take('check', check(take('lifetime', lifetime(lowered.module))))
-    const [output, size, sizes] = emitted(trusting ? assume(checked) : checked)
+    const [output, size, sizes] = emitted(take('pipeline', readyOf(profile)(lowered.module)))
     mark('emit', [round, size])
     // An export's body is in its bracket, which the Heap's enter and leave wrap.
     const over = sizes.filter(([, n]) => n > budget).map(([name, n]) => /** @type {const} */ ([name.startsWith(bracketed) ? name.slice(bracketed.length) : name, n]))

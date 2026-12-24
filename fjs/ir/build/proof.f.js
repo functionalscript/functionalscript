@@ -56,7 +56,7 @@ export const proof = {
             assert(files.includes(name), name)
         }
         assertEq(files.length, 11)
-        assertEq(state.stderr, ['L1', 'read', 'FAST', 'lower', 'lifetime', 'check', 'C', 'write'].map(x => `build: ${x}\n`).join(''))
+        assertEq(state.stderr, ['L1', 'read', 'FAST', 'lower', 'lifetime', 'check', 'assume', 'ready', 'C', 'write'].map(x => `build: ${x}\n`).join(''))
     },
     // A release build has none of the tests that the runtime makes of its own data; `--checked` keeps them.
     checked: () => {
@@ -72,6 +72,8 @@ export const proof = {
     wasm: () => {
         const [state, code] = built(identity, ['--target', 'wasm'])
         assertEq(code, 0, state.stderr)
+        // A WASM build copies the hooks, as a stage of its own.
+        assertEq(state.stderr, ['L1', 'read', 'FAST', 'lower', 'lifetime', 'check', 'assume', 'hooks', 'ready', 'WASM', 'write'].map(x => `build: ${x}\n`).join(''))
         const { out } = state.root
         assert(out instanceof Array)
         const m = assertOk(parse(out.flatMap(u8ArrayMsb)))

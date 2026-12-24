@@ -13,7 +13,6 @@ import { assertEq, assertOk } from '../../asserts/module.f.js'
 import { functions, wat } from '../../media/wasm/wat/module.f.js'
 import { assert } from '../../asserts/module.f.js'
 import { add, as, bool, call, call_ref, code, code_at, code_bits, codeOf, codeUnit, code_unit_of, extractsCodeUnits, f64, f64c, fn, get, hint, i, if_, int, let_, lit, n, never, only, own, seal, sealed, signature, throw_, trap, true_, u, unseal } from '../module.f.js'
-import { check } from '../check/module.f.js'
 import { any, l0, memory, string, words } from '../l0/module.f.js'
 import { addressing, arrays, bits, constants, corners, counting, guarded, literals, loops, narrowing, records, samples, sealing, tagging, trapSites, unknown } from '../testlib.f.js'
 import { inline } from '../inline/module.f.js'
@@ -25,9 +24,10 @@ import { toJson } from '../../media/json/module.f.js'
 import { nameOf } from '../../types/object/name/module.f.js'
 import { write } from '../../media/wasm/binary/write/module.f.js'
 import { parse } from '../../media/wasm/binary/parse/module.f.js'
+import { ownedReadyOf, wasmChecked } from '../pipeline/module.f.js'
 
 /** @type {(m: Module) => ReturnType<typeof emit>} */
-const emitted = m => emit(assertOk(check(m)), false)
+const emitted = m => emit(assertOk(ownedReadyOf(wasmChecked)(m)), false)
 
 /** The instructions of a module's first function, one after another. @type {(m: Module) => string} */
 const body = m => emitted(m).functions[0].body.map(x => x.join(' ')).join(', ')
@@ -54,9 +54,9 @@ export const proof = {
     // Reused locals: the loops fixture takes fewer locals than each value's own, and runs the same instructions
     // but for the locals' indices.
     reused: () => {
-        const checked = assertOk(check(loops))
-        const own = emit(checked, false).functions
-        const fewer = emit(checked).functions
+        const ready = assertOk(ownedReadyOf(wasmChecked)(loops))
+        const own = emit(ready, false).functions
+        const fewer = emit(ready).functions
         /** @type {(fs: typeof own) => number} */
         const count = fs => fs.reduce((n, f) => n + f.locals.reduce((m, [c]) => m + c, 0), 0)
         assert(count(fewer) < count(own))
@@ -2052,7 +2052,7 @@ export const proof = {
     "",
     ].join('\n')),
     // A debug build: each trap stores its site's code in `trap_reason` before it traps, and `fjs.traps` holds the sites.
-    trapReasons: () => assertEq(wat(emit(assertOk(check(trapSites)), false, true)), [
+    trapReasons: () => assertEq(wat(emit(assertOk(ownedReadyOf(wasmChecked)(trapSites)), false, true)), [
     "(module",
     "  (type (;0;) (func (param f64) (result f64)))",
     "  (global $trap_reason (;0;) (mut i32) i32.const 0)",
@@ -2107,7 +2107,7 @@ export const proof = {
     ].join('\n')),
     // A read of a guarded constant before `init` is a site of the function that reads it.
     trapGuarded: () => {
-        const traps = emit(assertOk(check(guarded)), false, true).customs.flatMap(({ content }) => content[0] === 'raw' && content[1] === trapsName ? [content[2]] : [])
+        const traps = emit(assertOk(ownedReadyOf(wasmChecked)(guarded)), false, true).customs.flatMap(({ content }) => content[0] === 'raw' && content[1] === trapsName ? [content[2]] : [])
         assertEq(toJson(assertOk(fromSections(traps))), '[["later","k read before init"],["readK","k read before init"]]')
     },
     // A release build of the same module traps alone.
@@ -2117,7 +2117,7 @@ export const proof = {
     sectionOrder: () => {
         assertEq(places(write(emitted(literals))), '[["data","name"],["data","fjs.layout"]]')
         assertEq(places(write(emitted(addressing))), '[["data","name"],["data","fjs.layout"]]')
-        assertEq(places(write(emit(assertOk(check(trapSites)), false, true))), '[["data","name"],["data","fjs.traps"]]')
+        assertEq(places(write(emit(assertOk(ownedReadyOf(wasmChecked)(trapSites)), false, true))), '[["data","name"],["data","fjs.traps"]]')
         assertEq(places(write(emitted(samples))), '[["code","name"]]')
     },
     // A module that has no constants has no `init`.

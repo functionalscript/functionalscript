@@ -26,15 +26,14 @@ import { assert, assertNotNullish, assertOk } from '../../asserts/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 import { structurallySame } from '../../types/object/module.f.js'
 import { error, mapOk, ok, okThen } from '../../types/result/module.f.js'
-import { check } from '../check/module.f.js'
 import { disjoint } from '../encoded-v2/module.f.js'
 import { inline } from '../inline/module.f.js'
-import { lifetime } from '../lifetime/module.f.js'
 import { definedBy, sealed, signature, unit } from '../module.f.js'
 import { descriptor as a, provider as first } from '../providers-v3/a.f.js'
 import { descriptor as b, provider as second } from '../providers-v3/b.f.js'
 import { compose } from '../providers-v3/module.f.js'
 import { emit } from '../wasm/module.f.js'
+import { readyOf, wasmChecked } from '../pipeline/module.f.js'
 
 /** The `name` of a WASM import or export, a property that FunctionalScript reads only by entry. @type {(x: { readonly name: string }) => string} */
 const nameOf = x => assertNotNullish(entry(x, 'name'))
@@ -236,7 +235,7 @@ export const gate = registry => ({ nodes, links }) => {
  * @type {(inlined: boolean) => (m: Module) => Result<WasmModule, string>}
  */
 export const pipeline = inlined => m =>
-    mapOk(emit)(okThen(check)(okThen(lifetime)(inlined ? inline(m) : ok(m))))
+    mapOk(emit)(okThen(readyOf(wasmChecked))(inlined ? inline(m) : ok(m)))
 
 /** The type of the function `index` of a WASM module, `undefined` where it is an import. @type {(w: WasmModule, index: number) => FuncType | undefined} */
 const funcType = (w, index) => {

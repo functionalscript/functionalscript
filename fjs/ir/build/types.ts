@@ -6,7 +6,8 @@
 
 import type { PersistentMap } from '../../types/map/types.ts'
 import type { Result } from '../../types/result/types.ts'
-import type { Checked, Fn } from '../types.ts'
+import type { Profile, Ready } from '../pipeline/types.ts'
+import type { Fn } from '../types.ts'
 
 /** What the arguments of the command ask for. */
 export type Options = {
@@ -44,10 +45,13 @@ export type _Emitted<T> = {
     readonly sizes: readonly (readonly [string, number])[]
 }
 
-/** A target: its title, the unit of its functions' sizes, the most that one may take before it is lowered again, and what it makes. */
+/** A target: its title, the unit of its functions' sizes, the most that one may take before it is lowered again, its profiles, and what it makes of a module made ready for it. */
 export type _Target<T> = {
     readonly title: string
     readonly unit: string
     readonly most: number
-    readonly emitted: (checked: Checked) => Result<_Emitted<T>, string>
+    /** The profile of a release build, and that of a build that keeps the runtime's tests. */
+    readonly release: Profile
+    readonly checked: Profile
+    readonly emitted: (ready: Ready) => Result<_Emitted<T>, string>
 }

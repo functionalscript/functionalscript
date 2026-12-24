@@ -21,17 +21,16 @@
 
 import { assert, assertEq, assertOk } from '../../../asserts/module.f.js'
 import { write } from '../../../media/wasm/binary/write/module.f.js'
-import { check } from '../../check/module.f.js'
-import { lifetime } from '../../lifetime/module.f.js'
 import { emit } from '../../wasm/module.f.js'
 import { hostOf } from '../../wasm/testlib.mjs'
 import { IR_STRING, STATIC_STRING } from '../box/module.f.js'
 import { counted, module as release } from '../heap/module.f.js'
 import { checkedWithHeap, withHeap } from './module.f.js'
 import { byAddress } from '../heap/testlib.mjs'
+import { readyOf, wasmChecked } from '../../pipeline/module.f.js'
 
 /** A module's WebAssembly module, after the lifetime pass, compiled once. @type {(m: Module) => WebAssembly.Module} */
-const compile = m => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(assertOk(lifetime(m))))))))
+const compile = m => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(readyOf(wasmChecked)(m))))))
 
 /** The release arena's, the debug arena's and the two variants' WebAssembly modules. */
 const releaseArena = compile(release)

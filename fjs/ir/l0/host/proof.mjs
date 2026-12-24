@@ -16,16 +16,15 @@
 import { readFileSync } from 'node:fs'
 import { assert, assertEq, assertOk } from '../../../asserts/module.f.js'
 import { write } from '../../../media/wasm/binary/write/module.f.js'
-import { check } from '../../check/module.f.js'
 import { readL1 } from '../../from_fast/bundle/module.mjs'
 import { errorTable } from '../../from_fast/link/module.f.js'
 import { lower } from '../../from_fast/module.f.js'
 import { l1Runtime, l1Whole, sourceOf } from '../../from_fast/testlib.f.js'
 import { contractFactory, contractRows, jsHost } from '../../host/js/module.mjs'
 import { jsTestHost } from '../../host/js/test/module.mjs'
-import { lifetime } from '../../lifetime/module.f.js'
 import { emit } from '../../wasm/module.f.js'
 import { load, loadProgram } from './load.mjs'
+import { readyOf, wasmChecked } from '../../pipeline/module.f.js'
 
 /**
  * A module whose only import is the function `module.name`.
@@ -81,7 +80,7 @@ const withL1 = () => {
  */
 const programOf = runtime => text => {
     const { fast, imports } = assertOk(sourceOf(text))
-    return new WebAssembly.Module(Uint8Array.from(write(emit(assertOk(check(assertOk(lifetime(assertOk(lower({}, runtime)(fast, imports))))))))))
+    return new WebAssembly.Module(Uint8Array.from(write(emit(assertOk(readyOf(wasmChecked)(assertOk(lower({}, runtime)(fast, imports))))))))
 }
 
 /**

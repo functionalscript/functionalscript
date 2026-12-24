@@ -13,13 +13,12 @@
 import { readFileSync } from 'node:fs'
 import { assertOk } from '../../../asserts/module.f.js'
 import { write } from '../../../media/wasm/binary/write/module.f.js'
-import { check } from '../../../ir/check/module.f.js'
 import { lower } from '../../../ir/from_fast/module.f.js'
 import { errorTable } from '../../../ir/from_fast/link/module.f.js'
 import { l1Runtime, l1Whole, sourceOf } from '../../../ir/from_fast/testlib.f.js'
 import { readL1 } from '../../../ir/from_fast/bundle/module.mjs'
-import { lifetime } from '../../../ir/lifetime/module.f.js'
 import { emit } from '../../../ir/wasm/module.f.js'
+import { readyOf, wasmChecked } from '../../../ir/pipeline/module.f.js'
 
 /** A path from the repository's root, as a URL. @type {(path: string) => URL} */
 export const here = path => new URL(`../../../../${path}`, import.meta.url)
@@ -46,8 +45,5 @@ const runtime = { ...l1Runtime(errors), l1: assertOk(lower(l1Whole, l1Runtime(er
  * @type {(name: string) => Uint8Array<ArrayBuffer>}
  */
 export const programBytes = name => {
-    const m = assertOk(lifetime(fromText(here(`fjs/nanvm/demos/${name}/ir.f.js`), {}, runtime)))
-    const [tag, checked] = check(m)
-    if (tag !== 'ok') { throw new Error(String(checked)) }
-    return new Uint8Array(write(emit(checked)))
+    return new Uint8Array(write(emit(assertOk(readyOf(wasmChecked)(fromText(here(`fjs/nanvm/demos/${name}/ir.f.js`), {}, runtime))))))
 }

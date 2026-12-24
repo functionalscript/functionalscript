@@ -6,16 +6,20 @@
  * compiler.
  *
  * @import { Module } from '../types.ts'
+ * @import { Ready } from '../pipeline/types.ts'
  */
 
 import { assert, assertEq, assertError, assertOk } from '../../asserts/module.f.js'
 import { add, call, f64, fn, lit, own, sealed, signature, u, unit } from '../module.f.js'
-import { check } from '../check/module.f.js'
 import { hosted, made, modules } from './testlib.f.js'
+import { cChecked, ownedReadyOf, wasmChecked } from '../pipeline/module.f.js'
 import { emit, emitUnits, header, isUnitName, memoryPrelude, prelude } from './module.f.js'
 
+/** What the pass pipeline answers for a module whose author wrote each `dup` and `drop`, for a build as C that keeps every test. @type {(m: Module) => Ready} */
+const ready = m => assertOk(ownedReadyOf(cChecked)(m))
+
 /** The C text of a module that the checker takes. @type {(m: Module) => string} */
-const text = m => assertOk(emit(assertOk(check(m))))
+const text = m => assertOk(emit(ready(m)))
 
 /** The C text of a module after its prelude. @type {(m: Module) => string} */
 const body = m => {
@@ -26,7 +30,7 @@ const body = m => {
 }
 
 /** Why the emitter refuses a module that the checker takes. @type {(m: Module) => string} */
-const refused = m => assertError(emit(assertOk(check(m))))
+const refused = m => assertError(emit(ready(m)))
 
 /** Lines of C text, each ended. @type {(lines: readonly string[]) => string} */
 const lines = ls => `${ls.join('\n')}\n`
@@ -1125,30 +1129,30 @@ export const proof = {
     },
     // The header names the entries of the module: its start, which every module has, its init and its exports, and not its own functions; the base of the memory only where it has one.
     header: () => {
-        const h = assertOk(header(assertOk(check(modules.guarded))))
+        const h = assertOk(header(ready(modules.guarded)))
         assert(h.includes('\nvoid fjs_start(void);\nvoid fjs_init(void);\ndouble fjs_readJ(void);\ndouble fjs_readK(void);\n') && !h.includes('fjs_memory_base') && !h.includes('one'), h)
-        const memory = assertOk(header(assertOk(check(modules.outside))))
+        const memory = assertOk(header(ready(modules.outside)))
         assert(memory.includes('\nvoid fjs_start(void);\nuint8_t *fjs_memory_base(void);\nuint32_t fjs_read8(uint32_t p0_a);'), memory)
-        assertError(header(assertOk(check({ imports: [], functions: [['start', same]], exports: ['start'] }))))
+        assertError(header(ready({ imports: [], functions: [['start', same]], exports: ['start'] })))
         // What the host gives, each once: the functions and the constant of `Host`, `Log`'s function, and the maker of `made`'s literal.
-        const given = assertOk(header(assertOk(check(hosted))))
+        const given = assertOk(header(ready(hosted)))
         assert(given.includes('\n/* What the host gives. */\nuint32_t fjsi_12_test_3a_host_kind(uint64_t p0_v);\n') && given.includes('\nextern const uint64_t fjsi_12_test_3a_host_origin;\n') && given.includes('\nvoid fjsi_11_test_3a_log_note(double p0_x);\n'), given)
-        assert(assertOk(header(assertOk(check(made)))).includes('(uint32_t p0_p, uint32_t p1_n);'))
+        assert(assertOk(header(ready(made))).includes('(uint32_t p0_p, uint32_t p1_n);'))
         // A literal that its type's encoding packs needs no maker: `packed`'s `make` is its interface's.
-        assertEq(assertOk(header(assertOk(check(modules.packed)))).split('fjsi_9_fjs_3a_l0_make(').length, 2)
-        const twice = assertOk(header(assertOk(check({ imports: [['A', { abi: 'test', types: [], functions: [['f', signature([], f64)]] }], ['B', { abi: 'test', types: [], functions: [['f', signature([], f64)]] }]], functions: [], exports: [] }))))
+        assertEq(assertOk(header(ready(modules.packed))).split('fjsi_9_fjs_3a_l0_make(').length, 2)
+        const twice = assertOk(header(ready({ imports: [['A', { abi: 'test', types: [], functions: [['f', signature([], f64)]] }], ['B', { abi: 'test', types: [], functions: [['f', signature([], f64)]] }]], functions: [], exports: [] })))
         assertEq(twice.split('fjsi_4_test_f').length, 2)
     },
     // An export whose `fjs_` name is the program's own or its host's is `fjsx_` and its name encoded too.
     reservedNames: () => {
-        const m = assertOk(check({ imports: [], functions: [['write', same], ['memory_base', same], ['options', same], ['max', same]], exports: ['write', 'memory_base', 'options', 'max'] }))
+        const m = ready({ imports: [], functions: [['write', same], ['memory_base', same], ['options', same], ['max', same]], exports: ['write', 'memory_base', 'options', 'max'] })
         for (const t of [assertOk(emit(m)), assertOk(header(m))]) {
             assert(t.includes('double fjsx_write(double p0_x);') && t.includes('double fjsx_memory_5f_base(double p0_x);') && t.includes('double fjsx_options(double p0_x);') && t.includes('double fjs_max(double p0_x);'), t)
         }
     },
     // A debug build checks each address of a load or a store first, and is a release build else.
     debug: () => {
-        const checked = assertOk(check(modules.outside))
+        const checked = ready(modules.outside)
         const release = assertOk(emit(checked))
         const debug = assertOk(emit(checked, true))
         assert(!release.includes('fjsm_check'), release)
@@ -1696,13 +1700,13 @@ export const proof = {
     ])),
     // The units are told from the headers, the objects and any other file of a directory.
     isUnitName: () => {
-        const { files } = assertOk(emitUnits(assertOk(check(made)), false, 4))
+        const { files } = assertOk(emitUnits(ready(made), false, 4))
         assertEq(files.filter(([file]) => isUnitName(file)).length, files.length - 1)
         assertEq(['program.c', 'program.1.c', 'program.12.c'].every(isUnitName), true)
         assertEq(['program', 'program.h', 'program.internal.h', 'program.0.c', 'program.01.c', 'program.x.c', 'program..c', 'program.-1.c', 'program.1.5.c', 'program.1.o', 'program.1.clang.o', 'host.c', 'my.program.c'].some(isUnitName), false)
     },
     units: () => {
-        const { files, sizes } = assertOk(emitUnits(assertOk(check(made)), false, 4))
+        const { files, sizes } = assertOk(emitUnits(ready(made), false, 4))
         // one function, so one unit of functions
         assertEq(files.map(([name]) => name).join(), 'program.internal.h,program.c,program.1.c')
         assertEq(sizes.map(([name, n]) => `${name} ${n}`).join(), `hi ${'uint64_t fjs_hi(void) {\n    return fjsl_0;\n}'.length}`)
@@ -1736,25 +1740,31 @@ export const proof = {
         ])), owner)
         assertEq(first, lines(['#include "program.internal.h"', '', 'uint64_t fjs_hi(void) {', '    return fjsl_0;', '}']))
         // The table and the constants are the owner's, and the functions, cut in runs, are those of one unit, in order.
-        const checked = assertOk(check(modules.pointers))
+        const checked = ready(modules.pointers)
         const several = assertOk(emitUnits(checked, true, 3))
         const [[, header1], [, owner1], ...runs] = several.files
         assertEq(runs.length, 3)
         assert(header1.includes('\nextern void (*const fjst_code[') && header1.includes('\nvoid fjs_init(void);\n'), header1)
         assert(owner1.includes('\nvoid (*const fjst_code[') && owner1.includes('\nvoid fjs_init(void) {\n'), owner1)
-        assertEq(several.sizes.length, checked.functions.length)
+        assertEq(several.sizes.length, checked.module.functions.length)
         // Each unit sees the value of a constant that is known, and the owner alone has the state.
-        const [[, header2], [, owner2]] = assertOk(emitUnits(assertOk(check(modules.hinted)), false, 2)).files
+        const [[, header2], [, owner2]] = assertOk(emitUnits(ready(modules.hinted), false, 2)).files
         assert(header2.includes('\n__attribute__((unused)) static const double fjsc_1_half = 0.5;\n') && header2.includes('\nextern double fjsc_7_sum;\n'), header2)
         assert(!owner2.includes('fjsc_1_half = ') && owner2.includes('\ndouble fjsc_7_sum = 0;\n'), owner2)
         // A module of no function has no unit of functions.
-        assertEq(assertOk(emitUnits(assertOk(check({ imports: [], functions: [], exports: [] })), false, 3)).files.length, 2)
+        assertEq(assertOk(emitUnits(ready({ imports: [], functions: [], exports: [] }), false, 3)).files.length, 2)
     },
     refusals: {
         units: () => {
-            const [tag, why] = emitUnits(assertOk(check({ imports: [], functions: [['start', same]], exports: ['start'] })), false, 1)
+            const [tag, why] = emitUnits(ready({ imports: [], functions: [['start', same]], exports: ['start'] }), false, 1)
             assertEq(tag, 'error')
             assertEq(why, 'the export start would be fjs_start, which starts the program: not in the C emitter')
+        },
+        // What the pipeline made ready for another target is refused, by the module's C and by its header.
+        target: () => {
+            const other = assertOk(ownedReadyOf(wasmChecked)({ imports: [], functions: [['f', same]], exports: ['f'] }))
+            assertEq(assertError(emit(other)), 'a module made ready for wasm: not in the C emitter')
+            assertEq(assertError(header(other)), 'a module made ready for wasm: not in the C emitter')
         },
         start: () => assertEq(refused({ imports: [], functions: [['start', same]], exports: ['start'] }),
             'the export start would be fjs_start, which starts the program: not in the C emitter'),
