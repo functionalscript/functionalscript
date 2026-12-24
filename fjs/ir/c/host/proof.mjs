@@ -95,9 +95,9 @@ const cases = [
     ['count', ['abcd']],
     ['alphabet', ['$_']],
     ['of_heap', ['long enough']],
-    // The host's `pow`, with the cases where C's answers 1 and JavaScript NaN.
+    // The host's `pow`, of exact powers, since the last bits of others are the platform's, and the cases where C's answers 1 and JavaScript NaN.
     ['power', [2, 10]],
-    ['power', [2, -0.5]],
+    ['power', [4, -0.5]],
     ['power', [1, NaN]],
     ['power', [NaN, 0]],
     ['power', [1, Infinity]],
