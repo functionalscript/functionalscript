@@ -148,12 +148,12 @@ const onNode = (path, args, cwd) => {
     return [ran.status, ran.stdout, ran.stderr]
 }
 
-/** A directory for the CLI program: a text file, and a directory with a file and a directory in it. @type {(dir: string) => void} */
+/** A directory for the CLI program: a text file, and a directory with files, two whose UTF-16 order is not that of their UTF-8, and a directory in it. @type {(dir: string) => void} */
 const tree = dir => {
     rmSync(join(dir, 'work'), { recursive: true, force: true })
     mkdirSync(join(dir, 'work', 'd', 'sub'), { recursive: true })
     writeFileSync(join(dir, 'work', 'in.txt'), 'first line\nsecond\nthird\n')
-    for (const name of ['a.txt', 'b c.txt', 'b%20c.txt', 'é.txt']) { writeFileSync(join(dir, 'work', 'd', name), '') }
+    for (const name of ['a.txt', 'b c.txt', 'b%20c.txt', 'é.txt', '\ue000.txt', '\u{1f600}.txt']) { writeFileSync(join(dir, 'work', 'd', name), '') }
 }
 
 /**
@@ -329,6 +329,25 @@ export const proof = {
                     closeSync(full)
                 }
             }
+        })
+    },
+    // POSIX ends a path at a null character, so each command refuses one rather than takes the path before it.
+    nullCharacter: () => {
+        if (compilers.length === 0) { return }
+        const one = program([
+            '/** @type {(o: any) => any} */',
+            "export const main = o => ({ command: o.args[0], payload: o.args.slice(1).map(x => x.split('@').join('\\u0000')), continuation: r => () => r })",
+            '',
+        ].join('\n'))
+        builds(one, [], ['effects.c', 'main.c'], (exe, dir, cc) => {
+            tree(dir)
+            const cwd = join(dir, 'work')
+            const commands = ['readFile', 'readWhole', 'readdir', 'writeFile', 'writeBytes', 'mkdir', 'resolveFileModule'].map(x => [x, x === 'readdir' ? 'd@x' : 'in.txt@x'])
+            for (const args of [...commands, ['write', 'stdout@x'], ['resolveFileModule', './in.txt', 'file:///@x']]) {
+                const ran = spawnSync(exe, args, { encoding: 'utf8', cwd })
+                assert.deepEqual([ran.status, ran.stdout, ran.stderr], [1, '', 'fjs: trap: effects: a string with a null character, which the C host does not take\n'], `${cc} ${args.join(' ')}`)
+            }
+            assert.equal(readFileSync(join(cwd, 'in.txt'), 'utf8'), 'first line\nsecond\nthird\n', cc)
         })
     },
     overflow: () => {

@@ -35,7 +35,7 @@ static void fjshost_put(fjshost_bytes *b, const void *p, size_t n) {
 
 static void fjshost_put_byte(fjshost_bytes *b, uint8_t x) { fjshost_put(b, &x, 1); }
 
-/* The UTF-8 of a string, NUL-terminated, a lone surrogate as WTF-8; or NULL where `v` is no string. Free it. */
+/* The UTF-8 of a string, NUL-terminated, a lone surrogate as U+FFFD, as Node names a file; or NULL where `v` is no string. Free it. A string with a null character, where a path would end, fails. */
 static char *fjshost_utf8(uint64_t v) {
     uint16_t buffer[8];
     uint32_t n;
@@ -47,7 +47,10 @@ static char *fjshost_utf8(uint64_t v) {
         if (c >= 0xd800 && c < 0xdc00 && k + 1 < n && u[k + 1] >= 0xdc00 && u[k + 1] < 0xe000) {
             c = 0x10000 + ((c - 0xd800) << 10) + (u[k + 1] - 0xdc00);
             k++;
+        } else if (c >= 0xd800 && c < 0xe000) {
+            c = 0xfffd;
         }
+        if (c == 0) { fjs_fail("effects: a string with a null character, which the C host does not take"); }
         if (c < 0x80) { fjshost_put_byte(&b, (uint8_t)c); }
         else if (c < 0x800) { fjshost_put_byte(&b, (uint8_t)(0xc0 | c >> 6)); fjshost_put_byte(&b, (uint8_t)(0x80 | (c & 0x3f))); }
         else if (c < 0x10000) { fjshost_put_byte(&b, (uint8_t)(0xe0 | c >> 12)); fjshost_put_byte(&b, (uint8_t)(0x80 | (c >> 6 & 0x3f))); fjshost_put_byte(&b, (uint8_t)(0x80 | (c & 0x3f))); }
@@ -459,19 +462,26 @@ static char *fjshost_normalize(const char *p) {
 /* A directory's entry: its name, and whether it is a file and whether a directory, a link not followed. */
 typedef struct { char *name; int file, directory; } fjshost_dirent;
 
-/* UTF-16 order of two UTF-8 names, which JavaScript's `<` on strings is: byte order but where one is past U+FFFF. */
-static int fjshost_utf16_order(const void *a, const void *b) {
-    const fjshost_dirent *x = a, *y = b;
-    uint64_t sx = fjs_string_utf8(x->name), sy = fjs_string_utf8(y->name);
-    uint16_t bx[8], by[8];
-    uint32_t nx, ny;
-    const uint16_t *ux = fjs_units(sx, bx, &nx), *uy = fjs_units(sy, by, &ny);
-    int r = 0;
-    for (uint32_t k = 0; r == 0 && k < nx && k < ny; k++) { r = (ux[k] > uy[k]) - (ux[k] < uy[k]); }
-    if (r == 0) { r = (nx > ny) - (nx < ny); }
-    fjsx_any_2e_forget(sx);
-    fjsx_any_2e_forget(sy);
-    return r;
+/*
+ * The order of Node's runner: that of the names' UTF-8, a byte that starts no
+ * well-formed sequence as U+FFFD (`_compareNames`). Names that decode to the
+ * same text go by their bytes, as libuv lists them.
+ */
+static int fjshost_name_order(const void *a, const void *b) {
+    const char *x = ((const fjshost_dirent *)a)->name, *y = ((const fjshost_dirent *)b)->name;
+    size_t nx = strlen(x), ny = strlen(y), i = 0, j = 0;
+    while (i < nx && j < ny) {
+        // the order of code points is that of their UTF-8
+        uint32_t cx, cy;
+        size_t mx = fjshost_code_point((const uint8_t *)x + i, nx - i, &cx), my = fjshost_code_point((const uint8_t *)y + j, ny - j, &cy);
+        if (mx == 0) { cx = 0xfffd; mx = 1; }
+        if (my == 0) { cy = 0xfffd; my = 1; }
+        if (cx != cy) { return cx < cy ? -1 : 1; }
+        i += mx;
+        j += my;
+    }
+    int r = (i < nx) - (j < ny);
+    return r != 0 ? r : strcmp(x, y);
 }
 
 /* `readdir(path, options)`: the entries of one directory, in the order of their names; `recursive` is refused. */
@@ -506,7 +516,7 @@ static uint64_t fjshost_command_readdir(uint64_t payload) {
         n++;
     }
     closedir(d);
-    qsort(entries, n, sizeof *entries, fjshost_utf16_order);
+    qsort(entries, n, sizeof *entries, fjshost_name_order);
     char *parent = fjshost_normalize(path);
     uint64_t *items = malloc((n + 1) * sizeof *items);
     if (items == NULL) { fjs_fail("effects: out of memory"); }

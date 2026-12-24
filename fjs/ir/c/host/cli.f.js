@@ -36,7 +36,7 @@ export const main = ({ args, packageRoot }) => {
         return log(`${all.length} lines; the first: ${all[0]}`)
     })
     const listed = step(lines, () => readdir(dir, {}))
-    const named = step(listed, entries => log(entries.map(entryName).toSorted().join(', ')))
+    const named = step(listed, entries => log(entries.map(entryName).join(', ')))
     const written = step(named, () => writeFile(out, utf8('ä€😀 back\n')))
     const back = step(written, () => readUtf8File(out))
     const shown = step(back, text => log(`back: ${text}`))
