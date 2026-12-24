@@ -18,7 +18,7 @@ import { l0, ref, string } from '../../l0/module.f.js'
 import {
     add, and, call, codeUnit, code_unit_of, eq, extractsCodeUnits, false_, fn, if_, le, let_, n, ne, shr, trap, u, unseal,
 } from '../../module.f.js'
-import { defines, module as anyModule } from '../any/module.f.js'
+import { defines, hookNames, module as anyModule } from '../any/module.f.js'
 import { SCALAR, TAG2 } from '../box/module.f.js'
 import { allTags, patterns } from './short.f.js'
 
@@ -150,7 +150,7 @@ export const shortUnits = [
  *
  * @type {Module['functions']}
  */
-const anyHooks = anyModule.functions.filter(([k]) => k === 'isRef' || k === 'dup' || k === 'drop' || k === 'kind')
+const anyHooks = anyModule.functions.filter(([k]) => hookNames.includes(k))
 
 /**
  * Variant B String IR module: it defines Any, as Any's module does, only so

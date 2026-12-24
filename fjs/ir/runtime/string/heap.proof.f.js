@@ -10,7 +10,7 @@ import { assertEq, assertNotNullish, assertOk, assertStructurallySame } from '..
 import { check, checkPlain } from '../../check/module.f.js'
 import { lifetime } from '../../lifetime/module.f.js'
 import { codeUnit, definedBy } from '../../module.f.js'
-import { withHeap as anyWithHeap } from '../any/module.f.js'
+import { hookNames, withHeap as anyWithHeap } from '../any/module.f.js'
 import { most, withHeap } from './heap.f.js'
 
 export const proof = {
@@ -24,7 +24,7 @@ export const proof = {
         assertEq(most, 0x1FFF_FFE8n)
         // Any's definition and hooks are those of Any that know the IR heap, so a long string counts through the Heap.
         assertStructurallySame(withHeap.defines, anyWithHeap.defines)
-        const hooks = ['isRef', 'dup', 'drop', 'kind']
+        const hooks = hookNames
         assertStructurallySame(withHeap.functions.filter(([k]) => hooks.includes(k)), anyWithHeap.functions.filter(([k]) => hooks.includes(k)))
     },
     // Both stages type every function. `length` and `concat` do not fail, since a forged box and a sum past what a

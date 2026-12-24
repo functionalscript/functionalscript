@@ -31,6 +31,9 @@ const watOf = (m, name) => {
 /** The functions of each variant, in their order. */
 const names = 'isRef,dup,drop,kind,to_f64,from_f64,to_bool,from_bool,same,address,keep,take,forget,undefinedOf,nullOf,falseOf,trueOf'
 
+/** {@link names} of a module that knows the IR heap: the parts of its hooks after them. */
+const heapNames = names.replace('drop,kind', 'drop,dup_block,drop_block,drop_last,kind')
+
 /**
  * The names of a module's functions that may fail, joined by commas.
  * @type {(m: import('../../types.ts').Module) => string}
@@ -186,8 +189,8 @@ export const proof = {
     // The plain stage and the owned stage type every function of the variants that know the IR heap too.
     heapChecked: () => {
         for (const m of [withHeap, checkedWithHeap]) {
-            assertEq(assertOk(checkPlain(m)).functions.map(([k]) => k).join(), `${names},root_constant`)
-            assertEq(assertOk(check(assertOk(lifetime(m)))).functions.map(([k]) => k).join(), `${names},root_constant`)
+            assertEq(assertOk(checkPlain(m)).functions.map(([k]) => k).join(), `${heapNames},root_constant`)
+            assertEq(assertOk(check(assertOk(lifetime(m)))).functions.map(([k]) => k).join(), `${heapNames},root_constant`)
         }
     },
     // The hooks send a reference whose kind nibble is 9 to the Heap, with its box, which names its block, and free its block
@@ -198,72 +201,72 @@ export const proof = {
             'fn dup(b: u(64)) -> u(64) =',
             '    if isRef(b)',
             '    then',
-            '        if eq(and(b, 4222124650659840), 2533274790395904)',
-            '        then',
-            '            let counted = Heap.dup(b)',
-            '            b',
-            '        else',
-            '            Ref.dup_ref(b)',
+            '        if eq(and(b, 4222124650659840), 2533274790395904) then dup_block(b) else Ref.dup_ref(b)',
             '    else',
             '        b',
-        ].join('\n')))
-        assert(text.includes([
-            'fn drop(b: u(64)) -> unit =',
+            '',
+            'inline always fn drop(b: u(64)) -> unit =',
             '    if isRef(b)',
             '    then',
-            '        if eq(and(b, 4222124650659840), 2533274790395904)',
-            '        then',
-            '            if Heap.drop(b) then Heap.free(b) else {}',
-            '        else',
-            '            Ref.drop_ref(b)',
+            '        if eq(and(b, 4222124650659840), 2533274790395904) then drop_block(b) else Ref.drop_ref(b)',
             '    else',
             '        {}',
+            '',
+            'fn dup_block(b: u(64)) -> u(64) =',
+            '    let counted = Heap.dup(b)',
+            '    b',
+            '',
+            'fn drop_block(b: u(64)) -> unit =',
+            '    if Heap.drop(b) then drop_last(b, b) else {}',
+            '',
+            'fn drop_last(b: u(64), p: u(64)) -> unit =',
+            '    Heap.free(p)',
         ].join('\n')))
-        // the checked variant's hooks take the block only where its box and its type are a string's, as its `kind`
+        // the checked variant's parts take the block only where its box and its type are a string's, as its `kind`
         // does, so a forged box traps before a count changes
         const checkedText = print(assertOk(lifetime(checkedWithHeap)))
         assert(checkedText.includes([
             'fn dup(b: u(64)) -> u(64) =',
             '    if isRef(b)',
             '    then',
-            '        if eq(and(b, 4222124650659840), 2533274790395904)',
-            '        then',
-            '            let counted =',
-            '                Heap.dup(',
-            '                    if eq(and(b, 18446462603027808255), or(9221401712017801218, and(b, 4294967288)))',
-            '                    then',
-            '                        let type = Heap.type_of(b)',
-            "                        if eq(shr(type, 4), 4) then b else misuse('not a value')",
-            '                    else',
-            "                        misuse('not a value')",
-            '                )',
-            '            b',
-            '        else',
-            '            Ref.dup_ref(b)',
+            '        if eq(and(b, 4222124650659840), 2533274790395904) then dup_block(b) else Ref.dup_ref(b)',
             '    else',
             '        b',
-        ].join('\n')))
-        assert(checkedText.includes([
-            'fn drop(b: u(64)) -> unit =',
+            '',
+            'inline always fn drop(b: u(64)) -> unit =',
             '    if isRef(b)',
             '    then',
-            '        if eq(and(b, 4222124650659840), 2533274790395904)',
-            '        then',
-            '            let p =',
-            '                if eq(and(b, 18446462603027808255), or(9221401712017801218, and(b, 4294967288)))',
-            '                then',
-            '                    let type = Heap.type_of(b)',
-            "                    if eq(shr(type, 4), 4) then b else misuse('not a value')",
-            '                else',
-            "                    misuse('not a value')",
-            '            if Heap.drop(p) then Heap.free(p) else {}',
-            '        else',
-            '            Ref.drop_ref(b)',
+            '        if eq(and(b, 4222124650659840), 2533274790395904) then drop_block(b) else Ref.drop_ref(b)',
             '    else',
             '        {}',
+            '',
+            'fn dup_block(b: u(64)) -> u(64) =',
+            '    let counted =',
+            '        Heap.dup(',
+            '            if eq(and(b, 18446462603027808255), or(9221401712017801218, and(b, 4294967288)))',
+            '            then',
+            '                let type = Heap.type_of(b)',
+            '                if eq(shr(type, 4), 4) then b else misuse(\'not a value\')',
+            '            else',
+            '                misuse(\'not a value\')',
+            '        )',
+            '    b',
+            '',
+            'fn drop_block(b: u(64)) -> unit =',
+            '    let p =',
+            '        if eq(and(b, 18446462603027808255), or(9221401712017801218, and(b, 4294967288)))',
+            '        then',
+            '            let type = Heap.type_of(b)',
+            '            if eq(shr(type, 4), 4) then b else misuse(\'not a value\')',
+            '        else',
+            '            misuse(\'not a value\')',
+            '    if Heap.drop(p) then drop_last(b, p) else {}',
+            '',
+            'fn drop_last(b: u(64), p: u(64)) -> unit =',
+            '    Heap.free(p)',
         ].join('\n')))
     },
-    // The hooks' WebAssembly: one mask and one compare tell an IR string, whose box goes to the Heap as it is.
+    // The hooks' WebAssembly: one mask and one compare tell an IR string, whose box goes on to the part that counts it.
     heapDupWat: () => assertEq(watOf(withHeap, 'dup'), [
         "  (func $dup (;8;) (type 0) (param $b i64) (result i64)",
         "    local.get $b",
@@ -276,8 +279,7 @@ export const proof = {
         "      i64.eq",
         "      if (result i64) ;; label = @2",
         "        local.get $b",
-        "        call $Heap.dup",
-        "        local.get $b",
+        "        call $dup_block",
         "      else",
         "        local.get $b",
         "        call $Ref.dup_ref",
@@ -300,12 +302,7 @@ export const proof = {
         "      i64.eq",
         "      if ;; label = @2",
         "        local.get $b",
-        "        call $Heap.drop",
-        "        if ;; label = @3",
-        "          local.get $b",
-        "          call $Heap.free",
-        "        else",
-        "        end",
+        "        call $drop_block",
         "      else",
         "        local.get $b",
         "        call $Ref.drop_ref",
@@ -322,7 +319,7 @@ export const proof = {
         const debug = emittedWat(checkedWithHeap)
         assert(!plain.includes('call $Ref.kind_ref') && !plain.includes('call $Heap.type_of'))
         assert(debug.includes('call $Ref.kind_ref') && debug.includes('call $Heap.type_of'))
-        assert(print(assertOk(lifetime(withHeap))).includes("if eq(t, 8) then 8 else if eq(t, 9) then 4 else misuse('not a value')"))
-        assert(print(assertOk(lifetime(module))).includes("if eq(t, 8) then 8 else misuse('not a value')"))
+        assert(print(assertOk(lifetime(withHeap))).includes("if eq(t, 8) then 8 else if eq(t, 9) then 4 else assumed('not a value')"))
+        assert(print(assertOk(lifetime(module))).includes("if eq(t, 8) then 8 else assumed('not a value')"))
     },
 }

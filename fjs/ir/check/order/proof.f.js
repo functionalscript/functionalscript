@@ -7,7 +7,7 @@
 import { assertEq, assertError, assertOk } from '../../../asserts/module.f.js'
 import { add, call, call_ref, code, codeOf, constant, f64, f64c, fn, lit, signature } from '../../module.f.js'
 import { l0 } from '../../l0/module.f.js'
-import { check } from '../module.f.js'
+import { check, lateConstants } from '../module.f.js'
 import { guarded, sealing, tagging } from '../../testlib.f.js'
 
 const one_ = lit(f64c, 1)
@@ -17,6 +17,9 @@ const self = name => constant('self', name)
 
 /** Why the checker refuses a module. @type {(m: Module) => string} */
 const why = m => assertError(check(m))
+
+/** The constants of a module that are read too early. @type {(m: Module) => string} */
+const late = m => assertOk(lateConstants(m)).join()
 
 /** A module over L0 of constants and functions, which exports none. @type {(cs: NonNullable<Module['constants']>, fs?: Module['functions']) => Module} */
 const withConstants = (cs, fs = []) => ({ imports: l0, constants: cs, functions: fs, exports: [] })
@@ -103,5 +106,34 @@ export const proof = {
                 ['apply', fn([['c', code([], f64)]], f64, c => call_ref(c, []))],
             ],
         )))
+    },
+    // Each constant read too early is found once, by its first reader; `lateConstants` answers for a whole module in one walk.
+    first: () => {
+        // `i` reads `k` through `g`, which is then not walked again for `j`: only `l`, which `h` reads, is new there.
+        assertEq(late(withConstants(
+            [
+                ['i', { type: f64, value: call('self', 'g', []) }],
+                ['j', { type: f64, value: add(call('self', 'g', []), call('self', 'h', [])) }],
+                ['k', { type: f64, value: one_ }],
+                ['l', { type: f64, value: one_ }],
+            ],
+            [['g', fn([], f64, add(self('k'), self('k')))], ['h', fn([], f64, add(call('self', 'g', []), self('l')))]],
+        )), 'k,l')
+        // `k` is first read after `init` evaluates it, so no later read of it is early.
+        assertEq(late(withConstants([
+            ['k', { type: f64, value: one_ }],
+            ['j', { type: f64, value: self('k') }],
+            ['l', { type: f64, value: add(self('k'), self('j')) }],
+        ])), '')
+        // Two terms call an unresolved code value: the first runs the function whose code is taken.
+        assertEq(late(withConstants(
+            [
+                ['c', { type: code([], f64), value: codeOf('g') }],
+                ['i', { type: f64, value: call_ref(self('c'), []) }],
+                ['j', { type: f64, value: call_ref(self('c'), []) }],
+                ['k', { type: f64, value: one_ }],
+            ],
+            [['g', fn([], f64, self('k'))]],
+        )), 'k')
     },
 }

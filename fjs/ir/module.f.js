@@ -384,6 +384,18 @@ export const trap = reason => ['trap', reason]
  */
 export const misuse = reason => ['trap', reason, 'misuse']
 
+/**
+ * A trap where only a bug of the module itself or of the compiler leads,
+ * or memory that something else wrote over: an invariant of data that the
+ * module alone writes. It traps as `misuse` does in a checked build, and
+ * the [assume pass](./assume/module.f.js) takes away the test that leads
+ * to it, so a release build pays nothing for it. Not for what a caller may
+ * get wrong, or a host, or memory that cannot grow: those stay `misuse`.
+ *
+ * @type {(reason: string) => Term}
+ */
+export const assumed = reason => ['trap', reason, 'assumed']
+
 /** A throw of `v`, which `Functions.throw` takes over: a term of type `never`. @type {(v: Term) => Term} */
 export const throw_ = v => call('Functions', 'throw', [v])
 

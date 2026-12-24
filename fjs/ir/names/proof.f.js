@@ -1,5 +1,5 @@
 import { assertEq, assertStructurallySame } from '../../asserts/module.f.js'
-import { add, among, changedBetween, changedSince, either, has, holding, inOrder, list, newSince, none, noRow, of, put, rowOf, take, without } from './module.f.js'
+import { add, among, changedBetween, changedSince, countOf, either, has, holding, inOrder, less, list, minus, more, namesIn, newSince, noCounts, none, noRow, numbers, of, once, plus, put, rowOf, take, without } from './module.f.js'
 import { generate } from '../../types/array/module.f.js'
 
 export const proof = /** @type {const} */ ({
@@ -85,5 +85,37 @@ export const proof = /** @type {const} */ ({
         const start = rowOf(['a', 'b', 'c'])
         const grown = xs.reduce(put, take(start, 'b'))
         assertStructurallySame([inOrder(grown), newSince(grown, start).length, newSince(put(grown, 'b'), start).length], [['a', 'c', ...xs], 100, 100])
+    },
+    // A name is counted as many times as it was counted more, and is there no more once that comes to none.
+    counts: () => {
+        const c = more(more(once('a'), 'b', 2), 'a', 3)
+        assertStructurallySame([countOf(c, 'a'), countOf(c, 'b'), countOf(c, 'c'), c.size, countOf(noCounts, 'a')], [4, 2, 0, 2, 0])
+        assertEq(more(c, 'a', 0), c)
+        const d = more(more(c, 'a', -1), 'b', -2)
+        assertStructurallySame([countOf(d, 'a'), countOf(d, 'b'), d.size, namesIn(d), numbers(d)], [3, 0, 1, ['a'], [['a', 3]]])
+        assertStructurallySame([less(c, 'a').size, countOf(less(c, 'a'), 'a'), less(c, 'x') === c], [1, 0, true])
+    },
+    // Counts together, whichever has more names, and one without the other again.
+    sums: () => {
+        const a = more(once('a'), 'b', 2)
+        const b = more(more(once('b'), 'c', 5), 'd', 1)
+        const both = /** @type {const} */ ([['a', 1], ['b', 3], ['c', 5], ['d', 1]])
+        assertStructurallySame([numbers(plus(a, b)).toSorted(), numbers(plus(b, a)).toSorted()], [both, both])
+        assertEq(plus(a, noCounts), a)
+        assertEq(plus(noCounts, b), b)
+        assertStructurallySame([numbers(minus(plus(a, b), a)).toSorted(), numbers(minus(plus(a, b), b)).toSorted()], [[['b', 1], ['c', 5], ['d', 1]], [['a', 1], ['b', 2]]])
+    },
+    // Counts past a few names answer as those of a few do, and come back to none.
+    manyCounts: () => {
+        const xs = generate(100, k => `n${k}`)
+        const c = xs.reduce((r, x, k) => more(r, x, k + 1), noCounts)
+        assertEq(c.size, 100)
+        assertStructurallySame(xs.map((x, k) => countOf(c, x) === k + 1).includes(false), false)
+        assertStructurallySame([countOf(c, 'n100'), countOf(more(c, 'n7', 2), 'n7'), more(c, 'n7', 2).size, more(c, 'z', 1).size, more(c, 'n7', -8).size], [0, 10, 100, 101, 99])
+        assertStructurallySame(namesIn(c).toSorted(), xs.toSorted())
+        assertStructurallySame([plus(c, once('n3')).size, plus(once('z'), c).size, countOf(plus(c, once('n3')), 'n3')], [100, 101, 5])
+        assertEq(minus(c, c).size, 0)
+        assertEq(xs.reduce(less, c).size, 0)
+        assertStructurallySame([less(c, 'z').size, less(c, 'n7').size, countOf(less(c, 'n7'), 'n7')], [100, 99, 0])
     },
 })

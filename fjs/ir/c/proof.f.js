@@ -990,6 +990,9 @@ export const proof = {
         'double fjs_none(uint32_t p0_k);',
         'static uint32_t f9_keep(uint32_t p0_c);',
         'double fjs_wild(uint32_t p0_k);',
+        'double fjs_wildSum(uint32_t p0_k);',
+        'static uint32_t f12_keepEnd(uint32_t p0_c);',
+        'double fjs_wildEnd(uint32_t p0_b, uint32_t p1_k);',
         '',
         'static void (*const fjst_code[3])(void) = { (void (*)(void))f0_inc, (void (*)(void))f1_twice, (void (*)(void))f2_seven };',
         'static const uint32_t fjst_signature[3] = { UINT32_C(0), UINT32_C(0), UINT32_C(1) };',
@@ -1053,7 +1056,32 @@ export const proof = {
         '    uint32_t v0_code = 0;',
         '    v0_code = p0_k;',
         '    fjsh_trap("wild: call_ref of no function of its type");',
-        '    __builtin_unreachable();',
+        '    return 0;',
+        '}',
+        '',
+        'double fjs_wildSum(uint32_t p0_k) {',
+        '    uint32_t v0_code = 0;',
+        '    double v1_v = 0;',
+        '    v0_code = p0_k;',
+        '    fjsh_trap("wildSum: call_ref of no function of its type");',
+        '    v1_v = 0;',
+        '    return (v1_v + 1.0);',
+        '}',
+        '',
+        'static uint32_t f12_keepEnd(uint32_t p0_c) {',
+        '    return p0_c;',
+        '}',
+        '',
+        'double fjs_wildEnd(uint32_t p0_b, uint32_t p1_k) {',
+        '    uint32_t v0_code = 0;',
+        '    double v1_match = 0;',
+        '    if (p0_b) {',
+        '        v1_match = 1.0;',
+        '    } else {',
+        '        v0_code = p1_k;',
+        '        fjsh_trap("wildEnd: call_ref of no function of its type");',
+        '    }',
+        '    return v1_match;',
         '}',
         '',
         'void fjs_start(void) {',
@@ -1089,6 +1117,16 @@ export const proof = {
             exports: [],
         })
         assert(t.includes('extern double fjsi_4_test_a_2d_b(void);') && t.includes('extern double fjsi_4_test_a_5f_b(void);'), t)
+    },
+    // A debug build checks each address of a load or a store first, and is a release build else.
+    debug: () => {
+        const checked = assertOk(check(modules.outside))
+        const release = assertOk(emit(checked))
+        const debug = assertOk(emit(checked, true))
+        assert(!release.includes('fjsm_check'), release)
+        assertEq(debug.split('fjsm_check(a, ').length, 9)
+        const unchecked = ['1', '2', '4', '8'].reduce((x, n) => x.split(`fjsm_check(a, ${n}); `).join(''), debug)
+        assertEq(unchecked.split('\n').filter(x => !x.startsWith('static inline void fjsm_check(')).join('\n'), release)
     },
     hosted: () => assertEq(body(hosted), lines([
         'extern uint32_t fjsi_12_test_3a_host_kind(uint64_t p0_v);',
