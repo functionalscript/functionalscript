@@ -26,11 +26,12 @@ export const proof = {
         assertEq(boundHelpers.includes('slice'), true)
         assertEq(boundHelpers.includes('charCodeAt'), true)
         assertEq(boundHelpers.includes('Object.keys'), true)
-        assertEq(boundHelpers.includes('structEq'), false)
+        assertEq(boundHelpers.includes('structEq'), true)
     },
     length: () => {
         assertEq(helperLength('entry'), 2n)
         assertEq(helperLength('hasEntry'), 2n)
+        assertEq(helperLength('structEq'), 2n)
         assertEq(helperLength('refMap'), 2n)
         assertEq(helperLength('slice'), 3n)
         assertEq(helperLength('charCodeAt'), 2n)
@@ -42,6 +43,7 @@ export const proof = {
     bodies: () => {
         assertStructurallySame(helperBodies('entry'), ['entry'])
         assertStructurallySame(helperBodies('hasEntry'), ['hasEntry'])
+        assertStructurallySame(helperBodies('structEq'), ['structEq'])
         assertStructurallySame(helperBodies('refMap'), ['refMapRead', 'refMapWrite'])
         assertStructurallySame(helperBodies('slice'), ['sliceMethod'])
         assertStructurallySame(helperBodies('charCodeAt'), ['charCodeAt'])

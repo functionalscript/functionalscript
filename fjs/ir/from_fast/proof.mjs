@@ -65,7 +65,7 @@ import {
     mapMethod, flatMapMethod, someMethod, findMethod, findIndexMethod, findLastMethod, findLastIndexMethod, reduceMethod, reduceRightMethod,
     includesMethod, indexOfMethod, lastIndexOfMethod, sliceMethod, concatMethod, joinMethod, flatMethod, withMethod, toReversedMethod, toSplicedMethod, charAtMethod, codePointAtMethod, substringMethod, startsWithMethod, endsWithMethod, toSortedMethod,
     replaceMethod, replaceAllMethod, splitMethod, repeatMethod, padStartMethod, padEndMethod, trimMethod, trimStartMethod, trimEndMethod, isWellFormedMethod, toWellFormedMethod, toUpperCaseMethod, toLowerCaseMethod, toFixedMethod, toExponentialMethod, toPrecisionMethod, toStringMethod,
-    inOperator, refMapRead, refMapWrite, requireObjectCoercible,
+    inOperator, refMapRead, refMapWrite, requireObjectCoercible, structEq as l1StructEq,
     objectKeys, objectValues, objectEntries, objectFromEntries, objectIs, numberIsFinite, numberIsNaN, numberIsInteger,
     numberIsSafeInteger, mathAbs, mathClz32, mathImul, mathLog2, mathSqrt, mathTrunc, mathFloor, mathCeil, mathMax, mathMin, fromCharCode, tryFold, toIntegerOrInfinity, divide, functionText, get as l1GetFn, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual,
     exponentiate, multiply, negate, number, objectSpread, remainder, shiftRight, strictEquals, stringEquals, stringIndex, stringLess, subtract, toBoolean,
@@ -97,6 +97,7 @@ import * as intrinsicPrograms from './intrinsics.f.js'
 import * as arityPrograms from './arity.f.js'
 import * as optfieldPrograms from './optfield.f.js'
 import * as refMapPrograms from './refmaps.f.js'
+import * as structEqPrograms from './structeqs.f.js'
 import * as staticPrograms from './statics.f.js'
 import * as foldPrograms from './folds.f.js'
 import * as constObjectPrograms from './constobjects.f.js'
@@ -244,6 +245,9 @@ const fromOptfield = (debug = false) => assertOk(lifetime(fromText(new URL('./op
 
 /** The programs of the helper `refMap`, lowered as the programs are. @type {(debug?: boolean) => Module} */
 const fromRefMaps = (debug = false) => assertOk(lifetime(fromText(new URL('./refmaps.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+
+/** The programs of the helper `structEq`, lowered as the programs are. @type {(debug?: boolean) => Module} */
+const fromStructEqs = (debug = false) => assertOk(lifetime(fromText(new URL('./structeqs.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 
 /**
  * The originals of the statics' programs, but `fromEntries`, whose twin is
@@ -1868,6 +1872,7 @@ export const proof = {
                 replaceMethod, replaceAllMethod, splitMethod, repeatMethod, padStartMethod, padEndMethod, trimMethod, trimStartMethod, trimEndMethod, isWellFormedMethod, toWellFormedMethod, toUpperCaseMethod, toLowerCaseMethod, toFixedMethod, toExponentialMethod, toPrecisionMethod, toStringMethod]).map(m => [m.name, boxed(m)])),
             entry: boxed(l1Entry),
             hasEntry: plain(l1HasEntry),
+            structEq: plain(l1StructEq),
             refMapRead: boxed(refMapRead),
             refMapWrite: boxed(refMapWrite),
             objectKeys: boxed(objectKeys),
@@ -1985,6 +1990,7 @@ export const proof = {
             toSortedMethod: two([...lists, [3, undefined, 1, 'b', 'a', [2], 10, 2, undefined]], [[], [undefined], [f], [(/** @type {number} */ a, /** @type {number} */ b) => b - a], [() => NaN], [1]]),
             entry: two(values, keys),
             hasEntry: two(values, keys),
+            structEq: pairs,
             // A trie's path is the key's address, 0 here and the block's there, so the rows read the empty trie and
             // set it, and set again the key of a trie of one node, whose path neither takes (refMapsRun takes the rest).
             refMapRead: two([undefined], values),
@@ -2128,6 +2134,9 @@ export const proof = {
     // at address 0, which `same` tells apart.
     refMapsRun: () => runPrograms(fromRefMaps(), refMapPrograms, ['setRead']),
     refMapsRunDebug: () => runPrograms(fromRefMaps(true), refMapPrograms, ['setRead']),
+    // The helper `structEq` as a program calls it and reads it as a value, with release and debug heaps alike.
+    structEqsRun: () => runPrograms(fromStructEqs(), structEqPrograms, []),
+    structEqsRunDebug: () => runPrograms(fromStructEqs(true), structEqPrograms, []),
     // The statics as a program calls them and reads them as values, with release and debug heaps alike.
     staticsRun: () => runPrograms(fromStatics(), staticTwins, ['properties', 'fromEntries', 'maths', 'units', 'asValues']),
     staticsRunDebug: () => runPrograms(fromStatics(true), staticTwins, ['properties', 'fromEntries', 'maths', 'units', 'asValues']),
