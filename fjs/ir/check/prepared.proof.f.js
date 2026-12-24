@@ -11,9 +11,9 @@
 
 import { assert, assertEq, assertError } from '../../asserts/module.f.js'
 import { l0 } from '../l0/module.f.js'
-import { bool, call, constant, f64, get, signature } from '../module.f.js'
+import { bool, call, constant, f64, get, signature, u } from '../module.f.js'
 import { show } from '../print/module.f.js'
-import { prepare, typeOf } from './module.f.js'
+import { extend, prepare, typeOf } from './module.f.js'
 
 /** @type {readonly (readonly [string, Signature])[]} */
 const functions = [['g', signature([], f64)]]
@@ -46,6 +46,29 @@ export const proof = {
         assert(p.functions === view.functions && p.imports === view.imports, 'functions and imports kept')
         assertEq(typed({ name: 'f', locals: [], functions, imports: l0, prepared: view })(constant('self', 'k')).startsWith('error: '), true)
         assertEq(typed({ name: 'f', locals: [], functions, imports: l0, constants: otherConstants, prepared: view })(constant('self', 'k')), 'bool')
+    },
+    /** A view extended by constants types a term as the view of all of them does, and keeps the functions' and imports' views. */
+    extended: () => {
+        const more = extend(view, [['m', bool]])
+        assert(more.functions === view.functions && more.imports === view.imports, 'functions and imports kept')
+        for (const k of ['k', 'm', 'n']) {
+            /** @type {Pick<Scope, 'name' | 'locals' | 'functions' | 'imports'>} */
+            const scope = { name: 'f', locals: [], functions, imports: l0 }
+            assertEq(typed({ ...scope, constants: more.of[2] ?? [], prepared: more })(constant('self', k)), typed({ ...scope, constants: [...constants, ...otherConstants.map(([, t]) => /** @type {const} */ (['m', t]))] })(constant('self', k)))
+        }
+    },
+    /** A constant of a type that no module may write refuses each term of the scope, by the first such, after a local's type. */
+    unfit: () => {
+        /** @type {readonly (readonly [string, Type])[]} */
+        const bad = [['k', f64], ['w', u(65)], ['x', u(66)]]
+        const why = `f: ${show(u(65))} needs more than one word`
+        /** @type {Pick<Scope, 'name' | 'functions' | 'imports'>} */
+        const scope = { name: 'f', functions, imports: l0 }
+        const p = extend(extend(view, bad.slice(1, 2)), bad.slice(2))
+        assertEq(typed({ ...scope, locals: [], constants: p.of[2] ?? [], prepared: p })(constant('self', 'k')), `error: ${why}`)
+        assertEq(typed({ ...scope, locals: [], constants: bad, prepared: view })(constant('self', 'k')), `error: ${why}`)
+        assertEq(typed({ ...scope, locals: [], constants: bad })(constant('self', 'k')), `error: ${why}`)
+        assertEq(typed({ ...scope, locals: [['l', u(67)]], constants: bad })(constant('self', 'k')), `error: f: ${show(u(67))} needs more than one word`)
     },
     /** Other functions or imports: everything made again, not the view's. */
     functions: () => {
