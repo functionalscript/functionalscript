@@ -77,7 +77,7 @@ import { any, heapModules, stringNibbles } from '../any/module.f.js'
 import { EMPTY, IR_STRING, blockTerm, isIrStringTerm, isStaticStringTerm, isShortBigintTerm } from '../box/module.f.js'
 import { functions as bigintFunctions, imports as bigintImports, isIrBigintTerm, rows as bigintRows } from '../bigint/module.f.js'
 import { functions as numberFunctions, rows as numberRows } from '../number/module.f.js'
-import { most as unitsMost } from '../string/heap.f.js'
+import { checked as stringBlock, most as unitsMost } from '../string/heap.f.js'
 import { isShortBits, stringImport } from '../string/ir.f.js'
 
 /**
@@ -119,9 +119,6 @@ const address = u(32)
 
 /** An offset among the bytes of a long string's block, its length and its units, or one step past them. */
 const stringBytes = int(0n, 4n + 2n * unitsMost + 7n)
-
-/** The block of a long string by its bits, which are no short box: a static string's, or one of the IR heap, checked. @type {(b: Term) => Term} */
-const stringBlock = b => if_(isStaticStringTerm(b), blockTerm(b), call('Heap', 'check', [b]))
 
 /** The arities of a function of fixed code, whose code takes its arguments one by one (M4): 0 to 3. */
 export const arities = /** @type {const} */ ([0, 1, 2, 3])

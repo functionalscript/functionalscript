@@ -117,7 +117,7 @@ const formOf = b => if_(isShortBits(b), n(0n), if_(isIrStringTerm(b), n(1n), ass
  *
  * @type {(b: Term) => Term}
  */
-const checked = b => if_(isStaticStringTerm(b), blockTerm(b), call('Heap', 'check', [b]))
+export const checked = b => if_(isStaticStringTerm(b), blockTerm(b), call('Heap', 'check', [b]))
 
 /** The length of a string of form 0 or 1 by its bits. @type {(b: Term, f: Term) => Term} */
 const lengthOf = (b, f) => if_(eq(f, n(0n)), call('self', 'short_length', [b]), call('self', 'block_length', [checked(b)]))
