@@ -113,6 +113,7 @@ import * as bitPrograms from './bitops.f.js'
 import * as inPrograms from './inops.f.js'
 import * as toBigIntPrograms from './tobigint.f.js'
 import * as conversionPrograms from './conversions.f.js'
+import * as thrownPrograms from './thrown.f.js'
 import * as intValuePrograms from './intvalues.f.js'
 import * as stringLiteralPrograms from './strlit.f.js'
 import { runtime as jsRuntime } from '../../js/runtime/module.f.js'
@@ -256,6 +257,8 @@ const fromStatics = (debug = false) => assertOk(lifetime(fromText(new URL('./sta
 /** The programs of integers that the lowering knows, lowered as the programs are. @type {(debug?: boolean) => Module} */
 const fromStringLiterals = (debug = false) => assertOk(lifetime(fromText(new URL('./strlit.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromIntValues = (debug = false) => assertOk(lifetime(fromText(new URL('./intvalues.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+/** The programs that throw a number, a boolean or a bigint, lowered as the programs are. @type {(debug?: boolean) => Module} */
+const fromThrown = (debug = false) => assertOk(lifetime(fromText(new URL('./thrown.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 /** The programs of the conversions `Boolean` and `+`, lowered as the programs are. @type {(debug?: boolean) => Module} */
 const fromConversions = (debug = false) => assertOk(lifetime(fromText(new URL('./conversions.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromToBigInt = (debug = false) => assertOk(lifetime(fromText(new URL('./tobigint.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
@@ -2141,6 +2144,9 @@ export const proof = {
     // `Boolean(x)` and `+x`, L1's `toBoolean` and `toNumber` where the operand is not a boolean or a float, with release and debug heaps alike.
     conversionsRun: () => runPrograms(fromConversions(), conversionPrograms, ['truthy', 'known', 'plus', 'numbers']),
     conversionsRunDebug: () => runPrograms(fromConversions(true), conversionPrograms, ['truthy', 'known', 'plus', 'numbers']),
+    // A throw of a value that the lowering boxes, with release and debug heaps alike.
+    thrownRun: () => runPrograms(fromThrown(), thrownPrograms, ['inCallback']),
+    thrownRunDebug: () => runPrograms(fromThrown(true), thrownPrograms, ['inCallback']),
     // The `in` operator of keys the parser admits, with release and debug heaps alike.
     insRun: () => runPrograms(fromIns(), inPrograms, ['has', 'guarded']),
     insRunDebug: () => runPrograms(fromIns(true), inPrograms, ['has', 'guarded']),

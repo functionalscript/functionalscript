@@ -47,6 +47,17 @@ export const condition = (scope, c) => {
 }
 
 /**
+ * A term boxed as `any` where `asAny` boxes its type, else itself, which
+ * the checker refuses where only a value of `any` may be.
+ *
+ * @type {(scope: _Scope, x: Term) => Term}
+ */
+const boxedOrSelf = (scope, x) => {
+    const t = typeOf(scope.ir)(x)
+    return t[0] === 'error' ? x : asAny(t[1], x) ?? x
+}
+
+/**
  * The value of a function where it returns: a float or a boolean boxed as
  * `any` where the function's result is of `any`, as an untyped export of a
  * program answers one. The value of a function that is inlined, and one
@@ -56,9 +67,7 @@ export const condition = (scope, c) => {
  */
 export const returned = (scope, x) => {
     const { result } = scope.ir
-    if (scope.inlining.length > 0 || result === undefined || !isAny(result)) { return x }
-    const t = typeOf(scope.ir)(x)
-    return t[0] === 'error' ? x : asAny(t[1], x) ?? x
+    return scope.inlining.length > 0 || result === undefined || !isAny(result) ? x : boxedOrSelf(scope, x)
 }
 
 /** What a binding stands for, or `null` for one from outside the function. @type {(scope: _Scope, b: BindingId) => _Meaning | null} */
@@ -808,7 +817,7 @@ export const exitTerm = (lowerValue, box, scope, exit, tail) => {
             if (!scope.ir.imports.some(([k]) => k === 'Functions')) { return no('a throw is a call of Functions, which a module lowered without the runtime does not import') }
             if (scope.building.length > 0) { return no(`a throw inside a callback of buildArray or buildObject is not in this slice: it would leave the builder of ${scope.building[0]}, which is linear, behind`) }
             const r = lowerValue(scope, exit[1])
-            return r[0] === 'error' ? r : ok(throw_(r[1]))
+            return r[0] === 'error' ? r : ok(throw_(boxedOrSelf(scope, r[1])))
         }
         default: { return no('a loop that never breaks is not in this slice') }
     }
