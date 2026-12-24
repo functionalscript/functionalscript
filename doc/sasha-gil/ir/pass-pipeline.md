@@ -346,5 +346,25 @@ The outputs are the same bytes as before, and with a budget too tight
 for the program the driver names the same functions round after round
 and stops at the same one.
 
-What is left of the plan is step 5, the linking steps of the lowering
-as a named list, which P1 put after these.
+## Status of step 5 (2026-12-24)
+
+Done as a fifth local commit, on top of the typed lowering's commits,
+which change the same files.
+
+- `fjs/ir/from_fast/link/chain` holds the linking chain of a program as
+  a list of twelve named steps: `link`, `records`, `literals`, `whole`,
+  `rootConstants`, `any`, `string`, `heap`, `brackets`, `guardLate`,
+  `inline`, `nameHost`, in the form of the pipeline's steps, with why
+  each stands where it does. The chain of a module linked alone is the
+  seven from `rootConstants` on, with no `guardLate`.
+- The lowering folds the list in place of its two nested expressions.
+  A refusal is still the step's own text, so nothing that a caller reads
+  changed.
+- A proof pins both orders.
+
+The outputs are the same bytes as before, the driver's build of itself
+among them. That a module linked alone has no `guardLate` was there
+before; the list only shows it, and whether it should have the step is
+an open question.
+
+The plan of this note is done.
