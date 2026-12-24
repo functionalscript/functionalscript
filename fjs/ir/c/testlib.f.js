@@ -15,7 +15,7 @@
 
 import {
     add, as, bool, call, call_ref, code, code_at, code_bits, codeOf, code_unit_of, constant, eq, extractsCodeUnits, f64, fn, get, i, if_, int,
-    let_, lit, loop, lt, make, match, mul, n, next, own, rem, return_, seal, sealed, signature, sub, trap, u, unit, unseal,
+    let_, lit, loop, lt, make, match, mul, n, never, next, own, rem, return_, seal, sealed, signature, sub, trap, u, unit, unseal,
 } from '../module.f.js'
 import { at, fromEntries } from '../../types/ordered_map/module.f.js'
 import { addressing, bits, corners, counting, guarded, loops, narrowing, records, samples, sealing, tagging, trapSites } from '../testlib.f.js'
@@ -100,6 +100,7 @@ const ofByte = code([['borrow', u(8)]], f64)
 
 /** A code value of a function of nothing. */
 const ofNothing = code([], f64)
+const ofNever = code([], never)
 
 /**
  * Code values and `call_ref`s: two functions of one signature, picked by a
@@ -107,7 +108,8 @@ const ofNothing = code([], f64)
  * that a call through it sets at `init`; and an index made into a code
  * value with `code_at`, which traps past the table and where its function
  * has another signature, as `call_indirect` does, and always where no
- * function of the table has its signature. `code_at` needs a module that
+ * function of the table has its signature, where a value that the call
+ * would answer is read too. `code_at` needs a module that
  * defines a sealed type. A constant's loop is a label of `init`.
  *
  * @type {Module}
@@ -132,8 +134,11 @@ export const pointers = {
         ['none', fn([['k', u(8)]], f64, k => call_ref(code_at(ofNothing, k), []))],
         ['keep', fn([['c', ofByte]], u(31), c => code_bits(c))],
         ['wild', fn([['k', u(8)]], f64, k => call_ref(code_at(ofByte, k), [k]))],
+        ['wildSum', fn([['k', u(8)]], f64, k => let_('v', call_ref(code_at(ofByte, k), [k]), v => add(v, lit(f64, 1))))],
+        ['keepEnd', fn([['c', ofNever]], u(31), c => code_bits(c))],
+        ['wildEnd', fn([['b', bool], ['k', u(8)]], f64, (b, k) => if_(b, lit(f64, 1), call_ref(code_at(ofNever, k), [])))],
     ],
-    exports: ['apply', 'eight', 'ten', 'index', 'at', 'none', 'wild'],
+    exports: ['apply', 'eight', 'ten', 'index', 'at', 'none', 'wild', 'wildSum', 'wildEnd'],
 }
 
 /** A call of a function of L0's `Memory`. @type {(name: string, ...args: readonly Term[]) => Term} */

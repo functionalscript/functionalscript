@@ -986,6 +986,37 @@ export const proof = {
         assertEq(assertError(over(only([['a', u(32)]], any), 'export const f = a => {\n const g = () => a\n return [g, g] }', programRuntime)),
             'f: an item of an array is a value of any, and item 0 is u(32)')
     },
+    // A function literal called where it is made builds no closure: a callback that an inlined function calls once, and
+    // the answer of one called at once, bound or not. One read as a value is built.
+    immediate: () => {
+        /** Whether the program builds a closure, whose lifted code is a function of it. @type {(text: string, r?: _LowerRuntime) => boolean} */
+        const builds = (text, r = programRuntime) => {
+            /** @type {Module} */
+            const m = assertOk(over({}, text, r))
+            return m.functions.some(([k]) => k.startsWith('#f'))
+        }
+        const then = /** @type {const} */ ('const then = (r, k) => r === null ? 0 : k(r)\n')
+        assertEq(builds(`${then}export const f = (a, b) => then(a, x => then(b, y => [x, y]))`), false)
+        assertEq(builds('const both = k => [k(1), k(2)]\nexport const f = a => both(x => [x, a])'), true)
+        assertEq(builds('const all = (k, ...r) => k(r)\nexport const f = a => all(x => x, a, a)'), false)
+        const pair = /** @type {const} */ ('const pair = a => {\n const x = a.length\n return b => [x, b] }\n')
+        assertEq(builds(`${pair}export const f = (a, b) => pair(a)(b)`), false)
+        assertEq(builds(`${pair}export const f = (a, b) => pair(a)(b.length)`), false)
+        assertEq(builds(`${pair}export const f = (a, b) => {\n const g = pair(a)\n return [g(b), g(a)] }`), false)
+        assertEq(builds('const pair = (a, c) => b => [a, b, c]\nexport const f = (a, b) => pair(a)(b)'), false)
+        assertEq(builds(`${pair}export const f = a => [pair(a)]`), true)
+        assertEq(builds(`${pair}export const f = (a, b) => {\n const g = pair(a)\n return [g(b), g] }`), true)
+        assertEq(builds(`${pair}export const f = (a, b) => pair(a)(...b)`), true)
+        assertEq(builds('export const f = (a, b) => {\n const pair = x => y => [x, y, b]\n return [pair(a)(b), pair(b)(a.length)] }'), false)
+        // A function with a rest parameter, or one that comes to be called inside its own body, is called as before.
+        assertEq(builds('const pair = (...a) => b => [a, b]\nexport const f = (a, b) => pair(a)(b)'), true)
+        assertEq(builds('const use = g => g(g)(1)\nexport const f = a => use(x => y => [x, y, a])'), true)
+        // Past the program's bound on inlining the closure is built and called.
+        assertEq(builds(`${pair}export const f = (a, b) => pair(a)(b)`, { ...programRuntime, inlineLimit: 0 }), true)
+        assertEq(builds(`${pair}export const f = (a, b) => pair(a)(b.length)`, { ...programRuntime, inlineLimit: 0 }), true)
+        assertEq(assertError(over(only([['a', u(32)]], any), 'const pair = a => b => [a, b]\nexport const f = a => pair(a)([a].length)', programRuntime)),
+            'f: an item of an array is a value of any, and item 0 is u(32)')
+    },
     // A loop parameter whose type no bound loosens is a value of `any` in a program, its first value boxed, and each
     // `continue` boxes what it gives; D1 makes a record literal that reaches it its object.
     boxedParameters: () => {
