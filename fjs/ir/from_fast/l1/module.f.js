@@ -12,6 +12,7 @@
 
 import { any, array, container } from '../../l0/module.f.js'
 import { bool, f64, signature } from '../../module.f.js'
+import { directBodies } from './direct/module.f.js'
 import { errorsSpecifier, runtime, tablesSpecifier } from './source/module.f.js'
 import { caseIgnorable, cased, lowerRuns, lowerSpecialMaps, lowerSpecialPoints, upperRuns, upperSpecialMaps, upperSpecialPoints } from '../../../wasm/runtime/l1/case/gen.module.f.js'
 
@@ -181,6 +182,17 @@ export const l1Members = Object.fromEntries([
 ]
     .map(name => [`${name}Method`, signature([['o', any], ['args', any]], any)]))
 
+const threeAny = /** @type {const} */ ([['o', any], ['a', any], ['b', any]])
+
+/**
+ * The signatures of the bodies of those that take the arguments one by one
+ * ([`direct`](./direct/module.f.js)): the receiver and each argument, all
+ * of `any`.
+ *
+ * @type {StringMap<Signature>}
+ */
+const l1Direct = Object.fromEntries(directBodies.map(([, count, body]) => [body, signature(threeAny.slice(0, count + 1), any)]))
+
 /**
  * The signatures of the language's helpers that L1 has a body for, which a
  * program binds the helper to, called or read as a value: `entry` answers
@@ -252,6 +264,7 @@ export const l1Whole = {
     ...l1Arith,
     ...l1Methods,
     ...l1Members,
+    ...l1Direct,
     ...l1Helpers,
     ...l1Statics,
     toPropertyKey: signature([['v', any]], any),
