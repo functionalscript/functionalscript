@@ -76,7 +76,7 @@ import {
 } from './number/module.f.js'
 import {
     entry as entryBody, hasEntry as hasEntryBody, inOperator as inOperatorBody, refMapRead as refMapReadBody,
-    refMapWrite as refMapWriteBody, tryFold as tryFoldBody,
+    refMapWrite as refMapWriteBody, structEq as structEqBody, tryFold as tryFoldBody,
 } from './hooks/module.f.js'
 
 export const add = addBody
@@ -165,6 +165,7 @@ export const strictEquals = strictEqualsBody
 export const stringEquals = stringEqualsBody
 export const stringIndex = stringIndexBody
 export const stringLess = stringLessBody
+export const structEq = structEqBody
 export const substringMethod = substringMethodBody
 export const subtract = subtractBody
 export const toBoolean = toBooleanBody

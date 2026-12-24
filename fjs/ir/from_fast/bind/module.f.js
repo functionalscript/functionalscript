@@ -32,7 +32,7 @@ export const boundStatics = [
 ]
 
 /** The language's helpers and statics that a program binds to L1's bodies, called or read as a value. */
-export const boundHelpers = /** @type {const} */ (['entry', 'hasEntry', 'refMap', 'slice', 'charCodeAt', ...boundStatics.map(([id]) => id)])
+export const boundHelpers = /** @type {const} */ (['entry', 'hasEntry', 'structEq', 'refMap', 'slice', 'charCodeAt', ...boundStatics.map(([id]) => id)])
 
 /**
  * The `length` of a bound helper or static: a static's from
@@ -44,8 +44,8 @@ export const boundHelpers = /** @type {const} */ (['entry', 'hasEntry', 'refMap'
 export const helperLength = id => boundStatics.find(([k]) => k === id)?.[2] ?? BigInt(helpers.find(([k]) => k === id)?.[1] ?? 2)
 
 /**
- * The bodies of L1 that a bound helper or static calls: `entry` and
- * `hasEntry` their own, `refMap` those that read and set a map's trie,
+ * The bodies of L1 that a bound helper or static calls: `entry`,
+ * `hasEntry` and `structEq` their own, `refMap` those that read and set a map's trie,
  * `slice` L1's `sliceMethod`, `charCodeAt` its own, and a static the one
  * {@link boundStatics} names.
  *

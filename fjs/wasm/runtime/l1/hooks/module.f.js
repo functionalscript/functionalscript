@@ -1,18 +1,17 @@
 /**
  * L1's bodies of library functions that a program's calls are bound to:
  * `entry` and `hasEntry` of `fjs/types/object/entry`, `in` through them, the
- * reads and writes of `fjs/types/ref_map`, and the common runtime's
- * `tryFold`. Each equals the function it stands for.
+ * `structEq` of `fjs/types/object/struct_eq`, the reads and writes of
+ * `fjs/types/ref_map`, and the common runtime's `tryFold`. Each equals the function it stands for.
  *
  * @module
  */
 
 import {
-    ARRAY, FUNCTION, NULL, OBJECT, STRING, UNDEFINED, address, asNumber, find, fromUnit, item, kind, length, same,
-    unit,
+    ARRAY, FUNCTION, NULL, OBJECT, STRING, UNDEFINED, address, asNumber, find, fromUnit, item, key, kind, length, same, unit,
 } from '../../l0/module.f.js'
 import { error } from '../error/module.f.js'
-import { call, get, strictEquals, stringIndex, toBoolean, toIterable, toPropertyKey } from '../core/module.f.js'
+import { call, get, objectIs, strictEquals, stringEquals, stringIndex, toBoolean, toIterable, toPropertyKey } from '../core/module.f.js'
 
 /**
  * The place of the enumerable own property `k` names, or -1. The key is
@@ -67,6 +66,42 @@ export const inOperator = (k, o) => {
     if (ko !== OBJECT && ko !== ARRAY && ko !== FUNCTION) { throw error.inNotAnObject }
     return hasEntry(o, k) || (ko !== OBJECT && strictEquals(k, 'length'))
 }
+
+/**
+ * Whether the items of `x` from `i` on equal those of `y`, two arrays or
+ * two objects of one length, and so do those that `rest` still holds:
+ * `[x, y, i, rest]`, or `[]` where there are none. An object's keys are
+ * equal in order. An item that is an array or an object is walked next,
+ * and what is left of this one waits in `rest`, unless nothing is left, so
+ * neither a deep value nor a long one makes it call itself other than last.
+ *
+ * @type {(x: unknown, y: unknown, i: number, rest: unknown) => boolean}
+ */
+const itemsEqual = (x, y, i, rest) => {
+    const n = length(x)
+    if (i >= n) {
+        if (length(rest) === 0) { return true }
+        return itemsEqual(item(rest, 0), item(rest, 1), asNumber(item(rest, 2)), item(rest, 3))
+    }
+    if (kind(x) === OBJECT && !stringEquals(key(x, i), key(y, i))) { return false }
+    const a = item(x, i)
+    const b = item(y, i)
+    if (objectIs(a, b)) { return itemsEqual(x, y, i + 1, rest) }
+    const k = kind(a)
+    if (k !== kind(b) || k !== ARRAY && k !== OBJECT || length(a) !== length(b)) { return false }
+    return itemsEqual(a, b, 0, i + 1 === n ? rest : [x, y, i + 1, rest])
+}
+
+/**
+ * The `structEq` helper of
+ * [`fjs/types/object/struct_eq`](../../../../types/object/struct_eq/module.f.js):
+ * whether two values are equal by ordered content. Arrays are equal by
+ * their items, objects by their properties in order, and any other two
+ * values by {@link objectIs}, functions by identity.
+ *
+ * @type {(a: unknown, b: unknown) => boolean}
+ */
+export const structEq = (a, b) => itemsEqual([a], [b], 0, [])
 
 /**
  * The bit of a key's path that a reference map's trie takes at the depth
