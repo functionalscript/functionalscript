@@ -24,3 +24,18 @@ export type _Facts = {
     readonly privateFolds: PersistentMap<_TryFold<Value>, boolean>
     readonly passed: PersistentMap<BindingId, boolean>
 }
+
+/** A list that grows at its front. */
+export type _Link<T> = { readonly first: T, readonly tail: _Link<T> | null }
+
+/**
+ * What the walks of a tree have gathered: what each binding holds, the
+ * bindings that a call or a break was handed, the folds, and the bodies
+ * of the functions that the last tree walked makes, the last first.
+ */
+export type _Gathered = {
+    readonly holds: _Facts['holds']
+    readonly handed: _Link<BindingId> | null
+    readonly folds: _Link<_TryFold<Value>> | null
+    readonly bodies: _Link<Block> | null
+}
