@@ -1891,6 +1891,10 @@ export const proof = {
         const keys = keySources.map(value)
         const f = values[values.length - 1]
         const strings = values.filter(v => typeof v === 'string')
+        // Long strings, which the runtime compares eight bytes of their blocks at a time: of every length about
+        // one and two such steps, alike but for a late unit, one a prefix of another, and units whose bytes order
+        // them the other way than their values do.
+        const blocks = /** @type {const} */ (['ab', 'abc', 'abd', 'abcd', 'abcde', 'abcdef', 'abcdeg', 'abcdefg', 'abcdefgh', 'abcdefgi', 'abcdefghi', 'abcdefghij', 'abcdefghijk', 'abcdefghijl', 'abc\u0100', 'abc\u00ff', 'abcdef\u0201g', 'abcdef\u01ffg'])
         /** @type {(vs: readonly unknown[]) => readonly (readonly _Value[])[]} */
         const one = vs => vs.map(any => [{ any }])
         /** @type {(as: readonly unknown[], bs: readonly unknown[]) => readonly (readonly _Value[])[]} */
@@ -1907,8 +1911,8 @@ export const proof = {
         return run(fromL1Whole(true), twins, {
             typeOf: one(values),
             toBoolean: one(values),
-            stringEquals: two(strings, strings),
-            stringLess: two(strings, strings),
+            stringEquals: [...two(strings, strings), ...two(blocks, blocks)],
+            stringLess: [...two(strings, strings), ...two(blocks, blocks)],
             strictEquals: pairs,
             stringIndex: one(strings),
             functionText: one(strings),
