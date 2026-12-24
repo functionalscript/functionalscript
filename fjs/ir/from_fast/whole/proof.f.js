@@ -1,8 +1,6 @@
 /**
  * Proofs of the arrays and objects made whole.
  *
- * @module
- *
  * @import { Module, Term } from '../../types.ts'
  */
 
