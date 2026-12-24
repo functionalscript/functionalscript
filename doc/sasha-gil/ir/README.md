@@ -3,20 +3,24 @@
 Design notes for the code IR: a typed tree, written as an eDSL, one phase
 before each target. These notes moved here from
 [`../wasm`](../wasm/README.md) on 2026-11-11, because the IR is shared by
-every backend, not only WASM: WASM first, then Rust, and later other
-targets such as C++, Zig or LLVM IR
-([modular runtime](../wasm/modular-runtime.md)).
+every backend, not only WASM. WASM was the first backend and C is the
+second ([c-backend.md](./c-backend.md)); the
+[modular runtime](../wasm/modular-runtime.md) note names Rust, C++, Zig and
+LLVM IR as later targets.
 
 These are working notes, not a spec. A decision is recorded in the
 [WASM README's Decisions](../wasm/README.md#decisions) until this folder
 has its own table.
 
-## Reading order (2026-12-14)
+## Reading order (2026-12-24)
 
 For implemented behavior start with the [IR guide](../../../fjs/ir/guide/README.md)
 and [implementation README](../../../fjs/ir/README.md). For approved direction
 see [direction.md](./direction.md). For unfinished work see the
-[IR TODOs](../../../fjs/ir/todo/) and [coordination plan](./after-step-7.md).
+[IR TODOs](../../../fjs/ir/todo/). For the current focus see
+[Current priorities](#current-priorities-2026-12-24). The
+[coordination plan](./after-step-7.md) holds the work streams after no-Rust
+step 7 and its priorities are dated 2026-12-18.
 The dated design notes and benchmarks below describe their own revisions;
 old NaNVM paths and proposed type forms are not current contracts.
 
@@ -55,9 +59,29 @@ old NaNVM paths and proposed type forms are not current contracts.
 | [benchmark.md](./benchmark.md) | A measurement of untyped programs lowered to WASM on NaNVM's `.wasm`, beside JavaScript and the counting host: after slice 12, after the first three levers, after linkAny / short strings, and after H3d (linked IR heap: `shortOps` ~4×, `repeat` ~1.6×, `longArray` ~1.2×). Where the time goes, and the levers left |
 | [second-backend.md](./second-backend.md) | Investigation (2026-12-20, nothing decided): which second backend after WASM: C (recommended), Rust from the low level, LLVM IR, Zig, Go, Cranelift/QBE, or compiling our `.wasm` with wasm2c; what the low level needs a target to spell, a wasm2c + clang measurement (native about 2.5× over V8; plain JS still faster on 6 of 9, so the runtime dominates), questions Q1-Q5 for Sergey |
 | [refusals.md](./refusals.md) | Inventory (2026-12-21, no code changed): the valid FJS that the FAST → IR → WASM path refuses, from about 500 compiled and Node-compared programs; 14 kinds (R1–R14; R1, R2, R9, R12 and R13 are fixed, as of 2026-12-24) and 2 of the entry (E1, E2), classed as not built, run time, limit, guard or defect; where each of the 92 refusal sites of `from_fast` stands on the compiler's route; recommended fix order |
-| [c-backend.md](./c-backend.md) | Proposed (2026-12-21, nothing decided): the IR to C backend the owner chose. Where the emitter plugs in, each construct in C, memory as one buffer with guard pages, traps by setjmp/longjmp, the function table, static state, the host in C (contract, admission and readers, effect runner), file split and toolchain, tests (JS = WASM = C), choices C1-C10 and slices c1-c7 to self-compile via C |
+| [c-backend.md](./c-backend.md) | Proposed 2026-12-21; the owner has decided choices C2 to C8 (2026-12-21 and 2026-12-22), and slices c1 to c3 are in [`fjs/ir/c`](../../../fjs/ir/c/module.f.js): the IR to C backend the owner chose. Where the emitter plugs in, each construct in C, memory as one buffer with guard pages, traps by setjmp/longjmp, the function table, static state, the host in C (contract, admission and readers, effect runner), file split and toolchain, tests (JS = WASM = C), choices C1-C10 and slices c1-c7 to self-compile via C |
 | [for-of-arrays.md](./for-of-arrays.md) | Decided (2026-12-21: F1 A, then F2 A; F3 postponed): why `for…of` over an array costs about 400 ns per item in the IR (L1 `tryFold`: two calls through function values, four arrays, reads by string key), the measurement (an index loop is 15× faster; the source writer's recovery run before lowering takes `forOf` from 192 to 12 ms), choices F1-F4 and the order of PRs |
 | [pass-pipeline.md](./pass-pipeline.md) | Decided (2026-12-23: P1–P5 all A): one module that holds the chain of passes between the lowering and an emitter (`lifetime`, `check`, `assume`, the hooks), as data that every caller and the driver read, and one preparation step (`Ready`: literals, data segment, table of codes) that the C and the WASM emitters share. Why: eleven callers write the chain by hand, and a merge lost `assume`. Five choices (P1–P5), what was picked, and an order of pull requests. |
+
+## Research and experiment notes
+
+These notes are dated investigations, proposals and experiment reports. Each
+says in its opening what is decided; none of them is a current contract
+unless a note in the table above says so.
+
+| Notes | Hold |
+| --- | --- |
+| [compiler-wasm.md](./compiler-wasm.md) | The FJS compiler of `fjs/stable.f.js` taken through the IR and WASM: the CLI adapter, the lowering refusals in the order they were met, and the runs. Its driver is [compiler-wasm.mjs](./compiler-wasm.mjs) |
+| [crossing.md](./crossing.md) | H3c, the crossing between IR strings and NaNVM, and the heap steps after it (H3d, H3e, H4), with the pull request of each. A record: the NaNVM host is retired |
+| [heap-reuse.md](./heap-reuse.md) | Reusing heap blocks for new values (2026-12-22): a count and a proposal. The owner chose to stop there and reduce allocations instead |
+| [host-held-roots.md](./host-held-roots.md) | Host-held roots (2026-12-10, steps H0 to H2): what failed, the ownership model, and the contract the owner approved on 2026-12-11 |
+| [runtime-contracts.md](./runtime-contracts.md) | Runtime semantic contracts (2026-12-10): representation, storage, ownership and recovery obligations. The owner approved R1 to R5; the other decisions are open |
+| [runtime-dot-reuse.md](./runtime-dot-reuse.md) | Evidence on whether the common member dispatcher `runtime.dot` can replace member dispatch on the IR path; its witnesses are in [`runtime-dot-reuse`](./runtime-dot-reuse/at.f.js) and run by [runtime-dot-reuse.run.mjs](./runtime-dot-reuse.run.mjs) |
+| [nanbox-inventory.md](./nanbox-inventory.md), [nanbox-formal.md](./nanbox-formal.md), [nanbox-classifier.md](./nanbox-classifier.md) | N1 to N3: an inventory of the NaN box of the runtime at a pinned commit, physical envelopes and provider-relative validity, and classifier agreement. No ABI is approved by them |
+| [representation-algebra.md](./representation-algebra.md), [encoded-sums.md](./encoded-sums.md), [representation-abstraction.md](./representation-abstraction.md), [representation-resources.md](./representation-resources.md), [representation-storage.md](./representation-storage.md), [representation-review.md](./representation-review.md) | The representation algebra, proposals F1 to F8 (physical products, encoded sums, abstraction and composition, resource composition, typed storage) and their critical review. No contract is approved |
+| [representation-v1.md](./representation-v1.md), [representation-v2.md](./representation-v2.md), [representation-v3.md](./representation-v3.md), [representation-v3-decision.md](./representation-v3-decision.md) | Experiments V1 to V3: pure packed construction, pure encoded sums, independent packet providers, and the composition obligations that follow. Prototypes: [`packed-v1`](../../../fjs/ir/packed-v1/module.f.js), [`encoded-v2`](../../../fjs/ir/encoded-v2/module.f.js), [`providers-v3`](../../../fjs/ir/providers-v3/module.f.js), and the `representation-v2.mjs` and `representation-v3.mjs` companions |
+| [composition-private-bridge-experiment.md](./composition-private-bridge-experiment.md), [composition-private-bridge-results.md](./composition-private-bridge-results.md), [composition-ownership-results.md](./composition-ownership-results.md), [composition-authority.md](./composition-authority.md) | The B1 composition-private bridge: the experiment's specification, its results, ownership across the boundary (O1, O2), and a research note on composition authority. Experimental code in [`bridge-b1`](../../../fjs/ir/bridge-b1/module.f.js) and [`ownership-b1`](../../../fjs/ir/ownership-b1/module.f.js) |
+| [resource-contract-witness.md](./resource-contract-witness.md), [resource-r2.md](./resource-r2.md), [resource-r3.md](./resource-r3.md), [resource-r4.md](./resource-r4.md), [resource-r5.md](./resource-r5.md), [resource-r6.md](./resource-r6.md), [resource-r7.md](./resource-r7.md), [resource-r8.md](./resource-r8.md) | Direction C research on resource contracts, each with an executable witness: runtime-selected ownership (R2), optional linear handles and abnormal exits (R3), cleanup when a call fails (R4), an offer across two providers (R5), typed contracts and instance binding (R6), initialization across module boundaries (R7), memory across independently emitted modules (R8) |
 
 A note's companion files are named after it: `definition.check.mjs` and
 the other `definition.*.mjs` files belong to
@@ -73,16 +97,29 @@ files starts with `// @ts-nocheck`, because the repository's tsconfig
 type-checks every `.mjs` and these are plain JavaScript without types;
 the `refusals.*.mjs` files are typed and pass it.
 
-## Current priorities (2026-12-14)
+## Current priorities (2026-12-24)
 
-Stabilize the NoRust PR stack and close the remaining exit criteria before
-moving the production JS host state into FJS. The old Rust L0 host is retired;
-this does not retire the independent NaNVM VM or Rust backend. Full compiler
-execution through IR/WASM remains unverified. See the host contract and
-active TODOs for the actual implementation boundary.
+The owner's focus since 2026-12-23 is the IR to C backend
+([c-backend.md](./c-backend.md)): slices c1 to c3 are in
+[`fjs/ir/c`](../../../fjs/ir/c/module.f.js), and the later slices, the C
+host and the driver are in progress. The two backends are to share one
+chain of passes and one preparation step before emission
+([pass-pipeline.md](./pass-pipeline.md), decided 2026-12-23), and a sealed
+type is to declare its bit patterns as data so that the checker imports no
+runtime ([declared-shapes.md](./declared-shapes.md), decided 2026-12-23,
+not built).
 
-The next architectural goal is generic checking independent of FJS-specific
-encodings, with checked static composition of opaque providers. General
-resource ownership and typed storage are longer-term goals. See direction.md.
-Historical H3/H4 plans and the original definition review remain evidence,
-not a current implementation schedule.
+Behind that: the runtime runs with no Rust module
+([no-rust.md](./no-rust.md), reached 2026-12-17), the old Rust L0 host is
+retired, and the FJS compiler built through the IR and WASM compiled
+`fjs/stable.f.js` with output byte-identical to Node (2026-12-19; see
+[compiler-wasm.md](./compiler-wasm.md) and
+[c-backend.md](./c-backend.md#goal-and-milestones)). Retiring the Rust L0 host does
+not retire the independent NaNVM VM or the Rust backend.
+
+The architectural direction is unchanged ([direction.md](./direction.md)):
+generic checking independent of FJS-specific encodings with checked static
+composition of opaque providers first, and general resource ownership and
+typed storage as longer-term goals. Historical H3/H4 plans, the NaNVM-hosted
+benchmarks and the original definition review remain evidence, not a
+current implementation schedule.
