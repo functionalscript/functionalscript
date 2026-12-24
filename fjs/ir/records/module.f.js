@@ -71,11 +71,14 @@
  *
  * @module
  *
+ * @import { OrderedMap } from '../../types/ordered_map/types.ts'
  * @import { Fn, Match, Module, Term, Type } from '../types.ts'
  * @import { _Env, _Fact, _Label, _Local, _Site, _Source, _Split } from './private.ts'
  */
 
 import { assertNotNullish } from '../../asserts/module.f.js'
+import { at, fromEntries, setReduce } from '../../types/ordered_map/module.f.js'
+import { contains, fromValues as stringSet } from '../../types/string_set/module.f.js'
 import { any } from '../l0/module.f.js'
 import { collect, freshName } from '../module.f.js'
 
@@ -362,8 +365,8 @@ const facts = (get, widens) => {
 
 // what to split
 
-/** Whether a source is one of these. @type {(a: _Source, b: _Source) => boolean} */
-const sameSource = (a, b) => a[0] === b[0] && (a[0] === 'opaque' || a[1] === b[1])
+/** A source as one text, the same for the same source. @type {(s: _Source) => string} */
+const sourceText = s => s[0] === 'opaque' ? s[0] : `${s[0]}:${s[1]}`
 
 /** The keys of a list, as one text, to compare. @type {(keys: readonly string[]) => string} */
 const keyText = keys => keys.map(k => `${k.length}:${k}`).join('')
@@ -381,9 +384,13 @@ const solve = fs => {
     const defs = fs.flatMap(f => f[0] === 'def' ? [/** @type {const} */ (['def', f[1], f[2]])] : [])
     /** @type {readonly (readonly [string, string, readonly _Source[]])[]} */
     const reads = fs.flatMap(f => f[0] === 'read' ? [/** @type {const} */ ([f[1], f[2], f[3]])] : [])
-    const escaped = fs.flatMap(f => f[0] === 'escape' ? [f[1]] : [])
-    const bad = fs.flatMap(f => f[0] === 'bad' ? [f[1]] : [])
-    const splittable = fs.flatMap(f => f[0] === 'local' && f[2] === 'split' && !bad.includes(f[1]) ? [f[1]] : [])
+    const escaped = fs.flatMap(f => f[0] === 'escape' ? [sourceText(f[1])] : [])
+    const bad = stringSet(fs.flatMap(f => f[0] === 'bad' ? [f[1]] : []))
+    const splittable = fs.flatMap(f => f[0] === 'local' && f[2] === 'split' && !contains(f[1])(bad) ? [f[1]] : [])
+    const pureSites = stringSet(allSites.flatMap(([id, , pure]) => pure ? [id] : []))
+    /** The values that each local takes, from where. */
+    const sources = defs.reduce((/** @type {OrderedMap<readonly _Source[]>} */ m, [, target, from]) =>
+        setReduce((/** @type {readonly _Source[]} */ a) => b => [...a, ...b])(target)([from])(m), null)
     /**
      * One round: what is left after removing what a fact keeps, given the
      * locals, their keys, and the objects that are still left.
@@ -391,33 +398,36 @@ const solve = fs => {
      * @type {(locals: readonly (readonly [string, readonly string[]])[], sites: readonly string[]) => _Split}
      */
     const round = (locals, sites) => {
+        const keysBy = fromEntries(locals)
+        const siteSet = stringSet(sites)
         /** @type {(s: _Source) => readonly string[] | null} */
-        const keys = s => {
-            if (s[0] === 'opaque') { return null }
-            if (s[0] === 'site') { return sites.includes(s[1]) ? s[2] : null }
-            const local = locals.find(([id]) => id === s[1])
-            return local === undefined ? null : local[1]
-        }
-        const okReads = reads.filter(([, key, from]) => from.length > 0 && from.every(s => {
+        const keys = s => s[0] === 'opaque' ? null
+            : s[0] === 'site' ? (contains(s[1])(siteSet) ? s[2] : null)
+            : at(s[1])(keysBy)
+        /** @type {(read: readonly [string, string, readonly _Source[]]) => boolean} */
+        const isOk = ([, key, from]) => from.length > 0 && from.every(s => {
             const k = keys(s)
-            return k !== null && k.includes(key) && (s[0] !== 'site' || allSites.some(([id, , pure]) => id === s[1] && pure))
-        }))
-        /** Whether a source is used only where it may be split. @type {(s: _Source) => boolean} */
-        const kept = s => escaped.some(e => sameSource(e, s))
-            || defs.some(([, target, from]) => sameSource(from, s) && !locals.some(([id]) => id === target))
-            || reads.some(r => !okReads.includes(r) && r[2].some(x => sameSource(x, s)))
-        const nextSites = sites.filter(id => !kept(['site', id, []]))
+            return k !== null && k.includes(key) && (s[0] !== 'site' || contains(s[1])(pureSites))
+        })
+        const checked = reads.map(r => /** @type {const} */ ([r, isOk(r)]))
+        // each source that is used where it may not be split
+        const keptSet = stringSet([
+            ...escaped,
+            ...defs.flatMap(([, target, from]) => at(target)(keysBy) === null ? [sourceText(from)] : []),
+            ...checked.flatMap(([[, , from], isFine]) => isFine ? [] : from.map(sourceText)),
+        ])
+        const nextSites = sites.filter(id => !contains(sourceText(['site', id, []]))(keptSet))
         const nextLocals = locals.flatMap(([id]) => {
-            const from = defs.filter(([, target]) => target === id).map(([, , s]) => s)
+            // a local has keys from what it takes
+            const from = assertNotNullish(at(id)(sources))
             const ks = from.map(keys)
-            const first = ks.find(k => k !== null)
-            const known = ks.filter(k => k !== null)
-            return from.length === 0 || first === undefined || first === null || kept(['bind', id])
-                || from.some(s => s[0] === 'opaque' || (s[0] === 'site' && !sites.includes(s[1])) || (s[0] === 'bind' && !locals.some(([x]) => x === s[1])))
-                || known.some(k => keyText(k) !== keyText(first))
+            const [first] = ks
+            // every value that the local takes has keys, the same ones
+            return first === undefined || first === null || contains(sourceText(['bind', id]))(keptSet)
+                || ks.some(k => k === null || keyText(k) !== keyText(first))
                 ? [] : [/** @type {const} */ ([id, first])]
         })
-        return { locals: nextLocals, sites: nextSites, reads: okReads.map(([id]) => id) }
+        return { locals: nextLocals, sites: nextSites, reads: checked.flatMap(([[id], isFine]) => isFine ? [id] : []) }
     }
     /** The fixed point of `round`. @type {(s: _Split) => _Split} */
     const settle = s => {
@@ -426,10 +436,10 @@ const solve = fs => {
     }
     /** The keys of each local, from the objects that reach it, a round at a time. @type {(locals: readonly (readonly [string, readonly string[] | null])[]) => readonly (readonly [string, readonly string[] | null])[]} */
     const learn = locals => {
+        const keysBy = fromEntries(locals)
         const next = locals.map(([id, known]) => {
             if (known !== null) { return /** @type {const} */ ([id, known]) }
-            const found = defs.filter(([, target]) => target === id).map(([, , s]) => s[0] === 'site' ? s[2]
-                : s[0] === 'bind' ? locals.find(([x]) => x === s[1])?.[1] ?? null : null).find(k => k !== null)
+            const found = (at(id)(sources) ?? []).map(s => s[0] === 'site' ? s[2] : s[0] === 'bind' ? at(s[1])(keysBy) : null).find(k => k !== null)
             return /** @type {const} */ ([id, found ?? null])
         })
         return next.filter(([, k]) => k !== null).length === locals.filter(([, k]) => k !== null).length ? next : learn(next)
