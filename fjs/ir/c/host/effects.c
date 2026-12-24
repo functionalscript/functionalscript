@@ -553,6 +553,12 @@ static unsigned char fjshost_entry_type(const char *path, const struct dirent *e
     return S_ISREG(st.st_mode) ? DT_REG : S_ISDIR(st.st_mode) ? DT_DIR : DT_UNKNOWN;
 }
 
+/* The next entry of an open directory, or NULL: with errno 0 at its end, else the errno that stopped the read. */
+static struct dirent *fjshost_next_entry(DIR *d) {
+    errno = 0;
+    return readdir(d);
+}
+
 /* `readdir(path, options)`: the entries of one directory, in the order of their names; `recursive` is refused. */
 static uint64_t fjshost_command_readdir(uint64_t payload) {
     char *path = fjshost_item_utf8(payload, 0, "effects: readdir takes a path");
@@ -565,7 +571,7 @@ static uint64_t fjshost_command_readdir(uint64_t payload) {
     if (d == NULL) { r = fjshost_errno_error(errno, "scandir", path); free(path); return r; }
     fjshost_dirent *entries = NULL;
     size_t n = 0, cap = 0;
-    for (struct dirent *e = readdir(d); e != NULL; e = readdir(d)) {
+    for (struct dirent *e = fjshost_next_entry(d); e != NULL; e = fjshost_next_entry(d)) {
         if (strcmp(e->d_name, ".") == 0 || strcmp(e->d_name, "..") == 0) { continue; }
         unsigned char type = fjshost_entry_type(path, e);
         if (n == cap) {
@@ -578,7 +584,15 @@ static uint64_t fjshost_command_readdir(uint64_t payload) {
         entries[n].directory = type == DT_DIR;
         n++;
     }
+    int failed = errno;
     closedir(d);
+    if (failed != 0) {
+        for (size_t k = 0; k < n; k++) { free(entries[k].name); }
+        free(entries);
+        r = fjshost_errno_error(failed, "scandir", path);
+        free(path);
+        return r;
+    }
     qsort(entries, n, sizeof *entries, fjshost_name_order);
     char *parent = fjshost_normalize(path);
     uint64_t *items = malloc((n + 1) * sizeof *items);

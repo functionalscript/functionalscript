@@ -393,6 +393,23 @@ export const proof = {
             }
         })
     },
+    // A directory whose read stops before its end is an error, not the entries read so far.
+    stoppedRead: async () => {
+        if (compilers.length === 0) { return }
+        const checked = await programOf(fileURLToPath(new URL('./failures.f.js', import.meta.url).href))
+        // a `readdir` of the program's own, which the host calls in place of the library's
+        const stopped = [
+            '#include <dirent.h>',
+            '#include <errno.h>',
+            '#include <stddef.h>',
+            'struct dirent *readdir(DIR *d) { (void)d; errno = EIO; return NULL; }',
+            '',
+        ].join('\n')
+        builds(checked, [['stopped.c', stopped]], ['effects.c', 'main.c'], (exe, dir, cc) => {
+            const ran = spawnSync(exe, ['readdir', '.'], { encoding: 'utf8', cwd: dir })
+            assert.deepEqual([ran.status, ran.stdout, ran.stderr], [0, "readdir EIO: EIO: i/o error, scandir '.'\n", ''], cc)
+        })
+    },
     // A program's exit code is an integer that `int` holds, and what is none ends the run.
     exitCode: () => {
         if (compilers.length === 0) { return }
