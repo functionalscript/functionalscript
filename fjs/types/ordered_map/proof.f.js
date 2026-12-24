@@ -73,6 +73,21 @@ export const proof = {
         const m2 = fromEntries(/** @type {const} */([['x', 10], ['x', 20]]))
         assertEq(at('x')(m2), 20)
     },
+    // Every key of maps of each size up to 40, and every name between two of them, before the first and after the last.
+    everyPlace: () => {
+        /** @type {(k: number) => string} */
+        const name = k => String.fromCharCode(0x100 + k)
+        /** @type {OrderedMap<number>} */
+        let m = empty
+        for (let n = 0; n <= 40; n += 1) {
+            for (let k = 0; k <= 2 * n; k += 1) {
+                assertEq(at(name(k))(m), k % 2 === 1 ? k : null)
+            }
+            m = setReplace(name(2 * n + 1))(2 * n + 1)(m)
+        }
+    },
+    // a node of no B-tree
+    throw: { node: () => { at('a')(/** @type {any} */ ([])) } },
     stress: () => {
         /** @type {OrderedMap<number>} */
         let m = empty
