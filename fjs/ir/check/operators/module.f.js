@@ -24,7 +24,7 @@ export const count = (k, noun) => k === 1 ? `one ${noun}` : `${k} ${noun}s`
 // operators
 
 /** The least `2^k - 1` at or above `n`, for `n >= 0`. @type {(n: bigint) => bigint} */
-const ones = n => n === 0n ? 0n : (1n << BigInt(n.toString(2).length)) - 1n
+export const ones = n => n === 0n ? 0n : (1n << BigInt(n.toString(2).length)) - 1n
 
 /**
  * A bit operator's type, of two unsigned integers: `and` within the smaller
