@@ -298,11 +298,11 @@ const fromFunctionTexts = (debug = false) => assertOk(lifetime(fromText(new URL(
 const nativeText = /** @type {const} */ ('function () { [native code] }')
 
 /** What the programs of `functiontexts.f.js` answer, whose originals answer JavaScript's texts. */
-const functionTextPrograms = {
+const functionTextPrograms = /** @type {const} */ ({
     conversions: () => [nativeText, `<${nativeText}>`, nativeText, nativeText, `${nativeText}|${nativeText}`],
     kinds: () => [nativeText, nativeText, nativeText, nativeText],
     called: () => [nativeText.length, 'ya string that is too long to be a short one'],
-}
+})
 
 /** The spreads and rest parameters of slice 11c, lowered as the programs are. @type {(debug?: boolean) => Module} */
 const fromSpreads = (debug = false) => assertOk(lifetime(fromText(new URL('./spreads.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
