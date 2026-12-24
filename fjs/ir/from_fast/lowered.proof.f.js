@@ -32,6 +32,22 @@ export const proof = {
             const withLen = assertOk(over({}, 'export const f = a => a.length', programRuntime))
             assert(withLen.functions.find(([k]) => k === 'string.length') !== undefined)
         }
+        // A group of the module whose member reads a constant of the module too: each member that reads a peer
+        // holds its own function of FAST of that peer, whose captures of its peers are of the bindings of the first,
+        // so a static capture stands under one binding more than once, and each member's code is still made once.
+        {
+            const group = [
+                'const k = [1]',
+                'const a = n => n === 0 ? k.length : b(n - 1)',
+                'const b = n => n === 0 ? 2 : c(n - 1) + a(0)',
+                'const c = n => n === 0 ? 3 : a(n - 1) + b(0)',
+                'const pick = f => f',
+                'export const main = v => pick(a)(v) + pick(b)(v) + pick(c)(v)',
+            ].join('\n')
+            const m = assertOk(over({}, group, programRuntime))
+            assertEq(m.functions.map(([j]) => j).filter(j => j.startsWith('#f')).toSorted().join(' '), '#f1 #f2 #f3')
+            assertEq((m.constants ?? []).map(([j]) => j).filter(j => j.startsWith('#v')).join(' '), '#v1 #v2 #v3')
+        }
         assertEq(program('export const f = (a, b) => a + b * 2'), [
             'const #n0: any.only(number) =',
             '    let #i0.x =',
