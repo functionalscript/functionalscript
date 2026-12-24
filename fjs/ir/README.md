@@ -237,7 +237,8 @@ const bytes = write(emit(unwrap(check({ imports: [], functions: [['max', max]], 
   a module with constants exports `init`, which sets each constant's
   global in their order, and no function of a module may have that name.
   The host calls it before anything else. It answers nothing: a program
-  is called by its named exports, and L0 §20's `init`, which answers the
+  is called by its named exports, an export `k` that is a value read by
+  [`value.k`](./from_fast/README.md#exports-that-are-values), and L0 §20's `init`, which answers the
   main module's default export, is not built yet.
 - **Constants on the host**: the [counting host](./host/js/module.mjs)
   makes Any's four constants as their NaN boxes (checkpoint 4e), immutable

@@ -1130,7 +1130,7 @@ const imported = (source, imports, slotOf, v) => {
  *
  * @type {(s: Statement) => readonly Statement[]}
  */
-const flat = s => {
+export const flat = s => {
     if (s[0] !== 'define') { return [s] }
     const [, b, v, kind] = s
     const [around, w] = unwrapped(v)
