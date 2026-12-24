@@ -140,8 +140,9 @@
  *
  * @module
  *
- * @import { BlockType, Bytes, Custom, Export, Expr, FuncType, Import, IndirectNameMap, Instruction, Locals, Module as WasmModule, NameMap, ValType } from '../../media/wasm/types.ts'
+ * @import { BlockType, Bytes, Custom, Export, Expr, Func, FuncType, Import, IndirectNameMap, Instruction, Locals, Module as WasmModule, ModuleOf, NameMap, ValType } from '../../media/wasm/types.ts'
  * @import { Checked, Code, ConstantOf, Int, Interface, OpName, Sealed, SealedDef, Signature, Type, Typed, TypedArm } from '../types.ts'
+ * @import { List } from '../../types/list/types.ts'
  * @import { OrderedMap } from '../../types/ordered_map/types.ts'
  * @import { _Bound, _Callee, _Code, _EmitTerm, _Env, _Target, _ValueOf } from './private.ts'
  * @import { Site } from './traps/types.ts'
@@ -165,13 +166,43 @@ const definition = (interfaces, [, module, name]) =>
     assertNotNullish(assertNotNullish(at(module)(interfaces)).types.find(([k]) => k === name))[1]
 
 /**
- * Whether two string literals' types are one: of one sealed type, since the
- * checker takes a literal of the variant its type's literals hold alone,
- * which `t.only(v)` and, where `v` is its one variant, `t` both write.
+ * A string literal's key: its spelling, and the one sealed type that it is
+ * of, since the checker takes a literal of the variant its type's literals
+ * hold alone, which `t.only(v)` and, where `v` is its one variant, `t` both
+ * write.
  *
- * @type {(a: Type, b: Type) => boolean}
+ * @type {(t: Sealed, spelling: string) => string}
  */
-const oneType = (a, b) => a[0] === 'sealed' && b[0] === 'sealed' && a[1] === b[1] && a[2] === b[2]
+const literalKey = ([, module, name], spelling) => `${module}\n${name}\n${spelling}`
+
+/** A function type's key. @type {(t: FuncType) => string} */
+const typeKey = ({ params, results }) => `${params.join()}>${results.join()}`
+
+/**
+ * The first of `items` for each `key`, in their order, and the place of each
+ * key among them.
+ *
+ * @template T
+ * @param {(x: T) => string} key
+ * @param {readonly T[]} items
+ * @returns {{ readonly list: readonly T[], readonly places: OrderedMap<number> }}
+ */
+const distinct = (key, items) => {
+    /** @type {List<T>} */
+    let list = null
+    /** @type {OrderedMap<number>} */
+    let places = empty
+    let count = 0
+    for (const x of items) {
+        const k = key(x)
+        if (at(k)(places) === null) {
+            list = { first: x, tail: list }
+            places = setReplace(k)(count)(places)
+            count += 1
+        }
+    }
+    return { list: toArray(list).toReversed(), places }
+}
 
 /**
  * The scalars that a value of `t` is, each named and typed, in the order of
@@ -206,15 +237,12 @@ const codeType = (interfaces, [, params, result]) => ({
     results: carrier(interfaces, result),
 })
 
-/** @type {(a: FuncType, b: FuncType) => boolean} */
-const same = (a, b) => equal(a.params, b.params) && equal(a.results, b.results)
-
 /** A block's type: no value, one, or the type of the type section that gives them all. @type {(env: _Env, t: Type) => BlockType} */
 const blockType = (env, t) => {
     const c = carrier(env.interfaces, t)
     /** @type {FuncType} */
     const results = { params: [], results: c }
-    return c.length === 0 ? null : c.length === 1 ? c[0] : env.types.findIndex(x => same(x, results))
+    return c.length === 0 ? null : c.length === 1 ? c[0] : assertNotNullish(at(typeKey(results))(env.types))
 }
 
 /** The bits of a range's word. @type {(t: Int) => 32 | 64} */
@@ -610,8 +638,8 @@ const term = (env, [type, t]) => {
         case 'lit': {
             const v = t[2]
             if (typeof v !== 'string') { return just([literal(type, v)]) }
-            const found = env.literals.find(([u, s]) => s === v && oneType(u, type))
-            return just([['global.get', assertNotNullish(found)[2]]])
+            // The checker types a string literal as a sealed type.
+            return just([['global.get', env.literalBase + assertNotNullish(at(literalKey(/** @type {Sealed} */ (type), v))(env.literals))]])
         }
         case 'get': {
             const holds = carrier(env.interfaces, type)
@@ -661,8 +689,7 @@ const term = (env, [type, t]) => {
             const [, callee, args] = t
             const of = callee[0]
             assert(of[0] === 'code', of)
-            const typeIndex = env.types.findIndex(x => same(x, codeType(env.interfaces, of)))
-            assert(typeIndex >= 0, of)
+            const typeIndex = assertNotNullish(at(typeKey(codeType(env.interfaces, of)))(env.types))
             // The checker and `terms` evaluate the callee first. Save its table index
             // so the arguments' effects cannot run before it, then push the index last.
             const before = sequence(term, env, [[callee, of]], [])
@@ -874,9 +901,13 @@ const zero = t => t === 'f64' ? ['f64.const', 0n] : t === 'i64' ? ['i64.const', 
  * each trap stores its site's code first, for a debug build: see `trap`
  * above.
  *
- * @type {(m: Checked, reuse?: boolean, reasons?: boolean) => WasmModule}
+ * Each function becomes what `each` makes of it as soon as its code is
+ * emitted, so that a caller who [writes](../../media/wasm/binary/write/module.f.js)
+ * it there holds one function's instructions at a time.
+ *
+ * @type {<F>(each: (f: Func) => F) => (m: Checked, reuse?: boolean, reasons?: boolean) => ModuleOf<F>}
  */
-export const emit = (checked, reuse = true, reasons = false) => {
+export const emitWith = each => (checked, reuse = true, reasons = false) => {
     // A hook hinted `always` is copied into each of its calls first: the lifetime pass wrote them after the inline pass had run.
     const m = inlineHooks(checked)
     const interfaces = fromEntries(interfacesOf(m))
@@ -886,16 +917,16 @@ export const emit = (checked, reuse = true, reasons = false) => {
     /**
      * A function of an interface is imported where the module reaches it: a call, or the kind of a sealed type that a match reads.
      *
-     * @type {readonly (readonly [string, string])[]}
+     * @type {OrderedMap<number>}
      */
-    const reached = [...m.functions.flatMap(([, f]) => importsOf(interfaces, f.body)), ...m.constants.flatMap(([, c]) => importsOf(interfaces, c.value))]
+    const reached = distinct(([module, member]) => `${module}\n${member}`, [...m.functions.flatMap(([, f]) => importsOf(interfaces, f.body)), ...m.constants.flatMap(([, c]) => importsOf(interfaces, c.value))]).places
     const imported = hosted.flatMap(([module, { abi, functions }]) => functions.flatMap(([member, s]) =>
-        reached.some(([x, y]) => x === module && y === member) ? [{ module, abi, member, s }] : []))
+        at(`${module}\n${member}`)(reached) !== null ? [{ module, abi, member, s }] : []))
     const importedConstants = hosted.flatMap(([module, { abi, constants = [] }]) => constants.map(([member, t]) => ({ module, abi, member, t })))
     const { constants } = m
     const written = [...m.functions.flatMap(([, f]) => literalsOf(f.body)), ...constants.flatMap(([, c]) => literalsOf(c.value))]
     // A literal is made once for its type and its spelling.
-    const literals = written.filter(([t, s], k) => written.findIndex(([u, x]) => x === s && oneType(u, t)) === k)
+    const { list: literals, places: literalPlaces } = distinct(([t, s]) => literalKey(t, s), written)
     /** The function that makes a literal of a sealed type. @type {(t: Sealed) => { readonly abi: string, readonly module: string, readonly member: string, readonly type: FuncType }} */
     const makerOf = t => {
         const { carrier: c, literal } = definition(interfaces, t)
@@ -924,9 +955,8 @@ export const emit = (checked, reuse = true, reasons = false) => {
     /** @type {readonly FuncType[]} */
     const start = literals.length === 0 ? [] : [{ params: [], results: [] }]
     // The codes that the terms take, read once: each function's own and each constant's.
-    /** @type {readonly string[]} */
-    const taken = [...m.functions.flatMap(([, f]) => codesOf(f.body)), ...constants.flatMap(([, c]) => codesOf(c.value))]
-    const referenced = m.functions.map(([name]) => name).filter(name => taken.includes(name))
+    const taken = distinct(name => name, [...m.functions.flatMap(([, f]) => codesOf(f.body)), ...constants.flatMap(([, c]) => codesOf(c.value))]).places
+    const referenced = m.functions.map(([name]) => name).filter(name => at(name)(taken) !== null)
     // `call_indirect` needs table 0 even when no `code(f)` fills it.
     const needsTable = referenced.length > 0
         || m.functions.some(([, f]) => hasCallRef(f.body))
@@ -944,8 +974,8 @@ export const emit = (checked, reuse = true, reasons = false) => {
         ...m.functions.flatMap(([, f]) => callRefTypes(interfaces, f.body)),
         ...constants.flatMap(([, c]) => callRefTypes(interfaces, c.value)),
     ]
-    const types = signatures.filter((s, k) => signatures.findIndex(x => same(x, s)) === k)
-    const typeOf = /** @type {(k: number) => number} */ (k => types.findIndex(x => same(x, signatures[Number(k)])))
+    const { list: types, places: typePlaces } = distinct(typeKey, signatures)
+    const typeOf = /** @type {(k: number) => number} */ (k => assertNotNullish(at(typeKey(signatures[Number(k)]))(typePlaces)))
     const dataBase = importedConstants.length
     const tableBase = dataBase + (dataAbi === null ? 0 : 1)
     const literalBase = tableBase + (tableAbi === null ? 0 : 1)
@@ -989,30 +1019,38 @@ export const emit = (checked, reuse = true, reasons = false) => {
     ])))
     /** @type {_Env} */
     const base = {
-        locals: empty, labels: empty, depth: 0, next: 0, functions, imports, bound, interfaces, types, globals, codes: codeIndex, tableBase: tableAbi === null ? null : tableBase,
+        locals: empty, labels: empty, depth: 0, next: 0, functions, imports, bound, interfaces, types: typePlaces, globals, codes: codeIndex, tableBase: tableAbi === null ? null : tableBase,
         ready: fromEntries(guarded.map((name, k) => /** @type {const} */ ([name, readyBase + k]))),
         where: '', sites: { codes: sites.codes, global: trapGlobal },
-        literals: literals.map(([t, s], j) => /** @type {const} */ ([t, s, literalBase + j])),
+        literals: literalPlaces, literalBase,
     }
     /** A function's code after its `params` parameters, its locals reused unless `reuse` is `false`. @type {(params: number, c: _Code) => _Code} */
     const finished = (params, c) => reuse ? reuseLocals(params, c) : c
-    const codes = m.functions.map(([name, { params, result, body }]) => finished(params.length, valueOf(term, {
-        ...base,
-        where: name,
-        locals: fromEntries(params.map(([name, type], k) => /** @type {const} */ ([name, /** @type {const} */ ([k, type])]))),
-        labels: setReplace('return')(/** @type {const} */ ([-1, ['block', result]]))(empty),
-        next: params.length,
-    }, 0, body, result)))
+    /** A function of the module: its type's index is its own, `index`'s. @type {(index: number, c: _Code) => ReturnType<typeof each>} */
+    const functionOf = (index, c) => each({ type: typeOf(index), locals: runs(c.locals.map(([, t]) => t)), body: c.code })
+    /** @type {(c: _Code) => readonly string[]} */
+    const localsNamed = c => c.locals.map(([name]) => name)
+    const codes = m.functions.map(([name, { params, result, body }], k) => {
+        const c = finished(params.length, valueOf(term, {
+            ...base,
+            where: name,
+            locals: fromEntries(params.map(([name, type], k) => /** @type {const} */ ([name, /** @type {const} */ ([k, type])]))),
+            labels: setReplace('return')(/** @type {const} */ ([-1, ['block', result]]))(empty),
+            next: params.length,
+        }, 0, body, result))
+        return { made: functionOf(own + k, c), names: localsNamed(c) }
+    })
     const initIndex = own + m.functions.length
-    /** @type {(done: _Code, constant: readonly [string, ConstantOf<Typed>], k: number) => _Code} */
-    const evaluate = (done, [name, { type, value }], k) => {
-        const c = valueOf(term, { ...base, where: name, next: done.locals.length }, 0, value, type)
+    // Each constant's code, whose locals follow those of the constants before it.
+    const evaluated = constants.reduce(/** @type {(done: { readonly next: number, readonly parts: List<_Code> }, constant: readonly [string, ConstantOf<Typed>], k: number) => { readonly next: number, readonly parts: List<_Code> }} */ (({ next, parts }, [name, { type, value }], k) => {
+        const c = valueOf(term, { ...base, where: name, next }, 0, value, type)
         const ready = at(name)(base.ready)
         /** @type {Expr} */
         const set = ready === null ? [] : [['i32.const', 1], ['global.set', ready]]
-        return { code: [...done.code, ...c.code, ['global.set', constantBase + k], ...set], locals: [...done.locals, ...c.locals] }
-    }
-    const initCode = finished(0, constants.reduce(evaluate, just([])))
+        return { next: next + c.locals.length, parts: { first: { code: [...c.code, ['global.set', constantBase + k], ...set], locals: c.locals }, tail: parts } }
+    }), { next: 0, parts: null })
+    const parts = toArray(evaluated.parts).toReversed()
+    const initCode = finished(0, { code: parts.flatMap(({ code }) => code), locals: parts.flatMap(({ locals }) => locals) })
     const startIndex = initIndex + init.length
     const payloads = literals.map(([, s], j) => {
         const form = forms[Number(j)]
@@ -1020,10 +1058,11 @@ export const emit = (checked, reuse = true, reasons = false) => {
         if (!form.block) { return [] }
         return [...[0, 8, 16, 24].map(shift => (s.length >>> shift) & 0xff), ...unitsOf(s)]
     })
-    const offsets = payloads.reduce(/** @type {(done: readonly number[], bytes: readonly number[], j: number) => readonly number[]} */ ((done, bytes, j) => {
-        const end = assertNotNullish(done.at(-1)) + bytes.length
-        return [...done, forms[Number(j + 1)]?.block === true ? Math.ceil(end / 8) * 8 : end]
-    }), [0])
+    // Where each payload starts, and where the last one ends.
+    const offsets = toArray(payloads.reduce(/** @type {(done: { readonly first: number, readonly tail: List<number> }, bytes: Bytes, j: number) => { readonly first: number, readonly tail: List<number> }} */ ((done, bytes, j) => {
+        const end = done.first + bytes.length
+        return { first: forms[Number(j + 1)]?.block === true ? Math.ceil(end / 8) * 8 : end, tail: done }
+    }), { first: 0, tail: null })).toReversed()
     /** @type {Expr} */
     const startCode = literals.flatMap(([, s], j) => {
         const form = forms[Number(j)]
@@ -1044,8 +1083,8 @@ export const emit = (checked, reuse = true, reasons = false) => {
     const named = names => names.map((name, j) => [j, name])
     /** @type {IndirectNameMap} */
     const localNames = [
-        ...m.functions.map(([, f], k) => /** @type {const} */ ([own + k, named([...f.params.map(([name]) => name), ...codes[Number(k)].locals.map(([name]) => name)])])),
-        ...(init.length === 0 ? [] : [/** @type {const} */ ([initIndex, named(initCode.locals.map(([name]) => name))])]),
+        ...m.functions.map(([, f], k) => /** @type {const} */ ([own + k, named([...f.params.map(([name]) => name), ...codes[Number(k)].names])])),
+        ...(init.length === 0 ? [] : [/** @type {const} */ ([initIndex, named(localsNamed(initCode))])]),
     ]
     /** @type {NameMap} */
     const globalNames = [
@@ -1069,13 +1108,9 @@ export const emit = (checked, reuse = true, reasons = false) => {
             ...(tableAbi === null ? [] : [globalImport(tableAbi, 'table_base', 'i32')]),
         ],
         functions: [
-            ...codes.map((c, k) => ({
-                type: typeOf(own + k),
-                locals: runs(c.locals.map(([, t]) => t)),
-                body: c.code,
-            })),
-            ...(init.length === 0 ? [] : [{ type: typeOf(initIndex), locals: runs(initCode.locals.map(([, t]) => t)), body: initCode.code }]),
-            ...(start.length === 0 ? [] : [{ type: typeOf(startIndex), locals: [], body: startCode }]),
+            ...codes.map(({ made }) => made),
+            ...(init.length === 0 ? [] : [functionOf(initIndex, initCode)]),
+            ...(start.length === 0 ? [] : [functionOf(startIndex, just(startCode))]),
         ],
         tables: needsTable && tableAbi === null ? [{ element: 'funcref', limits: { min: referenced.length, max: referenced.length } }] : [],
         memories: [],
@@ -1123,3 +1158,6 @@ export const emit = (checked, reuse = true, reasons = false) => {
         ],
     }
 }
+
+/** A checked module as a WASM module, as {@link emitWith} says. @type {(m: Checked, reuse?: boolean, reasons?: boolean) => WasmModule} */
+export const emit = emitWith(f => f)

@@ -1,7 +1,9 @@
 import { assertOk, assertStructurallySame } from '../../../../asserts/module.f.js'
+import { u8ListMsb } from '../../../../types/bit_vec/module.f.js'
+import { toArray } from '../../../../types/list/alt/module.f.js'
 import { emptyModule, everything, header } from '../../testlib.f.js'
 import { parse } from '../parse/module.f.js'
-import { write } from './module.f.js'
+import { code, coded, write, writeChunked } from './module.f.js'
 
 export const proof = {
     empty: () => {
@@ -12,9 +14,18 @@ export const proof = {
         const bytes = write(everything)
         assertStructurallySame(write(assertOk(parse(bytes))), bytes)
     },
+    // In chunks, the same bytes, and each function's size is its entry's.
+    chunked: () => {
+        for (const m of [emptyModule, everything]) {
+            const functions = m.functions.map(coded)
+            const chunks = writeChunked({ ...m, functions })
+            assertStructurallySame(chunks.flatMap(v => toArray(u8ListMsb(v))), write(m))
+            assertStructurallySame(functions.map(f => f.code.size), m.functions.map(f => code(f).length))
+        }
+    },
     // Each integer in its shortest LEB128, whatever its sign.
     shortest: () => {
-        const code = write({
+        const bytes = write({
             ...emptyModule,
             types: [{ params: [], results: [] }],
             functions: [{
@@ -24,7 +35,7 @@ export const proof = {
             }],
         })
         // The module ends with the one body: its size, no locals, then the code.
-        assertStructurallySame(code.slice(-16), [
+        assertStructurallySame(bytes.slice(-16), [
             15, 0,
             0x41, 0x3f, 0x41, 0xc0, 0x00, 0x41, 0x40, 0x41, 0xbf, 0x7f, 0x10, 0x80, 0x01, 0x0b,
         ])
