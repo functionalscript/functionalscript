@@ -8,6 +8,7 @@ why, and what kind of refusal each one is. It changes no code.
 **Update, 2026-12-24.** The whole corpus ran again, at `main` 63a2066 and
 at c1f80f1. R1–R4, R7–R9 and R11–R14 are fixed (R14 is a defect that
 the second run found), and so is the host defect of a throw in `init`.
+E1 and E2 are fixed after that run (2026-12-25).
 The text below keeps the counts and line numbers of 2026-12-21, and marks
 what was fixed since; [the second](#the-second-run) and
 [the third run](#the-third-run) have the new counts.
@@ -60,8 +61,8 @@ hold for any driver that exports `main`:
 
 | # | Valid FJS | What the path says | Class |
 | --- | --- | --- | --- |
-| E1 | a `main` that is a value, `export default [1, 2]` | `main: an export that is not a function is not in this slice` | not built |
-| E2 | a `main` with a rest parameter, `export default (...a) => a` | `main: a rest parameter is not in this slice` | not built |
+| E1 | a `main` that is a value, `export default [1, 2]` | `main: an export that is not a function is not in this slice` | not built; fixed by [#4996](https://github.com/functionalscript/functionalscript/pull/4996) |
+| E2 | a `main` with a rest parameter, `export default (...a) => a` | `main: a rest parameter is not in this slice` | not built; fixed by [#5007](https://github.com/functionalscript/functionalscript/pull/5007) |
 
 Each program behind E1 and E2 compiled once wrapped as `() => f` or
 `(a, b) => f(a, b)`: 44 of the 47 spec examples that stopped there.
@@ -195,6 +196,6 @@ no witness that throws a number, a boolean or a bigint literal.
 
 ## Next
 
-Recommended order, each a small PR with its witness from the table: E1
-and E2; then the fallback rule (step 2), which takes in R10; R5 and R6
-need a design first. R1–R4, R7–R9 and R11–R14 are done.
+Recommended order, each a small PR with its witness from the table: the
+fallback rule (step 2), which takes in R10; R5 and R6 need a design
+first. R1–R4, R7–R9, R11–R14, E1 and E2 are done.

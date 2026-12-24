@@ -50,6 +50,16 @@ export const proof = {
         assertStructurallySame(untyped(module([], [[':', 'a', inBlock(2)]])),
             module([['define', 5, inBlock(2), 'required']], [[':', 'value.a', reader(5, -2)]]))
     },
+    // A function with a rest parameter is a value too, a literal or a binding's.
+    rest: () => {
+        /** @type {FastFunction} */
+        const all = /** @type {const} */ ({ ...one, rest: 2, body: { statements: [], exit: ['return', one.target, ['ref', 2]] } })
+        assertStructurallySame(
+            untyped(module([['define', 1, ['function', all], 'required']], [[':', 'a', ['ref', 1]], [':', 'b', ['function', all]]])),
+            module(
+                [['define', 1, ['function', all], 'required'], ['define', 3, ['ref', 1], 'required'], ['define', 5, ['function', all], 'required']],
+                [[':', 'value.a', reader(3, -2)], [':', 'value.b', reader(5, -3)]]))
+    },
     // An export that the table types, one of a computed name and a spread stay for the lowering to refuse, as a module that yields no exports does.
     kept: () => {
         const typed = module([], [[':', 'k', 1]])

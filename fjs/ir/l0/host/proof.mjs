@@ -129,6 +129,10 @@ export const proof = {
         assertEq(`${a.join()} ${typeof a[2]}`, '1,two,3 bigint')
         const f = /** @type {(b: unknown) => readonly unknown[]} */ (valueOf('f'))
         assertEq(f(7).join(), '5,7')
+        // a function with a rest parameter is such a value, which takes any count of arguments
+        const rest = loadProgram(contract)(programOf(withL1())('export const r = (a, ...b) => [a, b.length, b]\n'))
+        const r = /** @type {(...a: readonly unknown[]) => readonly unknown[]} */ (rest.host.take(/** @type {() => bigint} */ (rest.exports['value.r'])()))
+        assertEq([r(), r(1), r(1, 2, 3)].map(x => x.join()).join(' '), ',0, 1,0, 1,2,2,3')
         // a constant that throws throws as the module loads, as Node's import does
         assertEq(loadThrows(programOf(withL1())('export const v = [1, 2][5].x\n')), 'TypeError: Cannot convert undefined or null to object')
     },
