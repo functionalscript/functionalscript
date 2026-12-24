@@ -65,9 +65,9 @@ import {
     mapMethod, flatMapMethod, someMethod, findMethod, findIndexMethod, findLastMethod, findLastIndexMethod, reduceMethod, reduceRightMethod,
     includesMethod, indexOfMethod, lastIndexOfMethod, sliceMethod, concatMethod, joinMethod, flatMethod, withMethod, toReversedMethod, toSplicedMethod, charAtMethod, codePointAtMethod, substringMethod, startsWithMethod, endsWithMethod, toSortedMethod,
     replaceMethod, replaceAllMethod, splitMethod, repeatMethod, padStartMethod, padEndMethod, trimMethod, trimStartMethod, trimEndMethod, isWellFormedMethod, toWellFormedMethod, toUpperCaseMethod, toLowerCaseMethod, toFixedMethod, toExponentialMethod, toPrecisionMethod, toStringMethod,
-    inOperator, refMapRead, refMapWrite, requireObjectCoercible,
+    inOperator, refMapRead, refMapWrite, requireObjectCoercible, structEq as l1StructEq,
     objectKeys, objectValues, objectEntries, objectFromEntries, objectIs, numberIsFinite, numberIsNaN, numberIsInteger,
-    numberIsSafeInteger, mathAbs, mathClz32, mathImul, mathLog2, mathSqrt, mathTrunc, mathFloor, mathCeil, mathMax, mathMin, fromCharCode, tryFold, toIntegerOrInfinity, divide, functionText, get as l1GetFn, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual,
+    numberIsSafeInteger, mathAbs, mathClz32, mathImul, mathLog2, mathSqrt, mathTrunc, mathFloor, mathCeil, mathRound, mathFround, mathMax, mathMin, encodeUriComponent, fromCharCode, tryFold, toIntegerOrInfinity, divide, functionText, get as l1GetFn, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual,
     exponentiate, multiply, negate, number, objectSpread, remainder, shiftRight, strictEquals, stringEquals, stringIndex, stringLess, subtract, toBoolean,
     toIterable, toNumber, toNumeric, toPrimitive, toPropertyKey, toString as l1ToString, typeOf,
 } from '../../wasm/runtime/l1/module.f.js'
@@ -97,6 +97,7 @@ import * as intrinsicPrograms from './intrinsics.f.js'
 import * as arityPrograms from './arity.f.js'
 import * as optfieldPrograms from './optfield.f.js'
 import * as refMapPrograms from './refmaps.f.js'
+import * as structEqPrograms from './structeqs.f.js'
 import * as staticPrograms from './statics.f.js'
 import * as foldPrograms from './folds.f.js'
 import * as constObjectPrograms from './constobjects.f.js'
@@ -244,6 +245,9 @@ const fromOptfield = (debug = false) => assertOk(lifetime(fromText(new URL('./op
 
 /** The programs of the helper `refMap`, lowered as the programs are. @type {(debug?: boolean) => Module} */
 const fromRefMaps = (debug = false) => assertOk(lifetime(fromText(new URL('./refmaps.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+
+/** The programs of the helper `structEq`, lowered as the programs are. @type {(debug?: boolean) => Module} */
+const fromStructEqs = (debug = false) => assertOk(lifetime(fromText(new URL('./structeqs.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 
 /**
  * The originals of the statics' programs, but `fromEntries`, whose twin is
@@ -1868,6 +1872,7 @@ export const proof = {
                 replaceMethod, replaceAllMethod, splitMethod, repeatMethod, padStartMethod, padEndMethod, trimMethod, trimStartMethod, trimEndMethod, isWellFormedMethod, toWellFormedMethod, toUpperCaseMethod, toLowerCaseMethod, toFixedMethod, toExponentialMethod, toPrecisionMethod, toStringMethod]).map(m => [m.name, boxed(m)])),
             entry: boxed(l1Entry),
             hasEntry: plain(l1HasEntry),
+            structEq: plain(l1StructEq),
             refMapRead: boxed(refMapRead),
             refMapWrite: boxed(refMapWrite),
             objectKeys: boxed(objectKeys),
@@ -1888,6 +1893,9 @@ export const proof = {
             mathLog2: plain(mathLog2),
             mathFloor: plain(mathFloor),
             mathCeil: plain(mathCeil),
+            mathRound: plain(mathRound),
+            mathFround: plain(mathFround),
+            encodeUriComponent: boxed(encodeUriComponent),
             mathMax: plain(mathMax),
             mathMin: plain(mathMin),
             fromCharCode: boxed(fromCharCode),
@@ -1985,6 +1993,7 @@ export const proof = {
             toSortedMethod: two([...lists, [3, undefined, 1, 'b', 'a', [2], 10, 2, undefined]], [[], [undefined], [f], [(/** @type {number} */ a, /** @type {number} */ b) => b - a], [() => NaN], [1]]),
             entry: two(values, keys),
             hasEntry: two(values, keys),
+            structEq: pairs,
             // A trie's path is the key's address, 0 here and the block's there, so the rows read the empty trie and
             // set it, and set again the key of a trie of one node, whose path neither takes (refMapsRun takes the rest).
             refMapRead: two([undefined], values),
@@ -2010,6 +2019,10 @@ export const proof = {
             mathLog2: [...one(values), ...[2 ** -1074, 2 ** -1022 * 1.5, 1 + 2 ** -52, 1 - 2 ** -53, Math.SQRT2, 1 + 0x6A09C / 0x10_0000, 3, 10, 1e300, 1.7976931348623157e308].map(x => [{ any: x }])],
             mathFloor: one(values),
             mathCeil: one(values),
+            mathRound: one([...values, 0.5, -0.5, 2.5, -2.5, 0.49999999999999994, -0.49999999999999994, 4503599627370495.5, 1e300]),
+            mathFround: one([...values, 2 ** -149, 2 ** -150, -(2 ** -150), 1 + 2 ** -24, 1 + 3 * 2 ** -24, 2 ** 128 - 2 ** 104, 2 ** 128 - 2 ** 103, 0.1, 1e-40]),
+            // a lone surrogate throws, as the common runtime's body does
+            encodeUriComponent: one([...values, "AZaz09-_.!~*'()", ' ?&=/#%', '\u0080\u07ff\u0800\uffff', 'a\u{10FFFF}b', '\ud800', 'x\ud83d', 'a\udc00', '\udc00\ud800']),
             mathMax: one([[], [1, NaN], [0, -0], [-0, 0], ...values.map(v => [v, 1])]),
             mathMin: one([[], [1, NaN], [0, -0], [-0, 0], ...values.map(v => [v, 1])]),
             fromCharCode: one([[], [0x1_0041, -1, 65.9, 'x'], ...values.map(v => [v])]),
@@ -2128,9 +2141,12 @@ export const proof = {
     // at address 0, which `same` tells apart.
     refMapsRun: () => runPrograms(fromRefMaps(), refMapPrograms, ['setRead']),
     refMapsRunDebug: () => runPrograms(fromRefMaps(true), refMapPrograms, ['setRead']),
+    // The helper `structEq` as a program calls it and reads it as a value, with release and debug heaps alike.
+    structEqsRun: () => runPrograms(fromStructEqs(), structEqPrograms, []),
+    structEqsRunDebug: () => runPrograms(fromStructEqs(true), structEqPrograms, []),
     // The statics as a program calls them and reads them as values, with release and debug heaps alike.
-    staticsRun: () => runPrograms(fromStatics(), staticTwins, ['properties', 'fromEntries', 'maths', 'units', 'asValues']),
-    staticsRunDebug: () => runPrograms(fromStatics(true), staticTwins, ['properties', 'fromEntries', 'maths', 'units', 'asValues']),
+    staticsRun: () => runPrograms(fromStatics(), staticTwins, ['properties', 'fromEntries', 'maths', 'uri', 'units', 'asValues']),
+    staticsRunDebug: () => runPrograms(fromStatics(true), staticTwins, ['properties', 'fromEntries', 'maths', 'uri', 'units', 'asValues']),
     // The common runtime's fold as a program calls it, with release and debug heaps alike: a step's throw, and a
     // source that is no array or string, throw as JavaScript's do.
     foldsRun: () => {
