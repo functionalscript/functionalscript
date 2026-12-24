@@ -16,12 +16,11 @@ stage and outrank everything else:
    except for explicitly specified semantic exceptions. This includes later
    observations through exported functions, not just the initial module value.
 
-The observable result is the serializable data the program returns. What a
-JavaScript engine reports about the *written* output of a compiler — a
-function's `name` or its text after the compiler has serialized a module — is the
-writer's spelling, not a result of the program, and no compatibility
-question: a compatibility issue exists only where the same program returns
-different serializable data on a FunctionalScript VM and a JavaScript engine.
+The observable result of a program is the serializable data it returns.
+Differences in the representation of compiled code, such as function names or
+source text, do not constitute a compatibility issue in themselves.
+Compatibility is determined by the observable results of executing the same
+program in a FunctionalScript VM and a JavaScript engine.
 
 The execution profile declares its ECMAScript and host-resolution environment.
 An exception names its profile, affected operations and observable consequences;
