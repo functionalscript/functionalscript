@@ -285,3 +285,6 @@ export type _LowerStatement = (
     tail: _Tail,
     rest: (scope: _Scope) => _LoweredTerm,
 ) => _LoweredTerm
+
+/** The arguments of a call that are lowered already, each where it stands, in the call's own scope: `null` for one that is not. */
+export type _Arguments = readonly (_LoweredTerm | null)[]
