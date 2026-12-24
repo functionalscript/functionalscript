@@ -352,9 +352,8 @@ relaxations, none of which makes an owner. By the gate's three kinds:
 | moved to the provider | bigint, the sign normalized by another local | no negative zero |
 | moved to the provider | bigint, `u(16)` leaves that are no chunks of the normalized local | no negative zero |
 
-Four cases can make a negative zero, not three as the first count of
-this section said: the last one's magnitude may be 0 while its sign is
-normalized by another value. They stay refused by the old rule until
+Four cases can make a negative zero: the last one's magnitude may be 0
+while its sign is normalized by another value. They stay refused by the old rule until
 step 3 has BigInt's one constructor and its proof.
 
 ## Steps
