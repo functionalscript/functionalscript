@@ -44,6 +44,9 @@ const source = [
     'export const second = a => a[1]',
     '/** @type {(a: any) => any} */',
     'export const count = a => a.length',
+    // Exports of the names that the host's own statics have after their prefix.
+    'export const alphabet = x => x',
+    'export const of_heap = x => x',
     '',
 ].join('\n')
 
@@ -54,6 +57,8 @@ const twins = {
     fields: o => o.x * o.y,
     second: a => a[1],
     count: a => a.length,
+    alphabet: x => x,
+    of_heap: x => x,
 }
 
 /** Each case: a function and its arguments, which the host admits. @type {readonly (readonly [string, readonly unknown[]])[]} */
@@ -85,6 +90,8 @@ const cases = [
     ['second', [[1, 'x', 3]]],
     ['count', [[1, 2, 3]]],
     ['count', ['abcd']],
+    ['alphabet', ['$_']],
+    ['of_heap', ['long enough']],
 ]
 
 /**

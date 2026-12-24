@@ -1,4 +1,5 @@
-/* The C host of a program that fjs/ir/c writes: see host.h. */
+/* The C host of a program that fjs/ir/c writes: see host.h. Its statics are `fjshost_`, which no export's name starts
+ * with: an export of program.h is `fjs_` or `fjsx_`. */
 #include <string.h>
 #include "host.h"
 
@@ -62,22 +63,22 @@ uint64_t fjs_object(uint32_t n, const char *const *keys, const uint64_t *values)
 }
 
 /* Whether bits are a reference to a block of the IR heap, of kind 9 to 13, which its counts and roots keep. */
-static int fjs_of_heap(uint64_t b) {
+static int fjshost_of_heap(uint64_t b) {
     if ((b & FJS_REF_TAG) != FJS_DYN_REF) { return 0; }
     uint64_t k = (b >> 48) & 0xf;
     return k >= 9 && k <= 13;
 }
 
 /* Whether bits are a value of the IR's, as the JavaScript host's `isIrValueBits`: one of the heap, or a static string, which no root keeps. */
-static int fjs_of_ir(uint64_t b) { return (b & UINT64_C(0xffffffff00000007)) == FJS_STATIC_STRING || fjs_of_heap(b); }
+static int fjshost_of_ir(uint64_t b) { return (b & UINT64_C(0xffffffff00000007)) == FJS_STATIC_STRING || fjshost_of_heap(b); }
 
-uint32_t fjs_root(uint64_t v) { return fjs_of_heap(v) ? fjsx_heap_2e_root(v) : UINT32_MAX; }
+uint32_t fjs_root(uint64_t v) { return fjshost_of_heap(v) ? fjsx_heap_2e_root(v) : UINT32_MAX; }
 
 int fjs_thrown(uint64_t *v) {
     if (fjsx_heap_2e_has_5f_thrown() == 0) { return 0; }
     uint64_t t = fjsx_heap_2e_take_5f_thrown();
     /* The recover frees what no root holds, so a value of the heap waits in a root that no call owns. */
-    int held = fjs_of_heap(t);
+    int held = fjshost_of_heap(t);
     uint32_t h = held ? fjsx_heap_2e_hold(t) : 0;
     fjsx_heap_2e_recover_5f_to(0);
     *v = held ? fjsx_heap_2e_unroot(h) : t;
@@ -85,7 +86,7 @@ int fjs_thrown(uint64_t *v) {
 }
 
 /* Each pattern of a short string, as fjs/ir/runtime/string/short's: its mask, its value, its count of units, their width and where they start. */
-static const struct { uint64_t mask, value; int n, width, shift; } fjs_shorts[] = {
+static const struct { uint64_t mask, value; int n, width, shift; } fjshost_shorts[] = {
     { UINT64_C(0xffffffffffffffff), UINT64_C(0x7ff0000000000008), 0, 0, 0 },
     { UINT64_C(0xffffffffff0000ff), UINT64_C(0x7ff0000000000018), 1, 16, 8 },
     { UINT64_C(0xffffff00000000ff), UINT64_C(0x7ff0000000000028), 2, 16, 8 },
@@ -98,17 +99,17 @@ static const struct { uint64_t mask, value; int n, width, shift; } fjs_shorts[] 
 };
 
 /* The 6-bit alphabet of a short string of 8 units: `$`, digits, capitals, `_`, small letters. */
-static const char fjs_alphabet[] = "$0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz";
+static const char fjshost_alphabet[] = "$0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz";
 
 /* The units of a short string, into `u`, and their count, or -1 where the bits are none. */
-static int fjs_short_units(uint64_t b, uint16_t u[8]) {
+static int fjshost_short_units(uint64_t b, uint16_t u[8]) {
     if ((b & UINT64_C(0x7ff0000000000003)) != UINT64_C(0x7ff0000000000000) || (b & 0xc) == 0) { return -1; }
-    for (size_t k = 0; k < sizeof fjs_shorts / sizeof fjs_shorts[0]; k++) {
-        if ((b & fjs_shorts[k].mask) != fjs_shorts[k].value) { continue; }
-        int n = fjs_shorts[k].n, w = fjs_shorts[k].width;
+    for (size_t k = 0; k < sizeof fjshost_shorts / sizeof fjshost_shorts[0]; k++) {
+        if ((b & fjshost_shorts[k].mask) != fjshost_shorts[k].value) { continue; }
+        int n = fjshost_shorts[k].n, w = fjshost_shorts[k].width;
         for (int j = 0; j < n; j++) {
-            uint16_t c = (uint16_t)((b >> (fjs_shorts[k].shift + j * w)) & ((UINT64_C(1) << w) - 1));
-            u[j] = w == 6 ? (uint16_t)fjs_alphabet[c] : c;
+            uint16_t c = (uint16_t)((b >> (fjshost_shorts[k].shift + j * w)) & ((UINT64_C(1) << w) - 1));
+            u[j] = w == 6 ? (uint16_t)fjshost_alphabet[c] : c;
         }
         return n;
     }
@@ -116,10 +117,10 @@ static int fjs_short_units(uint64_t b, uint16_t u[8]) {
 }
 
 void fjs_write(FILE *out, uint64_t v) {
-    uint32_t kind = fjs_of_ir(v) ? fjsx_any_2e_host_5f_kind(v) : 0;
+    uint32_t kind = fjshost_of_ir(v) ? fjsx_any_2e_host_5f_kind(v) : 0;
     const uint8_t *m = fjs_memory_base();
     uint16_t units[8];
-    int n = kind == 0 ? fjs_short_units(v, units) : -1;
+    int n = kind == 0 ? fjshost_short_units(v, units) : -1;
     if (n >= 0) {
         fprintf(out, "string");
         for (int k = 0; k < n; k++) { fprintf(out, " %04x", units[k]); }
