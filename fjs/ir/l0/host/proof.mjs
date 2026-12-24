@@ -2,6 +2,8 @@
  * Host proof of the loader: a program is instantiated with the contract
  * imports, `fn_same` among them, and the debug check `kind_ref`, and a
  * module that imports `frame` or `fjs:l1-native` fails to instantiate.
+ * A value that a module constant throws while `init` runs is what the
+ * loader throws.
  * The contract host answers only those rows, so a module that imports an
  * L0 view row fails to instantiate on it, which the test host loads.
  * Instantiation is the boundary: a FunctionalScript proof cannot make a
@@ -11,9 +13,18 @@
  * ([fjs/AGENTS.md §1.6](../../../AGENTS.md#16-a-host-proof-is-for-an-effect-and-for-nothing-else)).
  */
 
-import { assert } from '../../../asserts/module.f.js'
+import { readFileSync } from 'node:fs'
+import { assert, assertEq, assertOk } from '../../../asserts/module.f.js'
+import { write } from '../../../media/wasm/binary/write/module.f.js'
+import { check } from '../../check/module.f.js'
+import { readL1 } from '../../from_fast/bundle/module.mjs'
+import { errorTable } from '../../from_fast/link/module.f.js'
+import { lower } from '../../from_fast/module.f.js'
+import { l1Runtime, l1Whole, sourceOf } from '../../from_fast/testlib.f.js'
 import { contractFactory, contractRows, jsHost } from '../../host/js/module.mjs'
 import { jsTestHost } from '../../host/js/test/module.mjs'
+import { lifetime } from '../../lifetime/module.f.js'
+import { emit } from '../../wasm/module.f.js'
 import { load, loadProgram } from './load.mjs'
 
 /**
@@ -48,7 +59,64 @@ const contract = contractFactory()
 /** Rows of the L0 view that only the test host answers, one of each group of its rows. */
 const viewRows = /** @type {const} */ (['make_string', 'make_bigint', 'read_words', 'kind', 'same', 'begin_array', 'push', 'seal', 'throw', 'make_function', 'frame', 'dup', 'drop', 'dup_ref', 'drop_ref', 'same_ref', 'call', 'text', 'length'])
 
+/**
+ * The runtime that a program lowers over, L1 lowered in it, as the
+ * compiler's own build lowers one: made once by the proof that needs it,
+ * since lowering L1 takes seconds.
+ *
+ * @type {() => import('../../from_fast/types.ts')._LowerRuntime}
+ */
+const withL1 = () => {
+    const errorsText = readFileSync(new URL('../../../wasm/runtime/l1/error/module.f.js', import.meta.url), 'utf8')
+    const errors = assertOk(errorTable(assertOk(sourceOf(errorsText)).fast))
+    const l1 = assertOk(readL1())
+    return { ...l1Runtime(errors), l1: assertOk(lower(l1Whole, l1Runtime(errors))(l1.fast, l1.imports)) }
+}
+
+/**
+ * A linked program of the source `text` over `runtime`: lowered, checked
+ * and emitted.
+ *
+ * @type {(runtime: import('../../from_fast/types.ts')._LowerRuntime) => (text: string) => WebAssembly.Module}
+ */
+const programOf = runtime => text => {
+    const { fast, imports } = assertOk(sourceOf(text))
+    return new WebAssembly.Module(Uint8Array.from(write(emit(assertOk(check(assertOk(lifetime(assertOk(lower({}, runtime)(fast, imports))))))))))
+}
+
+/**
+ * What loading `compiled` on a fresh contract host throws, or `undefined`
+ * where it loads.
+ *
+ * @type {(compiled: WebAssembly.Module) => unknown}
+ */
+const loadThrows = compiled => {
+    try {
+        loadProgram(contract)(compiled)
+        return undefined
+    } catch (e) {
+        return e
+    }
+}
+
+/** A helper that throws its argument where it is `'boom'`, so that the lowering does not see a function that never answers. */
+const thrower = /** @type {const} */ ("const g = x => { if (x === 'boom') { throw x } return x }\n")
+
 export const proof = {
+    // A module constant that throws makes `init` throw its value, as Node's import of the module throws it, not
+    // the bare `unreachable` of the trap that ends `init`: L1's error, a string, an object, and a function of the
+    // IR, which stays callable.
+    initThrows: () => {
+        const program = programOf(withL1())
+        assertEq(loadThrows(program('const c = [1, 2][5].x\nexport default a => [a, c]\n')), 'TypeError: Cannot convert undefined or null to object')
+        assertEq(loadThrows(program(`${thrower}const c = g('boom')\nexport default a => [a, c]\n`)), 'boom')
+        const o = /** @type {{ readonly e: unknown, readonly l: readonly unknown[] }} */ (loadThrows(program(`const g = x => { if (x === 'boom') { throw { e: x, l: [1, 'two'] } } return x }\nconst c = g('boom')\nexport default a => [a, c]\n`)))
+        assertEq(`${o.e} ${o.l.join()}`, 'boom 1,two')
+        const f = /** @type {(y: unknown) => readonly unknown[]} */ (loadThrows(program(`const g = x => { if (x === 'boom') { throw y => [x, y] } return x }\nconst c = g('boom')\nexport default a => [a, c]\n`)))
+        assertEq(f(2).join(), 'boom,2')
+        // a module whose constants make no throw loads
+        assertEq(loadThrows(program(`${thrower}const c = g('fine')\nexport default a => [a, c]\n`)), undefined)
+    },
     // A program loader offers no `frame`, and the loader offers no `fjs:l1-native`.
     refuses: () => {
         assert(refused(() => loadProgram(host)(importing('fjs:host', 'frame'))))
