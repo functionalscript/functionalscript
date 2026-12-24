@@ -1,4 +1,5 @@
 import { assertEq, assertStructurallySame } from '../../../../asserts/module.f.js'
+import { toString } from '../core/module.f.js'
 import { toExponentialMethod, toFixedMethod, toPrecisionMethod, toStringMethod } from './module.f.js'
 import { all, f, ownReads } from '../testlib.f.js'
 
@@ -126,7 +127,7 @@ export const proof = {
         for (const x of radixValues) {
             for (const r of radixes) {
                 const xs = r === undefined ? [] : [r]
-                if (!engineOwn(x, r)) { assertEq(toStringMethod(x, xs), /** @type {any} */ (x).toString(...xs), `${String(x)}.toString(${String(r)})`) }
+                if (!engineOwn(x, r)) { assertEq(toStringMethod(x, xs), typeof x === 'function' ? toString(x) : /** @type {any} */ (x).toString(...xs), `${String(x)}.toString(${String(r)})`) }
             }
         }
         for (const [x, r, text] of radixGoldens) { assertEq(toStringMethod(x, [r]), text, `${String(x)}.toString(${String(r)})`) }

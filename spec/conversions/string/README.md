@@ -37,7 +37,8 @@ If neither method produces a primitive, or a method throws, conversion fails
 
 A function becomes its
 [EDAG-derived text](../../principles/README.md#function-source-representation-exception),
-which describes its code without embedding captured values.
+which describes its code without embedding captured values. In a program
+compiled to WebAssembly or C it is `function () { [native code] }` for every function.
 
 ## An Expression Like Any Other
 

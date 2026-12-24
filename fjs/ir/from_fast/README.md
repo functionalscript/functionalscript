@@ -422,7 +422,7 @@ const program = unwrap(lower({}, { ...l1Runtime(errors), l1 })(fast, imports))
 | `a % b`, `a >> b`, `a & b` of operands that are not two floats | `l1.remainder`, `l1.shiftRight`, `l1.bitwiseAnd` of them, boxed the same way |
 | `a \| b`, `a ^ b`, `a << b`, `a >>> b`, `~x` of operands that are not floats | `l1.bitwiseOr`, `l1.bitwiseXor`, `l1.shiftLeft`, `l1.unsignedShiftRight`, `l1.bitwiseNot` of them, boxed the same way |
 | `a ** b` | `l1.exponentiate` of them, boxed the same way: exact cases only, else it throws |
-| `Number(x)`, `String(x)` and a template literal's values, in a program, of a value that is not already a float or a string | `l1.number(x)`, `l1.toString(x)` ; refused for a function that the program makes, which has no text yet |
+| `Number(x)`, `String(x)` and a template literal's values, in a program, of a value that is not already a float or a string | `l1.number(x)`, `l1.toString(x)` |
 | a call of a function of the module that calls itself, not last, and that the module does not export | a call of `#h0`, `#h1`, …, a function of the IR of `any` alone that no export names |
 | `a < b`, `a <= b`, `a > b`, `a >= b` of such operands | `l1.lessThan`, `l1.lessThanOrEqual`, `l1.greaterThan`, `l1.greaterThanOrEqual`, `a` still first |
 | `a === b`, `a !== b` | `l1.strictEquals`, and its `not` |
@@ -464,9 +464,9 @@ called stays inlined.
 | a function that a function defines, read as a value | the value made once where it is defined, in a local, left out where nothing reads it, so that `g === g` holds |
 | a function of the module that it does not export, read as a value | the module's constant `#vK` of its value, which `init` makes |
 
-A function value has no text yet: L0's `text` of one answers `undefined`
-(the owner chose no text for now). One that calls itself, other than as a
-loop, is refused, as an export as a value is: its signature is not the
+A function value holds no text: L0's `text` of one answers `undefined`, and
+L1's `toString` answers one constant, `function () { [native code] }`, for
+every function. One that calls itself, other than as a loop, is refused, as an export as a value is: its signature is not the
 code of a function value.
 
 ### Spread and rest parameters
@@ -751,7 +751,7 @@ that leaves its function.
   over L1's error table, which the lowering reads from the table's text: a
   copy of L1's `bigintPair`, a throw of a literal, a rethrow and two of
   L1's errors one after the other, each of which throws what its original
-  throws and leaves every cell as it found it, and L1's `functionText`
+  throws and leaves every cell as it found it, and L1's `requireObjectCoercible`
   runs against L1's own. And [`builds.f.js`](./builds.f.js), whose
   functions build arrays by the view's `buildArray`, nested builds and a
   state that is a record among them, and two whose callbacks call

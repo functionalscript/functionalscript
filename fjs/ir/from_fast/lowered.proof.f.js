@@ -119,9 +119,9 @@ export const proof = {
             'export f',
             '',
         ].join('\n'))
-        // The text of a function that the program makes is refused, since it has none yet, in a template literal and in `String`.
-        assertEq(assertError(over({}, 'export const f = () => `${() => 1}`', programRuntime)), 'f: the text of a function that a program makes is not in this slice')
-        assertEq(assertError(over({}, 'export const f = () => String(() => 1)', programRuntime)), 'f: the text of a function that a program makes is not in this slice')
+        // The text of a function that the program makes is L1's to answer, in a template literal and in `String`.
+        assert(program('export const f = () => `${() => 1}`').includes('l1.toString('))
+        assert(program('export const f = () => String(() => 1)').includes('l1.toString('))
         // `a[Number(i)]` of `any` reads an array's item in place, and calls L1's `get` for the other kinds.
         assertEq(program('export const f = (a, i) => a[Number(i)]'), [
             'fn f(p0: any, p1: any) -> any =',

@@ -165,14 +165,14 @@ const within = (compiled, list) => {
  * and name: a module imports only the functions of an interface that it
  * reaches (no-Rust 7d1), so this is what step 7 has left to retire: since
  * S2 step 2b only the host's references (`fn_dup`, `fn_drop`) and its
- * functions (`fn_length`, `fn_call`, `fn_text`), which are host capabilities. The
+ * functions (`fn_length`, `fn_call`), which are host capabilities. The
  * memory, the table and their bases are the loader's, which stay.
  *
  * @type {readonly string[]}
  */
 const staticImports = [
     'fjs:host.fn_dup', 'fjs:host.fn_drop',
-    'fjs:host.fn_length', 'fjs:host.fn_call', 'fjs:host.fn_text',
+    'fjs:host.fn_length', 'fjs:host.fn_call',
     'fjs:host.memory', 'fjs:host.table', 'fjs:host.data_base', 'fjs:host.table_base',
 ]
 
