@@ -54,7 +54,7 @@ programs faster, and a program's module functions may call themselves.
 |[`records`](./records/module.f.js)       |the records pass: an object only read back by its keys, split in locals|
 |[`inline`](./inline/module.f.js)         |the inline pass: a function's body at each call that its hint asks for |
 |[`wasm`](./wasm/module.f.js)             |the emitter, to the AST of [`fjs/media/wasm`](../media/wasm/README.md) |
-|[`c`](./c/module.f.js)                   |the C emitter, to the text of one translation unit (slices c1 to c3: every construct of the checked IR, the memory with guard pages, traps to the host)|
+|[`c`](./c/module.f.js)                   |the C emitter, to the text of one translation unit (slices c1 to c3: every construct of the checked IR, the memory with guard pages, traps to the host), and its C host in [`c/host`](./c/host/host.h) (c4)|
 |[`from_fast`](./from_fast/README.md)      |the lowering from normalized FAST, with the types from a table         |
 |[`l0`](./l0/module.f.js)                 |the interfaces of L0 as data, and `any`, the type that they seal       |
 |[`l0/host`](./l0/host/module.f.js)        |the `fjs:l0` imports as the L0 view's functions, over handles          |

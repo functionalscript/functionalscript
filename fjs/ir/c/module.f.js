@@ -106,8 +106,8 @@
  *   is longer, and else to what the type's maker, a function of the host,
  *   answers of the address and the count of its units in the segment.
  *
- * The emitter refuses a module that exports a name that is no C
- * identifier, or `start`, since `fjs_start` starts the program.
+ * The emitter refuses a module that exports `start`, since `fjs_start`
+ * starts the program.
  *
  * @module
  *
@@ -182,8 +182,32 @@ const sanitize = s => s.split('').map(c => identifierChar(c) ? c : '_').join('')
  */
 const encoded = s => s.split('').map(c => identifierChar(c) && c !== '_' ? c : `_${c.charCodeAt(0).toString(16)}_`).join('')
 
-/** Whether a name is a C identifier, which an export's name must be. @type {(s: string) => boolean} */
+/** Whether a name is a C identifier. @type {(s: string) => boolean} */
 const isIdentifier = s => s.length > 0 && !(s[0] >= '0' && s[0] <= '9') && s.split('').every(identifierChar)
+
+/**
+ * The names whose `fjs_` name is not an export's: the emitter's own, in
+ * `program.h`, and the C host's, in [`host.h`](./host/host.h), which a
+ * program is built with. `start` is not here, since `refusal` takes it not.
+ *
+ * @type {readonly string[]}
+ */
+const reserved = [
+    'catch', 'fail', 'memory_base', 'trap_reason',
+    'array', 'bigint', 'bigint_i64', 'number', 'object', 'root', 'string', 'string_ascii', 'thrown', 'write',
+]
+
+/**
+ * The C name of an export: `fjs_` and its name where that is a C
+ * identifier that is not `reserved`, as `fjs_max`, and else `fjsx_` and its
+ * name `encoded`, as `fjsx_any_2e_host_5f_kind` of `any.host_kind` and
+ * `fjsx_write` of `write`. No `fjsx_` name starts with `fjs_`, so no two
+ * exports share a C name, and none has the name of a part of the program or
+ * its host.
+ *
+ * @type {(name: string) => string}
+ */
+export const exportName = name => isIdentifier(name) && !reserved.includes(name) ? `fjs_${name}` : `fjsx_${encoded(name)}`
 
 /** The C local of the name at `k`, the `k`th that its function declares. @type {(k: number, name: string) => string} */
 const localName = (k, name) => `v${k}_${sanitize(name)}`
@@ -718,10 +742,8 @@ const term = (env, [type, t]) => {
 // refusals
 
 
-/** Why the C emitter takes not a module, or `null`: one that exports a name that is no C identifier, or `start`, whose C name `fjs_start` is the program's start. @type {(m: Checked) => string | null} */
+/** Why the C emitter takes not a module, or `null`: one that exports `start`, whose C name `fjs_start` is the program's start. @type {(m: Checked) => string | null} */
 const refusal = m => {
-    const named = m.exports.find(x => !isIdentifier(x))
-    if (named !== undefined) { return `the export ${named} is no C identifier` }
     // The checker takes no function named `init`, the WASM module's own export, so only `start` would share an entry's name.
     return m.exports.includes('start') ? 'the export start would be fjs_start, which starts the program' : null
 }
@@ -841,6 +863,7 @@ const memoryText = debug => {
         '    if (fjsm_grow(pages) < 0) { fjsh_trap("memory: no pages to start with"); }',
         '}',
         '__attribute__((unused)) static inline uint32_t fjsm_size(void) { return fjsm_pages; }',
+        'uint8_t *fjs_memory_base(void) { return fjsm_memory; }',
         ...(debug ? [`static inline void fjsm_check(uint32_t a, uint32_t n) { if ((uint64_t)a + n > (uint64_t)fjsm_pages * ${pageBytes}) { fjsh_trap("memory: out of bounds"); } }`] : []),
         `__attribute__((unused)) static inline uint32_t fjsm_load8(uint32_t a) { ${check(1)}uint8_t v; memcpy(&v, fjsm_memory + a, 1); return v; }`,
         `__attribute__((unused)) static inline uint32_t fjsm_load16(uint32_t a) { ${check(2)}uint16_t v; memcpy(&v, fjsm_memory + a, 2); return v; }`,
@@ -1062,7 +1085,7 @@ export const emit = (m, debug = false) => {
     const sealed = fromEntries(interfaces.map(([name, x]) => /** @type {const} */ ([name, fromEntries(x.types)])))
     const exported = fromEntries(m.exports.map(x => /** @type {const} */ ([x, true])))
     const own = fromEntries(m.functions.map(([name, f], k) => /** @type {const} */ ([name, /** @type {_Callee} */ ({
-        symbol: at(name)(exported) !== null ? `fjs_${name}` : `f${k}_${sanitize(name)}`,
+        symbol: at(name)(exported) !== null ? exportName(name) : `f${k}_${sanitize(name)}`,
         params: f.params.map(([, x]) => x),
         result: f.result,
         returns: null,
@@ -1152,6 +1175,57 @@ export const emit = (m, debug = false) => {
         bodies.join('\n\n'),
         '', memory ? startText(sealed, made, bytes) : 'void fjs_start(void) {\n}',
         ...(m.constants.length === 0 ? [] : ['', initText(env, m.constants)]),
+        '',
+    ].join('\n'))
+}
+
+/**
+ * The header of a module's C, `program.h`, that a host includes: the catch
+ * point of traps, `fjs_trap_reason` and `fjs_fail`; `fjs_start`, which
+ * every module has; `fjs_memory_base`, where the module has a memory;
+ * `fjs_init`, where it has constants; the head of each function that it
+ * exports; and what the host gives: each function and constant of an
+ * interface that it imports, but the memory's, and each maker of a literal.
+ * Or why the C emitter takes not the module.
+ *
+ * @type {(m: Checked) => Result<string, string>}
+ */
+export const header = m => {
+    const why = refusal(m)
+    if (why !== null) { return error(`${why}: not in the C emitter`) }
+    const interfaces = interfacesOf(m)
+    /** @type {_Sealed} */
+    const sealed = fromEntries(interfaces.map(([name, x]) => /** @type {const} */ ([name, fromEntries(x.types)])))
+    const exported = fromEntries(m.exports.map(x => /** @type {const} */ ([x, true])))
+    const { literals } = literalsIn(interfaces, sealed, m)
+    const memory = literals.length > 0 || m.imports.some(([, x]) => x.instructions === true)
+    // What the host gives, as `emit` declares it: each function of an interface but the memory's, once, and each maker of a literal.
+    const given = [
+        ...m.imports.flatMap(([, x]) => x.instructions === true ? [] : x.functions.map(([name, f]) => `${headOf(sealed, importName(x.abi, name), f)};`)),
+        ...m.imports.flatMap(([, x]) => (x.constants ?? []).flatMap(([name, t]) => {
+            const types = ctypes(sealed, t)
+            return scalars(name, t).map(([y], k) => `extern const ${types[Number(k)]} ${importName(x.abi, y)};`)
+        })),
+        ...literals.flatMap(({ maker, type }) => maker === null ? [] : [`${headOf(sealed, maker, { params: [['p', u(32)], ['n', u(32)]], result: type })};`]),
+    ]
+    const firsts = fromEntries(given.map((x, k) => /** @type {const} */ ([x, k])).toReversed())
+    return ok([
+        '/* Written by fjs/ir/c: the entries of a program, for its host. */',
+        '#ifndef FJS_PROGRAM_H',
+        '#define FJS_PROGRAM_H',
+        '#include <stdint.h>',
+        '#include <setjmp.h>',
+        '',
+        'extern sigjmp_buf *fjs_catch;',
+        'extern const char *fjs_trap_reason;',
+        '__attribute__((noreturn)) void fjs_fail(const char *why);',
+        'void fjs_start(void);',
+        ...(memory ? ['uint8_t *fjs_memory_base(void);'] : []),
+        ...(m.constants.length === 0 ? [] : ['void fjs_init(void);']),
+        ...m.functions.flatMap(([name, f]) => at(name)(exported) === null ? [] : [`${headOf(sealed, exportName(name), f)};`]),
+        ...(given.length === 0 ? [] : ['', '/* What the host gives. */', ...given.filter((x, k) => at(x)(firsts) === k)]),
+        '',
+        '#endif',
         '',
     ].join('\n'))
 }
