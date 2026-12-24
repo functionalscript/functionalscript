@@ -4,9 +4,9 @@ import { entry } from '../../../../types/object/entry/module.f.js'
 import { structurallySame } from '../../../../types/object/structurally_same/module.f.js'
 import { error } from '../error/module.f.js'
 import {
-    add, at, bigInt, bitwiseAnd, bitwiseNot, bitwiseOr, bitwiseXor, call, charCodeAt, divide, every, exponentiate, filter, fromCharCode,
-    functionText, get, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual, mathAbs, mathCeil, mathClz32, mathFloor, mathImul,
-    mathLog2, mathMax, mathMin, mathSqrt, mathTrunc, multiply, negate, number, numberIsFinite, numberIsInteger, numberIsNaN,
+    add, at, bigInt, bitwiseAnd, bitwiseNot, bitwiseOr, bitwiseXor, call, charCodeAt, divide, encodeUriComponent, every, exponentiate, filter, fromCharCode,
+    functionText, get, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual, mathAbs, mathCeil, mathClz32, mathFloor, mathFround, mathImul,
+    mathLog2, mathMax, mathMin, mathRound, mathSqrt, mathTrunc, multiply, negate, number, numberIsFinite, numberIsInteger, numberIsNaN,
     numberIsSafeInteger, objectEntries, objectFromEntries, objectIs, objectKeys, objectSpread, objectValues, remainder,
     requireObjectCoercible, shiftLeft, shiftRight, strictEquals, stringEquals, stringLess, subtract, toBoolean, toIntegerOrInfinity,
     toIterable, toNumber, toNumeric, toPrimitive, toPropertyKey, toString, typeOf, unsignedShiftRight,
@@ -357,6 +357,8 @@ export const proof = {
                 same(mathCeil(v), Math.ceil(/** @type {number} */ (v)), name)
                 same(mathSqrt(v), Math.sqrt(/** @type {number} */ (v)), name)
                 same(mathClz32(v), Math.clz32(/** @type {number} */ (v)), name)
+                same(mathRound(v), Math.round(/** @type {number} */ (v)), name)
+                same(mathFround(v), Math.fround(/** @type {number} */ (v)), name)
                 for (const w of values) {
                     if (typeof w !== 'bigint') { same(mathImul(v, w), Math.imul(/** @type {number} */ (v), /** @type {number} */ (w)), `${name} ${String(w)}`) }
                 }
@@ -391,6 +393,41 @@ export const proof = {
         for (const v of inputs) { assert(structurallySame(objectFromEntries(v), fromEntries(v)), String(v)) }
         assertEq(error.fromEntriesNotAnArray, 'Object.fromEntries: not an array')
         assertEq(error.fromEntriesEntry, 'Object.fromEntries: an entry is not an object')
+    },
+    // `mathRound` and `mathFround` answer as JavaScript's own and as the common runtime's bodies, by `Object.is`, on
+    // the ties, the binary32 edges (the largest finite value, the overflow midpoint, subnormals and their
+    // underflow) and the zeros' signs.
+    roundingAsRuntime: () => {
+        const round = /** @type {(v: unknown) => number} */ (runtime.static('Math.round'))
+        const fround = /** @type {(v: unknown) => number} */ (runtime.static('Math.fround'))
+        const edges = /** @type {readonly number[]} */ ([
+            0, -0, NaN, Infinity, -Infinity, 0.5, -0.5, 1.5, -1.5, 2.5, -2.5, 0.49999999999999994, -0.49999999999999994,
+            4503599627370495.5, -4503599627370495.5, 9007199254740991, 1e300, -1e-300, 5e-324, -5e-324,
+            1.401298464324817e-45, 7.006492321624085e-46, 7.006492321624087e-46, -7.006492321624085e-46,
+            1.1754942106924411e-38, 1.1754943508222875e-38, 3.4028234663852886e38, 3.4028235677973362e38,
+            3.4028235677973366e38, -3.4028235677973366e38, 0.1, -0.1, 1 / 3, 16777217, 16777219, 1 + 2 ** -24, 1 + 3 * 2 ** -24,
+        ])
+        for (const x of [...edges, ...values.filter(v => typeof v !== 'bigint')]) {
+            const name = String(x)
+            assert(Object.is(mathRound(x), Math.round(/** @type {number} */ (x))) && Object.is(mathRound(x), round(x)), name)
+            assert(Object.is(mathFround(x), Math.fround(/** @type {number} */ (x))) && Object.is(mathFround(x), fround(x)), name)
+        }
+    },
+    // `encodeUriComponent` answers as JavaScript's own and as the common runtime's body: unreserved units as they are,
+    // each scalar's UTF-8 bytes of one to four escapes, a pair as one scalar, and a value converted with `String`.
+    // A lone surrogate throws (in `throw` below) the runtime's text, where JavaScript throws its `URIError`.
+    encodeUriComponentAsRuntime: () => {
+        const encode = /** @type {(v: unknown) => string} */ (runtime.static('encodeURIComponent'))
+        const inputs = /** @type {readonly unknown[]} */ ([
+            '', 'abc', "AZaz09-_.!~*'()", ' ?&=/#+%', '\u0000\u007f\u0080\u07ff\u0800\uffff', '\u00e9\u20ac', '\u{1F600}', 'a\u{10FFFF}b',
+            '\u{10000}', 1, -0, 1.5e300, null, undefined, true, [1, '\u00e9'], o,
+        ])
+        for (const v of inputs) {
+            const name = String(v)
+            assertEq(encodeUriComponent(v), encodeURIComponent(/** @type {string} */ (v)), name)
+            assertEq(encodeUriComponent(v), encode(v), name)
+        }
+        assertEq(error.unpairedSurrogate, 'encodeURIComponent: unpaired surrogate')
     },
     // The helpers that only the member functions of `array`, `string` and `number` call: an own member's call, the
     // arguments and positions of a call, clamps, and a search of a string's units, forwards and backwards.
@@ -431,6 +468,11 @@ export const proof = {
         mathMaxBigint: () => { mathMax([1n]) },
         fromCharCodeNotArray: () => { fromCharCode(0x61) },
         fromCharCodeBigInt: () => { fromCharCode([1n]) },
+        // a lone surrogate: a high one at the end or before no low one, a low one after no high one
+        encodeHighAtEnd: () => { encodeUriComponent('x\ud83d') },
+        encodeHighBeforeHigh: () => { encodeUriComponent('\ud83d\ud83d\ude00') },
+        encodeLowAlone: () => { encodeUriComponent('a\udc00') },
+        encodeLowBeforeHigh: () => { encodeUriComponent('\udc00\ud800') },
         // both operands of a string comparison must be strings
         stringEqualsFirst: () => { stringEquals([], []) },
         stringEqualsSecond: () => { stringEquals('', []) },

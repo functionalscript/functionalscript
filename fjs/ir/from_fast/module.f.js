@@ -1314,8 +1314,8 @@ const value = (scope, v) => {
             return mapOk(/** @type {(xs: readonly Term[]) => Term} */ (xs => call('self', 'l1.tryFold', boxedFor(scope, 'l1.tryFold', xs))))(values(value, scope, [v[1], v[2], v[3], v[4]]))
         }
         default: {
-            if (!boundHelpers.includes(v[0])) { return no(`${v[0]} is not in this slice`) }
-            // The language's helper or static as a value: the module's one function value of L1's body.
+            // The language's helper or static as a value: the module's one function value of L1's body, which a module
+            // has only where L1 has that body.
             const c = constant('self', helperValueOf(v[0]))
             return typeOf(scope.ir)(c)[0] === 'ok' ? ok(c) : no(`${v[0]} is not in this slice`)
         }

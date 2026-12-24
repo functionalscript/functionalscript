@@ -1,10 +1,11 @@
 import { assert, assertEq, assertStructurallySame } from '../../../../asserts/module.f.js'
 import { runtime } from '../../../../js/runtime/module.f.js'
 import { entry, hasEntry } from '../../../../types/object/entry/module.f.js'
+import { structEq } from '../../../../types/object/struct_eq/module.f.js'
 import { structurallySame } from '../../../../types/object/structurally_same/module.f.js'
 import { empty } from '../../../../types/ref_map/module.f.js'
 import { error } from '../error/module.f.js'
-import { inOperator, entry as l1Entry, hasEntry as l1HasEntry, refMapRead, refMapWrite, tryFold } from './module.f.js'
+import { inOperator, entry as l1Entry, hasEntry as l1HasEntry, refMapRead, refMapWrite, structEq as l1StructEq, tryFold } from './module.f.js'
 import { f } from '../testlib.f.js'
 
 /** A fold step that adds the item to the state. @type {(x: unknown, s: unknown) => readonly [boolean, unknown]} */
@@ -54,6 +55,20 @@ export const proof = {
             }
         }
         assertEq(error.inNotAnObject, 'in: not an object')
+    },
+    // `structEq` answers what the language's helper answers: `0` is not `-0`, `NaN` is itself, keys are equal in
+    // order, a missing key differs from `undefined`, and functions are equal by identity.
+    structEq: () => {
+        const g = () => 1
+        const values = /** @type {readonly (() => unknown)[]} */ ([
+            () => undefined, () => null, () => 0, () => -0, () => NaN, () => 'a', () => 1n, () => f, () => g, () => [], () => ({}),
+            () => [undefined], () => [0], () => [-0], () => [NaN], () => [f], () => ['a', 1n], () => ({ 0: 0 }), () => ({ a: 1, b: 2 }),
+            () => ({ b: 2, a: 1 }), () => ({ a: undefined }), () => ({ b: undefined }), () => [[1, [2, {}]], { a: [3] }, 4],
+            () => [[1, [2, {}]], { a: [3] }, 5], () => [[1, [2, []]], { a: [3] }, 4], () => [[1, [2, {}]], { a: [3, 3] }, 4],
+        ])
+        for (const a of values) {
+            for (const b of values) { assertEq(l1StructEq(a(), b()), structEq(a(), b()), `${a.toString()} ${b.toString()}`) }
+        }
     },
     // A map read and set through `refMapRead` and `refMapWrite` answers as the reference map of
     // `fjs/types/ref_map` does, each older map unchanged, as a program's `refMap` calls them.

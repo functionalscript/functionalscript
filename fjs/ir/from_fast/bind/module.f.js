@@ -26,11 +26,13 @@ export const boundStatics = [
     ['Number.isInteger', 'numberIsInteger', 1n, false], ['Number.isSafeInteger', 'numberIsSafeInteger', 1n, false],
     ['Math.abs', 'mathAbs', 1n, false], ['Math.trunc', 'mathTrunc', 1n, false], ['Math.floor', 'mathFloor', 1n, false],
     ['Math.ceil', 'mathCeil', 1n, false], ['Math.sqrt', 'mathSqrt', 1n, false], ['Math.clz32', 'mathClz32', 1n, false], ['Math.imul', 'mathImul', 2n, false], ['Math.log2', 'mathLog2', 1n, false], ['Math.max', 'mathMax', 2n, true], ['Math.min', 'mathMin', 2n, true],
+    ['Math.round', 'mathRound', 1n, false], ['Math.fround', 'mathFround', 1n, false],
+    ['encodeURIComponent', 'encodeUriComponent', 1n, false],
     ['String.fromCharCode', 'fromCharCode', 1n, true],
 ]
 
 /** The language's helpers and statics that a program binds to L1's bodies, called or read as a value. */
-export const boundHelpers = /** @type {const} */ (['entry', 'hasEntry', 'refMap', 'slice', 'charCodeAt', ...boundStatics.map(([id]) => id)])
+export const boundHelpers = /** @type {const} */ (['entry', 'hasEntry', 'structEq', 'refMap', 'slice', 'charCodeAt', ...boundStatics.map(([id]) => id)])
 
 /**
  * The `length` of a bound helper or static: a static's from
@@ -42,8 +44,8 @@ export const boundHelpers = /** @type {const} */ (['entry', 'hasEntry', 'refMap'
 export const helperLength = id => boundStatics.find(([k]) => k === id)?.[2] ?? BigInt(helpers.find(([k]) => k === id)?.[1] ?? 2)
 
 /**
- * The bodies of L1 that a bound helper or static calls: `entry` and
- * `hasEntry` their own, `refMap` those that read and set a map's trie,
+ * The bodies of L1 that a bound helper or static calls: `entry`,
+ * `hasEntry` and `structEq` their own, `refMap` those that read and set a map's trie,
  * `slice` L1's `sliceMethod`, `charCodeAt` its own, and a static the one
  * {@link boundStatics} names.
  *
