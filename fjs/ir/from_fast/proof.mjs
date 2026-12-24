@@ -67,7 +67,7 @@ import {
     replaceMethod, replaceAllMethod, splitMethod, repeatMethod, padStartMethod, padEndMethod, trimMethod, trimStartMethod, trimEndMethod, isWellFormedMethod, toWellFormedMethod, toUpperCaseMethod, toLowerCaseMethod, toFixedMethod, toExponentialMethod, toPrecisionMethod, toStringMethod,
     inOperator, refMapRead, refMapWrite, requireObjectCoercible, structEq as l1StructEq,
     objectKeys, objectValues, objectEntries, objectFromEntries, objectIs, numberIsFinite, numberIsNaN, numberIsInteger,
-    numberIsSafeInteger, mathAbs, mathClz32, mathImul, mathLog2, mathSqrt, mathTrunc, mathFloor, mathCeil, mathRound, mathFround, mathMax, mathMin, encodeUriComponent, fromCharCode, tryFold, toIntegerOrInfinity, divide, functionText, get as l1GetFn, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual,
+    numberIsSafeInteger, mathAbs, mathClz32, mathImul, mathLog2, mathSqrt, mathTrunc, mathFloor, mathCeil, mathRound, mathFround, mathMax, mathMin, encodeUriComponent, fromCharCode, tryFold, toIntegerOrInfinity, divide, functionText, get as l1GetFn, getOther, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual,
     exponentiate, multiply, negate, number, objectSpread, remainder, shiftRight, strictEquals, stringEquals, stringIndex, stringLess, subtract, toBoolean,
     toIterable, toNumber, toNumeric, toPrimitive, toPropertyKey, toString as l1ToString, typeOf,
 } from '../../wasm/runtime/l1/module.f.js'
@@ -1627,8 +1627,24 @@ export const proof = {
             stringEquals: ([a, b]) => stringEquals(held(a), held(b)),
             stringIndex: ([s]) => stringIndex(held(s)),
             get: ([a, k]) => ({ any: l1GetFn(held(a), held(k)) }),
+            getOther: ([a, k]) => ({ any: getOther(held(a), held(k)) }),
         }
         const f = /** @type {() => unknown} */ (() => {})
+        const reads = [
+            [{ any: { a: 1 } }, { any: 'a' }],
+            [{ any: { a: 1 } }, { any: 0 }],
+            [{ any: [10, 20] }, { any: 1 }],
+            [{ any: [10, 20] }, { any: '1' }],
+            [{ any: [10, 20] }, { any: 'length' }],
+            [{ any: 'ab' }, { any: 1 }],
+            [{ any: 'ab' }, { any: 'length' }],
+            [{ any: f }, { any: 'length' }],
+            [{ any: f }, { any: 'name' }],
+            [{ any: 1 }, { any: 'x' }],
+            [{ any: true }, { any: 0 }],
+            [{ any: undefined }, { any: 'a' }],
+            [{ any: null }, { any: 'a' }],
+        ]
         return run(fromL1Get(true), twins, {
             stringEquals: [
                 [{ any: 'a' }, { any: 'a' }],
@@ -1639,21 +1655,8 @@ export const proof = {
                 [{ any: '01' }],
                 [{ any: 'a' }],
             ],
-            get: [
-                [{ any: { a: 1 } }, { any: 'a' }],
-                [{ any: { a: 1 } }, { any: 0 }],
-                [{ any: [10, 20] }, { any: 1 }],
-                [{ any: [10, 20] }, { any: '1' }],
-                [{ any: [10, 20] }, { any: 'length' }],
-                [{ any: 'ab' }, { any: 1 }],
-                [{ any: 'ab' }, { any: 'length' }],
-                [{ any: f }, { any: 'length' }],
-                [{ any: f }, { any: 'name' }],
-                [{ any: 1 }, { any: 'x' }],
-                [{ any: true }, { any: 0 }],
-                [{ any: undefined }, { any: 'a' }],
-                [{ any: null }, { any: 'a' }],
-            ],
+            get: reads,
+            getOther: reads,
         })
     },
     // L1's arithmetic and relations, lowered from L1's text: each answers what L1's own answers.
@@ -1864,6 +1867,7 @@ export const proof = {
             lessThanOrEqual: plain(lessThanOrEqual),
             greaterThanOrEqual: plain(greaterThanOrEqual),
             get: boxed(l1GetFn),
+            getOther: boxed(getOther),
             call: boxed(l1Call),
             toIterable: boxed(toIterable),
             objectSpread: boxed(objectSpread),
@@ -1966,6 +1970,7 @@ export const proof = {
             lessThanOrEqual: pairs,
             greaterThanOrEqual: pairs,
             get: two(values, keys),
+            getOther: two(values, keys),
             call: [
                 [{ any: f }, { any: [1] }],
                 [{ any: (/** @type {unknown} */ a, /** @type {unknown} */ b) => /** @type {number} */ (a) + /** @type {number} */ (b) }, { any: [2, 3] }],

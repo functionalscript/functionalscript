@@ -345,7 +345,7 @@ const steps = (heapModule, arrayModule, stringModule, trusting) => {
         a.forget(o)
     })
     // a long key is found by its units: another block of the same units names the same property, and replaces its
-    // value; a short key is never the same as a long one of other units
+    // value; the key's own box is found with no units read; a short key is never the same as a long one of other units
     clean(() => {
         const o = a.object_seal(a.object_push(a.object_push(a.object_begin(2), long(), num(1)), short('ab'), num(5)))
         const k = long()
@@ -355,6 +355,8 @@ const steps = (heapModule, arrayModule, stringModule, trusting) => {
         assertEq(a.item(o2, 0), num(2))
         const named = a.key(o2, 0)
         assertEq(length(named), 7)
+        assertEq(a.find(o2, named), 0)
+        assertEq(a.find(o2, short('ab')), 1)
         a.forget(named)
         a.forget(o2)
     })

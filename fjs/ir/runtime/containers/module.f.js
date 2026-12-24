@@ -125,6 +125,14 @@ const address = u(32)
 /** The most units of a long string. */
 const unitsMost = rep.most
 
+/**
+ * The slots of an object that `find` looks for the box of a key in before
+ * its units: those of eight properties, since of 100 reads of a property by a
+ * literal that the compiler makes, 99 find it there, and a key that a
+ * program makes, whose box is in no slot, costs no more than those loads.
+ */
+const boxed = /** @type {const} */ (16n)
+
 /** An offset among the bytes of a long string's block, its length and its units, or one step past them. */
 const stringBytes = int(0n, rep.header + rep.unit * unitsMost + 7n)
 
@@ -489,10 +497,15 @@ const functionsOf = (block, holder) => [
     // and any other is misuse (S2). Linked programs export it as `any.ir_object`, which the host looks for.
     ['ir_object', fn([own('o', object)], object, o => if_(isIrObjectTerm(unseal(o)), o, misuse('not a value')))],
     // L0's Containers' `find` and `key`, over an object of the IR heap: since every value that a host hands in is
-    // copied into the IR (no-Rust 7e5), any other is misuse (S2).
+    // copied into the IR (no-Rust 7e5), any other is misuse (S2). The box of the key is looked for first, among the
+    // slots of the first `boxed` properties, with no load of a key's units: a program's key is most often the literal
+    // that the object was made with, so its box is there, and an object has one property of a key, so its slot is the
+    // one that `find_slot` answers, which looks for the units, from the first slot, where the box is in none of those.
     ['find', fn([['o', object], ['k', string]], i(32), (o, k) => if_(isIrObjectTerm(unseal(o)),
-        let_('p', call('Heap', 'check', [block(unseal(o))]), p => sizes(p, len =>
-            let_('slot', call('self', 'find_slot', [p, len, k]), j => if_(lt(j, len), shr(j, n(1n)), n(-1n))))),
+        let_('p', call('Heap', 'check', [block(unseal(o))]), p => sizes(p, len => let_('bits', unseal(k), kb => let_('near', if_(lt(len, n(boxed)), len, n(boxed)), near =>
+            loop('box', [['s', keySlot, n(0n)]], s => if_(lt(s, near),
+                if_(eq(memoryOf('load64', [slotOf(p, s)]), kb), shr(s, n(1n)), next('box', [['s', add(s, n(2n))]])),
+                let_('slot', call('self', 'find_slot', [p, len, k]), j => if_(lt(j, len), shr(j, n(1n)), n(-1n))))))))),
         assumed('not a value')))],
     ['key', fn([['o', object], ['i', index]], string, (o, i_) => if_(isIrObjectTerm(unseal(o)),
         let_('p', call('Heap', 'check', [block(unseal(o))]), p => sizes(p, len =>

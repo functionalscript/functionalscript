@@ -619,6 +619,37 @@ export const stringIndex = s => {
 }
 
 /**
+ * The property of the object `a` that the string `k` names, or `undefined`.
+ *
+ * @type {(a: unknown, k: unknown) => unknown}
+ */
+const propertyOf = (a, k) => {
+    const i = find(a, k)
+    return i < 0 ? undefined : item(a, i)
+}
+
+/**
+ * The whole of {@link get}, which calls it for all but an object's property
+ * by a string.
+ *
+ * @type {(a: unknown, k: unknown) => unknown}
+ */
+export const getOther = (a, k) => {
+    const ka = kind(a)
+    if (ka === UNDEFINED || ka === NULL) { throw error.nullishToObject }
+    const kk = kind(k)
+    if (kk !== NUMBER && kk !== STRING) { return undefined }
+    if (ka === OBJECT) { return propertyOf(a, kk === NUMBER ? numberToString(asNumber(k)) : k) }
+    const isLength = kk === STRING && stringEquals(k, 'length')
+    if (ka === FUNCTION) { return isLength ? length(a) : undefined }
+    if (ka !== ARRAY && ka !== STRING) { return undefined }
+    if (isLength) { return length(a) }
+    const i = kk === NUMBER ? numberIndex(asNumber(k)) : stringIndex(k)
+    if (i < 0 || i >= length(a)) { return undefined }
+    return ka === ARRAY ? item(a, i) : fromUnit(unit(a, i))
+}
+
+/**
  * The member read `a[k]` and `a.k`, NaNVM's rules: a receiver's own
  * members only, no prototype. `undefined` and `null` throw. An object
  * reads its own property, a number key by its string. An array or a
@@ -631,21 +662,10 @@ export const stringIndex = s => {
  * @type {(a: unknown, k: unknown) => unknown}
  */
 export const get = (a, k) => {
-    const ka = kind(a)
-    if (ka === UNDEFINED || ka === NULL) { throw error.nullishToObject }
-    const kk = kind(k)
-    if (kk !== NUMBER && kk !== STRING) { return undefined }
-    if (ka === OBJECT) {
-        const i = find(a, kk === NUMBER ? numberToString(asNumber(k)) : k)
-        return i < 0 ? undefined : item(a, i)
-    }
-    const isLength = kk === STRING && stringEquals(k, 'length')
-    if (ka === FUNCTION) { return isLength ? length(a) : undefined }
-    if (ka !== ARRAY && ka !== STRING) { return undefined }
-    if (isLength) { return length(a) }
-    const i = kk === NUMBER ? numberIndex(asNumber(k)) : stringIndex(k)
-    if (i < 0 || i >= length(a)) { return undefined }
-    return ka === ARRAY ? item(a, i) : fromUnit(unit(a, i))
+    // The read of a property by its name, which is most reads: the rest is `getOther`'s, so that this part is small
+    // enough for a compiler of the lowered code to write it at each read.
+    if (kind(a) === OBJECT && kind(k) === STRING) { return propertyOf(a, k) }
+    return getOther(a, k)
 }
 
 /**
