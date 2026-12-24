@@ -77,7 +77,11 @@ layout:
    `counts: 'new'`, not a heap. That the hooks `dup` and `drop` count
    exactly the words of `owners` stays the provider's contract, held
    by its proofs and by building both from one source; the checker
-   does not read the hooks' bodies.
+   does not read the hooks' bodies. This is an obligation of the
+   provider and no result of the rule (*review*, 2026-12-24): that
+   every new owner of the production runtime matches the declared
+   pattern shows that the declaration fits the code of today, and
+   proves nothing of a declaration that leaves an owner out.
 3. **On `seal(t, bits)`** of the address-free form: it computes the
    known bits of the term and proves the match with a pattern of
    `free` whose variant `t` holds.
@@ -188,10 +192,18 @@ gate:
   both accept; both refuse; the old accepts and the new refuses,
   which is a regression to fix; the old refuses and the new accepts,
   which is a relaxation that is listed one by one with the invariant
-  that the old refusal protected. A relaxation is admitted only where
-  that invariant was the provenance of a field's bits. One that would
-  make an owner, an invalid word of the variant or a seal outside the
-  defining module is a defect of the new rule;
+  that the old refusal protected. A relaxation is admitted in three
+  kinds only (*review*, 2026-12-24): **provenance**, where the old
+  invariant was where a field's bits came from; **another form**,
+  where the term makes a word that the old rule takes written
+  otherwise; and **an obligation moved to a provider that is
+  verified**, where the old rule kept an invariant of the variant's
+  values that a decision gives to the component, as decision 3 gives
+  the canonical zero of a short bigint to BigInt. The third kind is
+  admitted only once the provider's constructor and its proof exist,
+  so until then the old rule stays the one that decides. A relaxation
+  that would make an owner or a seal outside the defining module is a
+  defect of the new rule;
 - witnesses of the new rule's own edges: a shift by 64 and by a count
   that is no literal, a field wider than its place, a range that may
   be negative, a 32-bit value in a 64-bit word, `match` and `if_`
@@ -318,11 +330,29 @@ evaluator, the pattern tests and the declaration's test, beside the
 checker, which does not read it yet. Run in shadow over the checked
 production runtime, the new rule takes all 208 address-free packs
 that the old one takes, and all 53 new owners match the owner
-pattern. Of 26 refusals of `check/addressless.proof.f.js`, 15 still
-refuse and 11 are relaxations, none of which makes an owner: two
-strings whose leaves carry no brand, six short bigints that are valid
-words written another way, and three that may be negative zero, which
-decision 3 moves to BigInt.
+pattern: evidence that the declaration fits today's code, and no
+proof that a declaration is complete. Of 26 refusals of
+`check/addressless.proof.f.js`, 15 still refuse and 11 are
+relaxations, none of which makes an owner. By the gate's three kinds:
+
+| Kind | Case of the proof | What the old refusal kept |
+| --- | --- | --- |
+| provenance | string, a plain `u(16)` leaf | the leaf is a code unit by its brand |
+| provenance | string, a masked slice of a word as a leaf | the same |
+| another form | bigint, the sign leaf not normalized, magnitude 1 | the sign is written as `if m = 0 then 0 else s` |
+| another form | bigint, the sign by `lt`, magnitude 1 | the same |
+| another form | bigint, four fields and no field at 49 | the magnitude is written as four chunks |
+| another form | bigint, a field at 50 and not at 49 | the chunks stand at 1, 17, 33 and 49 |
+| another form | bigint, a part `add(1, 2)` | each part is a shifted chunk |
+| moved to the provider | bigint, magnitude 0 with a literal sign 1 | no negative zero |
+| moved to the provider | bigint, magnitude 0 with a sign whose test is `eq(1, 0)` | no negative zero |
+| moved to the provider | bigint, the sign normalized by another local | no negative zero |
+| moved to the provider | bigint, `u(16)` leaves that are no chunks of the normalized local | no negative zero |
+
+Four cases can make a negative zero, not three as the first count of
+this section said: the last one's magnitude may be 0 while its sign is
+normalized by another value. They stay refused by the old rule until
+step 3 has BigInt's one constructor and its proof.
 
 ## Steps
 
