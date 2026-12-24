@@ -293,7 +293,22 @@ static uint64_t fjshost_message_error(const char *message) {
     return fjshost_result("error", fjs_array(2, tagged));
 }
 
-/* The bytes of the file at `path`, or -1 with errno set and `syscall` the call that failed: `open` of the path, or `read` of the open file. */
+/* Closes an open file: 0, or -1 with errno set, as where a file system tells only then that a write failed. An interrupted close is done, as Node takes it. */
+static int fjshost_close(int fd) {
+    return close(fd) == 0 || errno == EINTR || errno == EINPROGRESS ? 0 : -1;
+}
+
+/* Ends what wrote to the open file `fd`, `written` being 0 where it took every byte: the command's result. */
+static uint64_t fjshost_written(int fd, int written) {
+    if (written != 0) {
+        uint64_t r = fjshost_errno_error(errno, "write", NULL);
+        close(fd);
+        return r;
+    }
+    return fjshost_close(fd) != 0 ? fjshost_errno_error(errno, "close", NULL) : fjshost_ok(FJS_UNDEFINED);
+}
+
+/* The bytes of the file at `path`, or -1 with errno set and `syscall` the call that failed: `open` of the path, or `read` or `close` of the open file. */
 static int fjshost_read_all(const char *path, fjshost_bytes *b, const char **syscall) {
     *syscall = "open";
     int fd = open(path, O_RDONLY);
@@ -306,8 +321,8 @@ static int fjshost_read_all(const char *path, fjshost_bytes *b, const char **sys
         if (n == 0) { break; }
         fjshost_put(b, chunk, (size_t)n);
     }
-    close(fd);
-    return 0;
+    *syscall = "close";
+    return fjshost_close(fd);
 }
 
 /* The `IoError` of `fjshost_read_all`. */
@@ -400,11 +415,8 @@ static uint64_t fjshost_command_write_file(uint64_t payload) {
     uint64_t data = fjshost_item(payload, 1);
     fjshost_bytes b = fjshost_vec_bytes(data);
     fjsx_any_2e_forget(data);
-    uint64_t r;
     int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0666);
-    if (fd < 0) { r = fjshost_errno_error(errno, "open", path); }
-    else if (fjshost_write_all(fd, b.p, b.n, -1) != 0) { r = fjshost_errno_error(errno, "write", NULL); close(fd); }
-    else { close(fd); r = fjshost_ok(FJS_UNDEFINED); }
+    uint64_t r = fd < 0 ? fjshost_errno_error(errno, "open", path) : fjshost_written(fd, fjshost_write_all(fd, b.p, b.n, -1));
     free(b.p);
     free(path);
     return r;
@@ -418,11 +430,8 @@ static uint64_t fjshost_command_write_bytes(uint64_t payload) {
     fjshost_bytes b = fjshost_vec_bytes(data);
     fjsx_any_2e_forget(data);
     if (!(offset >= 0) || offset != (double)(off_t)offset) { fjs_fail("effects: writeBytes takes an offset of a whole count of bytes"); }
-    uint64_t r;
     int fd = open(path, O_RDWR);
-    if (fd < 0) { r = fjshost_errno_error(errno, "open", path); }
-    else if (fjshost_write_all(fd, b.p, b.n, (off_t)offset) != 0) { r = fjshost_errno_error(errno, "write", NULL); close(fd); }
-    else { close(fd); r = fjshost_ok(FJS_UNDEFINED); }
+    uint64_t r = fd < 0 ? fjshost_errno_error(errno, "open", path) : fjshost_written(fd, fjshost_write_all(fd, b.p, b.n, (off_t)offset));
     free(b.p);
     free(path);
     return r;
@@ -580,6 +589,7 @@ static uint64_t fjshost_command_readdir(uint64_t payload) {
             if (entries == NULL) { fjs_fail("effects: out of memory"); }
         }
         entries[n].name = strdup(e->d_name);
+        if (entries[n].name == NULL) { fjs_fail("effects: out of memory"); }
         entries[n].file = type == DT_REG;
         entries[n].directory = type == DT_DIR;
         n++;

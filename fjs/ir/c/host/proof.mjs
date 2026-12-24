@@ -393,21 +393,27 @@ export const proof = {
             }
         })
     },
-    // A directory whose read stops before its end is an error, not the entries read so far.
-    stoppedRead: async () => {
+    // A directory whose read stops before its end and a file whose close fails are errors, not successes.
+    faults: async () => {
         if (compilers.length === 0) { return }
         const checked = await programOf(fileURLToPath(new URL('./failures.f.js', import.meta.url).href))
-        // a `readdir` of the program's own, which the host calls in place of the library's
-        const stopped = [
+        // a `readdir` and a `close` of the program's own, which the host calls in place of the library's
+        const faults = [
             '#include <dirent.h>',
             '#include <errno.h>',
             '#include <stddef.h>',
+            '#include <unistd.h>',
             'struct dirent *readdir(DIR *d) { (void)d; errno = EIO; return NULL; }',
+            'int close(int fd) { (void)fd; errno = EIO; return -1; }',
             '',
         ].join('\n')
-        builds(checked, [['stopped.c', stopped]], ['effects.c', 'main.c'], (exe, dir, cc) => {
-            const ran = spawnSync(exe, ['readdir', '.'], { encoding: 'utf8', cwd: dir })
-            assert.deepEqual([ran.status, ran.stdout, ran.stderr], [0, "readdir EIO: EIO: i/o error, scandir '.'\n", ''], cc)
+        const names = ['readdir', 'writeFile', 'writeBytes', 'readFile', 'readWhole']
+        builds(checked, [['faults.c', faults]], ['effects.c', 'main.c'], (exe, dir, cc) => {
+            for (const name of names) {
+                const ran = spawnSync(exe, [name, name === 'readdir' ? '.' : 'out'], { encoding: 'utf8', cwd: dir })
+                const call = name === 'readdir' ? "scandir '.'" : 'close'
+                assert.deepEqual([ran.status, ran.stdout, ran.stderr], [0, `${name} EIO: EIO: i/o error, ${call}\n`, ''], cc)
+            }
         })
     },
     // A program's exit code is an integer that `int` holds, and what is none ends the run.
