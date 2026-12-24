@@ -243,7 +243,7 @@
           "if": "steps.init.outputs.hit-rust != 'true' || steps.init.outputs.hit-suite != 'true'"
         },
         {
-          "run": "test \"$(mise exec -- wasmtime --version | cut -d' ' -f1,2)\" = \"wasmtime 51.0.2\"",
+          "run": "test \"$(mise exec -- wasmtime --version | cut -d' ' -f1,2)\" = \"wasmtime 52.0.0\"",
           "shell": "bash",
           "if": "steps.init.outputs.hit-rust != 'true'"
         },

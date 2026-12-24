@@ -108,6 +108,7 @@ import * as optCallPrograms from './optcalls.f.js'
 import * as outlinePrograms from './outlines.f.js'
 import * as memberPrograms from './members.f.js'
 import * as groupPrograms from './groups.f.js'
+import * as immediatePrograms from './immediate.f.js'
 import * as boxedLoopPrograms from './boxedloops.f.js'
 import * as bitPrograms from './bitops.f.js'
 import * as inPrograms from './inops.f.js'
@@ -270,6 +271,8 @@ const powerTwins = /** @type {const} */ ({
 })
 const fromBoxedLoops = (debug = false) => assertOk(lifetime(fromText(new URL('./boxedloops.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromGroups = (debug = false) => assertOk(lifetime(fromText(new URL('./groups.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+/** The function literals that are called where they are made, with no bound on inlining, or with `inlineLimit`. @type {(limit?: number, debug?: boolean) => Module} */
+const fromImmediate = (limit, debug = false) => assertOk(lifetime(fromText(new URL('./immediate.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(limit === undefined ? {} : { inlineLimit: limit }), ...(debug ? { debug: true } : {}) })))
 const fromConstObjects = (debug = false) => assertOk(lifetime(fromText(new URL('./constobjects.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 /** D1's witnesses of identity, lowered with D1. @type {(debug?: boolean) => Module} */
 const fromIdentity = (debug = false) => assertOk(lifetime(fromText(new URL('./identity.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
@@ -2205,6 +2208,11 @@ export const proof = {
     // Functions of the module that call each other, each called through its one value, with release and debug heaps alike.
     groupsRun: () => runPrograms(fromGroups(), groupPrograms, ['parity', 'same', 'missing']),
     groupsRunDebug: () => runPrograms(fromGroups(true), groupPrograms, ['parity', 'same', 'missing']),
+    // Function literals called where they are made, inlined or, past a bound of 0, called, with release and debug heaps alike.
+    immediateRun: () => runPrograms(fromImmediate(), immediatePrograms, Object.keys(immediatePrograms)),
+    immediateRunDebug: () => runPrograms(fromImmediate(undefined, true), immediatePrograms, Object.keys(immediatePrograms)),
+    immediateRunBound: () => runPrograms(fromImmediate(0), immediatePrograms, Object.keys(immediatePrograms)),
+    immediateRunBoundDebug: () => runPrograms(fromImmediate(0, true), immediatePrograms, Object.keys(immediatePrograms)),
     // Guarded calls, with release and debug heaps alike: a callee that is no function throws as JavaScript's does.
     optCallsRun: () => runPrograms(fromOptCalls(), optCallPrograms, ['call', 'member', 'chain', 'thenRead', 'method', 'methodChain', 'stringMethod', 'arrayMethod', 'arrayFilter', 'spreadAny']),
     optCallsRunDebug: () => runPrograms(fromOptCalls(true), optCallPrograms, ['call', 'member', 'chain', 'thenRead', 'method', 'methodChain', 'stringMethod', 'arrayMethod', 'arrayFilter', 'spreadAny']),

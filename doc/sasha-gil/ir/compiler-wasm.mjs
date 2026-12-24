@@ -10,6 +10,7 @@ import { errorTable } from '../../../fjs/ir/from_fast/link/module.f.js'
 import { readL1 } from '../../../fjs/ir/from_fast/bundle/module.mjs'
 import { lifetime } from '../../../fjs/ir/lifetime/module.f.js'
 import { check } from '../../../fjs/ir/check/module.f.js'
+import { assume } from '../../../fjs/ir/assume/module.f.js'
 import { emit } from '../../../fjs/ir/wasm/module.f.js'
 import { code, write } from '../../../fjs/media/wasm/binary/write/module.f.js'
 import { contractFactory } from '../../../fjs/ir/host/js/module.mjs'
@@ -60,7 +61,12 @@ const saved = outAt < 0 ? limited : [...limited.slice(0, outAt), ...limited.slic
 // site's code first, and a trap of `init` or of a call reads as `where: reason`
 // (host-contract.md R8). It slows a run (a store before `unreachable` costs V8's cheap trap).
 const reasons = saved.includes('--trap-reasons')
-const argv = saved.filter(a => a !== '--trap-reasons')
+// `--checked`, anywhere among the arguments, keeps the tests that the runtime makes of its own data, whose
+// traps are marked `assumed`: a block's length within its capacity, a count that is 0, a second free. A build
+// without it is a release build, which the assume pass (fjs/ir/assume) takes them away from. A debug build is
+// a checked build.
+const trusting = !reasons && !saved.includes('--checked')
+const argv = saved.filter(a => a !== '--trap-reasons' && a !== '--checked')
 const runtime = { ...base, l1: take('L1', lower(l1Whole, base)(l1.fast, l1.imports)) }
 const file = argv[2] ?? 'fjs/stable.f.js'
 // Keep both original exports live during normalization so dispatch is
@@ -126,7 +132,7 @@ const compileRound = (round, limits, made, halved) => {
     mark('D1', lowered.d1)
     const all = new Map([...made, ...lowered.made])
     const checked = take('check', check(take('lifetime', lifetime(lowered.module))))
-    const w = emit(checked, true, reasons)
+    const w = emit(trusting ? assume(checked) : checked, true, reasons)
     const bytes = Uint8Array.from(write(w))
     mark('emit', [round, bytes.length])
     // An export's body is in its bracket, which the Heap's enter and leave wrap.

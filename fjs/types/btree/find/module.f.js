@@ -4,11 +4,13 @@
  * @module
  *
  * @import { TNode, Tree } from '../types/types.ts'
- * @import { Compare } from '../../function/compare/types.ts'
+ * @import { Compare, Sign } from '../../function/compare/types.ts'
  * @import { First, Path, PathItem, Result } from './types.ts'
  */
 
+import { identity } from '../../function/module.f.js'
 import { index3, index5 } from '../../function/compare/module.f.js'
+import { assert } from '../../../asserts/module.f.js'
 
 /** @type {<T>(c: Compare<T>) => (node: TNode<T>) => Result<T>} */
 export const find = c => {
@@ -73,22 +75,68 @@ export const value = ([i, r]) => {
 }
 
 /**
+ * Asserts that `s` is a sign, as `index3` and `index5` do for `find`.
+ *
+ * @type {(s: Sign) => Sign}
+ */
+const sign = s => {
+    assert(s === -1 || s === 0 || s === 1, s)
+    return s
+}
+
+/**
+ * Walks from the root down to the value `c` matches, building no path: it
+ * answers `found(value)` on a hit and `missing` on a miss. `find` builds the
+ * path, which only an edit needs; a plain lookup skips it.
+ *
+ * @type {<T, R>(found: (value: T) => R, missing: R, c: Compare<T>, tree: Tree<T>) => R}
+ */
+const lookup = (found, missing, c, tree) => {
+    let node = tree
+    while (true) {
+        if (node === null) { return missing }
+        switch (node.length) {
+            case 1: { return sign(c(node[0])) === 0 ? found(node[0]) : missing }
+            case 2: {
+                const s = sign(c(node[0]))
+                if (s < 0) { return missing }
+                if (s === 0) { return found(node[0]) }
+                return sign(c(node[1])) === 0 ? found(node[1]) : missing
+            }
+            case 3: {
+                const s = sign(c(node[1]))
+                if (s === 0) { return found(node[1]) }
+                node = s < 0 ? node[0] : node[2]
+                break
+            }
+            case 5: {
+                const s = sign(c(node[1]))
+                if (s < 0) { node = node[0]; break }
+                if (s === 0) { return found(node[1]) }
+                const s3 = sign(c(node[3]))
+                if (s3 === 0) { return found(node[3]) }
+                node = s3 < 0 ? node[2] : node[4]
+                break
+            }
+            default: { throw ['not a B-tree node', node] }
+        }
+    }
+}
+
+/** @type {() => true} */
+const yes = () => true
+
+/**
  * The stored value `c` matches in a possibly empty tree, or `null` when there
  * is none.
  *
  * @type {<T>(c: Compare<T>) => (tree: Tree<T>) => T | null}
  */
-export const findValue = c => {
-    const f = find(c)
-    return tree => tree === null ? null : value(f(tree).first)
-}
+export const findValue = c => tree => lookup(identity, null, c, tree)
 
 /**
  * Whether a possibly empty tree holds a value `c` matches.
  *
  * @type {<T>(c: Compare<T>) => (tree: Tree<T>) => boolean}
  */
-export const contains = c => {
-    const f = find(c)
-    return tree => tree !== null && isFound(f(tree).first)
-}
+export const contains = c => tree => lookup(yes, false, c, tree)
