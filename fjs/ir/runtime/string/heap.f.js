@@ -43,7 +43,7 @@ import {
     add, and, call, codeUnit, code_unit_of, eq, extractsCodeUnits, false_, fn, hint, if_, int, le, let_, loop, lt, make, misuse, n, next, or, seal, shl, shr, sub,
     trap, u, unit, unseal,
 } from '../../module.f.js'
-import { heapDefines, withHeap as anyWithHeap } from '../any/module.f.js'
+import { heapDefines, hookNames, withHeap as anyWithHeap } from '../any/module.f.js'
 import { EMPTY, IR_STRING, blockTerm, isStaticStringTerm, isIrStringTerm } from '../box/module.f.js'
 import { iface as heap } from '../heap/module.f.js'
 import { byTag, fields, isShortBits, shortUnits, stringImport, unitOfTag } from './ir.f.js'
@@ -212,7 +212,7 @@ const sliced = (s, x, f, len, start, end) =>
  *
  * @type {Module['functions']}
  */
-const hooks = anyWithHeap.functions.filter(([k]) => k === 'isRef' || k === 'dup' || k === 'drop' || k === 'kind')
+const hooks = anyWithHeap.functions.filter(([k]) => hookNames.includes(k))
 
 /**
  * String where the IR heap holds long strings, which `linkHeap` links from
