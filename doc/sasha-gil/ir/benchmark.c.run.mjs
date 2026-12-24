@@ -34,7 +34,7 @@ import { loadAdmitting } from '../../../fjs/ir/l0/host/load.mjs'
 import { emit as emitWasm } from '../../../fjs/ir/wasm/module.f.js'
 import { emit, exportName, header } from '../../../fjs/ir/c/module.f.js'
 import { layoutOf } from '../../../fjs/ir/wasm/layout.mjs'
-import { admitted, written } from '../../../fjs/ir/c/host/text.mjs'
+import { admitted, written } from '../../../fjs/ir/c/host/text/module.f.js'
 import * as programs from '../../../fjs/ir/benchmark/programs.f.js'
 
 const here = path => new URL(path, import.meta.url)

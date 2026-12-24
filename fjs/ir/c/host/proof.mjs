@@ -3,7 +3,7 @@
  * lowered over the runtime, written as C with its `program.h`, and built
  * with the host and a driver by each of clang and gcc that the machine has,
  * at `-O2`. The driver admits each case's arguments, calls the program and
- * writes its answer by `fjs_write`, which must be what [`written`](./text.mjs)
+ * writes its answer by `fjs_write`, which must be what [`written`](./text/module.f.js)
  * writes of the answer of the same functions as JavaScript runs them; and a
  * module whose constant throws while `fjs_init` runs, where the host reads
  * the value thrown, as the JavaScript loader does (#4924). A
@@ -27,7 +27,7 @@ import { l1Runtime, l1Whole, sourceOf } from '../../from_fast/testlib.f.js'
 import { lifetime } from '../../lifetime/module.f.js'
 import { emit, header } from '../module.f.js'
 import { pack } from '../../runtime/string/short.f.js'
-import { admitted, written } from './text.mjs'
+import { admitted, written } from './text/module.f.js'
 
 /** The compilers of the machine: clang and gcc, where each answers `--version`. */
 const compilers = process.platform === 'win32' ? [] : ['clang', 'gcc'].filter(cc => spawnSync(cc, ['--version']).status === 0)
