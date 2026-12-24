@@ -401,7 +401,8 @@ literals, `start` and the data segment (C3). The checker still takes no
 result of more than one value, so no part needs a `struct` result (C5).
 
 c2b: a constant of the module is a `static` per scalar, which `fjs_init`
-sets in order, with a `ready` flag where it is guarded; a constant of an
+sets in order, with a `ready` flag where it is guarded, or a `static
+const` where its value is known before the program runs; a constant of an
 interface is an `extern const`. A code value indexes `fjst_code`, the
 functions whose code the module takes, and every `call_ref`, release
 builds included, checks the index and the signature number in
@@ -412,10 +413,10 @@ builds included, checks the index and the signature number in
 c2c: the memory is the program's own (C3 A, C4 A). `fjs_start` reserves 4
 GiB plus a guard page with `mmap` (`PROT_NONE`), makes the pages of the
 data segment touchable with `mprotect`, copies the segment to `data_base`
-(`0x100`, as the counting host's), and sets each string literal's static:
-packed bits, a static tag ORed with a block's address, or the result of
-the type's maker, the host's. `grow` makes more pages touchable, so an
-address past the memory faults with no check in the code. `copy` checks
+(`0x100`, as the counting host's), and sets each string literal's static
+to the result of the type's maker, the host's, unless the literal is a
+constant: packed bits, or a static tag ORed with a block's address.
+`grow` makes more pages touchable, so an address past the memory faults with no check in the code. `copy` checks
 both ranges first. The proofs run `addressing`, `outside` (addresses past
 the memory, a zero-length copy past it included) and `packed` (short and
 block literals, and every byte of the segment) against WASM with a memory
@@ -580,6 +581,42 @@ counted another, smaller compile, of `fjs/types/btree/set`. Every output
 is Node's. `-O3 -march=native`, a constant address of the memory and huge
 pages gained nothing. A build of the whole compiler with clang and LTO
 takes about 105 s on 4 cores.
+
+The C says what a C compiler can not see by itself (2026-12-23), since the
+runtime and its callers stand in different units and each constant was a
+static that `fjs_init` sets:
+
+- **A constant or a string literal whose value is known** before the
+  program runs is a `static const` in the shared header:
+  [`fjs/ir/c/known`](../../../fjs/ir/c/known/module.f.js). Such are 1,803
+  of the compiler's; the `drop` of a number constant then folds away.
+- **`__attribute__((const))` or `((pure))`** stands on the prototype of a
+  function that only computes, or only reads:
+  [`fjs/ir/c/effects`](../../../fjs/ir/c/effects/module.f.js). A function
+  with a loop or a recursion gets none, since C may drop a call of a marked
+  one, and the function might not end.
+- **A test of a tag above bit 31**, `(x & mask) == tag`, tests the field
+  shifted down, so that clang makes one range test of a chain of tags.
+
+The compile of `fjs/types/list` takes 26.88 G instructions in place of
+28.35 G, and the compiler has 18.8 MB of code in place of 22.0 MB. The
+compile of `fjs/stable.f.js` by the compiler built with clang and LTO, the
+four builds side by side, twice, every output Node's, in seconds:
+
+| Build | first | second |
+| --- | ---: | ---: |
+| neither | 817 | 807 |
+| PGO | 891 | 861 |
+| hints | 729 | 721 |
+| hints and PGO | 713 | 673 |
+
+PGO stays an option. It gains only with these hints, and depends much on
+what it counts: train it on a large compile, such as
+`--pgo '["compile","fjs/compiler/tokenizer/module.f.js","/tmp/o.js"]'`, not
+on a small one. clang needs its profile runtime (`libclang-rt-18-dev` on
+Ubuntu). Two hints of a probe are left out: `cold` on the heap's slow paths
+gained 0.8%, and needs a mark in the IR; an `extern const` view of what the
+owner's unit writes gained 1.2%, and is not standard C.
 
 The earlier rough estimate was 2–3 weeks to M3. c1–c4 are about a week of
 emitter and host work. c5–c7 depend on lowering time: building the
