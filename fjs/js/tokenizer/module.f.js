@@ -138,9 +138,9 @@ const lineTerminatorCodePoints = lineTerminators.map(one)
  * line terminator but the LF of a CRLF, which takes no column: its CR has
  * already started the line.
  *
- * @type {(previous: number | undefined) => (cp: number) => (metadata: TokenMetadata) => TokenMetadata}
+ * @type {(metadata: TokenMetadata, previous: number | undefined, cp: number) => TokenMetadata}
  */
-const next = previous => cp => metadata => {
+const next = (metadata, previous, cp) => {
     const { path, line, column } = metadata
     if (cp === lf && previous === cr) { return metadata }
     return lineTerminatorCodePoints.includes(cp)
@@ -148,17 +148,21 @@ const next = previous => cp => metadata => {
         : { path, line, column: column + 1 }
 }
 
-// Advances path/line/column by one code point.
-/** @type {(cp: number) => (cursor: _Cursor) => _Cursor} */
-const advanceMetadata = cp => ([metadata, previous]) => [next(previous)(cp)(metadata), cp]
-
 /**
  * The position past `cp`, read from `metadata`, `previous` the code point
  * before `cp` — a CRLF may be split across two tokens.
  *
  * @type {(metadata: TokenMetadata) => (previous: number | undefined) => (cp: readonly number[]) => TokenMetadata}
  */
-const advance = metadata => previous => cp => fold(advanceMetadata)(/** @type {_Cursor} */ ([metadata, previous]))(cp)[0]
+const advance = metadata => previous => cp => {
+    let at = metadata
+    let before = previous
+    for (const c of cp) {
+        at = next(at, before, c)
+        before = c
+    }
+    return at
+}
 
 /**
  * The position of each code point of the input, and the position past the
@@ -172,7 +176,7 @@ const advance = metadata => previous => cp => fold(advanceMetadata)(/** @type {_
 export const _positions = path => cp => {
     const start = { path, line: 1, column: 1 }
     /** @type {StateScan<number, _Cursor, TokenMetadata>} */
-    const step = (c, cursor) => [cursor[0], advanceMetadata(c)(cursor)]
+    const step = (c, [metadata, previous]) => [metadata, [next(metadata, previous, c), c]]
     return [...toArray(stateScan(step)(/** @type {_Cursor} */ ([start, undefined]))(cp)), advance(start)(undefined)(cp)]
 }
 
@@ -189,6 +193,7 @@ const innermost = templates => templates === null ? undefined : templates.first
  */
 const lex = path => cp => {
     const symbols = cp.map(symbol => ({ symbol, meta: null }))
+    // the tokens read, the last first
     /** @type {List<_Lexeme>} */
     let lexemes = empty
     let pos = 0
@@ -209,7 +214,7 @@ const lex = path => cp => {
                 start: metadata,
                 at: advance(metadata)(previous)(cp.slice(pos, match[1])),
             }
-            return { lexemes: toArray(lexemes), failure, final: advance(metadata)(previous)(cp.slice(pos)) }
+            return { lexemes: toArray(lexemes).toReversed(), failure, final: advance(metadata)(previous)(cp.slice(pos)) }
         }
         const [node, end] = match[1]
         const text = cp.slice(pos, end)
@@ -227,15 +232,15 @@ const lex = path => cp => {
                 templates = { first: { ...active, braces: active.braces - 1 }, tail: templates.tail }
             }
         }
-        lexemes = concat(lexemes)([{ kind, text, start: metadata, closed: ok }])
+        lexemes = { first: { kind, text, start: metadata, closed: ok }, tail: lexemes }
         metadata = advance(metadata)(previous)(text)
         pos = end
     }
     if (templates !== null) {
         const active = templates.first
-        return { lexemes: toArray(lexemes), failure: { number: false, start: active.start, at: metadata }, final: metadata }
+        return { lexemes: toArray(lexemes).toReversed(), failure: { number: false, start: active.start, at: metadata }, final: metadata }
     }
-    return { lexemes: toArray(lexemes), failure: null, final: metadata }
+    return { lexemes: toArray(lexemes).toReversed(), failure: null, final: metadata }
 }
 
 // -- layer 2: the JsToken stream --------------------------------------------
@@ -417,6 +422,7 @@ const failed = (message, metadata, end) => [at(end === undefined ? { kind: 'erro
  */
 export const tokenize = input => path => {
     const { lexemes, failure, final } = lex(path)(toArray(input))
+    // the tokens folded, the last first
     /** @type {List<JsTokenWithMetadata>} */
     let out = empty
     /** @type {_Trivia} */
@@ -439,7 +445,7 @@ export const tokenize = input => path => {
             continue
         }
         if (trivia !== null) {
-            out = concat(out)([at({ kind: trivia.kind }, trivia.metadata)])
+            out = { first: at({ kind: trivia.kind }, trivia.metadata), tail: out }
             trivia = null
         }
         if (kind === 'comment' && !lexeme.closed) {
@@ -458,9 +464,9 @@ export const tokenize = input => path => {
         if (jsToken.kind === 'error') {
             return failed(jsToken.message, start, final)
         }
-        out = concat(out)([at(jsToken, start)])
+        out = { first: at(jsToken, start), tail: out }
         if (jsToken.kind === '/*' && (jsToken.value.includes('\n') || jsToken.value.includes('\r'))) {
-            out = concat(out)([at({ kind: 'nl' }, start)])
+            out = { first: at({ kind: 'nl' }, start), tail: out }
         }
         previous = kind
     }
@@ -480,7 +486,7 @@ export const tokenize = input => path => {
             : failed('invalid token', failure.start, final)
     }
     if (trivia !== null) {
-        out = concat(out)([at({ kind: trivia.kind }, trivia.metadata)])
+        out = { first: at({ kind: trivia.kind }, trivia.metadata), tail: out }
     }
-    return concat(out)([at({ kind: 'eof' }, final)])
+    return toArray({ first: at({ kind: 'eof' }, final), tail: out }).toReversed()
 }

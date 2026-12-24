@@ -5,6 +5,7 @@
 import {
     toCodePointList,
     fromCodePointList,
+    codeUnits,
     stringToList,
     listToString,
     stringToCodePointList,
@@ -184,7 +185,18 @@ export const proof = {
             const codePoints = stringToCodePointList(inputString)
         }
     ],
+    codeUnits: () => {
+        const s = 'a\u{1f600}\ud800b'
+        assertEq(stringify(codeUnits(s)), stringify(toArray(stringToList(s))))
+        assertEq(stringify(codeUnits('')), '[]')
+    },
     codePointListToString: [
+        // more units than one call makes a string of, a pair across the cut
+        () => {
+            const s = `${'a'.repeat(255)}\u{1f600}${'b'.repeat(300)}`
+            assertEq(codePointListToString(stringToCodePointList(s)), s)
+            assertEq(codePointListToString(stringToCodePointList('c'.repeat(256))), 'c'.repeat(256))
+        },
         () => {
             const codePoints = [0x48, 0x65, 0x6C, 0x6C, 0x6F]
             const outputString = codePointListToString(codePoints)
