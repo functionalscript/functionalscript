@@ -404,12 +404,27 @@ const functionsOf = (block, holder) => [
             assumed('not a value')), assumed('not a value')))))],
     // The slot of the key `k` among the first `len` slots of the object's block at `p`, or `len` where it has none:
     // the same bits first, and the units where either key is not a short box, since a short box is the one box of
-    // its units (#4315's literals keep that).
+    // its units (#4315's literals keep that). A long key is told from most other long keys with no call, by `head`,
+    // the first eight bytes of its block: `find_long`.
     ['find_slot', fn([['p', address], ['len', items], ['k', string]], items, (p, len, k) => let_('probe', unseal(k), kb =>
+        if_(isShortBits(kb),
+            loop('key', [['j', keySlot, n(0n)]], j => if_(lt(j, len),
+                let_('at', memoryOf('load64', [slotOf(p, j)]), x => if_(eq(x, kb), j,
+                    if_(isShortBits(x), next('key', [['j', add(j, n(2n))]]),
+                        if_(call('self', 'same_key', [slotOf(p, j), k]), j, next('key', [['j', add(j, n(2n))]]))))),
+                len)),
+            let_('q', stringBlock(kb), q => if_(lt(memoryOf('load32', [q]), n(2n)),
+                call('self', 'find_long', [p, len, k, n(0xFFFF_FFFFn), memoryOf('load32', [q])]),
+                call('self', 'find_long', [p, len, k, n(0xFFFF_FFFF_FFFF_FFFFn), memoryOf('load64', [q])]))))))],
+    // The same for a long key `k`, whose block begins with the bytes `head` under `mask`: its length, and with it
+    // its first two units where it has two. A long key in a slot that begins otherwise is another key: its length
+    // is in those bytes, so that what a shorter block has past its units never makes two keys look alike.
+    ['find_long', fn([['p', address], ['len', items], ['k', string], ['mask', u(64)], ['head', u(64)]], items, (p, len, k, mask, head) => let_('probe', unseal(k), kb =>
         loop('key', [['j', keySlot, n(0n)]], j => if_(lt(j, len),
             let_('at', memoryOf('load64', [slotOf(p, j)]), x => if_(eq(x, kb), j,
-                if_(if_(isShortBits(x), isShortBits(kb), false_), next('key', [['j', add(j, n(2n))]]),
-                    if_(call('self', 'same_key', [slotOf(p, j), k]), j, next('key', [['j', add(j, n(2n))]]))))),
+                if_(if_(isShortBits(x), true_, eq(and(memoryOf('load64', [stringBlock(x)]), mask), head)),
+                    if_(call('self', 'same_key', [slotOf(p, j), k]), j, next('key', [['j', add(j, n(2n))]])),
+                    next('key', [['j', add(j, n(2n))]])))),
             len))))],
     // The value of `k` as an array index, an integer from 0 to 2³² − 2 written as JavaScript writes it (digits, no
     // leading zero), or -1 for any other key.

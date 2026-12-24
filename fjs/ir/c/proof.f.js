@@ -12,7 +12,7 @@ import { assert, assertEq, assertError, assertOk } from '../../asserts/module.f.
 import { add, call, f64, fn, lit, own, sealed, signature, u, unit } from '../module.f.js'
 import { check } from '../check/module.f.js'
 import { hosted, made, modules } from './testlib.f.js'
-import { emit, memoryPrelude, prelude } from './module.f.js'
+import { emit, header, memoryPrelude, prelude } from './module.f.js'
 
 /** The C text of a module that the checker takes. @type {(m: Module) => string} */
 const text = m => assertOk(emit(assertOk(check(m))))
@@ -1118,6 +1118,34 @@ export const proof = {
         })
         assert(t.includes('extern double fjsi_4_test_a_2d_b(void);') && t.includes('extern double fjsi_4_test_a_5f_b(void);'), t)
     },
+    // An export whose name is no C identifier is `fjsx_` and its name encoded, which no identifier's `fjs_` name is.
+    exportNames: () => {
+        const t = text({ imports: [], functions: [['a.b', same], ['1a', same], ['a_2e_b', same]], exports: ['a.b', '1a', 'a_2e_b'] })
+        assert(t.includes('\ndouble fjsx_a_2e_b(double p0_x);') && t.includes('\ndouble fjsx_1a(double p0_x);') && t.includes('\ndouble fjs_a_2e_b(double p0_x);'), t)
+    },
+    // The header names the entries of the module: its start, which every module has, its init and its exports, and not its own functions; the base of the memory only where it has one.
+    header: () => {
+        const h = assertOk(header(assertOk(check(modules.guarded))))
+        assert(h.includes('\nvoid fjs_start(void);\nvoid fjs_init(void);\ndouble fjs_readJ(void);\ndouble fjs_readK(void);\n') && !h.includes('fjs_memory_base') && !h.includes('one'), h)
+        const memory = assertOk(header(assertOk(check(modules.outside))))
+        assert(memory.includes('\nvoid fjs_start(void);\nuint8_t *fjs_memory_base(void);\nuint32_t fjs_read8(uint32_t p0_a);'), memory)
+        assertError(header(assertOk(check({ imports: [], functions: [['start', same]], exports: ['start'] }))))
+        // What the host gives, each once: the functions and the constant of `Host`, `Log`'s function, and the maker of `made`'s literal.
+        const given = assertOk(header(assertOk(check(hosted))))
+        assert(given.includes('\n/* What the host gives. */\nuint32_t fjsi_12_test_3a_host_kind(uint64_t p0_v);\n') && given.includes('\nextern const uint64_t fjsi_12_test_3a_host_origin;\n') && given.includes('\nvoid fjsi_11_test_3a_log_note(double p0_x);\n'), given)
+        assert(assertOk(header(assertOk(check(made)))).includes('(uint32_t p0_p, uint32_t p1_n);'))
+        // A literal that its type's encoding packs needs no maker: `packed`'s `make` is its interface's.
+        assertEq(assertOk(header(assertOk(check(modules.packed)))).split('fjsi_9_fjs_3a_l0_make(').length, 2)
+        const twice = assertOk(header(assertOk(check({ imports: [['A', { abi: 'test', types: [], functions: [['f', signature([], f64)]] }], ['B', { abi: 'test', types: [], functions: [['f', signature([], f64)]] }]], functions: [], exports: [] }))))
+        assertEq(twice.split('fjsi_4_test_f').length, 2)
+    },
+    // An export whose `fjs_` name is the program's own or its host's is `fjsx_` and its name encoded too.
+    reservedNames: () => {
+        const m = assertOk(check({ imports: [], functions: [['write', same], ['memory_base', same], ['max', same]], exports: ['write', 'memory_base', 'max'] }))
+        for (const t of [assertOk(emit(m)), assertOk(header(m))]) {
+            assert(t.includes('\ndouble fjsx_write(double p0_x);') && t.includes('\ndouble fjsx_memory_5f_base(double p0_x);') && t.includes('\ndouble fjs_max(double p0_x);'), t)
+        }
+    },
     // A debug build checks each address of a load or a store first, and is a release build else.
     debug: () => {
         const checked = assertOk(check(modules.outside))
@@ -1442,12 +1470,8 @@ export const proof = {
         '}',
     ])),
     refusals: {
-        exportName: () => assertEq(refused({ imports: [], functions: [['a.b', same]], exports: ['a.b'] }),
-            'the export a.b is no C identifier: not in the C emitter'),
         start: () => assertEq(refused({ imports: [], functions: [['start', same]], exports: ['start'] }),
             'the export start would be fjs_start, which starts the program: not in the C emitter'),
-        digitFirst: () => assertEq(refused({ imports: [], functions: [['1a', same]], exports: ['1a'] }),
-            'the export 1a is no C identifier: not in the C emitter'),
         clash: () => assertEq(refused({
             imports: [
                 ['A', { abi: 'test:ab', types: [], functions: [['f', signature([['x', f64]], f64)]] }],
