@@ -72,7 +72,7 @@
  */
 
 import { memory } from '../../l0/module.f.js'
-import { add, and, bool, call, constant, countsBits, rootMark, div, eq, false_, float, fn, hint, if_, int, le, let_, loop, lt, make, misuse, mul, n, next, or, shl, shr, signature, sub, true_, trunc_sat, u, unit } from '../../module.f.js'
+import { add, and, assumed, bool, call, constant, countsBits, rootMark, div, eq, false_, float, fn, hint, if_, int, le, let_, loop, lt, make, misuse, mul, n, next, or, shl, shr, signature, sub, true_, trunc_sat, u, unit } from '../../module.f.js'
 
 /** An address in the memory, of a block or of the state. */
 const address = u(32)
@@ -99,7 +99,7 @@ const token = u(48)
 const blockBits = /** @type {const} */ (0xFFFF_FFF8n)
 
 /** Whether a block's count `count` is of one owner; a count of 0 is a block that no one holds. @type {(count: Term) => Term} */
-const onlyOwner = count => if_(eq(count, n(0n)), misuse('count of 0'), eq(count, n(1n)))
+const onlyOwner = count => if_(eq(count, n(0n)), assumed('count of 0'), eq(count, n(1n)))
 
 /** The address of the block that box `b` names, whatever its tag and kind. @type {(b: Term) => Term} */
 const addressOf = b => and(b, n(blockBits))
@@ -1061,41 +1061,41 @@ const pagedFunctions = [
                                 stored('shrunk', field(cur, 0x18n), left,
                                     word(add(cur, mul(left, n(0x1_0000n))))))))))))],
     ['dup', fn([['b', box]], unit, b => let_('p', addressOf(b), p =>
-        if_(lt(p, n(8n)), misuse('not a block'),
+        if_(lt(p, n(8n)), assumed('not a block'),
             let_('at', sub(p, n(8n)), at =>
                 let_('count', memoryOf('load32', [at]), count =>
-                    if_(eq(count, n(0n)), misuse('count of 0'),
-                        if_(eq(count, n(0xFFFF_FFFFn)), misuse('a count past 32 bits'),
+                    if_(eq(count, n(0n)), assumed('count of 0'),
+                        if_(eq(count, n(0xFFFF_FFFFn)), assumed('a count past 32 bits'),
                             memoryOf('store32', [at, add(count, n(1n))]))))))))],
     ['drop', fn([['b', box]], bool, b => let_('p', addressOf(b), p =>
-        if_(lt(p, n(8n)), misuse('not a block'),
+        if_(lt(p, n(8n)), assumed('not a block'),
             let_('at', sub(p, n(8n)), at =>
                 let_('count', memoryOf('load32', [at]), count =>
-                    if_(eq(count, n(0n)), misuse('count of 0'),
+                    if_(eq(count, n(0n)), assumed('count of 0'),
                         let_('dropped', memoryOf('store32', [at, sub(count, n(1n))]), () =>
                             if_(eq(count, n(1n)), true_, false_))))))))],
     ['unique', fn([['b', box]], bool, b => let_('p', addressOf(b), p =>
-        if_(lt(p, n(8n)), misuse('not a block'), onlyOwner(memoryOf('load32', [sub(p, n(8n))])))))],
+        if_(lt(p, n(8n)), assumed('not a block'), onlyOwner(memoryOf('load32', [sub(p, n(8n))])))))],
     // the address of a block, for a read: the paged heap keeps no tag yet, so a box names its block by its address
     ['check', hint({ inline: 'always' }, fn([['b', box]], address, addressOf))],
     // a released block back to its page's free list, or a large block's pages to the runs; a page with no block left
     // becomes a run, and one that was full goes back to its class's list
     ['free', fn([['b', box]], unit, b => let_('p', addressOf(b), p =>
-        if_(lt(p, n(8n)), misuse('not a block'),
+        if_(lt(p, n(8n)), assumed('not a block'),
             let_('at', sub(p, n(8n)), at =>
                 if_(eq(memoryOf('load32', [at]), n(0n)),
                     let_('c', memoryOf('load8', [add(at, n(4n))]), c =>
-                        if_(eq(c, n(none)), misuse('a second free'),
+                        if_(eq(c, n(none)), assumed('a second free'),
                             let_('freed', memoryOf('store8', [add(at, n(4n)), n(none)]), () =>
                                 let_('page', and(p, n(0xFFFF_0000n)), page =>
                                     if_(eq(c, n(largeClass)), call('self', 'free_run', [page]),
-                                        if_(lt(c, n(40n)), call('self', 'free_small', [c, page, at, p]), misuse('not a block'))))))),
-                    misuse('free of a live block'))))))],
+                                        if_(lt(c, n(40n)), call('self', 'free_small', [c, page, at, p]), assumed('not a block'))))))),
+                    assumed('free of a live block'))))))],
     ['free_small', fn([['c', sizeClass], ['page', address], ['at', address], ['p', address]], unit, (c, page, at, p) =>
         stored('link', p, memoryOf('load32', [page]),
             stored('free', page, at,
                 let_('used', memoryOf('load32', [field(page, 8n)]), used =>
-                    if_(eq(used, n(0n)), misuse('no live block'),
+                    if_(eq(used, n(0n)), assumed('no live block'),
                         let_('left', sub(used, n(1n)), left =>
                             stored('counted', field(page, 8n), left,
                                 if_(eq(left, n(0n)),
@@ -1104,7 +1104,7 @@ const pagedFunctions = [
                                     if_(eq(memoryOf('load32', [field(page, 0x1Cn)]), n(0n)), listed(c, page), make([]))))))))))],
     ['free_run', fn([['page', address]], unit, page =>
         let_('k', memoryOf('load32', [field(page, 0x18n)]), k =>
-            if_(lt(k, n(1n)), misuse('not a block'), if_(le(k, n(lastPage)), call('self', 'insert_run', [page, k]), misuse('not a block')))))],
+            if_(lt(k, n(1n)), assumed('not a block'), if_(le(k, n(lastPage)), call('self', 'insert_run', [page, k]), assumed('not a block')))))],
 ]
 
 /**

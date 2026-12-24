@@ -31,12 +31,22 @@ import { patterns, v1EnabledTags } from '../string/short.f.js'
 import { STATIC_STRING, isStaticStringTerm, DYN_REF, FALSE, KIND, NULL, TRUE, UNDEFINED, blockTerm, isNumberTerm, isRefTerm } from '../box/module.f.js'
 import { debugIface as debugHeap, iface as heap } from '../heap/module.f.js'
 import {
-    and, bool, call, canon, constant, eq, f64, f64c, false_, float, fn, from_bits, hint, if_, int, let_,
+    and, assumed, bool, call, canon, constant, eq, f64, f64c, false_, float, fn, from_bits, hint, if_, int, let_,
     make, misuse, n, ne, only, or, own, seal, sealed, shr, signature, to_bits, true_, u, unit, unseal,
 } from '../../module.f.js'
 
 /** A value of unknown kind, as this module defines it. */
 export const any = sealed('Any', 'any')
+
+/**
+ * The names of Any's hooks and of the parts that they are written in:
+ * `dup_block`, `drop_block` and `drop_last` are in a module that knows the
+ * IR heap and in no other. A module that takes Any's hooks as its own
+ * takes each function so named.
+ *
+ * @type {readonly string[]}
+ */
+export const hookNames = ['isRef', 'dup', 'drop', 'dup_block', 'drop_block', 'drop_last', 'kind']
 
 /** A boolean of `any`. */
 const boolean = only(any, 'boolean')
@@ -132,7 +142,7 @@ export const heapDefines = {
  * @type {(pairs: readonly (readonly [bigint, bigint])[]) => (b: Term) => Term}
  */
 export const nibbleKind = pairs => b => let_('t', and(shr(b, n(48n)), n(0xFn)), t =>
-    pairs.reduceRight((rest, [nibble, k]) => if_(eq(t, n(nibble)), n(k), rest), misuse('not a value')))
+    pairs.reduceRight((rest, [nibble, k]) => if_(eq(t, n(nibble)), n(k), rest), assumed('not a value')))
 
 /**
  * NaNVM's nibbles, each L0's own kind, 4 string to 8 function: the host's
@@ -288,7 +298,7 @@ const stringsAlone = { pairs: stringNibbles, released: null, same: false, import
  * @type {(block: BlockOf, irRef: (b: Term) => Term) => (b: Term) => Term}
  */
 const dupOf = (block, irRef) => b => if_(call('self', 'isRef', [b]),
-    block !== null ? if_(irRef(b), let_('counted', call('Heap', 'dup', [block(b)]), () => b), call('Ref', 'dup_ref', [b]))
+    block !== null ? if_(irRef(b), call('self', 'dup_block', [b]), call('Ref', 'dup_ref', [b]))
         : call('Ref', 'dup_ref', [b]),
     b)
 
@@ -300,16 +310,22 @@ const dupOf = (block, irRef) => b => if_(call('self', 'isRef', [b]),
  * references, before the Heap's `free` takes the block. Every other box
  * needs nothing.
  *
- * @type {(block: BlockOf, irRef: (b: Term) => Term, released: HeapHolds['released']) => (b: Term) => Term}
+ * @type {(block: BlockOf, irRef: (b: Term) => Term) => (b: Term) => Term}
  */
-const dropOf = (block, irRef, released) => b => if_(call('self', 'isRef', [b]),
-    block !== null ? if_(irRef(b),
-        boxOf(block, b, p => if_(call('Heap', 'drop', [p]),
-            released === null ? call('Heap', 'free', [p]) : let_('released', released(b, p), () => call('Heap', 'free', [p])),
-            make([]))),
-        call('Ref', 'drop_ref', [b]))
+const dropOf = (block, irRef) => b => if_(call('self', 'isRef', [b]),
+    block !== null ? if_(irRef(b), call('self', 'drop_block', [b]), call('Ref', 'drop_ref', [b]))
         : call('Ref', 'drop_ref', [b]),
     make([]))
+
+/**
+ * The last owner of the block of the IR heap that the box `b` names, given
+ * up, where `p` is the box that `block` answered for it: `released` gives
+ * up what the block holds, where it holds references, and the Heap's
+ * `free` takes the block.
+ *
+ * @type {(released: HeapHolds['released']) => (b: Term, p: Term) => Term}
+ */
+const lastOf = released => (b, p) => released === null ? call('Heap', 'free', [p]) : let_('released', released(b, p), () => call('Heap', 'free', [p]))
 
 /**
  * The function `root_constant` where `block` is given: a constant of the
@@ -407,8 +423,16 @@ const moduleOf = (refKind, heap, block, holds, check = null) => {
             // Whether bits are a dynamic reference: two bit operations, which the inline pass writes into each hook that asks.
             ['isRef', hint({ inline: 'always' }, fn([['b', u(64)]], bool, b => isRefTerm(b)))],
             // Hooks over bits: count a reference through Ref, or through the Heap where it is one, pass every other box through.
+            // Each is tests of the bits and one call, so that a call with a number, a boolean or a short string, which is
+            // most calls, saves no register and enters no frame. A block of the IR heap goes on to `dup_block` or
+            // `drop_block`, which count it, and its last owner from there to `drop_last`, which gives up what it holds.
             ['dup', fn([['b', u(64)]], u(64), dupOf(block, irRef))],
-            ['drop', hint({ inline: 'always' }, fn([['b', u(64)]], unit, dropOf(block, irRef, holds.released)))],
+            ['drop', hint({ inline: 'always' }, fn([['b', u(64)]], unit, dropOf(block, irRef)))],
+            ...(block === null ? [] : /** @type {const} */ ([
+                ['dup_block', fn([['b', u(64)]], u(64), b => let_('counted', call('Heap', 'dup', [block(b)]), () => b))],
+                ['drop_block', fn([['b', u(64)]], unit, b => boxOf(block, b, p => if_(call('Heap', 'drop', [p]), call('self', 'drop_last', [b, p]), make([]))))],
+                ['drop_last', fn([['b', u(64)], ['p', u(64)]], unit, lastOf(holds.released))],
+            ])),
             // L0's kind from the box: numbers, short bigints, references (by `refKind`), short strings, then scalar tags.
             ['kind', fn([['v', any]], int(0n, 8n), v => let_('b', unseal(v), b =>
                 if_(isNumberTerm(b), n(3n),

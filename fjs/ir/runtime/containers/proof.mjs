@@ -5,7 +5,8 @@
  * through the Heap's imports. The engine is the effect: the IR runs no
  * WebAssembly, and the modules meet only there. On the debug paged heap,
  * which counts its live blocks and traps on a freed one, and on the
- * release paged heap: an empty array, growth past the capacity by `push`
+ * release paged heap, as checked and after the
+ * [assume pass](../../assume/module.f.js): an empty array, growth past the capacity by `push`
  * and by `array_append`, a long string of the IR heap held twice, an item
  * past the end, a string that outlives its array, an array in an array, a
  * builder dropped before its `array_seal`, a caught throw, and an array of
@@ -18,11 +19,12 @@
  * Prefer `node --test` for this file
  * ([fjs/AGENTS.md §1.6](../../../AGENTS.md#16-a-host-proof-is-for-an-effect-and-for-nothing-else)).
  *
- * @import { Module } from '../../types.ts'
+ * @import { Checked, Module } from '../../types.ts'
  */
 
 import { assert, assertEq, assertOk } from '../../../asserts/module.f.js'
 import { write } from '../../../media/wasm/binary/write/module.f.js'
+import { assume } from '../../assume/module.f.js'
 import { check } from '../../check/module.f.js'
 import { lifetime } from '../../lifetime/module.f.js'
 import { emit } from '../../wasm/module.f.js'
@@ -34,14 +36,24 @@ import { withHeap as strings } from '../string/heap.f.js'
 import { pack } from '../string/short.f.js'
 import { IR_ARRAY, checkedWithArrays, withArrays } from './module.f.js'
 
-/** A module's WebAssembly module, after the lifetime pass, compiled once. @type {(m: Module) => WebAssembly.Module} */
-const compile = m => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(assertOk(lifetime(m))))))))
+/** A module as the checker answers it, after the lifetime pass. @type {(m: Module) => Checked} */
+const checkedOf = m => assertOk(check(assertOk(lifetime(m))))
 
-const debugHeap = compile(checkedPaged)
-const releaseHeap = compile(paged)
-const debugArrays = compile(checkedWithArrays)
-const releaseArrays = compile(withArrays)
-const stringModule = compile(strings)
+/** A checked module's WebAssembly module, compiled once. @type {(m: Checked) => WebAssembly.Module} */
+const compile = m => new WebAssembly.Module(new Uint8Array(write(emit(m))))
+
+const checkedHeap = checkedOf(paged)
+const checkedArrays = checkedOf(withArrays)
+const checkedStrings = checkedOf(strings)
+
+const debugHeap = compile(checkedOf(checkedPaged))
+const releaseHeap = compile(checkedHeap)
+const assumedHeap = compile(assume(checkedHeap))
+const debugArrays = compile(checkedOf(checkedWithArrays))
+const releaseArrays = compile(checkedArrays)
+const assumedArrays = compile(assume(checkedArrays))
+const stringModule = compile(checkedStrings)
+const assumedStrings = compile(assume(checkedStrings))
 
 /** Whether `f` throws: a trap, or a failure of the host's. @type {(f: () => unknown) => boolean} */
 const fails = f => {
@@ -66,12 +78,13 @@ const short = text => BigInt.asIntN(64, assertOk(pack(Array.from({ length: text.
 /**
  * The arrays, String's `concat` and `length`, and the heap's `live` where
  * it counts its blocks, on a new host's memory with the heap `heapModule`
- * and Any's module that holds arrays `arrayModule`.
+ * and Any's module that holds arrays `arrayModule`, and String's `stringModule`.
  *
  * @param {WebAssembly.Module} heapModule
  * @param {WebAssembly.Module} arrayModule
+ * @param {WebAssembly.Module} stringModule
  */
-const load = (heapModule, arrayModule) => {
+const load = (heapModule, arrayModule, stringModule) => {
     // The host reserves the module's data segment and scratch, as `fjs.layout` asks.
     const { data, scratch, entries } = layoutOf(arrayModule)
     const raw = hostOf([], data, entries, scratch)
@@ -135,14 +148,19 @@ const load = (heapModule, arrayModule) => {
 const deep = 30_000
 
 /**
- * Each step on the heap `heapModule` with Any's module `arrayModule`:
- * every array that a step makes is dropped by its end, and on a heap that
- * counts its blocks the count is back where the step began.
+ * Each step on the heap `heapModule` with Any's module `arrayModule` and
+ * String's `stringModule`, which are `trusting` where the assume pass took
+ * their assumed traps away: there no step hands in what only such a trap
+ * refuses, since a release build answers nothing defined for it. Every
+ * array that a step makes is dropped by its end, and on a heap that counts
+ * its blocks the count is back where the step began.
  *
- * @type {(heapModule: WebAssembly.Module, arrayModule: WebAssembly.Module) => void}
+ * @type {(heapModule: WebAssembly.Module, arrayModule: WebAssembly.Module, stringModule: WebAssembly.Module, trusting: boolean) => void}
  */
-const steps = (heapModule, arrayModule) => {
-    const { a, h, concat, length, unit, live, brackets, memory } = load(heapModule, arrayModule)
+const steps = (heapModule, arrayModule, stringModule, trusting) => {
+    const { a, h, concat, length, unit, live, brackets, memory } = load(heapModule, arrayModule, stringModule)
+    /** `f` fails at an assumed trap, which a trusting build does not have. @type {(f: () => unknown) => void} */
+    const refused = f => assert(trusting || fails(f))
     /** `step`, and then as many blocks live as before it. @type {(step: () => void) => void} */
     const clean = step => {
         const before = live?.()
@@ -268,8 +286,8 @@ const steps = (heapModule, arrayModule) => {
     // is the same as itself and as no other array, the host's neither
     clean(() => {
         const host = h.own([1.5, 'ab'])
-        assert(fails(() => a.length(host)))
-        assert(fails(() => a.item(host, 0)))
+        refused(() => a.length(host))
+        refused(() => a.item(host, 0))
         const mixed = arrayOf(1, [num(1.5)])
         const other = arrayOf(0, [])
         assertEq(a.same(mixed, mixed), 1)
@@ -367,10 +385,10 @@ const steps = (heapModule, arrayModule) => {
     // an object of the host's is misuse for `find`, `key`, `length` and `item` (S2)
     clean(() => {
         const host = h.own({ x: 1.5, abcdefg: 'y' })
-        assert(fails(() => a.length(host)))
-        assert(fails(() => a.find(host, short('x'))))
-        assert(fails(() => a.item(host, 0)))
-        assert(fails(() => a.key(host, 1)))
+        refused(() => a.length(host))
+        refused(() => a.find(host, short('x')))
+        refused(() => a.item(host, 0))
+        refused(() => a.key(host, 1))
         a.forget(host)
     })
     // `ir_object` of an object of the IR heap answers the same owner, and of one of the host's is misuse (S2: the host
@@ -457,7 +475,7 @@ const steps = (heapModule, arrayModule) => {
     // `join` of an array of the host's is misuse (S2)
     clean(() => {
         const host = h.own(['a', 'b'])
-        assert(fails(() => a.join(host, short(','))))
+        refused(() => a.join(host, short(',')))
         a.forget(host)
     })
     // a forged header is a misuse: a length past the capacity
@@ -466,13 +484,15 @@ const steps = (heapModule, arrayModule) => {
         const view = new DataView(memory.buffer)
         const p = Number(f & BLOCK)
         view.setUint32(p, 2, true)
-        assert(fails(() => a.length(f)))
+        refused(() => a.length(f))
         view.setUint32(p, 1, true)
         a.forget(f)
     })
 }
 
 export const proof = {
-    debug: () => steps(debugHeap, debugArrays),
-    release: () => steps(releaseHeap, releaseArrays),
+    debug: () => steps(debugHeap, debugArrays, stringModule, false),
+    release: () => steps(releaseHeap, releaseArrays, stringModule, false),
+    // the release build after the assume pass: it emits, and every answer but an assumed trap is the same
+    assumed: () => steps(assumedHeap, assumedArrays, assumedStrings, true),
 }
