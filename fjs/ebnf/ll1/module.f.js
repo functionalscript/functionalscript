@@ -358,6 +358,7 @@ const selection = (firsts, otherwise) => {
         .flatMap(([f, i]) => f.map((cut, k) => /** @type {const} */ ([cut, k % 2 === 0, i])))
         .toSorted(([a, opens], [b, other]) => a === b ? Number(opens) - Number(other) : a < b ? -1 : 1)
     const cuts = bounds.map(([cut]) => cut)
+    /** @type {readonly number[]} */
     const runs = [otherwise, ...bounds.map(([, opens, i]) => opens ? i : otherwise)]
     const search = bsearch(cuts.length)
     return symbol => runs[Number(search(mid => symbol < cuts[Number(mid)] ? -1 : 1))]
