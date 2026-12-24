@@ -80,3 +80,26 @@ export const arrayMethod = (o, a) => o.every?.(a)
 
 /** The same of `filter`. @type {(o: any, a: any) => unknown} */
 export const arrayFilter = (o, a) => o.filter?.(a)
+
+/**
+ * A call of a guarded chain in parentheses, which a short circuit does not
+ * skip: where `o` is `undefined` or `null`, the call of `undefined`.
+ *
+ * @type {(o: any, a: any) => unknown}
+ */
+export const escaped = (o, a) => (o?.f)(a)
+
+/** The same after further steps, with a spread. @type {(o: any, a: any) => unknown} */
+export const escapedSpread = (o, a) => (o?.a.f)(...[a, 2])
+
+/** The same after a guarded call. @type {(o: any, a: any) => unknown} */
+export const escapedCall = (o, a) => (o.f?.(a).f)(a)
+
+/** The same of methods, an L1 body of one argument and one of any. @type {(o: any, a: any) => unknown} */
+export const escapedMethod = (o, a) => [(o?.at)(a), (o?.slice)(a)]
+
+/** The arguments are done before the call of `undefined` throws: `a.x` throws first where `a` is `undefined`. @type {(o: any, a: any) => unknown} */
+export const escapedOrder = (o, a) => (o?.f)(a.x)
+
+/** A call after a short circuit that is always taken. @type {(a: any) => unknown} */
+export const escapedNone = a => (/** @type {any} */ (undefined)?.f)(a)

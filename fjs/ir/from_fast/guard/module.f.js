@@ -10,11 +10,10 @@
  * @import { _LowerValue, _Scope } from '../types.ts'
  */
 
-import { assertNotNullish } from '../../../asserts/module.f.js'
-import { ok } from '../../../types/result/module.f.js'
+import { mapOk } from '../../../types/result/module.f.js'
 import { typeOf } from '../../check/module.f.js'
 import { any, kinds } from '../../l0/module.f.js'
-import { constant, match, only } from '../../module.f.js'
+import { match, only } from '../../module.f.js'
 import { show } from '../../print/module.f.js'
 import { choiceOf } from '../flow/module.f.js'
 import { asAny, isFloat } from '../numbers/module.f.js'
@@ -25,23 +24,37 @@ import { localOf } from '../view/module.f.js'
  * A member read or a call that goes on by `step`, as the read or call of
  * what it goes on from: `a.b.c` is `(a.b).c` and `o.f(x)` is `(o.f)(x)`,
  * since FunctionalScript has no `this`, and a guarded call `f?.(x)` the
- * guarded call of what it goes on from, with the steps after it. `null`
- * for a step that is asserted, which this slice does not lower.
+ * guarded call of what it goes on from, with the steps after it. The call
+ * of a chain in parentheses, `(o?.k)(x)`, is the call of what the chain
+ * gives where nothing short-circuits it.
  *
- * @type {(v: Value, step: Step<Value>) => Value | null}
+ * @type {(v: Value, step: Step<Value>) => Value}
  */
 export const unstep = (v, step) => {
     // A guarded call takes the steps after it, which it short-circuits.
     if (step[0] === '|?.()') { return step.length === 2 ? ['?.()', v, step[1]] : ['?.()', v, step[1], step[2]] }
-    /** @type {Value | null} */
-    const head = step[0] === '|.' ? ['.', v, step[1]] : step[0] === '|()' ? ['()', v, step[1]] : null
-    return head === null || step.length === 2 ? head : unstep(head, step[2])
+    /** @type {Value} */
+    const head = step[0] === '|.' ? ['.', v, step[1]] : ['()', v, step[1]]
+    return step.length === 2 ? head : unstep(head, step[2])
 }
+
+/**
+ * What a chain gives where it is short-circuited: `undefined`, or, where
+ * the steps end with the call of the chain in parentheses, `(o?.k)(x)`,
+ * which a short circuit does not skip, the call of `undefined`, which does
+ * its arguments and then throws, as JavaScript does.
+ *
+ * @type {(step: Step<Value> | null) => Value}
+ */
+const skipped = step => step === null ? undefined
+    : step[0] === '|!()' ? ['()', undefined, step[1]]
+    : skipped(step.length === 2 ? null : step[2])
 
 /**
  * `o?.k` or `f?.(...)`, and the steps after it, in a program that links
  * L1: `undefined` where `o` is `undefined` or `null`, which short-circuits
- * the whole chain, arguments included, and else what `first` makes of a
+ * the whole chain, arguments included, but not a call of the chain in
+ * parentheses (`skipped`), and else what `first` makes of a
  * binding that stands for `o` at its other kinds, named `o.value`, and the
  * steps after it. `o` is read once, where it stands.
  *
@@ -62,13 +75,12 @@ export const guarded = (lowerValue, scope, receiver, first, step, what) => {
         /** @type {readonly string[]} */
         const nullish = held.filter(k => k === 'undefined' || k === 'null')
         const others = held.filter(k => !nullish.includes(k))
-        const undefined_ = constant('Any', 'undefined')
-        if (others.length === 0) { return ok(undefined_) }
+        const none = () => lowerValue(s, skipped(step))
+        if (others.length === 0) { return none() }
         // A binding of no FAST binding stands for the receiver where it is no `undefined` or `null`.
         const id = standIn(s)
         const head = first(id)
         const read = step === null ? head : unstep(head, step)
-        if (read === null) { return no(`a guarded or asserted step after ${what} is not in this slice`) }
         const base = localOf(x, '?.')
         const binder = `${base}.value`
         if (nullish.length === 0) { return lowerValue(standsFor(s, id, ['term', y]), read) }
@@ -76,7 +88,8 @@ export const guarded = (lowerValue, scope, receiver, first, step, what) => {
         const narrowed = { ...s, ir: { ...s.ir, locals: [...s.ir.locals, [binder, only(any, ...others)]] } }
         const inner = standsFor(narrowed, id, ['local', binder])
         const body = lowerValue(inner, read)
-        return body[0] === 'error' ? body : ok(match(x, [[nullish, null, undefined_], [others, binder, body[1]]]))
+        if (body[0] === 'error') { return body }
+        return mapOk(/** @type {(u: Term) => Term} */ (u => match(x, [[nullish, null, u], [others, binder, body[1]]])))(none())
     })
 }
 
@@ -102,8 +115,7 @@ export const guardedMethod = (lowerValue, scope, receiver, name, items, step) =>
         const ref = ['ref', id]
         /** @type {Value} */
         const called = ['()', ['.', ref, name], items]
-        // FAST escapes a chain by an asserted call, `(o?.k)(x)`, only right after a guarded read, never after a guarded call.
-        const read = step === null ? called : assertNotNullish(unstep(called, step))
+        const read = step === null ? called : unstep(called, step)
         /** @type {Value} */
         const isArray = ['instanceof', ref, 'Array']
         /** @type {Value} */

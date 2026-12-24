@@ -431,6 +431,7 @@ const program = unwrap(lower({}, { ...l1Runtime(errors), l1 })(fast, imports))
 | a condition, of `?:`, `if`, `&&`, `\|\|` and `??`, that is not a `bool` | `l1.toBoolean` of it |
 | `o.k`, `o[0]`, of `any`, a float or a boolean | `l1.get` |
 | `o?.k` and the steps after it | a `match` of `o`: `undefined` where it is `undefined` or `null`, which short-circuits the whole chain, and the read and the steps of `o.value` else |
+| `(o?.k)(x)`, a call of a guarded chain in parentheses | the same `match`, whose arm of `undefined` and `null` is the call of `undefined`: it does the arguments and then throws, as JavaScript does |
 | `o.charCodeAt(...)`, `o.at(...)`, `o.every(...)`, `o.filter(...)`, of a receiver of `any`, a float or a boolean | `l1.charCodeAt(o, x)`, `l1.at`, `l1.every`, `l1.filter`, of the receiver and one argument, `undefined` where a string or an array omitted it, extra arguments and spreads evaluated left to right and then dropped past the first for that body; a receiver of any other kind calls `o`'s own member with the arguments as the call passed them; `l1.requireObjectCoercible(o)` first where `o` may be `undefined` or `null` and an argument is no literal, binding or arrow |
 | `o.f(...)` of another member function of the [specification](../../../spec/built-ins/member-functions/README.md) (`isAllowedCall`), in a program | `l1.fMethod(o, args)`, L1's body of it (now the array callbacks `map`, `flatMap`, `some`, `find`, `findIndex`, `findLast`, `findLastIndex`, `reduce`, `reduceRight`; the array members `includes`, `indexOf`, `lastIndexOf`, `slice`, `concat`, `join`, `flat`, `with`, `toReversed`, `toSpliced`; and the string reads `includes`, `indexOf`, `lastIndexOf`, `slice`, `concat`, `charAt`, `codePointAt`, `substring`, `startsWith`, `endsWith`), with `args` the array of the arguments as the call passed them, spreads spread and a missing one no `undefined`; it answers JavaScript's for an array or a string and calls `o`'s own member otherwise; `l1.requireObjectCoercible(o)` first where `o` may be `undefined` or `null` and an argument is no literal, binding or arrow; a name with no body in L1 is refused, `the member function f is not in this slice` |
 | a call or a value of the helpers `charCodeAt` and `slice`, whose bodies the compiler recognizes | the module's one function value of `l1.charCodeAt` or `l1.sliceMethod`: `charCodeAt` of the receiver and the position, `sliceMethod` of the receiver and exactly `start` and `end` as one array, `undefined` where the call omitted one, as the helper `(s, start, end) => s.slice(start, end)` calls the method |
@@ -442,9 +443,8 @@ const program = unwrap(lower({}, { ...l1Runtime(errors), l1 })(fast, imports))
 [`link`](./link/module.f.js) merges the program with the bodies of L1 that it
 reaches, itself or through others of L1, under `l1.` names, L1's
 constants first, so that the program is one module and one WASM module.
-L1 exports nothing there. `+x` of one operand, `?.()` and a
-guarded step after `?.` are refused in a program, and so is an export that
-is not a function.
+L1 exports nothing there. `+x` of one operand is refused in a program, and
+so is an export that is not a function.
 
 ### Closures
 

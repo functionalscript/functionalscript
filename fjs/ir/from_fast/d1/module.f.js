@@ -600,13 +600,31 @@ const grouped = xs => {
  *   readonly from: OrderedMap<string>,
  *   readonly edges: OrderedMap<readonly string[]>,
  *   readonly edgeCount: number,
- *   readonly next: readonly string[],
+ *   readonly next: List<string>,
  *   readonly queued: OrderedMap<boolean>,
  * }} State
  */
 
 /** The points-to set of a node. @type {(pts: OrderedMap<readonly string[]>, n: string) => readonly string[]} */
 const ptsOf = (pts, n) => at(n)(pts) ?? []
+
+/**
+ * The strings of `xs` that `old` does not hold, in their order: both are
+ * sorted, so one pass over the two finds them.
+ *
+ * @type {(old: readonly string[], xs: readonly string[]) => readonly string[]}
+ */
+const newIn = (old, xs) => {
+    if (old.length === 0) { return xs }
+    /** @type {List<string>} */
+    let found = null
+    let i = 0
+    for (const x of xs) {
+        while (i < old.length && cmp(old[Number(i)])(x) < 0) { i = i + 1 }
+        if (i >= old.length || old[Number(i)] !== x) { found = { first: x, tail: found } }
+    }
+    return toArray(reverse(found))
+}
 
 /**
  * `xs` added to `n`'s set, `n` queued for the next round where it grew,
@@ -618,13 +636,14 @@ const add = (st, n, xs, src) => {
     const old = ptsOf(st.pts, n)
     const grown = union(old, xs)
     if (grown.length === old.length) { return st }
-    const from = xs.reduce((m, x) => old.includes(x) || at(`${x}@${n}`)(m) !== null ? m : setReplace(`${x}@${n}`)(src)(m), st.from)
+    // A site has a first source at a node once it is in the node's set, so only the new ones take one.
+    const from = newIn(old, xs).reduce((m, x) => setReplace(`${x}@${n}`)(src)(m), st.from)
     const queued = at(n)(st.queued) !== null
     return {
         ...st,
         pts: setReplace(n)(grown)(st.pts),
         from,
-        next: queued ? st.next : [...st.next, n],
+        next: queued ? st.next : { first: n, tail: st.next },
         queued: queued ? st.queued : setReplace(n)(true)(st.queued),
     }
 }
@@ -689,15 +708,15 @@ export const solve = (facts, budget) => {
         from: null,
         edges: grouped(facts.flatMap(f => f[0] === 'copy' ? [/** @type {const} */ ([f[1], f[2]])] : [])),
         edgeCount: facts.filter(f => f[0] === 'copy').length,
-        next: toArray(mapEntries(pts)).map(([k]) => k),
+        next: toArray(mapEntries(pts)).reduce((l, [k]) => /** @type {List<string>} */ ({ first: k, tail: l }), /** @type {List<string>} */ (null)),
         queued: null,
     }
     let steps = 0
     let rounds = 0
-    while (st.next.length > 0 && steps <= budget) {
+    while (st.next !== null && steps <= budget) {
         rounds = rounds + 1
-        const work = st.next
-        st = { ...st, next: [], queued: null }
+        const work = toArray(reverse(st.next))
+        st = { ...st, next: null, queued: null }
         for (const n of work) {
             steps = steps + 1
             for (const [k, dst] of at(n)(loads) ?? []) { st = loadOf(st, slots, n, k, dst) }
@@ -706,7 +725,7 @@ export const solve = (facts, budget) => {
         }
     }
     const nodes = toArray(mapEntries(named)).length
-    return { pts: st.pts, from: st.from, slots, steps, rounds, nodes, edges: st.edgeCount, exhausted: st.next.length > 0 }
+    return { pts: st.pts, from: st.from, slots, steps, rounds, nodes, edges: st.edgeCount, exhausted: st.next !== null }
 }
 
 /** @typedef {readonly [string, Reason, string, string]} Found A site that must be an object, why, where, and what that is. */
