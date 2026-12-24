@@ -1,0 +1,189 @@
+/**
+ * The known bits of a typed term's value, and the patterns of a sealed
+ * type's words that they prove
+ * ([declared-shapes.md](../../../../doc/sasha-gil/ir/declared-shapes.md#known-bits)).
+ *
+ * The IR's integers are exact and its operators do not wrap: a bit
+ * operator takes unsigned integers, a shift's count is below 64, and a
+ * `shl` whose result needs more than one word is refused
+ * ([operators](../operators/module.f.js)). So what is known here is known
+ * of the value, whatever word a target keeps it in. A term that this
+ * module does not read is known by its type's range alone, and by nothing
+ * where that range may be negative.
+ *
+ * Nothing here names a runtime, a variant or a layout.
+ *
+ * @module
+ *
+ * @import { Stack } from '../../../types/stack_walk/types.ts'
+ * @import { Type, Typed } from '../../types.ts'
+ * @import { Free, Known, Of, Pattern, Shapes } from './types.ts'
+ */
+
+import { asInt, equal, never } from '../../module.f.js'
+
+/** All 64 bits. */
+const all = 0xFFFF_FFFF_FFFF_FFFFn
+
+/** Nothing known. @type {Known} */
+export const unknown = [0n, 0n]
+
+/** The least `2^k - 1` at or above `v`, for `v >= 0`. @type {(v: bigint) => bigint} */
+const ones = v => v === 0n ? 0n : (1n << BigInt(v.toString(2).length)) - 1n
+
+/**
+ * What is known of an integer from `lo` to `hi`: the bits above the highest
+ * in which the two ends differ, which every value between them shares. An
+ * integer that may be negative, or that needs more than 64 bits, is not
+ * known at all.
+ *
+ * @type {(lo: bigint, hi: bigint) => Known}
+ */
+export const ofRange = (lo, hi) => {
+    if (lo < 0n || hi > all) { return unknown }
+    const shared = all ^ ones(lo ^ hi)
+    return [shared & (all ^ lo), shared & lo]
+}
+
+/** What a type tells of its values: an integer's range, a brand's width, and nothing of any other type. @type {(t: Type) => Known} */
+const ofType = t => {
+    const i = asInt(t)
+    return i === null ? unknown : ofRange(i[1], i[2])
+}
+
+/** Two facts of one value: what either knows. @type {(a: Known, b: Known) => Known} */
+const both = ([az, ao], [bz, bo]) => [az | bz, ao | bo]
+
+/** One fact of either of two values: what both know alike. @type {(a: Known, b: Known) => Known} */
+const either = ([az, ao], [bz, bo]) => [az & bz, ao & bo]
+
+/** The locals that a `let` or an arm binds, the nearest first. @typedef {Stack<readonly [string, Known]>} Locals */
+
+/** What is known of a local: of the nearest of its name, and nothing of one bound outside the term. @type {(locals: Locals, name: string) => Known} */
+const local = (locals, name) => locals === null ? unknown
+    : locals.top[0] === name ? locals.top[1]
+    : local(locals.rest, name)
+
+/** A shift's count where it is a literal below 64, or `null`. @type {(x: Typed) => bigint | null} */
+const countOf = ([, t]) => t[0] === 'lit' && typeof t[2] === 'bigint' && 0n <= t[2] && t[2] < 64n ? t[2] : null
+
+/**
+ * What is known of a typed term's value, with `locals` bound around it.
+ * A literal is known whole, `or` and `and` bit by bit, a shift by a
+ * literal count by its places, a `let` and a local by the bound term, and
+ * a `match` by what every arm that gives a value knows alike. Each is
+ * joined with what the term's type tells. A `block` or a `loop` is known
+ * by its type alone, since a `br` may give its value.
+ *
+ * @type {(locals: Locals, x: Typed) => Known}
+ */
+const ofTerm = (locals, [type, t]) => {
+    /** @type {(k: Known) => Known} */
+    const typed = k => both(k, ofType(type))
+    switch (t[0]) {
+        case 'lit': { return typeof t[2] === 'bigint' && 0n <= t[2] && t[2] <= all ? [all ^ t[2], t[2]] : unknown }
+        case 'get': { return typed(local(locals, t[1])) }
+        case 'let': { return typed(ofTerm({ top: [t[1], ofTerm(locals, t[2])], rest: locals }, t[3])) }
+        case 'match': {
+            /** @type {readonly Known[]} */
+            const arms = t[2].flatMap(([, binder, body]) => equal(body[0], never) ? []
+                : [ofTerm(binder === null ? locals : { top: [binder, unknown], rest: locals }, body)])
+            const [first, ...rest] = arms
+            return typed(first === undefined ? unknown : rest.reduce(either, first))
+        }
+        case 'op': {
+            const [, name, xs] = t
+            const [x, y] = xs
+            if (x === undefined || y === undefined || xs.length !== 2) { return typed(unknown) }
+            const [az, ao] = ofTerm(locals, x)
+            switch (name) {
+                case 'or': { const [bz, bo] = ofTerm(locals, y); return typed([az & bz, ao | bo]) }
+                case 'and': { const [bz, bo] = ofTerm(locals, y); return typed([az | bz, ao & bo]) }
+                case 'shl': {
+                    const k = countOf(y)
+                    return typed(k === null ? unknown : [((az << k) | ((1n << k) - 1n)) & all, (ao << k) & all])
+                }
+                case 'shr': {
+                    const k = countOf(y)
+                    return typed(k === null ? unknown : [(az >> k) | (all ^ (all >> k)), ao >> k])
+                }
+                default: { return typed(unknown) }
+            }
+        }
+        default: { return typed(unknown) }
+    }
+}
+
+/** What is known of a typed term's value. @type {(x: Typed) => Known} */
+export const known = x => ofTerm(null, x)
+
+/** Whether every word that `k` allows is in the pattern: each bit of its mask is known, and as its value has it. @type {(k: Known, p: Pattern) => boolean} */
+export const matches = ([zero, one], [mask, value]) => ((zero | one) & mask) === mask && (one & mask) === value
+
+/** Whether no word is in both patterns: a bit that both masks read, which their values have differently. @type {(a: Pattern, b: Pattern) => boolean} */
+export const excludes = ([am, av], [bm, bv]) => (am & bm & (av ^ bv)) !== 0n
+
+/** A pattern as a message shows it. @type {(p: Pattern) => string} */
+const shown = ([mask, value]) => `0x${mask.toString(16)}/0x${value.toString(16)}`
+
+/**
+ * Why a declaration of shapes is not well formed, or `null`: each mask and
+ * value fits the carrier, a value sets no bit outside its mask, each
+ * variant is one of the type's, a type that counts declares an owner, and
+ * each pattern of `free` excludes each of `owners`, so that a word of
+ * `free` is never an owner.
+ *
+ * @type {(shapes: Shapes, of: Of) => string | null}
+ */
+export const malformed = ({ owners, free }, { variants, bits, counts }) => {
+    const carrier = (1n << BigInt(bits)) - 1n
+    /** @type {(p: Pattern) => string | null} */
+    const bad = p => {
+        const [mask, value] = p
+        return mask < 0n || mask > carrier ? `the mask of ${shown(p)} does not fit ${bits} bits`
+            : (value & mask) !== value ? `the value of ${shown(p)} sets a bit outside its mask`
+            : null
+    }
+    /** @type {(f: Free) => string | null} */
+    const badFree = ([variant, mask, value]) => {
+        /** @type {Pattern} */
+        const p = [mask, value]
+        const o = owners.find(owner => !excludes(p, owner))
+        return !variants.includes(variant) ? `${variant} is no variant of the type`
+            : o !== undefined ? `${variant}'s ${shown(p)} does not exclude the owner ${shown(o)}`
+            : bad(p)
+    }
+    /** @type {readonly (string | null)[]} */
+    const found = [
+        counts && owners.length === 0 ? 'a type that counts declares an owner' : null,
+        ...owners.map(bad),
+        ...free.map(badFree),
+    ]
+    const first = found.find(x => x !== null)
+    return first === undefined ? null : first
+}
+
+/**
+ * Whether a typed term's value is provably a word of `free` of one of the
+ * variants `held`, and so no owner under a well-formed declaration.
+ *
+ * @type {(shapes: Shapes, held: readonly string[], x: Typed) => boolean}
+ */
+export const isFree = ({ free }, held, x) => {
+    const k = known(x)
+    return free.some(([variant, mask, value]) => held.includes(variant) && matches(k, [mask, value]))
+}
+
+/**
+ * Whether the word of a new owner is provably one of `owners`: the
+ * literal `tag` ORed with an 8-aligned address of `width` bits, whose
+ * bits from 3 to `width - 1` the call gives and nothing here knows.
+ *
+ * @type {(shapes: Shapes, tag: bigint, width: bigint) => boolean}
+ */
+export const isOwner = ({ owners }, tag, width) => {
+    const address = (1n << width) - 8n
+    /** @type {Known} */
+    const k = [all ^ (tag | address), tag & (all ^ address)]
+    return owners.some(p => matches(k, p))
+}
