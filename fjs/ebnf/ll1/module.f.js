@@ -26,11 +26,10 @@
  * @import { FirstMap, Mapping, Parser, RewriteSet } from './types.ts'
  * @import { List } from '../../types/list/types.ts'
  * @import { OrderedMap } from '../../types/ordered_map/types.ts'
- * @import { _FirstSets, _FirstState, _Follow, _Follows, _FollowWalk, _Frame, _Mappers, _Names, _Reach, _RepeatFrame, _Visit } from './private.ts'
+ * @import { _FirstSets, _FirstState, _Follow, _Follows, _FollowWalk, _Frame, _Mapper, _Mappers, _Names, _Prepared, _Reach, _RepeatFrame, _Shape, _Visit } from './private.ts'
  */
 
 import { assert, assertNotNullish } from '../../asserts/module.f.js'
-import { concat } from '../../types/list/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
 import { definedEntries, definedValues } from '../../types/object/module.f.js'
 import { entry as ownEntry } from '../../types/object/entry/module.f.js'
@@ -38,8 +37,9 @@ import { contains, difference, empty, intersection, union } from '../../types/ra
 import { error, ok } from '../../types/result/module.f.js'
 import { contains as visiting, empty as noNames, set as visit } from '../../types/string_set/module.f.js'
 import { _nullable as nullable, emptyTagMap, eofSymbol, isSymbol, matchRule, toData, validate } from '../data/module.f.js'
+import { bsearch } from '../../types/function/compare/module.f.js'
 import { min as minNumber } from '../../types/number/min/module.f.js'
-import { walkFold } from '../../types/stack_walk/module.f.js'
+import { fromBottom, walkFold } from '../../types/stack_walk/module.f.js'
 import { empty as emptyMap, mapGet, mapHas, mapSet } from '../../types/map/module.f.js'
 import { at, empty as emptyOrdered, fromEntries as fromEntriesMap, setReduce, setReplace } from '../../types/ordered_map/module.f.js'
 
@@ -343,17 +343,69 @@ const mappersOf = names => set => set.reduce(
     noMappers)
 
 /**
+ * Which branch of a variant a symbol selects: the first sets of its branches
+ * cut the symbols into runs, and each run has one answer, so a selection is
+ * one search however many branches there are. No symbol begins two branches,
+ * or the variant is refused as a conflict, so the run's answer is the one
+ * branch that begins there, and `otherwise` where none does.
+ *
+ * @type {(firsts: readonly (readonly [RangeSet, number])[], otherwise: number) => (symbol: number) => number}
+ */
+const selection = (firsts, otherwise) => {
+    // Each boundary of a set opens a run of its branch or closes one. Where one closes as another opens, the opening
+    // comes last, which is the one the search finds.
+    const bounds = firsts
+        .flatMap(([f, i]) => f.map((cut, k) => /** @type {const} */ ([cut, k % 2 === 0, i])))
+        .toSorted(([a, opens], [b, other]) => a === b ? Number(opens) - Number(other) : a < b ? -1 : 1)
+    const cuts = bounds.map(([cut]) => cut)
+    const runs = [otherwise, ...bounds.map(([, opens, i]) => opens ? i : otherwise)]
+    const search = bsearch(cuts.length)
+    return symbol => runs[Number(search(mid => symbol < cuts[Number(mid)] ? -1 : 1))]
+}
+
+/**
+ * The rules the machine enters, each read once: what it holds in place of
+ * the names a rule spells are the rules' numbers in `names`, and what a
+ * lookahead is asked is prepared, so entering a rule looks nothing up by
+ * name. A repetition of at most zero rounds never enters its item, which
+ * `names` may leave out; `-1` stands there.
+ *
+ * @type {(ruleSet: RuleSet, isNullable: (name: string) => boolean, first: OrderedMap<RangeSet>, names: readonly string[], mappers: _Mappers) => readonly _Prepared[]}
+ */
+const prepare = (ruleSet, isNullable, first, names, mappers) => {
+    const numbers = fromEntriesMap(names.map((name, i) => [name, i]))
+    /** @type {(name: string) => number} */
+    const number = name => at(name)(numbers) ?? -1
+    /** @type {RuleVisitor<_Shape>} */
+    const shape = {
+        set: s => ({ kind: 'set', accepts: contains(s) }),
+        sequence: items => ({ kind: 'sequence', items: items.map(number) }),
+        // The branch the lookahead selects, else the one that matches
+        // empty — the last such, as `emptyTagMap` in `../data` names it.
+        variant: branches => {
+            const all = definedEntries(branches)
+            const otherwise = all.findLastIndex(([, item]) => isNullable(item))
+            return {
+                kind: 'variant',
+                branches: all.map(([tag, item]) => /** @type {const} */ ([tag, number(item)])),
+                select: selection(all.map(([, item], i) => [get(item)(first), i]), otherwise),
+                otherwise,
+            }
+        },
+        repeat: (min, max, item) => ({ kind: 'repeat', min, max, item: number(item), starts: contains(max === 0 ? empty : get(item)(first)) }),
+    }
+    return names.map(name => ({ shape: matchRule(shape)(assertNotNullish(ownEntry(ruleSet, name))), mapper: mapGet(mappers, name) }))
+}
+
+/**
  * A node as it comes into existence: its rule's mapping applied where the
  * rule has one, the node itself where it has none. What a mapping takes was
  * typed from its rule where the mapping was made; the cast is that typing's
  * receipt, since the machine builds nodes untyped.
  *
- * @type {(mappers: _Mappers) => (name: string, node: unknown) => unknown}
+ * @type {(mapper: _Mapper | undefined, node: unknown) => unknown}
  */
-const emitBy = mappers => (name, node) => {
-    const f = mapGet(mappers, name)
-    return f === undefined ? node : f(/** @type {never} */ (node))
-}
+const emit = (mapper, node) => mapper === undefined ? node : mapper(/** @type {never} */ (node))
 
 /**
  * The machine, for a set already validated. A match is a walk over an
@@ -377,7 +429,8 @@ const build = (ruleSet, empty, entry, mappers, greedy) => {
     const names = namesOf(reach(ruleSet)({ seen: noNames, order: null }, entry).order)
     const first = firstMapOf(ruleSet, isNullable)(names).sets
     checkFollow(ruleSet, first, isNullable, names, greedy)
-    const emit = emitBy(mappers)
+    const rules = prepare(ruleSet, isNullable, first, names, mappers)
+    const root = names.indexOf(entry)
     return (symbols, start = 0) => {
         const { length } = symbols
         assert(isSafeInteger(start) && start >= 0 && start <= length, ['start outside the input', start, length])
@@ -406,17 +459,6 @@ const build = (ruleSet, empty, entry, mappers, greedy) => {
         }
 
         /**
-         * Whether the symbol at `pos` is in `s`. Past the consumed end of
-         * input there is no symbol, so nothing accepts it.
-         *
-         * @type {(s: RangeSet) => (pos: number) => boolean}
-         */
-        const accepts = s => pos => pos <= length && contains(s)(symbolAt(pos))
-
-        /** @type {(name: string) => (pos: number) => boolean} */
-        const starts = name => accepts(get(name)(first))
-
-        /**
          * Consuming a symbol contributes the symbol as it arrived, its
          * metadata with it; the end of input has no element to contribute,
          * so its node is empty.
@@ -433,46 +475,49 @@ const build = (ruleSet, empty, entry, mappers, greedy) => {
          * one may match empty, which is how `times(3)([])` matches empty
          * three times.
          *
+         * Past the consumed end of input there is no symbol, so no
+         * optional round starts there.
+         *
          * @type {(frame: _RepeatFrame, pos: number) => _Visit}
          */
         const round = (frame, pos) => {
-            const name = assertNotNullish(ownEntry(frame, 'name'))
-            const { min, max, item, rounds, count } = frame
-            return [pos, count < min || (count < max && starts(item)(pos))
+            const { mapper, shape: { min, max, item, starts }, rounds, count } = frame
+            return [pos, count < min || (count < max && pos <= length && starts(symbolAt(pos)))
                 ? ['push', frame, item]
-                : ok(emit(name, toArray(rounds)))]
+                : ok(emit(mapper, fromBottom(rounds)))]
         }
 
         /**
-         * Enters the rule `name` at `pos`. A rule is entered before its first
-         * symbol is consumed, so the lookahead only ever selects — a
-         * variant's branch, a repetition's next round — and every invocation
-         * builds a node of its own.
+         * Enters the rule numbered `rule` at `pos`. A rule is entered before
+         * its first symbol is consumed, so the lookahead only ever selects —
+         * a variant's branch, a repetition's next round — and every
+         * invocation builds a node of its own. Past the consumed end of
+         * input there is no symbol: nothing accepts it, and a variant is
+         * left the branch that matches empty.
          *
-         * @type {(pos: number, name: string) => _Visit}
+         * @type {(pos: number, rule: number) => _Visit}
          */
-        const enter = (pos, name) => {
-            /** @type {RuleVisitor<_Visit>} */
-            const v = {
-                set: s => accepts(s)(pos) ? [pos + 1, ok(emit(name, leafAt(pos)))] : [pos, error(pos)],
-                sequence: items => [pos, items.length === 0
-                    ? ok(emit(name, []))
-                    : ['push', { kind: 'sequence', name, items, index: 0, done: [] }, items[0]]],
-                // The branch the lookahead selects, else the one that
-                // matches empty — the last such, as `emptyTagMap` in
-                // `../data` names it.
-                variant: branches => {
-                    const all = definedEntries(branches)
-                    const branch = all.find(([, item]) => starts(item)(pos))
-                        ?? all.findLast(([, item]) => isNullable(item))
-                    return [pos, branch === undefined
-                        ? error(pos)
-                        : ['push', { kind: 'variant', name, tag: branch[0] }, branch[1]]]
-                },
-                repeat: (min, max, item) =>
-                    round({ kind: 'repeat', name, min, max, item, rounds: null, count: 0 }, pos),
+        const enter = (pos, rule) => {
+            const { mapper, shape } = rules[Number(rule)]
+            switch (shape.kind) {
+                case 'set': {
+                    return pos <= length && shape.accepts(symbolAt(pos)) ? [pos + 1, ok(emit(mapper, leafAt(pos)))] : [pos, error(pos)]
+                }
+                case 'sequence': {
+                    const { items } = shape
+                    return [pos, items.length === 0
+                        ? ok(emit(mapper, []))
+                        : ['push', { kind: 'sequence', mapper, items, index: 0, done: [] }, items[0]]]
+                }
+                case 'variant': {
+                    const branch = pos <= length ? shape.select(symbolAt(pos)) : shape.otherwise
+                    if (branch === -1) { return [pos, error(pos)] }
+                    const [tag, item] = shape.branches[Number(branch)]
+                    return [pos, ['push', { kind: 'variant', mapper, tag }, item]]
+                }
+                // `'repeat'`, the one kind left
+                default: { return round({ kind: 'repeat', mapper, shape, rounds: null, count: 0 }, pos) }
             }
-            return matchRule(v)(assertNotNullish(ownEntry(ruleSet, name)))
         }
 
         /**
@@ -484,16 +529,18 @@ const build = (ruleSet, empty, entry, mappers, greedy) => {
         const resume = (pos, top, ast) => {
             switch (top.kind) {
                 case 'sequence': {
+                    const { mapper, items } = top
                     const done = [...top.done, ast]
                     const index = top.index + 1
-                    return [pos, index < top.items.length
-                        ? ['push', { ...top, index, done }, top.items[Number(index)]]
-                        : ok(emit(assertNotNullish(ownEntry(top, 'name')), done))]
+                    return [pos, index < items.length
+                        ? ['push', { kind: 'sequence', mapper, items, index, done }, items[Number(index)]]
+                        : ok(emit(mapper, done))]
                 }
-                case 'variant': { return [pos, ok(emit(assertNotNullish(ownEntry(top, 'name')), [top.tag, ast]))] }
+                case 'variant': { return [pos, ok(emit(top.mapper, [top.tag, ast]))] }
                 // `'repeat'`, the one kind left: every frame is built above
                 default: {
-                    return round({ ...top, rounds: concat(top.rounds)([ast]), count: top.count + 1 }, pos)
+                    const { mapper, shape, rounds, count } = top
+                    return round({ kind: 'repeat', mapper, shape, rounds: { top: ast, rest: rounds }, count: count + 1 }, pos)
                 }
             }
         }
@@ -506,7 +553,7 @@ const build = (ruleSet, empty, entry, mappers, greedy) => {
          */
         const physical = pos => minNumber(pos, length)
 
-        const result = walkFold({ enter, resume })(start)(entry)
+        const result = walkFold({ enter, resume })(start)(root)
         // LL(1) committed to every choice on the way to an error, so there
         // is nothing to rewind and retry: the first failure is the match's.
         return result[0] === 'error'
