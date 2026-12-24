@@ -25,6 +25,7 @@ import { compose } from '../../types/function/module.f.js'
 import { concat } from '../../types/string/module.f.js'
 import { fromStateScan } from '../../types/function/operator/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
+import { generate } from '../../types/array/generate/module.f.js'
 
 import {
     decoder,
@@ -286,6 +287,14 @@ export const stringToList = s => {
 }
 
 /**
+ * The UTF-16 code units of a string as an array: what {@link stringToList}
+ * lists, for a reader of the whole string.
+ *
+ * @type {(s: string) => readonly U16[]}
+ */
+export const codeUnits = s => generate(s.length, i => s.charCodeAt(i))
+
+/**
  * Converts a string to a list of Unicode code points (CodePoint).
  * This function first converts the string to a list of UTF-16 code units (U16) using `stringToList`,
  * then it converts the UTF-16 code units to Unicode code points using `toCodePointList`. This is useful for handling
@@ -421,9 +430,16 @@ export const codeUnitToString = codeUnit => String.fromCharCode(codeUnit)
 export const listToString = compose(map(codeUnitToString))(concat)
 
 /**
+ * How many code units one call of `String.fromCharCode` is given: enough
+ * that a call costs little per unit, and few enough for any host's limit on
+ * the arguments of a call.
+ */
+const unitBlock = /** @type {const} */ (256)
+
+/**
  * Converts a list of Unicode code points (CodePoint) to a string.
- * This function first converts the list of Unicode code points to a list of UTF-16 code units using `fromCodePointList`,
- * then it uses `listToString` to reconstruct the string from the UTF-16 code units.
+ * This function first converts the list of Unicode code points to UTF-16 code units, as `fromCodePointList` does,
+ * then it reconstructs the string from the UTF-16 code units, as `listToString` does, a block of them at a time.
  *
  * @param {List<CodePoint>} input - A list of Unicode code points (`CodePoint`).
  * @returns {string} A string representing the characters encoded by the input code points.
@@ -435,8 +451,13 @@ export const listToString = compose(map(codeUnitToString))(concat)
  * const outputString = codePointListToString(codePoints)
  * ```
  */
-export const codePointListToString = input =>
-    listToString(fromCodePointList(input))
+export const codePointListToString = input => {
+    const points = toArray(input)
+    /** @type {readonly U16[]} */
+    const units = points.every(isBmpCodePoint) ? points : points.flatMap(point => codePointToUtf16(point))
+    return units.length <= unitBlock ? String.fromCharCode(...units)
+        : concat(generate(Math.ceil(units.length / unitBlock), k => String.fromCharCode(...units.slice(k * unitBlock, (k + 1) * unitBlock))))
+}
 
 /**
  * Converts a single Unicode code point to a string — the scalar counterpart of
