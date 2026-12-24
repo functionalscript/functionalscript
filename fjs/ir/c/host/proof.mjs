@@ -159,6 +159,43 @@ const initDriver = [
     '',
 ].join('\n')
 
+/** A function that throws a string of the heap, made as it runs, and one that a host calls after it. */
+const throwingCall = [
+    '/** @type {(x: any) => any} */',
+    "export const fail = x => { throw x + 'defghijklmn' }",
+    '/** @type {(x: any) => any} */',
+    "export const after = x => x + 'nopqrstuvwxyz'",
+    '',
+].join('\n')
+
+/**
+ * A driver that calls `fail` twice, and between the calls makes another
+ * string of the heap, which would take the place of a value thrown that the
+ * recover freed.
+ */
+const callDriver = [
+    '#include "host.h"',
+    'static sigjmp_buf top;',
+    'static void thrown(void) {',
+    '    uint64_t v;',
+    '    if (sigsetjmp(top, 1) == 0) { fjsx_fail(fjs_string_ascii("abc")); printf("no throw\\n"); return; }',
+    '    if (sigsetjmp(top, 1) != 0 || !fjs_thrown(&v)) { printf("trap: %s\\n", fjs_trap_reason); return; }',
+    '    uint64_t other = fjs_after(fjs_string_ascii("klm"));',
+    '    fjs_write(stdout, v); printf("\\n");',
+    '    fjs_write(stdout, other); printf("\\n");',
+    '}',
+    'int main(void) {',
+    '    fjs_catch = &top;',
+    '    if (sigsetjmp(top, 1) != 0) { printf("trap: %s\\n", fjs_trap_reason); return 0; }',
+    '    fjs_start();',
+    '    fjs_init();',
+    '    thrown();',
+    '    thrown();',
+    '    return 0;',
+    '}',
+    '',
+].join('\n')
+
 /** Builds `checked` with the host and `main` by each compiler, and answers what each run writes. @type {(checked: import('../../types.ts').Checked, main: string) => readonly string[]} */
 const runs = (checked, main) => {
     const host = new URL('./', import.meta.url).pathname
@@ -196,5 +233,11 @@ export const proof = {
         // L1's text of the error, which its table takes from NaNVM's error.rs, not V8's
         const thrown = /** @type {const} */ ('TypeError: Cannot convert undefined or null to object')
         for (const out of runs(program(throwing), initDriver)) { assert.equal(out, `throw ${written(thrown)}\n`) }
+    },
+    // The recover after a throw keeps a value of the heap that the call threw, and the program runs on.
+    callThrow: () => {
+        if (compilers.length === 0) { return }
+        const once = `${written('abcdefghijklmn')}\n${written('klmnopqrstuvwxyz')}\n`
+        for (const out of runs(program(throwingCall), callDriver)) { assert.equal(out, `${once}${once}`) }
     },
 }

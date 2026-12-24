@@ -7,15 +7,8 @@
  * @module
  */
 
+import { bitsOf } from '../../../types/number/module.f.js'
 import { SHORT_MOST } from '../../runtime/box/module.f.js'
-
-/** The bits of a number's box: its IEEE bits, with every NaN the one NaN. @type {(x: number) => bigint} */
-const floatBits = x => {
-    if (Number.isNaN(x)) { return 0x7ff8000000000000n }
-    const v = new DataView(new ArrayBuffer(8))
-    v.setFloat64(0, x, true)
-    return v.getBigUint64(0, true)
-}
 
 /** Bits as `fjs_write` writes them. @type {(b: bigint) => string} */
 const bits = b => `bits ${b.toString(16).padStart(16, '0')}`
@@ -28,7 +21,7 @@ const bits = b => `bits ${b.toString(16).padStart(16, '0')}`
  * @type {(v: unknown) => string}
  */
 export const written = v => {
-    if (typeof v === 'number') { return bits(floatBits(v)) }
+    if (typeof v === 'number') { return bits(bitsOf(v)) }
     if (typeof v === 'string') { return ['string', ...Array.from({ length: v.length }, (_, k) => v.charCodeAt(k).toString(16).padStart(4, '0'))].join(' ') }
     if (typeof v === 'bigint') {
         const m = v < 0n ? -v : v

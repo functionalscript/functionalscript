@@ -153,8 +153,7 @@ const unnamed = b => {
     return Buffer.concat(parts)
 }
 
-/** wasm2c's C name of a WASM name, as wabt 1.0.39 mangles it, and back. */
-const mangled = name => name.replace(/[^A-Za-z0-9_]/g, c => `0x${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`)
+/** The WASM name of wasm2c's C name, as wabt 1.0.39 mangles it. */
 const unmangled = name => name.replace(/0x([0-9A-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)))
 
 /** The directory of wasm2c's runtime, `wasm-rt-impl.c`, of the wasm2c on the PATH, or `null`. */

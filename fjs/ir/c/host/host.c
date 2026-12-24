@@ -61,20 +61,26 @@ uint64_t fjs_object(uint32_t n, const char *const *keys, const uint64_t *values)
     return fjsx_any_2e_object_5f_seal(b);
 }
 
-/* Whether bits are a value of the IR heap's, as the JavaScript host's `isIrValueBits`: a static string, or a reference of kind 9 to 13. */
-static int fjs_of_ir(uint64_t b) {
-    if ((b & UINT64_C(0xffffffff00000007)) == FJS_STATIC_STRING) { return 1; }
+/* Whether bits are a reference to a block of the IR heap, of kind 9 to 13, which its counts and roots keep. */
+static int fjs_of_heap(uint64_t b) {
     if ((b & FJS_REF_TAG) != FJS_DYN_REF) { return 0; }
     uint64_t k = (b >> 48) & 0xf;
     return k >= 9 && k <= 13;
 }
 
-uint32_t fjs_root(uint64_t v) { return fjs_of_ir(v) ? fjsx_heap_2e_root(v) : UINT32_MAX; }
+/* Whether bits are a value of the IR's, as the JavaScript host's `isIrValueBits`: one of the heap, or a static string, which no root keeps. */
+static int fjs_of_ir(uint64_t b) { return (b & UINT64_C(0xffffffff00000007)) == FJS_STATIC_STRING || fjs_of_heap(b); }
+
+uint32_t fjs_root(uint64_t v) { return fjs_of_heap(v) ? fjsx_heap_2e_root(v) : UINT32_MAX; }
 
 int fjs_thrown(uint64_t *v) {
     if (fjsx_heap_2e_has_5f_thrown() == 0) { return 0; }
-    *v = fjsx_heap_2e_take_5f_thrown();
+    uint64_t t = fjsx_heap_2e_take_5f_thrown();
+    /* The recover frees what no root holds, so a value of the heap waits in a root that no call owns. */
+    int held = fjs_of_heap(t);
+    uint32_t h = held ? fjsx_heap_2e_hold(t) : 0;
     fjsx_heap_2e_recover_5f_to(0);
+    *v = held ? fjsx_heap_2e_unroot(h) : t;
     return 1;
 }
 
