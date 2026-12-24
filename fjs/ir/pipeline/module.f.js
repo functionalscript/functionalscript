@@ -29,7 +29,12 @@
  * 5. `ready` answers what an emitter reads: the module, and what every
  *    emitter prepares in the same way, which is the
  *    [string literals and their data segment](./literals/module.f.js) and
- *    the [table of codes](./codes/module.f.js). It is last: `assume` takes literals away, and `hooks` copies them.
+ *    the [table of codes](./codes/module.f.js). It is last: `assume`
+ *    takes literals away, and `hooks` copies them.
+ *
+ * A build that bounds the size of each function runs the chain once a
+ * round: the [budget rounds](./rounds/module.f.js) say what each round
+ * lowers again and what follows it.
  *
  * @module
  *

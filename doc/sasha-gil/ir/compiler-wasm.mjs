@@ -10,6 +10,7 @@ import { l1Runtime, l1Whole, sourceOf } from '../../../fjs/ir/from_fast/testlib.
 import { errorTable } from '../../../fjs/ir/from_fast/link/module.f.js'
 import { readL1 } from '../../../fjs/ir/from_fast/bundle/module.mjs'
 import { cChecked, cRelease, readyOf, wasmChecked, wasmRelease } from '../../../fjs/ir/pipeline/module.f.js'
+import { firstRound, loweringOf, verdict } from '../../../fjs/ir/pipeline/rounds/module.f.js'
 import { emit } from '../../../fjs/ir/wasm/module.f.js'
 import { emitUnits, header, isUnitName } from '../../../fjs/ir/c/module.f.js'
 import { code, write } from '../../../fjs/media/wasm/binary/write/module.f.js'
@@ -155,38 +156,29 @@ const toC = checked => {
     return [all, all.reduce((n, [, text]) => n + text.length, 0), sizes]
 }
 
-/** The start of the name of an export's body, which its bracket calls. */
-const bracketed = 'bracket.body.'
-
 /**
- * The output of a round, each limit in `limits` by name, else `inlineLimit`:
- * it lowers again only the functions in `halved`, whose limit the last round
- * halved, and keeps the others as `made`, what the rounds before made them.
- * Where a body passes the budget, the next round halves its limit.
+ * The output of the rounds from `now` on, the `round`th: the budget rounds
+ * of the pass pipeline say what a round lowers again and what follows it
+ * (fjs/ir/pipeline/rounds), as they do for the driver, fjs/ir/build.
  *
- * @type {<T>(emitted: import('./compiler-wasm.types.ts').Emitted<T>, round: number, limits: ReadonlyMap<string, number>, made: ReadonlyMap<string, import('../../../fjs/ir/types.ts').Fn>, halved: ReadonlySet<string>) => T}
+ * @type {<T>(emitted: import('./compiler-wasm.types.ts').Emitted<T>, round: number, now: import('../../../fjs/ir/pipeline/rounds/types.ts').Round) => T}
  */
-const compileRound = (emitted, round, limits, made, halved) => {
-    const lowered = take('lower', lowerMade({}, { ...runtime, inlineLimit: name => limits.get(name) ?? inlineLimit, reuse: name => halved.has(name) ? undefined : made.get(name) })(fast))
+const compileRound = (emitted, round, now) => {
+    const lowered = take('lower', lowerMade({}, { ...runtime, ...loweringOf(inlineLimit, now) })(fast))
     // The program lowers with D1, the lowering's default; what D1 decided for its object literals:
     // sites, literals, objects, products, truncations, budget, steps.
     mark('D1', lowered.d1)
-    const all = new Map([...made, ...lowered.made])
     const [output, size, sizes] = emitted(take('pipeline', readyOf(profile)(lowered.module)))
     mark('emit', [round, size])
-    // An export's body is in its bracket, which the Heap's enter and leave wrap.
-    const over = sizes.filter(([, n]) => n > budget).map(([name, n]) => /** @type {const} */ ([name.startsWith(bracketed) ? name.slice(bracketed.length) : name, n]))
-    if (over.length === 0) { return output }
-    mark('over budget', over)
-    for (const [name] of over) {
-        if (!all.has(name) || (limits.get(name) ?? inlineLimit) === 0) { throw new Error(`${name}: its body passes ${budget} bytes with nothing more to outline`) }
-    }
-    const next = new Map([...limits, ...over.map(([name]) => /** @type {const} */ ([name, Math.floor((limits.get(name) ?? inlineLimit) / 2)]))])
-    return compileRound(emitted, round + 1, next, all, new Set(over.map(([name]) => name)))
+    const next = verdict(inlineLimit, budget, now, lowered.made, sizes)
+    if (next[0] === 'done') { return output }
+    if (next[0] === 'stuck') { throw new Error(`${next[1]}: its body passes ${budget} bytes with nothing more to outline`) }
+    mark('over budget', next[1])
+    return compileRound(emitted, round + 1, next[2])
 }
 if (target === 'c') {
     const dir = /** @type {string} */ (out)
-    const files = compileRound(toC, 1, new Map(), new Map(), new Set())
+    const files = compileRound(toC, 1, firstRound)
     mkdirSync(dir, { recursive: true })
     // The build takes every unit in the directory: one of an earlier run with more units would define functions twice.
     for (const name of readdirSync(dir)) { if (isUnitName(name)) { rmSync(join(dir, name)) } }
@@ -194,7 +186,7 @@ if (target === 'c') {
     mark('out', [dir, files.length])
     process.exit(0)
 }
-const bytes = compileRound(toWasm, 1, new Map(), new Map(), new Set())
+const bytes = compileRound(toWasm, 1, firstRound)
 if (out !== undefined) {
     writeFileSync(out, bytes)
     mark('out', [out, bytes.length])
