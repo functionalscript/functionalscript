@@ -599,7 +599,7 @@ static uint64_t fjshost_command_readdir(uint64_t payload) {
 
 /* Whether a byte stays as it is in a file URL's path, as Node's `pathToFileURL` and the URL parser leave it. */
 static int fjshost_url_plain(uint8_t c) {
-    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || strchr("-._~/!$&'()*+,;=:@", c) != NULL;
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || strchr("-._/!$&'()*+,;=:@", c) != NULL;
 }
 
 /* The file URL of an absolute path, of the text that Node reads it as: what is no UTF-8 in it is U+FFFD. */
