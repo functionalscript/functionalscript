@@ -10,6 +10,7 @@ import {
     ARRAY, FUNCTION, NULL, NUMBER, STRING, UNDEFINED, asNumber, buildArray, item, join, kind, length, substring,
 } from '../../l0/module.f.js'
 import { error } from '../error/module.f.js'
+import { stringEqual } from '../native/module.f.js'
 import {
     _argumentOf, _bounded, call, _callbackOf, _ownCall, _positionOf, _relative, strictEquals, stringLess, toBoolean,
     toIntegerOrInfinity, toNumber, toString, _unitsIndex,
@@ -207,15 +208,19 @@ const sameValueZero = (a, b) => strictEquals(a, b) || (kind(a) === NUMBER && kin
 /**
  * The first index from `from`, stepping by `step`, whose item of the array
  * `o` equals `x`, by {@link sameValueZero} where `zero`, else by `===`:
- * -1 where none.
+ * -1 where none. The kind of `x` is asked once, and a string is compared
+ * with the strings among the items alone, since most searches are for one.
  *
  * @type {(o: unknown, x: unknown, from: number, step: number, zero: boolean) => number}
  */
 const itemIndex = (o, x, from, step, zero) => {
     const n = length(o)
+    const text = kind(x) === STRING
     let r = { i: from, hit: false }
     while (!r.hit && r.i >= 0 && r.i < n) {
-        r = (zero ? sameValueZero(item(o, r.i), x) : strictEquals(item(o, r.i), x)) ? { i: r.i, hit: true } : { i: r.i + step, hit: false }
+        const y = item(o, r.i)
+        const equal = text ? kind(y) === STRING && stringEqual(y, x) : zero ? sameValueZero(y, x) : strictEquals(y, x)
+        r = equal ? { i: r.i, hit: true } : { i: r.i + step, hit: false }
     }
     return r.hit ? r.i : -1
 }
