@@ -124,11 +124,12 @@
  *
  * @module
  *
- * @import { Checked, CheckedFn, Int, Interface, OpName, Param, Sealed, Type, Typed, TypedArm } from '../types.ts'
+ * @import { Checked, CheckedFn, Int, OpName, Param, Type, Typed, TypedArm } from '../types.ts'
  * @import { Result } from '../../types/result/types.ts'
  * @import { Ready } from '../pipeline/types.ts'
  * @import { OrderedMap } from '../../types/ordered_map/types.ts'
  * @import { List } from '../../types/list/types.ts'
+ * @import { Literals } from '../pipeline/literals/types.ts'
  * @import { _CType, _Callee, _Code, _Constant, _Decl, _EmitTerm, _Env, _Literal, _Local, _Pieces, _Sealed, _Sequence, _Target } from './private.ts'
  * @import { Known } from './known/types.ts'
  */
@@ -139,11 +140,11 @@ import { isNegativeZero } from '../../types/number/is_negative_zero/module.f.js'
 import { at, empty, fromEntries, setReplace } from '../../types/ordered_map/module.f.js'
 import { error, ok } from '../../types/result/module.f.js'
 import { concat } from '../../types/list/module.f.js'
-import { stringToList } from '../../text/utf16/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
 import { asInt, compareIn, definedBy, equal, fits, i, inside, interfacesOf, never, u } from '../module.f.js'
 import { effectsOf } from './effects/module.f.js'
 import { knownOf } from './known/module.f.js'
+import { literalKey } from '../pipeline/literals/module.f.js'
 
 // types
 
@@ -654,18 +655,6 @@ const br = (emitTerm, env, target, value) => {
     }
 }
 
-/**
- * The key of a string literal: its type's module and name, and its
- * spelling. The checker types a string literal as a sealed type, and two
- * that differ only in the variants they hold are one literal.
- *
- * @type {(t: Type, s: string) => string}
- */
-const literalKey = (t, s) => {
-    assert(t[0] === 'sealed', t)
-    return `${t[1]}\u0000${t[2]}\u0000${s}`
-}
-
 /** The C type of a pointer to a function of `params` and `result`, as a cast writes it. @type {(sealed: _Sealed, params: readonly Type[], result: Type) => string} */
 const pointerType = (sealed, params, result) => {
     const [r = 'void'] = ctypes(sealed, result)
@@ -1031,71 +1020,28 @@ const importName = (abi, name) => {
 /** Where the data segment starts in the memory: past 256 bytes, which no address of a literal shares with `0`, as the counting host's does. @type {number} */
 const dataBase = 0x100
 
-/** The string literals of a typed term, each with its type, as a list. @type {(x: Typed) => List<readonly [Type, string]>} */
-const literalsOf = ([type, t]) => t[0] === 'lit' && typeof t[2] === 'string'
-    ? [[type, t[2]]]
-    : inside(t).reduce((list, x) => concat(list)(literalsOf(x)), /** @type {List<readonly [Type, string]>} */ (null))
-
 /**
- * The string literals of a module, each once for its type and spelling, in
- * the order that they first stand, functions first: the static that holds
- * each, the C function of the host that makes it from its units in the data
- * segment, or its bits where its type's encoding packs it short or points
- * at a block of the segment, and the bytes of the segment, where a block is
- * eight-aligned and a run of units for a maker is not, as the WASM
- * emitter's are.
+ * The string literals of a module as C names them, from those that the
+ * pipeline prepared: the static that holds each, the C function of the
+ * host that makes it from its units in the data segment, or its bits
+ * where its type's encoding packs it short or points at a block of the
+ * segment, and its address in the memory, past `dataBase`.
  *
- * @type {(interfaces: readonly (readonly [string, Interface])[], sealed: _Sealed, m: Checked) => { readonly literals: readonly _Literal[], readonly bytes: readonly number[] }}
+ * @type {(prepared: Literals) => { readonly literals: readonly _Literal[], readonly bytes: readonly number[] }}
  */
-const literalsIn = (interfaces, sealed, m) => {
-    const written = toArray([...m.functions.map(([, f]) => f.body), ...m.constants.map(([, c]) => c.value)].reduce(
-        (list, x) => concat(list)(literalsOf(x)), /** @type {List<readonly [Type, string]>} */ (null)))
-    const keys = written.map(([t, v]) => literalKey(t, v))
-    const firsts = fromEntries(keys.map((k, j) => /** @type {const} */ ([k, j])).toReversed())
-    const unique = written.filter((_, j) => at(keys[Number(j)])(firsts) === j)
-    const byName = fromEntries(interfaces)
-    const shapes = unique.map(([type, v]) => {
-        // `literalKey` took only a sealed type, whose interface names its maker.
-        const [, module, name] = /** @type {Sealed} */ (type)
-        const literal = assertNotNullish(assertNotNullish(at(name)(assertNotNullish(at(module)(sealed)))).literal)
-        const units = toArray(stringToList(v))
-        const { encoding } = literal
-        const tag = encoding?.shortTags[Number(units.length)]
-        const maker = encoding === undefined ? importName(assertNotNullish(at(literal.module)(byName)).abi, literal.member) : null
-        /** @type {readonly number[]} */
-        const payload = encoding === undefined ? units.flatMap(x => [x % 0x100, Math.floor(x / 0x100)])
-            : tag === undefined ? [...[0, 8, 16, 24].map(shift => (units.length >>> shift) & 0xff), ...units.flatMap(x => [x % 0x100, Math.floor(x / 0x100)])]
-            : []
-        const bits = encoding === undefined ? null
-            : tag === undefined ? encoding.staticTag
-            : units.reduce((box, x, k) => box | (BigInt(x) << (encoding.unitShift + BigInt(16 * k))), tag)
-        return { type, v, units: units.length, maker, payload, bits, block: encoding !== undefined && tag === undefined }
-    })
-    // Each literal's offset in the segment: past the one before, and eight-aligned where it is a block.
-    const placed = shapes.reduce(({ end, list }, x) => {
-        const at8 = x.block ? Math.ceil(end / 8) * 8 : end
-        return { end: at8 + x.payload.length, list: { first: at8, tail: list } }
-    }, { end: 0, list: /** @type {List<number>} */ (null) })
-    const offsets = toArray(placed.list).toReversed()
-    const bytes = toArray(shapes.reduce((list, x, j) => {
-        const before = j === 0 ? 0 : offsets[Number(j - 1)] + shapes[Number(j - 1)].payload.length
-        // A block is eight-aligned, so fewer than 8 bytes pad it.
-        return concat(list)([...[0, 0, 0, 0, 0, 0, 0].slice(0, offsets[Number(j)] - before), ...x.payload])
-    }, /** @type {List<number>} */ (null)))
-    return {
-        literals: shapes.map(({ type, v, units, maker, bits, block }, j) => ({
-            key: literalKey(type, v),
-            type,
-            symbol: `fjsl_${j}`,
-            maker,
-            units,
-            address: dataBase + offsets[Number(j)],
-            bits,
-            block,
-        })),
-        bytes,
-    }
-}
+const literalsIn = ({ list, bytes }) => ({
+    literals: list.map(({ type, spelling, units, maker, bits, block, offset }, j) => ({
+        key: literalKey(type, spelling),
+        type,
+        symbol: `fjsl_${j}`,
+        maker: bits === null ? importName(maker.abi, maker.member) : null,
+        units,
+        address: dataBase + offset,
+        bits,
+        block,
+    })),
+    bytes,
+})
 
 /**
  * `fjs_start`, which the host calls once before `fjs_init`, and which every
@@ -1185,7 +1131,7 @@ const piecesOf = (ready, debug, linkage) => {
     })])))
     // A function of one ABI and one name is one of the host, which interfaces that share the ABI declare alike.
     const hosted = m.imports.filter(([, x]) => x.instructions !== true)
-    const literals = literalsIn(interfaces, sealed, m)
+    const literals = literalsIn(ready.literals)
     // A function that makes a literal of the data segment is the host's too, of the address and the count of its units.
     const makers = literals.literals.flatMap(({ maker, type }) => maker === null ? [] : [/** @type {const} */ ([maker, { params: [/** @type {Param} */ (['p', u(32)]), /** @type {Param} */ (['n', u(32)])], result: type }])])
     const declared = [...hosted.flatMap(([, x]) => x.functions.map(([name, f]) => /** @type {const} */ ([importName(x.abi, name), f]))), ...makers]
@@ -1436,7 +1382,7 @@ export const header = ready => {
     /** @type {_Sealed} */
     const sealed = fromEntries(interfaces.map(([name, x]) => /** @type {const} */ ([name, fromEntries(x.types)])))
     const exported = fromEntries(m.exports.map(x => /** @type {const} */ ([x, true])))
-    const { literals } = literalsIn(interfaces, sealed, m)
+    const { literals } = literalsIn(ready.literals)
     const memory = literals.length > 0 || m.imports.some(([, x]) => x.instructions === true)
     // What the host gives, as `emit` declares it: each function of an interface but the memory's, once, and each maker of a literal.
     const given = [

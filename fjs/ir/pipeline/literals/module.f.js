@@ -1,0 +1,102 @@
+/**
+ * The string literals of a checked module and the data segment that holds
+ * them, which the `ready` stage of the [pass pipeline](../module.f.js)
+ * answers and every emitter reads, so that no two lay the segment out in
+ * two ways.
+ *
+ * A literal is made once for its type and its spelling: the checker types
+ * a string literal as a sealed type, and two that differ only in the
+ * variants they hold are one literal. They stand in the order that they
+ * first stand in the module, functions first, then constants.
+ *
+ * A literal has one of three forms, by the `literal` of its type's
+ * definition:
+ *
+ * - with no `encoding`, the function that the type names makes it at
+ *   start-up from its UTF-16 units, which the segment holds as two bytes
+ *   each, low first, not aligned;
+ * - with an `encoding` that has a tag for its count of units, it is short:
+ *   its bits hold its units, and the segment holds nothing of it;
+ * - otherwise it is a block: four bytes of its count of units, low first,
+ *   then its units, eight-aligned in the segment, and its value is its
+ *   address ORed with the encoding's `staticTag`.
+ *
+ * The collection is one walk of the terms and one ordered map, so its
+ * time does not grow with the square of the count of literals.
+ *
+ * @module
+ *
+ * @import { List } from '../../../types/list/types.ts'
+ * @import { Checked, Sealed, Type, Typed } from '../../types.ts'
+ * @import { Literal, Literals } from './types.ts'
+ */
+
+import { assert, assertNotNullish } from '../../../asserts/module.f.js'
+import { concat } from '../../../types/list/module.f.js'
+import { toArray } from '../../../types/list/alt/module.f.js'
+import { at, fromEntries } from '../../../types/ordered_map/module.f.js'
+import { stringToList } from '../../../text/utf16/module.f.js'
+import { inside, interfacesOf } from '../../module.f.js'
+
+/**
+ * The key of a string literal: its type's module and name, and its
+ * spelling. It refuses a type that is not sealed, which the checker gives
+ * no string literal.
+ *
+ * @type {(t: Type, s: string) => string}
+ */
+export const literalKey = (t, s) => {
+    assert(t[0] === 'sealed', t)
+    const [, module, name] = t
+    return `${module}\u0000${name}\u0000${s}`
+}
+
+/** The place of a literal of a type and a spelling among a module's, or `null`. @type {(literals: Literals, t: Type, s: string) => number | null} */
+export const placeOf = ({ places }, t, s) => at(literalKey(t, s))(places)
+
+/** The bytes of UTF-16 units, two each, low first. @type {(units: readonly number[]) => readonly number[]} */
+const bytesOf = units => units.flatMap(x => [x % 0x100, Math.floor(x / 0x100)])
+
+/** The string literals of a typed term, each with its type, as a list. @type {(x: Typed) => List<readonly [Type, string]>} */
+const written = ([type, t]) => t[0] === 'lit' && typeof t[2] === 'string'
+    ? [[type, t[2]]]
+    : inside(t).reduce((list, x) => concat(list)(written(x)), /** @type {List<readonly [Type, string]>} */ (null))
+
+/** The string literals of a checked module and their data segment. @type {(m: Checked) => Literals} */
+export const literalsIn = m => {
+    const all = toArray([...m.functions.map(([, f]) => f.body), ...m.constants.map(([, c]) => c.value)].reduce(
+        (list, x) => concat(list)(written(x)), /** @type {List<readonly [Type, string]>} */ (null)))
+    const keys = all.map(([t, s]) => literalKey(t, s))
+    // The first of each key: a later entry of the reversed list replaces an earlier one.
+    const firsts = fromEntries(keys.map((k, j) => /** @type {const} */ ([k, j])).toReversed())
+    const unique = all.flatMap(([t, s], j) => at(keys[Number(j)])(firsts) === j ? [/** @type {const} */ ([/** @type {Sealed} */ (t), s, keys[Number(j)]])] : [])
+    const interfaces = fromEntries(interfacesOf(m))
+    const shapes = unique.map(([type, spelling]) => {
+        const [, module, name] = type
+        const { literal } = assertNotNullish(assertNotNullish(at(module)(interfaces)).types.find(([k]) => k === name))[1]
+        const { encoding, module: makerModule, member } = assertNotNullish(literal)
+        const units = toArray(stringToList(spelling))
+        const tag = encoding?.shortTags[Number(units.length)]
+        const block = encoding !== undefined && tag === undefined
+        /** @type {readonly number[]} */
+        const payload = encoding === undefined ? bytesOf(units)
+            : tag === undefined ? [...[0, 8, 16, 24].map(shift => (units.length >>> shift) & 0xff), ...bytesOf(units)]
+            : []
+        const bits = encoding === undefined ? null
+            : tag === undefined ? encoding.staticTag
+            : units.reduce((box, x, k) => box | (BigInt(x) << (encoding.unitShift + BigInt(16 * k))), tag)
+        const maker = { abi: assertNotNullish(at(makerModule)(interfaces)).abi, module: makerModule, member }
+        return { type, spelling, units: units.length, maker, bits, block, payload }
+    })
+    // Each literal's offset in the segment: past the one before, and eight-aligned where it is a block.
+    const placed = shapes.reduce(({ end, offsets, bytes }, { block, payload }) => {
+        const offset = block ? Math.ceil(end / 8) * 8 : end
+        // A block is eight-aligned, so fewer than 8 bytes pad it.
+        const padded = [.../** @type {const} */ ([0, 0, 0, 0, 0, 0, 0]).slice(0, offset - end), ...payload]
+        return { end: offset + payload.length, offsets: { first: offset, tail: offsets }, bytes: concat(bytes)(padded) }
+    }, { end: 0, offsets: /** @type {List<number>} */ (null), bytes: /** @type {List<number>} */ (null) })
+    const offsets = toArray(placed.offsets).toReversed()
+    /** @type {readonly Literal[]} */
+    const list = shapes.map(({ type, spelling, units, maker, bits, block }, j) => ({ type, spelling, units, maker, bits, block, offset: offsets[Number(j)] }))
+    return { list, places: fromEntries(unique.map(([, , key], j) => /** @type {const} */ ([key, j]))), bytes: toArray(placed.bytes) }
+}
