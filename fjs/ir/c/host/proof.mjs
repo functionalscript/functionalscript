@@ -385,6 +385,24 @@ export const proof = {
             }
         })
     },
+    // A program's exit code is an integer that `int` holds, and what is none ends the run.
+    exitCode: () => {
+        if (compilers.length === 0) { return }
+        const one = program([
+            '/** @type {(o: any) => any} */',
+            "export const main = o => () => ['ok', o.args.length === 0 ? ['a value of the heap'] : o.args.length === 1 ? Number(o.args[0]) : o.args[0]]",
+            '',
+        ].join('\n'))
+        builds(one, [], ['effects.c', 'main.c'], (exe, _, cc) => {
+            for (const [text, code] of /** @type {const} */ ([['0', 0], ['7', 7], ['255', 255]])) {
+                assert.equal(spawnSync(exe, [text]).status, code, `${cc} ${text}`)
+            }
+            for (const args of [['1e20'], ['-1e20'], ['2147483648'], ['1.5'], ['NaN'], ['Infinity'], ['a string that is longer than a word', ''], []]) {
+                const ran = spawnSync(exe, args, { encoding: 'utf8' })
+                assert.deepEqual([ran.status, ran.stdout, ran.stderr], [1, '', 'fjs: trap: effects: a program that answers no exit code\n'], `${cc} ${args.join(' ')}`)
+            }
+        })
+    },
     // POSIX ends a path at a null character, so each command refuses one rather than takes the path before it.
     nullCharacter: () => {
         if (compilers.length === 0) { return }

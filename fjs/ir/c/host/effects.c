@@ -819,9 +819,10 @@ int fjs_exit_code(uint64_t result) {
     uint64_t code = fjshost_item(result, 1);
     double x;
     memcpy(&x, &code, sizeof x);
+    // NaN is in no range, and a cast from outside the range of `int` has no value in C.
+    if (fjs_kind(code) != 0 || !(x >= INT_MIN && x <= INT_MAX) || x != (double)(int)x) { fjs_fail("effects: a program that answers no exit code"); }
     fjsx_any_2e_forget(code);
     fjsx_any_2e_forget(result);
-    if (fjs_kind(code) != 0 || !(x == x) || x != (double)(int)x) { fjs_fail("effects: a program that answers no exit code"); }
     return (int)x;
 }
 
