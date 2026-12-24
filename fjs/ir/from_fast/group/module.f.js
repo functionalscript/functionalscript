@@ -14,12 +14,12 @@
  * @import { Term } from '../../types.ts'
  * @import { RefMap } from '../../../types/ref_map/types.ts'
  * @import { _Closure, _Group } from '../types.ts'
- * @import { _Static, _Statics } from './private.ts'
+ * @import { _Bucket, _Statics } from './private.ts'
  */
 
 import { lengthOf } from '../../../js/ast/module.f.js'
 import { stateScan } from '../../../types/list/module.f.js'
-import { at, setReduce } from '../../../types/ordered_map/module.f.js'
+import { at, setReplace } from '../../../types/ordered_map/module.f.js'
 import { empty as noRefs } from '../../../types/ref_map/module.f.js'
 import { toArray } from '../../../types/list/alt/module.f.js'
 import { call, codeOf, n } from '../../module.f.js'
@@ -116,6 +116,21 @@ const among = fs => {
     return f => m(f)[0] === true
 }
 
+/** Whether `f` is met for the first time, and the functions met with it. @type {(f: FastFunction, seen: RefMap) => readonly [boolean, RefMap]} */
+const isFirst = (f, seen) => {
+    const [old, next] = seen(f, true)
+    return [old === undefined, next]
+}
+
+/** The static captures with one more, at the next place. @type {(statics: _Statics, x: readonly [BindingId, Value]) => _Statics} */
+const withStatic = ([by, count], x) => {
+    const name = String(x[0])
+    const old = at(name)(by)
+    /** @type {_Bucket} */
+    const bucket = [old === null ? x[1] : old[0], { first: [count, x], tail: old === null ? null : old[1] }]
+    return [setReplace(name)(bucket)(by), count + 1]
+}
+
 /**
  * The closures of a program
  * ([slice 11b](../todo/slices.md#decisions-for-slice-11-2026-11-20)):
@@ -133,9 +148,7 @@ const among = fs => {
  */
 export const closuresOf = (tops, shared, root) => {
     const all = functionsIn(root)
-    /** @type {(f: FastFunction, seen: RefMap) => readonly [boolean, RefMap]} */
-    const first = (f, seen) => { const [old, next] = seen(f, true); return [old === undefined, next] }
-    const firsts = toArray(stateScan(first)(noRefs)(all))
+    const firsts = toArray(stateScan(isFirst)(noRefs)(all))
     const fns = all.filter((_, k) => firsts[Number(k)])
     const isTop = among(tops)
     const isShared = among(shared)
@@ -147,16 +160,15 @@ export const closuresOf = (tops, shared, root) => {
             if (top) { return [/** @type {const} */ ([binding, v])] }
             // the binding that the capture reads, or `false`, which is the key of none
             const m = at(`${v instanceof Array && v[0] === 'ref' && v[1]}`)(done[0])
-            return m === null ? [] : [/** @type {const} */ ([binding, m[0][1][1]])]
+            return m === null ? [] : [/** @type {const} */ ([binding, m[0]])]
         })
-        return found.reduce((/** @type {_Statics} */ [by, count], x) =>
-            [setReduce((/** @type {readonly _Static[]} */ a) => b => [...a, ...b])(String(x[0]))([/** @type {const} */ ([count, x])])(by), count + 1], done)
+        return found.reduce(withStatic, done)
     }
     const [statics] = fns.reduce(add, /** @type {_Statics} */ ([null, 0]))
     const groups = groupsOf(fns, tops).reduce((/** @type {RefMap} */ m, [g, group]) => m(g, group)[1], noRefs)
     return fns.map((f, k) => {
         const group = /** @type {_Group | undefined} */ (groups(f)[0])
-        const mine = f.captures.flatMap(({ binding }) => at(String(binding))(statics) ?? []).toSorted(([a], [b]) => a - b)
+        const mine = f.captures.flatMap(({ binding }) => toArray(at(String(binding))(statics)?.[1] ?? null)).toSorted(([a], [b]) => a - b)
         return /** @type {const} */ ([f, {
             code: `#f${k}`,
             shared: isShared(f) ? `#v${k}` : null,
