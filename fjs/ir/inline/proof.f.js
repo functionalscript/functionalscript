@@ -287,6 +287,20 @@ export const proof = {
         'export f',
         '',
     ].join('\n')),
+    // A name that only looks like a prefix, with more digits or with no point, skips none.
+    freshLookalikes: () => assertEq(passed({
+        imports: [],
+        functions: [['add1', add1], ['f', fn([['#i00.a', f64], ['#i0', f64], ['i0.', f64]], f64, a => loop('l', [['k', f64, a]], k => call('self', 'add1', [add(k, k)])))]],
+        exports: ['f'],
+    }), [
+        'fn f(#i00.a: f64, #i0: f64, i0.: f64) -> f64 =',
+        '    loop l (k: f64 = #i00.a)',
+        '        let #i0.x = add(k, k)',
+        '        add(#i0.x, 1.0)',
+        '',
+        'export f',
+        '',
+    ].join('\n')),
     // The hooks that Any hints stay as functions, and each call of them that the lifetime pass wrote is a copy of the hook's body.
     hooks: () => {
         const m = anyChecked()

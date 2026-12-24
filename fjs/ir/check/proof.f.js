@@ -13,6 +13,7 @@ import { show } from '../print/module.f.js'
 import { lifetime } from '../lifetime/module.f.js'
 import { bits, constants, corners, counting, loops, records, referencing, samples, sealing, tagging, throws, unknown } from '../testlib.f.js'
 import { module as anyModule } from '../runtime/any/module.f.js'
+import { generate } from '../../types/array/generate/module.f.js'
 import { check, checkPlain, exitTypes, joinTypes, typeOf } from './module.f.js'
 
 /** A module of one function, `f`. @type {(params: readonly Param[], result: Type, body: Term) => Module} */
@@ -710,6 +711,16 @@ export const proof = {
             f('a', to('b')), f('b', to('c')), f('c', if_(lt(x, x), trap('no'), x)),
             f('d', to('e')), f('e', to('d')), f('g', to('g')), f('h', add(to('d'), to('a'))),
         ], exports: [] }), 'a: true, b: true, c: true, d: false, e: false, g: false, h: true')
+        // A `match` that tests a tag calls its type's kind, so it may fail as the interface says that the kind does.
+        /** @type {Module['functions']} */
+        const tests = [['t', fn([['v', any]], unit, match(get('v'), [[['number'], null, make([])], [null, null, make([])]]))]]
+        assertEq(bits({ imports: l0, functions: tests, exports: [] }), 't: false')
+        assertEq(bits({ imports: l0.map(([name, i]) => /** @type {const} */ ([name, name !== 'Any' ? i : { ...i, functions: i.functions.map(([k, s]) => /** @type {const} */ ([k, k === 'kind' ? mayFail(s) : s])) }])), functions: tests, exports: [] }), 't: true')
+        // A long chain of calls, whose last function alone fails, then one whose functions that call it come first or last.
+        const links = generate(500, k => k)
+        const chain = links.map(k => f(`f${k}`, k === 499 ? trap('no') : to(`f${k + 1}`)))
+        assertEq(bits({ imports: l0, functions: chain, exports: [] }), links.map(k => `f${k}: true`).join(', '))
+        assertEq(bits({ imports: l0, functions: chain.toReversed(), exports: [] }), links.toReversed().map(k => `f${k}: true`).join(', '))
         // A trap on misuse adds nothing, so a call of a function that has only one cannot fail either; a trap beside it still may.
         assertEq(bits({ imports: l0, functions: [
             f('m', if_(lt(x, x), misuse('no'), x)), f('p', to('m')), f('q', if_(lt(x, x), misuse('no'), trap('no'))),

@@ -50,6 +50,7 @@
  * @module
  *
  * @import { Result } from '../../types/result/types.ts'
+ * @import { StringSet } from '../../types/string_set/types.ts'
  * @import { Brand, Checked, CheckedFn, Code, ConstantOf, Fn, Int, Module, Param, Sealed, Term, Type, Typed } from '../types.ts'
  * @import { _Expand, _Hooks, _Names, _Pass, _TypedNames, _Write, _Written } from './private.ts'
  */
@@ -57,28 +58,35 @@
 import { assertNotNullish } from '../../asserts/module.f.js'
 import { at, fromEntries } from '../../types/ordered_map/module.f.js'
 import { error, ok } from '../../types/result/module.f.js'
+import { contains, fromValues } from '../../types/string_set/module.f.js'
 import { checkPlain } from '../check/module.f.js'
-import { block, equal, freshName, get, inside, interfacesOf, isCopy, isOwn, leaves } from '../module.f.js'
+import { block, collectTyped, equal, freshName, get, inside, interfacesOf, isCopy, isOwn, leaves } from '../module.f.js'
 
 // names
 
 /** The names of the locals and the labels that a typed term binds. @type {(t: Typed) => readonly string[]} */
-const bound = ([, t]) => [
-    ...(t[0] === 'let' || t[0] === 'block' ? [t[1]]
-        : t[0] === 'match' ? t[2].flatMap(([, binder]) => binder === null ? [] : [binder])
-        : t[0] === 'loop' ? [t[1], ...t[2].map(([k]) => k)]
-        : []),
-    ...inside(t).flatMap(bound),
-]
+const bound = collectTyped(([, t]) => t[0] === 'let' || t[0] === 'block' ? [t[1]]
+    : t[0] === 'match' ? t[2].flatMap(([, binder]) => binder === null ? [] : [binder])
+    : t[0] === 'loop' ? [t[1], ...t[2].map(([k]) => k)]
+    : [])
 
 /**
- * The first prefix `#i<k>.`, from `k = n`, that no name of `taken` starts
- * with, and the number after it. No two prefixes start one another, so the
- * names of two copies never meet.
+ * The prefixes that names start with as those of a copy do: `#i`, and all
+ * up to the first `.`. A prefix holds one `.`, its last character, so a
+ * name starts with a prefix only where that is the name's own here.
  *
- * @type {(taken: readonly string[], n: number) => readonly [string, number]}
+ * @type {(names: readonly string[]) => StringSet}
  */
-const fresh = (taken, n) => freshName(p => !taken.some(x => x.slice(0, p.length) === p), k => `#i${k}.`, n)
+const prefixesOf = names => fromValues(names.flatMap(x => x.startsWith('#i') ? [x.slice(0, x.indexOf('.') + 1)] : []))
+
+/**
+ * The first prefix `#i<k>.`, from `k = n`, that is not in `taken`, and the
+ * number after it. No two prefixes start one another, so the names of two
+ * copies never meet.
+ *
+ * @type {(taken: StringSet, n: number) => readonly [string, number]}
+ */
+const fresh = (taken, n) => freshName(p => !contains(p)(taken), k => `#i${k}.`, n)
 
 /** Each name as it is. @type {_Names} */
 const asIs = { local: get, rename: x => x, loops: [] }
@@ -273,7 +281,7 @@ const uncopied = (inlined, linear) => {
     return go
 }
 
-/** A body or a constant's term, written from scratch: its own names as they are. @type {(inlined: _Hooks['inlined'], guarded: readonly string[], taken: readonly string[], t: Typed) => Term} */
+/** A body or a constant's term, written from scratch: its own names as they are. @type {(inlined: _Hooks['inlined'], guarded: readonly string[], taken: StringSet, t: Typed) => Term} */
 const top = (inlined, guarded, taken, t) => write({ hooks: { inlined, taken }, guarded }, asIs, t, 0)[0]
 
 /**
@@ -322,10 +330,10 @@ export const inline = m => {
     const written = m.functions.flatMap(([k, f], j) => {
         const { params, body } = functions[Number(j)][1]
         return copied(k) && !m.exports.includes(k) ? []
-            : [[k, { ...f, body: top(inlined, late, [...params.map(([x]) => x), ...bound(body)], body) }]]
+            : [[k, { ...f, body: top(inlined, late, prefixesOf([...params.map(([x]) => x), ...bound(body)]), body) }]]
     })
     /** @type {readonly (readonly [string, ConstantOf<Term>])[]} */
-    const values = constants.map(([k, { type, value, guarded }]) => [k, { type, value: top(inlined, late, bound(value), value), ...(guarded === true ? { guarded } : {}) }])
+    const values = constants.map(([k, { type, value, guarded }]) => [k, { type, value: top(inlined, late, prefixesOf(bound(value)), value), ...(guarded === true ? { guarded } : {}) }])
     return ok({ ...m, constants: values, functions: written })
 }
 
@@ -452,12 +460,14 @@ const asIsTyped = { local: (x, t) => [t, ['get', x]], rename: x => x, loops: [] 
  * @type {(m: Checked) => Checked}
  */
 export const inlineHooks = m => {
-    const hooked = hooksOf(m).filter(k => m.functions.find(([j]) => j === k)?.[1].inline === 'always')
-    if (hooked.length === 0) { return m }
+    const hooks = hooksOf(m)
+    // The hooks that the pass copies, by their names: it asks for one at each call of the module.
+    const hooked = fromEntries(m.functions.filter(([k, f]) => f.inline === 'always' && hooks.includes(k)))
+    if (hooked === null) { return m }
     /** @type {(name: string) => CheckedFn | null} */
-    const inlined = name => hooked.includes(name) ? assertNotNullish(m.functions.find(([k]) => k === name))[1] : null
-    /** @type {(taken: readonly string[], t: Typed) => Typed} */
-    const top = (taken, t) => expand({ inlined, taken }, asIsTyped, t, 0)[0]
+    const inlined = name => at(name)(hooked)
+    /** @type {(names: readonly string[], t: Typed) => Typed} */
+    const top = (names, t) => expand({ inlined, taken: prefixesOf(names) }, asIsTyped, t, 0)[0]
     return {
         ...m,
         constants: m.constants.map(([k, c]) => /** @type {const} */ ([k, { ...c, value: top(bound(c.value), c.value) }])),

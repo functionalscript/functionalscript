@@ -144,6 +144,7 @@
  * @import { Code, ConstantOf, Int, Interface, OpName, Sealed, SealedDef, Signature, Type, Typed, TypedArm } from '../types.ts'
  * @import { List } from '../../types/list/types.ts'
  * @import { OrderedMap } from '../../types/ordered_map/types.ts'
+ * @import { StringSet } from '../../types/string_set/types.ts'
  * @import { _Bound, _Callee, _Code, _EmitTerm, _Env, _Target, _ValueOf } from './private.ts'
  * @import { Ready } from '../pipeline/types.ts'
  * @import { MakerOf } from '../pipeline/literals/types.ts'
@@ -154,11 +155,12 @@ import { assert, assertNotNullish } from '../../asserts/module.f.js'
 import { bitsOf } from '../../types/number/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
 import { at, empty, fromEntries, setReplace } from '../../types/ordered_map/module.f.js'
+import { contains, fromValues } from '../../types/string_set/module.f.js'
 import { encode as encodeLayout, name as layoutName } from './layout/module.f.js'
 import { encode as encodeTraps, name as trapsName } from './traps/module.f.js'
 import { reuseLocals } from './reuse/module.f.js'
 import { placeOf } from '../pipeline/literals/module.f.js'
-import { asInt, brandWidth, compareIn, definedBy, equal, fits, i, inside, interfacesOf, never, u } from '../module.f.js'
+import { asInt, brandWidth, collectTyped, compareIn, definedBy, equal, fits, i, interfacesOf, never, u } from '../module.f.js'
 
 // values
 
@@ -767,13 +769,13 @@ const term = (env, [type, t]) => {
  * The block types that a term needs in the type section: the results of
  * each `match`, `block` and `loop` in it that has more than one value.
  *
- * @type {(interfaces: OrderedMap<Interface>, x: Typed) => readonly FuncType[]}
+ * @type {(interfaces: OrderedMap<Interface>) => (x: Typed) => readonly FuncType[]}
  */
-const blockTypes = (interfaces, [type, t]) => {
+const blockTypes = interfaces => collectTyped(([type, t]) => {
+    if (t[0] !== 'match' && t[0] !== 'block' && t[0] !== 'loop') { return [] }
     const results = carrier(interfaces, type)
-    const own = results.length > 1 && (t[0] === 'match' || t[0] === 'block' || t[0] === 'loop') ? [{ params: [], results }] : []
-    return [...own, ...inside(t).flatMap(x => blockTypes(interfaces, x))]
-}
+    return results.length > 1 ? [{ params: [], results }] : []
+})
 
 /** Locals as the binary groups them: a run of one type at a time. @type {(types: readonly ValType[]) => Locals} */
 const runs = types => {
@@ -813,36 +815,27 @@ const funcExport = (name, index) => ({ name, kind: 'func', index })
  * The trap sites of a typed term in `where`, in their order: each `trap`'s
  * reason, and each read of a constant of `guarded` before `init` sets it.
  *
- * @type {(guarded: readonly string[], where: string) => (x: Typed) => readonly Site[]}
+ * @type {(guarded: StringSet, where: string) => (x: Typed) => readonly Site[]}
  */
-const sitesOf = (guarded, where) => {
-    /** @type {(x: Typed) => readonly Site[]} */
-    const f = ([, t]) =>
-        t[0] === 'trap' ? [[where, t[1]]]
-        : t[0] === 'constant' && t[1] === 'self' && guarded.includes(t[2]) ? [[where, `${t[2]} read before init`]]
-        : inside(t).flatMap(f)
-    return f
-}
+const sitesOf = (guarded, where) => collectTyped(([, t]) =>
+    t[0] === 'trap' ? [/** @type {const} */ ([where, t[1]])]
+    : t[0] === 'constant' && t[1] === 'self' && contains(t[2])(guarded) ? [/** @type {const} */ ([where, `${t[2]} read before init`])]
+    : [])
 
 /**
  * The functions of interfaces that a typed term reaches, as module and
  * name: each that it calls, and the kind of each sealed type that a
  * `match` of it reads.
  *
- * @type {(interfaces: OrderedMap<Interface>, x: Typed) => readonly (readonly [string, string])[]}
+ * @type {(interfaces: OrderedMap<Interface>) => (x: Typed) => readonly (readonly [string, string])[]}
  */
-const importsOf = (interfaces, [, t]) => [
-    ...(t[0] === 'call' && t[1] !== 'self' ? [/** @type {const} */ ([t[1], t[2]])] : []),
-    ...(t[0] === 'match' && t[1][0][0] === 'sealed'
-        ? [/** @type {const} */ ([t[1][0][1], assertNotNullish(definition(interfaces, /** @type {Sealed} */ (t[1][0])).kind)])]
-        : []),
-    ...inside(t).flatMap(x => importsOf(interfaces, x)),
-]
+const importsOf = interfaces => collectTyped(([, t]) =>
+    t[0] === 'call' && t[1] !== 'self' ? [/** @type {const} */ ([t[1], t[2]])]
+    : t[0] === 'match' && t[1][0][0] === 'sealed' ? [/** @type {const} */ ([t[1][0][1], assertNotNullish(definition(interfaces, /** @type {Sealed} */ (t[1][0])).kind)])]
+    : [])
 
-/** The WASM types of the `call_ref`s in a typed term. @type {(interfaces: OrderedMap<Interface>, x: Typed) => readonly FuncType[]} */
-const callRefTypes = (interfaces, [, t]) => t[0] === 'call_ref' && t[1][0][0] === 'code'
-    ? [codeType(interfaces, t[1][0]), ...inside(t).flatMap(x => callRefTypes(interfaces, x))]
-    : inside(t).flatMap(x => callRefTypes(interfaces, x))
+/** The WASM types of the `call_ref`s in a typed term. @type {(interfaces: OrderedMap<Interface>) => (x: Typed) => readonly FuncType[]} */
+const callRefTypes = interfaces => collectTyped(([, t]) => t[0] === 'call_ref' && t[1][0][0] === 'code' ? [codeType(interfaces, t[1][0])] : [])
 
 /**
  * The `fjs.layout` section: the sizes that the loader reserves before it
@@ -895,12 +888,13 @@ export const emitWith = each => ({ profile, module: m, literals: prepared, codes
     // An interface that says instructions is the target's, so it imports no function and no constant.
     const hosted = m.imports.filter(([, { instructions }]) => instructions !== true)
     const targets = m.imports.filter(([, { instructions }]) => instructions === true)
+    const reaches = importsOf(interfaces)
     /**
      * A function of an interface is imported where the module reaches it: a call, or the kind of a sealed type that a match reads.
      *
      * @type {OrderedMap<number>}
      */
-    const reached = distinct(([module, member]) => `${module}\n${member}`, [...m.functions.flatMap(([, f]) => importsOf(interfaces, f.body)), ...m.constants.flatMap(([, c]) => importsOf(interfaces, c.value))]).places
+    const reached = distinct(([module, member]) => `${module}\n${member}`, [...m.functions.flatMap(([, f]) => reaches(f.body)), ...m.constants.flatMap(([, c]) => reaches(c.value))]).places
     const imported = hosted.flatMap(([module, { abi, functions }]) => functions.flatMap(([member, s]) =>
         at(`${module}\n${member}`)(reached) !== null ? [{ module, abi, member, s }] : []))
     const importedConstants = hosted.flatMap(([module, { abi, constants = [] }]) => constants.map(([member, t]) => ({ module, abi, member, t })))
@@ -926,16 +920,18 @@ export const emitWith = each => ({ profile, module: m, literals: prepared, codes
     const needsTable = referenced.length > 0 || callsRefs
     // The loader makes the table where the module imports an interface that a host binds, as it does the memory: a module that imports none hands no code to a host, and keeps a table of its own.
     const tableAbi = needsTable && hosted.length > 0 ? hosted[0][1].abi : null
+    const blocksOf = blockTypes(interfaces)
+    const refsOf = callRefTypes(interfaces)
     const signatures = [
         ...imported.map(({ s }) => signature(interfaces, s)),
         ...makers.map(({ type }) => type),
         ...m.functions.map(([, f]) => signature(interfaces, f)),
         ...init,
         ...start,
-        ...m.functions.flatMap(([, f]) => blockTypes(interfaces, f.body)),
-        ...constants.flatMap(([, c]) => blockTypes(interfaces, c.value)),
-        ...m.functions.flatMap(([, f]) => callRefTypes(interfaces, f.body)),
-        ...constants.flatMap(([, c]) => callRefTypes(interfaces, c.value)),
+        ...m.functions.flatMap(([, f]) => blocksOf(f.body)),
+        ...constants.flatMap(([, c]) => blocksOf(c.value)),
+        ...m.functions.flatMap(([, f]) => refsOf(f.body)),
+        ...constants.flatMap(([, c]) => refsOf(c.value)),
     ]
     const { list: types, places: typePlaces } = distinct(typeKey, signatures)
     const typeOf = /** @type {(k: number) => number} */ (k => assertNotNullish(at(typeKey(signatures[Number(k)]))(typePlaces)))
@@ -947,9 +943,10 @@ export const emitWith = each => ({ profile, module: m, literals: prepared, codes
     const readyBase = constantBase + constants.length
     const guarded = constants.flatMap(([name, { guarded }]) => guarded === true ? [name] : [])
     // Each trap site once, in the order of the functions and then of the constants, and `trap_reason` after the `ready` flags where there is one.
+    const guardedNames = fromValues(guarded)
     const placed = !reasons ? [] : [
-        ...m.functions.flatMap(([name, f]) => sitesOf(guarded, name)(f.body)),
-        ...constants.flatMap(([name, c]) => sitesOf(guarded, name)(c.value)),
+        ...m.functions.flatMap(([name, f]) => sitesOf(guardedNames, name)(f.body)),
+        ...constants.flatMap(([name, c]) => sitesOf(guardedNames, name)(c.value)),
     ]
     const sites = placed.reduce(/** @type {(done: { readonly list: readonly Site[], readonly codes: OrderedMap<number> }, site: Site) => { readonly list: readonly Site[], readonly codes: OrderedMap<number> }} */ ((done, site) =>
         at(siteText(site))(done.codes) !== null ? done

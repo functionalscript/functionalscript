@@ -4,6 +4,7 @@
  * @module
  */
 
+import type { StringSet } from '../../types/string_set/types.ts'
 import type { CheckedFn, Term, Type, Typed } from '../types.ts'
 
 /**
@@ -42,8 +43,8 @@ export type _Write = (pass: _Pass, names: _Names, t: Typed, n: number) => _Writt
 export type _Hooks = {
     /** A function whose body the pass writes in place of a call of it, typed, or `null` for one whose calls it keeps. */
     readonly inlined: (name: string) => CheckedFn | null
-    /** The names of locals and labels that the function or the constant binds already. */
-    readonly taken: readonly string[]
+    /** The prefixes, `#i<k>.`, of the names of locals and labels that the function or the constant binds already. */
+    readonly taken: StringSet
 }
 
 /** How a checked body's names read where the hook pass writes it: as {@link _Names}, with a local's type. */
