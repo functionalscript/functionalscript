@@ -241,7 +241,9 @@ stays until step 7.
    instead of a count would break the cycle for a function that calls
    itself; a group needs more. Not in this step.
 2. Decided: a function's `text` stays `undefined`. L1's `toString` answers
-   one constant, `function () { [native code] }`, for every function.
+   one constant, `function () { [native code] }`, for every function, as the
+   [function-source exception](../../../spec/principles/README.md#function-source-representation-exception)
+   says of WebAssembly and C.
 
 ## Sources
 

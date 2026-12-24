@@ -81,7 +81,8 @@ A body with remaining `self` reads is rendered as a named function expression.
 This text need not be accepted by the FunctionalScript source parser. The Rust VM
 also answers `String(f)`, `f.toString()`, `'' + f` and `[f].toString()` with the
 compiled function's EDAG-derived text, and refuses a native function without
-associated text.
+associated text. A program compiled to WebAssembly or C holds no source: there, every
+function's text is `function () { [native code] }`.
 
 ## Failure is one outcome
 
