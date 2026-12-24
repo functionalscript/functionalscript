@@ -101,17 +101,29 @@ const ofTerm = (locals, [type, t]) => {
             const [, name, xs] = t
             const [x, y] = xs
             if (x === undefined || y === undefined || xs.length !== 2) { return typed(unknown) }
-            const [az, ao] = ofTerm(locals, x)
+            // An operand is read only under an operator that this module knows, and a shift's only with a literal count.
             switch (name) {
-                case 'or': { const [bz, bo] = ofTerm(locals, y); return typed([az & bz, ao | bo]) }
-                case 'and': { const [bz, bo] = ofTerm(locals, y); return typed([az | bz, ao & bo]) }
+                case 'or': {
+                    const [az, ao] = ofTerm(locals, x)
+                    const [bz, bo] = ofTerm(locals, y)
+                    return typed([az & bz, ao | bo])
+                }
+                case 'and': {
+                    const [az, ao] = ofTerm(locals, x)
+                    const [bz, bo] = ofTerm(locals, y)
+                    return typed([az | bz, ao & bo])
+                }
                 case 'shl': {
                     const k = countOf(y)
-                    return typed(k === null ? unknown : [((az << k) | ((1n << k) - 1n)) & all, (ao << k) & all])
+                    if (k === null) { return typed(unknown) }
+                    const [az, ao] = ofTerm(locals, x)
+                    return typed([((az << k) | ((1n << k) - 1n)) & all, (ao << k) & all])
                 }
                 case 'shr': {
                     const k = countOf(y)
-                    return typed(k === null ? unknown : [(az >> k) | (all ^ (all >> k)), ao >> k])
+                    if (k === null) { return typed(unknown) }
+                    const [az, ao] = ofTerm(locals, x)
+                    return typed([(az >> k) | (all ^ (all >> k)), ao >> k])
                 }
                 default: { return typed(unknown) }
             }
@@ -135,9 +147,13 @@ const shown = ([mask, value]) => `0x${mask.toString(16)}/0x${value.toString(16)}
 /**
  * Why a declaration of shapes is not well formed, or `null`: each mask and
  * value fits the carrier, a value sets no bit outside its mask, each
- * variant is one of the type's, a type that counts declares an owner, and
+ * variant is one of the type's, a type that counts declares an owner,
  * each pattern of `free` excludes each of `owners`, so that a word of
- * `free` is never an owner.
+ * `free` is never an owner, and each pattern of `free` excludes each of
+ * another variant, so that a word of `free` is of one variant. Two
+ * patterns of one variant may share words. The patterns are compared in
+ * pairs, which a declaration's few patterns allow: a declaration is of a
+ * type, and no program makes it longer.
  *
  * @type {(shapes: Shapes, of: Of) => string | null}
  */
@@ -155,8 +171,10 @@ export const malformed = ({ owners, free }, { variants, bits, counts }) => {
         /** @type {Pattern} */
         const p = [mask, value]
         const o = owners.find(owner => !excludes(p, owner))
+        const other = free.find(([v, m, x]) => v !== variant && !excludes(p, [m, x]))
         return !variants.includes(variant) ? `${variant} is no variant of the type`
             : o !== undefined ? `${variant}'s ${shown(p)} does not exclude the owner ${shown(o)}`
+            : other !== undefined ? `${variant}'s ${shown(p)} does not exclude ${other[0]}'s ${shown([other[1], other[2]])}`
             : bad(p)
     }
     /** @type {readonly (string | null)[]} */
@@ -183,12 +201,19 @@ export const isFree = ({ free }, held, x) => {
 /**
  * Whether the word of a new owner is provably one of `owners`: the
  * literal `tag` ORed with an 8-aligned address of `width` bits, whose
- * bits from 3 to `width - 1` the call gives and nothing here knows.
+ * bits from 3 to `width - 1` the call gives and nothing here knows. A
+ * width that is no 4 to 64, and a tag with a bit in the address's place,
+ * are no owner's word here. This is one more condition of a new-owner
+ * seal and stands for none of the checker's own: that the address comes
+ * straight from a call that counts `new`, at its width, and that the
+ * tag leaves it whole, the checker still proves before it asks.
  *
  * @type {(shapes: Shapes, tag: bigint, width: bigint) => boolean}
  */
 export const isOwner = ({ owners }, tag, width) => {
+    if (width < 4n || width > 64n) { return false }
     const address = (1n << width) - 8n
+    if ((tag & address) !== 0n) { return false }
     /** @type {Known} */
     const k = [all ^ (tag | address), tag & (all ^ address)]
     return owners.some(p => matches(k, p))

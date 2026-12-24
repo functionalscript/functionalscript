@@ -143,6 +143,9 @@ export const proof = {
         // a pattern that reads no bit excludes no owner
         assertEq(malformed({ ...shapes, free: [['pair', 0n, 0n]] }, of), "pair's 0x0/0x0 does not exclude the owner 0xfff0000000000003/0x7ff0000000000002")
         assertEq(malformed({ ...shapes, free: [['two', mask, tag]] }, of), 'two is no variant of the type')
+        // two variants may share no word, and one variant's patterns may
+        assertEq(malformed({ ...shapes, free: [['pair', mask, tag], ['one', 0xFFn, 0x28n]] }, of), "pair's 0xffffff00000000ff/0x7ff0000000000028 does not exclude one's 0xff/0x28")
+        assertEq(malformed({ ...shapes, free: [['pair', mask, tag], ['pair', 0xFFn, 0x28n]] }, of), null)
         assertEq(malformed({ ...shapes, free: [['pair', 0xFn, 0x10n]] }, of), 'the value of 0xf/0x10 sets a bit outside its mask')
         assertEq(malformed({ owners: [[1n << 32n, 0n]], free: [] }, { ...of, bits: 32 }), 'the mask of 0x100000000/0x0 does not fit 32 bits')
         assertEq(malformed({ owners: [[-1n, 0n]], free: [] }, of), 'the mask of 0x-1/0x0 does not fit 64 bits')
@@ -179,5 +182,9 @@ export const proof = {
         assertEq(isOwner(shapes, 0n, 32n), false)
         assertEq(isOwner(shapes, 0x7FF9_0000_0000_0002n, 64n), false)
         assertEq(isOwner({ owners: [], free: [] }, 0x7FF9_0000_0000_0002n, 32n), false)
+        // a width that is no address's, and a tag with a bit in the address's place
+        assertEq(isOwner(shapes, 0x7FF9_0000_0000_0002n, 3n), false)
+        assertEq(isOwner(shapes, 0x7FF9_0000_0000_0002n, 65n), false)
+        assertEq(isOwner(shapes, 0x7FF9_0000_0000_000An, 32n), false)
     },
 }

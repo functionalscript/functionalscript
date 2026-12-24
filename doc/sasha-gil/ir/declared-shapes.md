@@ -60,7 +60,10 @@ layout:
 
 1. **On a definition:** the declaration is well formed, and each
    pattern of `free` excludes each of `owners`:
-   `mask_f & mask_o & (value_f ^ value_o) !== 0`. Well formed
+   `mask_f & mask_o & (value_f ^ value_o) !== 0`. Each pattern of
+   `free` excludes each of another variant in the same way (*review*
+   of the implementation, 2026-12-24), so a word of `free` is of one
+   variant; two patterns of one variant may share words. Well formed
    (*review*): each mask and value fits the type's carrier, a value
    sets no bit outside its mask, each variant is one of the type's,
    and a type that counts, one with `dup` and `drop`, declares at
