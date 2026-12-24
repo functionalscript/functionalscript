@@ -114,6 +114,7 @@ import * as bitPrograms from './bitops.f.js'
 import * as inPrograms from './inops.f.js'
 import * as toBigIntPrograms from './tobigint.f.js'
 import * as conversionPrograms from './conversions.f.js'
+import * as thrownPrograms from './thrown.f.js'
 import * as intValuePrograms from './intvalues.f.js'
 import * as stringLiteralPrograms from './strlit.f.js'
 import { runtime as jsRuntime } from '../../js/runtime/module.f.js'
@@ -257,6 +258,8 @@ const fromStatics = (debug = false) => assertOk(lifetime(fromText(new URL('./sta
 /** The programs of integers that the lowering knows, lowered as the programs are. @type {(debug?: boolean) => Module} */
 const fromStringLiterals = (debug = false) => assertOk(lifetime(fromText(new URL('./strlit.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromIntValues = (debug = false) => assertOk(lifetime(fromText(new URL('./intvalues.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+/** The programs that throw a number, a boolean or a bigint, lowered as the programs are. @type {(debug?: boolean) => Module} */
+const fromThrown = (debug = false) => assertOk(lifetime(fromText(new URL('./thrown.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 /** The programs of the conversions `Boolean` and `+`, lowered as the programs are. @type {(debug?: boolean) => Module} */
 const fromConversions = (debug = false) => assertOk(lifetime(fromText(new URL('./conversions.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromToBigInt = (debug = false) => assertOk(lifetime(fromText(new URL('./tobigint.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
@@ -281,6 +284,8 @@ const identityAbandons = /** @type {const} */ (['exc', 'm8a', 'm8b', 'w5'])
 const fromOwnedFields = (debug = false) => assertOk(lifetime(fromText(new URL('./ownedfields.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromFallthrough = (debug = false) => assertOk(lifetime(fromText(new URL('./fallthrough.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromOptCalls = (debug = false) => assertOk(lifetime(fromText(new URL('./optcalls.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+/** The calls of a guarded chain in parentheses in `optcalls.f.js`. */
+const escapedCalls = /** @type {const} */ (['escaped', 'escapedSpread', 'escapedCall', 'escapedMethod', 'escapedOrder', 'escapedNone'])
 /** The calls of helpers of the module, lowered with no bound on inlining, or with `inlineLimit`. @type {(limit?: number, debug?: boolean) => Module} */
 const fromOutlines = (limit, debug = false) => assertOk(lifetime(fromText(new URL('./outlines.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(limit === undefined ? {} : { inlineLimit: limit }), ...(debug ? { debug: true } : {}) })))
 /** The member functions of the specification that L1 has a body for. @type {(debug?: boolean) => Module} */
@@ -706,9 +711,17 @@ export const proof = {
         "    fn array_push(own b: any.only(array), own v: any) -> any.only(array)",
         "    fn array_append(own b: any.only(array), a: any.only(array)) -> any.only(array) may fail",
         "    fn array_seal(own b: any.only(array)) -> any.only(array)",
+        "    fn array_of_1(own v1: any) -> any.only(array)",
+        "    fn array_of_2(own v1: any, own v2: any) -> any.only(array)",
+        "    fn array_of_3(own v1: any, own v2: any, own v3: any) -> any.only(array)",
+        "    fn array_of_4(own v1: any, own v2: any, own v3: any, own v4: any) -> any.only(array)",
         "    fn object_begin(n: u(31)) -> any.only(object)",
         "    fn object_push(own b: any.only(object), own k: any.only(string), own v: any) -> any.only(object) may fail",
         "    fn object_seal(own b: any.only(object)) -> any.only(object)",
+        "    fn object_of_1(own k1: any.only(string), own v1: any) -> any.only(object)",
+        "    fn object_of_2(own k1: any.only(string), own v1: any, own k2: any.only(string), own v2: any) -> any.only(object)",
+        "    fn object_of_3(own k1: any.only(string), own v1: any, own k2: any.only(string), own v2: any, own k3: any.only(string), own v3: any) -> any.only(object)",
+        "    fn object_of_4(own k1: any.only(string), own v1: any, own k2: any.only(string), own v2: any, own k3: any.only(string), own v3: any, own k4: any.only(string), own v4: any) -> any.only(object)",
         "    fn function_begin(c: code([any.only(function), any.only(array)], any), n: u(31), length: u(31), own text: any.only(string, undefined)) -> any.only(function)",
         "    fn function_push(own f: any.only(function), own v: any) -> any.only(function)",
         "    fn fixed_begin_0(c: code([any.only(function)], any), n: u(31), length: u(31), own text: any.only(string, undefined)) -> any.only(function)",
@@ -1888,6 +1901,10 @@ export const proof = {
         const keys = keySources.map(value)
         const f = values[values.length - 1]
         const strings = values.filter(v => typeof v === 'string')
+        // Long strings, which the runtime compares eight bytes of their blocks at a time: of every length about
+        // one and two such steps, alike but for a late unit, one a prefix of another, and units whose bytes order
+        // them the other way than their values do.
+        const blocks = /** @type {const} */ (['ab', 'abc', 'abd', 'abcd', 'abcde', 'abcdef', 'abcdeg', 'abcdefg', 'abcdefgh', 'abcdefgi', 'abcdefghi', 'abcdefghij', 'abcdefghijk', 'abcdefghijl', 'abc\u0100', 'abc\u00ff', 'abcdef\u0201g', 'abcdef\u01ffg'])
         /** @type {(vs: readonly unknown[]) => readonly (readonly _Value[])[]} */
         const one = vs => vs.map(any => [{ any }])
         /** @type {(as: readonly unknown[], bs: readonly unknown[]) => readonly (readonly _Value[])[]} */
@@ -1904,8 +1921,8 @@ export const proof = {
         return run(fromL1Whole(true), twins, {
             typeOf: one(values),
             toBoolean: one(values),
-            stringEquals: two(strings, strings),
-            stringLess: two(strings, strings),
+            stringEquals: [...two(strings, strings), ...two(blocks, blocks)],
+            stringLess: [...two(strings, strings), ...two(blocks, blocks)],
             strictEquals: pairs,
             stringIndex: one(strings),
             functionText: one(strings),
@@ -2060,9 +2077,11 @@ export const proof = {
             const src = body !== undefined ? body : m.functions.find(([k]) => k === name)
             return print({ ...m, imports: [], functions: src !== undefined ? [src] : [], exports: [] })
         }
-        // an object of the IR heap, which programs build by default, begins with `object_begin`
-        for (const name of ['pair', 'counted', 'both', 'nested', 'chosen']) { assert(!text(name).includes('object_begin'), name) }
-        for (const name of ['whole', 'missing', 'twice', 'given', 'reordered', 'kept']) { assert(text(name).includes('object_begin'), name) }
+        // an object of the IR heap, which programs build by default, begins with `object_begin`, or is made whole by `object_of_k`
+        /** @type {(name: string) => boolean} */
+        const builds = name => text(name).includes('object_begin') || text(name).includes('object_of_')
+        for (const name of ['pair', 'counted', 'both', 'nested', 'chosen']) { assert(!builds(name), name) }
+        for (const name of ['whole', 'missing', 'twice', 'given', 'reordered', 'kept']) { assert(builds(name), name) }
     },
     // Each answers what JavaScript answers, split or not.
     recordsRun: () => runPrograms(fromRecords(), records, ['both', 'counted', 'given', 'kept', 'reordered']),
@@ -2144,6 +2163,9 @@ export const proof = {
     // `Boolean(x)` and `+x`, L1's `toBoolean` and `toNumber` where the operand is not a boolean or a float, with release and debug heaps alike.
     conversionsRun: () => runPrograms(fromConversions(), conversionPrograms, ['truthy', 'known', 'plus', 'numbers']),
     conversionsRunDebug: () => runPrograms(fromConversions(true), conversionPrograms, ['truthy', 'known', 'plus', 'numbers']),
+    // A throw of a value that the lowering boxes, with release and debug heaps alike.
+    thrownRun: () => runPrograms(fromThrown(), thrownPrograms, ['inCallback']),
+    thrownRunDebug: () => runPrograms(fromThrown(true), thrownPrograms, ['inCallback']),
     // The `in` operator of keys the parser admits, with release and debug heaps alike.
     insRun: () => runPrograms(fromIns(), inPrograms, ['has', 'guarded']),
     insRunDebug: () => runPrograms(fromIns(true), inPrograms, ['has', 'guarded']),
@@ -2181,8 +2203,8 @@ export const proof = {
     immediateRunBound: () => runPrograms(fromImmediate(0), immediatePrograms, Object.keys(immediatePrograms)),
     immediateRunBoundDebug: () => runPrograms(fromImmediate(0, true), immediatePrograms, Object.keys(immediatePrograms)),
     // Guarded calls, with release and debug heaps alike: a callee that is no function throws as JavaScript's does.
-    optCallsRun: () => runPrograms(fromOptCalls(), optCallPrograms, ['call', 'member', 'chain', 'thenRead', 'method', 'methodChain', 'stringMethod', 'arrayMethod', 'arrayFilter', 'spreadAny']),
-    optCallsRunDebug: () => runPrograms(fromOptCalls(true), optCallPrograms, ['call', 'member', 'chain', 'thenRead', 'method', 'methodChain', 'stringMethod', 'arrayMethod', 'arrayFilter', 'spreadAny']),
+    optCallsRun: () => runPrograms(fromOptCalls(), optCallPrograms, ['call', 'member', 'chain', 'thenRead', 'method', 'methodChain', 'stringMethod', 'arrayMethod', 'arrayFilter', 'spreadAny', ...escapedCalls]),
+    optCallsRunDebug: () => runPrograms(fromOptCalls(true), optCallPrograms, ['call', 'member', 'chain', 'thenRead', 'method', 'methodChain', 'stringMethod', 'arrayMethod', 'arrayFilter', 'spreadAny', ...escapedCalls]),
     // Member functions of the specification, each against JavaScript, with release and debug heaps alike.
     membersRun: () => runPrograms(fromMembers(), memberPrograms, Object.keys(memberPrograms)),
     membersRunDebug: () => runPrograms(fromMembers(true), memberPrograms, Object.keys(memberPrograms)),

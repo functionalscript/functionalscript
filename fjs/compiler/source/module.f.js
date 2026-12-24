@@ -20,7 +20,7 @@ import { assert, todo } from '../../asserts/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 import { fromValue } from '../../edag/module.f.js'
 import { tokenize } from '../tokenizer/module.f.js'
-import { stringToList } from '../../text/utf16/module.f.js'
+import { codeUnits } from '../../text/utf16/module.f.js'
 import { decode as decodeImportPath, specifierKind } from '../../path/import/module.f.js'
 import { parseFromTokens } from '../parser/module.f.js'
 import { parse as jsonParse } from '../../media/json/module.f.js'
@@ -86,7 +86,7 @@ export const readSource = path => step(
  *
  * @type {(path: string) => (text: string) => Result<ResolvedModule, ParseError>}
  */
-export const parse = path => text => parseFromTokens(tokenize(stringToList(text))(path))
+export const parse = path => text => parseFromTokens(tokenize(codeUnits(text))(path))
 
 /**
  * `catchStep` rather than a branch on the read's `Result`: however the read

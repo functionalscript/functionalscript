@@ -49,6 +49,7 @@ import { arrayBuilderOf, arrayBuilt, objectBuilderOf, objectBuilt } from './spre
 import { bindTerm, castCall, getOf, isPure, isSpread, l1Of, linking, pure, refuse, settled, settledDeep, settledParts, standIn, standsFor, values } from './scope/module.f.js'
 import { components, compose } from './composition/module.f.js'
 import { iface as arraysIface } from '../runtime/containers/module.f.js'
+import { whole } from './whole/module.f.js'
 import { link, linkAny, linkBrackets, linkHeap, linkString, linkedName, nameHost, rootConstants, uses } from './link/module.f.js'
 import { show } from '../print/module.f.js'
 import { fromUnitTerm, localOf, paramsOf, tags, viewFunctions, viewTerm } from './view/module.f.js'
@@ -1816,7 +1817,7 @@ const lowerAvoiding = (signatures, runtime, avoided) => ({ statements, exit }, i
     // selects the debug heap (checkedPaged, or the counted arena under `paged: false`),
     // since checkedWithFunctions asks Heap.type_of.
     /** @type {(selected: Providers) => Result<Module, string>} */
-    const linkProgram = selected => nameHostOk(okThen(inlineHinted)(okThen(guardLate)(okThen(linkBrackets)(okThen(linkHeap(selected.heap))(okThen(linkString(selected.string))(okThen(linkAny(selected.any))(okThen(p => rootConstants(p, irArrays))(mapOk(x => literals(records('l1.get')(x)))(link(l1)(m))))))))))
+    const linkProgram = selected => nameHostOk(okThen(inlineHinted)(okThen(guardLate)(okThen(linkBrackets)(okThen(linkHeap(selected.heap))(okThen(linkString(selected.string))(okThen(linkAny(selected.any))(okThen(p => rootConstants(p, irArrays))(mapOk(x => whole(literals(records('l1.get')(x))))(link(l1)(m))))))))))
     const linked = okThen(linkProgram)(compose(components(runtime)))
     // linkBrackets moves export bodies to `bracket.body.*`; refuse under the export's own name.
     if (linked[0] === 'ok') { return ok({ module: linked[1], made: everything, ...(represented === null ? {} : { d1: represented.stats }) }) }

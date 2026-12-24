@@ -1,19 +1,17 @@
 /**
- * Materialize immutable lists with the shared weighted monoid fold.
+ * Materialize immutable lists: the chunks a list is made of are gathered
+ * first and joined once.
  *
- * Existing arrays enter the fold whole; cons items enter as singleton arrays.
- * Array length is the weight, so the common fold controls which chunks merge
- * without splitting a large source array into individual items. The lazy
- * chunk list leaves concatenations to the list driver's stack-safe traversal.
+ * Existing arrays are chunks of their own; cons items are singleton arrays.
+ * The lazy chunk list leaves concatenations to the list driver's stack-safe
+ * traversal.
  *
  * @module
  *
  * @import { List, NonEmpty, Thunk } from '../types.ts'
- * @import { Monoid } from '../../../common/monoid/types.ts'
  */
 
-import { concat, trampoline } from '../module.f.js'
-import { fold } from '../../../common/monoid/module.f.js'
+import { concat, next, trampoline } from '../module.f.js'
 
 /**
  * Preserve array leaves as individual values of the chunk list, including
@@ -73,19 +71,20 @@ const halves = (list, n) => {
  */
 export const toArray = list => {
     // a plain chain of cons cells, the most common list built in a loop, is
-    // read without the general fold's thunks
+    // read without the chunk list's thunks
     const plain = plainLength(list)
     if (plain > 0) { return halves(/** @type {NonEmpty<any>} */ (list), plain)[0] }
     /** @typedef {typeof list extends List<infer T> ? T : never} T */
-    /** @type {readonly T[]} */
-    const empty = []
-    /** @type {Monoid<readonly T[]>} */
-    const monoid = {
-        identity: empty,
-        // collect seeds a lone run with identity; preserve that run's array.
-        // Source empty arrays are ordinary chunks, distinct from this seed.
-        operation: a => b => a === empty ? b : [...a, ...b],
-        weight: chunk => chunk.length,
+    // the last first
+    /** @type {List<readonly T[]>} */
+    let found = null
+    let count = 0
+    let rest = next(chunks(list))
+    while (rest !== null) {
+        found = { first: rest.first, tail: found }
+        count += 1
+        rest = next(rest.tail)
     }
-    return fold(monoid)(chunks(list))
+    if (found === null) { return [] }
+    return count === 1 ? found.first : halves(found, count)[0].toReversed().flat()
 }

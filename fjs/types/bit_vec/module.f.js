@@ -31,9 +31,10 @@
 
 import { bitLength, divUp, mask, maxLength as bigintMaxLength, roundUp8, xor } from '../bigint/module.f.js'
 import { compose, flip, identity } from '../function/module.f.js'
-import { map, next, run } from '../list/module.f.js'
+import { flatMap, map, next, run } from '../list/module.f.js'
 import { nextStep, doneStep } from '../function/operator/module.f.js'
 import { toArray } from '../list/alt/module.f.js'
+import { generate } from '../array/generate/module.f.js'
 import { isByte } from '../number/module.f.js'
 import { asBase, asNominal } from '../nominal/module.f.js'
 import { collect, repeat as mRepeat, step } from '../../common/monoid/module.f.js'
@@ -693,6 +694,23 @@ const numberList = map(v => Number(v))
 export const u8List = bo =>
     compose(tailPaddedUintChunkList(bo)(8n))(numberList)
 
+/** The bits of a vector that are read out of its `bigint` at a time: whole bytes, and exact as a `number`. */
+const wordBits = /** @type {const} */ (48n)
+
+/**
+ * The bytes of a word of at most {@link wordBits} bits, most significant
+ * first, a partial last one zero-padded in its low bits.
+ *
+ * @type {(word: Unpacked) => readonly number[]}
+ */
+const wordBytes = ({ length, uint }) => {
+    const count = Number(roundUp8(length) >> 3n)
+    const padded = Number(uint) * 2 ** (count * 8 - Number(length))
+    return generate(count, k => Math.floor(padded / 256 ** (count - 1 - k)) % 256)
+}
+
+const wordsMsb = unpackChunkList(msb)(wordBits)
+
 /**
  * `u8List(msb)`: the bytes of a vector, most significant first. A trailing
  * partial byte is zero-padded in its low bits (`vec(9n)(0x83n)` gives
@@ -701,7 +719,7 @@ export const u8List = bo =>
  *
  * @type {(v: Vec) => Thunk<number>}
  */
-export const u8ListMsb = u8List(msb)
+export const u8ListMsb = v => flatMap(wordBytes)(wordsMsb(unpack(v)))
 
 /**
  * {@link u8ListMsb}'s bytes as an array, for a caller that holds them all

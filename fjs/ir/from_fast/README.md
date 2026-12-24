@@ -431,6 +431,7 @@ const program = unwrap(lower({}, { ...l1Runtime(errors), l1 })(fast, imports))
 | a condition, of `?:`, `if`, `&&`, `\|\|` and `??`, that is not a `bool` | `l1.toBoolean` of it |
 | `o.k`, `o[0]`, of `any`, a float or a boolean | `l1.get` |
 | `o?.k` and the steps after it | a `match` of `o`: `undefined` where it is `undefined` or `null`, which short-circuits the whole chain, and the read and the steps of `o.value` else |
+| `(o?.k)(x)`, a call of a guarded chain in parentheses | the same `match`, whose arm of `undefined` and `null` is the call of `undefined`: it does the arguments and then throws, as JavaScript does |
 | `o.charCodeAt(...)`, `o.at(...)`, `o.every(...)`, `o.filter(...)`, of a receiver of `any`, a float or a boolean | `l1.charCodeAt(o, x)`, `l1.at`, `l1.every`, `l1.filter`, of the receiver and one argument, `undefined` where a string or an array omitted it, extra arguments and spreads evaluated left to right and then dropped past the first for that body; a receiver of any other kind calls `o`'s own member with the arguments as the call passed them; `l1.requireObjectCoercible(o)` first where `o` may be `undefined` or `null` and an argument is no literal, binding or arrow |
 | `o.f(...)` of another member function of the [specification](../../../spec/built-ins/member-functions/README.md) (`isAllowedCall`), in a program | `l1.fMethod(o, args)`, L1's body of it (now the array callbacks `map`, `flatMap`, `some`, `find`, `findIndex`, `findLast`, `findLastIndex`, `reduce`, `reduceRight`; the array members `includes`, `indexOf`, `lastIndexOf`, `slice`, `concat`, `join`, `flat`, `with`, `toReversed`, `toSpliced`; and the string reads `includes`, `indexOf`, `lastIndexOf`, `slice`, `concat`, `charAt`, `codePointAt`, `substring`, `startsWith`, `endsWith`), with `args` the array of the arguments as the call passed them, spreads spread and a missing one no `undefined`; it answers JavaScript's for an array or a string and calls `o`'s own member otherwise; `l1.requireObjectCoercible(o)` first where `o` may be `undefined` or `null` and an argument is no literal, binding or arrow; a name with no body in L1 is refused, `the member function f is not in this slice` |
 | a call or a value of the helpers `charCodeAt` and `slice`, whose bodies the compiler recognizes | the module's one function value of `l1.charCodeAt` or `l1.sliceMethod`: `charCodeAt` of the receiver and the position, `sliceMethod` of the receiver and exactly `start` and `end` as one array, `undefined` where the call omitted one, as the helper `(s, start, end) => s.slice(start, end)` calls the method |
@@ -442,9 +443,8 @@ const program = unwrap(lower({}, { ...l1Runtime(errors), l1 })(fast, imports))
 [`link`](./link/module.f.js) merges the program with the bodies of L1 that it
 reaches, itself or through others of L1, under `l1.` names, L1's
 constants first, so that the program is one module and one WASM module.
-L1 exports nothing there. `+x` of one operand, `?.()` and a
-guarded step after `?.` are refused in a program, and so is an export that
-is not a function.
+L1 exports nothing there. `+x` of one operand is refused in a program, and
+so is an export that is not a function.
 
 ### Closures
 
@@ -561,7 +561,8 @@ size is capped by the website build (128 KiB a file).
 - **A throw is `Functions.throw`** of its value
   ([L0 design §13](../../../doc/sasha-gil/wasm/l0-design.md#13-errors-a-throw-traps)),
   a term of type `never`, which ends its block as a `return` does, and
-  the checker types its value as `any`. A read of L1's error table,
+  the checker types its value as `any`, so a float, a boolean or a
+  bigint literal is boxed. A read of L1's error table,
   `error.k`, is the string literal of its text, which the runtime gives
   from the table's own text, so that the module throws what L1 throws.
 - **An object literal of names and values whose fields are not all
@@ -588,7 +589,11 @@ size is capped by the website build (128 KiB a file).
   `array_append` and `array_seal`, whose builder is the array's own
   owned box, threaded through each push
   ([containers.md](../../../doc/sasha-gil/ir/containers.md), choices 3
-  and 7). The arrays that the lowering makes itself, a call's arguments
+  and 7). A program's array of one to four items whose builder is
+  written out whole is then one call, `array_of_k` of the items, which
+  the [whole pass](./whole/module.f.js) writes in place of the pushes,
+  and so is an object of one to four properties whose keys are known,
+  differ and are no array index, `object_of_k`. The arrays that the lowering makes itself, a call's arguments
   and a closure's frame, are the IR heap's too where function values
   are, with containers (choice 3; the `functions: false` opt-out went
   in S2 of the post-step-7 plan); L1's stay NaNVM's.

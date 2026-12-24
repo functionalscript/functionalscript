@@ -4,10 +4,9 @@
  * @module
  */
 
-import type { List } from '../../types/list/types.ts'
 import type { OrderedMap } from '../../types/ordered_map/types.ts'
 import type { RangeSet } from '../../types/range_set/types.ts'
-import type { Step } from '../../types/stack_walk/types.ts'
+import type { Stack, Step } from '../../types/stack_walk/types.ts'
 import type { PersistentMap } from '../../types/map/types.ts'
 import type { StringSet } from '../../types/string_set/types.ts'
 
@@ -68,15 +67,46 @@ export type _Mapper = (children: never) => unknown
 export type _Mappers = PersistentMap<string, _Mapper>
 
 /**
+ * What the machine reads of a rule, the rules it names as their numbers.
+ * `select` answers the branch a symbol selects, by its index, and
+ * `otherwise` is the branch for no symbol at all; `-1` is no branch.
+ */
+export type _Shape =
+    | { readonly kind: 'set', readonly accepts: (symbol: number) => boolean }
+    | { readonly kind: 'sequence', readonly items: readonly number[] }
+    | {
+        readonly kind: 'variant'
+        readonly branches: readonly (readonly [tag: string, item: number])[]
+        readonly select: (symbol: number) => number
+        readonly otherwise: number
+    }
+    | _Repeat
+
+/** A repetition as the machine reads it: `starts` is whether a symbol begins one more round. */
+export type _Repeat = {
+    readonly kind: 'repeat'
+    readonly min: number
+    readonly max: number
+    readonly item: number
+    readonly starts: (symbol: number) => boolean
+}
+
+/** A rule as the machine holds it: what it reads of it, and its mapping. */
+export type _Prepared = {
+    readonly shape: _Shape
+    readonly mapper: _Mapper | undefined
+}
+
+/**
  * A suspended sequence: `items[index]` is being matched, and `done` holds the
- * trees of the items before it. Every frame carries the name of the rule it
- * is building a node for, which is what the node is mapped by when the frame
+ * trees of the items before it. Every frame carries the mapping of the rule
+ * it is building a node for, which the node is handed to when the frame
  * closes.
  */
 export type _SequenceFrame = {
     readonly kind: 'sequence'
-    readonly name: string
-    readonly items: readonly string[]
+    readonly mapper: _Mapper | undefined
+    readonly items: readonly number[]
     readonly index: number
     readonly done: readonly unknown[]
 }
@@ -84,24 +114,21 @@ export type _SequenceFrame = {
 /** A suspended variant: the branch `tag` selected is being matched. */
 export type _VariantFrame = {
     readonly kind: 'variant'
-    readonly name: string
+    readonly mapper: _Mapper | undefined
     readonly tag: string
 }
 
 /**
- * A suspended repetition: one more round of `item` is being matched, and
- * `rounds` holds the trees of the `count` rounds before it. They accumulate
- * as a list rather than an array because a repetition is as long as its
- * input, and appending to an array per round would copy the whole prefix
- * each time.
+ * A suspended repetition: one more round of its item is being matched, and
+ * `rounds` holds the trees of the `count` rounds before it, newest first. A
+ * repetition is as long as its input, and appending to an array per round
+ * would copy the whole prefix each time.
  */
 export type _RepeatFrame = {
     readonly kind: 'repeat'
-    readonly name: string
-    readonly min: number
-    readonly max: number
-    readonly item: string
-    readonly rounds: List<unknown>
+    readonly mapper: _Mapper | undefined
+    readonly shape: _Repeat
+    readonly rounds: Stack<unknown>
     readonly count: number
 }
 
@@ -110,9 +137,9 @@ export type _Frame = _SequenceFrame | _VariantFrame | _RepeatFrame
 /**
  * What a visit leaves the machine: the cursor, and the step the
  * `../../types/stack_walk` driver takes next — suspend a frame and enter the
- * rule it names, hand a matched node to the innermost frame, or fail at a
+ * rule it numbers, hand a matched node to the innermost frame, or fail at a
  * cursor. A position is a cursor: `0 .. length` are the physical positions,
  * and `length + 1` is where the one synthesized end of input has been
  * consumed.
  */
-export type _Visit = readonly [pos: number, step: Step<string, _Frame, unknown, number>]
+export type _Visit = readonly [pos: number, step: Step<number, _Frame, unknown, number>]

@@ -15,7 +15,8 @@
  * @import { BindingId, Block, Function as FastFunction, Statement, Value, _Call as Call, _TryFold } from '../../../../js/ast/types.ts'
  * @import { Task } from '../../../../js/ast/task/types.ts'
  * @import { Result } from '../../../../types/result/types.ts'
- * @import { _Facts, _Helper } from './types.ts'
+ * @import { _Facts, _Gathered, _Helper } from './types.ts'
+ * @import { PersistentMap } from '../../../../types/map/types.ts'
  */
 
 import { assert } from '../../../../asserts/module.f.js'
@@ -28,7 +29,7 @@ import { ends, forOfLoopOf, mapEnds } from '../../../../js/ast/loop/for_of/modul
 import { bind, call, done, fresh, runFrom } from '../../../../js/ast/task/module.f.js'
 import { after } from '../../../../js/ast/unique/module.f.js'
 import { generate } from '../../../../types/array/generate/module.f.js'
-import { empty, mapEntries, mapGet, mapHas, mapSet } from '../../../../types/map/module.f.js'
+import { empty, mapGet, mapHas, mapSet } from '../../../../types/map/module.f.js'
 import { structurallySame } from '../../../../types/object/structurally_same/module.f.js'
 import { ok, unwrap } from '../../../../types/result/module.f.js'
 
@@ -261,28 +262,40 @@ const folded = (values, block, place, fold, first, asSource) => {
     return dissolved(values, asSource)(staged, place - (old === -1 ? 0 : 1) + before.length - 1, helper, Math.max(first + 3, after(helper.round)))
 }
 
-/** The definitions, functions, handed bindings, folds and reference counts of one invocation. */
-const nothing = /** @type {readonly [readonly (readonly [BindingId, Value])[], readonly FastFunction[], readonly BindingId[], readonly _TryFold<Value>[], import('../../../../types/map/types.ts').PersistentMap<BindingId, number>]} */ ([[], [], [], [], empty])
+/** What the walks of a tree have gathered so far, and nothing yet. @type {_Gathered} */
+const nothing = { holds: empty, handed: null, folds: null, bodies: null }
 
-const found = foldNodes(
-    /** @type {(found: typeof nothing, node: Value | Block) => typeof nothing} */
-    ((acc, node) => {
-        if (node === null || typeof node !== 'object') { return acc }
-        const [values, functions, passed, folds, uses] = acc
-        if (!(node instanceof Array)) {
-            const { statements, exit } = node
-            return [[...values, ...statements.flatMap(statement => statement[0] === 'define' ? [/** @type {const} */ ([statement[1], statement[2]])] : [])], functions,
-                exit[0] === 'break' ? [...passed, ...exit[2].flatMap(value => value instanceof Array && value[0] === 'ref' ? [value[1]] : [])] : passed, folds, uses]
-        }
-        if (node[0] === 'function') {
+/** The bindings handed so far, with the one that `value` names, where it names one. @type {(handed: _Gathered['handed'], value: Value | readonly ['...', Value]) => _Gathered['handed']} */
+const handing = (handed, value) => value instanceof Array && value[0] === 'ref' ? { first: value[1], tail: handed } : handed
+
+/**
+ * What a walk has gathered, with one node more: what a definition or a
+ * capture holds, the binding a call or a break was handed, a fold, and
+ * the body of a function, which is walked after the tree that makes it.
+ * Each list grows at its front, so a node costs what it holds and not what
+ * was gathered before it.
+ *
+ * @type {(acc: _Gathered, node: Value | Block) => _Gathered}
+ */
+const gathered = (acc, node) => {
+    if (node === null || typeof node !== 'object') { return acc }
+    if (!(node instanceof Array)) {
+        const { statements, exit } = node
+        const holds = statements.reduce((holds, statement) => statement[0] === 'define' ? mapSet(holds, statement[1], statement[2]) : holds, acc.holds)
+        return { ...acc, holds, handed: exit[0] === 'break' ? exit[2].reduce(handing, acc.handed) : acc.handed }
+    }
+    switch (node[0]) {
+        case 'function': {
             // A group's member takes a peer as the peer's own binding.
-            return [[...values, ...node[1].captures.flatMap(capture => structurallySame(capture.value, ref(capture.binding)) ? []
-                : [/** @type {const} */ ([capture.binding, capture.value])])], [...functions, node[1]], passed, folds, uses]
+            const holds = node[1].captures.reduce((holds, capture) => structurallySame(capture.value, ref(capture.binding)) ? holds
+                : mapSet(holds, capture.binding, capture.value), acc.holds)
+            return { ...acc, holds, bodies: { first: node[1].body, tail: acc.bodies } }
         }
-        if (node[0] === 'ref') { return [values, functions, passed, folds, mapSet(uses, node[1], (mapGet(uses, node[1]) ?? 0) + 1)] }
-        if (node[0] === 'tryFold') { return [values, functions, passed, [...folds, node], uses] }
-        return [values, functions, node[0] === '()' ? [...passed, ...node[2].flatMap(item => item instanceof Array && item[0] === 'ref' ? [item[1]] : [])] : passed, folds, uses]
-    }), nothing)
+        case 'tryFold': { return { ...acc, folds: { first: node, tail: acc.folds } } }
+        case '()': { return { ...acc, handed: node[2].reduce(handing, acc.handed) } }
+        default: { return acc }
+    }
+}
 
 /** Which references a fold consumes when its adapters are inlined. Shared
  * aliases contribute their outgoing reference once. Other readers keep the
@@ -306,6 +319,19 @@ const callbackRefs = (holds, fold) => {
 }
 
 /**
+ * How often a tree reads each of the bindings that `counts` has, added to what it has.
+ *
+ * @type {(counts: PersistentMap<BindingId, number>) => (root: Value | Block) => PersistentMap<BindingId, number>}
+ */
+const countAmong = counts => foldNodes(
+    /** @type {(counts: PersistentMap<BindingId, number>, node: Value | Block) => PersistentMap<BindingId, number>} */
+    ((counts, node) => {
+        if (!(node instanceof Array) || node[0] !== 'ref') { return counts }
+        const count = mapGet(counts, node[1])
+        return count === undefined ? counts : mapSet(counts, node[1], count + 1)
+    }), counts)
+
+/**
  * What a tree's bindings hold, the functions it makes included, and the
  * bindings a call or a break was handed with those that only name one of
  * them: a state at entry and an empty answer are among these, and the
@@ -314,43 +340,81 @@ const callbackRefs = (holds, fold) => {
  * @type {(root: Block) => _Facts}
  */
 const factsOf = root => {
-    /** @type {readonly Block[]} */
-    let pending = [root]
-    let values = /** @type {_Facts['holds']} */ (empty)
-    /** @type {readonly BindingId[]} */
-    let handed = []
-    /** @type {readonly _TryFold<Value>[]} */
-    let folds = []
-    let uses = /** @type {(typeof nothing)[4]} */ (empty)
-    while (pending.length !== 0) {
-        const [block, ...rest] = pending
-        const [own, functions, passed, bodyFolds, bodyUses] = found(block)
-        values = own.reduce((values, [id, value]) => mapSet(values, id, value), values)
-        handed = [...handed, ...passed]
-        folds = [...folds, ...bodyFolds]
-        uses = mapEntries(bodyUses).reduce((counts, [id, count]) => mapSet(counts, id, (mapGet(counts, id) ?? 0) + count), uses)
-        pending = [...functions.map(fn => fn.body), ...rest]
+    /** @type {_Gathered['bodies']} */
+    let pending = { first: root, tail: null }
+    let all = nothing
+    /** @type {_Gathered['bodies']} */
+    let walked = null
+    while (pending !== null) {
+        const { first: block, tail } = /** @type {NonNullable<_Gathered['bodies']>} */ (pending)
+        walked = { first: block, tail: walked }
+        all = foldNodes(gathered, { ...all, bodies: null })(block)
+        // the functions that the block makes are walked next, in their order
+        let rest = tail
+        let body = all.bodies
+        while (body !== null) {
+            rest = { first: body.first, tail: rest }
+            body = body.tail
+        }
+        pending = rest
     }
+    const { holds: values } = all
+    let { handed } = all
     let passed = /** @type {_Facts['passed']} */ (empty)
     let privateFolds = /** @type {_Facts['privateFolds']} */ (empty)
-    const counts = uses
-    for (const fold of folds) {
+    // Only the bindings that a fold's callbacks are read through are counted, so a tree of no fold is not walked again.
+    let asked = /** @type {PersistentMap<BindingId, number>} */ (empty)
+    let each = all.folds
+    while (each !== null) {
+        for (const [, id] of callbackRefs(values, each.first)) { asked = mapSet(asked, id, 0) }
+        each = each.tail
+    }
+    let counted = asked
+    while (all.folds !== null && walked !== null) {
+        counted = countAmong(counted)(walked.first)
+        walked = walked.tail
+    }
+    const counts = counted
+    let folds = all.folds
+    while (folds !== null) {
+        const fold = folds.first
         const refs = callbackRefs(values, fold)
         if (refs.every(([, id]) => mapGet(counts, id) === refs.filter(([, other]) => id === other).length)) {
             privateFolds = mapSet(privateFolds, fold, true)
             const seed = fold[4]
-            handed = [...handed, ...refs.map(([, id]) => id), ...seed instanceof Array && seed[0] === 'ref' ? [seed[1]] : []]
+            for (const [, id] of refs) { handed = { first: id, tail: handed } }
+            if (seed instanceof Array && seed[0] === 'ref') { handed = { first: seed[1], tail: handed } }
         }
+        folds = folds.tail
     }
-    for (const id of handed) {
+    while (handed !== null) {
         /** @type {Value} */
-        let current = ref(id)
+        let current = ref(handed.first)
         while (current instanceof Array && current[0] === 'ref' && mapHas(values, current[1])) {
             passed = mapSet(passed, current[1], true)
             current = mapGet(values, current[1])
         }
+        handed = handed.tail
     }
     return { holds: values, passed, privateFolds }
+}
+
+/** Which of some bindings a tree reads, a function's captures looked at and its body not. @type {(ids: _Facts['passed']) => (root: Value | Block) => _Facts['passed']} */
+const readAmong = ids => foldNodes(
+    /** @type {(read: _Facts['passed'], node: Value | Block) => _Facts['passed']} */
+    ((read, node) => node instanceof Array && node[0] === 'ref' && mapHas(ids, node[1]) ? mapSet(read, node[1], true) : read), empty)
+
+/**
+ * Which of some bindings that held a call's argument nothing in `scope` reads now: the scope is walked once
+ * for all of them, and not at all for none.
+ *
+ * @type {(ids: readonly BindingId[], scope: Block) => _Facts['passed']}
+ */
+const spent = (ids, scope) => {
+    if (ids.length === 0) { return empty }
+    const all = ids.reduce((all, id) => mapSet(all, id, true), /** @type {_Facts['passed']} */ (empty))
+    const read = readAmong(all)(scope)
+    return ids.reduce((idle, id) => mapHas(read, id) ? idle : mapSet(idle, id, true), /** @type {_Facts['passed']} */ (empty))
 }
 
 /**
@@ -364,12 +428,13 @@ const factsOf = root => {
  */
 const pass = (block, { holds, passed, privateFolds }, inherited, asSource) => {
     const dissolve = dissolved(holds, asSource)
-    /** Whether a binding held a call's argument that nothing reads now. @type {(id: BindingId, scope: Block) => boolean} */
-    const spent = (id, scope) => (mapHas(passed, id) || mapHas(inherited, id)) && reads(id)(scope) === 0
+    /** Whether a binding held a call's argument. @type {(id: BindingId) => boolean} */
+    const handed = id => mapHas(passed, id) || mapHas(inherited, id)
     /** @type {(block: Block, index: number) => Task<Result<Block, string>>} */
     const each = (block, index) => call(() => {
         if (index === block.statements.length) {
-            const read = block.statements.filter(statement => statement[0] !== 'define' || !inert(statement[2]) || !spent(statement[1], block))
+            const idle = spent(block.statements.flatMap(statement => statement[0] === 'define' && inert(statement[2]) && handed(statement[1]) ? [statement[1]] : []), block)
+            const read = block.statements.filter(statement => statement[0] !== 'define' || !mapHas(idle, statement[1]))
             return done(ok(read.length === block.statements.length ? block : { statements: read, exit: block.exit }))
         }
         const helper = helperOf(holds)(block.statements[Number(index)])
@@ -379,8 +444,12 @@ const pass = (block, { holds, passed, privateFolds }, inherited, asSource) => {
         })
     })
     /** @type {(value: Value) => Task<Result<Value, string>>} */
-    const released = value => done(ok(value instanceof Array && value[0] === 'function' && value[1].captures.some(capture => inert(capture.value) && spent(capture.binding, value[1].body))
-        ? ['function', { ...value[1], captures: value[1].captures.filter(capture => !(inert(capture.value) && spent(capture.binding, value[1].body))) }] : value))
+    const released = value => {
+        if (!(value instanceof Array) || value[0] !== 'function') { return done(ok(value)) }
+        const idle = spent(value[1].captures.flatMap(capture => inert(capture.value) && handed(capture.binding) ? [capture.binding] : []), value[1].body)
+        const kept = value[1].captures.filter(capture => !mapHas(idle, capture.binding))
+        return done(ok(kept.length === value[1].captures.length ? value : ['function', { ...value[1], captures: kept }]))
+    }
     /** @type {(block: Block) => Task<Result<Block, string>>} */
     const atSites = block => {
         /** @type {readonly Value[]} */
