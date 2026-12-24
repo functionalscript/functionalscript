@@ -15,11 +15,12 @@
  *
  * @module
  *
- * @import { Stack } from '../../../types/stack_walk/types.ts'
+ * @import { OrderedMap } from '../../../types/ordered_map/types.ts'
  * @import { Type, Typed } from '../../types.ts'
  * @import { Free, Known, Of, Pattern, Shapes } from './types.ts'
  */
 
+import { at, empty, setReplace } from '../../../types/ordered_map/module.f.js'
 import { asInt, equal, never } from '../../module.f.js'
 
 /** All 64 bits. */
@@ -57,12 +58,19 @@ const both = ([az, ao], [bz, bo]) => [az | bz, ao | bo]
 /** One fact of either of two values: what both know alike. @type {(a: Known, b: Known) => Known} */
 const either = ([az, ao], [bz, bo]) => [az & bz, ao & bo]
 
-/** The locals that a `let` or an arm binds, the nearest first. @typedef {Stack<readonly [string, Known]>} Locals */
+/**
+ * The locals that a `let` or an arm binds, by name. The map is persistent:
+ * a binding replaces an outer one of its name only for the term it is
+ * bound around, and a read costs the logarithm of the names in scope.
+ *
+ * @typedef {OrderedMap<Known>} Locals
+ */
 
 /** What is known of a local: of the nearest of its name, and nothing of one bound outside the term. @type {(locals: Locals, name: string) => Known} */
-const local = (locals, name) => locals === null ? unknown
-    : locals.top[0] === name ? locals.top[1]
-    : local(locals.rest, name)
+const local = (locals, name) => at(name)(locals) ?? unknown
+
+/** The locals with `name` bound to what `k` knows. @type {(locals: Locals, name: string, k: Known) => Locals} */
+const bind = (locals, name, k) => setReplace(name)(k)(locals)
 
 /** A shift's count where it is a literal below 64, or `null`. @type {(x: Typed) => bigint | null} */
 const countOf = ([, t]) => t[0] === 'lit' && typeof t[2] === 'bigint' && 0n <= t[2] && t[2] < 64n ? t[2] : null
@@ -83,11 +91,11 @@ const ofTerm = (locals, [type, t]) => {
     switch (t[0]) {
         case 'lit': { return typeof t[2] === 'bigint' && 0n <= t[2] && t[2] <= all ? [all ^ t[2], t[2]] : unknown }
         case 'get': { return typed(local(locals, t[1])) }
-        case 'let': { return typed(ofTerm({ top: [t[1], ofTerm(locals, t[2])], rest: locals }, t[3])) }
+        case 'let': { return typed(ofTerm(bind(locals, t[1], ofTerm(locals, t[2])), t[3])) }
         case 'match': {
             /** @type {readonly Known[]} */
             const arms = t[2].flatMap(([, binder, body]) => equal(body[0], never) ? []
-                : [ofTerm(binder === null ? locals : { top: [binder, unknown], rest: locals }, body)])
+                : [ofTerm(binder === null ? locals : bind(locals, binder, unknown), body)])
             const [first, ...rest] = arms
             return typed(first === undefined ? unknown : rest.reduce(either, first))
         }
@@ -115,7 +123,7 @@ const ofTerm = (locals, [type, t]) => {
 }
 
 /** What is known of a typed term's value. @type {(x: Typed) => Known} */
-export const known = x => ofTerm(null, x)
+export const known = x => ofTerm(empty, x)
 
 /** Whether every word that `k` allows is in the pattern: each bit of its mask is known, and as its value has it. @type {(k: Known, p: Pattern) => boolean} */
 export const matches = ([zero, one], [mask, value]) => ((zero | one) & mask) === mask && (one & mask) === value
