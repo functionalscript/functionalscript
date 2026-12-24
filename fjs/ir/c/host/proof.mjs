@@ -9,8 +9,9 @@
  * the value thrown, as the JavaScript loader does (#4924). The CLI program
  * [`cli.f.js`](./cli.f.js), built with the effect runner and `main`, writes
  * what Node's runner writes of it, in files and on its streams, and exits
- * with the same code (milestone M2), and a program that recurses past its
- * stack says so. A
+ * with the same code (milestone M2), and so does
+ * [`failures.f.js`](./failures.f.js), whose file commands fail in each way
+ * that a path can; a program that recurses past its stack says so. A
  * machine with neither compiler, or Windows, runs nothing here.
  *
  * @module
@@ -18,7 +19,7 @@
 
 import { strict as assert } from 'node:assert'
 import { spawnSync } from 'node:child_process'
-import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -180,6 +181,22 @@ const cliRuns = [
     ].map(x => ['in.txt', 'd', x]),
 ]
 
+/**
+ * The paths that `failures.f.js` runs its commands on: missing, through a
+ * file, a link to itself or to nothing, too long, spelled with more slashes
+ * and dots than they need, and, on Linux, those of `/proc`, which makes no
+ * directory.
+ *
+ * @type {readonly string[]}
+ */
+const failingPaths = [
+    'f/x', 'none', 'more/x/y', 'in.txt', 'in.txt/', 'in.txt//', 'in.txt/x', 'in.txt/x/y', 'd', 'd/', 'd/new/', 'd/a//b/./c/', 'd/q/../r',
+    '', '.', '/', 'd/.', 'd/..', './n/./m', 'n/../k/l', 'd//w///z//', '../work/d/k/m',
+    'loop', 'loop/', 'loop/x', 'gone', 'gone/x', 'gone/x/y', 'link', 'link/x', 'link/../t/u',
+    'n'.repeat(300), `d/${'n'.repeat(300)}/x`, "it's", 'a\\b', '\u00e9\u{1f600}',
+    ...process.platform === 'linux' ? ['/dev/full/x', '/dev/null', '/proc/none', '/proc/none/x', '/proc//none//x/y', '/proc/version', '/proc/version/x'] : [],
+]
+
 /** The driver: each case's arguments admitted and rooted, its answer written on a line, a trap's text where it traps. */
 const driver = [
     '#include "host.h"',
@@ -336,6 +353,29 @@ export const proof = {
                 } finally {
                     closeSync(full)
                 }
+            }
+        })
+    },
+    // Each file command gives the code and the message of Node's runner for a path that it refuses.
+    failures: async () => {
+        if (compilers.length === 0) { return }
+        const path = new URL('./failures.f.js', import.meta.url).href
+        const checked = await programOf(fileURLToPath(path))
+        builds(checked, [], ['effects.c', 'main.c'], (exe, dir, cc) => {
+            const work = join(dir, 'work')
+            const links = () => {
+                tree(dir)
+                for (const [name, target] of [['loop', 'loop'], ['gone', 'missing'], ['link', 'd']]) { symlinkSync(target, join(work, name)) }
+            }
+            // a device that is full, which a read never ends of
+            const full = existsSync('/dev/full') ? [['writeFile', '/dev/full'], ['writeBytes', '/dev/full']] : []
+            for (const args of [['all', ...failingPaths], ...full]) {
+                links()
+                const [status, out, err] = onNode(path, args, work)
+                assert.equal(status, 0, err)
+                links()
+                const ran = spawnSync(exe, args, { encoding: 'utf8', cwd: work })
+                assert.deepEqual([ran.status, ran.stdout.split('\n'), ran.stderr], [status, out.split('\n'), err], cc)
             }
         })
     },

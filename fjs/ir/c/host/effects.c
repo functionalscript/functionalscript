@@ -217,22 +217,45 @@ static uint64_t fjshost_result(const char *tag, uint64_t v) {
 
 static uint64_t fjshost_ok(uint64_t v) { return fjshost_result("ok", v); }
 
-/* libuv's words for an errno, which Node's messages use, or the C library's. */
-static const char *fjshost_uv_text(int e) {
-    switch (e) {
-    case ENOENT: return "no such file or directory";
-    case EACCES: return "permission denied";
-    case EEXIST: return "file already exists";
-    case ENOTDIR: return "not a directory";
-    case EISDIR: return "illegal operation on a directory";
-    case ENOTEMPTY: return "directory not empty";
-    case ELOOP: return "too many symbolic links encountered";
-    case EPERM: return "operation not permitted";
-    case EBADF: return "bad file descriptor";
-    case EINVAL: return "invalid argument";
-    default: return strerror(e);
-    }
-}
+/* The errors of a file's calls, each with its name and libuv's words for it, which Node's messages use. */
+static const struct { int number; const char *name, *text; } fjshost_errnos[] = {
+    { E2BIG, "E2BIG", "argument list too long" },
+    { EACCES, "EACCES", "permission denied" },
+    { EAGAIN, "EAGAIN", "resource temporarily unavailable" },
+    { EBADF, "EBADF", "bad file descriptor" },
+    { EBUSY, "EBUSY", "resource busy or locked" },
+    { EEXIST, "EEXIST", "file already exists" },
+    { EFAULT, "EFAULT", "bad address in system call argument" },
+    { EFBIG, "EFBIG", "file too large" },
+    { EILSEQ, "EILSEQ", "illegal byte sequence" },
+    { EINTR, "EINTR", "interrupted system call" },
+    { EINVAL, "EINVAL", "invalid argument" },
+    { EIO, "EIO", "i/o error" },
+    { EISDIR, "EISDIR", "illegal operation on a directory" },
+    { ELOOP, "ELOOP", "too many symbolic links encountered" },
+    { EMFILE, "EMFILE", "too many open files" },
+    { EMLINK, "EMLINK", "too many links" },
+    { ENAMETOOLONG, "ENAMETOOLONG", "name too long" },
+    { ENFILE, "ENFILE", "file table overflow" },
+    { ENODEV, "ENODEV", "no such device" },
+    { ENOENT, "ENOENT", "no such file or directory" },
+    { ENOMEM, "ENOMEM", "not enough memory" },
+    { ENOSPC, "ENOSPC", "no space left on device" },
+    { ENOSYS, "ENOSYS", "function not implemented" },
+    { ENOTDIR, "ENOTDIR", "not a directory" },
+    { ENOTEMPTY, "ENOTEMPTY", "directory not empty" },
+    { ENOTSUP, "ENOTSUP", "operation not supported on socket" },
+    { ENOTTY, "ENOTTY", "inappropriate ioctl for device" },
+    { ENXIO, "ENXIO", "no such device or address" },
+    { EOVERFLOW, "EOVERFLOW", "value too large for defined data type" },
+    { EPERM, "EPERM", "operation not permitted" },
+    { EPIPE, "EPIPE", "broken pipe" },
+    { EROFS, "EROFS", "read-only file system" },
+    { ESPIPE, "ESPIPE", "invalid seek" },
+    { ETIMEDOUT, "ETIMEDOUT", "connection timed out" },
+    { ETXTBSY, "ETXTBSY", "text file is busy" },
+    { EXDEV, "EXDEV", "cross-device link not permitted" },
+};
 
 /* The `IoError` of a failed call, as Node's: `{ code, message }`, the message `CODE: words, syscall 'path'`. */
 static uint64_t fjshost_io_error(const char *code, const char *message) {
@@ -243,28 +266,20 @@ static uint64_t fjshost_io_error(const char *code, const char *message) {
     return fjshost_result("error", fjs_array(2, tagged));
 }
 
-static const char *fjshost_errno_name(int e) {
-    switch (e) {
-    case ENOENT: return "ENOENT";
-    case EACCES: return "EACCES";
-    case EEXIST: return "EEXIST";
-    case ENOTDIR: return "ENOTDIR";
-    case EISDIR: return "EISDIR";
-    case ENOTEMPTY: return "ENOTEMPTY";
-    case ELOOP: return "ELOOP";
-    case EPERM: return "EPERM";
-    case EBADF: return "EBADF";
-    case EINVAL: return "EINVAL";
-    default: return "EIO";
-    }
-}
-
+/* The `IoError` of the errno `e` that `syscall` left, of the path `path` or, where it is NULL, of an open file. An errno that has no row ends the run. */
 static uint64_t fjshost_errno_error(int e, const char *syscall, const char *path) {
-    const char *code = fjshost_errno_name(e);
-    size_t n = strlen(code) + strlen(fjshost_uv_text(e)) + strlen(syscall) + strlen(path) + 16;
+    size_t k = 0, count = sizeof fjshost_errnos / sizeof *fjshost_errnos;
+    while (k < count && fjshost_errnos[k].number != e) { k++; }
+    if (k == count) {
+        fprintf(stderr, "effects: %s: %s\n", syscall, strerror(e));
+        fjs_fail("effects: an error of the system that the C host has no name for");
+    }
+    const char *code = fjshost_errnos[k].name, *text = fjshost_errnos[k].text;
+    size_t n = strlen(code) + strlen(text) + strlen(syscall) + (path == NULL ? 0 : strlen(path)) + 16;
     char *m = malloc(n);
     if (m == NULL) { fjs_fail("effects: out of memory"); }
-    snprintf(m, n, "%s: %s, %s '%s'", code, fjshost_uv_text(e), syscall, path);
+    if (path == NULL) { snprintf(m, n, "%s: %s, %s", code, text, syscall); }
+    else { snprintf(m, n, "%s: %s, %s '%s'", code, text, syscall, path); }
     uint64_t r = fjshost_io_error(code, m);
     free(m);
     return r;
@@ -278,7 +293,7 @@ static uint64_t fjshost_message_error(const char *message) {
     return fjshost_result("error", fjs_array(2, tagged));
 }
 
-/* The bytes of the file at `path`, or -1 with errno set and `syscall` the call that failed. */
+/* The bytes of the file at `path`, or -1 with errno set and `syscall` the call that failed: `open` of the path, or `read` of the open file. */
 static int fjshost_read_all(const char *path, fjshost_bytes *b, const char **syscall) {
     *syscall = "open";
     int fd = open(path, O_RDONLY);
@@ -293,6 +308,11 @@ static int fjshost_read_all(const char *path, fjshost_bytes *b, const char **sys
     }
     close(fd);
     return 0;
+}
+
+/* The `IoError` of `fjshost_read_all`. */
+static uint64_t fjshost_read_error(const char *syscall, const char *path) {
+    return fjshost_errno_error(errno, syscall, strcmp(syscall, "open") == 0 ? path : NULL);
 }
 
 /* Writes all of `p` at `offset`, or at the cursor where `offset` is -1. */
@@ -339,7 +359,7 @@ static uint64_t fjshost_command_read_file(uint64_t payload) {
     }
     fjshost_bytes b = { 0 };
     const char *syscall;
-    r = fjshost_read_all(path, &b, &syscall) != 0 ? fjshost_errno_error(errno, syscall, path) : fjshost_ok(fjshost_vec(b.p, b.n));
+    r = fjshost_read_all(path, &b, &syscall) != 0 ? fjshost_read_error(syscall, path) : fjshost_ok(fjshost_vec(b.p, b.n));
     free(b.p);
     free(path);
     return r;
@@ -359,7 +379,7 @@ static uint64_t fjshost_command_read_whole(uint64_t payload) {
     }
     fjshost_bytes b = { 0 };
     const char *syscall;
-    if (fjshost_read_all(path, &b, &syscall) != 0) { r = fjshost_errno_error(errno, syscall, path); free(path); return r; }
+    if (fjshost_read_all(path, &b, &syscall) != 0) { r = fjshost_read_error(syscall, path); free(b.p); free(path); return r; }
     uint32_t n = (uint32_t)((b.n + FJS_MAX_VEC_BYTES - 1) / FJS_MAX_VEC_BYTES);
     uint64_t *chunks = malloc((n + 1) * sizeof *chunks);
     if (chunks == NULL) { fjs_fail("effects: out of memory"); }
@@ -383,7 +403,7 @@ static uint64_t fjshost_command_write_file(uint64_t payload) {
     uint64_t r;
     int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0666);
     if (fd < 0) { r = fjshost_errno_error(errno, "open", path); }
-    else if (fjshost_write_all(fd, b.p, b.n, -1) != 0) { r = fjshost_errno_error(errno, "write", path); close(fd); }
+    else if (fjshost_write_all(fd, b.p, b.n, -1) != 0) { r = fjshost_errno_error(errno, "write", NULL); close(fd); }
     else { close(fd); r = fjshost_ok(FJS_UNDEFINED); }
     free(b.p);
     free(path);
@@ -401,11 +421,47 @@ static uint64_t fjshost_command_write_bytes(uint64_t payload) {
     uint64_t r;
     int fd = open(path, O_RDWR);
     if (fd < 0) { r = fjshost_errno_error(errno, "open", path); }
-    else if (fjshost_write_all(fd, b.p, b.n, (off_t)offset) != 0) { r = fjshost_errno_error(errno, "write", path); close(fd); }
+    else if (fjshost_write_all(fd, b.p, b.n, (off_t)offset) != 0) { r = fjshost_errno_error(errno, "write", NULL); close(fd); }
     else { close(fd); r = fjshost_ok(FJS_UNDEFINED); }
     free(b.p);
     free(path);
     return r;
+}
+
+/* Makes one directory of a path, `last` where it is the path itself: 0 where it is there now, or the errno that Node's recursive `mkdir` gives. */
+static int fjshost_mkdir_part(const char *path, int last) {
+    if (mkdir(path, 0777) == 0) { return 0; }
+    int e = errno;
+    struct stat st;
+    int there = stat(path, &st) == 0;
+    if (there && S_ISDIR(st.st_mode)) { return 0; }
+    if (e != EEXIST) { return e; }
+    return !last ? ENOTDIR : there ? EEXIST : errno;
+}
+
+/*
+ * Makes the directory `path` and the parents that it lacks: 0, or the errno,
+ * with `path` cut to the part that failed. As Node does, it tries the path
+ * itself first, then each parent up to one that is there, and then goes back.
+ */
+static int fjshost_mkdir_all(char *path) {
+    size_t n = strlen(path);
+    int e = fjshost_mkdir_part(path, 1);
+    while (e == ENOENT) {
+        size_t k = strlen(path);
+        while (k > 0 && path[k - 1] == '/') { k--; }
+        while (k > 0 && path[k - 1] != '/') { k--; }
+        while (k > 0 && path[k - 1] == '/') { k--; }
+        if (k == 0) { return e; }
+        path[k] = 0;
+        e = fjshost_mkdir_part(path, 0);
+    }
+    // each cut was at a slash
+    for (size_t k = strlen(path); e == 0 && k < n; k = strlen(path)) {
+        path[k] = '/';
+        e = fjshost_mkdir_part(path, strlen(path) == n);
+    }
+    return e;
 }
 
 /* `mkdir(path, { recursive? })`: as Node's, which, recursive, makes the parents and takes a directory that is there. */
@@ -414,26 +470,10 @@ static uint64_t fjshost_command_mkdir(uint64_t payload) {
     uint64_t options = fjshost_item(payload, 1);
     uint64_t recursive = fjshost_field(options, "recursive");
     fjsx_any_2e_forget(options);
-    uint64_t r = FJS_UNDEFINED;
-    if (recursive == FJS_TRUE) {
-        size_t n = strlen(path);
-        for (size_t k = 1; k <= n && r == FJS_UNDEFINED; k++) {
-            if (k < n && path[k] != '/') { continue; }
-            char c = path[k];
-            path[k] = 0;
-            struct stat st;
-            if (mkdir(path, 0777) != 0 && !(errno == EEXIST && stat(path, &st) == 0 && S_ISDIR(st.st_mode))) {
-                int e = errno == EEXIST ? EEXIST : errno;
-                path[k] = c;
-                r = fjshost_errno_error(e, "mkdir", path);
-            }
-            path[k] = c;
-        }
-    } else if (mkdir(path, 0777) != 0) {
-        r = fjshost_errno_error(errno, "mkdir", path);
-    }
+    int e = recursive == FJS_TRUE ? fjshost_mkdir_all(path) : mkdir(path, 0777) == 0 ? 0 : errno;
+    uint64_t r = e == 0 ? fjshost_ok(FJS_UNDEFINED) : fjshost_errno_error(e, "mkdir", path);
     free(path);
-    return r == FJS_UNDEFINED ? fjshost_ok(FJS_UNDEFINED) : r;
+    return r;
 }
 
 /* The path `p`, whose first `base` bytes are its root, with its empty and dot segments folded: `..` leaves no root, and no slash ends it. */
