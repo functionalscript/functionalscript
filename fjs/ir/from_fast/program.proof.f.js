@@ -318,7 +318,7 @@ export const proof = {
         }
         // A receiver of no `any` is read and called as any callee is.
         assertOk(over({}, 'export const f = () => (1n + 2n).at(0)', programRuntime))
-        assertEq(program('export const f = () => ({ at: 1 }).at(0)').includes('l1.call(self.#n0, Any.array_seal('), true)
+        assertEq(program('export const f = () => ({ at: 1 }).at(0)').includes('l1.call(self.#n0, Any.array_of_1('), true)
         // A float receiver is boxed, and is never nullish.
         assertEq(program('export const f = () => (1.5).at(0)').includes('l1.at(self.#n0, self.#n1)'), true)
         // A missing field of a record fails, as the receiver or as the argument.
@@ -400,7 +400,7 @@ export const proof = {
             '',
             'fn #f2(#self: any.only(function)) -> any =',
             '    let #0 = Any.frame(#self, 0)',
-            '    Any.array_seal(Any.array_push(Any.array_push(Any.array_begin(2), #0), self.#n0))',
+            '    Any.array_of_2(#0, self.#n0)',
             '',
             'export f',
             '',
@@ -462,7 +462,7 @@ export const proof = {
         assertEq(program('export const f = a => {\n    const g = x => x + a\n    return [g, g]\n}'), [
             'fn f(p0: any) -> any =',
             '    let #0 = Any.function_push(Any.fixed_begin_1(code(#f1), 1, 1, Any.undefined), p0)',
-            '    Any.array_seal(Any.array_push(Any.array_push(Any.array_begin(2), #0), #0))',
+            '    Any.array_of_2(#0, #0)',
             '',
             'fn #f1(#self: any.only(function), #a0: any) -> any =',
             '    let #0 = Any.frame(#self, 0)',
@@ -490,14 +490,11 @@ export const proof = {
         assertEq(program('const a = [1]\nexport const f = () => () => a'), [
             'const #c0: any.only(array) =',
             '    let root.#c0 =',
-            '        Any.array_seal(',
-            '            Any.array_push(',
-            '                Any.array_begin(1),',
-            '                let #i0.x =',
-            '                    block #i0.: f64',
-            '                        1.0',
-            '                seal(any.only(number), to_bits(canon(#i0.x)))',
-            '            )',
+            '        Any.array_of_1(',
+            '            let #i0.x =',
+            '                block #i0.: f64',
+            '                    1.0',
+            '            seal(any.only(number), to_bits(canon(#i0.x)))',
             '        )',
             '    let rooted.#c0 = Any.root_constant(root.#c0)',
             '    root.#c0',
@@ -523,7 +520,7 @@ export const proof = {
             '    if l1.toBoolean(p0)',
             '    then',
             '        let #0 = #h0(l1.get(p0, "a"))',
-            '        Any.array_seal(Any.array_push(Any.array_begin(1), #0))',
+            '        Any.array_of_1(#0)',
             '    else',
             '        p0',
             '',
@@ -702,7 +699,7 @@ export const proof = {
             '                    Any.array_seal(R.b)',
             '        else',
             "            trap('inexact')",
-            '    Any.array_seal(Any.array_push(Any.array_push(Any.array_begin(2), #0), #1))',
+            '    Any.array_of_2(#0, #1)',
             '',
             'export f',
             '',
@@ -721,8 +718,8 @@ export const proof = {
             '    seal(any.only(number), to_bits(canon(#i0.x)))',
             '',
             'fn h(p0: any) -> any =',
-            '    let #0 = Any.array_seal(Any.array_push(Any.array_push(Any.array_begin(2), self.#n0), self.#n1))',
-            '    Any.array_seal(Any.array_push(Any.array_push(Any.array_begin(2), p0), #0))',
+            '    let #0 = Any.array_of_2(self.#n0, self.#n1)',
+            '    Any.array_of_2(p0, #0)',
             '',
             'export h',
             '',
@@ -802,7 +799,7 @@ export const proof = {
             '',
             'fn f(p0: any) -> any =',
             '    let #0 = if l1.strictEquals(Any.undefined, Any.undefined) then self.#n0 else Any.undefined',
-            '    Any.array_seal(Any.array_push(Any.array_push(Any.array_begin(2), #0), Any.undefined))',
+            '    Any.array_of_2(#0, Any.undefined)',
             '',
             'fn l1.strictEquals(a: any, b: any) -> bool =',
             '    false',
@@ -1109,7 +1106,7 @@ export const proof = {
         assertEq(programWithoutD1(framesText).includes('Any.object_begin(5)'), true)
         assertEq(frames.includes('Any.object_begin(5)'), true)
         // In a loop inside another, a literal that the inner `continue` gives is its object too.
-        assertEq(program('export const f = a => {\n let p = { n: undefined, v: a }\n let i = 0\n while (i < 3) {\n let j = 0\n while (j < 2) {\n const k = j + i\n const s = { n: p, v: k, u: k }\n p = s\n j = j + 1 }\n i = i + 1 }\n return p }').includes('Any.object_begin(3)'), true)
+        assertEq(program('export const f = a => {\n let p = { n: undefined, v: a }\n let i = 0\n while (i < 3) {\n let j = 0\n while (j < 2) {\n const k = j + i\n const s = { n: p, v: k, u: k }\n p = s\n j = j + 1 }\n i = i + 1 }\n return p }').includes('Any.object_of_3('), true)
         // One with a field that a loop makes: D1 makes both literals objects.
         assertOk(over({}, `${looped} let s = a\n let j = 0\n while (j < a) { const t = { c: q }\n s = t\n j = j + 1 }\n return s }`, programRuntime))
         assertEq(assertError(over({}, `${looped} let s = a\n let j = 0\n while (j < a) { const t = { c: q }\n s = t\n j = j + 1 }\n return s }`, withoutD1)), 'f: a loop parameter of any is given { c: { e: f64 } }')
@@ -1122,7 +1119,7 @@ export const proof = {
         /** @type {(r: _LowerRuntime) => readonly [boolean, unknown]} */
         const made = r => {
             const m = assertOk(lowerMade({}, r)(fast, imports))
-            return [print(m.module).includes('any.object_begin(1)'), m.d1]
+            return [print(m.module).includes('any.object_of_1('), m.d1]
         }
         const [kept, counted] = made(programRuntime)
         assertEq(kept, false)
@@ -1136,7 +1133,7 @@ export const proof = {
         // do not hold so takes the strict ones, which make it an object, where the rules alone refuse it.
         assertEq(program('export const f = a => {\n let o = { x: 1 }\n let i = 0\n while (i < a) { o = { x: o.x + 1 }\n i = i + 1 }\n return o.x\n}').includes('object_begin'), false)
         const joined = 'export const f = (a, b) => (a === b ? { x: 1, y: true } : { x: a, y: false }).x'
-        assertEq(program(joined).includes('Any.object_begin(2)'), true)
+        assertEq(program(joined).includes('Any.object_of_2('), true)
         assertEq(assertError(over({}, joined, withoutD1)), 'f: match: its arms are { x: f64c, y: bool }, { x: any, y: bool }, which no one type holds')
         // Tracked (#4699): with an explicit `f64` result, a record that a closure's frame holds is built as its object by
         // the frame's own rule, so its field reads `any` and the body is refused. D1 only adds object requirements, so
@@ -1173,19 +1170,19 @@ export const proof = {
     heapRecords: () => {
         const constant = program('const k = { a: 1, b: { c: 2 } }\nexport const f = () => k')
         assertEq(constant.includes('const #c0: any.only(object) ='), true)
-        assertEq(constant.split('Any.object_begin(').length - 1, 2)
+        assertEq(constant.split('Any.object_of_').length - 1, 2)
         // A literal that makes a value of `any`, such as an array, is an object, since a record owns no such value.
         assertEq(program('const k = { a: 1, g: [1] }\nexport const f = () => k').includes('const #c0: any.only(object) ='), true)
-        assertEq(program('const g = o => [o, o]\nexport const f = () => g({ a: 1 })').includes('Any.array_push(Any.array_push(Any.array_begin(2), #0), #0)'), true)
+        assertEq(program('const g = o => [o, o]\nexport const f = () => g({ a: 1 })').includes('Any.array_of_2(#0, #0)'), true)
         // A field of a local, boxed as `any`, and another argument beside the record, passed as it is.
-        assertEq(program('const g = (o, p) => [o, o, p]\nexport const f = a => g({ a }, a)').includes('Any.array_push(Any.array_push(Any.array_push(Any.array_begin(3), #0), #0), p0)'), true)
-        assertEq(program('const g = (o, p, q) => [o, o, p, p, q]\nexport const f = a => g({ a }, { b: a }, a)').includes('    let #1 = Any.object_seal('), true)
+        assertEq(program('const g = (o, p) => [o, o, p]\nexport const f = a => g({ a }, a)').includes('Any.array_of_3(#0, #0, p0)'), true)
+        assertEq(program('const g = (o, p, q) => [o, o, p, p, q]\nexport const f = a => g({ a }, { b: a }, a)').includes('    let #1 = Any.object_of_1('), true)
         // A record that an inlined function returns, holding the argument twice, then boxed: the argument's object is
         // built once; one whose fields the function only reads is not built.
-        assertEq(program('const g = o => ({ l: o, r: o })\nexport const f = () => [g({ a: 1 })]').split('Any.object_begin(1)').length - 1, 1)
+        assertEq(program('const g = o => ({ l: o, r: o })\nexport const f = () => [g({ a: 1 })]').split('Any.object_of_1(').length - 1, 1)
         // with no D1, the inlined call's own rule builds each such argument once
-        assertEq(programWithoutD1('const g = (o, p, q) => [o, o, p, p, q]\nexport const f = a => g({ a }, { b: a }, a)').includes('    let #1 = Any.object_seal('), true)
-        assertEq(programWithoutD1('const g = o => ({ l: o, r: o })\nexport const f = () => [g({ a: 1 })]').split('Any.object_begin(1)').length - 1, 1)
+        assertEq(programWithoutD1('const g = (o, p, q) => [o, o, p, p, q]\nexport const f = a => g({ a }, { b: a }, a)').includes('    let #1 = Any.object_of_1('), true)
+        assertEq(programWithoutD1('const g = o => ({ l: o, r: o })\nexport const f = () => [g({ a: 1 })]').split('Any.object_of_1(').length - 1, 1)
         assertEq(program('const g = o => o.a + o.a\nexport const f = () => g({ a: 1 })').includes('object_begin'), false)
     },
     // The statics, which a program binds to L1's bodies, as JavaScript answers them; the host proof runs the same
@@ -1370,7 +1367,7 @@ export const proof = {
             '}',
         ].join('\n')), [
             'fn f(p0: any, p1: any) -> any =',
-            '    let #0 = Any.object_seal(Any.object_push(Any.object_push(Any.object_begin(2), "x", p0), "y", p1))',
+            '    let #0 = Any.object_of_2("x", p0, "y", p1)',
             '    if l1.strictEquals(l1.get(#0, "x"), l1.get(#0, "y")) then #0 else l1.get(#0, "z")',
             '',
             'fn l1.get(a: any, b: any) -> any =',

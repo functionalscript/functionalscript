@@ -589,7 +589,11 @@ size is capped by the website build (128 KiB a file).
   `array_append` and `array_seal`, whose builder is the array's own
   owned box, threaded through each push
   ([containers.md](../../../doc/sasha-gil/ir/containers.md), choices 3
-  and 7). The arrays that the lowering makes itself, a call's arguments
+  and 7). A program's array of one to four items whose builder is
+  written out whole is then one call, `array_of_k` of the items, which
+  the [whole pass](./whole/module.f.js) writes in place of the pushes,
+  and so is an object of one to four properties whose keys are known,
+  differ and are no array index, `object_of_k`. The arrays that the lowering makes itself, a call's arguments
   and a closure's frame, are the IR heap's too where function values
   are, with containers (choice 3; the `functions: false` opt-out went
   in S2 of the post-step-7 plan); L1's stay NaNVM's.

@@ -709,9 +709,17 @@ export const proof = {
         "    fn array_push(own b: any.only(array), own v: any) -> any.only(array)",
         "    fn array_append(own b: any.only(array), a: any.only(array)) -> any.only(array) may fail",
         "    fn array_seal(own b: any.only(array)) -> any.only(array)",
+        "    fn array_of_1(own v1: any) -> any.only(array)",
+        "    fn array_of_2(own v1: any, own v2: any) -> any.only(array)",
+        "    fn array_of_3(own v1: any, own v2: any, own v3: any) -> any.only(array)",
+        "    fn array_of_4(own v1: any, own v2: any, own v3: any, own v4: any) -> any.only(array)",
         "    fn object_begin(n: u(31)) -> any.only(object)",
         "    fn object_push(own b: any.only(object), own k: any.only(string), own v: any) -> any.only(object) may fail",
         "    fn object_seal(own b: any.only(object)) -> any.only(object)",
+        "    fn object_of_1(own k1: any.only(string), own v1: any) -> any.only(object)",
+        "    fn object_of_2(own k1: any.only(string), own v1: any, own k2: any.only(string), own v2: any) -> any.only(object)",
+        "    fn object_of_3(own k1: any.only(string), own v1: any, own k2: any.only(string), own v2: any, own k3: any.only(string), own v3: any) -> any.only(object)",
+        "    fn object_of_4(own k1: any.only(string), own v1: any, own k2: any.only(string), own v2: any, own k3: any.only(string), own v3: any, own k4: any.only(string), own v4: any) -> any.only(object)",
         "    fn function_begin(c: code([any.only(function), any.only(array)], any), n: u(31), length: u(31), own text: any.only(string, undefined)) -> any.only(function)",
         "    fn function_push(own f: any.only(function), own v: any) -> any.only(function)",
         "    fn fixed_begin_0(c: code([any.only(function)], any), n: u(31), length: u(31), own text: any.only(string, undefined)) -> any.only(function)",
@@ -2067,9 +2075,11 @@ export const proof = {
             const src = body !== undefined ? body : m.functions.find(([k]) => k === name)
             return print({ ...m, imports: [], functions: src !== undefined ? [src] : [], exports: [] })
         }
-        // an object of the IR heap, which programs build by default, begins with `object_begin`
-        for (const name of ['pair', 'counted', 'both', 'nested', 'chosen']) { assert(!text(name).includes('object_begin'), name) }
-        for (const name of ['whole', 'missing', 'twice', 'given', 'reordered', 'kept']) { assert(text(name).includes('object_begin'), name) }
+        // an object of the IR heap, which programs build by default, begins with `object_begin`, or is made whole by `object_of_k`
+        /** @type {(name: string) => boolean} */
+        const builds = name => text(name).includes('object_begin') || text(name).includes('object_of_')
+        for (const name of ['pair', 'counted', 'both', 'nested', 'chosen']) { assert(!builds(name), name) }
+        for (const name of ['whole', 'missing', 'twice', 'given', 'reordered', 'kept']) { assert(builds(name), name) }
     },
     // Each answers what JavaScript answers, split or not.
     recordsRun: () => runPrograms(fromRecords(), records, ['both', 'counted', 'given', 'kept', 'reordered']),
