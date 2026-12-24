@@ -407,7 +407,7 @@ export const proof = {
             'int close(int fd) { (void)fd; errno = EIO; return -1; }',
             '',
         ].join('\n')
-        const names = ['readdir', 'writeFile', 'writeBytes', 'readFile', 'readWhole']
+        const names = /** @type {const} */ (['readdir', 'writeFile', 'writeBytes', 'readFile', 'readWhole'])
         builds(checked, [['faults.c', faults]], ['effects.c', 'main.c'], (exe, dir, cc) => {
             for (const name of names) {
                 const ran = spawnSync(exe, [name, name === 'readdir' ? '.' : 'out'], { encoding: 'utf8', cwd: dir })
