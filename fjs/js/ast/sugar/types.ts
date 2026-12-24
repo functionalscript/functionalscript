@@ -7,7 +7,7 @@
  */
 
 import type { BindingId, Block, Value } from '../types.ts'
-import type { Tree } from '../../../types/btree/types/types.ts'
+import type { ById } from '../by_id/types.ts'
 import type { Stack } from '../../../types/stack_walk/types.ts'
 
 export type { ExpansionPlan, SourceBlock, SourceExit, SourceForOf, SourceFunction, SourceImport, SourceLoop, SourceModule, SourceOperator, SourceParameter, SourceStatement, SourceValue } from './source.ts'
@@ -17,10 +17,6 @@ export type Module = {
     readonly parameters: readonly BindingId[]
     readonly body: Block
 }
-
-/** A map from binding identities, ordered by them: one tree, numbers compared. */
-export type _ById<T> = Tree<readonly [BindingId, T]>
-
 
 /**
  * The versions of source bindings established so far: every entry, newest
@@ -37,5 +33,5 @@ export type _ById<T> = Tree<readonly [BindingId, T]>
 export type Environment = {
     readonly versions: Stack<readonly [BindingId, Value]>
     readonly count: number
-    readonly latest: _ById<Value> | undefined
+    readonly latest: ById<Value> | undefined
 }

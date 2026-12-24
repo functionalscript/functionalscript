@@ -10,11 +10,11 @@
  * @import { ResolvedModule } from '../../../compiler/parser/types.ts'
  * @import { LogicalId } from '../../../edag/types.ts'
  * @import { ExpansionPlan, SourceBlock, SourceExit, SourceForOf, SourceFunction, SourceLoop, SourceOperator, SourceStatement, SourceSwitch, SourceValue } from './source.ts'
- * @import { Environment, Module, _ById } from './types.ts'
+ * @import { Environment, Module } from './types.ts'
+ * @import { ById } from '../by_id/types.ts'
  * @import { Stack } from '../../../types/stack_walk/types.ts'
  * @import { Task } from '../task/types.ts'
  * @import { Context, Established, _Sorted, _Evaluated, _EvaluatedValues, Normalized, _NormalizeBlock, _StateTask, _Recipes, _Established, Results, Work } from './private.ts'
- * @import { Sign } from '../../../types/function/compare/types.ts'
  * @import { List } from '../../../types/list/types.ts'
  */
 
@@ -28,9 +28,7 @@ import { bind, call, done, run } from '../task/module.f.js'
 import { after } from '../unique/module.f.js'
 import { writes as sourceWrites } from './effects/module.f.js'
 import { fromEntries, mapEntries, mapGet, mapHas } from '../../../types/map/module.f.js'
-import { findValue } from '../../../types/btree/find/module.f.js'
-import { set as btreeSet } from '../../../types/btree/set/module.f.js'
-import { remove as btreeRemove } from '../../../types/btree/remove/module.f.js'
+import { idEntry, idFrom, idHas, idRemove, idSet } from '../by_id/module.f.js'
 import { bsearch, cmp } from '../../../types/function/compare/module.f.js'
 import { fromValues, has } from '../../../types/set/module.f.js'
 import { toArray } from '../../../types/list/alt/module.f.js'
@@ -52,24 +50,6 @@ const bindings = (next, count) => generate(count, index => next + index)
 
 /** @type {(id: BindingId) => Value} */
 const reference = id => ['ref', id]
-
-/** Order by binding identity, whatever an entry maps it to. @type {(id: BindingId) => (entry: readonly [BindingId, any]) => Sign} */
-const byId = id => ([other]) => cmp(id)(other)
-
-/** @type {<T>(map: _ById<T>, id: BindingId) => readonly [BindingId, T] | null} */
-const idGet = (map, id) => findValue(byId(id))(map)
-
-/** @type {<T>(map: _ById<T>, id: BindingId, value: T) => _ById<T>} */
-const idSet = (map, id, value) => btreeSet(byId(id))(() => /** @type {const} */ ([id, value]))(map)
-
-/** @type {<T>(map: _ById<T>, id: BindingId) => _ById<T>} */
-const idRemove = (map, id) => btreeRemove(byId(id))(map)
-
-/** @type {<T>(entries: readonly (readonly [BindingId, T])[]) => _ById<T>} */
-const idFrom = entries => entries.reduce(
-    /** @type {(map: _ById<any>, entry: readonly [BindingId, any]) => _ById<any>} */
-    ((map, [id, value]) => idSet(map, id, value)),
-    null)
 
 /**
  * A map that is built once and only read, sorted by identity: of repeated
@@ -144,7 +124,7 @@ const scanned = (versions, id) => {
 /** A binding's latest version, or `null` before it has one. @type {(environment: Environment, id: BindingId) => readonly [BindingId, Value] | null} */
 export const _versionOf = (environment, id) => environment.latest === undefined
     ? scanned(environment.versions, id)
-    : idGet(environment.latest, id)
+    : idEntry(environment.latest, id)
 
 /** The latest immutable version of one original source declaration. @type {(environment: Environment, id: BindingId) => Value} */
 const lookup = (environment, id) => {
@@ -168,7 +148,7 @@ export const _noEnvironment = { versions: null, count: 0, latest: undefined }
  * built from all the versions, oldest first, once it outgrows that; else
  * the old tree with the new version set.
  *
- * @type {(latest: _ById<Value> | undefined, versions: Stack<readonly [BindingId, Value]>, count: number, pair: readonly [BindingId, Value]) => _ById<Value> | undefined}
+ * @type {(latest: ById<Value> | undefined, versions: Stack<readonly [BindingId, Value]>, count: number, pair: readonly [BindingId, Value]) => ById<Value> | undefined}
  */
 const latestOf = (latest, versions, count, pair) => latest !== undefined
     ? idSet(latest, pair[0], pair[1])
@@ -367,7 +347,7 @@ const pruneAliases = (block, results) => {
     let statements = null
     for (const statement of block.statements.toReversed()) {
         if (readAlias(statement)) {
-            if (idGet(used, statement[1]) === null) { continue }
+            if (!idHas(used, statement[1])) { continue }
             used = idSet(used, statement[2][1], true)
         }
         statements = { top: statement, rest: statements }
