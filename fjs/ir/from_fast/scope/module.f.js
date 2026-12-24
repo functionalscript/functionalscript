@@ -13,7 +13,7 @@
  * @import { OrderedMap } from '../../../types/ordered_map/types.ts'
  * @import { Param, Signature, Term, Type } from '../../types.ts'
  * @import { Scope as IrScope } from '../../types.ts'
- * @import { _LoweredTerm, _Wanted } from '../types.ts'
+ * @import { _LoweredTerm, _Told, _Wanted } from '../types.ts'
  */
 
 /**
@@ -144,10 +144,23 @@ export const isPure = t => t[0] === 'get' || t[0] === 'lit' || t[0] === 'constan
  *
  * @type {(x: Term, t: Type | null) => _LoweredTerm}
  */
-export const okTyped = (x, t) => t === null ? ok(x) : ['ok', x, t]
+export const okTyped = (x, t) => t === null ? ok(x) : ['ok', x, { type: t }]
 
 /** The type that {@link okTyped} gave with a lowered term, or `undefined`. @type {(r: _LoweredTerm) => Type | undefined} */
-export const typeHint = r => r[0] === 'ok' && r.length === 3 ? r[2] : undefined
+export const typeHint = r => r[0] === 'ok' ? r[2]?.type : undefined
+
+/**
+ * A lowered term, with the type that came with it, and the depth after every
+ * local that it binds, which {@link depthHint} reads. A term around it that
+ * needs that depth would read all of it else, and one that is an operand of
+ * an operand of an operator, once for each.
+ *
+ * @type {(r: _LoweredTerm, depth: number) => _LoweredTerm}
+ */
+export const okDeep = (r, depth) => r[0] === 'error' ? r : ['ok', r[1], { type: typeHint(r), depth }]
+
+/** The depth that {@link okDeep} gave with a lowered term, or `undefined`. @type {(r: _LoweredTerm) => number | undefined} */
+export const depthHint = r => r[0] === 'ok' ? r[2]?.depth : undefined
 
 /**
  * The parameters to widen that a refused `continue` names, or `undefined`:
@@ -165,7 +178,7 @@ export const withoutType = ([tag, x]) => tag === 'ok' ? ok(x) : error(x)
  * the parameters that a refused `continue` names: the term that `f` gives
  * keeps its type, and that of the first is dropped.
  *
- * @type {<T>(f: (x: T) => _LoweredTerm) => (r: Result<T, string> | readonly ['ok', T, Type] | readonly ['error', string, _Wanted]) => _LoweredTerm}
+ * @type {<T>(f: (x: T) => _LoweredTerm) => (r: Result<T, string> | readonly ['ok', T, _Told] | readonly ['error', string, _Wanted]) => _LoweredTerm}
  */
 export const lowerThen = f => r => r[0] === 'error' ? r : f(r[1])
 

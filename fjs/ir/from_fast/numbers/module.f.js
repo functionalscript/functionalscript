@@ -70,6 +70,9 @@ export const numberOps = ['add', 'subtract', 'multiply', 'divide', 'negate', 'le
  */
 export const numbered = (name, ts) => numberOps.includes(name) || (name === 'strictEquals' && ts.some(isFloat))
 
+/** What the `let`s of the operands `xs` stand around: it binds locals after all of theirs, and it is small. @type {(xs: readonly Term[], t: Term) => Term} */
+const within = (xs, t) => t[0] === 'let' && xs.includes(t[2]) ? within(xs, t[3]) : t
+
 /**
  * A numeric operator of L1 with a path for numbers before its call
  * ([benchmark.md, lever "test only the side that is not known"](../../../../doc/sasha-gil/ir/benchmark.md#levers)):
@@ -87,15 +90,16 @@ export const numbered = (name, ts) => numberOps.includes(name) || (name === 'str
 export const numberPath =
     /**
      * @template {Depth} S
-     * @param {(scope: S, x: Term, rest: (scope: S, y: Term) => _LoweredTerm) => _LoweredTerm} pure
+     * @param {(scope: S, x: Term, rest: (scope: S, y: Term) => _LoweredTerm, known?: Type) => _LoweredTerm} pure
      * @param {S} scope
      * @param {readonly Term[]} xs
      * @param {readonly Type[]} ts
+     * @param {readonly number[]} ends the {@link depthAfter} of each operand
      * @param {(xs: readonly Term[], ts: readonly Type[]) => Result<Term, string> | null} native
      * @param {(ys: readonly Term[]) => Term} slow
-     * @returns {_LoweredTerm | null}
+     * @returns {readonly [_LoweredTerm, number] | null} the term, and the depth after every local that it binds
      */
-    (pure, scope, xs, ts, native, slow) => {
+    (pure, scope, xs, ts, ends, native, slow) => {
         /** Whether an operand is matched against `number`: `false` for a float, `null` where it holds no number, or nothing else. @type {(t: Type) => boolean | null} */
         const tested = t => {
             if (isFloat(t)) { return false }
@@ -124,10 +128,11 @@ export const numberPath =
         }
         /** The operands from the `j`th on bound, in their order, then matched. @type {(s: S, j: number, ys: readonly Term[]) => _LoweredTerm} */
         const bound = (s, j, ys) => j === xs.length ? ok(matched(s, ys, 0, []))
-            : pure(s, xs[Number(j)], (inner, y) => bound(inner, j + 1, [...ys, y]))
+            : pure(s, xs[Number(j)], (inner, y) => bound(inner, j + 1, [...ys, y]), ts[Number(j)])
         // the operands were lowered at this depth, so what they bind is after it
-        const depth = [scope.depth, ...xs.map(depthAfter)].reduce((a, b) => a < b ? b : a)
-        return bound({ ...scope, depth }, 0, [])
+        const depth = [scope.depth, ...ends].reduce((a, b) => a < b ? b : a)
+        const r = bound({ ...scope, depth }, 0, [])
+        return [r, r[0] === 'error' ? depth : depthAfter(within(xs, r[1]))]
     }
 
 /**
