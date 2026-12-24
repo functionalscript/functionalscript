@@ -72,7 +72,12 @@ layout:
    leaves to the call, bit 3 to the top of its word, unknown. So
    `owners` is no free assertion: a definition that leaves a pattern
    out cannot seal the owners of that pattern, and `free` can never
-   hold a word that a new owner may be.
+   hold a word that a new owner may be. An owner here is any word
+   that holds a count, whatever the count is of: the rule reads
+   `counts: 'new'`, not a heap. That the hooks `dup` and `drop` count
+   exactly the words of `owners` stays the provider's contract, held
+   by its proofs and by building both from one source; the checker
+   does not read the hooks' bodies.
 3. **On `seal(t, bits)`** of the address-free form: it computes the
    known bits of the term and proves the match with a pattern of
    `free` whose variant `t` holds.
@@ -133,8 +138,10 @@ keeps them:
   say, that the word classifies as the variant. An invariant between
   fields, such as the bigint's sign, is not.
 - **Authority to construct:** unchanged and checked apart, as today:
-  only the module that defines a sealed type may `seal` it, and the
+  only the module that defines a sealed type may `seal` it
+  (`unsealed(env, target)`, the first test of `sealCounted`), and the
   type's nominal identity is compared before any pattern is read.
+  Only the predicate of the address-free pack is replaced.
   `shapes` gives nobody that authority.
 
 `shapes` is data on an existing sealed type. It is no packed product,
@@ -291,11 +298,31 @@ differ are never linked into one program (*review*).
 ## What does not change
 
 - `any` stays one sealed type, and no type former is added.
+- Every short string's representation: `empty`, `s1x16`, `s2x16`,
+  `s3x16`, `s4x7`, `s5x7`, `s6x7`, `s7x7` and `s8x6` keep their tags,
+  the places of their fields, their density and their codecs. A brand
+  is its width's integer in WASM and in C already, so removing the
+  brands changes what the checker proves and not one emitted
+  instruction: no check at run time, no allocation and no wider word
+  is added (the owner and the second review, 2026-12-24).
 - The emitted code. Steps 2 to 7 give the same bytes for the seven
   baselines of runtime-composition.md, taken again on a fresh `main`
   before step 2.
 - Heap, R1 to R5, the host contract, and the generic linker of
   [composition-boundaries.md](../../../fjs/ir/todo/composition-boundaries.md).
+
+## Step 2, as built (2026-12-24, local)
+
+[`check/known`](../../../fjs/ir/check/known/module.f.js) holds the
+evaluator, the pattern tests and the declaration's test, beside the
+checker, which does not read it yet. Run in shadow over the checked
+production runtime, the new rule takes all 208 address-free packs
+that the old one takes, and all 53 new owners match the owner
+pattern. Of 26 refusals of `check/addressless.proof.f.js`, 15 still
+refuse and 11 are relaxations, none of which makes an owner: two
+strings whose leaves carry no brand, six short bigints that are valid
+words written another way, and three that may be negative zero, which
+decision 3 moves to BigInt.
 
 ## Steps
 
