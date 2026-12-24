@@ -1,4 +1,4 @@
-/** Proofs of the maps and sets of binding identities. @module */
+/** Proofs of the maps and sets of binding identities. */
 
 import { assertEq, assertStructurallySame } from '../../../asserts/module.f.js'
 import { idEntry, idFrom, idGet, idHas, idRemove, idSet, idsOf, idsWith } from './module.f.js'
