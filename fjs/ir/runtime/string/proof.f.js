@@ -16,7 +16,7 @@ import {
     allTags, emitA, emitB, enabledTagsOf, isShort, length, maxEnabledLen, pack,
     packEnabled, tagLen, tagOf, unit, unpack, v1EnabledTags,
 } from './short.f.js'
-import { module as anyModule } from '../any/module.f.js'
+import { hookNames, module as anyModule } from '../any/module.f.js'
 import { fields, module as irModule } from './ir.f.js'
 
 /** @type {(s: string) => readonly number[]} */
@@ -216,7 +216,7 @@ export const proof = {
         assertEq(b.unit.kind, 'template')
         // Any's definition and hooks are Any's own, not a copy that may answer another kind.
         assertStructurallySame(irModule.defines, anyModule.defines)
-        const hooks = ['isRef', 'dup', 'drop', 'kind']
+        const hooks = hookNames
         assertStructurallySame(irModule.functions.filter(([k]) => hooks.includes(k)), anyModule.functions.filter(([k]) => hooks.includes(k)))
     },
     // A3: unit and unit_* are marked extractors whose result is CodeUnit.

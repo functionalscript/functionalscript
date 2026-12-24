@@ -64,6 +64,25 @@ export const listToVec = input => {
  */
 export const toVec = input => listToVec([input])
 
+/** `Uint8Array.fromHex`, where a runtime has it. */
+const nativeFromHex = /** @type {{ readonly fromHex?: (hex: string) => Uint8Array }} */(/** @type {unknown} */(Uint8Array)).fromHex
+
+/** The bytes of {@link bytesOfHex}, each parsed from its two digits. @type {(bytes: number, hex: string) => Uint8Array} */
+const parsedBytes = (bytes, hex) =>
+    Uint8Array.from({ length: bytes }, (_, i) => Number(`0x${hex.substring(i << 1, (i << 1) + 2)}`))
+
+/**
+ * The `bytes` bytes that `hex`, two digits a byte, spells: in one native pass
+ * where a runtime has it, else parsed. The native pass takes exactly two
+ * digits a byte; no bytes are spelled `0`, one digit, which the parse reads as
+ * no bytes.
+ *
+ * @type {(bytes: number, hex: string) => Uint8Array}
+ */
+const bytesOfHex = typeof nativeFromHex === 'function'
+    ? (bytes, hex) => hex.length === bytes << 1 ? nativeFromHex.call(Uint8Array, hex) : parsedBytes(bytes, hex)
+    : parsedBytes
+
 /**
  * Converts an MSB-first bit vector into a Uint8Array. A trailing partial
  * byte is zero-padded in its low bits, as `u8ListMsb` pads it.
@@ -77,7 +96,7 @@ export const fromVec = input => {
     // vector of `maxLength` bits the mark would be one bit past the bigint
     // Bun can build
     const hex = encodeScalar(bytes << 1)(msb.front(bits)(input) << ((8n - bits % 8n) % 8n))
-    return Uint8Array.from({ length: bytes }, (_, i) => Number(`0x${hex.substring(i << 1, (i << 1) + 2)}`))
+    return bytesOfHex(bytes, hex)
 }
 
 /** @type {(input: Uint8Array) => string} */

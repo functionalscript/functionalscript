@@ -40,10 +40,10 @@
 import { assertOk } from '../../../asserts/module.f.js'
 import { memory, ref, string } from '../../l0/module.f.js'
 import {
-    add, and, call, codeUnit, code_unit_of, eq, extractsCodeUnits, false_, fn, hint, if_, int, le, let_, loop, lt, make, misuse, n, next, or, seal, shl, shr, sub,
+    add, and, assumed, call, codeUnit, code_unit_of, eq, extractsCodeUnits, false_, fn, hint, if_, int, le, let_, loop, lt, make, misuse, n, next, or, seal, shl, shr, sub,
     trap, u, unit, unseal,
 } from '../../module.f.js'
-import { heapDefines, withHeap as anyWithHeap } from '../any/module.f.js'
+import { heapDefines, hookNames, withHeap as anyWithHeap } from '../any/module.f.js'
 import { EMPTY, IR_STRING, blockTerm, isStaticStringTerm, isIrStringTerm } from '../box/module.f.js'
 import { iface as heap } from '../heap/module.f.js'
 import { byTag, fields, isShortBits, shortUnits, stringImport, unitOfTag } from './ir.f.js'
@@ -108,7 +108,7 @@ const short = (c0, c1) => c1 === undefined
  *
  * @type {(b: Term) => Term}
  */
-const formOf = b => if_(isShortBits(b), n(0n), if_(isIrStringTerm(b), n(1n), misuse('not a value')))
+const formOf = b => if_(isShortBits(b), n(0n), if_(isIrStringTerm(b), n(1n), assumed('not a value')))
 
 /**
  * The address of the block that the box `b` of a long string names, for a
@@ -117,7 +117,7 @@ const formOf = b => if_(isShortBits(b), n(0n), if_(isIrStringTerm(b), n(1n), mis
  *
  * @type {(b: Term) => Term}
  */
-const checked = b => if_(isStaticStringTerm(b), blockTerm(b), call('Heap', 'check', [b]))
+export const checked = b => if_(isStaticStringTerm(b), blockTerm(b), call('Heap', 'check', [b]))
 
 /** The length of a string of form 0 or 1 by its bits. @type {(b: Term, f: Term) => Term} */
 const lengthOf = (b, f) => if_(eq(f, n(0n)), call('self', 'short_length', [b]), call('self', 'block_length', [checked(b)]))
@@ -212,7 +212,7 @@ const sliced = (s, x, f, len, start, end) =>
  *
  * @type {Module['functions']}
  */
-const hooks = anyWithHeap.functions.filter(([k]) => k === 'isRef' || k === 'dup' || k === 'drop' || k === 'kind')
+const hooks = anyWithHeap.functions.filter(([k]) => hookNames.includes(k))
 
 /**
  * String where the IR heap holds long strings, which `linkHeap` links from
@@ -229,12 +229,12 @@ export const withHeap = {
         ...shortUnits,
         // A block's length, which a block holds at most `most` of: a longer one is forged.
         ['block_length', hint({ inline: 'always' }, fn([['p', address]], blockLength, p =>
-            let_('n', memoryOf('load32', [p]), k => if_(le(k, n(most)), k, misuse('not a value')))))],
+            let_('n', memoryOf('load32', [p]), k => if_(le(k, n(most)), k, assumed('not a value')))))],
         // A short box's length by its tag, whose index in `allTags` is its units.
-        ['short_length', fn([['b', u(64)]], shortLength, b => byTag(b, tag => n(BigInt(allTags.indexOf(tag))), misuse('not a value')))],
+        ['short_length', fn([['b', u(64)]], shortLength, b => byTag(b, tag => n(BigInt(allTags.indexOf(tag))), assumed('not a value')))],
         // Marked short-box extractor: brands through `unitOfTag` / `unit_*`.
         ['short_unit', extractsCodeUnits(fn([['b', u(64)], ['i', index]], codeUnit, (b, i) =>
-            byTag(b, tag => unitOfTag(tag, b, i), misuse('not a value'))))],
+            byTag(b, tag => unitOfTag(tag, b, i), assumed('not a value'))))],
         // Concat's length-1 arm: brand the sole unit of a short box or IR block (no OOB).
         ['first_unit', extractsCodeUnits(fn([['b', u(64)], ['f', form]], codeUnit, (b, f) =>
             if_(eq(f, n(0n)),
@@ -246,7 +246,7 @@ export const withHeap = {
                 code_unit_of(memoryOf('load16', [past(unitsOf(checked(b)), shl(i, n(1n)))])))))],
         // The stores of a short box's units at `to`, each tag's own.
         ['short_store', fn([['to', address], ['b', u(64)]], unit, (to, b) =>
-            byTag(b, tag => stores(to, b, tag), misuse('not a value')))],
+            byTag(b, tag => stores(to, b, tag), assumed('not a value')))],
         // The units of a string of form 0 or 1 at `to`: a block's by one `copy`, a short box's by their stores.
         ['put', fn([['to', address], ['b', u(64)], ['f', form], ['len', blockLength]], unit, (to, b, f, len) =>
             if_(eq(f, n(1n)), memoryOf('copy', [to, unitsOf(checked(b)), shl(len, n(1n))]), call('self', 'short_store', [to, b])))],
@@ -256,22 +256,22 @@ export const withHeap = {
         // (no-Rust 7e5).
         ['from_unit', fn([['c', u(16)]], string, c => short(call('self', 'unit_of', [c])))],
         ['length', fn([['s', string]], index, s => let_('b', unseal(s), b =>
-            if_(isShortBits(b), byTag(b, tag => n(BigInt(allTags.indexOf(tag))), misuse('not a value')),
-                if_(isIrStringTerm(b), call('self', 'block_length', [checked(b)]), misuse('not a value')))))],
+            if_(isShortBits(b), byTag(b, tag => n(BigInt(allTags.indexOf(tag))), assumed('not a value')),
+                if_(isIrStringTerm(b), call('self', 'block_length', [checked(b)]), assumed('not a value')))))],
         // Marked extractor: short / load16 / L0 arms all brand; export is CodeUnit.
         ['unit', extractsCodeUnits(fn([['s', string], ['i', index]], codeUnit, (s, i) => let_('b', unseal(s), b =>
-            if_(isShortBits(b), byTag(b, tag => unitOfTag(tag, b, i), misuse('not a value')),
+            if_(isShortBits(b), byTag(b, tag => unitOfTag(tag, b, i), assumed('not a value')),
                 if_(isIrStringTerm(b),
                     let_('p', checked(b), p => if_(lt(i, call('self', 'block_length', [p])),
                         code_unit_of(memoryOf('load16', [past(unitsOf(p), shl(i, n(1n)))])),
                         call('self', 'oob', []))),
-                    misuse('not a value'))))))],
+                    assumed('not a value'))))))],
         ['concat', fn([['a', string], ['b', string]], string, (a, b) => let_('x', unseal(a), x => let_('y', unseal(b), y =>
             let_('fa', formOf(x), fa => let_('fb', formOf(y), fb => joined(a, b, x, y, fa, fb))))))],
         ['substring', fn([['s', string], ['start', index], ['end', index]], string, (s, start, end) => let_('x', unseal(s), x =>
             if_(isShortBits(x), let_('len', call('self', 'short_length', [x]), len => sliced(s, x, 0n, len, start, end)),
                 if_(isIrStringTerm(x), let_('len', call('self', 'block_length', [checked(x)]), len => sliced(s, x, 1n, len, start, end)),
-                    misuse('not a value')))))],
+                    assumed('not a value')))))],
     ],
     exports: ['length', 'unit', 'concat', 'substring', 'from_unit'],
 }

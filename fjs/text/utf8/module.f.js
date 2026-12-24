@@ -3,7 +3,7 @@
  *
  * @module
  *
- * @import { Stack } from '../../common/monoid/types.ts'
+ * @import { Stack } from '../../types/stack_walk/types.ts'
  * @import { List, Thunk } from '../../types/list/types.ts'
  * @import { StateScan, Transducer } from '../../types/function/operator/types.ts'
  * @import { Vec } from '../../types/bit_vec/types.ts'
@@ -11,9 +11,10 @@
  * @import { CodePoint } from '../code_point/types.ts'
  */
 
-import { collect, step } from '../../common/monoid/module.f.js'
-import { flatMap, next } from '../../types/list/module.f.js'
-import { concatMonoid } from '../../types/string/module.f.js'
+import { flatMap } from '../../types/list/module.f.js'
+import { toArray } from '../../types/list/alt/module.f.js'
+import { fromBottom } from '../../types/stack_walk/module.f.js'
+import { concat } from '../../types/string/module.f.js'
 import { fromStateScan } from '../../types/function/operator/module.f.js'
 import {
     bmpMax,
@@ -27,7 +28,7 @@ import {
 import { u8ListMsb, isWholeBytes } from '../../types/bit_vec/module.f.js'
 import { contains } from '../../types/range/module.f.js'
 import { isByte } from '../../types/number/module.f.js'
-import { codePointListToString, codePointToString, stringToCodePointList } from '../utf16/module.f.js'
+import { codePointListToString, stringToCodePointList } from '../utf16/module.f.js'
 
 /**
  * UTF-8 byte-format constants. Each byte kind is defined by a tag — the fixed
@@ -149,6 +150,9 @@ const lead4Payload = payload(lead4Mask)
 const leadMin = 0b1100_0010
 const leadMax = 0b1111_0100
 const isLeadByte = contains(leadMin, leadMax)
+
+/** A byte that is a sequence of its own. The bounds take a fraction, which is no byte. @type {(byte: number) => boolean} */
+const isAscii = byte => isByte(byte) && byte < contTag
 
 /**
  * Dispatches a fresh-state byte, emitting `prefix` ahead of whatever the byte
@@ -342,8 +346,17 @@ export const stringToU8List = s => fromCodePointList(stringToCodePointList(s))
 export const u8ListToString = bytes =>
     codePointListToString(toCodePointList(bytes))
 
-const pushString = step(concatMonoid)
-const finishString = collect(concatMonoid)
+/**
+ * The end of the run of ASCII bytes that starts at `from`, `from` itself
+ * where there is none.
+ *
+ * @type {(bytes: readonly U8[], from: number) => number}
+ */
+const asciiEnd = (bytes, from) => {
+    let end = from
+    while (end < bytes.length && isAscii(bytes[Number(end)])) { end += 1 }
+    return end
+}
 
 /**
  * Returns the decoded string if `input` is valid UTF-8, or `null` otherwise.
@@ -354,18 +367,30 @@ const finishString = collect(concatMonoid)
  * @type {(input: List<U8>) => string | null}
  */
 export const fromU8List = input => {
-    let points = toCodePointList(input)
-    // An invalid scalar discards the string. Keep reading so lazy tail errors propagate.
-    /** @type {Stack<string> | undefined} */
-    let stack = null
-    while (true) {
-        const item = next(points)
-        if (item === null) { return stack === undefined ? null : finishString(stack) }
-        if (stack !== undefined) {
-            stack = isValidCodePoint(item.first) ? pushString(codePointToString(item.first))(stack) : undefined
+    const bytes = toArray(input)
+    /** @type {Stack<string>} */
+    let parts = null
+    /** @type {Utf8State} */
+    let state = null
+    let valid = true
+    let i = 0
+    while (valid && i < bytes.length) {
+        // an ASCII byte is its own code point, so a run of them is decoded whole
+        const end = state === null ? asciiEnd(bytes, i) : i
+        if (end !== i) {
+            parts = { top: codePointListToString(bytes.slice(i, end)), rest: parts }
+            i = end
+        } else {
+            /** @type {readonly [readonly CodePoint[], Utf8State]} */
+            const [points, after] = utf8ByteToCodePointOp(bytes[Number(i)], state)
+            valid = points.every(isValidCodePoint)
+            parts = { top: codePointListToString(points), rest: parts }
+            state = after
+            i += 1
         }
-        points = item.tail
     }
+    // a sequence the input ends inside is no code point
+    return valid && state === null ? concat(fromBottom(parts)) : null
 }
 
 /**

@@ -405,6 +405,20 @@ it, in `init`, `main` or a step of its effect, reads as its site,
 `where: reason`, in both scripts ([host-contract.md
 R8](host-contract.md#5-rules)). It is slower, so a timed run leaves it out.
 
+The binary is a release build: the [assume pass](../../../fjs/ir/assume/module.f.js)
+takes away the tests that the runtime makes of its own data, whose traps
+are marked `assumed`: the length of a block within its capacity, the form
+of a string's box, a count that is 0, a second free. With `--checked` they
+stay, and a broken invariant traps where it is met; a debug build is a
+checked build. On the compiler compiling `fjs/compiler/tokenizer/module.f.js`
+(2026-12-22, the checked IR of bf443150 with the same tests taken away,
+4 cores, runs side by side) a release build took 155.5 s where a checked
+one took 180.7 s on Node 26.15.1, and 67.8 s where it took 81.5 s built
+through C with ThinLTO; the output was the same. The two builds of
+this driver itself from c3d369b5 with this change (2026-12-23, 26,578,803
+and 26,579,887 bytes) took 125.6 s and 138.1 s, then 137.9 s and 155.3 s,
+side by side, and each wrote what Node's own compiler writes.
+
 The runner passes the binary the stable CLI's options as plain data: the
 arguments, the environment and the repository root (its streams and test
 context are host objects, which no program owns). So `INIT_CWD` still picks

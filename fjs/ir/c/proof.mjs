@@ -11,8 +11,8 @@
  * has, at `-O2`. The answers are compared with those of the module that
  * the [WASM emitter](../wasm/module.f.js) writes, run by the host's engine,
  * which [`../wasm/proof.mjs`](../wasm/proof.mjs) proves against JavaScript
- * twins. A trap is an answer too: the driver catches `fjsh_trap`'s `abort`
- * and writes `trap`. A host with neither compiler runs nothing here, and
+ * twins. A trap is an answer too: the driver is the host, whose catch
+ * point, `fjs_catch`, takes each trap, and writes `trap`. A host with neither compiler runs nothing here, and
  * neither does Windows, whose C runtime has no `sigsetjmp`.
  *
  * @import { Module, Type } from '../types.ts'
@@ -28,8 +28,11 @@ import { assertOk } from '../../asserts/module.f.js'
 import { write } from '../../media/wasm/binary/write/module.f.js'
 import { bitsOf } from '../../types/number/module.f.js'
 import { check } from '../check/module.f.js'
-import { fits, interfacesOf, u } from '../module.f.js'
+import { call, f64, fits, fn, interfacesOf, let_, mayFail, misuse, own, sealed, signature, trap, u } from '../module.f.js'
+import { lifetime } from '../lifetime/module.f.js'
+import { guarded, trapSites } from '../testlib.f.js'
 import { emit as emitWasm } from '../wasm/module.f.js'
+import { reasonsOf } from '../wasm/traps.mjs'
 import { emit } from './module.f.js'
 import { modules } from './testlib.f.js'
 
@@ -89,17 +92,15 @@ const printed = (t, x) => isFloat(t) ? `shown(${x});` : ctype(t).startsWith('u')
 /**
  * The C text of a module and a driver that runs `fjs_start` first, which
  * every module has, and `fjs_init`, where it has constants, then case `k` as the `k`th `case`, each answer
- * on a line of its own: a trap's `abort`, or the fault of an address past
- * the memory, jumps back to the loop, which writes `trap`.
+ * on a line of its own: a trap, or the fault of an address past the
+ * memory, jumps back to the loop, which writes `trap`, and the trap's text
+ * after it where `reasons` asks for it.
  *
- * @type {(text: string, init: boolean, cases: readonly (readonly [string, readonly Type[], readonly Type[], readonly (bigint | number)[]])[]) => string}
+ * @type {(text: string, init: boolean, cases: readonly (readonly [string, readonly Type[], readonly Type[], readonly (bigint | number)[]])[], reasons: boolean) => string}
  */
-const driver = (text, init, cases) => [
+const driver = (text, init, cases, reasons) => [
     text,
-    '#include <setjmp.h>',
-    '#include <signal.h>',
     'static sigjmp_buf trapped;',
-    'static void caught(int s) { (void)s; siglongjmp(trapped, 1); }',
     'static void shown(double x) { if (x != x) { printf("nan"); } else { printf("%llx", (unsigned long long)fjsh_to_bits(x)); } }',
     'static void one(int k) {',
     '    switch (k) {',
@@ -110,13 +111,11 @@ const driver = (text, init, cases) => [
     '    }',
     '}',
     'int main(void) {',
-    '    signal(SIGABRT, caught);',
-    '    signal(SIGSEGV, caught);',
-    '    signal(SIGBUS, caught);',
+    '    fjs_catch = &trapped;',
     '    fjs_start();',
     ...(init ? ['    if (sigsetjmp(trapped, 1) != 0) { printf("init trap\\n"); return 0; }', '    fjs_init();'] : []),
     `    for (volatile int k = 0; k < ${cases.length}; k++) {`,
-    '        if (sigsetjmp(trapped, 1) == 0) { one(k); printf("\\n"); } else { printf("trap\\n"); }',
+    `        if (sigsetjmp(trapped, 1) == 0) { one(k); printf("\\n"); } else { ${reasons ? 'printf("trap: %s\\n", fjs_trap_reason);' : 'printf("trap\\n");'} }`,
     '        fflush(stdout);',
     '    }',
     '    return 0;',
@@ -135,9 +134,15 @@ const wordOf = (m, t) => {
     return types.find(([k]) => k === name)?.[1].carrier === 'i64' ? u(64) : u(32)
 }
 
-/** The answers of the cases by the WASM emitter's module, in the host's engine. @type {(m: Module, cases: readonly (readonly [string, readonly Type[], readonly Type[], readonly (bigint | number)[]])[]) => readonly string[]} */
-const wasmAnswers = (m, cases) => {
-    const compiled = new WebAssembly.Module(new Uint8Array(write(emitWasm(assertOk(check(m)), false))))
+/**
+ * The answers of the cases by the WASM emitter's module, in the host's
+ * engine, after `init` where `init` asks for it: a debug build's, whose
+ * traps give their text, where `reasons` asks for it.
+ *
+ * @type {(m: Module, cases: readonly (readonly [string, readonly Type[], readonly Type[], readonly (bigint | number)[]])[], reasons: boolean, init: boolean) => readonly string[]}
+ */
+const wasmAnswers = (m, cases, reasons, init) => {
+    const compiled = new WebAssembly.Module(new Uint8Array(write(emitWasm(assertOk(check(m)), false, reasons))))
     // A module that imports the memory gets one of a page, as the WASM emitter's proofs give it, and so does its C, and
     // `data_base` is where the C emitter puts the data segment. A module whose proofs run here imports nothing else.
     const memory = new WebAssembly.Memory({ initial: 1 })
@@ -149,20 +154,27 @@ const wasmAnswers = (m, cases) => {
         imports[x.module] = { ...imports[x.module], [x.name]: x.kind === 'memory' ? memory : dataBase }
     }
     const instance = new WebAssembly.Instance(compiled, imports)
-    const init = /** @type {(() => void) | undefined} */ (instance.exports.init)
-    if (init !== undefined) { init() }
+    const started = /** @type {(() => void) | undefined} */ (instance.exports.init)
+    if (init && started !== undefined) { started() }
+    const reasonOf = reasonsOf(compiled, instance.exports)
     return cases.map(([name, params, results, args]) => {
         const f = /** @type {(...a: readonly unknown[]) => unknown} */ (instance.exports[name])
         const a = args.map((v, j) => isFloat(params[j]) ? v : params[j][0] === 'int' && !fits(32)(params[j]) ? BigInt.asIntN(64, BigInt(v)) : Number(BigInt.asIntN(32, BigInt(v))))
         /** @type {{ readonly answer: unknown } | null} */
         let r = null
-        try { r = { answer: f(...a) } } catch { return 'trap' }
+        try { r = { answer: f(...a) } } catch (e) { return reasons ? `trap: ${/** @type {Error} */ (reasonOf(e)).message}` : 'trap' }
         return results.length === 0 ? '' : shown(results[0], r.answer)
     })
 }
 
-/** The proof of a module: its C, built by each compiler, answers each case as its WASM does. @type {(m: Module) => () => void} */
-const runs = m => () => {
+/**
+ * The proof of a module: its C, built by each compiler, answers each case
+ * as its WASM does, after `init` unless `init` is `false`, and each trap
+ * with the text of its site where `reasons` asks for it.
+ *
+ * @type {(m: Module, reasons?: boolean, init?: boolean) => () => void}
+ */
+const runs = (m, reasons = false, init = true) => () => {
     const checked = assertOk(check(m))
     const exported = new Set(m.exports)
     const cases = checked.functions.flatMap(([name, f]) => {
@@ -171,24 +183,283 @@ const runs = m => () => {
         const results = scalarsOf(f.result).map(t => wordOf(m, t))
         return casesOf(params.map(t => inputs(t, bounded.includes(name)))).map(args => /** @type {const} */ ([name, params, results, args]))
     })
-    const expected = wasmAnswers(m, cases)
+    const expected = wasmAnswers(m, cases, reasons, init)
+    const release = assertOk(emit(checked))
+    // A debug build differs only where the module has a memory, whose addresses it checks.
+    const builds = release.includes('fjsm_memory') ? [['release', release], ['debug', assertOk(emit(checked, true))]] : [['release', release]]
+    for (const [build, text] of builds) {
+        for (const [cc, out] of ranBy(driver(text, init && checked.constants.length > 0, cases, reasons))) {
+            const answers = out.split('\n').slice(0, -1)
+            cases.forEach(([name, , , args], k) => assert.equal(answers[k], expected[k], `${cc}, ${build}: ${name}(${args.join(', ')})`))
+        }
+    }
+}
+
+/** What a C program writes, built by each compiler, which it ends with status 0. @type {(source: string) => readonly (readonly [string, string])[]} */
+const ranBy = source => {
     const dir = mkdtempSync(join(tmpdir(), 'fjs-c-'))
     try {
-        const source = join(dir, 'm.c')
-        const text = assertOk(emit(checked))
-        writeFileSync(source, driver(text, checked.constants.length > 0, cases))
-        for (const cc of compilers) {
+        const file = join(dir, 'm.c')
+        writeFileSync(file, source)
+        return compilers.map(cc => {
             const exe = join(dir, cc)
-            const built = spawnSync(cc, ['-std=gnu11', '-O2', '-ffp-contract=off', '-w', source, '-o', exe, '-lm'], { encoding: 'utf8' })
+            const built = spawnSync(cc, ['-std=gnu11', '-O2', '-ffp-contract=off', '-w', file, '-o', exe, '-lm'], { encoding: 'utf8' })
             assert.equal(built.status, 0, built.stderr)
             const ran = spawnSync(exe, [], { encoding: 'utf8' })
             assert.equal(ran.status, 0, ran.stderr)
-            const answers = ran.stdout.split('\n').slice(0, -1)
-            cases.forEach(([name, , , args], k) => assert.equal(answers[k], expected[k], `${cc}: ${name}(${args.join(', ')})`))
-        }
+            return /** @type {const} */ ([cc, ran.stdout])
+        })
     } finally {
         rmSync(dir, { recursive: true, force: true })
     }
 }
 
-export const proof = Object.fromEntries(Object.entries(modules).map(([name, m]) => [name, runs(m)]))
+/**
+ * The handler of faults that `fjs_start` installs takes a fault in the
+ * memory's addresses as a trap, and hands any other to the handler that
+ * the host installed before: here one that writes `theirs` and ends.
+ */
+const faults = () => {
+    const text = assertOk(emit(assertOk(check(modules.outside))))
+    const source = [
+        text,
+        '#include <unistd.h>',
+        'static sigjmp_buf trapped;',
+        'static void theirs(int s) { (void)s; printf("theirs\\n"); fflush(stdout); _exit(0); }',
+        'int main(void) {',
+        '    signal(SIGSEGV, theirs);',
+        '    signal(SIGBUS, theirs);',
+        '    fjs_start();',
+        '    fjs_catch = &trapped;',
+        '    if (sigsetjmp(trapped, 1) == 0) { printf("%u\\n", fjs_read32(UINT32_C(0xfffffffe))); } else { printf("%s\\n", fjs_trap_reason); }',
+        '    *(volatile int *)0 = 1;',
+        '    printf("no fault\\n");',
+        '    return 0;',
+        '}',
+        '',
+    ].join('\n')
+    for (const [cc, out] of ranBy(source)) { assert.equal(out, 'memory: out of bounds\ntheirs\n', cc) }
+}
+
+/**
+ * A `SIGSEGV` that a program sends itself has no access that runs again,
+ * so what was there before `fjs_start` takes it at once: the default
+ * action ends the process, and an ignored signal stays ignored, with the
+ * memory's handler still there. A fault of the hardware ends the process
+ * in both cases. macOS on arm64 gives a sent `SIGSEGV` the `si_code` of a
+ * fault, so the handler takes it as one, and there an ignored one that is
+ * sent ends the process too.
+ */
+const sent = () => {
+    const text = assertOk(emit(assertOk(check(modules.outside))))
+    const source = [
+        text,
+        '#include <sys/wait.h>',
+        '#include <unistd.h>',
+        'static sigjmp_buf trapped;',
+        'static void child(void (*before)(int), int flags, int raised) {',
+        '    // A fault that runs again without end fails the proof, and does not hang it.',
+        '    alarm(20);',
+        '    struct sigaction host;',
+        '    memset(&host, 0, sizeof host);',
+        '    host.sa_handler = before;',
+        '    host.sa_flags = flags;',
+        '    sigemptyset(&host.sa_mask);',
+        '    sigaction(SIGSEGV, &host, 0);',
+        '    sigaction(SIGBUS, &host, 0);',
+        '    fjs_start();',
+        '    if (raised) { raise(SIGSEGV); } else { *(volatile int *)0 = 1; }',
+        '    if (before == SIG_DFL || !raised) { _exit(1); }',
+        '    fjs_catch = &trapped;',
+        '    if (sigsetjmp(trapped, 1) == 0) { printf("%u\\n", fjs_read32(UINT32_C(0xfffffffe))); _exit(1); }',
+        '    _exit(7);',
+        '}',
+        'static void run(void (*before)(int), int flags, int raised) {',
+        '    pid_t p = fork();',
+        '    if (p == 0) { child(before, flags, raised); }',
+        '    int status = 0;',
+        '    waitpid(p, &status, 0);',
+        '    if (WIFSIGNALED(status)) { int s = WTERMSIG(status); printf(s == SIGSEGV || s == SIGBUS ? "ended by the fault\\n" : "ended by another signal\\n"); } else { printf("%d\\n", WEXITSTATUS(status)); }',
+        '    fflush(stdout);',
+        '}',
+        'int main(void) {',
+        '    int flags[2] = { 0, SA_SIGINFO };',
+        '    for (int k = 0; k < 2; k++) {',
+        '        run(SIG_DFL, flags[k], 1);',
+        '        run(SIG_DFL, flags[k], 0);',
+        '        run(SIG_IGN, flags[k], 1);',
+        '        run(SIG_IGN, flags[k], 0);',
+        '    }',
+        '    return 0;',
+        '}',
+        '',
+    ].join('\n')
+    const ended = 'ended by the fault\n'
+    const ignored = process.platform === 'darwin' && process.arch === 'arm64' ? ended : '7\n'
+    for (const [cc, out] of ranBy(source)) { assert.equal(out, `${ended}${ended}${ignored}${ended}`.repeat(2), cc) }
+}
+
+/** A debug build traps on a load past the memory whose value nothing uses, which a C compiler may drop in a release build. */
+const unusedLoad = () => {
+    const text = assertOk(emit(assertOk(check(modules.outside)), true))
+    const source = [
+        text,
+        'static sigjmp_buf trapped;',
+        'int main(void) {',
+        '    fjs_start();',
+        '    fjs_catch = &trapped;',
+        '    if (sigsetjmp(trapped, 1) == 0) { fjs_read32(UINT32_C(0x10000)); printf("no trap\\n"); } else { printf("%s\\n", fjs_trap_reason); }',
+        '    return 0;',
+        '}',
+        '',
+    ].join('\n')
+    for (const [cc, out] of ranBy(source)) { assert.equal(out, 'memory: out of bounds\n', cc) }
+}
+
+const resource = sealed('External', 'handle')
+const open = call('External', 'open', [])
+
+/**
+ * The client of [`../wasm/recovery.proof.mjs`](../wasm/recovery.proof.mjs):
+ * it opens a handle of the host and sends it, calls back into itself
+ * through the host, or traps.
+ *
+ * @type {Module}
+ */
+const client = {
+    imports: [['External', {
+        abi: 'test:external',
+        types: [['handle', { variants: ['handle'], carrier: 'i64' }]],
+        functions: [
+            ['open', signature([], resource)],
+            ['send', mayFail(signature([own('h', resource)], f64))],
+            ['callback', mayFail(signature([['h', resource]], f64))],
+        ],
+    }]],
+    functions: [
+        ['transfer', fn([], f64, () => call('External', 'send', [open]))],
+        ['parent', fn([], f64, () => let_('h', open, h =>
+            let_('child', call('External', 'callback', [h]), () => call('External', 'send', [h]))))],
+        ['trap', fn([], f64, () => let_('h', open, () => trap('after open')))],
+        ['misuse', fn([], f64, () => let_('h', open, () => misuse('after open')))],
+    ],
+    exports: ['transfer', 'parent', 'trap', 'misuse'],
+}
+
+/**
+ * The steps of the recovery proof, each an entry of the host into the
+ * client: the export that it calls, whether the host's `send` fails, and
+ * the export that `callback` enters, again, from inside the first.
+ *
+ * @type {readonly (readonly [string, boolean, string])[]}
+ */
+const steps = [
+    ['transfer', false, 'transfer'],
+    ['transfer', true, 'transfer'],
+    ['parent', false, 'transfer'],
+    ['parent', false, 'trap'],
+    ['parent', true, 'transfer'],
+    ['trap', false, 'transfer'],
+    ['misuse', false, 'transfer'],
+    ['transfer', false, 'transfer'],
+]
+
+/**
+ * What the host writes of the steps, by the WASM emitter's debug build, as
+ * a host of JavaScript runs it: each entry's answer or the text of its
+ * failure, and, inside a `parent`, the child's first.
+ *
+ * @type {() => string}
+ */
+const recoveredByWasm = () => {
+    const compiled = new WebAssembly.Module(new Uint8Array(write(emitWasm(assertOk(check(assertOk(lifetime(client)))), false, true))))
+    /** @type {string[]} */
+    const out = []
+    let failing = false
+    let child = 'transfer'
+    let handles = 0
+    /** @type {(e: unknown) => unknown} */
+    let reasonOf = e => e
+    /** @type {WebAssembly.Exports} */
+    let exports = {}
+    /** @type {(name: string) => number} */
+    const enter = name => /** @type {() => number} */ (exports[name])()
+    /** @type {(e: unknown) => string} */
+    const textOf = e => /** @type {Error} */ (reasonOf(e)).message
+    const instance = new WebAssembly.Instance(compiled, { 'test:external': {
+        open: () => BigInt(++handles),
+        send: /** @param {bigint} h */ h => { if (failing) { throw new Error('provider failure') } return Number(h) },
+        callback: () => {
+            try {
+                const r = enter(child)
+                out.push(`child ${r}`)
+                return r
+            } catch (e) {
+                out.push(`child trap: ${textOf(e)}`)
+                throw new Error('child failed')
+            }
+        },
+    } })
+    exports = instance.exports
+    reasonOf = reasonsOf(compiled, exports)
+    for (const [name, fails, inner] of steps) {
+        failing = fails
+        child = inner
+        try { out.push(`${name} ${enter(name)}`) } catch (e) { out.push(`${name} trap: ${textOf(e)}`) }
+    }
+    return `${out.join('\n')}\n`
+}
+
+/**
+ * The same steps by the C emitter's build, whose host is C: each entry
+ * sets its own catch point, `callback`'s inside the outer one's, and a
+ * failure of the host is `fjs_fail`.
+ */
+const recovery = () => {
+    const text = assertOk(emit(assertOk(check(assertOk(lifetime(client))))))
+    const source = [
+        text,
+        'static int failing = 0;',
+        'static double (*child)(void) = fjs_transfer;',
+        'static uint64_t handles = 0;',
+        'uint64_t fjsi_16_test_3a_external_open(void) { return ++handles; }',
+        'double fjsi_16_test_3a_external_send(uint64_t h) { if (failing) { fjs_fail("provider failure"); } return (double)h; }',
+        'double fjsi_16_test_3a_external_callback(uint64_t h) {',
+        '    (void)h;',
+        '    sigjmp_buf inner;',
+        '    sigjmp_buf *before = fjs_catch;',
+        '    fjs_catch = &inner;',
+        '    if (sigsetjmp(inner, 1) == 0) { double r = child(); fjs_catch = before; printf("child %g\\n", r); return r; }',
+        '    fjs_catch = before;',
+        '    printf("child trap: %s\\n", fjs_trap_reason);',
+        '    fjs_fail("child failed");',
+        '}',
+        'static void step(const char *name, double (*f)(void), int fails, double (*inner)(void)) {',
+        '    failing = fails;',
+        '    child = inner;',
+        '    sigjmp_buf top;',
+        '    sigjmp_buf *before = fjs_catch;',
+        '    fjs_catch = &top;',
+        '    if (sigsetjmp(top, 1) == 0) { double r = f(); printf("%s %g\\n", name, r); } else { printf("%s trap: %s\\n", name, fjs_trap_reason); }',
+        '    fjs_catch = before;',
+        '}',
+        'int main(void) {',
+        ...steps.map(([name, fails, inner]) => `    step("${name}", fjs_${name}, ${fails ? 1 : 0}, fjs_${inner});`),
+        '    return 0;',
+        '}',
+        '',
+    ].join('\n')
+    const expected = recoveredByWasm()
+    for (const [cc, out] of ranBy(source)) { assert.equal(out, expected, cc) }
+}
+
+export const proof = {
+    ...Object.fromEntries(Object.entries(modules).map(([name, m]) => [name, runs(m)])),
+    faults,
+    sent,
+    unusedLoad,
+    // Each trap's text is its site's, as a debug build of WASM gives it, and so is the text of a guarded constant read before `init`.
+    reasons: runs(trapSites, true),
+    beforeInit: runs(guarded, true, false),
+    recovery,
+}

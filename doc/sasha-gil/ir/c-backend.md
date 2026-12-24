@@ -349,7 +349,7 @@ library's admission, reader and effect functions.
 | # | Choice | Options | Recommended |
 | --- | --- | --- | --- |
 | C1 | What the C emitter reads | **A** the checked IR, as a second emitter, sharing target-neutral helpers with WASM; **B** the WASM AST, as our own wasm2c; **C** first split the WASM emitter into a shared low level and two spellings ([type-system.md](./type-system.md#emitting-wasm-and-rust-from-the-same-module)) | **A**: it reads the same types as WASM and needs no refactor first. B stays WASM-shaped (wasm2c already is that witness). C is the long-run form, and can grow out of A's shared module when a third target comes |
-| C2 | Traps and throws | **A** `setjmp` per host entry, `longjmp` from the trap; **B** a failure flag tested after each call that may fail; **C** abort the process, no recovery | **A**: it is the WASM model, costs one `setjmp` per entry, and keeps R7 recovery. B, if A proves slow |
+| C2 | Traps and throws | **A** `setjmp` per host entry, `longjmp` from the trap; **B** a failure flag tested after each call that may fail; **C** abort the process, no recovery | **Decided (owner, 2026-12-22): A**, with the catch point owned by the host (`fjs_catch`), a fault in the memory's addresses as a trap and others handed on, and debug as an option of `emit`. It is the WASM model, costs one `setjmp` per entry, and keeps R7 recovery |
 | C3 | Memory bounds | **A** reserved 4 GiB plus guard pages in release, explicit checks in debug; **B** explicit checks always; **C** no checks in release | **Decided (owner, 2026-12-21): A.** Safe like WASM at no cost (the measurement); B is the fallback for 32-bit hosts. C trades safety for nothing, given A |
 | C4 | Program state | **A** static, one program per process; **B** an instance struct | **Decided (owner, 2026-12-21): A.** Simpler and faster; nothing needs two programs in one process yet |
 | C5 | Product results | **A** a `struct` per result shape; **B** out-parameters | **Decided (owner, 2026-12-21): A.** clang and gcc return small structs in registers |
@@ -422,6 +422,57 @@ block literals, and every byte of the segment) against WASM with a memory
 of one page. With c2, every construct of the checked IR has a C form; the
 WASM emitter's proof programs that import more of L0 than `Memory` need
 the C host of c4 to run.
+
+c3: traps reach the host (C2 and its three follow-ups, decided by the
+owner 2026-12-22, all A). The host owns the catch point: before each call
+into the program it sets `fjs_catch` to a `sigjmp_buf` it `sigsetjmp`ed,
+and puts the one before back after the call, so a host function that
+calls into the program again catches that entry's traps itself. A trap
+keeps its site's text in `fjs_trap_reason` and `siglongjmp`s there; with
+no catch point set it prints the text and aborts. A host function fails by
+`fjs_fail(why)`, the same way. A fault (`SIGSEGV`, `SIGBUS`) at an address
+in the reserved memory is a trap, by a handler that `fjs_start` installs;
+any other fault goes to the handler that was there before. A stack
+overflow is such a fault and ends the process: c5 settles it with the
+stack size. A debug build is an option of `emit`, as in WASM: it checks
+each address of a load and a store first, so a load whose value nothing
+uses traps too, which a C compiler may drop in a release build. The
+release text keeps each trap's site text, as c1 did: it costs nothing
+outside the cold path. The proofs compare the trap texts of `trapSites`
+and of a guarded constant read before `init` with a debug WASM build, run
+the memory modules in both builds, check both paths of the fault handler,
+and run the client of the WASM recovery proof with a C host (nested
+entries, a failing host, a trap inside a callback) against WASM with a
+JavaScript host.
+
+c4: the C host, [`fjs/ir/c/host`](../../../fjs/ir/c/host/host.h), and
+the benchmark as C, [`benchmark.c.run.mjs`](./benchmark.c.run.mjs). The
+emitter names an export that is no C identifier `fjsx_` and its name
+encoded (`fjsx_any_2e_host_5f_kind`), and `header` writes the module's
+`program.h`: its entries and what the host gives. The program needs only
+the five `fn_*` rows of the contract from the host; the memory, the table
+and `data_base` are its own. The host admits numbers, strings, bigints,
+arrays and objects over the program's `any.*` builders and roots them,
+writes an answer as text that two hosts compare (a string's units, short or
+of the heap, a long bigint's limbs, else bits), and traps in every `fn_*`
+row (C10 A), so `callMany`, which takes a function of the host, is left
+out. M1 holds for the other nine programs: each answers the bits of its
+JavaScript answer with clang and gcc at `-O2` and `-O3`. First times (4
+shared cores, noisy; the WASM column also reads each answer into
+JavaScript, the C columns only forget it): the best C build takes 0.07 to
+0.40 of WASM on V8's time (`fib` 53 ns against 723 ns, `sumTo` 5.1 µs
+against 24.2 µs, `readFields` 471 µs against 1.48 ms). JavaScript itself is
+still faster on the programs that build strings and objects. No build wins
+everywhere: gcc -O3 is best or near it on most programs, clang -O2 on
+`readFields`. The owner picked all three c4 choices on 2026-12-22: the
+`fjsx_` names, traps in `fn_*` for now, and a wasm2c column where `wasm2c`
+is on the PATH. That column builds the same `.wasm`, as wasm2c (wabt 1.0.39)
+writes it, with the same C host and driver, through a `program.h` that
+names wasm2c's exports as `fjs/ir/c` does. Our C takes 0.74 to 1.25 of
+wasm2c's best time (`sumToAny` 0.74, `shortOps` and `bigSum` 1.2), so for
+now the two are level: both run the same runtime, which takes most of the
+time, and the gains that only our emitter can reach
+([Where C can beat WASM](#where-c-can-beat-wasm)) are still to come.
 
 The earlier rough estimate was 2–3 weeks to M3. c1–c4 are about a week of
 emitter and host work. c5–c7 depend on lowering time: building the

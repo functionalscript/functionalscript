@@ -1,5 +1,12 @@
 # Benchmark: IR programs on NaNVM's `.wasm`
 
+**A record (noted 2026-12-24).** The title is historical. The earlier
+runs used NaNVM's `.wasm` as the host, which no-Rust step 7e removed; the
+[baseline after 7e5](#baseline-after-no-rust-7e5-s1-main-at-cff4619f27) is
+the first on the JavaScript host with the runtime written in the IR
+([no-rust.md](./no-rust.md)). Speed work after that baseline is not
+measured here.
+
 Measured 2026-11-21, first after slice 12 ([`fjs/ir/todo/slices.md`](../../../fjs/ir/todo/slices.md))
 and again after the first three levers (#4049, #4050, #4052), then on
 2026-11-22 on `main` after the next three (#4055 to #4057,

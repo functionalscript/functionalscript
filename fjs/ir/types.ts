@@ -16,6 +16,7 @@
  * @module
  */
 
+import type { List } from '../types/list/types.ts'
 import type { OrderedMap } from '../types/ordered_map/types.ts'
 
 /** The integers from `lo` to `hi`, both included. */
@@ -148,8 +149,14 @@ export type Br = readonly ['br', string, Term]
  * bug of the caller leads, or memory that cannot grow, as L0's traps on
  * misuse do ([L0 design §11](../../doc/sasha-gil/wasm/l0-design.md#11-misuse-traps-and-only-calls-fail)),
  * so it traps the same way and the checker does not count it as failing.
+ * One marked `assumed` stands where only a bug of the module itself or of
+ * the compiler leads, or memory that something else wrote over: an
+ * invariant of data that the module alone writes, as a block's length
+ * within its capacity, or a count that is 0. The checker does not count it
+ * as failing either, and the [assume pass](./assume/module.f.js) takes
+ * the test that leads to it away, so only a checked build traps there.
  */
-export type Trap = readonly ['trap', reason: string, mark?: 'misuse']
+export type Trap = readonly ['trap', reason: string, mark?: 'misuse' | 'assumed']
 
 /**
  * A constant, borrowed: one of the module's own, `self`, which `init`
@@ -430,7 +437,7 @@ export type Module = ModuleOf<Term>
 /**
  * A function that the checker took: its body typed, and whether a call of
  * it may fail, which the checker inferred from the body: a `trap` in it
- * that is not marked `misuse`, or a call of a function that may fail, of
+ * that has no mark, or a call of a function that may fail, of
  * an interface, which declares it, or of the module, to a fixed point.
  */
 export type CheckedFn = FunctionOf<Typed> & { readonly fails: boolean }
@@ -461,7 +468,7 @@ export type Scope = {
     readonly result?: Type
     readonly functions: readonly (readonly [name: string, Signature])[]
     readonly imports: readonly (readonly [name: string, Interface])[]
-    readonly constants?: readonly (readonly [name: string, Type])[]
+    readonly constants?: List<readonly [name: string, Type]> | undefined
     /**
      * The labels around the term, innermost last: a loop's, by its
      * parameters, a block's, by its type, and an open one, whose `br`
@@ -480,15 +487,16 @@ export type Scope = {
 
 /**
  * What `prepare` (`check/`) makes of a module's functions, imports and
- * constants. The contract: only `prepare` makes one, and the arrays in
+ * constants. The contract: only `prepare` and `extend` make one, and the lists in
  * `of`, and their contents, never change after it. A value of this shape
- * made otherwise, or over arrays changed since, has maps or a `why` that
+ * made otherwise, or over lists changed since, has maps or a `why` that
  * do not match `of`. It misleads the producer's own `typeOf` questions,
  * and so its decisions, such as how the lowering represents a value. It
  * cannot make a module pass: `check` of a whole module never reads a view
  * and makes its own environment. `why` depends only on the interfaces and
  * signatures, so a view over the same functions and imports keeps it, and
- * the maps of those two, and makes only the constants' map again.
+ * the maps of those two, and makes only the constants' map and `unfit`
+ * again.
  */
 export type Prepared = {
     readonly of: readonly [Scope['functions'], Scope['imports'], Scope['constants']]
@@ -497,6 +505,8 @@ export type Prepared = {
     readonly constants: OrderedMap<Type>
     /** Why the module's interfaces and signatures do not hold together, or `null`. */
     readonly why: string | null
+    /** Why a module may not write the type of a constant, the first that it may not, or `null`. */
+    readonly unfit: string | null
 }
 
 /** What a label of a {@link Scope} names. */

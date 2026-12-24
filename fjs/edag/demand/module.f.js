@@ -64,7 +64,7 @@ const prefix = (node, selected) => {
 }
 
 /** Completed parents establish their guaranteed eager dependencies. @type {(available: RefMap, values: readonly unknown[]) => RefMap} */
-const establish = (available, values) => {
+export const establish = (available, values) => {
     let pending = prepend(values, null)
     while (pending !== null) {
         const { first: node, tail } = pending
@@ -130,6 +130,16 @@ export const demandsInOrder = (exp, required, established = [], selected = []) =
     if (required.some(value => !(value instanceof Array))) { return false }
     return demandsFrom(exp, required, 0, establish(empty, [...established, ...selected.map(([test]) => test)]), selected)
 }
+
+/**
+ * Whether `exp` demands `required` before any unowned work, once `available`
+ * is established: demandsInOrder of one request, for a caller that keeps the
+ * established nodes from one request to the next.
+ *
+ * @type {(exp: Exp, required: Exp, available: RefMap, selected?: readonly (readonly [Exp, boolean])[]) => boolean}
+ */
+export const demandedAfter = (exp, required, available, selected = []) =>
+    required instanceof Array && demandsFrom(exp, [required], 0, available, selected)
 
 /**
  * Length of the shortest required prefix whose remaining suffix is demanded in

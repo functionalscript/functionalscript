@@ -1,11 +1,13 @@
 /**
  * Persistent maps with SameValueZero keys and first-insertion order.
- * Reference keys use RefMap; primitive keys use the existing string-keyed
- * ordered map. Both indexes name slots in an insertion-ordered B-tree.
+ * Reference keys use RefMap; numbers use a B-tree that compares them, and the
+ * other primitive keys the existing string-keyed ordered map. The indexes
+ * name slots in an insertion-ordered B-tree.
  * Undefined values are stored inside slots, independently of absence.
  *
  * @module
  * @import { Sign } from '../function/compare/types.ts'
+ * @import { RefMapKey } from '../ref_map/types.ts'
  * @import { MapEntry, PersistentMap } from './types.ts'
  */
 
@@ -14,53 +16,68 @@ import { findValue } from '../btree/find/module.f.js'
 import { remove as removeSlot } from '../btree/remove/module.f.js'
 import { set as setSlot } from '../btree/set/module.f.js'
 import { values as slots } from '../btree/module.f.js'
-import { cmp } from '../function/compare/module.f.js'
 import { toArray } from '../list/alt/module.f.js'
 import { at, empty as noPrimitives, remove, setReplace } from '../ordered_map/module.f.js'
 import { empty as noReferences } from '../ref_map/module.f.js'
 
 /** The map with no entries. @type {PersistentMap<never, never>} */
-export const empty = { references: noReferences, primitives: noPrimitives, ordered: null, count: 0, next: 0n }
+export const empty = { references: noReferences, numbers: null, primitives: noPrimitives, ordered: null, count: 0, next: 0 }
 
 /**
- * Primitive types occupy separate namespaces. String conversion merges the
- * two zeros and all NaNs, exactly as SameValueZero does.
+ * Primitive types occupy separate namespaces. String conversion merges all
+ * NaNs, exactly as SameValueZero does; no other number comes here.
  * @type {(key: unknown) => string}
  */
 const primitiveKey = key => `${key === null ? 'null' : typeof key}:${String(key)}`
 
-/** @type {(id: bigint) => (slot: readonly [bigint, unknown, unknown]) => Sign} */
-const compareId = id => {
-    const c = cmp(id)
-    return ([other]) => c(other)
-}
+/**
+ * Order by the number an entry starts with: a slot by its id, and an entry
+ * of the numbers' index by its key. The two zeros are one number here.
+ *
+ * @type {(id: number) => (entry: readonly [number, ...any]) => Sign}
+ */
+const byNumber = id => ([other]) => id < other ? -1 : id > other ? 1 : 0
+
+/** Whether a key is in the reference index. @type {(key: unknown) => key is RefMapKey} */
+const isReference = key => key !== null && (typeof key === 'object' || typeof key === 'function')
+
+/** A key of the numbers' index: every number an order places, or null. @type {(key: unknown) => number | null} */
+const numberOf = key => typeof key === 'number' && !Number.isNaN(key) ? key : null
 
 /**
- * A slot of this map, or null for an absent key. Only this module writes the
- * reference index, whose non-null values are insertion ids.
- * @template K, V
- * @param {PersistentMap<K, V>} map
- * @param {K} key
- * @returns {readonly [bigint, K, V] | null}
+ * The id of the slot of a key, or null for an absent key. Only this module
+ * writes the reference index, whose non-null values are insertion ids.
+ *
+ * @type {<K, V>(map: PersistentMap<K, V>, key: K) => number | null}
  */
-const slotOf = (map, key) => {
-    const id = key !== null && (typeof key === 'object' || typeof key === 'function')
-        ? map.references(key)[0] : at(primitiveKey(key))(map.primitives)
-    if (id === undefined || id === null) { return null }
-    assert(typeof id === 'bigint')
-    /** @type {(slot: readonly [bigint, K, V]) => Sign} */
-    const compare = compareId(id)
-    return assertNotNullish(findValue(compare)(map.ordered))
+const idOf = (map, key) => {
+    if (isReference(key)) {
+        const id = map.references(key)[0]
+        if (id === undefined || id === null) { return null }
+        assert(typeof id === 'number')
+        return id
+    }
+    const number = numberOf(key)
+    if (number !== null) {
+        /** @type {(entry: readonly [number, number]) => Sign} */
+        const compare = byNumber(number)
+        const found = findValue(compare)(map.numbers)
+        return found === null ? null : found[1]
+    }
+    return at(primitiveKey(key))(map.primitives)
 }
 
 /** @type {<K, V>(map: PersistentMap<K, V>, key: K) => V | undefined} */
 export const mapGet = (map, key) => {
-    const slot = slotOf(map, key)
-    return slot === null ? undefined : slot[2]
+    const id = idOf(map, key)
+    if (id === null) { return undefined }
+    /** @type {(slot: readonly [number, any, any]) => Sign} */
+    const compare = byNumber(id)
+    return assertNotNullish(findValue(compare)(map.ordered))[2]
 }
 
 /** Whether the key is present, including where its value is undefined. @type {<K, V>(map: PersistentMap<K, V>, key: K) => boolean} */
-export const mapHas = (map, key) => slotOf(map, key) !== null
+export const mapHas = (map, key) => idOf(map, key) !== null
 
 /**
  * A map stores either zero as positive zero. This preserves K: TypeScript
@@ -80,22 +97,24 @@ const canonicalKey = key => key === 0 ? /** @type {K} */ (0) : key
  * @returns {PersistentMap<K, V>}
  */
 export const mapSet = (map, key, value) => {
-    const old = slotOf(map, key)
-    const id = old === null ? map.next : old[0]
-    /** @type {(slot: readonly [bigint, K, V]) => Sign} */
-    const compare = compareId(id)
-    /** @type {readonly [bigint, K, V]} */
-    const slot = [id, old === null ? canonicalKey(key) : old[1], value]
+    const old = idOf(map, key)
+    const id = old ?? map.next
+    /** @type {(slot: readonly [number, K, V] | null) => readonly [number, K, V]} */
+    const slot = slot => [id, slot === null ? canonicalKey(key) : slot[1], value]
+    /** @type {(slot: readonly [number, K, V]) => Sign} */
+    const compare = byNumber(id)
+    const ordered = setSlot(compare)(slot)(map.ordered)
+    if (old !== null) { return { ...map, ordered } }
     /** @type {PersistentMap<K, V>} */
-    const next = {
-        ...map,
-        ordered: setSlot(compare)(() => slot)(map.ordered),
-        count: map.count + (old === null ? 1 : 0),
-        next: old === null ? map.next + 1n : map.next,
+    const added = { ...map, ordered, count: map.count + 1, next: id + 1 }
+    if (isReference(key)) { return { ...added, references: map.references(key, id)[1] } }
+    const number = numberOf(key)
+    if (number !== null) {
+        /** @type {(entry: readonly [number, number]) => Sign} */
+        const compareKey = byNumber(number)
+        return { ...added, numbers: setSlot(compareKey)(() => [number, id])(map.numbers) }
     }
-    return key !== null && (typeof key === 'object' || typeof key === 'function')
-        ? { ...next, references: map.references(key, id)[1] }
-        : { ...next, primitives: setReplace(primitiveKey(key))(id)(map.primitives) }
+    return { ...added, primitives: setReplace(primitiveKey(key))(id)(map.primitives) }
 }
 
 /**
@@ -106,15 +125,20 @@ export const mapSet = (map, key, value) => {
  * @returns {PersistentMap<K, V>}
  */
 export const mapDelete = (map, key) => {
-    const old = slotOf(map, key)
+    const old = idOf(map, key)
     if (old === null) { return map }
-    /** @type {(slot: readonly [bigint, K, V]) => Sign} */
-    const compare = compareId(old[0])
+    /** @type {(slot: readonly [number, K, V]) => Sign} */
+    const compare = byNumber(old)
     /** @type {PersistentMap<K, V>} */
     const next = { ...map, ordered: removeSlot(compare)(map.ordered), count: map.count - 1 }
-    return key !== null && (typeof key === 'object' || typeof key === 'function')
-        ? { ...next, references: map.references(key, null)[1] }
-        : { ...next, primitives: remove(primitiveKey(key))(map.primitives) }
+    if (isReference(key)) { return { ...next, references: map.references(key, null)[1] } }
+    const number = numberOf(key)
+    if (number !== null) {
+        /** @type {(entry: readonly [number, number]) => Sign} */
+        const compareKey = byNumber(number)
+        return { ...next, numbers: removeSlot(compareKey)(map.numbers) }
+    }
+    return { ...next, primitives: remove(primitiveKey(key))(map.primitives) }
 }
 
 /** The entries, in first-insertion order. @type {<K, V>(map: PersistentMap<K, V>) => readonly MapEntry<K, V>[]} */

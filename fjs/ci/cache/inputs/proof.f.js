@@ -7,7 +7,8 @@ export const proof = /** @type {const} */ ({
             'package.json', 'deno.json', 'fjs/fjs.mjs', 'fjs/fjs-preview.mjs', 'fjs/spidermonkey.mjs', 'gen.cloudflare',
             'fjs/a/gen.output/data.bin', 'fjs/effects/node/module.mjs', 'fjs/types/result/module.mjs',
             'fjs/emergent_testing/node/module.mjs', 'fjs/emergent_testing/loader.cjs',
-            'spec/types/module.f.js', 'fjs/wasm/runtime/l1/case/ucd/UnicodeData.txt']) {
+            'spec/types/module.f.js', 'fjs/wasm/runtime/l1/case/ucd/UnicodeData.txt',
+            'fjs/ir/c/host/host.c', 'fjs/ir/c/host/host.h']) {
             assertStructurallySame(select(path), ['fjs'])
         }
     },
