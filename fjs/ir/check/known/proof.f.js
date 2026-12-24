@@ -11,6 +11,7 @@ import { add, and, block, bool, br, fn, get, i, if_, int, let_, loop, n, next, o
 import { checkPlain } from '../module.f.js'
 import { excludes, isFree, isOwner, known, malformed, matches, ofRange, unknown } from './module.f.js'
 
+/** All 64 bits. @type {bigint} */
 const all = 0xFFFF_FFFF_FFFF_FFFFn
 
 /** A module of one function of `x: u(16)`, `w: u(64)`, `s: i(8)` and `c: bool`. @type {(result: Type, body: Term) => Module} */
@@ -42,10 +43,10 @@ const two = [u(8), ['lit', u(8), 2n]]
 /** @type {Typed} */
 const t8 = [u(8), ['get', 't']]
 
-/** A tag of a word that holds two 16-bit fields at bits 8 and 24. */
+/** A tag of a word that holds two 16-bit fields at bits 8 and 24. @type {bigint} */
 const tag = 0x7FF0_0000_0000_0028n
 
-/** The pattern of that word: every bit but its fields'. */
+/** The pattern of that word: every bit but its fields'. @type {bigint} */
 const mask = 0xFFFF_FF00_0000_00FFn
 
 /** Shapes of a type of this file: an owner by its two low bits and its top twelve, and the word above as its `pair`. @type {Shapes} */

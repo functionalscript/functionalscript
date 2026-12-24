@@ -24,7 +24,7 @@ import { at, empty, setReplace } from '../../../types/ordered_map/module.f.js'
 import { asInt, equal, never } from '../../module.f.js'
 import { ones } from '../operators/module.f.js'
 
-/** All 64 bits. */
+/** All 64 bits. @type {bigint} */
 const all = 0xFFFF_FFFF_FFFF_FFFFn
 
 /** Nothing known. @type {Known} */
