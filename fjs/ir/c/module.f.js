@@ -807,6 +807,7 @@ const memoryText = debug => {
         '__attribute__((unused)) static void fjsm_fault(int s, siginfo_t *info, void *context) {',
         '    uint8_t *a = (uint8_t *)info->si_addr;',
         '    // A signal that a program sent has no access that runs again, and no address.',
+        '    // macOS gives a sent `SIGBUS`, and on arm64 a sent `SIGSEGV`, the code of a fault, so there it is taken as one.',
         '    int sent = info->si_code <= 0 || info->si_code == SI_USER;',
         `    if (!sent && fjsm_memory != 0 && a >= fjsm_memory && a < fjsm_memory + ((size_t)${maxPages} + 1) * ${pageBytes}) { fjsh_trap("memory: out of bounds"); }`,
         '    struct sigaction *before = &fjsm_before[s == SIGBUS];',

@@ -246,7 +246,9 @@ const faults = () => {
  * so what was there before `fjs_start` takes it at once: the default
  * action ends the process, and an ignored signal stays ignored, with the
  * memory's handler still there. A fault of the hardware ends the process
- * in both cases.
+ * in both cases. macOS on arm64 gives a sent `SIGSEGV` the `si_code` of a
+ * fault, so the handler takes it as one, and there an ignored one that is
+ * sent ends the process too.
  */
 const sent = () => {
     const text = assertOk(emit(assertOk(check(modules.outside))))
@@ -293,7 +295,8 @@ const sent = () => {
         '',
     ].join('\n')
     const ended = 'ended by the fault\n'
-    for (const [cc, out] of ranBy(source)) { assert.equal(out, `${ended}${ended}7\n${ended}`.repeat(2), cc) }
+    const ignored = process.platform === 'darwin' && process.arch === 'arm64' ? ended : '7\n'
+    for (const [cc, out] of ranBy(source)) { assert.equal(out, `${ended}${ended}${ignored}${ended}`.repeat(2), cc) }
 }
 
 /** A debug build traps on a load past the memory whose value nothing uses, which a C compiler may drop in a release build. */
