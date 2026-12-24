@@ -8,8 +8,9 @@
  * @import { Exp } from '../types.ts'
  * @import { Context, Done, Work, _FunctionBody } from './private.ts'
  * @import { Invocation } from './types.ts'
- * @import { List, Result as ListResult } from '../../types/list/types.ts'
- * @import { PersistentSet } from '../../types/set/types.ts'
+ * @import { RefMap } from '../../types/ref_map/types.ts'
+ * @import { Stack } from '../../types/stack_walk/types.ts'
+ * @import { Ids } from '../../js/ast/by_id/types.ts'
  * @import { BindingId, Block, Function as FastFunction, FunctionTarget, Key, LoopTarget, Operator, Statement, Step, Value } from '../../js/ast/types.ts'
  */
 
@@ -19,12 +20,12 @@ import { keepsRecursion, loopOf } from '../loop/module.f.js'
 import { fixed } from '../module.f.js'
 import { isSpread, mapOperator, operatorOperands } from '../../js/ast/module.f.js'
 import { mapOk, okThen } from '../../types/result/module.f.js'
-import { next } from '../../types/list/module.f.js'
-import { toArray } from '../../types/list/alt/module.f.js'
-import { add, empty, fromValues, has, remove, values as setValues } from '../../types/set/module.f.js'
+import { fromBottom, pushAll } from '../../types/stack_walk/module.f.js'
+import { idHas, idRemove, idSet, idsOf, idsWith } from '../../js/ast/by_id/module.f.js'
 import { at, setReplace } from '../../types/ordered_map/module.f.js'
 import { freeBindings } from '../../js/ast/control/module.f.js'
-import { demandsInOrder } from '../demand/module.f.js'
+import { demandedAfter, establish } from '../demand/module.f.js'
+import { empty as noNodes } from '../../types/ref_map/module.f.js'
 import { _tailCalls } from './tail/module.f.js'
 import { _joinResults } from './join/module.f.js'
 import { generate } from '../../types/array/generate/module.f.js'
@@ -50,32 +51,22 @@ const eagerOperands = node => {
     }
 }
 
-/** Stable, invocation-local reachability; a binding stops traversal. @type {(a: Analysis, children: (node: Node) => readonly Operand[], stops: PersistentSet<number>) => (roots: readonly Operand[]) => readonly number[]} */
+/** Stable, invocation-local reachability; a binding stops traversal. @type {(a: Analysis, children: (node: Node) => readonly Operand[], stops: Ids) => (roots: readonly Operand[]) => readonly number[]} */
 const reachable = (a, children, stops) => roots => {
-    /** @type {PersistentSet<number>} */
-    let seen = empty
-    /** @type {List<number>} */
+    /** @type {Ids} */
+    let seen = null
+    /** @type {Stack<number>} */
     let order = null
-    /** @type {List<Operand>} */
-    let pending = roots
-    while (true) {
-        /** @type {ListResult<Operand>} */
-        const item = next(pending)
-        if (item === null) { return toArray(order).toReversed() }
-        const value = item.first
-        pending = item.tail
-        if (!(value instanceof Array) || has(value[1])(stops) || has(value[1])(seen)) { continue }
-        seen = add(value[1])(seen)
-        order = { first: value[1], tail: order }
-        pending = { head: children(a.nodes[Number(value[1])]), tail: pending }
+    let pending = pushAll(roots, null)
+    while (pending !== null) {
+        const { top: value, rest } = pending
+        pending = rest
+        if (!(value instanceof Array) || idHas(stops, value[1]) || idHas(seen, value[1])) { continue }
+        seen = idSet(seen, value[1], true)
+        order = { top: value[1], rest: order }
+        pending = pushAll(children(a.nodes[Number(value[1])]), pending)
     }
-}
-
-/** The set with each further value. @type {(set: PersistentSet<number>, values: readonly number[]) => PersistentSet<number>} */
-const addAll = (set, values) => {
-    let result = set
-    for (const value of values) { result = add(value)(result) }
-    return result
+    return fromBottom(order)
 }
 
 /** Reads already have a stable invocation value. @type {(node: Node) => boolean} */
@@ -241,18 +232,18 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
         return { peers, slots, members: node[2].map(([length, , option], k) => contextOf(starts[Number(k)], starts[Number(k)] + 32 + slots.length, i, positional(length, option, i, k), slots.length, peers, k)) }
     })
     const rootContext = { peers: [], target: /** @type {FunctionTarget} */ ({ kind: 'function', index: -1 }), parameters: invocation.parameters ?? generate(a.nodes.reduce((count, node) => node[0] === 'arg' && node[1] >= count ? node[1] + 1 : count, 0), index => floor - 32 - index), rest: invocation.rest ?? floor - 1, self: invocation.self ?? floor - 2, captures: invocation.captures ?? generate(a.nodes.reduce((count, node) => node[0] === 'frame' && node[1] >= count ? node[1] + 1 : count, 0), index => floor - 64 - index), loop: floor - 3, result: floor - 4, entry: [], entryRest: floor - 5, anchors: extra(count) }
-    /** `anchors` is where the indices of the roots before the last start. @type {(context: Context, bound: PersistentSet<number>, roots: readonly Operand[], done: Done<Block>, anchors?: number) => Work} */
+    /** `anchors` is where the indices of the roots before the last start. @type {(context: Context, bound: Ids, roots: readonly Operand[], done: Done<Block>, anchors?: number) => Work} */
     const region = (context, bound, given, done, anchors = context.anchors) => () => {
         // A root before the last is evaluated for what it does, and a read
         // of a node already bound required does nothing. A deferred one is
         // evaluated by its read, and a literal is kept as written.
         const roots = given.filter((root, position) => position === given.length - 1
-            || !(root instanceof Array) || !has(root[1])(bound) || context.deferred.includes(root[1]))
-        /** @type {(context: Context, bound: PersistentSet<number>, value: Operand, done: Done<Value>) => Work} */
+            || !(root instanceof Array) || !idHas(bound, root[1]) || context.deferred.includes(root[1]))
+        /** @type {(context: Context, bound: Ids, value: Operand, done: Done<Value>) => Work} */
         const valueOf = (context, bound, value, done) => () => {
             if (!(value instanceof Array)) { return deliver(done, value) }
             const i = value[1]
-            if (has(i)(bound)) { return deliver(done, ['ref', ids[Number(i)]]) }
+            if (idHas(bound, i)) { return deliver(done, ['ref', ids[Number(i)]]) }
             if (context.regions.includes(i)) {
                 return region(context, bound, [value], block => deliver(done, block.statements.length === 0 && block.exit[0] === 'yield'
                     ? block.exit[1][0] : ['block', block]))
@@ -274,7 +265,7 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
                     /** @type {(entry: readonly [number, Operand] | readonly [number, Operand, number], k: number, next: Done<Statement>) => Work} */
                     const defineMember = ([length, body], k, next) => {
                         const member = group.members[Number(k)]
-                        return region({ ...member, functions: context.functions, regions: [], deferred: [] }, empty, [body], raw => {
+                        return region({ ...member, functions: context.functions, regions: [], deferred: [] }, null, [body], raw => {
                             const placed = _joinResults(terminal(raw), freshOf(i, 1, k))
                             const exit = /** @type {Extract<Block['exit'], readonly ['yield', readonly Value[]]>} */ (placed.exit)
                             const uses = freeBindings(placed, [])
@@ -301,7 +292,7 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
                 case 'fn': {
                     const owner = /** @type {import('../analysis/types.ts').Ref} */ (node[1])[1]
                     const peer = assertNotNullish(groups[Number(owner)]).peers[Number(node[2])]
-                    if (has(owner)(bound)) {
+                    if (idHas(bound, owner)) {
                         // A deferred or externally supplied group has one bundle
                         // of members. An ordinary group has lexical declarations.
                         return context.deferred.includes(owner) || external.some(([i]) => i === owner)
@@ -314,7 +305,7 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
                     })
                 }
                 case '=>': {
-                    /** @type {(outer: Context, bound: PersistentSet<number>, i: number, done: Done<FastFunction>) => Work} */
+                    /** @type {(outer: Context, bound: Ids, i: number, done: Done<FastFunction>) => Work} */
                     const functionOf = (outer, bound, i, done) => () => {
                         const node = /** @type {Extract<Node, readonly ['=>', number, readonly Operand[], Operand]>} */ (a.nodes[Number(i)])
                         const context = contexts[Number(i)]
@@ -322,9 +313,9 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
                         return gather(node[2], (value, k, next) => valueOf(outer, bound, value, value => deliver(next, { binding: context.captures[Number(k)], value })), captures =>
                             deliver(done, { parameters: body.parameters, ...counted(node[1], body.parameters), rest: body.rest, self: body.self, body: body.body, target: context.target, captures }))
                     }
-                    const captures = node[2].flatMap(value => value instanceof Array && !has(value[1])(bound) && !isRead(a.nodes[Number(value[1])]) ? [value[1]] : [])
+                    const captures = node[2].flatMap(value => value instanceof Array && !idHas(bound, value[1]) && !isRead(a.nodes[Number(value[1])]) ? [value[1]] : [])
                     return gather(captures, (capture, _, next) => valueOf(context, bound, ['#', capture], value => deliver(next, /** @type {Statement} */ (['define', ids[Number(capture)], value, 'required']))), statements =>
-                        functionOf(context, addAll(bound, captures), i, fn => deliver(done, statements.length === 0 ? ['function', fn]
+                        functionOf(context, idsWith(bound, captures), i, fn => deliver(done, statements.length === 0 ? ['function', fn]
                             : ['block', { statements, exit: ['yield', [['function', fn]]] }])))
                 }
                 case ',': { return region(context, bound, node[1], block => deliver(done, block.statements.length === 0 && block.exit[0] === 'yield' ? block.exit[1][0] : ['block', block]), extra(i)) }
@@ -336,7 +327,7 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
                     const operator = graphOperator(a, node)
                     const operands = operatorOperands(operator)
                     const eagerCount = eagerOperands(node).length - (node[0] === '.' && !(node[2] instanceof Array) ? 1 : 0)
-                    /** @type {(available: PersistentSet<number>, statements: readonly Statement[]) => Work} */
+                    /** @type {(available: Ids, statements: readonly Statement[]) => Work} */
                     const construct = (available, statements) => gather(operands, (operand, position, next) => position >= eagerCount
                         ? region(context, available, [operand], block => deliver(next, /** @type {Value} */ (['block', block])))
                         : valueOf(context, available, operand, next), values => {
@@ -344,14 +335,14 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
                         return deliver(done, statements.length === 0 ? value : ['block', { statements, exit: ['yield', [value]] }])
                     })
                     const callee = node[0] === '()' || node[0] === '?.()' ? node[1] : null
-                    return callee instanceof Array && !has(callee[1])(bound) && !isRead(a.nodes[Number(callee[1])])
-                        ? valueOf(context, bound, callee, value => construct(add(callee[1])(bound), [['define', ids[Number(callee[1])], value, 'required']]))
+                    return callee instanceof Array && !idHas(bound, callee[1]) && !isRead(a.nodes[Number(callee[1])])
+                        ? valueOf(context, bound, callee, value => construct(idSet(bound, callee[1], true), [['define', ids[Number(callee[1])], value, 'required']]))
                         : construct(bound, [])
                 }
             }
         }
         const only = roots.length === 1 ? roots[0] : undefined
-        const single = only instanceof Array && !has(only[1])(bound) ? only[1] : null
+        const single = only instanceof Array && !idHas(bound, only[1]) ? only[1] : null
         const node = single === null ? null : a.nodes[Number(single)]
         if (single !== null && node !== null && node[0] === ',') { return region(context, bound, node[1], done, extra(single)) }
         const all = reachable(a, ownOperandsOf, bound)(roots)
@@ -359,20 +350,21 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
         const lazyRoots = eager.flatMap(i => lazyOperands(a.nodes[Number(i)]))
         const children = lazyRoots.map(root => reachable(a, ownOperandsOf, bound)([root]))
         const places = [...roots, ...all.flatMap(i => ownOperandsOf(a.nodes[Number(i)]))].flatMap(value => value instanceof Array ? [value[1]] : [])
-        /** @type {PersistentSet<number>} */
-        let once = empty
-        /** @type {PersistentSet<number>} */
-        let repeated = empty
+        /** @type {Ids} */
+        let once = null
+        /** @type {Ids} */
+        let repeated = null
         for (const place of places) {
-            if (has(place)(once)) { repeated = add(place)(repeated) }
-            else { once = add(place)(once) }
+            if (idHas(once, place)) { repeated = idSet(repeated, place, true) }
+            else { once = idSet(once, place, true) }
         }
         const repeatedNodes = repeated
-        const repeatedHere = all.filter(i => has(i)(repeatedNodes) && !isRead(a.nodes[Number(i)]))
+        const repeatedHere = all.filter(i => idHas(repeatedNodes, i) && !isRead(a.nodes[Number(i)]))
         // A value used only within one operand belongs to that operand's
         // region, after the preceding operands and their implicit work.
         const operands = node === null ? [] : node[0] === 'group' ? node[1] : node[0] === '=>' ? node[2] : operatorOperands(graphOperator(a, node))
-        const uses = repeatedHere.map(i => operands.filter(operand => reachable(a, ownOperandsOf, bound)([operand]).includes(i)))
+        const reaches = repeatedHere.length === 0 ? [] : operands.map(operand => idsWith(null, reachable(a, ownOperandsOf, bound)([operand])))
+        const uses = repeatedHere.map(i => operands.filter((_, k) => idHas(reaches[Number(k)], i)))
         // A function that reads itself is named here, at the region's start,
         // and its captures with it. What they hold is then needed here too,
         // before any operand: a value repeated inside one operand and held
@@ -389,7 +381,7 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
         const sharedHere = repeatedHere.filter((_, index) => !within[Number(index)])
         const localContext = { ...context, regions: [...context.regions.filter(i => !roots.some(root => root instanceof Array && root[1] === i)), ...local] }
         const crosses = sharedHere.filter(i => !eager.includes(i) && children.filter(child => child.includes(i)).length !== 1)
-        const settled = crosses.length === 0 ? bound : addAll(bound, eager)
+        const settled = crosses.length === 0 ? bound : idsWith(bound, eager)
         const splits = crosses.filter(i => reachable(a, ownOperandsOf, settled)([['#', i]]).every(j => mergeable(a.nodes[Number(j)]) && a.nodes[Number(j)][0] !== ','))
         const shared = sharedHere.filter(i => !splits.includes(i))
         const cross = crosses.filter(i => !splits.includes(i))
@@ -408,19 +400,25 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
         })
         const movable = (/** @type {number} */ i, /** @type {readonly number[]} */ established = owners) => {
             const node = a.nodes[Number(i)]
-            const stable = (/** @type {Operand} */ value) => !(value instanceof Array) || has(value[1])(bound) || established.includes(value[1]) || isRead(a.nodes[Number(value[1])])
+            const stable = (/** @type {Operand} */ value) => !(value instanceof Array) || idHas(bound, value[1]) || established.includes(value[1]) || isRead(a.nodes[Number(value[1])])
             if (node[0] === '[]') { return node[1].every(item => !isSpread(item) && stable(item)) }
             if (node[0] === '{}') { return node[1].every(entry => entry[0] === ':' && !(entry[1] instanceof Array) && stable(entry[2])) }
             return node.length === 1 || node[0] === 'group' && node[1].every(stable) || node[0] === '=>' && node[2].every(stable)
         }
-        const candidates = setValues(fromValues([...owners, ...named.filter(i => prefix.includes(i) || movable(i))])).filter(i => !has(i)(bound)).toSorted((x, y) => x - y)
-        let owned = setValues(fromValues([...candidates, ...shared.filter(i => promoted.includes(i))])).toSorted((x, y) => x - y)
+        const candidates = idsOf(idsWith(null, [...owners, ...named.filter(i => prefix.includes(i) || movable(i))])).filter(i => !idHas(bound, i))
+        let owned = idsOf(idsWith(null, [...candidates, ...shared.filter(i => promoted.includes(i))]))
         /** @type {readonly number[]} */
         let required = []
         /** @type {readonly number[]} */
         let reached = []
         /** @type {readonly { binding: BindingId, value: Operand, own: number | null }[]} */
         let ordered = []
+        // What the bindings and this region's required owners establish, read
+        // only where an owner's placement has to be proved: `null` until the
+        // first such owner, and then without the owners from `unproved` on.
+        /** @type {RefMap | null} */
+        let established = null
+        let unproved = 0
         for (const [position, root] of roots.map((root, position) => /** @type {const} */ ([position, root]))) {
             const exp = root instanceof Array ? a.exps[Number(root[1])] : root
             const eagerHere = reachable(a, eagerOperands, bound)([root])
@@ -430,11 +428,12 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
                 const stable = movable(i, required)
                 if (!stable && !eagerHere.includes(i)) { continue }
                 if (!stable) {
-                    // What is established: the bindings and this region's
-                    // required owners so far, read only where an owner's
-                    // placement has to be proved.
-                    let earlier = [...setValues(bound), ...required].map(i => a.exps[Number(i)])
-                    if (!demandsInOrder(exp, [a.exps[Number(i)]], earlier)) {
+                    established = establish(
+                        established ?? establish(noNodes, idsOf(bound).map(i => a.exps[Number(i)])),
+                        required.slice(unproved).map(i => a.exps[Number(i)]),
+                    )
+                    unproved = required.length
+                    if (!demandedAfter(exp, a.exps[Number(i)], established)) {
                         // Establish complete earlier computations before this owner.
                         // Implicit lookup, key conversion and spread barriers have
                         // no separate graph node and retain first-demand storage.
@@ -443,15 +442,16 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
                         // declaration that follows their first demand.
                         const prior = reachable(a, ownOperandsOf, bound)(ordered.map(plan => plan.value))
                         const priorOwned = owned
-                        for (const j of eagerHere.filter(j => j < i && !priorOwned.includes(j) && !has(j)(bound) && !prior.includes(j) && !isRead(a.nodes[Number(j)])).toSorted((x, y) => x - y)) {
-                            if (!demandsInOrder(exp, [a.exps[Number(j)]], earlier)) { continue }
+                        for (const j of eagerHere.filter(j => j < i && !priorOwned.includes(j) && !idHas(bound, j) && !prior.includes(j) && !isRead(a.nodes[Number(j)])).toSorted((x, y) => x - y)) {
+                            if (!demandedAfter(exp, a.exps[Number(j)], established)) { continue }
                             owned = [...owned, j]
                             required = [...required, j]
                             ordered = [...ordered, { binding: ids[Number(j)], value: ['#', j], own: j }]
-                            earlier = [...earlier, a.exps[Number(j)]]
-                            if (demandsInOrder(exp, [a.exps[Number(i)]], earlier)) { break }
+                            established = establish(established, [a.exps[Number(j)]])
+                            unproved = required.length
+                            if (demandedAfter(exp, a.exps[Number(i)], established)) { break }
                         }
-                        if (!demandsInOrder(exp, [a.exps[Number(i)]], earlier)) { continue }
+                        if (!demandedAfter(exp, a.exps[Number(i)], established)) { continue }
                     }
                 }
                 required = [...required, i]
@@ -465,7 +465,7 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
         const regionOwned = owned
         const regionRequired = required
         const lazy = regionOwned.filter(i => !regionRequired.includes(i))
-        const available = addAll(bound, regionOwned)
+        const available = idsWith(bound, regionOwned)
         // Declarations precede their first use and follow their dependencies.
         // Initializers stay deferred; required work follows the actual roots.
         /** @type {readonly { binding: BindingId, value: Operand, own: number | null, mode: 'lazy' | 'required' }[]} */
@@ -475,11 +475,11 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
             const needed = reachable(a, ownOperandsOf, placed)([plan.value]).filter(i => lazy.includes(i)).toSorted((x, y) => x - y)
             plans = [...plans, ...needed.map(i => ({ binding: ids[Number(i)], value: /** @type {Operand} */ (['#', i]), own: i, mode: /** @type {const} */ ('lazy') })),
                 ...plan.binding === null ? [] : [{ ...plan, binding: plan.binding, mode: /** @type {const} */ ('required') }]]
-            placed = addAll(placed, [...needed, ...plan.own === null ? [] : [plan.own]])
+            placed = idsWith(placed, [...needed, ...plan.own === null ? [] : [plan.own]])
         }
         /** @type {Context} */
         const inner = { ...localContext, deferred: [...context.deferred, ...lazy] }
-        return gather(plans, (plan, _, next) => valueOf(inner, plan.own === null ? available : remove(plan.own)(available), plan.value, value => {
+        return gather(plans, (plan, _, next) => valueOf(inner, plan.own === null ? available : idRemove(available, plan.own), plan.value, value => {
             // The group itself is never a language value. A required group is
             // established by declaring its members; its projections name them.
             if (plan.mode === 'required' && plan.own !== null && groups[Number(plan.own)] !== null) {
@@ -502,7 +502,7 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
         if (loop !== null) {
             const target = /** @type {LoopTarget} */ ({ kind: 'loop', index: i })
             const iteration = { ...context, parameters: [context.loop] }
-            return region(iteration, empty, [loop.condition], condition => region(iteration, empty, [...loop.asserts, loop.next], arm => {
+            return region(iteration, null, [loop.condition], condition => region(iteration, null, [...loop.asserts, loop.next], arm => {
                 /** @type {Block} */
                 const body = {
                     statements: [['if', [], ['block', condition], { statements: arm.statements, exit: ['continue', target, /** @type {Extract<Block['exit'], readonly ['yield', readonly Value[]]>} */ (arm.exit)[1]] }, { statements: [], exit: ['break', target, [['ref', context.loop]]] }]],
@@ -514,7 +514,7 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
                 })
             }))
         }
-        return region(context, empty, [node[3]], raw => {
+        return region(context, null, [node[3]], raw => {
             const body = terminal(raw)
             const rest = holdsRest(i) ? context.rest : null
             const target = /** @type {LoopTarget} */ ({ kind: 'loop', index: i })
@@ -550,7 +550,7 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
     /** Graph entries are in operand postorder, including nested function bodies. @type {(index: number, functions: Context['functions']) => Work} */
     const prepareFunctions = (index, functions) => () => {
         if (index === count) {
-            return region({ ...rootContext, functions, regions: [], deferred: [] }, fromValues(external.map(([index]) => index)), [a.root], terminal)
+            return region({ ...rootContext, functions, regions: [], deferred: [] }, idsWith(null, external.map(([index]) => index)), [a.root], terminal)
         }
         return a.nodes[Number(index)][0] === '=>'
             ? functionBody(index, functions, body => prepareFunctions(index + 1, setReplace(String(index))(body)(functions)))

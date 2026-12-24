@@ -87,39 +87,38 @@ const sign = s => {
 /**
  * Walks from the root down to the value `c` matches, building no path: it
  * answers `found(value)` on a hit and `missing` on a miss. `find` builds the
- * path, which only an edit needs; a plain lookup skips it.
+ * path, which only `remove` needs; a plain lookup skips it.
+ *
+ * It calls itself for the child instead of looping over a variable: the IR
+ * lowering keeps the state of a `while (true)` that holds a `switch` in heap
+ * arrays, two per step, and a call keeps it in its parameters.
  *
  * @type {<T, R>(found: (value: T) => R, missing: R, c: Compare<T>, tree: Tree<T>) => R}
  */
-const lookup = (found, missing, c, tree) => {
-    let node = tree
-    while (true) {
-        if (node === null) { return missing }
-        switch (node.length) {
-            case 1: { return sign(c(node[0])) === 0 ? found(node[0]) : missing }
-            case 2: {
-                const s = sign(c(node[0]))
-                if (s < 0) { return missing }
-                if (s === 0) { return found(node[0]) }
-                return sign(c(node[1])) === 0 ? found(node[1]) : missing
-            }
-            case 3: {
-                const s = sign(c(node[1]))
-                if (s === 0) { return found(node[1]) }
-                node = s < 0 ? node[0] : node[2]
-                break
-            }
-            case 5: {
-                const s = sign(c(node[1]))
-                if (s < 0) { node = node[0]; break }
-                if (s === 0) { return found(node[1]) }
-                const s3 = sign(c(node[3]))
-                if (s3 === 0) { return found(node[3]) }
-                node = s3 < 0 ? node[2] : node[4]
-                break
-            }
-            default: { throw ['not a B-tree node', node] }
+const lookup = (found, missing, c, node) => {
+    if (node === null) { return missing }
+    switch (node.length) {
+        case 1: { return sign(c(node[0])) === 0 ? found(node[0]) : missing }
+        case 2: {
+            const s = sign(c(node[0]))
+            if (s < 0) { return missing }
+            if (s === 0) { return found(node[0]) }
+            return sign(c(node[1])) === 0 ? found(node[1]) : missing
         }
+        case 3: {
+            const s = sign(c(node[1]))
+            if (s === 0) { return found(node[1]) }
+            return lookup(found, missing, c, s < 0 ? node[0] : node[2])
+        }
+        case 5: {
+            const s = sign(c(node[1]))
+            if (s < 0) { return lookup(found, missing, c, node[0]) }
+            if (s === 0) { return found(node[1]) }
+            const s3 = sign(c(node[3]))
+            if (s3 === 0) { return found(node[3]) }
+            return lookup(found, missing, c, s3 < 0 ? node[2] : node[4])
+        }
+        default: { throw ['not a B-tree node', node] }
     }
 }
 

@@ -13,6 +13,7 @@
  */
 
 import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
+import { generate } from '../../types/array/module.f.js'
 import { any } from '../l0/module.f.js'
 import { lifetime } from '../lifetime/module.f.js'
 import {
@@ -172,6 +173,15 @@ const looped = /** @type {const} */ ('export const f = a => {\n let r = { e: 1 }
 
 /** Why a closure's frame refuses `looped`'s `q`, with no D1. */
 const frame = /** @type {const} */ ('f: an item of an array is a value of any, and item 0 is { e: f64 }')
+
+/** The count of the items of the frame of a group of `count` functions that capture nothing but each other. @type {(count: number) => string} */
+const framed = count => {
+    const members = generate(count, k => `const m${k} = k => k ? m${(k + 1) % count}(k - 1) : 0`)
+    const text = program(`export const f = () => { ${members.join('; ')}; return m0; }`)
+    // A frame of one to four items is made whole, by the row of its count.
+    const [, whole] = text.split('array_of_')
+    return whole === undefined ? text.split('array_begin(')[1].split(')')[0] : whole.split('(')[0]
+}
 
 export const proof = {
     // The originals of slice 11a, which the host proof runs against what the lowering makes of them.
@@ -545,9 +555,12 @@ export const proof = {
         assertOk(over({}, 'export const f = a => {\n    const g = x => 1 + g(x)\n    return () => g\n}', programRuntime))
         // A group that a function defines is made as values of its members, each of its own block (B2 of #4631).
         assertOk(over({}, 'export const f = n => { const a = x => x ? n : b; const b = x => x ? a : n; return a; }', programRuntime))
-        // A member's place is in the low 3 bits of its group's 8-aligned address, so a group holds at most 8.
-        assertEq(assertError(over({}, 'export const f = n => { const a = k => k ? b(k - 1) : n; const b = k => k ? c(k - 1) : n; const c = k => k ? d(k - 1) : n; const d = k => k ? e(k - 1) : n; const e = k => k ? f(k - 1) : n; const f = k => k ? g(k - 1) : n; const g = k => k ? h(k - 1) : n; const h = k => k ? i(k - 1) : n; const i = k => k ? a(k - 1) : n; return a; }', programRuntime)),
-            'f: a group of 9 functions is not in this slice: a group holds at most 8')
+        // Two groups, each of its own frame and its own places.
+        const two = program('export const f = n => { const a = k => k ? b(n) : 0; const b = k => a(k); const c = k => k ? d(n) : 1; const d = k => c(k); return [a, c]; }')
+        assert(two.includes('make_member(code(#f2), #0, 1, 1)') && two.includes('make_member(code(#f4), #1, 1, 1)'))
+        // The address of a member is the byte of its group's block at its place, and the block's first 16 bytes hold
+        // no item: the frame of a group of up to 16 holds its captures alone, and one of 17 an `undefined` more.
+        assertEq([2, 16, 17, 24, 25].map(framed).join(), '0,0,1,1,2')
         // A frame still needs boxable captures.
         assertEq(assertError(over(only([['a', u(32)]], any), 'export const f = a => () => a', programRuntime)),
             'f: an item of an array is a value of any, and item 0 is u(32)')

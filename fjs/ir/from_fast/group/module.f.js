@@ -12,10 +12,14 @@
  *
  * @import { BindingId, Capture, Function as FastFunction, Value } from '../../../js/ast/types.ts'
  * @import { Term } from '../../types.ts'
+ * @import { RefMap } from '../../../types/ref_map/types.ts'
  * @import { _Closure, _Group } from '../types.ts'
  */
 
 import { lengthOf } from '../../../js/ast/module.f.js'
+import { stateScan } from '../../../types/list/module.f.js'
+import { empty as noRefs } from '../../../types/ref_map/module.f.js'
+import { toArray } from '../../../types/list/alt/module.f.js'
 import { call, codeOf, n } from '../../module.f.js'
 
 /** The captures of `f` that are none of its peers: its part of its group's frame. @type {(f: FastFunction) => readonly Capture[]} */
@@ -25,21 +29,55 @@ export const own = f => {
     return f.captures.filter(({ binding }) => !peers.includes(binding))
 }
 
+/** The place of a member in its group: only a member of a group is asked. @type {(f: FastFunction) => number} */
+const placeOf = f => /** @type {number} */ (f.target.member)
+
+/** Where a member's part of its group's frame starts, and where the next one's does. @type {(f: FastFunction, offset: number) => readonly [number, number]} */
+const offsetStep = (f, offset) => [offset, offset + own(f).length]
+
+/** Where the part of each member of a group starts in the group's frame. */
+const offsetsOf = stateScan(offsetStep)(0)
+
 /**
- * The group that a function defines, of which `f` is a member, or
- * `undefined` where it is none: a function of the module is none, since
- * each member of a group of the module is its own constant. `fns` are the
- * functions of the program, `tops` those of the module.
+ * The members of a group, in their order, each with its group: its place in
+ * it, and where its part of the group's frame starts.
  *
- * @type {(fns: readonly FastFunction[], tops: readonly FastFunction[], f: FastFunction) => _Group | undefined}
+ * @type {(members: readonly FastFunction[]) => readonly (readonly [FastFunction, _Group])[]}
  */
-export const groupOf = (fns, tops, f) => {
-    const g = f.group
-    if (g === undefined || tops.includes(f)) { return undefined }
+const placed = members => {
+    const offsets = toArray(offsetsOf(members))
+    return members.map((f, index) => [f, { members, index, offset: offsets[Number(index)] }])
+}
+
+/**
+ * Each member of a group that a function defines, with its group: a
+ * function of the module is none, since each member of a group of the
+ * module is its own constant. `fns` are the functions of the program,
+ * `tops` those of the module.
+ *
+ * @type {(fns: readonly FastFunction[], tops: readonly FastFunction[]) => readonly (readonly [FastFunction, _Group])[]}
+ */
+const groupsOf = (fns, tops) => {
     // The members of one group share its target's index, each of its own member.
-    const all = g.flatMap((_, k) => fns.filter(x => x.target.index === f.target.index && x.target.member === k))
-    const index = all.indexOf(f)
-    return { members: all, index, offset: all.slice(0, index).reduce((k, x) => k + own(x).length, 0) }
+    const all = fns.filter(f => f.group !== undefined && !tops.includes(f))
+        .toSorted((a, b) => a.target.index === b.target.index ? placeOf(a) - placeOf(b) : a.target.index - b.target.index)
+    const starts = all.flatMap((f, k) => k === 0 || all[Number(k - 1)].target.index !== f.target.index ? [k] : [])
+    return starts.flatMap((start, k) => placed(all.slice(start, starts[Number(k + 1)])))
+}
+
+/**
+ * The items of the frame of a group whose members are `closures`: the
+ * captures of each, in the members' order. The address of member `k` is
+ * the byte `k` of the frame's block, whose first 16 bytes hold no item, so
+ * where the captures of a group of more than 16 do not reach its last
+ * member, `undefined` items after them do.
+ *
+ * @type {(closures: readonly _Closure[]) => readonly Value[]}
+ */
+export const groupFrame = closures => {
+    const captured = closures.flatMap(c => c.frame.map(({ value: v }) => v))
+    const reached = closures.filter((_, k) => k >= 16 && k % 8 === 0)
+    return [...captured, ...reached.slice(captured.length).map(() => undefined)]
 }
 
 /**
@@ -95,8 +133,9 @@ export const closuresOf = (tops, shared, root) => {
         return m === undefined ? [] : [/** @type {const} */ ([binding, m[1]])]
     })]
     const statics = fns.reduce(add, [])
+    const groups = groupsOf(fns, tops).reduce((/** @type {RefMap} */ m, [g, group]) => m(g, group)[1], noRefs)
     return fns.map((f, k) => {
-        const group = groupOf(fns, tops, f)
+        const group = /** @type {_Group | undefined} */ (groups(f)[0])
         return /** @type {const} */ ([f, {
             code: `#f${k}`,
             shared: shared.includes(f) ? `#v${k}` : null,

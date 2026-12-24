@@ -14,26 +14,21 @@ import { error } from '../error/module.f.js'
 import { call, get, objectIs, strictEquals, stringEquals, stringIndex, toBoolean, toIterable, toPropertyKey } from '../core/module.f.js'
 
 /**
- * The entry `entry` and `hasEntry` read: `[v]` for the value `v` of the
- * enumerable own property `k` names, or `[]`. The key is converted first.
- * An object's property is found by `find`; an array's item and a string's
- * unit by a canonical index below the length. Any other kind owns nothing
- * enumerable. `undefined` and `null` throw.
+ * The place of the enumerable own property `k` names, or -1. The key is
+ * converted first. An object's property is found by `find`; an array's item
+ * and a string's unit by a canonical index below the length. Any other kind
+ * owns nothing enumerable. `undefined` and `null` throw.
  *
- * @type {(o: unknown, k: unknown) => readonly unknown[]}
+ * @type {(o: unknown, k: unknown) => number}
  */
-const own = (o, k) => {
+const placeOf = (o, k) => {
     const ko = kind(o)
     if (ko === UNDEFINED || ko === NULL) { throw error.nullishToObject }
     const name = toPropertyKey(k)
-    if (ko === OBJECT) {
-        const i = find(o, name)
-        return i < 0 ? [] : [item(o, i)]
-    }
-    if (ko !== ARRAY && ko !== STRING) { return [] }
+    if (ko === OBJECT) { return find(o, name) }
+    if (ko !== ARRAY && ko !== STRING) { return -1 }
     const i = stringIndex(name)
-    if (i < 0 || i >= length(o)) { return [] }
-    return [ko === ARRAY ? item(o, i) : fromUnit(unit(o, i))]
+    return i < length(o) ? i : -1
 }
 
 /**
@@ -44,8 +39,9 @@ const own = (o, k) => {
  * @type {(o: unknown, k: unknown) => unknown}
  */
 export const entry = (o, k) => {
-    const e = own(o, k)
-    return length(e) === 0 ? undefined : item(e, 0)
+    const i = placeOf(o, k)
+    if (i < 0) { return undefined }
+    return kind(o) === STRING ? fromUnit(unit(o, i)) : item(o, i)
 }
 
 /**
@@ -54,7 +50,7 @@ export const entry = (o, k) => {
  *
  * @type {(o: unknown, k: unknown) => boolean}
  */
-export const hasEntry = (o, k) => length(own(o, k)) !== 0
+export const hasEntry = (o, k) => placeOf(o, k) >= 0
 
 /**
  * The `in` operator, as the common runtime's `in` body

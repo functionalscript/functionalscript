@@ -72,6 +72,7 @@
  * @import { OptionLambda, OptionPropertyLambda, PropertyLambda } from '../types.ts'
  * @import { Analysis, IndexOperand, ItemOperand, Node, Operand, PropertyOperand, Ref, Step } from './types.ts'
  * @import { _Entry, _Exps, _Handler, _Handlers, _Scope, _State } from './private.ts'
+ * @import { List } from '../../types/list/types.ts'
  * @import { PersistentMap } from '../../types/map/types.ts'
  * @import { Result } from '../../types/result/types.ts'
  */
@@ -568,16 +569,17 @@ const places = (root, nodes) => {
 const sharedByIdentity = (e, entries) => {
     /** @type {PersistentMap<_Scope, PersistentMap<Exp, true>>} */
     let scopes = noVisited
-    /** @type {readonly number[]} */
-    let shared = []
+    // the last first
+    /** @type {List<number>} */
+    let shared = null
     for (let i = 0; i < entries.length; i += 1) {
         const { scope, exp } = entries[Number(i)]
         if (!mapHas(scopes, scope)) {
             scopes = mapSet(scopes, scope, fromEntries(sharedNodesOf(scope === null ? e : scope.root).map(n => /** @type {const} */ ([n, true]))))
         }
-        if (mapHas(assertNotNullish(mapGet(scopes, scope)), exp)) { shared = [...shared, i] }
+        if (mapHas(assertNotNullish(mapGet(scopes, scope)), exp)) { shared = { first: i, tail: shared } }
     }
-    return shared
+    return toArray(shared).toReversed()
 }
 
 /** One operand as an expression, from the expressions of the entries before it. @type {(exps: PersistentMap<number, Exp>, operand: Operand) => Exp} */
@@ -692,19 +694,23 @@ export const analysis = table(true)
  */
 export const identityAnalysis = table(false)
 
+/** A member of a group, or a function that is none, as one key. @type {(scope: number, member: number | undefined) => string} */
+const memberKey = (scope, member) => `${scope}:${member}`
+
 /**
  * Whether the function that is entry `i` holds a node of `kind` in its own
  * body's scope — a nested function's body is that function's own. The
  * question every writer asks of a function's `['rest']` and `['self']`,
  * and of every function in turn: the table is read once for a kind, and
- * each function is then a lookup.
+ * each function, a member of a group too, is then a lookup.
  *
  * @type {(a: Analysis, kind: Node[0]) => (i: number, member?: number) => boolean}
  */
 export const scopeHolds = ({ nodes, scope, member }, kind) => {
-    const scopes = fromValues(nodes.flatMap((n, j) => n[0] === kind ? [scope[Number(j)]] : []))
-    return (i, index) => index === undefined ? has(i)(scopes) : nodes.some((n, j) =>
-        n[0] === kind && scope[Number(j)] === i && member?.[Number(j)] === index)
+    const held = nodes.flatMap((n, j) => n[0] === kind ? [j] : [])
+    const scopes = fromValues(held.map(j => scope[Number(j)]))
+    const members = fromValues(held.map(j => memberKey(scope[Number(j)], member?.[Number(j)])))
+    return (i, index) => index === undefined ? has(i)(scopes) : has(memberKey(i, index))(members)
 }
 
 /**
@@ -712,16 +718,19 @@ export const scopeHolds = ({ nodes, scope, member }, kind) => {
  * its own body's scope: one more than the highest `['arg', N]` there, and
  * `0` where it reads none. A function may read an argument past its
  * `length`, so a writer that names a function's arguments asks this for
- * how many there are to name. The table is read once, and a function is
- * then a lookup, a member of a group a walk of its own.
+ * how many there are to name. The table is read once, and a function, a
+ * member of a group too, is then a lookup.
  *
  * @type {(a: Analysis) => (i: number, member?: number) => number}
  */
 export const argumentsRead = ({ nodes, scope, member }) => {
-    const counts = nodes.reduce((/** @type {PersistentMap<number, number>} */ counts, node, j) =>
-        node[0] === 'arg' && node[1] >= (mapGet(counts, scope[Number(j)]) ?? 0) ? mapSet(counts, scope[Number(j)], node[1] + 1) : counts, noVisited)
-    return (i, index) => index === undefined ? mapGet(counts, i) ?? 0 : nodes.reduce((count, n, j) =>
-        n[0] === 'arg' && scope[Number(j)] === i && member?.[Number(j)] === index && n[1] >= count ? n[1] + 1 : count, 0)
+    const read = nodes.flatMap((node, j) => node[0] === 'arg' ? [/** @type {const} */ ([j, node[1]])] : [])
+    /** @type {(keyOf: (j: number) => number | string) => PersistentMap<number | string, number>} */
+    const countsBy = keyOf => read.reduce((/** @type {PersistentMap<number | string, number>} */ counts, [j, n]) =>
+        n >= (mapGet(counts, keyOf(j)) ?? 0) ? mapSet(counts, keyOf(j), n + 1) : counts, noVisited)
+    const counts = countsBy(j => scope[Number(j)])
+    const members = countsBy(j => memberKey(scope[Number(j)], member?.[Number(j)]))
+    return (i, index) => (index === undefined ? mapGet(counts, i) : mapGet(members, memberKey(i, index))) ?? 0
 }
 
 /** Whether an entry belongs to a function or a nested body it creates. @type {(scope: readonly number[], root: number, i: number) => boolean} */
