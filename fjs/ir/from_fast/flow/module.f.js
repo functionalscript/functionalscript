@@ -18,11 +18,11 @@
 import { assertNotNullish } from '../../../asserts/module.f.js'
 import { error, mapOk, ok, okList, okThen } from '../../../types/result/module.f.js'
 import { exitTypes, joinTypes, typeOf } from '../../check/module.f.js'
-import { ifType, withLabels, withLocals } from '../../check/scope/module.f.js'
+import { fits, ifType, loopType, withLabels, withLocals } from '../../check/scope/module.f.js'
 import { any, func, kinds, object, string } from '../../l0/module.f.js'
-import { block, bool, br, call, cast, constant, eq, equal, exact, f64, false_, get, if_, let_, lit, loop, lt, make, match, n, ne, next, not, only, product, return_, someTerm, terms, throw_, true_, u } from '../../module.f.js'
+import { block, bool, br, call, cast, constant, eq, equal, exact, f64, false_, get, if_, let_, lit, loop, lt, make, match, n, ne, never, next, not, only, product, return_, someTerm, terms, throw_, true_, u } from '../../module.f.js'
 import { asAny, boolean, isAny, isFloat, numbered, numberPath, numeric } from '../numbers/module.f.js'
-import { bindTerm, casts, getOf, isPure, l1Of, linking, lowerThen, okTyped, pure, refuse, settled, signatureOf, standsFor, typeHint, values, withoutType } from '../scope/module.f.js'
+import { bindTerm, casts, getOf, isPure, l1Of, linking, lowerThen, okTyped, pure, refuse, settled, signatureOf, standsFor, typeAt, typeHint, values, withoutType } from '../scope/module.f.js'
 import { objectBuilderOf, objectBuilt } from '../spread/module.f.js'
 import { arities } from '../../runtime/containers/module.f.js'
 import { show } from '../../print/module.f.js'
@@ -35,9 +35,7 @@ export const count = (k, noun) => k === 1 ? `one ${noun}` : `${k} ${noun}s`
 /** The type of a lowered term in the scope that it was lowered in: the one that came with it, or the checker's. @type {(scope: _Scope, r: _LoweredTerm) => Result<Type, string>} */
 export const typeIn = (scope, r) => {
     const [tag, x] = r
-    if (tag === 'error') { return error(x) }
-    const known = typeHint(r)
-    return known === undefined ? typeOf(scope.ir)(x) : ok(known)
+    return tag === 'error' ? error(x) : typeAt(scope, x, typeHint(r))
 }
 
 /**
@@ -50,33 +48,9 @@ export const typeIn = (scope, r) => {
 export const condition = (scope, c, known) => {
     const f = l1Of(scope, 'toBoolean')
     if (f === null) { return c }
-    const t = known === undefined ? typeOf(scope.ir)(c) : ok(known)
+    const t = typeAt(scope, c, known)
     const x = t[0] === 'error' || equal(t[1], bool) ? null : asAny(t[1], c)
     return x === null ? c : call('self', f, [x])
-}
-
-/**
- * A term boxed as `any` where `asAny` boxes its type, else itself, which
- * the checker refuses where only a value of `any` may be.
- *
- * @type {(scope: _Scope, x: Term) => Term}
- */
-const boxedOrSelf = (scope, x) => {
-    const t = typeOf(scope.ir)(x)
-    return t[0] === 'error' ? x : asAny(t[1], x) ?? x
-}
-
-/**
- * The value of a function where it returns: a float or a boolean boxed as
- * `any` where the function's result is of `any`, as an untyped export of a
- * program answers one. The value of a function that is inlined, and one
- * that no conversion fits, is itself.
- *
- * @type {(scope: _Scope, x: Term) => Term}
- */
-export const returned = (scope, x) => {
-    const { result } = scope.ir
-    return scope.inlining.length > 0 || result === undefined || !isAny(result) ? x : boxedOrSelf(scope, x)
 }
 
 /** What a binding stands for, or `null` for one from outside the function. @type {(scope: _Scope, b: BindingId) => _Meaning | null} */
@@ -269,6 +243,35 @@ const boxedType = (scope, t, made) => {
 }
 
 /**
+ * A value boxed as `any` where `asAny` boxes its type, else itself, which
+ * the checker refuses where only a value of `any` may be. The type that came
+ * with the value goes with it, and with its box the box's type.
+ *
+ * @type {(scope: _Scope, x: _LoweredTerm) => _LoweredTerm}
+ */
+const boxedOrSelf = (scope, x) => {
+    const [tag, term] = x
+    if (tag === 'error') { return x }
+    const [typed, t] = typeAt(scope, term, typeHint(x))
+    if (typed === 'error') { return x }
+    const boxed = asAny(t, term)
+    return boxed === null ? x : okTyped(boxed, boxed === term ? t : boxedType(scope, t, boxed))
+}
+
+/**
+ * The value of a function where it returns: a float or a boolean boxed as
+ * `any` where the function's result is of `any`, as an untyped export of a
+ * program answers one. The value of a function that is inlined, and one
+ * that no conversion fits, is itself.
+ *
+ * @type {(scope: _Scope, x: _LoweredTerm) => _LoweredTerm}
+ */
+export const returned = (scope, x) => {
+    const { result } = scope.ir
+    return scope.inlining.length > 0 || result === undefined || !isAny(result) ? x : boxedOrSelf(scope, x)
+}
+
+/**
  * Two arms of an `if` at the same type: a float or boolean that meets
  * `any` is boxed
  * ([definition.md's rule 6](../../../doc/sasha-gil/ir/definition.md#from-normalized-fast-to-the-ir)).
@@ -284,8 +287,8 @@ export const alignedTyped = (scope, a, b, knownA, knownB) => {
     // `if`s that ends in continue), and an arm that no `any` holds, as they
     // are: the checker types every arm again and refuses arms that no one
     // type holds, so nothing is boxed wrongly or let through.
-    const [tagA, ta] = knownA === undefined ? typeOf(scope.ir)(a) : ok(knownA)
-    const [tagB, tb] = knownB === undefined ? typeOf(scope.ir)(b) : ok(knownB)
+    const [tagA, ta] = typeAt(scope, a, knownA)
+    const [tagB, tb] = typeAt(scope, b, knownB)
     if (tagA === 'error' || tagB === 'error') { return [a, b, null, null] }
     // In a program, arms of two other types, a float and a boolean, meet as `any` too.
     const both = linking(scope) && !equal(ta, tb)
@@ -334,7 +337,12 @@ export const choiceOf = (lowerValue, scope, c, a, b) => {
     if (parts[0] === 'error') { return parts }
     const [x, y] = parts[1]
     const cond = condition(scope, test[1], typeHint(test))
-    if (isTransfer(x) || isTransfer(y)) { return ok(if_(cond, x, y)) }
+    if (isTransfer(x) || isTransfer(y)) {
+        // An arm that transfers is not aligned, and the `if` is of the type that the arms' types tell.
+        const tx = typeAt(scope, x, typeHint(ra))
+        const ty = typeAt(scope, y, typeHint(rb))
+        return okTyped(if_(cond, x, y), tx[0] === 'error' || ty[0] === 'error' ? null : ifType(scope.ir)(cond, tx[1], ty[1]))
+    }
     return conditional(scope, cond, x, y, typeHint(ra), typeHint(rb))
 }
 
@@ -445,6 +453,7 @@ export const loopTerm = (lowerValue, lowerBlock, scope, { target, parameters, in
     const firsts = loosened[1].map(([, x]) => x)
     const { ir, bindings, depth, loops } = scope
     const label = `L${loops.length}`
+    const open = withLabels(ir, [[outOf(label), ['open']]])
     /** The loop of its parameters of the types `ts`, of the first values `xs`. @type {(ts: readonly Type[], xs: readonly Term[]) => _LoweredTerm} */
     const lowered = (ts, xs) => {
         /** @type {readonly LoopParamOf<Term>[]} */
@@ -463,12 +472,17 @@ export const loopTerm = (lowerValue, lowerBlock, scope, { target, parameters, in
             continued: b => given.includes(b) || scope.continued?.(b) === true,
         }
         const b = lowerBlock(lowerValue, inner, body, ['loop', target])
-        return b[0] === 'error' ? b : ok(loop(label, params, b[1]))
+        if (b[0] === 'error') { return b }
+        // The loop is of its body's type where that came with the body and the checker's rule for a loop holds.
+        const of = typeHint(b)
+        const starts = of === undefined ? undefined : okList(xs.map(x => typeOf(open)(x)))
+        const t = of === undefined || starts === undefined || starts[0] === 'error' ? null
+            : loopType(open)(label, params.map(([k, x], j) => /** @type {const} */ ([k, x, starts[1][Number(j)]])), of)
+        return okTyped(loop(label, params, b[1]), t)
     }
     // The checker tells whether each `continue` gives a value of its parameter's type, where a `break` before the
     // end of the body leaves to the loop's open label. A body that fails to lower narrowed, as where a term bound to
     // a local holds a `continue` of a wider value, is lowered widened as well.
-    const open = withLabels(ir, [[outOf(label), ['open']]])
     /**
      * The type of a lowered loop that the checker takes, and `null` of one that it refuses or that did not lower. The
      * loop is asked once: what is taken keeps its type, which is its type in the scope as well where no `br` leaves it.
@@ -478,7 +492,7 @@ export const loopTerm = (lowerValue, lowerBlock, scope, { target, parameters, in
     const taken = r => {
         const [tag, l] = r
         if (tag === 'error') { return null }
-        const [checked, t] = typeOf(open)(l)
+        const [checked, t] = typeAt({ ...scope, ir: open }, l, typeHint(r))
         return checked === 'ok' ? t : null
     }
     const leave = leftOf(scope, outOf(label), 'a loop whose breaks before the end of its body')
@@ -608,7 +622,8 @@ export const indexed = (lowerValue, scope, receiver, key) => settled(lowerValue,
     const base = a[0] === 'get' ? a[1] : 'array'
     /** The item of the array `b` at `k`, or `undefined`. @type {(b: Term) => Term} */
     const item = b => exact(u(31), k, `${base}.index`, i => if_(lt(i, call('Containers', 'length', [b])), call('Containers', 'item', [b, i]), undefined_), undefined_)
-    if (isAny(t) && held !== null && held.length === 1 && held[0] === 'array') { return ok(item(a)) }
+    // An item of an array and `undefined` are values of `any`, and so is what L1's own `get` answers.
+    if (isAny(t) && held !== null && held.length === 1 && held[0] === 'array') { return okTyped(item(a), any) }
     // An index key is a float (a literal or `Number(...)`); L1's `get` takes `any`.
     const g = getOf(s)
     const y = g === null ? null : isAny(t) ? a : linking(s) ? asAny(t, a) : null
@@ -618,7 +633,7 @@ export const indexed = (lowerValue, scope, receiver, key) => settled(lowerValue,
     // In a program, a value of `any` that may be an array is read as one where it is, and by `get` else, where `get` is L1's own.
     if (!isAny(t) || g !== 'l1.get' || !(held ?? kinds).includes('array')) { return ok(slow(y)) }
     const [b, other] = [`${base}.array`, `${base}.other`]
-    return ok(match(a, [[['array'], b, item(get(b))], [null, other, slow(get(other))]]))
+    return okTyped(match(a, [[['array'], b, item(get(b))], [null, other, slow(get(other))]]), any)
 })
 
 /**
@@ -755,10 +770,11 @@ export const stringIs = (lowerValue, scope, a, b, negated) => {
         const t = typed[1]
         /** The answer, negated where `!==`. @type {(y: Term) => Term} */
         const answer = y => negated ? not(y) : y
-        if (equal(t, string)) { return ok(answer(call('Native', 'stringEqual', [x, c]))) }
+        // The row answers a `bool`, and so does each arm of the match and what negates it.
+        if (equal(t, string)) { return okTyped(answer(call('Native', 'stringEqual', [x, c])), bool) }
         if (t[0] === 'sealed' && isAny(t)) {
             // The arm's binder is read by the row alone, so one name serves every match of the function.
-            return ok(answer((t[3] ?? kinds).includes('string') ? match(x, [[['string'], '#string', call('Native', 'stringEqual', [get('#string'), c])], [null, null, false_]]) : false_))
+            return okTyped(answer((t[3] ?? kinds).includes('string') ? match(x, [[['string'], '#string', call('Native', 'stringEqual', [get('#string'), c])], [null, null, false_]]) : false_), bool)
         }
         const y = asAny(t, x)
         return y === null ? refuse(s)(`strictEquals of ${show(t)} and a string is not in this slice`) : ok(answer(call('self', f, [y, assertNotNullish(asAny(string, c))])))
@@ -857,9 +873,11 @@ export const exitTerm = (lowerValue, box, scope, exit, tail) => {
         case 'return': {
             if (tail[0] === 'loop') { return no('a return inside a loop is not in this slice') }
             const r = lowerValue(scope, exit[2])
-            return r[0] === 'error' ? r
-                : tail[0] === 'return' ? ok(returned(scope, r[1]))
-                : ok(scope.returnTo !== undefined ? br(scope.returnTo, r[1]) : return_(returned(scope, r[1])))
+            if (tail[0] === 'return') { return returned(scope, r) }
+            const { returnTo } = scope
+            return returnTo !== undefined
+                ? mapOk(/** @type {(x: Term) => Term} */ (x => br(returnTo, x)))(withoutType(r))
+                : mapOk(return_)(withoutType(returned(scope, r)))
         }
         case 'continue': {
             const [, target, vs] = exit
@@ -877,7 +895,20 @@ export const exitTerm = (lowerValue, box, scope, exit, tail) => {
                 const y = box(scope, t[1], x)
                 return y === null ? no(`a loop parameter of any is given ${show(t[1])}`) : ok(y)
             }))
-            return given[0] === 'error' ? given : ok(next(label, params.map((k, j) => /** @type {const} */ ([k, given[1][Number(j)]]))))
+            if (given[0] === 'error') { return given }
+            // The `br` is of `never` where each value is of its parameter's type, as the checker reads it. A value of
+            // another type is refused here in the checker's words, before the rest of the loop is lowered: a loop
+            // whose parameter is narrower than what a `continue` gives is lowered again with a wider one.
+            const to = scope.ir.labels?.find(([k]) => k === label)?.[1]
+            const fit = fits(scope.ir)
+            const types = given[1].map(y => typeOf(scope.ir)(y))
+            const fields = to === undefined || to[0] !== 'loop' ? [] : to[1]
+            const wrong = fields.flatMap(([k, p], j) => {
+                const t = types[Number(j)]
+                return t === undefined || t[0] === 'error' || fit(t[1], p) ? [] : [`${k} of loop ${label} is ${show(p)}, not ${show(t[1])}`]
+            })
+            if (wrong.length > 0) { return no(wrong[0]) }
+            return okTyped(next(label, params.map((k, j) => /** @type {const} */ ([k, given[1][Number(j)]]))), to !== undefined && types.every(t => t[0] === 'ok') ? never : null)
         }
         case 'break': {
             const [, target, vs] = exit
@@ -889,13 +920,16 @@ export const exitTerm = (lowerValue, box, scope, exit, tail) => {
             // Before the end of its loop's body, a break leaves the block around the loop.
             const l = scope.loops.find(([t]) => t === target)
             if (l === undefined) { return no("a break before the end of its loop's body is not in this slice") }
-            return mapOk(/** @type {(x: Term) => Term} */ (x => br(outOf(l[1]), x)))(withoutType(value))
+            const [tag, x] = value
+            if (tag === 'error') { return error(x) }
+            // The loop's open label takes a value of any type, so the `br` of a value that has one is of `never`.
+            const [typed] = typeAt(scope, x, typeHint(value))
+            return okTyped(br(outOf(l[1]), x), typed === 'ok' ? never : null)
         }
         case 'throw': {
             if (!scope.ir.imports.some(([k]) => k === 'Functions')) { return no('a throw is a call of Functions, which a module lowered without the runtime does not import') }
             if (scope.building.length > 0) { return no(`a throw inside a callback of buildArray or buildObject is not in this slice: it would leave the builder of ${scope.building[0]}, which is linear, behind`) }
-            const r = lowerValue(scope, exit[1])
-            return r[0] === 'error' ? r : ok(throw_(boxedOrSelf(scope, r[1])))
+            return mapOk(throw_)(withoutType(boxedOrSelf(scope, lowerValue(scope, exit[1]))))
         }
         default: { return no('a loop that never breaks is not in this slice') }
     }
@@ -1072,13 +1106,15 @@ export const padded = (scope, name, xs) => {
  * float or boolean that a parameter of `any` takes boxed as one, as a call
  * of an untyped export gives it; elsewhere, as they are.
  *
- * @type {(scope: _Scope, name: string, xs: readonly Term[]) => readonly Term[]}
+ * `known` has the type of each argument that the caller asked for already.
+ *
+ * @type {(scope: _Scope, name: string, xs: readonly Term[], known?: readonly (Result<Type, string> | undefined)[]) => readonly Term[]}
  */
-export const boxedFor = (scope, name, xs) => {
+export const boxedFor = (scope, name, xs, known = []) => {
     const s = linking(scope) ? signatureOf(scope, name) : undefined
     return s === undefined ? xs : xs.map((x, k) => {
         const p = s.params[Number(k)]
-        const t = p === undefined || !isAny(p[1]) ? null : typeOf(scope.ir)(x)
+        const t = p === undefined || !isAny(p[1]) ? null : known[Number(k)] ?? typeOf(scope.ir)(x)
         return t === null || t[0] === 'error' ? x : anyOf(scope, t[1], x) ?? x
     })
 }
@@ -1109,11 +1145,8 @@ export const ofConstant = (made, shared) => {
     return ok((v[0] === 'constant' && v[1] === 'self' ? shared(v[2]) : null) ?? ['term', constant('self', name)])
 }
 
-/** Whether a term is a value of `any`, as it stands or boxed as one. @type {(scope: _Scope, x: Term) => boolean} */
-const isValue = (scope, x) => {
-    const t = typeOf(scope.ir)(x)
-    return t[0] === 'ok' && anyOf(scope, t[1], x) !== null
-}
+/** Whether a term of the type that the checker answered is a value of `any`, as it stands or boxed as one. @type {(scope: _Scope, x: Term, t: Result<Type, string>) => boolean} */
+const isValue = (scope, x, t) => t[0] === 'ok' && anyOf(scope, t[1], x) !== null
 
 /**
  * The call of a function of the module on the arguments `xs`: of its IR
@@ -1128,8 +1161,11 @@ const isValue = (scope, x) => {
 export const calledOf = (scope, m, xs, slow) => {
     if (m[0] === 'function') { return ok(call('self', m[1], boxedFor(scope, m[1], padded(scope, m[1], xs)))) }
     const s = linking(scope) ? signatureOf(scope, m[1]) : undefined
-    return s === undefined || xs.length >= s.params.length || !xs.every(x => isValue(scope, x)) ? slow()
-        : ok(call('self', m[1], boxedFor(scope, m[1], padded(scope, m[1], [constant('self', m[2]), ...xs]))))
+    if (s === undefined || xs.length >= s.params.length) { return slow() }
+    // Each argument is asked for its type once: whether it is a value, and how it is boxed.
+    const ts = xs.map(x => typeOf(scope.ir)(x))
+    return !xs.every((x, j) => isValue(scope, x, ts[Number(j)])) ? slow()
+        : ok(call('self', m[1], boxedFor(scope, m[1], padded(scope, m[1], [constant('self', m[2]), ...xs]), [undefined, ...ts])))
 }
 
 /**

@@ -863,6 +863,29 @@ const sealCounted = (checkTerm, env, target, dup, xs) => {
 const label_ = (label, l) => setReplace(label)(l)
 
 /**
+ * Why a `loop` of a label and parameters, each with the type of its first
+ * value where the loop stands, may not stand in a scope, or `null` where
+ * its type is its body's.
+ *
+ * @type {(env: _Env, label: string, params: readonly (readonly [string, Type, Type])[]) => string | null}
+ */
+const unlooped = (env, label, params) => {
+    const names = params.map(([k]) => k)
+    const twice = names.find((k, j) => names.indexOf(k) !== j)
+    const bound = names.find(k => at(k)(env.locals) !== null)
+    const why = params.map(([, x]) => unheld(env, x)).find(x => x !== null)
+    const empty = params.find(([, x]) => isNever(x))
+    const wrong = params.find(([, x, first]) => !sub(env, first, x))
+    return at(label)(env.labels) !== null ? `the label ${label} is in scope already`
+        : twice !== undefined ? `loop ${label} has two parameters named ${twice}`
+        : bound !== undefined ? `${bound} is bound twice`
+        : typeof why === 'string' ? why
+        : empty !== undefined ? `${empty[0]} is never, so loop ${label} never starts`
+        : wrong !== undefined ? `${wrong[0]} of loop ${label} is ${show(wrong[1])}, not ${show(wrong[2])}`
+        : null
+}
+
+/**
  * A `loop`: parameters of distinct names, none in scope, of types that a
  * local may hold and that hold a value, each first value of its
  * parameter's type, typed where the loop stands; then the body, which sees
@@ -875,20 +898,13 @@ const loopTerm = (checkTerm, env, label, params, body) => {
     const functionName = assertNotNullish(entry(env, 'name'))
     /** @type {(message: string) => Result<Typed, string>} */
     const no = message => error(`${functionName}: ${message}`)
-    const names = params.map(([k]) => k)
-    const twice = names.find((k, j) => names.indexOf(k) !== j)
-    const bound = names.find(k => at(k)(env.locals) !== null)
-    const why = params.map(([, x]) => unheld(env, x)).find(x => x !== null)
-    const empty = params.find(([, x]) => isNever(x))
-    if (at(label)(env.labels) !== null) { return no(`the label ${label} is in scope already`) }
-    if (twice !== undefined) { return no(`loop ${label} has two parameters named ${twice}`) }
-    if (bound !== undefined) { return no(`${bound} is bound twice`) }
-    if (typeof why === 'string') { return no(why) }
-    if (empty !== undefined) { return no(`${empty[0]} is never, so loop ${label} never starts`) }
+    // what the loop's own parts tell is refused before a first value is read
+    const early = unlooped(env, label, params.map(([k, x]) => /** @type {const} */ ([k, x, x])))
+    if (early !== null) { return no(early) }
     const firsts = values(checkTerm, env, params.map(([, , first]) => first))
     if (firsts[0] === 'error') { return firsts }
-    const wrong = firsts[1].findIndex(([x], k) => !sub(env, x, params[Number(k)][1]))
-    if (wrong >= 0) { return no(`${params[Number(wrong)][0]} of loop ${label} is ${show(params[Number(wrong)][1])}, not ${show(firsts[1][Number(wrong)][0])}`) }
+    const why = unlooped(env, label, params.map(([k, x], j) => /** @type {const} */ ([k, x, firsts[1][Number(j)][0]])))
+    if (why !== null) { return no(why) }
     /** @type {readonly (readonly [string, Type])[]} */
     const parts = params.map(([k, x]) => /** @type {const} */ ([k, x]))
     const locals = parts.reduce((ls, [k, x]) => setReplace(k)(x)(ls), env.locals)
@@ -2039,7 +2055,7 @@ const brsTo = label => ([, t]) => [...t[0] === 'br' && t[1] === label ? [t[2][0]
  * What `./scope` reads of this module to extend a scope and to tell the type
  * of a term from the types of its parts by the checker's own rules.
  */
-export const _scopeParts = /** @type {const} */ ({ viewEnv, unheld, label_, scopeEnv, value, term, learned, joinAll, isNever, localsViewOf, labelsViewOf })
+export const _scopeParts = /** @type {const} */ ({ viewEnv, unheld, label_, scopeEnv, value, term, learned, joinAll, isNever, localsViewOf, labelsViewOf, fitsIn: sub, unlooped })
 
 /**
  * The type of a term where it stands in a function or a constant, or why

@@ -21,7 +21,11 @@
  * depth that names the next local `#k`. The lowering's own scope holds more,
  * which each helper keeps as it is.
  *
- * @typedef {{ readonly ir: IrScope, readonly depth: number }} Depth
+ * A scope that is `trusted` takes the type that came with a lowered term as
+ * it is; any other asks the checker too and throws on a difference
+ * ({@link typeAt}).
+ *
+ * @typedef {{ readonly ir: IrScope, readonly depth: number, readonly trusted?: boolean | undefined }} Depth
  */
 
 /** A part of a literal or of a call's arguments: whether it is a spread, and its term. @typedef {readonly [many: boolean, x: Term]} Part */
@@ -35,6 +39,7 @@ import { error, ok, okList } from '../../../types/result/module.f.js'
 import { typeOf } from '../../check/module.f.js'
 import { letType, withLocals } from '../../check/scope/module.f.js'
 import { any, kinds } from '../../l0/module.f.js'
+import { show } from '../../print/module.f.js'
 import { call, cast, equal, false_, get, let_, make, only, true_ } from '../../module.f.js'
 
 /** @type {(scope: Depth) => (message: string) => Result<never, string>} */
@@ -155,6 +160,26 @@ export const withoutType = ([tag, x]) => tag === 'ok' ? ok(x) : error(x)
  */
 export const lowerThen = f => ([tag, x]) => tag === 'error' ? error(x) : f(x)
 
+/**
+ * The type of the term `x` in the scope: the checker's answer where none
+ * came with the term. A type that came with it, `known`, is the answer in a
+ * `trusted` scope, as a build reads it; any other scope asks the checker
+ * too, and throws where the type is not the checker's own: a defect of the
+ * lowering, which no caller answers. So the lowering's rules for types are
+ * held to the checker's wherever a proof lowers a module.
+ *
+ * @type {(scope: Depth, x: Term, known: Type | undefined) => Result<Type, string>}
+ */
+export const typeAt = (scope, x, known) => {
+    if (known !== undefined && scope.trusted === true) { return ok(known) }
+    const answer = typeOf(scope.ir)(x)
+    const [tag, t] = answer
+    if (known !== undefined && !(tag === 'ok' && equal(t, known))) {
+        throw `${assertNotNullish(entry(scope.ir, 'name'))}: the lowering gave a term the type ${show(known)}, and the checker ${tag === 'ok' ? `gives ${show(t)}` : `refuses it: ${t}`}`
+    }
+    return answer
+}
+
 /** The type that the checker answered, or `undefined` where it refused. @type {(t: Result<Type, string>) => Type | undefined} */
 const okType = ([tag, t]) => tag === 'ok' ? t : undefined
 
@@ -172,7 +197,7 @@ const okType = ([tag, t]) => tag === 'ok' ? t : undefined
  */
 export const bindTerm = (scope, x, rest, known) => {
     const { ir, depth } = scope
-    const [tag, t] = known === undefined ? typeOf(ir)(x) : ok(known)
+    const [tag, t] = typeAt(scope, x, known)
     if (tag === 'error') { return error(t) }
     const name = `#${depth}`
     const within = withLocals(ir, [[name, t]])
@@ -182,7 +207,8 @@ export const bindTerm = (scope, x, rest, known) => {
     if (b[0] === 'get' && b[1] === name) { return okTyped(x, t) }
     // A body that is no `let` is the last of the `let`s around it: its type is asked for once, here, and each `let`
     // around it has it. A `let` with no type is one whose last body the checker refused, which is not asked again.
-    const inner = typeHint(body) ?? (b[0] === 'let' ? undefined : okType(typeOf(within)(b)))
+    const carried = typeHint(body)
+    const inner = carried !== undefined || b[0] !== 'let' ? okType(typeAt({ ...scope, ir: within }, b, carried)) : undefined
     return okTyped(let_(name, x, b), inner === undefined ? null : letType(ir)(name, t, inner))
 }
 
