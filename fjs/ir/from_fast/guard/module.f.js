@@ -10,7 +10,7 @@
  * @import { _LowerValue, _Scope } from '../types.ts'
  */
 
-import { mapOk, ok } from '../../../types/result/module.f.js'
+import { mapOk } from '../../../types/result/module.f.js'
 import { typeOf } from '../../check/module.f.js'
 import { any, kinds } from '../../l0/module.f.js'
 import { match, only } from '../../module.f.js'
