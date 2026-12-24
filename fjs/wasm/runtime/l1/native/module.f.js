@@ -1,8 +1,8 @@
 /**
  * The native rows of L1 that the bodies in [`..`](../module.f.js) call so
- * far, and `numberRemainder`, `numberShiftRight`, `numberShiftLeft`,
+ * far, and `numberRemainder`, `numberPower`, `numberShiftRight`, `numberShiftLeft`,
  * `numberUnsignedShiftRight`, `numberAnd`, `numberOr` and `numberXor`, the
- * rows of their `%`, `>>`, `<<`, `>>>`, `&`, `|` and `^` on two numbers, and
+ * rows of their `%`, `**`, `>>`, `<<`, `>>>`, `&`, `|` and `^` on two numbers, and
  * `numberSqrt`, `Math.sqrt`'s, each
  * with a plain JavaScript body
  * ([`l1-design.md`](../../../../../doc/sasha-gil/wasm/l1-design.md#the-operations)).
@@ -41,6 +41,15 @@ export const bigintEquals = (a, b) => asBigInt(a) === asBigInt(b)
  * @type {(a: unknown, b: unknown) => number}
  */
 export const numberRemainder = (a, b) => asNumber(a) % asNumber(b)
+
+/**
+ * [`Number::exponentiate`](https://tc39.es/ecma262/#sec-numeric-types-number-exponentiate),
+ * `**` on two numbers, which WASM has no instruction for: the platform's
+ * `pow`, so the last bits of a power that is not exact are the platform's.
+ *
+ * @type {(a: unknown, b: unknown) => number}
+ */
+export const numberPower = (a, b) => asNumber(a) ** asNumber(b)
 
 /**
  * [`Number::signedRightShift`](https://tc39.es/ecma262/#sec-numeric-types-number-signedRightShift),

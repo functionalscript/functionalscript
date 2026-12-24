@@ -1,7 +1,7 @@
 import { assert, assertEq } from '../../../../asserts/module.f.js'
 import {
     bigintAdd, bigintDivide, bigintEquals, bigintLess, bigintMultiply, bigintNegate, bigintSubtract,
-    bigintToString, numberRemainder, numberToString, stringBefore, stringEqual, stringToNumber,
+    bigintToString, numberPower, numberRemainder, numberToString, stringBefore, stringEqual, stringToNumber,
     numberShiftRight, numberAnd, numberOr, numberXor, numberShiftLeft, numberUnsignedShiftRight, bigintRemainder, bigintShiftRight, bigintAnd, bigintOr, bigintXor, bigintNot, numberToBigInt, stringParseBigInt, bigintToNumber, stringToBigInt,
     numberSqrt,
 } from './module.f.js'
@@ -22,6 +22,13 @@ export const proof = {
         assertEq(numberRemainder(3, -Infinity), 3)
         assert(Number.isNaN(numberRemainder(1, 0)))
         assert(Number.isNaN(numberRemainder(-Infinity, 1)))
+    },
+    // `numberPower` is `**` on two numbers, with the cases that the specification fixes.
+    numberPower: () => {
+        assertEq(numberPower(-2, 3), -8)
+        assertEq(numberPower(NaN, 0), 1)
+        assert(Number.isNaN(numberPower(1, Infinity)))
+        assert(Object.is(numberPower(-0, 3), -0))
     },
     // The bit rows read each number as a 32-bit integer (`>>>` unsigned),
     // the shift by its low five bits.
@@ -165,6 +172,8 @@ export const proof = {
         bigintLessNoBigint: () => { bigintLess(1, '1') },
         bigintLessFirst: () => { bigintLess(true, 1n) },
         bigintLessSecond: () => { bigintLess(1n, null) },
+        numberPowerFirst: () => { numberPower('1', 1) },
+        numberPowerSecond: () => { numberPower(1, 1n) },
         numberRemainderFirst: () => { numberRemainder('1', 1) },
         numberRemainderSecond: () => { numberRemainder(1, 1n) },
         numberToString: () => { numberToString('1') },

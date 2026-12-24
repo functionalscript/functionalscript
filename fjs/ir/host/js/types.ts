@@ -10,7 +10,7 @@ import type { ArgsReaders, Counting, Imports } from '../../l0/host/types.ts'
 
 /** The rows that the counting host answers itself: the contract's (under their L0 names) and the WebAssembly objects. */
 export type CoreRows = 'memory' | 'data_base' | 'table' | 'table_base' | 'length' | 'kind_ref' | 'dup_ref' | 'drop_ref' | 'same_ref' | 'call' | 'text'
-    | 'fn_dup' | 'fn_drop' | 'fn_length' | 'fn_text' | 'fn_call' | 'fn_same'
+    | 'fn_dup' | 'fn_drop' | 'fn_length' | 'fn_text' | 'fn_call' | 'fn_same' | 'pow'
 
 /** The rows of the L0 view that only the test host answers. */
 export type ViewImports = Omit<Imports, CoreRows>

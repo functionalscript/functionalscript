@@ -1364,7 +1364,7 @@ export const countingHost = (contract, values, data, entries, stringEmit, scratc
         bracket: () => bracket,
         readers: () => readers,
     }
-    /** The host before the program's contract names are aliased onto its imports. @type {Omit<import('../../l0/host/types.ts').Counting, 'imports' | 'drop'> & { readonly imports: Pick<import('../../l0/host/types.ts').Imports, Exclude<CoreRows, `fn_${string}`>> }} */
+    /** The host before the program's contract names are aliased onto its imports. @type {Omit<import('../../l0/host/types.ts').Counting, 'imports' | 'drop'> & { readonly imports: Pick<import('../../l0/host/types.ts').Imports, Exclude<CoreRows, `fn_${string}` | 'pow'>> }} */
     const host = {
         imports: {
             memory,
@@ -1505,19 +1505,20 @@ export const countingHost = (contract, values, data, entries, stringEmit, scratc
             fn_text: host.imports.text,
             fn_call: host.imports.call,
             fn_same: host.imports.same_ref,
+            pow: Math.pow,
         },
     }
 }
 
 /**
- * The `fjs:host` rows that {@link jsHost} answers: the ten of
+ * The `fjs:host` rows that {@link jsHost} answers: the eleven of
  * [host-contract.md §3](../../../../doc/sasha-gil/ir/host-contract.md),
  * then `kind_ref`, outside §3, which only a debug or checked program
  * imports.
  *
  * @type {readonly (keyof import('../../l0/host/types.ts').ContractImports)[]}
  */
-export const contractRows = ['memory', 'table', 'data_base', 'table_base', 'fn_dup', 'fn_drop', 'fn_length', 'fn_text', 'fn_call', 'fn_same', 'kind_ref']
+export const contractRows = ['memory', 'table', 'data_base', 'table_base', 'fn_dup', 'fn_drop', 'fn_length', 'fn_text', 'fn_call', 'fn_same', 'pow', 'kind_ref']
 
 /**
  * The contract host: the counting host with only {@link contractRows} as

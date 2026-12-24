@@ -271,10 +271,14 @@ const fromIns = (debug = false) => assertOk(lifetime(fromText(new URL('./inops.f
 const fromBits = (debug = false) => assertOk(lifetime(fromText(new URL('./bitops.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromPowers = (debug = false) => assertOk(lifetime(fromText(new URL('./powers.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 
-/** The exports of `powers.f.js` as L1's `exponentiate`, run as JavaScript, answers them: the power where it is exact, else L1's error. */
+/** The exports of `powers.f.js` as L1's `exponentiate`, run as JavaScript, answers them. */
 const powerTwins = /** @type {const} */ ({
     power: (/** @type {unknown} */ a, /** @type {unknown} */ b) => exponentiate(a, b),
     powers: (/** @type {unknown} */ a) => [exponentiate(a, 2), exponentiate(a, -1), exponentiate(a, 0.5), exponentiate(2, a)],
+    known: (/** @type {unknown} */ a) => {
+        const n = number(a)
+        return n ** 3 + (n + 1) ** 0.3
+    },
 })
 const fromBoxedLoops = (debug = false) => assertOk(lifetime(fromText(new URL('./boxedloops.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromGroups = (debug = false) => assertOk(lifetime(fromText(new URL('./groups.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
@@ -681,6 +685,7 @@ export const proof = {
         "import Native from fjs:l1-native",
         "    fn bigintEquals(a: any.only(bigint), b: any.only(bigint)) -> bool",
         "    fn numberRemainder(a: f64, b: f64) -> f64",
+        "    fn numberPower(a: f64, b: f64) -> f64",
         "    fn numberShiftRight(a: f64, b: f64) -> f64",
         "    fn numberShiftLeft(a: f64, b: f64) -> f64",
         "    fn numberUnsignedShiftRight(a: f64, b: f64) -> f64",

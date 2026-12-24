@@ -88,5 +88,5 @@ export const proof = {
     },
     // A linked program renames these L0 functions, and no others.
     hostRename: () => assertEq(hostRename.map(([module, name, host]) => `${module}.${name}:${host}`).join(' '),
-        'Ref.dup_ref:fn_dup Ref.drop_ref:fn_drop Ref.same_ref:fn_same Functions.length:fn_length Functions.text:fn_text Functions.call:fn_call'),
+        'Ref.dup_ref:fn_dup Ref.drop_ref:fn_drop Ref.same_ref:fn_same Functions.length:fn_length Functions.text:fn_text Functions.call:fn_call Native.numberPower:pow'),
 }

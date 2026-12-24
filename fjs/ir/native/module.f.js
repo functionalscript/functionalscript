@@ -5,7 +5,7 @@
  * `fjs:l1-native` imports, as
  * [l1-design.md](../../../doc/sasha-gil/wasm/l1-design.md#linking-and-substitution)
  * links them. Linking replaces each call of a row with a body of the IR,
- * so no host provides them.
+ * so no host provides them, but for `numberPower`, the host's `pow`.
  *
  * - **A row's parameters take what its body checks.** `bigintEquals` takes
  *   two bigints, so a module casts a value of unknown kind first, as it does
@@ -13,7 +13,7 @@
  *   [L0's Any](../l0/module.f.js), which a module that imports this
  *   imports too.
  * - **A row of numbers takes and gives floats.** `numberRemainder` is `%`
- *   on two numbers, which WASM has no instruction for, and
+ *   on two numbers, which WASM has no instruction for, `numberPower` is `**`, and
  *   `numberShiftRight`, `numberShiftLeft`, `numberUnsignedShiftRight`,
  *   `numberAnd`, `numberOr` and `numberXor` are `>> << >>> & | ^`, which read each
  *   number as a 32-bit integer. They take and give `f64`s, not values of
@@ -63,6 +63,7 @@ export const native = {
     functions: [
         ['bigintEquals', signature(big2, bool)],
         ['numberRemainder', signature([['a', f64], ['b', f64]], f64)],
+        ['numberPower', signature([['a', f64], ['b', f64]], f64)],
         ['numberShiftRight', signature([['a', f64], ['b', f64]], f64)],
         ['numberShiftLeft', signature([['a', f64], ['b', f64]], f64)],
         ['numberUnsignedShiftRight', signature([['a', f64], ['b', f64]], f64)],
