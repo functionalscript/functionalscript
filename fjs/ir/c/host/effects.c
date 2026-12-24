@@ -339,7 +339,7 @@ static uint64_t fjshost_command_write(uint64_t payload) {
     fjsx_any_2e_forget(data);
     int fd = strcmp(stream, "stdout") == 0 ? 1 : strcmp(stream, "stderr") == 0 ? 2 : -1;
     free(stream);
-    if (fd < 0) { free(b.p); fjs_fail("effects: write to a stream that is neither stdout nor stderr"); }
+    if (fd < 0) { fjs_fail("effects: write to a stream that is neither stdout nor stderr"); }
     if (fjshost_write_all(fd, b.p, b.n, -1) != 0) { fjs_fail(fd == 1 ? "effects: write to stdout failed" : "effects: write to stderr failed"); }
     free(b.p);
     return fjshost_ok(FJS_UNDEFINED);
@@ -417,7 +417,7 @@ static uint64_t fjshost_command_write_bytes(uint64_t payload) {
     uint64_t data = fjshost_item(payload, 2);
     fjshost_bytes b = fjshost_vec_bytes(data);
     fjsx_any_2e_forget(data);
-    if (!(offset >= 0) || offset != (double)(off_t)offset) { free(b.p); free(path); fjs_fail("effects: writeBytes takes an offset of a whole count of bytes"); }
+    if (!(offset >= 0) || offset != (double)(off_t)offset) { fjs_fail("effects: writeBytes takes an offset of a whole count of bytes"); }
     uint64_t r;
     int fd = open(path, O_RDWR);
     if (fd < 0) { r = fjshost_errno_error(errno, "open", path); }
@@ -540,13 +540,26 @@ static int fjshost_name_order(const void *a, const void *b) {
     return r != 0 ? r : strcmp(x, y);
 }
 
+/* The type of a directory's entry, as `d_type` names it: the directory's own record, which needs no right to search the directory; where the file system keeps none, `lstat`'s, and a failure of that ends the run. */
+static unsigned char fjshost_entry_type(const char *path, const struct dirent *e) {
+    if (e->d_type != DT_UNKNOWN) { return e->d_type; }
+    size_t len = strlen(path) + strlen(e->d_name) + 2;
+    char *full = malloc(len);
+    if (full == NULL) { fjs_fail("effects: out of memory"); }
+    snprintf(full, len, "%s/%s", path, e->d_name);
+    struct stat st;
+    if (lstat(full, &st) != 0) { fjs_fail("effects: readdir cannot tell the type of an entry"); }
+    free(full);
+    return S_ISREG(st.st_mode) ? DT_REG : S_ISDIR(st.st_mode) ? DT_DIR : DT_UNKNOWN;
+}
+
 /* `readdir(path, options)`: the entries of one directory, in the order of their names; `recursive` is refused. */
 static uint64_t fjshost_command_readdir(uint64_t payload) {
     char *path = fjshost_item_utf8(payload, 0, "effects: readdir takes a path");
     uint64_t options = fjshost_item(payload, 1);
     uint64_t recursive = fjshost_field(options, "recursive");
     fjsx_any_2e_forget(options);
-    if (recursive == FJS_TRUE) { free(path); fjs_fail("effects: a recursive readdir is not in the C host yet"); }
+    if (recursive == FJS_TRUE) { fjs_fail("effects: a recursive readdir is not in the C host yet"); }
     DIR *d = opendir(path);
     uint64_t r;
     if (d == NULL) { r = fjshost_errno_error(errno, "scandir", path); free(path); return r; }
@@ -554,21 +567,15 @@ static uint64_t fjshost_command_readdir(uint64_t payload) {
     size_t n = 0, cap = 0;
     for (struct dirent *e = readdir(d); e != NULL; e = readdir(d)) {
         if (strcmp(e->d_name, ".") == 0 || strcmp(e->d_name, "..") == 0) { continue; }
-        size_t len = strlen(path) + strlen(e->d_name) + 2;
-        char *full = malloc(len);
-        if (full == NULL) { fjs_fail("effects: out of memory"); }
-        snprintf(full, len, "%s/%s", path, e->d_name);
-        struct stat st;
-        int known = lstat(full, &st) == 0;
-        free(full);
+        unsigned char type = fjshost_entry_type(path, e);
         if (n == cap) {
             cap = cap == 0 ? 16 : cap * 2;
             entries = realloc(entries, cap * sizeof *entries);
             if (entries == NULL) { fjs_fail("effects: out of memory"); }
         }
         entries[n].name = strdup(e->d_name);
-        entries[n].file = known && S_ISREG(st.st_mode);
-        entries[n].directory = known && S_ISDIR(st.st_mode);
+        entries[n].file = type == DT_REG;
+        entries[n].directory = type == DT_DIR;
         n++;
     }
     closedir(d);

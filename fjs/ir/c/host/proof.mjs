@@ -19,7 +19,7 @@
 
 import { strict as assert } from 'node:assert'
 import { spawnSync } from 'node:child_process'
-import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -367,14 +367,20 @@ export const proof = {
                 tree(dir)
                 for (const [name, target] of [['loop', 'loop'], ['gone', 'missing'], ['link', 'd']]) { symlinkSync(target, join(work, name)) }
             }
+            // a directory that a user may list and not search, so no entry's own metadata is read
+            const listed = join(work, 'd')
             // a device that is full, which a read never ends of
             const full = existsSync('/dev/full') ? [['writeFile', '/dev/full'], ['writeBytes', '/dev/full']] : []
-            for (const args of [['all', ...failingPaths], ...full]) {
+            for (const [mode, args] of /** @type {const} */ ([[0o755, ['all', ...failingPaths]], ...full.map(x => /** @type {const} */ ([0o755, x])), [0o444, ['readdir', 'd', '.']]])) {
                 links()
+                chmodSync(listed, mode)
                 const [status, out, err] = onNode(path, args, work)
                 assert.equal(status, 0, err)
+                chmodSync(listed, 0o755)
                 links()
+                chmodSync(listed, mode)
                 const ran = spawnSync(exe, args, { encoding: 'utf8', cwd: work })
+                chmodSync(listed, 0o755)
                 assert.deepEqual([ran.status, ran.stdout.split('\n'), ran.stderr], [status, out.split('\n'), err], cc)
             }
         })
