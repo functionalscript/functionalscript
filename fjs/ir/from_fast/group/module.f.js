@@ -32,6 +32,12 @@ export const own = f => {
 /** The place of a member in its group: only a member of a group is asked. @type {(f: FastFunction) => number} */
 const placeOf = f => /** @type {number} */ (f.target.member)
 
+/** Where a member's part of its group's frame starts, and where the next one's does. @type {(f: FastFunction, offset: number) => readonly [number, number]} */
+const offsetStep = (f, offset) => [offset, offset + own(f).length]
+
+/** Where the part of each member of a group starts in the group's frame. */
+const offsetsOf = stateScan(offsetStep)(0)
+
 /**
  * The members of a group, in their order, each with its group: its place in
  * it, and where its part of the group's frame starts.
@@ -39,9 +45,7 @@ const placeOf = f => /** @type {number} */ (f.target.member)
  * @type {(members: readonly FastFunction[]) => readonly (readonly [FastFunction, _Group])[]}
  */
 const placed = members => {
-    /** @type {(f: FastFunction, offset: number) => readonly [number, number]} */
-    const step = (f, offset) => [offset, offset + own(f).length]
-    const offsets = toArray(stateScan(step)(0)(members))
+    const offsets = toArray(offsetsOf(members))
     return members.map((f, index) => [f, { members, index, offset: offsets[Number(index)] }])
 }
 

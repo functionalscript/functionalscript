@@ -119,6 +119,47 @@ export const keys = () => {
     return [m(/** @type {RefMapKey} */ (a(0)))[0], m(/** @type {RefMapKey} */ (b(0)))[0], m(/** @type {RefMapKey} */ (a(1)))[0], m(/** @type {RefMapKey} */ (b(3)))[0]]
 }
 
+/** A group of 18 functions without captures, each of which gives itself for 0. @type {() => readonly ((k: number) => unknown)[]} */
+const make18 = () => {
+    /** @type {(k: number) => unknown} */
+    const f0 = k => k <= 0 ? f0 : f1(k - 1)
+    /** @type {(k: number) => unknown} */
+    const f1 = k => k <= 0 ? f1 : f2(k - 1)
+    /** @type {(k: number) => unknown} */
+    const f2 = k => k <= 0 ? f2 : f3(k - 1)
+    /** @type {(k: number) => unknown} */
+    const f3 = k => k <= 0 ? f3 : f4(k - 1)
+    /** @type {(k: number) => unknown} */
+    const f4 = k => k <= 0 ? f4 : f5(k - 1)
+    /** @type {(k: number) => unknown} */
+    const f5 = k => k <= 0 ? f5 : f6(k - 1)
+    /** @type {(k: number) => unknown} */
+    const f6 = k => k <= 0 ? f6 : f7(k - 1)
+    /** @type {(k: number) => unknown} */
+    const f7 = k => k <= 0 ? f7 : f8(k - 1)
+    /** @type {(k: number) => unknown} */
+    const f8 = k => k <= 0 ? f8 : f9(k - 1)
+    /** @type {(k: number) => unknown} */
+    const f9 = k => k <= 0 ? f9 : f10(k - 1)
+    /** @type {(k: number) => unknown} */
+    const f10 = k => k <= 0 ? f10 : f11(k - 1)
+    /** @type {(k: number) => unknown} */
+    const f11 = k => k <= 0 ? f11 : f12(k - 1)
+    /** @type {(k: number) => unknown} */
+    const f12 = k => k <= 0 ? f12 : f13(k - 1)
+    /** @type {(k: number) => unknown} */
+    const f13 = k => k <= 0 ? f13 : f14(k - 1)
+    /** @type {(k: number) => unknown} */
+    const f14 = k => k <= 0 ? f14 : f15(k - 1)
+    /** @type {(k: number) => unknown} */
+    const f15 = k => k <= 0 ? f15 : f16(k - 1)
+    /** @type {(k: number) => unknown} */
+    const f16 = k => k <= 0 ? f16 : f17(k - 1)
+    /** @type {(k: number) => unknown} */
+    const f17 = k => k <= 0 ? f17 : f0(k - 1)
+    return [f0, f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f11, f12, f13, f14, f15, f16, f17]
+}
+
 /**
  * Whether each member of a group of 18 without captures is itself and no
  * other, as a value and as a key of a reference map: member 17 has the
@@ -128,48 +169,8 @@ export const keys = () => {
  * @type {() => readonly unknown[]}
  */
 export const eighteen = () => {
-    /** @type {() => readonly ((k: number) => unknown)[]} */
-    const make = () => {
-        /** @type {(k: number) => unknown} */
-        const f0 = k => k <= 0 ? f0 : f1(k - 1)
-        /** @type {(k: number) => unknown} */
-        const f1 = k => k <= 0 ? f1 : f2(k - 1)
-        /** @type {(k: number) => unknown} */
-        const f2 = k => k <= 0 ? f2 : f3(k - 1)
-        /** @type {(k: number) => unknown} */
-        const f3 = k => k <= 0 ? f3 : f4(k - 1)
-        /** @type {(k: number) => unknown} */
-        const f4 = k => k <= 0 ? f4 : f5(k - 1)
-        /** @type {(k: number) => unknown} */
-        const f5 = k => k <= 0 ? f5 : f6(k - 1)
-        /** @type {(k: number) => unknown} */
-        const f6 = k => k <= 0 ? f6 : f7(k - 1)
-        /** @type {(k: number) => unknown} */
-        const f7 = k => k <= 0 ? f7 : f8(k - 1)
-        /** @type {(k: number) => unknown} */
-        const f8 = k => k <= 0 ? f8 : f9(k - 1)
-        /** @type {(k: number) => unknown} */
-        const f9 = k => k <= 0 ? f9 : f10(k - 1)
-        /** @type {(k: number) => unknown} */
-        const f10 = k => k <= 0 ? f10 : f11(k - 1)
-        /** @type {(k: number) => unknown} */
-        const f11 = k => k <= 0 ? f11 : f12(k - 1)
-        /** @type {(k: number) => unknown} */
-        const f12 = k => k <= 0 ? f12 : f13(k - 1)
-        /** @type {(k: number) => unknown} */
-        const f13 = k => k <= 0 ? f13 : f14(k - 1)
-        /** @type {(k: number) => unknown} */
-        const f14 = k => k <= 0 ? f14 : f15(k - 1)
-        /** @type {(k: number) => unknown} */
-        const f15 = k => k <= 0 ? f15 : f16(k - 1)
-        /** @type {(k: number) => unknown} */
-        const f16 = k => k <= 0 ? f16 : f17(k - 1)
-        /** @type {(k: number) => unknown} */
-        const f17 = k => k <= 0 ? f17 : f0(k - 1)
-        return [f0, f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f11, f12, f13, f14, f15, f16, f17]
-    }
     /** @type {readonly ((k: number) => unknown)[]} */
-    const all = [...make(), ...make()]
+    const all = [...make18(), ...make18()]
     let m = empty
     let i = 0
     while (i < 36) {
