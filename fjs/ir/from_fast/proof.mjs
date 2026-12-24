@@ -672,7 +672,7 @@ export const proof = {
         "import Functions from fjs:l0",
         "    fn length(f: any.only(function)) -> u(31)",
         "    fn make_function(c: code([any.only(function), any.only(array)], any), own frame: any.only(array), length: u(31), own text: any.only(string, undefined)) -> any.only(function)",
-        "    fn make_member(c: code([any.only(function), any.only(array)], any), own group: any.only(array), m: u(3), length: u(31)) -> any.only(function)",
+        "    fn make_member(c: code([any.only(function), any.only(array)], any), own group: any.only(array), m: u(31), length: u(31)) -> any.only(function)",
         "    fn call(f: any.only(function), args: any.only(array)) -> any may fail",
         "    fn text(f: any.only(function)) -> any.only(string, undefined)",
         "    fn throw(own v: any) -> never may fail",
@@ -2151,7 +2151,7 @@ export const proof = {
     // Each call of a group gives its shared array of captures back with its last member: memory does not grow.
     localGroupsRelease: () => {
         const m = fromLocalGroups()
-        for (const name of ['even', 'asValue', 'four', 'twoMade', 'keys', 'eight', 'escaped']) { assertEq(grown(m, name, 3000), 0) }
+        for (const name of ['even', 'asValue', 'four', 'twoMade', 'keys', 'eighteen', 'escaped']) { assertEq(grown(m, name, 3000), 0) }
     },
     // Module constants that are object literals of scalars, built as objects of the heap, with release and debug heaps alike.
     constObjectsRun: () => runPrograms(fromConstObjects(), constObjectPrograms, ['withNone', 'innerSum', 'nestedSame', 'wrapped', 'viaHelper', 'sameTwice', 'sameInner', 'sameNaN', 'sameInLoop', 'sameReturned', 'keyBeforeValue', 'itemThenMember', 'repeatedKey']),

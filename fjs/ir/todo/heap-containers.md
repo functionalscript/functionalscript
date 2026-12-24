@@ -1,7 +1,11 @@
 # Containers in the IR heap
 
 **Priority:** P1
-**Status:** wip
+**Status:** done — kept as the record; cited by
+  [no-rust.md](../../../doc/sasha-gil/ir/no-rust.md) and
+  [containers.md](../../../doc/sasha-gil/ir/containers.md) for the order of
+  its steps and the design of copy at entry. The list under "Later" is not
+  scheduled.
 
 Step 2 of [the no-Rust roadmap](../../../doc/sasha-gil/ir/no-rust.md#the-order),
 which the owner picked on 2026-12-04. The design and its eight choices are

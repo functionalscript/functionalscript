@@ -5,8 +5,20 @@ Start with [How to read Code IR](./guide/README.md) for a tour of the pipeline.
 The typed, low-level IR between normalized FAST and the backends, as
 [definition.md](../../doc/sasha-gil/ir/definition.md) proposes it. A module
 is plain data from end to end: a producer writes it, the checker types it,
-and the emitter writes WASM from the typed form, with no text between the
-stages.
+and an emitter writes its target from the typed form, with no text between
+the stages. There are two emitters: [`wasm`](./wasm/module.f.js) and
+[`c`](./c/module.f.js).
+
+**What this file covers (2026-12-24).** The map below is current. The
+sections "What … adds" are a history of the steps up to the arena's roots
+(H4a, early December 2026) and they describe each step as it was built, so
+they name NaNVM's `.wasm` as the runtime. That host is retired: a program
+now runs with no Rust module, on the runtime written in the IR
+([`runtime`](./runtime/heap/module.f.js)) and the
+[JavaScript host](./host/js/module.mjs). The steps after H4a are not
+written here. For them read [the guide](./guide/README.md), the notes that
+[the index](../../doc/sasha-gil/ir/README.md) lists, and
+[`todo`](./todo/).
 
 It is built in vertical slices, from the least risky to the most
 ([todo/slices.md](./todo/slices.md) — roadmap of done, next and later).
@@ -54,14 +66,26 @@ programs faster, and a program's module functions may call themselves.
 |[`records`](./records/module.f.js)       |the records pass: an object only read back by its keys, split in locals|
 |[`inline`](./inline/module.f.js)         |the inline pass: a function's body at each call that its hint asks for |
 |[`assume`](./assume/module.f.js)         |the assume pass: a release build without the tests of `assumed` traps  |
+|[`names`](./names/module.f.js)           |sets of names for the passes of ownership, the lifetime pass and the owned-stage check|
 |[`wasm`](./wasm/module.f.js)             |the emitter, to the AST of [`fjs/media/wasm`](../media/wasm/README.md) |
 |[`c`](./c/module.f.js)                   |the C emitter, to the text of one translation unit (slices c1 to c3: every construct of the checked IR, the memory with guard pages, traps to the host), and its C host in [`c/host`](./c/host/host.h) (c4)|
 |[`from_fast`](./from_fast/README.md)      |the lowering from normalized FAST, with the types from a table         |
 |[`l0`](./l0/module.f.js)                 |the interfaces of L0 as data, and `any`, the type that they seal       |
 |[`l0/host`](./l0/host/module.f.js)        |the `fjs:l0` imports as the L0 view's functions, over handles          |
 |[`host/js`](./host/js/module.mjs)|the JavaScript host: a program's `fjs:host` imports, and the L0 view rows a module that is not a program still takes|
-|[`benchmark`](./benchmark/proof.mjs)     |the benchmark's programs, and the budget of NaNVM's imports that each calls|
+|[`benchmark`](./benchmark/proof.mjs)     |the benchmark's programs, and the budget of imports that each still calls on the JavaScript host|
 |[`native`](./native/module.f.js)         |the interface of L1's native rows as data, `Native`                    |
+|[`runtime/box`](./runtime/box/module.f.js)|the NaN box's constants, one copy for the runtime's modules           |
+|[`runtime/any`](./runtime/any/module.f.js)|Any written in the IR over the NaN box                                |
+|[`runtime/string`](./runtime/string/module.f.js)|short strings in the box and long strings in the IR heap        |
+|[`runtime/bigint`](./runtime/bigint/module.f.js)|bigints: the short box and the long block                       |
+|[`runtime/containers`](./runtime/containers/module.f.js)|arrays and objects in the IR heap                       |
+|[`runtime/functions`](./runtime/functions/module.f.js)|function values in the IR heap                            |
+|[`runtime/number`](./runtime/number/module.f.js)|the number rows of L1's native interface, written in the IR     |
+|[`runtime/heap`](./runtime/heap/module.f.js)|the Heap written in the IR: the bump arena and the paged size classes|
+|[`guide`](./guide/README.md)             |how to read Code IR: a tour of the pipeline                            |
+|[`todo`](./todo/)                        |the open tasks of this directory                                       |
+|`bridge-b1`, `ownership-b1`, `packed-v1`, `encoded-v2`, `providers-v3`|experiments on representation and composition, which no other module imports; their notes are in [the index](../../doc/sasha-gil/ir/README.md#research-and-experiment-notes)|
 
 ```js
 import { unwrap } from '../types/result/module.f.js'

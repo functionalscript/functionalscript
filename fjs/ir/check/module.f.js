@@ -115,6 +115,8 @@ import {
 import { entry } from '../../types/object/entry/module.f.js'
 import { at, empty, fromEntries, setReplace } from '../../types/ordered_map/module.f.js'
 import { contains, fromValues } from '../../types/string_set/module.f.js'
+import { concat } from '../../types/list/module.f.js'
+import { toArray } from '../../types/list/alt/module.f.js'
 import { asInt, bool, brandOfName, brandWidth, collect, compareIn, definedBy, equal, f64, f64c, fits, inside, int, interfacesOf, isCopy, isOwn, never, product, u, unit } from '../module.f.js'
 import { quote, show } from '../print/module.f.js'
 import { checkOwned } from './owned/module.f.js'
@@ -2098,6 +2100,29 @@ export const check = m => {
     return owned[0] === 'error' ? owned : typed
 }
 
+/** The environment of no term, of a view's maps. @type {(maps: Pick<Prepared, 'functions' | 'imports' | 'constants'>) => _Env} */
+const viewEnv = ({ functions, imports, constants }) => ({
+    name: '', locals: empty, labels: empty, functions, imports, constants, own: null, owned: false, body: false, slot: null, extractsCodeUnits: false,
+})
+
+/**
+ * A view ({@link Prepared}) with more constants after its own, of which it
+ * reads only the new: a producer that makes a module's constants one by one
+ * extends its view with each.
+ *
+ * @type {(base: Prepared, constants: readonly (readonly [name: string, Type])[]) => Prepared}
+ */
+export const extend = (base, constants) => {
+    const env = viewEnv(base)
+    const [functions, imports, before = null] = base.of
+    return {
+        ...base,
+        of: [functions, imports, concat(before)(constants)],
+        constants: constants.reduce((m, [k, t]) => setReplace(k)(t)(m), base.constants),
+        unfit: base.unfit ?? constants.map(([, t]) => unsupported(env, t)).find(x => x !== null) ?? null,
+    }
+}
+
 /**
  * The checker's view of a module ({@link Prepared}). A `base` of the same
  * functions and imports keeps its view of them and why; only the
@@ -2106,14 +2131,13 @@ export const check = m => {
  * @type {(functions: Scope['functions'], imports: Scope['imports'], constants?: Scope['constants'], base?: Prepared) => Prepared}
  */
 export const prepare = (functions, imports, constants, base) => {
-    if (base !== undefined && base.of[0] === functions && base.of[1] === imports) {
-        return base.of[2] === constants ? base
-            : { of: [functions, imports, constants], functions: base.functions, imports: base.imports, constants: fromEntries(constants ?? []), why: base.why }
-    }
-    const maps = /** @type {const} */ ({ functions: fromEntries(functions), imports: fromEntries(imports), constants: fromEntries(constants ?? []) })
-    /** @type {_Env} */
-    const env = { name: '', locals: empty, labels: empty, ...maps, own: null, owned: false, body: false, slot: null, extractsCodeUnits: false }
-    return { of: [functions, imports, constants], ...maps, why: unmodular(env, imports, functions, imports) }
+    const kept = base !== undefined && base.of[0] === functions && base.of[1] === imports ? base : null
+    if (kept !== null && kept.of[2] === constants) { return kept }
+    const maps = kept ?? { functions: fromEntries(functions), imports: fromEntries(imports) }
+    const why = kept === null ? unmodular(viewEnv({ functions: maps.functions, imports: maps.imports, constants: empty }), imports, functions, imports) : kept.why
+    /** @type {Prepared} */
+    const bare = { of: [functions, imports, null], functions: maps.functions, imports: maps.imports, constants: empty, why, unfit: null }
+    return { ...extend(bare, toArray(constants ?? null)), of: [functions, imports, constants] }
 }
 
 /**
@@ -2144,7 +2168,7 @@ const scopeEnv = scope => {
         slot: null,
         extractsCodeUnits: false,
     }
-    const why = own.why ?? unlocal(env, locals.map(([, x]) => x), [...results, ...(constants ?? []).map(([, x]) => x)])
+    const why = own.why ?? unlocal(env, locals.map(([, x]) => x), results) ?? (own.unfit === null ? null : `${name}: ${own.unfit}`)
     return [why, env]
 }
 
