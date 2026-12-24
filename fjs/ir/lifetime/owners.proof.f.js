@@ -84,7 +84,7 @@ const five = body => let_('t1', made, () => let_('t2', made, () => let_('t3', ma
 /** A borrow that leans on all five. */
 const all = pick5(t1, t2, t3, t4, t5)
 
-export const proof = {
+export const proof = /** @type {const} */ ({
     // A borrow that is read no more keeps nothing: what it leans on moves at its last use.
     unread: () => golden(module_(unit, u(31), let_('t1', made, () => let_('x', pick(t1), () => eat(t1)))), [
         'fn f(c: u(16)) -> u(31) =',
@@ -431,5 +431,5 @@ export const proof = {
         '    let $1 = Any.drop(v)',
         '    $0',
     ]),
-}
+})
 

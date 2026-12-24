@@ -99,7 +99,7 @@ export const proof = /** @type {const} */ ({
     sums: () => {
         const a = more(once('a'), 'b', 2)
         const b = more(more(once('b'), 'c', 5), 'd', 1)
-        const both = [['a', 1], ['b', 3], ['c', 5], ['d', 1]]
+        const both = /** @type {const} */ ([['a', 1], ['b', 3], ['c', 5], ['d', 1]])
         assertStructurallySame([numbers(plus(a, b)).toSorted(), numbers(plus(b, a)).toSorted()], [both, both])
         assertEq(plus(a, noCounts), a)
         assertEq(plus(noCounts, b), b)
