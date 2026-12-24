@@ -445,6 +445,35 @@ and run the client of the WASM recovery proof with a C host (nested
 entries, a failing host, a trap inside a callback) against WASM with a
 JavaScript host.
 
+c4: the C host, [`fjs/ir/c/host`](../../../fjs/ir/c/host/host.h), and
+the benchmark as C, [`benchmark.c.run.mjs`](./benchmark.c.run.mjs). The
+emitter names an export that is no C identifier `fjsx_` and its name
+encoded (`fjsx_any_2e_host_5f_kind`), and `header` writes the module's
+`program.h`: its entries and what the host gives. The program needs only
+the five `fn_*` rows of the contract from the host; the memory, the table
+and `data_base` are its own. The host admits numbers, strings, bigints,
+arrays and objects over the program's `any.*` builders and roots them,
+writes an answer as text that two hosts compare (a string's units, short or
+of the heap, a long bigint's limbs, else bits), and traps in every `fn_*`
+row (C10 A), so `callMany`, which takes a function of the host, is left
+out. M1 holds for the other nine programs: each answers the bits of its
+JavaScript answer with clang and gcc at `-O2` and `-O3`. First times (4
+shared cores, noisy; the WASM column also reads each answer into
+JavaScript, the C columns only forget it): the best C build takes 0.07 to
+0.40 of WASM on V8's time (`fib` 53 ns against 723 ns, `sumTo` 5.1 µs
+against 24.2 µs, `readFields` 471 µs against 1.48 ms). JavaScript itself is
+still faster on the programs that build strings and objects. No build wins
+everywhere: gcc -O3 is best or near it on most programs, clang -O2 on
+`readFields`. The owner picked all three c4 choices on 2026-12-22: the
+`fjsx_` names, traps in `fn_*` for now, and a wasm2c column where `wasm2c`
+is on the PATH. That column builds the same `.wasm`, as wasm2c (wabt 1.0.39)
+writes it, with the same C host and driver, through a `program.h` that
+names wasm2c's exports as `fjs/ir/c` does. Our C takes 0.74 to 1.25 of
+wasm2c's best time (`sumToAny` 0.74, `shortOps` and `bigSum` 1.2), so for
+now the two are level: both run the same runtime, which takes most of the
+time, and the gains that only our emitter can reach
+([Where C can beat WASM](#where-c-can-beat-wasm)) are still to come.
+
 The earlier rough estimate was 2–3 weeks to M3. c1–c4 are about a week of
 emitter and host work. c5–c7 depend on lowering time: building the
 compiler takes about 1.5 hours of lowering on Node per attempt (the
