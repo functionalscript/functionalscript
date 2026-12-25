@@ -955,7 +955,16 @@ export const proof = {
         assertOk(over({}, 'export const f = o => (o.at?.(0).g)(1)', programRuntime))
         assertEq(assertError(over({}, 'export const f = o => (o?.f)(...(1n + 2n))', programRuntime)), 'f: a spread of int(3, 3) is not in this slice')
         assertEq(assertError(over({}, 'export const f = o => (o?.map?.(1).g)(1)', programRuntime)), 'f: the guarded call of map is not in this slice')
-        assertEq(assertError(over({}, 'export const k = 1', programRuntime)), 'k: an export that is not a function is not in this slice')
+        // An export that is no function is a constant, which a function of its own name answers; where the table
+        // types it, it is refused, and what its value refuses is told under that name.
+        const values = program('export const k = [f => f, 1]\nexport const f = k')
+        assertEq(values.includes('fn value.k() -> any ='), true)
+        assertEq(values.endsWith('export value.f, value.k\n'), true)
+        // A function that the export alone reads, here of a group, stays the export of its name.
+        const group = program('const f = n => n === 0 ? 1 : g(n - 1)\nconst g = n => n === 0 ? 2 : f(n - 1)\nexport const main = f')
+        assertEq(group.endsWith('export main\n'), true)
+        assertEq(assertError(over({ k: signature([], any) }, 'export const k = 1', programRuntime)), 'k: an export that is not a function is not in this slice')
+        assertEq(assertError(over({}, 'export const k = ({ a: 1 }).b', programRuntime)), 'value.k: #c0: { a: f64c } has no field b')
         assertEq(program('export const f = o => o?.a.b(1)'), [
             'const #n0: any.only(number) =',
             '    let #i0.x =',

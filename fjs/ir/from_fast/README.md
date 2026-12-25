@@ -469,6 +469,21 @@ A function value has no text yet: L0's `text` of one answers `undefined`
 loop, is refused, as an export as a value is: its signature is not the
 code of a function value.
 
+### Exports that are values
+
+A host calls an export of a program by its name. An export `k` that is no
+function literal, itself or through one `const`, is a value: a constant of
+the module, which `init` makes after the module's others, in the order of
+the exports, and a function `value.k` of no parameters, which answers it
+([`values`](./values/module.f.js)). The program then has no export `k`, so
+a host that calls it finds no function, as in JavaScript, and one that
+finds `value.k` knows that it reads a value. The value may be a function
+that the program computed, `export const f = curry(g)`, which the host
+calls as any function value of the program, through `any.host_call`. A
+constant that throws throws as the program loads, as Node's import does.
+C names the function `fjsx_value_2e_k`. An export that the table types has
+to be a function.
+
 ### Spread and rest parameters
 
 In a program ([slice 11c](../todo/slices.md)), an array literal, an object

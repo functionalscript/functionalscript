@@ -305,6 +305,22 @@ export const proof = {
         for (let r = 1; r < 20; r += 1) { cycle(r) }
         assertEq(memory.buffer.byteLength, pages)
     },
+    // A class of 128 bytes or less keeps 4,096 freed blocks of its own, which come back the last freed first, and
+    // frees the rest to their pages: with all of them freed the pages past those that the list's blocks are in are
+    // runs again, which a large block takes with no growth.
+    cached: () => {
+        const { heap, memory } = load(0x1_0000)
+        const ps = Array.from({ length: 0x4000 }, () => heap.alloc(1, 0x78) >>> 0)
+        for (const p of ps) {
+            assertEq(heap.drop(p), 1)
+            heap.free(p)
+        }
+        const pages = memory.buffer.byteLength
+        assertEq(heap.alloc(1, 0x14_0000) >>> 0 > 0, true)
+        assertEq(memory.buffer.byteLength, pages)
+        for (let i = 0xFFF; i >= 0; i -= 1) { assertEq(heap.alloc(1, 0x78) >>> 0, ps[i]) }
+        assert(traps(() => heap.free(ps[0x1000])))
+    },
     // A caught throw keeps what a root from before the call names, with a count of its roots, and frees the rest,
     // the roots that the call made included, so the next block of the class takes the freed one's address.
     caughtThrow: () => {
@@ -340,9 +356,9 @@ export const proof = {
         assertEq(new DataView(memory.buffer).getUint32(y - 8, true), 1)
         heap.enter()
         heap.leave()
-        // both freed, the page holds no block, and the next blocks take it from its start again
-        assertEq(heap.alloc(1, 16) >>> 0, x)
+        // both freed, in address order, the next blocks take them back, the last freed first
         assertEq(heap.alloc(1, 16) >>> 0, y)
+        assertEq(heap.alloc(1, 16) >>> 0, x)
     },
     // A parked box is no reference into the IR heap, and a root of a block that a `free` took traps at the recount.
     parked: () => {
@@ -545,9 +561,10 @@ export const proof = {
                 return t
             }
             const outer = array(0x7E)
-            const inner = array(0)
+            const inner = array(0x10)
             assertEq((Number(inner) & ~0xFFFF) - (Number(outer) & ~0xFFFF), 0x1_0000)
             view().setBigUint64(Number(outer & 0xFFFF_FFF8n) + 16, ir(inner), true)
+            for (let i = 0; i < 0x10; i += 1) { view().setBigUint64(Number(inner & 0xFFFF_FFF8n) + 16 + 8 * i, 0n, true) }
             for (let i = 1; i < 0x7E; i += 1) { view().setBigUint64(Number(outer & 0xFFFF_FFF8n) + 16 + 8 * i, 0n, true) }
             const pages = memory.buffer.byteLength
             heap.enter()
@@ -555,7 +572,7 @@ export const proof = {
             heap.recover()
             if (tagged) { assertEq(heap.live(), 0) }
             array(0x7E)
-            array(0)
+            array(0x10)
             assertEq(memory.buffer.byteLength, pages)
         }
     },

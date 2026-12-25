@@ -405,6 +405,9 @@ it, in `init`, `main` or a step of its effect, reads as its site,
 `where: reason`, in both scripts ([host-contract.md
 R8](host-contract.md#5-rules)). It is slower, so a timed run leaves it out.
 
+With `--target c`, `--out` names a directory, which gets the C of the
+compiler for a native build ([c-backend.md](c-backend.md), slice c6).
+
 The binary is a release build: the [assume pass](../../../fjs/ir/assume/module.f.js)
 takes away the tests that the runtime makes of its own data, whose traps
 are marked `assumed`: the length of a block within its capacity, the form
