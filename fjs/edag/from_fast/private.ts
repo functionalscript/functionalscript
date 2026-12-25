@@ -1,8 +1,6 @@
 /** Implementation details of normalized FAST graph construction. @module */
 
 import type { BindingId, Block, Function as FastFunction, FunctionTarget, Loop, Value } from '../../js/ast/types.ts'
-import type { Stack } from '../../common/monoid/types.ts'
-import type { PersistentMap } from '../../types/map/types.ts'
 import type { ById, Ids } from '../../js/ast/by_id/types.ts'
 import type { RefMap } from '../../types/ref_map/types.ts'
 import type { List } from '../../types/list/types.ts'
@@ -16,7 +14,7 @@ export type Link<T> = { readonly first: T; readonly tail: Link<T> | null }
 
 /** New lexical chunks override enclosing bindings; entries retain transfer order. */
 export type Scope = {
-    readonly index: Stack<PersistentMap<BindingId, Binding>>
+    readonly index: ById<Binding>
     readonly entries: List<Binding>
     readonly lazy: List<BindingId>
 }
@@ -69,7 +67,8 @@ export type OrderScope = {
     readonly demandsWalked: ById<boolean>
 }
 
-export type Summaries = PersistentMap<Node[1], Summary>
+/** The {@link Summary} of every node met, by the node. */
+export type Summaries = RefMap
 export type Visit = readonly ['enter', Node] | readonly ['finish', Node, readonly Node[]]
 
 export type Context = {
