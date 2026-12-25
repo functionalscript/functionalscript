@@ -1,5 +1,6 @@
 /**
- * Writes what the [`build`](../module.f.js) command holds of the
+ * Writes what the `build` command (row c6 of
+ * [c-backend.md](../../../../doc/sasha-gil/ir/c-backend.md)) holds of the
  * repository, so that it needs no file of it: L1 as
  * [packed data](../../from_fast/l1/embedded/pack/module.f.js), and the
  * [C host's files](../../c/host/embedded/module.f.js). It imports neither,
