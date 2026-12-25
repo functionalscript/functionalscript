@@ -895,7 +895,7 @@ These edits wait until this note is decided.
    that traps where a condition does not hold, keeps the terms as they are
    but puts a general check into Memory. H2a writes the proposal,
    `misuse(reason)`, while the answer is open
-   ([README](../../../fjs/ir/README.md#what-a-trap-on-misuse-adds)).
+   ([README](../../../fjs/ir/README.md#failure)).
 
 ## Sources
 
