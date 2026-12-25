@@ -1,3 +1,5 @@
+/** @import { Module } from '../../types.ts' */
+
 import { assertEq, assertOk } from '../../../asserts/module.f.js'
 import { entries } from '../../../types/ordered_map/module.f.js'
 import { toArray } from '../../../types/list/alt/module.f.js'
@@ -5,8 +7,6 @@ import { check } from '../../check/module.f.js'
 import { constant, fn, lit, match, sealed, signature, u } from '../../module.f.js'
 import { hosted, made, modules } from '../testlib.f.js'
 import { effectsOf } from './module.f.js'
-
-/** @import { Module } from '../../types.ts' */
 
 /** The marks of a module's functions, each as `name mark`, where C knows `known` of its constants, and each literal where `literal`. @type {(m: Module, debug: boolean, known: readonly string[], literal: boolean) => string} */
 const shown = (m, debug, known, literal) =>

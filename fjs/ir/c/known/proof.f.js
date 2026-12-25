@@ -1,3 +1,5 @@
+/** @import { Module } from '../../types.ts' */
+
 import { assertEq, assertOk } from '../../../asserts/module.f.js'
 import { entries } from '../../../types/ordered_map/module.f.js'
 import { toArray } from '../../../types/list/alt/module.f.js'
@@ -5,8 +7,6 @@ import { check } from '../../check/module.f.js'
 import { add, constant, f64, let_, lit, sealed, u } from '../../module.f.js'
 import { modules } from '../testlib.f.js'
 import { knownOf } from './module.f.js'
-
-/** @import { Module } from '../../types.ts' */
 
 /** The constants of a module that are known, each as `name value`. @type {(m: Module) => string} */
 const shown = m => toArray(entries(knownOf(assertOk(check(m))))).map(([k, v]) => `${k} ${v}`).join()
