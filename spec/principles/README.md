@@ -29,18 +29,15 @@ Unsupported constructs may be rejected, and an accepted program may fail, but it
 must never succeed with a result that differs from JavaScript's, except where
 explicitly defined otherwise.
 
-Compatibility runs one way only. Every FunctionalScript module is JavaScript;
-most JavaScript is not FunctionalScript. So the language is a **whitelist**,
-and it whitelists complete semantic patterns rather than individual operations
-in isolation. An otherwise-forbidden JavaScript construct may appear as a
-component of a recognized pattern that lowers to a FunctionalScript primitive
-— the bracketed `__proto__` key ([below](../values/objects/README.md#the-__proto__-key)) is the current
-example.
+Compatibility is one-way: every FunctionalScript module is valid JavaScript, but
+most JavaScript programs are not FunctionalScript. The language uses a whitelist
+of complete semantic patterns rather than individual operations. An
+otherwise-forbidden JavaScript construct may be allowed as part of a recognized
+pattern that lowers to a FunctionalScript primitive, such as the bracketed
+[`__proto__` key](../values/objects/README.md#the-__proto__-key).
 
 Pattern recognition must respect JavaScript's syntax, statement boundaries,
-expression structure, and binding relationships. Recognizing a syntactic
-pattern does not make it valid FunctionalScript: the complete pattern must pass
-the whitelist.
+expression structure, and binding relationships.
 
 Outside the explicitly specified exceptions, rule 2 also decides what to do
 when JavaScript gives one text a meaning FunctionalScript cannot reproduce:
