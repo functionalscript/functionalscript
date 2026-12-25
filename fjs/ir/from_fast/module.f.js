@@ -71,7 +71,7 @@ import { freeBindings } from '../../js/ast/control/module.f.js'
 import { idEntry, idFrom, idGet, idHas, idSet, idsWith } from '../../js/ast/by_id/module.f.js'
 import { closuresOf, groupFrame, member } from './group/module.f.js'
 import { answered, calledOnce } from './fresh/module.f.js'
-import { guarded, guardedMethod, unstep } from './guard/module.f.js'
+import { guarded, guardedMethod, guardedSource, sourceRead, unstep } from './guard/module.f.js'
 import { arrayOf, fieldOf, objectLiteral, spreadArray } from './containers/module.f.js'
 import { anyOf, boxedParts, globals, binary, bind, bindAll, boxedFor, breaks, calleeOf, calling, choiceOf, builtOf, codeParams, fixedCall, fixedOf, madeOf, comparable, completes, condition, conditional, count, exceeds, exitTerm, firstCast, framedRecord, holding, indexed, leftOf, local, loopTerm, loose, mayThrow, meaning, narrow, nullishIs, objectOfRecord, outlinedCall, calledOf, memberOf, ofConstant, pickedOf, readsLocal, recordsIn, same, sameTerm, sequence, stringIs, typeIn, unary, unwrapped, viaL1, yieldsNone } from './flow/module.f.js'
 import { boundHelpers, boundStatics, helperBodies, helperLength } from './bind/module.f.js'
@@ -275,6 +275,8 @@ const statement = (lowerValue, lowerBlock, scope, s, tail, rest) => {
             if (op !== null) { return rest(standsFor(scope, b, ['op', op])) }
             const bound = boundStaticOf(v)
             if (bound !== null) { return rest(standsFor(scope, b, ['static', bound])) }
+            const source = guardedSource(lowerValue, scope, b, v, rest)
+            if (source !== null) { return source }
             const c = firstCast(scope, v)
             return c instanceof Array ? narrow(scope, c, next => statement(lowerValue, lowerBlock, next, s, tail, rest)) : defineAnswer(statement, lowerBlock, lowerValue, scope, b, v, rest) ?? bind(scope, b, framedRecord(scope, b, lowerValue(scope, v)), rest)
         }
@@ -1203,7 +1205,7 @@ const value = (scope, v) => {
             // what the receiver names: a binding, or an import that a constant's term reads itself
             const from = !(v[1] instanceof Array) ? null : v[1][0] === 'ref' ? meaning(scope, v[1][1]) : scope.imported(v[1])
             const g = getOf(scope)
-            const goes = v.length === 4 && l1Of(scope, 'get') !== null ? unstep(['.', v[1], key], v[3]) : null
+            const goes = v.length === 4 && l1Of(scope, 'get') !== null ? unstep(['.', v[1], key], v[3]) : v.length === 3 ? sourceRead(scope, v[1], key) : null
             return m !== null ? named(value, scope, m)
                 : from !== null && from[0] === 'errors' ? errorOf(scope, from[1], v.length === 3 ? key : null)
                 : goes !== null ? value(scope, goes)
