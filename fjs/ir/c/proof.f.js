@@ -12,7 +12,7 @@ import { assert, assertEq, assertError, assertOk } from '../../asserts/module.f.
 import { add, call, f64, fn, lit, own, sealed, signature, u, unit } from '../module.f.js'
 import { check } from '../check/module.f.js'
 import { hosted, made, modules } from './testlib.f.js'
-import { emit, header, memoryPrelude, prelude } from './module.f.js'
+import { emit, emitUnits, header, isUnitName, memoryPrelude, prelude } from './module.f.js'
 
 /** The C text of a module that the checker takes. @type {(m: Module) => string} */
 const text = m => assertOk(emit(assertOk(check(m))))
@@ -1141,9 +1141,9 @@ export const proof = {
     },
     // An export whose `fjs_` name is the program's own or its host's is `fjsx_` and its name encoded too.
     reservedNames: () => {
-        const m = assertOk(check({ imports: [], functions: [['write', same], ['memory_base', same], ['max', same]], exports: ['write', 'memory_base', 'max'] }))
+        const m = assertOk(check({ imports: [], functions: [['write', same], ['memory_base', same], ['options', same], ['max', same]], exports: ['write', 'memory_base', 'options', 'max'] }))
         for (const t of [assertOk(emit(m)), assertOk(header(m))]) {
-            assert(t.includes('\ndouble fjsx_write(double p0_x);') && t.includes('\ndouble fjsx_memory_5f_base(double p0_x);') && t.includes('\ndouble fjs_max(double p0_x);'), t)
+            assert(t.includes('\ndouble fjsx_write(double p0_x);') && t.includes('\ndouble fjsx_memory_5f_base(double p0_x);') && t.includes('\ndouble fjsx_options(double p0_x);') && t.includes('\ndouble fjs_max(double p0_x);'), t)
         }
     },
     // A debug build checks each address of a load or a store first, and is a release build else.
@@ -1399,6 +1399,7 @@ export const proof = {
         'static uint64_t fjsl_1 = 0;',
         'static uint64_t fjsl_2 = 0;',
         'static uint64_t fjsl_3 = 0;',
+        '',
         'static const uint8_t fjsd_data[48] = {',
         '    0x05, 0x00, 0x00, 0x00, 0x68, 0x00, 0x65, 0x00, 0x6c, 0x00, 0x6c, 0x00, 0x6f, 0x00, 0x00, 0x00,',
         '    0x0e, 0x00, 0x00, 0x00, 0x68, 0x00, 0xe9, 0x00, 0x6c, 0x00, 0x6c, 0x00, 0x6f, 0x00, 0x20, 0x00,',
@@ -1453,6 +1454,7 @@ export const proof = {
         'extern void fjsi_11_test_3a_str_drop(uint64_t p0_v);',
         '',
         'static uint64_t fjsl_0 = 0;',
+        '',
         'static const uint8_t fjsd_data[4] = {',
         '    0x68, 0x00, 0x69, 0x00,',
         '};',
@@ -1469,7 +1471,64 @@ export const proof = {
         '    fjsl_0 = fjsi_11_test_3a_str_make(UINT32_C(256), UINT32_C(2));',
         '}',
     ])),
+    // The units are told from the headers, the objects and any other file of a directory.
+    isUnitName: () => {
+        const { files } = assertOk(emitUnits(assertOk(check(made)), false, 4))
+        assertEq(files.filter(([file]) => isUnitName(file)).length, files.length - 1)
+        assertEq(['program.c', 'program.1.c', 'program.12.c'].every(isUnitName), true)
+        assertEq(['program', 'program.h', 'program.internal.h', 'program.0.c', 'program.01.c', 'program.x.c', 'program..c', 'program.-1.c', 'program.1.5.c', 'program.1.o', 'program.1.clang.o', 'host.c', 'my.program.c'].some(isUnitName), false)
+    },
+    units: () => {
+        const { files, sizes } = assertOk(emitUnits(assertOk(check(made)), false, 4))
+        // one function, so one unit of functions
+        assertEq(files.map(([name]) => name).join(), 'program.internal.h,program.c,program.1.c')
+        assertEq(sizes.map(([name, n]) => `${name} ${n}`).join(), `hi ${'uint64_t fjs_hi(void) {\n    return fjsl_0;\n}'.length}`)
+        const [[, shared], [, owner], [, first]] = files
+        assert(shared.endsWith(lines([
+            'extern uint64_t fjsi_11_test_3a_str_make(uint32_t p0_p, uint32_t p1_n);',
+            'extern uint64_t fjsi_11_test_3a_str_dup(uint64_t p0_v);',
+            'extern void fjsi_11_test_3a_str_drop(uint64_t p0_v);',
+            '',
+            'extern uint64_t fjsl_0;',
+            '',
+            'uint64_t fjs_hi(void);',
+            'void fjs_start(void);',
+            '',
+            '#endif',
+        ])), shared)
+        assert(owner.startsWith('#include "program.internal.h"\n\nsigjmp_buf *fjs_catch = 0;\n'), owner)
+        assert(owner.endsWith(lines([
+            '',
+            'uint64_t fjsl_0 = 0;',
+            '',
+            'static const uint8_t fjsd_data[4] = {',
+            '    0x68, 0x00, 0x69, 0x00,',
+            '};',
+            '',
+            'void fjs_start(void) {',
+            '    fjsm_reserve(UINT32_C(1));',
+            '    memcpy(fjsm_memory + 256, fjsd_data, 4);',
+            '    fjsl_0 = fjsi_11_test_3a_str_make(UINT32_C(256), UINT32_C(2));',
+            '}',
+        ])), owner)
+        assertEq(first, lines(['#include "program.internal.h"', '', 'uint64_t fjs_hi(void) {', '    return fjsl_0;', '}']))
+        // The table and the constants are the owner's, and the functions, cut in runs, are those of one unit, in order.
+        const checked = assertOk(check(modules.pointers))
+        const several = assertOk(emitUnits(checked, true, 3))
+        const [[, header1], [, owner1], ...runs] = several.files
+        assertEq(runs.length, 3)
+        assert(header1.includes('\nextern void (*const fjst_code[') && header1.includes('\nvoid fjs_init(void);\n'), header1)
+        assert(owner1.includes('\nvoid (*const fjst_code[') && owner1.includes('\nvoid fjs_init(void) {\n'), owner1)
+        assertEq(several.sizes.length, checked.functions.length)
+        // A module of no function has no unit of functions.
+        assertEq(assertOk(emitUnits(assertOk(check({ imports: [], functions: [], exports: [] })), false, 3)).files.length, 2)
+    },
     refusals: {
+        units: () => {
+            const [tag, why] = emitUnits(assertOk(check({ imports: [], functions: [['start', same]], exports: ['start'] })), false, 1)
+            assertEq(tag, 'error')
+            assertEq(why, 'the export start would be fjs_start, which starts the program: not in the C emitter')
+        },
         start: () => assertEq(refused({ imports: [], functions: [['start', same]], exports: ['start'] }),
             'the export start would be fjs_start, which starts the program: not in the C emitter'),
         clash: () => assertEq(refused({

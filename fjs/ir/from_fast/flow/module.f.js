@@ -17,11 +17,11 @@
 
 import { assertNotNullish } from '../../../asserts/module.f.js'
 import { error, mapOk, ok, okList, okThen } from '../../../types/result/module.f.js'
-import { exitTypes, joinTypes, typeOf } from '../../check/module.f.js'
+import { exitTypes, joinTypes, typeOf, withLocals, withLabels } from '../../check/module.f.js'
 import { any, func, kinds, object, string } from '../../l0/module.f.js'
 import { block, bool, br, call, cast, constant, eq, equal, exact, f64, false_, get, if_, let_, lit, loop, lt, make, match, n, ne, next, not, only, product, return_, terms, throw_, true_, u } from '../../module.f.js'
 import { asAny, boolean, isAny, isFloat, numbered, numberPath, numeric } from '../numbers/module.f.js'
-import { bindTerm, casts, getOf, isPure, l1Of, linking, pure, refuse, settled, standsFor, values } from '../scope/module.f.js'
+import { bindTerm, casts, getOf, isPure, l1Of, linking, pure, refuse, settled, signatureOf, standsFor, values } from '../scope/module.f.js'
 import { objectBuilderOf, objectBuilt } from '../spread/module.f.js'
 import { arities } from '../../runtime/containers/module.f.js'
 import { show } from '../../print/module.f.js'
@@ -170,7 +170,7 @@ export const narrow = (scope, [name, kind], rest) => {
     const { ir, bindings } = scope
     const body = rest({
         ...scope,
-        ir: { ...ir, locals: [...ir.locals, [binder, t]] },
+        ir: withLocals(ir, [[binder, t]]),
         bindings: bindings.map(([b, m]) => m[0] === 'local' && m[1] === name ? /** @type {const} */ ([b, ['local', binder]]) : [b, m]),
     })
     return body[0] === 'error' ? body : ok(cast(t, get(name), binder, body[1]))
@@ -232,7 +232,7 @@ const madeObject = (scope, x) => {
         case 'let': {
             const [, k, v, body] = x
             const t = typeOf(scope.ir)(v)
-            const y = t[0] === 'error' ? null : madeObject({ ...scope, ir: { ...scope.ir, locals: [...scope.ir.locals, [k, t[1]]] } }, body)
+            const y = t[0] === 'error' ? null : madeObject({ ...scope, ir: withLocals(scope.ir, [[k, t[1]]]) }, body)
             return y === null ? null : let_(k, v, y)
         }
         default: { return null }
@@ -331,7 +331,7 @@ const leavesTo = label => t => (t[0] === 'br' && t[1] === label) || terms(t).som
  */
 export const left = (scope, out, what) => l => {
     if (!leavesTo(out)(l)) { return ok(l) }
-    const ts = exitTypes({ ...scope.ir, labels: [...scope.ir.labels ?? [], [out, ['open']]] })(l, out)
+    const ts = exitTypes(withLabels(scope.ir, [[out, ['open']]]))(l, out)
     if (ts[0] === 'error') { return ts }
     const t = joinTypes(scope.ir)(ts[1])
     return t === null ? refuse(scope)(`${what} give ${ts[1].map(show).join(', ')}, which no one type holds`) : ok(block(out, t, l))
@@ -384,7 +384,6 @@ export const loopTerm = (lowerValue, lowerBlock, scope, { target, parameters, in
     const firsts = loosened[1].map(([, x]) => x)
     const { ir, bindings, depth, loops } = scope
     const label = `L${loops.length}`
-    const labels = ir.labels ?? []
     /** The loop of its parameters of the types `ts`, of the first values `xs`. @type {(ts: readonly Type[], xs: readonly Term[]) => Result<Term, string>} */
     const lowered = (ts, xs) => {
         /** @type {readonly LoopParamOf<Term>[]} */
@@ -395,11 +394,8 @@ export const loopTerm = (lowerValue, lowerBlock, scope, { target, parameters, in
         /** @type {_Scope} */
         const inner = {
             ...scope,
-            ir: {
-                ...ir,
-                locals: [...ir.locals, ...params.map(([k, t]) => /** @type {const} */ ([k, t]))],
-                labels: [...labels, [label, ['loop', params.map(([k, t]) => /** @type {const} */ ([k, t]))]], [outOf(label), ['open']]],
-            },
+            ir: withLabels(withLocals(ir, params.map(([k, t]) => /** @type {const} */ ([k, t]))),
+                [[label, ['loop', params.map(([k, t]) => /** @type {const} */ ([k, t]))]], [outOf(label), ['open']]]),
             bindings: [...bindings, ...parameters.map((b, j) => /** @type {const} */ ([b, ['local', names[Number(j)]]]))],
             depth: depth + params.length,
             loops: [[target, label, names], ...loops],
@@ -411,7 +407,7 @@ export const loopTerm = (lowerValue, lowerBlock, scope, { target, parameters, in
     // The checker tells whether each `continue` gives a value of its parameter's type, where a `break` before the
     // end of the body leaves to the loop's open label. A body that fails to lower narrowed, as where a term bound to
     // a local holds a `continue` of a wider value, is lowered widened as well.
-    const open = { ...ir, labels: [...labels, /** @type {const} */ ([outOf(label), ['open']])] }
+    const open = withLabels(ir, [[outOf(label), ['open']]])
     /** Whether the checker takes a lowered loop. @type {(r: Result<Term, string>) => boolean} */
     const taken = ([tag, x]) => {
         if (tag !== 'ok') { return false }
@@ -985,8 +981,8 @@ export const exceeds = (limit, t) => nodesLeft(limit, t) < 0
  * @type {(scope: _Scope, name: string, xs: readonly Term[]) => readonly Term[]}
  */
 export const padded = (scope, name, xs) => {
-    const s = linking(scope) ? scope.ir.functions.find(([k]) => k === name) : undefined
-    return s === undefined ? xs : [...xs, ...s[1].params.slice(xs.length).map(() => constant('Any', 'undefined'))]
+    const s = linking(scope) ? signatureOf(scope, name) : undefined
+    return s === undefined ? xs : [...xs, ...s.params.slice(xs.length).map(() => constant('Any', 'undefined'))]
 }
 
 /**
@@ -997,9 +993,9 @@ export const padded = (scope, name, xs) => {
  * @type {(scope: _Scope, name: string, xs: readonly Term[]) => readonly Term[]}
  */
 export const boxedFor = (scope, name, xs) => {
-    const s = linking(scope) ? scope.ir.functions.find(([k]) => k === name) : undefined
+    const s = linking(scope) ? signatureOf(scope, name) : undefined
     return s === undefined ? xs : xs.map((x, k) => {
-        const p = s[1].params[Number(k)]
+        const p = s.params[Number(k)]
         const t = p === undefined || !isAny(p[1]) ? null : typeOf(scope.ir)(x)
         return t === null || t[0] === 'error' ? x : anyOf(scope, t[1], x) ?? x
     })
@@ -1049,8 +1045,8 @@ const isValue = (scope, x) => {
  */
 export const calledOf = (scope, m, xs, slow) => {
     if (m[0] === 'function') { return ok(call('self', m[1], boxedFor(scope, m[1], padded(scope, m[1], xs)))) }
-    const s = linking(scope) ? scope.ir.functions.find(([k]) => k === m[1]) : undefined
-    return s === undefined || xs.length >= s[1].params.length || !xs.every(x => isValue(scope, x)) ? slow()
+    const s = linking(scope) ? signatureOf(scope, m[1]) : undefined
+    return s === undefined || xs.length >= s.params.length || !xs.every(x => isValue(scope, x)) ? slow()
         : ok(call('self', m[1], boxedFor(scope, m[1], padded(scope, m[1], [constant('self', m[2]), ...xs]))))
 }
 
@@ -1081,7 +1077,7 @@ export const outlinedCall = (scope, name, xs, body) => {
     const answer = typeOf(scope.ir)(body)
     if (answer[0] === 'error' || !anyable(answer[1])) { return null }
     const ys = boxedFor(scope, name, padded(scope, name, xs))
-    const { params } = assertNotNullish(scope.ir.functions.find(([k]) => k === name))[1]
+    const { params } = assertNotNullish(signatureOf(scope, name))
     const typed = okList(ys.map(y => typeOf(scope.ir)(y)))
     if (ys.length !== params.length || typed[0] !== 'ok' || !typed[1].every(isAny)) { return null }
     const c = call('self', name, ys)
@@ -1130,7 +1126,7 @@ const imported = (source, imports, slotOf, v) => {
  *
  * @type {(s: Statement) => readonly Statement[]}
  */
-const flat = s => {
+export const flat = s => {
     if (s[0] !== 'define') { return [s] }
     const [, b, v, kind] = s
     const [around, w] = unwrapped(v)

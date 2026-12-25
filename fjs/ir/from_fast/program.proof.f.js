@@ -1205,7 +1205,7 @@ export const proof = {
         assertStructurallySame(properties({ a: 1 }), [['a'], [1], [['a', 1]]])
         assertStructurallySame(fromEntriesS([['a', 1]]), { a: 1 })
         assertStructurallySame(tests(-0, 0), [false, true, false, true, true])
-        assertStructurallySame(maths(-1.5, 2), [1.5, -1, -2, -1, 2, -1.5, -Infinity, -1.5, NaN, 0, -2, NaN])
+        assertStructurallySame(maths(-1.5, 2), [1.5, -1, -2, -1, 2, -1.5, -Infinity, -1.5, NaN, 0, -2, NaN, -1, -1.5])
         assertEq(units(0x61, 0x62), 'abA')
         const values = asValuesS({ b: 2 })
         assertStructurallySame([...values.slice(0, 6), values[7]], [true, 1, 2, 2, 1, false, ['b']])
@@ -1272,6 +1272,16 @@ export const proof = {
             `export const f = (a, o) => o.m(1, ${sum})\n`,
             `export const f = (a, o) => ({ [o]: 1, v: ${sum} })\n`,
         ]) { assertEq(assertError(over({}, text, programRuntime)), 'f: tryFold is not in this slice') }
+    },
+    // `**` is L1's body, but of two floats the host's `pow` itself.
+    power: () => {
+        const l1 = /** @type {const} */ ({ ...standIn, functions: [...standIn.functions, /** @type {const} */ (['exponentiate', fn([['a', any], ['b', any]], any, get('a'))])] })
+        /** @type {(text: string) => string} */
+        const printed = text => print(withoutLinkedAny(assertOk(over({}, text, { ...programRuntime, l1 }))))
+        assertEq(printed('export const f = a => a ** 2').includes('l1.exponentiate('), true)
+        const known = printed('export const f = a => { const n = Number(a)\nreturn n ** 3 }')
+        assertEq(known.includes('Native.pow('), true, known)
+        assertEq(known.includes('l1.exponentiate('), false)
     },
     // `in`, which a program binds to L1's body, and refuses without it.
     inOperator: () => {

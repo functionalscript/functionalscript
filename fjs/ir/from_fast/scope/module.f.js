@@ -9,7 +9,9 @@
  *
  * @import { Result } from '../../../types/result/types.ts'
  * @import { BindingId, Item, Value } from '../../../js/ast/types.ts'
- * @import { Param, Term } from '../../types.ts'
+ * @import { Sign } from '../../../types/function/compare/types.ts'
+ * @import { OrderedMap } from '../../../types/ordered_map/types.ts'
+ * @import { Param, Signature, Term } from '../../types.ts'
  * @import { Scope as IrScope } from '../../types.ts'
  */
 
@@ -24,9 +26,12 @@
 /** A part of a literal or of a call's arguments: whether it is a spread, and its term. @typedef {readonly [many: boolean, x: Term]} Part */
 
 import { assertNotNullish } from '../../../asserts/module.f.js'
+import { findValue } from '../../../types/btree/find/module.f.js'
 import { entry } from '../../../types/object/entry/module.f.js'
+import { at } from '../../../types/ordered_map/module.f.js'
+import { cmp } from '../../../types/string/module.f.js'
 import { error, ok, okList } from '../../../types/result/module.f.js'
-import { typeOf } from '../../check/module.f.js'
+import { typeOf, withLocals } from '../../check/module.f.js'
 import { any, kinds } from '../../l0/module.f.js'
 import { call, cast, equal, false_, get, let_, make, only, true_ } from '../../module.f.js'
 
@@ -37,6 +42,24 @@ export const refuse = scope => {
 }
 
 /**
+ * The functions of the scope by their names, where the scope holds the
+ * checker's view of them: a lowering asks for one at each term, over the
+ * thousands of functions of a program.
+ *
+ * @type {(scope: Depth) => OrderedMap<Signature> | undefined}
+ */
+const functionsMap = ({ ir: { functions, prepared } }) => prepared !== undefined && prepared.of[0] === functions ? prepared.functions : undefined
+
+/** The signature of the scope's function `name`, or `undefined` where it has none. @type {(scope: Depth, name: string) => Signature | undefined} */
+export const signatureOf = (scope, name) => {
+    const map = functionsMap(scope)
+    return map === undefined ? scope.ir.functions.find(([k]) => k === name)?.[1] : at(name)(map) ?? undefined
+}
+
+/** Whether the scope has a function `name`. @type {(scope: Depth, name: string) => boolean} */
+export const hasFunction = (scope, name) => signatureOf(scope, name) !== undefined
+
+/**
  * The name of L1's function `name` in a program that links L1
  * ([`link`](../link/module.f.js#link)), `l1.add` say, or `null` in a module that links none,
  * which lowers the operators of the IR alone.
@@ -45,11 +68,21 @@ export const refuse = scope => {
  */
 export const l1Of = (scope, name) => {
     const linked = `l1.${name}`
-    return scope.ir.functions.some(([k]) => k === linked) ? linked : null
+    return hasFunction(scope, linked) ? linked : null
 }
 
+const l1Prefix = /** @type {const} */ ('l1.')
+
+const afterL1Prefix = cmp(l1Prefix)
+
+/** A name of L1 in a program as the name looked for, and any other where it stands to `l1.`: the names of L1 are next to each other in the order of names. @type {(entry: readonly [string, unknown]) => Sign} */
+const l1Name = ([k]) => k.startsWith(l1Prefix) ? 0 : afterL1Prefix(k)
+
 /** Whether the module being lowered is a program that links L1 ([`link`](../link/module.f.js#link)). @type {(scope: Depth) => boolean} */
-export const linking = scope => scope.ir.functions.some(([k]) => k.startsWith('l1.'))
+export const linking = scope => {
+    const map = functionsMap(scope)
+    return map === undefined ? scope.ir.functions.some(([k]) => k.startsWith(l1Prefix)) : findValue(l1Name)(map) !== null
+}
 
 /**
  * The name of L1's `get`, which a member or index of sealed `any` calls:
@@ -58,7 +91,7 @@ export const linking = scope => scope.ir.functions.some(([k]) => k.startsWith('l
  *
  * @type {(scope: Depth) => string | null}
  */
-export const getOf = scope => l1Of(scope, 'get') ?? (scope.ir.functions.some(([k]) => k === 'get') ? 'get' : null)
+export const getOf = scope => l1Of(scope, 'get') ?? (hasFunction(scope, 'get') ? 'get' : null)
 
 /**
  * The scope where `b` stands for `m`.
@@ -104,7 +137,7 @@ export const bindTerm = (scope, x, rest) => {
     const t = typeOf(ir)(x)
     if (t[0] === 'error') { return t }
     const name = `#${depth}`
-    const body = rest({ ...scope, ir: { ...ir, locals: [...ir.locals, [name, t[1]]] }, depth: depth + 1 }, name)
+    const body = rest({ ...scope, ir: withLocals(ir, [[name, t[1]]]), depth: depth + 1 }, name)
     if (body[0] === 'error') { return body }
     const [, b] = body
     return ok(b[0] === 'get' && b[1] === name ? x : let_(name, x, b))

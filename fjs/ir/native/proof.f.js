@@ -10,6 +10,7 @@ export const proof = {
         `${f}(${params.map(([k, t]) => `${k}: ${show(t)}`).join(', ')}) -> ${show(result)}`).join('; '), [
         'bigintEquals(a: any.only(bigint), b: any.only(bigint)) -> bool',
         'numberRemainder(a: f64, b: f64) -> f64',
+        'numberPower(a: f64, b: f64) -> f64',
         'numberShiftRight(a: f64, b: f64) -> f64',
         'numberShiftLeft(a: f64, b: f64) -> f64',
         'numberUnsignedShiftRight(a: f64, b: f64) -> f64',

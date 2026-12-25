@@ -60,7 +60,10 @@ layout:
 
 1. **On a definition:** the declaration is well formed, and each
    pattern of `free` excludes each of `owners`:
-   `mask_f & mask_o & (value_f ^ value_o) !== 0`. Well formed
+   `mask_f & mask_o & (value_f ^ value_o) !== 0`. Each pattern of
+   `free` excludes each of another variant in the same way (*review*
+   of the implementation, 2026-12-24), so a word of `free` is of one
+   variant; two patterns of one variant may share words. Well formed
    (*review*): each mask and value fits the type's carrier, a value
    sets no bit outside its mask, each variant is one of the type's,
    and a type that counts, one with `dup` and `drop`, declares at
@@ -72,7 +75,16 @@ layout:
    leaves to the call, bit 3 to the top of its word, unknown. So
    `owners` is no free assertion: a definition that leaves a pattern
    out cannot seal the owners of that pattern, and `free` can never
-   hold a word that a new owner may be.
+   hold a word that a new owner may be. An owner here is any word
+   that holds a count, whatever the count is of: the rule reads
+   `counts: 'new'`, not a heap. That the hooks `dup` and `drop` count
+   exactly the words of `owners` stays the provider's contract, held
+   by its proofs and by building both from one source; the checker
+   does not read the hooks' bodies. This is an obligation of the
+   provider and no result of the rule (*review*, 2026-12-24): that
+   every new owner of the production runtime matches the declared
+   pattern shows that the declaration fits the code of today, and
+   proves nothing of a declaration that leaves an owner out.
 3. **On `seal(t, bits)`** of the address-free form: it computes the
    known bits of the term and proves the match with a pattern of
    `free` whose variant `t` holds.
@@ -133,8 +145,10 @@ keeps them:
   say, that the word classifies as the variant. An invariant between
   fields, such as the bigint's sign, is not.
 - **Authority to construct:** unchanged and checked apart, as today:
-  only the module that defines a sealed type may `seal` it, and the
+  only the module that defines a sealed type may `seal` it
+  (`unsealed(env, target)`, the first test of `sealCounted`), and the
   type's nominal identity is compared before any pattern is read.
+  Only the predicate of the address-free pack is replaced.
   `shapes` gives nobody that authority.
 
 `shapes` is data on an existing sealed type. It is no packed product,
@@ -181,10 +195,18 @@ gate:
   both accept; both refuse; the old accepts and the new refuses,
   which is a regression to fix; the old refuses and the new accepts,
   which is a relaxation that is listed one by one with the invariant
-  that the old refusal protected. A relaxation is admitted only where
-  that invariant was the provenance of a field's bits. One that would
-  make an owner, an invalid word of the variant or a seal outside the
-  defining module is a defect of the new rule;
+  that the old refusal protected. A relaxation is admitted in three
+  kinds only (*review*, 2026-12-24): **provenance**, where the old
+  invariant was where a field's bits came from; **another form**,
+  where the term makes a word that the old rule takes written
+  otherwise; and **an obligation moved to a provider that is
+  verified**, where the old rule kept an invariant of the variant's
+  values that a decision gives to the component, as decision 3 gives
+  the canonical zero of a short bigint to BigInt. The third kind is
+  admitted only once the provider's constructor and its proof exist,
+  so until then the old rule stays the one that decides. A relaxation
+  that would make an owner or a seal outside the defining module is a
+  defect of the new rule;
 - witnesses of the new rule's own edges: a shift by 64 and by a count
   that is no literal, a field wider than its place, a range that may
   be negative, a 32-bit value in a 64-bit word, `match` and `if_`
@@ -291,11 +313,48 @@ differ are never linked into one program (*review*).
 ## What does not change
 
 - `any` stays one sealed type, and no type former is added.
+- Every short string's representation: `empty`, `s1x16`, `s2x16`,
+  `s3x16`, `s4x7`, `s5x7`, `s6x7`, `s7x7` and `s8x6` keep their tags,
+  the places of their fields, their density and their codecs. A brand
+  is its width's integer in WASM and in C already, so removing the
+  brands changes what the checker proves and not one emitted
+  instruction: no check at run time, no allocation and no wider word
+  is added (the owner and the second review, 2026-12-24).
 - The emitted code. Steps 2 to 7 give the same bytes for the seven
   baselines of runtime-composition.md, taken again on a fresh `main`
   before step 2.
 - Heap, R1 to R5, the host contract, and the generic linker of
   [composition-boundaries.md](../../../fjs/ir/todo/composition-boundaries.md).
+
+## Step 2, as built (2026-12-24, local)
+
+[`check/known`](../../../fjs/ir/check/known/module.f.js) holds the
+evaluator, the pattern tests and the declaration's test, beside the
+checker, which does not read it yet. Run in shadow over the checked
+production runtime, the new rule takes all 208 address-free packs
+that the old one takes, and all 53 new owners match the owner
+pattern: evidence that the declaration fits today's code, and no
+proof that a declaration is complete. Of 26 refusals of
+`check/addressless.proof.f.js`, 15 still refuse and 11 are
+relaxations, none of which makes an owner. By the gate's three kinds:
+
+| Kind | Case of the proof | What the old refusal kept |
+| --- | --- | --- |
+| provenance | string, a plain `u(16)` leaf | the leaf is a code unit by its brand |
+| provenance | string, a masked slice of a word as a leaf | the same |
+| another form | bigint, the sign leaf not normalized, magnitude 1 | the sign is written as `if m = 0 then 0 else s` |
+| another form | bigint, the sign by `lt`, magnitude 1 | the same |
+| another form | bigint, four fields and no field at 49 | the magnitude is written as four chunks |
+| another form | bigint, a field at 50 and not at 49 | the chunks stand at 1, 17, 33 and 49 |
+| another form | bigint, a part `add(1, 2)` | each part is a shifted chunk |
+| moved to the provider | bigint, magnitude 0 with a literal sign 1 | no negative zero |
+| moved to the provider | bigint, magnitude 0 with a sign whose test is `eq(1, 0)` | no negative zero |
+| moved to the provider | bigint, the sign normalized by another local | no negative zero |
+| moved to the provider | bigint, `u(16)` leaves that are no chunks of the normalized local | no negative zero |
+
+Four cases can make a negative zero: the last one's magnitude may be 0
+while its sign is normalized by another value. They stay refused by the old rule until
+step 3 has BigInt's one constructor and its proof.
 
 ## Steps
 
