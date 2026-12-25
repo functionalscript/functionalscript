@@ -79,9 +79,11 @@ export const ifType = scope => {
     const [why, env] = scopeEnv(scope)
     return (c, a, b) => {
         if (why !== null) { return null }
-        const operand = value(term, env, c)
-        if (operand[0] === 'error' || !equal(operand[1][0], bool)) { return null }
-        if (learned(operand[1], ['true']).length > 0 || learned(operand[1], ['false']).length > 0) { return null }
+        const [tag, operand] = value(term, env, c)
+        if (tag === 'error') { return null }
+        const [ct] = operand
+        if (!equal(ct, bool)) { return null }
+        if (learned(operand, ['true']).length > 0 || learned(operand, ['false']).length > 0) { return null }
         const type = joinAll(env, [a, b])
         return type === null || unheld(env, type) !== null ? null : type
     }

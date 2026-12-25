@@ -1177,9 +1177,11 @@ const value = (scope, v) => {
         case 'if': { return choice(value, block, scope, v[1], v[2], v[3], ['value']) }
         case '?:': {
             const rs = [v[1], v[2], v[3]].map(x => value(scope, x))
-            const parts = okList(rs.map(withoutType))
-            if (parts[0] === 'error') { return parts }
-            return conditional(scope, condition(scope, parts[1][0], typeHint(rs[0])), parts[1][1], parts[1][2], typeHint(rs[1]), typeHint(rs[2]))
+            const [tag, parts] = okList(rs.map(withoutType))
+            if (tag === 'error') { return error(parts) }
+            const [c, a, b] = parts
+            const [tc, ta, tb] = rs.map(typeHint)
+            return conditional(scope, condition(scope, c, tc), a, b, ta, tb)
         }
         // `&&`, `||` and `??` as the conditional each selects with, the left
         // value named by a stand-in: the right operand is an arm, lowered

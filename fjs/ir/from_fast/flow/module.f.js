@@ -34,9 +34,10 @@ export const count = (k, noun) => k === 1 ? `one ${noun}` : `${k} ${noun}s`
 
 /** The type of a lowered term in the scope that it was lowered in: the one that came with it, or the checker's. @type {(scope: _Scope, r: _LoweredTerm) => Result<Type, string>} */
 export const typeIn = (scope, r) => {
-    if (r[0] === 'error') { return r }
+    const [tag, x] = r
+    if (tag === 'error') { return error(x) }
     const known = typeHint(r)
-    return known === undefined ? typeOf(scope.ir)(r[1]) : ok(known)
+    return known === undefined ? typeOf(scope.ir)(x) : ok(known)
 }
 
 /**
@@ -259,8 +260,8 @@ const standInLocal = /** @type {const} */ ('#typed')
  */
 const boxedType = (scope, t, made) => {
     const boxed = asAny(t, get(standInLocal))
-    const r = boxed === null ? typeOf(scope.ir)(made) : typeOf(withLocals(scope.ir, [[standInLocal, t]]))(boxed)
-    return r[0] === 'error' ? null : r[1]
+    const [tag, type] = boxed === null ? typeOf(scope.ir)(made) : typeOf(withLocals(scope.ir, [[standInLocal, t]]))(boxed)
+    return tag === 'error' ? null : type
 }
 
 /**
@@ -279,16 +280,16 @@ export const alignedTyped = (scope, a, b, knownA, knownB) => {
     // `if`s that ends in continue), and an arm that no `any` holds, as they
     // are: the checker types every arm again and refuses arms that no one
     // type holds, so nothing is boxed wrongly or let through.
-    const ta = knownA === undefined ? typeOf(scope.ir)(a) : ok(knownA)
-    const tb = knownB === undefined ? typeOf(scope.ir)(b) : ok(knownB)
-    if (ta[0] === 'error' || tb[0] === 'error') { return [a, b, null, null] }
+    const [tagA, ta] = knownA === undefined ? typeOf(scope.ir)(a) : ok(knownA)
+    const [tagB, tb] = knownB === undefined ? typeOf(scope.ir)(b) : ok(knownB)
+    if (tagA === 'error' || tagB === 'error') { return [a, b, null, null] }
     // In a program, arms of two other types, a float and a boolean, meet as `any` too.
-    const both = linking(scope) && !equal(ta[1], tb[1])
+    const both = linking(scope) && !equal(ta, tb)
     // A record literal that meets `any` is the object that JavaScript makes there.
-    const left = both || isAny(tb[1]) ? asAny(ta[1], a) ?? (isAny(tb[1]) ? madeObject(scope, a) : null) : a
-    const right = both || isAny(ta[1]) ? asAny(tb[1], b) ?? (isAny(ta[1]) ? madeObject(scope, b) : null) : b
-    if (left === null || right === null) { return [a, b, ta[1], tb[1]] }
-    return [left, right, left === a ? ta[1] : boxedType(scope, ta[1], left), right === b ? tb[1] : boxedType(scope, tb[1], right)]
+    const left = both || isAny(tb) ? asAny(ta, a) ?? (isAny(tb) ? madeObject(scope, a) : null) : a
+    const right = both || isAny(ta) ? asAny(tb, b) ?? (isAny(ta) ? madeObject(scope, b) : null) : b
+    if (left === null || right === null) { return [a, b, ta, tb] }
+    return [left, right, left === a ? ta : boxedType(scope, ta, left), right === b ? tb : boxedType(scope, tb, right)]
 }
 
 /** {@link alignedTyped}'s arms. @type {(scope: _Scope, a: Term, b: Term) => readonly [Term, Term]} */
@@ -376,10 +377,10 @@ const leavesTo = label => t => (t[0] === 'br' && t[1] === label) || terms(t).som
  */
 export const left = (scope, out, what) => l => {
     if (!leavesTo(out)(l)) { return ok(l) }
-    const ts = exitTypes(withLabels(scope.ir, [[out, ['open']]]))(l, out)
-    if (ts[0] === 'error') { return ts }
-    const t = joinTypes(scope.ir)(ts[1])
-    return t === null ? refuse(scope)(`${what} give ${ts[1].map(show).join(', ')}, which no one type holds`) : okTyped(block(out, t, l), t)
+    const [tag, ts] = exitTypes(withLabels(scope.ir, [[out, ['open']]]))(l, out)
+    if (tag === 'error') { return error(ts) }
+    const t = joinTypes(scope.ir)(ts)
+    return t === null ? refuse(scope)(`${what} give ${ts.map(show).join(', ')}, which no one type holds`) : okTyped(block(out, t, l), t)
 }
 
 /**
@@ -388,7 +389,10 @@ export const left = (scope, out, what) => l => {
  *
  * @type {(scope: _Scope, out: string, what: string) => (r: _LoweredTerm) => _LoweredTerm}
  */
-export const leftOf = (scope, out, what) => r => r[0] === 'error' || !leavesTo(out)(r[1]) ? r : left(scope, out, what)(r[1])
+export const leftOf = (scope, out, what) => r => {
+    const [tag, l] = r
+    return tag === 'error' || !leavesTo(out)(l) ? r : left(scope, out, what)(l)
+}
 
 /**
  * The bindings that a `continue` to `target`, anywhere in `x`, a part of
@@ -468,13 +472,17 @@ export const loopTerm = (lowerValue, lowerBlock, scope, { target, parameters, in
      * @type {(r: _LoweredTerm) => Type | null}
      */
     const taken = r => {
-        if (r[0] !== 'ok') { return null }
-        const checked = typeOf(open)(r[1])
-        return checked[0] === 'ok' ? checked[1] : null
+        const [tag, l] = r
+        if (tag === 'error') { return null }
+        const [checked, t] = typeOf(open)(l)
+        return checked === 'ok' ? t : null
     }
     const leave = leftOf(scope, outOf(label), 'a loop whose breaks before the end of its body')
     /** A loop that leaves with the type that the checker gave it. @type {(r: _LoweredTerm, t: Type | null) => _LoweredTerm} */
-    const leaveTyped = (r, t) => leave(r[0] === 'ok' && t !== null ? okTyped(r[1], t) : r)
+    const leaveTyped = (r, t) => {
+        const [tag, l] = r
+        return leave(tag === 'ok' && t !== null ? okTyped(l, t) : r)
+    }
     const first = lowered(wide, firsts)
     const widened = wide.map(unnarrowed)
     const same = widened.every((t, j) => t === wide[Number(j)])

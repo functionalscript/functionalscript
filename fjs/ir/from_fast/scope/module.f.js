@@ -145,7 +145,7 @@ export const okTyped = (x, t) => t === null ? ok(x) : ['ok', x, t]
 export const typeHint = r => r[0] === 'ok' && r.length === 3 ? r[2] : undefined
 
 /** A lowered term without the type that came with it, for what makes another term of it. @type {(r: _LoweredTerm) => Result<Term, string>} */
-export const withoutType = r => r[0] === 'ok' ? ok(r[1]) : r
+export const withoutType = ([tag, x]) => tag === 'ok' ? ok(x) : error(x)
 
 /**
  * What `f` lowers around the value of a result, or why there is none: the
@@ -153,10 +153,10 @@ export const withoutType = r => r[0] === 'ok' ? ok(r[1]) : r
  *
  * @type {<T>(f: (x: T) => _LoweredTerm) => (r: Result<T, string> | readonly ['ok', T, Type]) => _LoweredTerm}
  */
-export const lowerThen = f => r => r[0] === 'error' ? r : f(r[1])
+export const lowerThen = f => ([tag, x]) => tag === 'error' ? error(x) : f(x)
 
 /** The type that the checker answered, or `undefined` where it refused. @type {(t: Result<Type, string>) => Type | undefined} */
-const okType = t => t[0] === 'ok' ? t[1] : undefined
+const okType = ([tag, t]) => tag === 'ok' ? t : undefined
 
 /**
  * A term in a `let` of a local named by its depth, around the rest of its
@@ -172,18 +172,18 @@ const okType = t => t[0] === 'ok' ? t[1] : undefined
  */
 export const bindTerm = (scope, x, rest, known) => {
     const { ir, depth } = scope
-    const t = known === undefined ? typeOf(ir)(x) : ok(known)
-    if (t[0] === 'error') { return t }
+    const [tag, t] = known === undefined ? typeOf(ir)(x) : ok(known)
+    if (tag === 'error') { return error(t) }
     const name = `#${depth}`
-    const within = withLocals(ir, [[name, t[1]]])
+    const within = withLocals(ir, [[name, t]])
     const body = rest({ ...scope, ir: within, depth: depth + 1 }, name)
     if (body[0] === 'error') { return body }
     const [, b] = body
-    if (b[0] === 'get' && b[1] === name) { return okTyped(x, t[1]) }
+    if (b[0] === 'get' && b[1] === name) { return okTyped(x, t) }
     // A body that is no `let` is the last of the `let`s around it: its type is asked for once, here, and each `let`
     // around it has it. A `let` with no type is one whose last body the checker refused, which is not asked again.
     const inner = typeHint(body) ?? (b[0] === 'let' ? undefined : okType(typeOf(within)(b)))
-    return okTyped(let_(name, x, b), inner === undefined ? null : letType(ir)(name, t[1], inner))
+    return okTyped(let_(name, x, b), inner === undefined ? null : letType(ir)(name, t, inner))
 }
 
 /**
@@ -194,12 +194,13 @@ export const bindTerm = (scope, x, rest, known) => {
  * @type {(scope: Depth, name: string, x: Term, declared: Type, body: _LoweredTerm) => _LoweredTerm}
  */
 export const letIn = (scope, name, x, declared, body) => {
-    if (body[0] === 'error') { return body }
+    const [tag, b] = body
+    if (tag === 'error') { return error(b) }
     const inner = typeHint(body)
-    const term = let_(name, x, body[1])
+    const term = let_(name, x, b)
     if (inner === undefined) { return ok(term) }
-    const t = typeOf(scope.ir)(x)
-    return okTyped(term, t[0] === 'ok' && equal(t[1], declared) ? letType(scope.ir)(name, t[1], inner) : null)
+    const [checked, t] = typeOf(scope.ir)(x)
+    return okTyped(term, checked === 'ok' && equal(t, declared) ? letType(scope.ir)(name, t, inner) : null)
 }
 
 /**
