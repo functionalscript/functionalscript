@@ -36,7 +36,7 @@
  * @import { _Known, _Use, _Uses, _Work } from './private.ts'
  */
 
-import { assert } from '../../../asserts/module.f.js'
+import { assert, assertNotNullish } from '../../../asserts/module.f.js'
 import { isSpread } from '../../../js/ast/module.f.js'
 import { children, countNodes, foldNodes, mapBlocks, mapOwnBlocks, mapOwnValues, mapValues } from '../../../js/ast/control/module.f.js'
 import { after, declared } from '../../../js/ast/unique/module.f.js'
@@ -301,8 +301,9 @@ const chosen = (base, uses) => block => {
     /** @type {Block} */
     const inlined = size(gone) === 0 ? block : {
         statements: block.statements.flatMap(/** @returns {readonly Statement[]} */ (s, k) => {
+            if (s[0] !== 'define') { return [s] }
             const c = calls[Number(k)]
-            return c !== null ? [['define', /** @type {BindingId} */ (s[1]), c[1], 'required']] : s[0] === 'define' && mapGet(gone, s[1]) === true ? [] : [s]
+            return c !== null ? [['define', s[1], c[1], 'required']] : mapGet(gone, s[1]) === true ? [] : [s]
         }),
         exit: block.exit,
     }
@@ -345,7 +346,8 @@ const decided = block => {
         } else {
             const { exit } = arm
             if (exit[0] !== 'yield') { return { statements: [...flat(parts), ...arm.statements], exit } }
-            const names = /** @type {readonly BindingId[]} */ (s[1])
+            assert(s[0] === 'if')
+            const names = s[1]
             parts = { first: [...arm.statements, ...names.map(/** @returns {Statement} */ (id, k) => ['define', id, exit[1][Number(k)], 'required'])], tail: parts }
         }
     }
@@ -399,9 +401,9 @@ const taken = (base, body) => {
             if (s[0] !== 'define') { return [s] }
             if (mapGet(same, s[1]) !== undefined) { return [] }
             if (mapGet(parts, s[1]) === undefined) { return [s] }
-            const was = /** @type {readonly Value[]} */ (itemsOf(/** @type {_Use} */ (mapGet(uses, s[1])).made))
-            const now = /** @type {readonly Value[]} */ (itemsOf(s[2]))
-            const first = /** @type {number} */ (rangeOf(base, s[1]))
+            const was = assertNotNullish(itemsOf(assertNotNullish(mapGet(uses, s[1])).made))
+            const now = assertNotNullish(itemsOf(s[2]))
+            const first = assertNotNullish(rangeOf(base, s[1]))
             return was.flatMap(/** @returns {readonly Statement[]} */ (item, k) => atom(item) ? [] : [['define', first + k, now[Number(k)], 'required']])
         }),
         exit: block.exit,
