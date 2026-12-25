@@ -155,6 +155,10 @@ export const proof = {
         assertStructurallySame(made(answers([define(2, choice(ref(0), array(1), array(2))), ['block', [3], yields(ref(1))]], sum(item(ref(2), 0), ref(3)))),
             answers([], ['if', ref(0), copy(0), copy(1)]))
     },
+    // A captured `undefined` is the item, as any other reading is.
+    capturedUndefined: () => assertStructurallySame(
+        made(answers([define(2, thunk(array(ref(6)), { captures: [{ binding: 6, value: undefined }] })), define(3, ['()', ref(2), []])], item(ref(3), 0))),
+        answers([], undefined)),
     // Only a function of nothing that answers a choice of arrays, called once with nothing, is its answer.
     notCalled: () => {
         const two = choice(ref(0), array(1), array(2))

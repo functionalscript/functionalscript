@@ -110,8 +110,13 @@ const answerOf = v => {
     if (body.statements.length !== 0 || body.exit[0] !== 'return') { return null }
     const answer = body.exit[2]
     if (leavesOf(answer, leafLimit) === null || bound(answer) !== 0 || !captures.every(c => atom(c.value))) { return null }
-    const given = captures.reduce((m, c) => mapSet(m, c.binding, c.value), /** @type {PersistentMap<BindingId, Value>} */ (empty))
-    const { exit } = mapValues(x => x instanceof Array && x[0] === 'ref' && mapGet(given, x[1]) !== undefined ? mapGet(given, x[1]) : x)(yielding(answer))
+    const given = captures.reduce((m, c) => mapSet(m, c.binding, [c.value]), /** @type {PersistentMap<BindingId, readonly [Value]>} */ (empty))
+    /** A captured value may be `undefined`, so each is in an array. @type {(x: Value) => Value} */
+    const filled = x => {
+        const value = x instanceof Array && x[0] === 'ref' ? mapGet(given, x[1]) : undefined
+        return value === undefined ? x : value[0]
+    }
+    const { exit } = mapValues(filled)(yielding(answer))
     assert(exit[0] === 'yield')
     return [exit[1][0]]
 }
