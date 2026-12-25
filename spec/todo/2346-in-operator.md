@@ -66,7 +66,7 @@ inventory already. An index-like string, `"0"`, is an ordinary key.
 own: `true` for an enumerable own entry, one holding `undefined` included,
 `false` otherwise. For `null`, `undefined` and every
 primitive it throws, as JavaScript's `TypeError` does; the thrown value's
-text is free, since [failure is one outcome](../principles/README.md#failure-is-one-outcome).
+text is free, since [failure is one outcome](../principles/failure/README.md).
 This is JavaScript's answer for every value the language can build: a
 FunctionalScript value owns no non-enumerable string key outside the
 inventory, and the chain adds only inventory names, so for an admitted key

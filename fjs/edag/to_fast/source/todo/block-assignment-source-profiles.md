@@ -25,7 +25,7 @@ export default (() => {
 ```
 
 The value is `[1, 1]`. Replacing the query must preserve required lookup
-failures and successful results. The [failure policy](../../../../../spec/principles/README.md#failure-is-one-outcome)
+failures and successful results. The [failure policy](../../../../../spec/principles/failure/README.md)
 does not require preserving which failure wins or its diagnostic payload.
 Optional calls must skip argument writes and retain the previous binding values.
 

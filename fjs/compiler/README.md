@@ -194,7 +194,7 @@ remain the boundary for a direct JSON document, emitting it as a default export.
 Named exports use existing `const` binding rules and form the result object in
 lexicographic key order. Source initializers remain ordered in the AST; the EDAG
 preserves dependencies and required evaluations under the specification's
-[failure-equivalence rule](../../spec/principles/README.md#failure-is-one-outcome).
+[failure-equivalence rule](../../spec/principles/failure/README.md).
 
 See [examples/input.f.js](./examples/input.f.js).
 

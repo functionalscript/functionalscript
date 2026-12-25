@@ -163,7 +163,7 @@ which is refused as a read but accepted as a call) is an included page with a
    - `●` `in`
    - `◌` `==` `!=` (refused by design); `●` unary `+`; `◌` comma
 7. **Conversions**
-   - `●` `Number(...)`; `○` `String(...)`; `◌` other call shapes ([refused by design](../principles/README.md#operators-and-functions))
+   - `●` `Number(...)`; `○` `String(...)`; `◌` other call shapes ([refused by design](../principles/operators-and-functions/README.md))
 8. **Property access**
    - `●` Own-property read; `●` [optional chaining](./2335-optional-chaining.md)
    - `●` Reading an entry at run time (the `entry` helper, presence included)

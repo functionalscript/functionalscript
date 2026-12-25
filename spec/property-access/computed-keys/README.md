@@ -40,7 +40,7 @@ a `bigint` still throws.
 
 The base and the key are both evaluated, as in JavaScript, though not in a
 promised order: where both fail, which fails first is no observation
-([failure is one outcome](../../principles/README.md#failure-is-one-outcome)).
+([failure is one outcome](../../principles/failure/README.md)).
 
 `a?.[Number(i)]` evaluates the key only where `a` is neither `null` nor
 `undefined` ([optional chaining](../optional-chaining/README.md)).
