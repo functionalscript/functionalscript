@@ -26,6 +26,7 @@ import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { basename, isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { isUnitName } from '../module.f.js'
 
 const host = fileURLToPath(new URL('.', import.meta.url))
 
@@ -70,7 +71,7 @@ const ltoFlags = (cc, jobs) => {
  * @type {(dir: string, options?: BuildOptions) => Promise<readonly (readonly [string, number])[]>}
  */
 export const build = async (dir, { cc = 'clang', out = join(dir, 'program'), jobs = availableParallelism(), flags = ['-O2'], lto = true, pgo } = {}) => {
-    const units = readdirSync(dir).filter(x => /^program(\.\d+)?\.c$/.test(x)).map(x => join(dir, x))
+    const units = readdirSync(dir).filter(x => isUnitName(x)).map(x => join(dir, x))
     if (units.length === 0) { throw new Error(`${dir}: no program.c`) }
     /** @type {readonly string[]} */
     const files = [...units, ...parts]

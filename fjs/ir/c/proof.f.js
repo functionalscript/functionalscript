@@ -12,7 +12,7 @@ import { assert, assertEq, assertError, assertOk } from '../../asserts/module.f.
 import { add, call, f64, fn, lit, own, sealed, signature, u, unit } from '../module.f.js'
 import { check } from '../check/module.f.js'
 import { hosted, made, modules } from './testlib.f.js'
-import { emit, emitUnits, header, memoryPrelude, prelude } from './module.f.js'
+import { emit, emitUnits, header, isUnitName, memoryPrelude, prelude } from './module.f.js'
 
 /** The C text of a module that the checker takes. @type {(m: Module) => string} */
 const text = m => assertOk(emit(assertOk(check(m))))
@@ -1471,6 +1471,13 @@ export const proof = {
         '    fjsl_0 = fjsi_11_test_3a_str_make(UINT32_C(256), UINT32_C(2));',
         '}',
     ])),
+    // The units are told from the headers, the objects and any other file of a directory.
+    isUnitName: () => {
+        const { files } = assertOk(emitUnits(assertOk(check(made)), false, 4))
+        assertEq(files.filter(([file]) => isUnitName(file)).length, files.length - 1)
+        assertEq(['program.c', 'program.1.c', 'program.12.c'].every(isUnitName), true)
+        assertEq(['program', 'program.h', 'program.internal.h', 'program.0.c', 'program.01.c', 'program.x.c', 'program..c', 'program.-1.c', 'program.1.5.c', 'program.1.o', 'program.1.clang.o', 'host.c', 'my.program.c'].some(isUnitName), false)
+    },
     units: () => {
         const { files, sizes } = assertOk(emitUnits(assertOk(check(made)), false, 4))
         // one function, so one unit of functions

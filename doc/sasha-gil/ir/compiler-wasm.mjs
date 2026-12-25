@@ -1,6 +1,6 @@
 /** @module */
 // Run from the repository root. See compiler-wasm.md for the protocol.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { runNodeEffect } from '../../../fjs/effects/node/module.mjs'
 import { resolve } from '../../../fjs/compiler/edag/module.f.js'
@@ -13,7 +13,7 @@ import { lifetime } from '../../../fjs/ir/lifetime/module.f.js'
 import { check } from '../../../fjs/ir/check/module.f.js'
 import { assume } from '../../../fjs/ir/assume/module.f.js'
 import { emit } from '../../../fjs/ir/wasm/module.f.js'
-import { emitUnits, header } from '../../../fjs/ir/c/module.f.js'
+import { emitUnits, header, isUnitName } from '../../../fjs/ir/c/module.f.js'
 import { code, write } from '../../../fjs/media/wasm/binary/write/module.f.js'
 import { contractFactory } from '../../../fjs/ir/host/js/module.mjs'
 import { loadProgram } from '../../../fjs/ir/l0/host/load.mjs'
@@ -139,26 +139,22 @@ const bodySizes = w => {
     return w.functions.map((f, k) => /** @type {const} */ ([names.get(k + imported) ?? `#${k + imported}`, code(f).length]))
 }
 
-/**
- * What a target makes of a checked module: the output, its size in bytes and the size of each function, by its name.
- *
- * @template T
- * @typedef {(checked: import('../../../fjs/ir/types.ts').Checked) => readonly [T, number, readonly (readonly [string, number])[]]} Emitted
- */
-
-/** @type {Emitted<Uint8Array<ArrayBuffer>>} */
+/** @type {import('./compiler-wasm.types.ts').Emitted<Uint8Array<ArrayBuffer>>} */
 const toWasm = checked => {
     const w = emit(checked, true, reasons)
     const bytes = Uint8Array.from(write(w))
     return [bytes, bytes.length, bodySizes(w)]
 }
 
-/** @type {Emitted<readonly (readonly [string, string])[]>} */
+/** @type {import('./compiler-wasm.types.ts').Emitted<readonly (readonly [string, string])[]>} */
 const toC = checked => {
     const { files, sizes } = take('C', emitUnits(checked, false, unitCount))
     const all = [...files, /** @type {const} */ (['program.h', take('program.h', header(checked))])]
     return [all, all.reduce((n, [, text]) => n + text.length, 0), sizes]
 }
+
+/** The start of the name of an export's body, which its bracket calls. */
+const bracketed = 'bracket.body.'
 
 /**
  * The output of a round, each limit in `limits` by name, else `inlineLimit`:
@@ -166,7 +162,7 @@ const toC = checked => {
  * halved, and keeps the others as `made`, what the rounds before made them.
  * Where a body passes the budget, the next round halves its limit.
  *
- * @type {<T>(emitted: Emitted<T>, round: number, limits: ReadonlyMap<string, number>, made: ReadonlyMap<string, import('../../../fjs/ir/types.ts').Fn>, halved: ReadonlySet<string>) => T}
+ * @type {<T>(emitted: import('./compiler-wasm.types.ts').Emitted<T>, round: number, limits: ReadonlyMap<string, number>, made: ReadonlyMap<string, import('../../../fjs/ir/types.ts').Fn>, halved: ReadonlySet<string>) => T}
  */
 const compileRound = (emitted, round, limits, made, halved) => {
     const lowered = take('lower', lowerMade({}, { ...runtime, inlineLimit: name => limits.get(name) ?? inlineLimit, reuse: name => halved.has(name) ? undefined : made.get(name) })(fast))
@@ -178,7 +174,7 @@ const compileRound = (emitted, round, limits, made, halved) => {
     const [output, size, sizes] = emitted(trusting ? assume(checked) : checked)
     mark('emit', [round, size])
     // An export's body is in its bracket, which the Heap's enter and leave wrap.
-    const over = sizes.filter(([, n]) => n > budget).map(([name, n]) => /** @type {const} */ ([name.replace(/^bracket\.body\./, ''), n]))
+    const over = sizes.filter(([, n]) => n > budget).map(([name, n]) => /** @type {const} */ ([name.startsWith(bracketed) ? name.slice(bracketed.length) : name, n]))
     if (over.length === 0) { return output }
     mark('over budget', over)
     for (const [name] of over) {
@@ -191,6 +187,8 @@ if (target === 'c') {
     const dir = /** @type {string} */ (out)
     const files = compileRound(toC, 1, new Map(), new Map(), new Set())
     mkdirSync(dir, { recursive: true })
+    // The build takes every unit in the directory: one of an earlier run with more units would define functions twice.
+    for (const name of readdirSync(dir)) { if (isUnitName(name)) { rmSync(join(dir, name)) } }
     for (const [name, text] of files) { writeFileSync(join(dir, name), text) }
     mark('out', [dir, files.length])
     process.exit(0)

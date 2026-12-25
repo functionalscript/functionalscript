@@ -1254,6 +1254,22 @@ export const emit = (m, debug = false) => {
     ].join('\n'))
 }
 
+/**
+ * Whether a file is a translation unit that {@link emitUnits} names:
+ * `program.c`, or `program.1.c` and on. A build takes each one that it finds
+ * in a directory, and what writes a module there removes the ones of
+ * another module first.
+ *
+ * @type {(file: string) => boolean}
+ */
+export const isUnitName = file => {
+    const [name, k, ...rest] = file.split('.')
+    if (name !== 'program') { return false }
+    if (rest.length === 0) { return k === 'c' }
+    const n = Number(k)
+    return rest.length === 1 && rest[0] === 'c' && Number.isInteger(n) && n > 0 && `${n}` === k
+}
+
 /** The name of the shared header of a module of several translation units. */
 const sharedHeader = /** @type {const} */ ('program.internal.h')
 
