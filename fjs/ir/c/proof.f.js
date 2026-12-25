@@ -10,11 +10,11 @@
  */
 
 import { assert, assertEq, assertError, assertOk } from '../../asserts/module.f.js'
-import { add, call, f64, fn, lit, own, sealed, signature, u, unit } from '../module.f.js'
+import { generate } from '../../types/array/generate/module.f.js'
+import { add, call, f64, fn, get, if_, let_, lit, lt, own, sealed, signature, u, unit } from '../module.f.js'
 import { hosted, made, modules } from './testlib.f.js'
 import { cChecked, ownedReadyOf, wasmChecked } from '../pipeline/module.f.js'
 import { emit, emitUnits, header, isUnitName, memoryPrelude, prelude } from './module.f.js'
-import { generate } from '../../types/array/generate/module.f.js'
 
 /** What the WASM emitter reads of a module that has its own `dup` and `drop`. */
 const ownedWasm = ownedReadyOf(wasmChecked)
@@ -1777,6 +1777,20 @@ export const proof = {
         assert(first.includes('    fjsc_496_s496 = ') && second.startsWith('1(void) {\n    fjsc_497_s497 = '), text)
         assert(second.includes('    fjsc_996_s996 = ') && third.startsWith('2(void) {\n    fjsc_997_s997 = '), text)
         assert(third.endsWith('\n}\n\nvoid fjs_init(void) {\n    fjsp_0();\n    fjsp_1();\n    fjsp_2();\n}\n'), third)
+    },
+    // The spaces before a line stop at 32, however deep the arm that it is in: a chain of arms has as many characters
+    // more with each arm.
+    indented: () => {
+        /** @type {(depth: number) => string} */
+        const chain = depth => body({
+            imports: [],
+            functions: [['f', fn([['x', f64]], f64, x => generate(depth, i => i).reduce((y, i) => if_(lt(x, lit(f64, i)), let_(`t${i}`, add(x, x), if_(lt(get(`t${i}`), x), y, get(`t${i}`))), x), x))]],
+            exports: ['f'],
+        })
+        const spaces = chain(20).split('\n').map(l => l.length - l.trimStart().length)
+        assertEq(spaces.reduce((a, b) => a > b ? a : b, 0), 32)
+        const [ten, twenty, thirty] = [chain(110).length, chain(120).length, chain(130).length]
+        assertEq(thirty - twenty, twenty - ten)
     },
     refusals: {
         units: () => {
