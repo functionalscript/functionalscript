@@ -17,7 +17,7 @@ export const proof = {
     },
     // A node that is shared stays shared, and an equal one stays apart.
     shared: () => {
-        const a = { k: 1 }
+        const a = /** @type {const} */ ({ k: 1 })
         const b = /** @type {const} */ ([a])
         const [x, y, z, w] = /** @type {readonly any[]} */ (unpack(pack([a, b, b, { k: 1 }])))
         assertEq(y, z)

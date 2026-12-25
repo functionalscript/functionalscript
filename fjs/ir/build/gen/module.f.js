@@ -44,7 +44,7 @@ export const hostData = /** @type {const} */ ('fjs/ir/c/host/embedded/gen.files.
 const hostNames = /** @type {const} */ (['host.h', 'effects.h', 'host.c', 'effects.c', 'main.c'])
 
 /** The characters of data past which a file of L1's statements takes no more. */
-const partMost = 90_000
+const partMost = /** @type {const} */ (90_000)
 
 /** The texts of the files at `paths`, by their paths. @type {(paths: readonly string[]) => Effect<ReadFile, _Texts, IoChannel>} */
 const texts = paths => foldStep(pureOk(paths), /** @type {_Texts} */ (noTexts), path => read =>
