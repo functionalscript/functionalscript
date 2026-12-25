@@ -319,6 +319,13 @@ const chosen = (base, uses) => block => {
 /** The statements of the parts of a block, the last part first in the list. @type {(parts: List<readonly Statement[]>) => readonly Statement[]} */
 const flat = parts => toArray(parts).toReversed().flat()
 
+/** The arm that a statement chooses by a written boolean, where the arm does not end in a loop. @type {(s: Statement) => Block | null} */
+const armOf = s => {
+    if (s[0] !== 'if' || typeof s[2] !== 'boolean') { return null }
+    const arm = s[2] ? s[3] : s[4]
+    return arm.exit[0] === 'loop' ? null : arm
+}
+
 /**
  * A block's statements with each choice by a written boolean replaced by
  * the arm it chooses: the arm's statements, then a definition for each
@@ -328,12 +335,6 @@ const flat = parts => toArray(parts).toReversed().flat()
  * @type {(block: Block) => Block}
  */
 const decided = block => {
-    /** The arm that a statement chooses by a written boolean, where the arm does not end in a loop. @type {(s: Statement) => Block | null} */
-    const armOf = s => {
-        if (s[0] !== 'if' || typeof s[2] !== 'boolean') { return null }
-        const arm = s[2] ? s[3] : s[4]
-        return arm.exit[0] === 'loop' ? null : arm
-    }
     if (!block.statements.some(s => armOf(s) !== null)) { return block }
     /** @type {List<readonly Statement[]>} */
     let parts = null
