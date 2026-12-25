@@ -24,6 +24,9 @@ export type NonEmpty<T> = {
     readonly tail: List<T>
 }
 
+/** A list of cells alone, with no array, thunk or concatenation in it. */
+export type Cells<T> = { readonly first: T, readonly tail: Cells<T> } | null
+
 export type Concat<T> = {
     readonly head: List<T>
     readonly tail: List<T>

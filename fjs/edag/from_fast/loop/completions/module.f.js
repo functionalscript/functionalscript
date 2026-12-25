@@ -14,6 +14,7 @@
  */
 
 import { assertNotNullish } from '../../../../asserts/module.f.js'
+import { prepend } from '../../../../types/list/module.f.js'
 import { toArray } from '../../../../types/list/alt/module.f.js'
 import { empty as noLoopTargets } from '../../../../types/ref_map/module.f.js'
 import { fromValues, values } from '../../../../types/set/module.f.js'
@@ -67,7 +68,7 @@ const loopInventory = root => {
             ] : statement[0] === 'loop' ? [/** @type {_InventoryTask} */ ({ kind: 'loop', loop: statement[1], ancestors: task.ancestors })] : [])
         /** @type {readonly _InventoryTask[]} */
         const tasks = [...statements, ...(task.block.exit[0] === 'loop' ? [/** @type {const} */ ({ kind: 'loop', loop: task.block.exit[1], ancestors: task.ancestors })] : [])]
-        work = tasks.reduceRight((tail, first) => ({ first, tail }), work)
+        work = prepend(tasks, work)
     }
     return toArray(entries).toReversed()
 }

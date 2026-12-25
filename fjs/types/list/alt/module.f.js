@@ -30,6 +30,16 @@ const plainLength = list => {
     return count
 }
 
+/** The first `n` items of a plain chain, one to three. @type {<T>(list: NonEmpty<T>, n: number) => readonly T[]} */
+const few = (list, n) => {
+    if (n === 1) { return [list.first] }
+    const second = /** @type {typeof list} */ (list.tail)
+    return n === 2 ? [list.first, second.first] : [list.first, second.first, /** @type {typeof list} */ (second.tail).first]
+}
+
+/** The chain after its first `n` items. @type {<T>(list: List<T>, n: number) => List<T>} */
+const after = (list, n) => n === 0 ? list : after(/** @type {NonEmpty<any>} */ (list).tail, n - 1)
+
 /**
  * The first `n` items of a plain chain, `n` at least one, as an array, and
  * the cells after them: two halves, each made the same way, put together,
@@ -39,16 +49,15 @@ const plainLength = list => {
  * @type {<T>(list: NonEmpty<T>, n: number) => readonly [readonly T[], List<T>]}
  */
 const halves = (list, n) => {
-    if (n === 1) { return [[list.first], list.tail] }
-    const second = /** @type {typeof list} */ (list.tail)
-    if (n === 2) { return [[list.first, second.first], second.tail] }
-    const third = /** @type {typeof list} */ (second.tail)
-    if (n === 3) { return [[list.first, second.first, third.first], third.tail] }
+    if (n <= 3) { return [few(list, n), after(list, n)] }
     const half = n >> 1
     const [left, rest] = halves(list, half)
-    const [right, after] = halves(/** @type {typeof list} */ (rest), n - half)
-    return [[...left, ...right], after]
+    const [right, last] = halves(/** @type {typeof list} */ (rest), n - half)
+    return [[...left, ...right], last]
 }
+
+/** The `n` items of a plain chain, `n` at least one. @type {<T>(list: NonEmpty<T>, n: number) => readonly T[]} */
+const items = (list, n) => n <= 3 ? few(list, n) : halves(list, n)[0]
 
 /**
  * The items of `list` as one array. A sole array chunk comes back itself,
@@ -61,21 +70,21 @@ export const toArray = list => {
     // a plain chain of cons cells, the most common list built in a loop, is
     // read without its chunks
     const plain = plainLength(list)
-    if (plain > 0) { return halves(/** @type {NonEmpty<any>} */ (list), plain)[0] }
+    if (plain > 0) { return items(/** @type {NonEmpty<any>} */ (list), plain) }
     /** @typedef {typeof list extends List<infer T> ? T : never} T */
     /** The chunks, the last first. @type {List<readonly T[]>} */
     let found = null
     let count = 0
     let rest = list
     /** What follows `rest`, the nearest first. @type {List<List<T>>} */
-    let after = null
+    let pending = null
     while (true) {
         const value = trampoline(rest)
         if (value === null) {
-            if (after === null) { break }
-            const n = /** @type {NonEmpty<List<T>>} */ (after)
+            if (pending === null) { break }
+            const n = /** @type {NonEmpty<List<T>>} */ (pending)
             rest = n.first
-            after = n.tail
+            pending = n.tail
             continue
         }
         if (value instanceof Array) {
@@ -85,7 +94,7 @@ export const toArray = list => {
             continue
         }
         if ('head' in value) {
-            after = { first: value.tail, tail: after }
+            pending = { first: value.tail, tail: pending }
             rest = value.head
             continue
         }
@@ -94,5 +103,5 @@ export const toArray = list => {
         rest = value.tail
     }
     if (found === null) { return [] }
-    return count === 1 ? found.first : halves(found, count)[0].toReversed().flat()
+    return count === 1 ? found.first : items(found, count).toReversed().flat()
 }

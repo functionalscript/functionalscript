@@ -40,6 +40,7 @@ import { assert, assertNotNullish } from '../../../asserts/module.f.js'
 import { isSpread } from '../../../js/ast/module.f.js'
 import { children, countNodes, foldNodes, mapBlocks, mapOwnBlocks, mapOwnValues, mapValues } from '../../../js/ast/control/module.f.js'
 import { after, declared } from '../../../js/ast/unique/module.f.js'
+import { prepend } from '../../../types/list/module.f.js'
 import { toArray } from '../../../types/list/alt/module.f.js'
 import { empty, mapEntries, mapGet, mapSet, size } from '../../../types/map/module.f.js'
 
@@ -181,7 +182,7 @@ const copyable = block => {
                 if (node[0] === 'function') { return false }
             } else if (node.exit[0] === 'loop' || node.statements.some(s => s[0] === 'loop')) { return false }
         }
-        work = children(node).reduceRight((/** @type {_Work} */ tail, first) => ({ first, tail }), link.tail)
+        work = prepend(children(node), link.tail)
     }
     return true
 }
