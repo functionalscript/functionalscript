@@ -483,6 +483,39 @@ export type Scope = {
      * three are the very ones it was made of, and otherwise makes its own.
      */
     readonly prepared?: Prepared | undefined
+    /**
+     * The checker's view of `locals`, which `withLocals` (`check/`) keeps
+     * as a producer adds locals to a scope. The checker uses it only where
+     * it is of the very `locals` and `imports` of the scope, and otherwise
+     * makes its own.
+     */
+    readonly localsView?: LocalsView | undefined
+    /**
+     * The checker's view of `labels`, which `withLabels` (`check/`) keeps
+     * as a producer adds labels to a scope. The checker uses it only where
+     * it is of the very `labels` and `result` of the scope.
+     */
+    readonly labelsView?: LabelsView | undefined
+}
+
+/** What the checker makes of a scope's labels and result. The contract is {@link Prepared}'s. */
+export type LabelsView = {
+    readonly of: Scope['labels']
+    readonly result: Type | undefined
+    readonly labels: OrderedMap<ScopeLabel>
+}
+
+/**
+ * What the checker makes of a scope's locals. The contract is
+ * {@link Prepared}'s: only the checker makes one, and the list in `of`
+ * never changes after it.
+ */
+export type LocalsView = {
+    readonly of: readonly Param[]
+    readonly imports: Scope['imports']
+    readonly types: OrderedMap<Type>
+    /** Why a local may not hold a value of its type, the first that may not, or `null`. */
+    readonly why: string | null
 }
 
 /**
