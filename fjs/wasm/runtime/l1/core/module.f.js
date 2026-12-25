@@ -281,6 +281,15 @@ const bigintPair = (x, y) => {
 const numbers = (a, b) => kind(a) === NUMBER && kind(b) === NUMBER
 
 /**
+ * Whether both operands are strings: the fast path of each relational
+ * operator, which compares them by units as they are, since a string is
+ * its own primitive.
+ *
+ * @type {(a: unknown, b: unknown) => boolean}
+ */
+const strings = (a, b) => kind(a) === STRING && kind(b) === STRING
+
+/**
  * The `+` operator: a string when either primitive is a string, else a
  * sum of two numbers or two bigints. Both primitives are taken before
  * either is converted, the left first.
@@ -534,6 +543,7 @@ const less = (a, b) => {
  */
 export const lessThan = (a, b) => {
     if (numbers(a, b)) { return asNumber(a) < asNumber(b) }
+    if (strings(a, b)) { return stringLess(a, b) }
     const pa = toPrimitive(a, false)
     return less(pa, toPrimitive(b, false)) === 1
 }
@@ -545,6 +555,7 @@ export const lessThan = (a, b) => {
  */
 export const greaterThan = (a, b) => {
     if (numbers(a, b)) { return asNumber(a) > asNumber(b) }
+    if (strings(a, b)) { return stringLess(b, a) }
     const pa = toPrimitive(a, false)
     return less(toPrimitive(b, false), pa) === 1
 }
@@ -556,6 +567,7 @@ export const greaterThan = (a, b) => {
  */
 export const lessThanOrEqual = (a, b) => {
     if (numbers(a, b)) { return asNumber(a) <= asNumber(b) }
+    if (strings(a, b)) { return !stringLess(b, a) }
     const pa = toPrimitive(a, false)
     return less(toPrimitive(b, false), pa) === 0
 }
@@ -567,6 +579,7 @@ export const lessThanOrEqual = (a, b) => {
  */
 export const greaterThanOrEqual = (a, b) => {
     if (numbers(a, b)) { return asNumber(a) >= asNumber(b) }
+    if (strings(a, b)) { return !stringLess(a, b) }
     const pa = toPrimitive(a, false)
     return less(pa, toPrimitive(b, false)) === 0
 }
