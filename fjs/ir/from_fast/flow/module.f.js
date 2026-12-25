@@ -73,7 +73,7 @@ export const returned = (scope, x) => {
 /** What a binding stands for, or `null` for one from outside the function. @type {(scope: _Scope, b: BindingId) => _Meaning | null} */
 export const meaning = (scope, b) => {
     // a loop, not `find`: a scope holds many bindings, and each name that a function reads is looked for here
-    for (const m of scope.bindings) { if (m[0] === b) { return m[1] } }
+    for (const [x, m] of scope.bindings) { if (x === b) { return m } }
     return scope.outer(b)
 }
 
