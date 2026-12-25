@@ -47,6 +47,7 @@ import { at, fromEntries } from '../../types/ordered_map/module.f.js'
 import { add as addName, empty as noNames, fromValues, has, values as setValues } from '../../types/set/module.f.js'
 import { records } from '../records/module.f.js'
 import { inline as inlineHinted } from '../inline/module.f.js'
+import { contains, fromValues as stringSet } from '../../types/string_set/module.f.js'
 import { literals } from './literals/module.f.js'
 import { valueExports } from './values/module.f.js'
 import { forOfLoops } from '../../edag/to_fast/source/for_of/module.f.js'
@@ -1882,9 +1883,9 @@ const lowerLoops = (signatures, runtime) => ({ statements, exit }, imports) => {
  * @type {(signatures: Readonly<Record<string, Signature>>, runtime?: _LowerRuntime) => (fast: Block, imports?: readonly AstImport[]) => Result<_Made, string>}
  */
 export const lowerMade = (signatures, runtime = null) => (fast, imports = []) => {
-    const typed = Object.keys(signatures)
+    const typed = stringSet(Object.keys(signatures))
     // Only a program exports what the table does not name, and so a value.
-    const module = runtime?.l1 === undefined ? fast : valueExports(k => typed.includes(k))(fast)
+    const module = runtime?.l1 === undefined ? fast : valueExports(k => contains(k)(typed))(fast)
     return lowerLoops(signatures, runtime)(forOfLoops(module), imports)
 }
 
