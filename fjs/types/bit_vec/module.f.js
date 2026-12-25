@@ -711,7 +711,7 @@ const wordBytes = (length, word) => {
     const padded = word * 2 ** (count * 8 - length)
     const high = Math.floor(padded / 0x100_0000)
     const low = padded % 0x100_0000
-    const bytes = [high >> 16, high >> 8 & 0xFF, high & 0xFF, low >> 16, low >> 8 & 0xFF, low & 0xFF]
+    const bytes = /** @type {const} */ ([high >> 16, high >> 8 & 0xFF, high & 0xFF, low >> 16, low >> 8 & 0xFF, low & 0xFF])
     return count === 6 ? bytes : bytes.slice(6 - count)
 }
 
