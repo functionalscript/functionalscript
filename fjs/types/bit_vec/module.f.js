@@ -694,22 +694,49 @@ const numberList = map(v => Number(v))
 export const u8List = bo =>
     compose(tailPaddedUintChunkList(bo)(8n))(numberList)
 
-/** The bits of a vector that are read out of its `bigint` at a time: whole bytes, and exact as a `number`. */
+/** The bits of a block that are read out of its `bigint` at a time: whole bytes, and exact as a `number`. */
 const wordBits = /** @type {const} */ (48n)
+
+const wordMask = mask(wordBits)
 
 /**
  * The bytes of a word of at most {@link wordBits} bits, most significant
- * first, a partial last one zero-padded in its low bits.
+ * first, a partial last one zero-padded in its low bits. The word is cut into
+ * two halves of 24 bits, whose bytes are integer operations.
  *
- * @type {(word: Unpacked) => readonly number[]}
+ * @type {(length: number, word: number) => readonly number[]}
  */
-const wordBytes = ({ length, uint }) => {
-    const count = Number(roundUp8(length) >> 3n)
-    const padded = Number(uint) * 2 ** (count * 8 - Number(length))
-    return generate(count, k => Math.floor(padded / 256 ** (count - 1 - k)) % 256)
+const wordBytes = (length, word) => {
+    const count = Math.ceil(length / 8)
+    const padded = word * 2 ** (count * 8 - length)
+    const high = Math.floor(padded / 0x100_0000)
+    const low = padded % 0x100_0000
+    const bytes = [high >> 16, high >> 8 & 0xFF, high & 0xFF, low >> 16, low >> 8 & 0xFF, low & 0xFF]
+    return count === 6 ? bytes : bytes.slice(6 - count)
 }
 
-const wordsMsb = unpackChunkList(msb)(wordBits)
+/** The bits of a vector whose bytes are made as one array: few enough that a shift of them costs little. */
+const blockBits = /** @type {const} */ (768n)
+
+const upWords = divUp(wordBits)
+
+/**
+ * The bytes of a block of at least one bit and at most {@link blockBits},
+ * most significant first, a partial last one zero-padded in its low bits.
+ *
+ * @type {(block: Unpacked) => readonly number[]}
+ */
+const blockBytes = ({ length, uint }) => {
+    const whole = upWords(length) - 1n
+    // the bits under the whole words, the last word's
+    const last = length - whole * wordBits
+    return [
+        ...generate(Number(whole), k => wordBytes(48, Number(uint >> last + (whole - 1n - BigInt(k)) * wordBits & wordMask))),
+        wordBytes(Number(last), Number(uint & mask(last))),
+    ].flat()
+}
+
+const blocksMsb = unpackChunkList(msb)(blockBits)
 
 /**
  * `u8List(msb)`: the bytes of a vector, most significant first. A trailing
@@ -719,7 +746,7 @@ const wordsMsb = unpackChunkList(msb)(wordBits)
  *
  * @type {(v: Vec) => Thunk<number>}
  */
-export const u8ListMsb = v => flatMap(wordBytes)(wordsMsb(unpack(v)))
+export const u8ListMsb = v => flatMap(blockBytes)(blocksMsb(unpack(v)))
 
 /**
  * {@link u8ListMsb}'s bytes as an array, for a caller that holds them all
