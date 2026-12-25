@@ -34,8 +34,9 @@ import { errorTable } from '../../from_fast/link/module.f.js'
 import { readL1 } from '../../from_fast/bundle/module.mjs'
 import { l1Runtime, l1Whole, sourceOf } from '../../from_fast/testlib.f.js'
 import { lifetime } from '../../lifetime/module.f.js'
-import { emit, header } from '../module.f.js'
+import { emit, emitUnits, header } from '../module.f.js'
 import { pack } from '../../runtime/string/short.f.js'
+import { build, hasLto } from './build.mjs'
 import { admitted, written } from './text/module.f.js'
 
 /** The compilers of the machine: clang and gcc, where each answers `--version`. */
@@ -354,27 +355,38 @@ export const proof = {
         if (compilers.length === 0) { return }
         const path = new URL('./cli.f.js', import.meta.url).href
         const checked = await programOf(fileURLToPath(path))
-        builds(checked, [], ['effects.c', 'main.c'], (exe, dir, cc) => {
-            const work = join(dir, 'work')
-            for (const run of cliRuns) {
-                const args = run.map(x => x.replaceAll('@', work))
-                tree(dir)
-                const expected = onNode(path, args, work)
-                tree(dir)
-                const ran = spawnSync(exe, args, { encoding: 'utf8', cwd: work })
-                assert.deepEqual([ran.status, ran.stdout, ran.stderr], expected, `${cc} ${args.join(' ')}`)
-            }
-            // A stream that takes no bytes ends the run, whose exit code says so.
-            if (existsSync('/dev/full')) {
-                const full = openSync('/dev/full', 'w')
-                try {
-                    const ran = spawnSync(exe, ['in.txt', 'd', './d/a.txt'], { encoding: 'utf8', cwd: join(dir, 'work'), stdio: ['ignore', full, 'pipe'] })
-                    assert.deepEqual([ran.status, ran.stderr], [1, 'fjs: trap: effects: write to stdout failed\n'], cc)
-                } finally {
-                    closeSync(full)
+        // as the compiler is built: several translation units, each compiled on its own
+        const root = mkdtempSync(join(tmpdir(), 'fjs-c-cli-'))
+        try {
+            const dir = join(root, 'units')
+            mkdirSync(dir)
+            for (const [name, text] of [...assertOk(emitUnits(checked, false, 4)).files, /** @type {const} */ (['program.h', assertOk(header(checked))])]) { writeFileSync(join(dir, name), text) }
+            for (const cc of compilers) {
+                const exe = join(root, cc)
+                await build(dir, { cc, out: exe, lto: hasLto(cc) })
+                const work = join(root, 'work')
+                for (const run of cliRuns) {
+                    const args = run.map(x => x.replaceAll('@', work))
+                    tree(root)
+                    const expected = onNode(path, args, work)
+                    tree(root)
+                    const ran = spawnSync(exe, args, { encoding: 'utf8', cwd: work })
+                    assert.deepEqual([ran.status, ran.stdout, ran.stderr], expected, `${cc} ${args.join(' ')}`)
+                }
+                // A stream that takes no bytes ends the run, whose exit code says so.
+                if (existsSync('/dev/full')) {
+                    const full = openSync('/dev/full', 'w')
+                    try {
+                        const ran = spawnSync(exe, ['in.txt', 'd', './d/a.txt'], { encoding: 'utf8', cwd: work, stdio: ['ignore', full, 'pipe'] })
+                        assert.deepEqual([ran.status, ran.stderr], [1, 'fjs: trap: effects: write to stdout failed\n'], cc)
+                    } finally {
+                        closeSync(full)
+                    }
                 }
             }
-        })
+        } finally {
+            rmSync(root, { recursive: true, force: true })
+        }
     },
     // Each file command gives the code and the message of Node's runner for a path that it refuses.
     failures: async () => {

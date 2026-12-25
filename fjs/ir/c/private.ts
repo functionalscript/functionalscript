@@ -127,3 +127,25 @@ export type _Sequence = {
 
 /** What writes a term, which the functions that `term` calls are handed, since they call it too. */
 export type _EmitTerm = (env: _Env, x: Typed) => _Code
+
+/** The pieces of the C of a module, which one translation unit or several lay out. */
+export type _Pieces = {
+    /** Whether the module has a memory. */
+    readonly memory: boolean
+    /** What the host gives, declared. */
+    readonly externs: readonly string[]
+    /** Each static that starts at zero, as `type name`. */
+    readonly state: readonly string[]
+    /** The data segment, defined, where it has bytes. */
+    readonly data: readonly string[]
+    /** The head of each function. */
+    readonly heads: readonly string[]
+    /** The arrays of the function table, declared with no linkage, and the value of each. */
+    readonly tableDecls: readonly string[]
+    readonly tableValues: readonly string[]
+    /** Each function's text, by its name. */
+    readonly bodies: readonly (readonly [string, string])[]
+    readonly start: string
+    /** `fjs_init`, where the module has constants. */
+    readonly init: readonly string[]
+}

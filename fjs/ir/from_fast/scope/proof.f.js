@@ -11,10 +11,11 @@
 
 import { assert, assertEq, assertStructurallySame } from '../../../asserts/module.f.js'
 import { error, ok } from '../../../types/result/module.f.js'
+import { prepare } from '../../check/module.f.js'
 import { any, l0 } from '../../l0/module.f.js'
 import { call, cast, constant, f64, false_, field, get, let_, lit, make, n, only, signature, true_ } from '../../module.f.js'
 import {
-    bindTerm, castCall, getOf, isPure, isSpread, l1Of, linking, pure, refuse, settled, settledDeep, settledParts, standIn, standsFor, values,
+    bindTerm, castCall, getOf, hasFunction, isPure, isSpread, l1Of, linking, pure, refuse, settled, settledDeep, settledParts, signatureOf, standIn, standsFor, values,
 } from './module.f.js'
 
 /** A scope of the lowering of `f`, with these locals and functions. @type {(locals: readonly Param[], functions: readonly string[]) => _Scope} */
@@ -53,6 +54,21 @@ const empty = scopeOf([], [])
 const made = (_, xs) => ok(make(xs.map((x, k) => [`f${k}`, x])))
 
 export const proof = {
+    // A function's signature is one, found in the checker's view of the scope's functions or, where it holds none of them, in their list.
+    signatureOf: () => {
+        const scope = scopeOf([], ['g', 'l1.add'])
+        const { ir } = scope
+        const prepared = prepare(ir.functions, ir.imports)
+        for (const s of [scope, { ...scope, ir: { ...ir, prepared } }, { ...scope, ir: { ...ir, prepared: prepare([], ir.imports) } }]) {
+            assertStructurallySame(signatureOf(s, 'g'), signature([], any))
+            assertEq(signatureOf(s, 'h'), undefined)
+            assert(hasFunction(s, 'l1.add'))
+            assert(!hasFunction(s, 'add'))
+            assert(linking(s))
+        }
+        const plain = prepare([['g', signature([], any)], ['z', signature([], any)]], ir.imports)
+        assert(!linking({ ...scope, ir: { ...ir, functions: plain.of[0], prepared: plain } }))
+    },
     refuse: () => assertStructurallySame(refuse(empty)('no'), error('f: no')),
     // L1's names in a program, `get` of L1 itself, and none.
     linked: () => {
