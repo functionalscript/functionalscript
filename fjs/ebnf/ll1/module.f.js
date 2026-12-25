@@ -26,10 +26,11 @@
  * @import { FirstMap, Mapping, Parser, RewriteSet } from './types.ts'
  * @import { List } from '../../types/list/types.ts'
  * @import { OrderedMap } from '../../types/ordered_map/types.ts'
- * @import { _FirstSets, _FirstState, _Follow, _Follows, _FollowWalk, _Frame, _Mapper, _Mappers, _Names, _Prepared, _Reach, _RepeatFrame, _Shape, _Visit } from './private.ts'
+ * @import { _FirstSets, _FirstState, _Follow, _Follows, _FollowWalk, _Frame, _Mapper, _Mappers, _Names, _Prepared, _Reach, _Repeat, _Shape } from './private.ts'
  */
 
 import { assert, assertNotNullish } from '../../asserts/module.f.js'
+import { generate } from '../../types/array/generate/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
 import { definedEntries, definedValues } from '../../types/object/module.f.js'
 import { entry as ownEntry } from '../../types/object/entry/module.f.js'
@@ -39,7 +40,7 @@ import { contains as visiting, empty as noNames, set as visit } from '../../type
 import { _nullable as nullable, emptyTagMap, eofSymbol, isSymbol, matchRule, toData, validate } from '../data/module.f.js'
 import { bsearch } from '../../types/function/compare/module.f.js'
 import { min as minNumber } from '../../types/number/min/module.f.js'
-import { fromBottom, walkFold } from '../../types/stack_walk/module.f.js'
+import { fromBottom } from '../../types/stack_walk/module.f.js'
 import { empty as emptyMap, mapGet, mapHas, mapSet } from '../../types/map/module.f.js'
 import { at, empty as emptyOrdered, fromEntries as fromEntriesMap, setReduce, setReplace } from '../../types/ordered_map/module.f.js'
 
@@ -365,6 +366,18 @@ const selection = (firsts, otherwise) => {
 }
 
 /**
+ * `f` of a symbol, its answers for the ASCII code points read from a table:
+ * most of what a machine reads is ASCII, and each symbol asks several
+ * times. The end of input is `-1`, which no table holds.
+ *
+ * @type {<T>(f: (symbol: number) => T) => (symbol: number) => T}
+ */
+const tabled = f => {
+    const table = generate(0x80, f)
+    return symbol => symbol >= 0 && symbol < 0x80 ? table[Number(symbol)] : f(symbol)
+}
+
+/**
  * The rules the machine enters, each read once: what it holds in place of
  * the names a rule spells are the rules' numbers in `names`, and what a
  * lookahead is asked is prepared, so entering a rule looks nothing up by
@@ -379,7 +392,7 @@ const prepare = (ruleSet, isNullable, first, names, mappers) => {
     const number = name => at(name)(numbers) ?? -1
     /** @type {RuleVisitor<_Shape>} */
     const shape = {
-        set: s => ({ kind: 'set', accepts: contains(s) }),
+        set: s => ({ kind: 'set', accepts: tabled(contains(s)) }),
         sequence: items => ({ kind: 'sequence', items: items.map(number) }),
         // The branch the lookahead selects, else the one that matches
         // empty — the last such, as `emptyTagMap` in `../data` names it.
@@ -389,11 +402,11 @@ const prepare = (ruleSet, isNullable, first, names, mappers) => {
             return {
                 kind: 'variant',
                 branches: all.map(([tag, item]) => /** @type {const} */ ([tag, number(item)])),
-                select: selection(all.map(([, item], i) => [get(item)(first), i]), otherwise),
+                select: tabled(selection(all.map(([, item], i) => [get(item)(first), i]), otherwise)),
                 otherwise,
             }
         },
-        repeat: (min, max, item) => ({ kind: 'repeat', min, max, item: number(item), starts: contains(max === 0 ? empty : get(item)(first)) }),
+        repeat: (min, max, item) => ({ kind: 'repeat', min, max, item: number(item), starts: tabled(contains(max === 0 ? empty : get(item)(first))) }),
     }
     return names.map(name => ({ shape: matchRule(shape)(assertNotNullish(ownEntry(ruleSet, name))), mapper: mapGet(mappers, name) }))
 }
@@ -408,20 +421,23 @@ const prepare = (ruleSet, isNullable, first, names, mappers) => {
  */
 const emit = (mapper, node) => mapper === undefined ? node : mapper(/** @type {never} */ (node))
 
+/** In place of a rule's number: no rule is to be entered, a node has been built. */
+const matched = /** @type {const} */ (-1)
+
 /**
  * The machine, for a set already validated. A match is a walk over an
- * explicit stack, driven by `../../types/stack_walk`'s `walkFold` with the
- * cursor as its accumulator, rather than a recursion: nesting depth grows
- * with the input, not the grammar, so a recursive matcher would overflow
- * the JS stack on a few thousand nested brackets, where this one's stack
- * grows on the heap.
+ * explicit stack rather than a recursion: nesting depth grows with the
+ * input, not the grammar, so a recursive matcher would overflow the JS
+ * stack on a few thousand nested brackets, where this one's stack grows on
+ * the heap. It is a loop of its own and not `../../types/stack_walk`'s: a
+ * tokenizer takes several steps per character, and this loop builds no
+ * value to say what the next step is.
  *
- * A node comes into existence at five sites — a set's leaf and the empty
- * sequence in `enter`, the end of a sequence, the variant wrap and the
- * closing of a repetition in `resume` and `round` — and each hands it to
- * `emit` first, so a frame only ever holds mapped values and the only
- * structure that exists is the unmapped region between a mapping and the
- * mappings below it.
+ * A node comes into existence where a set's leaf is read, where a sequence
+ * ends, an empty one as it is entered, where a variant wraps its branch and
+ * where a repetition closes — and each hands it to `emit` first, so a frame
+ * only ever holds mapped values and the only structure that exists is the
+ * unmapped region between a mapping and the mappings below it.
  *
  * @type {(ruleSet: RuleSet, empty: EmptyTagMap, entry: string, mappers: _Mappers, greedy: RangeSet) => Parser<unknown, unknown>}
  */
@@ -455,7 +471,7 @@ const build = (ruleSet, empty, entry, mappers, greedy) => {
         const symbolAt = pos => {
             if (pos >= length) { return eofSymbol }
             const { symbol } = symbols[Number(pos)]
-            assert(isSymbol(symbol), ['not a symbol', pos, symbols[Number(pos)]])
+            if (!isSymbol(symbol)) { throw ['not a symbol', pos, symbols[Number(pos)]] }
             return symbol
         }
 
@@ -469,82 +485,21 @@ const build = (ruleSet, empty, entry, mappers, greedy) => {
         const leafAt = pos => pos < length ? symbols[Number(pos)] : []
 
         /**
-         * A round is forced while fewer than `min` have matched, and optional
-         * until `max`: one more starts exactly when the lookahead is in the
-         * item's first set. An optional round therefore consumes at least
-         * one symbol, so an unbounded repetition always terminates; a forced
-         * one may match empty, which is how `times(3)([])` matches empty
-         * three times.
+         * Whether a repetition that has matched `count` rounds starts one
+         * more at `pos`. A round is forced while fewer than `min` have
+         * matched, and optional until `max`: one more starts exactly when the
+         * lookahead is in the item's first set. An optional round therefore
+         * consumes at least one symbol, so an unbounded repetition always
+         * terminates; a forced one may match empty, which is how
+         * `times(3)([])` matches empty three times.
          *
          * Past the consumed end of input there is no symbol, so no
          * optional round starts there.
          *
-         * @type {(frame: _RepeatFrame, pos: number) => _Visit}
+         * @type {(shape: _Repeat, count: number, pos: number) => boolean}
          */
-        const round = (frame, pos) => {
-            const { mapper, shape: { min, max, item, starts }, rounds, count } = frame
-            return [pos, count < min || (count < max && pos <= length && starts(symbolAt(pos)))
-                ? ['push', frame, item]
-                : ok(emit(mapper, fromBottom(rounds)))]
-        }
-
-        /**
-         * Enters the rule numbered `rule` at `pos`. A rule is entered before
-         * its first symbol is consumed, so the lookahead only ever selects —
-         * a variant's branch, a repetition's next round — and every
-         * invocation builds a node of its own. Past the consumed end of
-         * input there is no symbol: nothing accepts it, and a variant is
-         * left the branch that matches empty.
-         *
-         * @type {(pos: number, rule: number) => _Visit}
-         */
-        const enter = (pos, rule) => {
-            const { mapper, shape } = rules[Number(rule)]
-            switch (shape.kind) {
-                case 'set': {
-                    return pos <= length && shape.accepts(symbolAt(pos)) ? [pos + 1, ok(emit(mapper, leafAt(pos)))] : [pos, error(pos)]
-                }
-                case 'sequence': {
-                    const { items } = shape
-                    return [pos, items.length === 0
-                        ? ok(emit(mapper, []))
-                        : ['push', { kind: 'sequence', mapper, items, index: 0, done: [] }, items[0]]]
-                }
-                case 'variant': {
-                    const branch = pos <= length ? shape.select(symbolAt(pos)) : shape.otherwise
-                    if (branch === -1) { return [pos, error(pos)] }
-                    const [tag, item] = shape.branches[Number(branch)]
-                    return [pos, ['push', { kind: 'variant', mapper, tag }, item]]
-                }
-                // `'repeat'`, the one kind left
-                default: { return round({ kind: 'repeat', mapper, shape, rounds: null, count: 0 }, pos) }
-            }
-        }
-
-        /**
-         * Hands a matched node to the innermost frame: the next item of a
-         * sequence, the variant's node tagged, or the next round.
-         *
-         * @type {(pos: number, top: _Frame, ast: unknown) => _Visit}
-         */
-        const resume = (pos, top, ast) => {
-            switch (top.kind) {
-                case 'sequence': {
-                    const { mapper, items } = top
-                    const done = [...top.done, ast]
-                    const index = top.index + 1
-                    return [pos, index < items.length
-                        ? ['push', { kind: 'sequence', mapper, items, index, done }, items[Number(index)]]
-                        : ok(emit(mapper, done))]
-                }
-                case 'variant': { return [pos, ok(emit(top.mapper, [top.tag, ast]))] }
-                // `'repeat'`, the one kind left: every frame is built above
-                default: {
-                    const { mapper, shape, rounds, count } = top
-                    return round({ kind: 'repeat', mapper, shape, rounds: { top: ast, rest: rounds }, count: count + 1 }, pos)
-                }
-            }
-        }
+        const another = ({ min, max, starts }, count, pos) =>
+            count < min || (count < max && pos <= length && starts(symbolAt(pos)))
 
         /**
          * The public index of a cursor: consuming the end of input moves the
@@ -554,12 +509,99 @@ const build = (ruleSet, empty, entry, mappers, greedy) => {
          */
         const physical = pos => minNumber(pos, length)
 
-        const result = walkFold({ enter, resume })(start)(root)
-        // LL(1) committed to every choice on the way to an error, so there
-        // is nothing to rewind and retry: the first failure is the match's.
-        return result[0] === 'error'
-            ? error(physical(result[1]))
-            : ok([result[1][1], physical(result[1][0])])
+        let pos = start
+        /** The suspended rules, the innermost first. @type {_Frame | null} */
+        let stack = null
+        // the rule to enter at `pos`, or `matched`: `node` has been built and goes to the innermost frame
+        let rule = root
+        /** @type {unknown} */
+        let node = null
+        while (true) {
+            if (rule !== matched) {
+                // A rule is entered before its first symbol is consumed, so the lookahead only ever selects — a
+                // variant's branch, a repetition's next round — and every invocation builds a node of its own. Past the
+                // consumed end of input there is no symbol: nothing accepts it, and a variant is left the branch that
+                // matches empty.
+                const { mapper, shape } = rules[Number(rule)]
+                if (shape.kind === 'set') {
+                    if (pos > length || !shape.accepts(symbolAt(pos))) { return error(physical(pos)) }
+                    node = emit(mapper, leafAt(pos))
+                    pos = pos + 1
+                    rule = matched
+                    continue
+                }
+                if (shape.kind === 'variant') {
+                    const branch = pos <= length ? shape.select(symbolAt(pos)) : shape.otherwise
+                    if (branch === -1) { return error(physical(pos)) }
+                    const [tag, item] = shape.branches[Number(branch)]
+                    stack = { kind: 'variant', mapper, tag, rest: stack }
+                    rule = item
+                    continue
+                }
+                if (shape.kind === 'sequence') {
+                    const { items } = shape
+                    if (items.length === 0) {
+                        node = emit(mapper, [])
+                        rule = matched
+                        continue
+                    }
+                    // most sequences of a token grammar begin with a symbol, which is read here without a frame to wait in
+                    const { mapper: leafMapper, shape: leaf } = rules[Number(items[0])]
+                    if (leaf.kind === 'set' && items.length > 1) {
+                        if (pos > length || !leaf.accepts(symbolAt(pos))) { return error(physical(pos)) }
+                        stack = { kind: 'sequence', mapper, items, index: 1, done: [emit(leafMapper, leafAt(pos))], rest: stack }
+                        pos = pos + 1
+                        rule = items[1]
+                        continue
+                    }
+                    stack = { kind: 'sequence', mapper, items, index: 0, done: [], rest: stack }
+                    rule = items[0]
+                    continue
+                }
+                if (another(shape, 0, pos)) {
+                    stack = { kind: 'repeat', mapper, shape, rounds: null, count: 0, rest: stack }
+                    rule = shape.item
+                    continue
+                }
+                node = emit(mapper, [])
+                rule = matched
+                continue
+            }
+            if (stack === null) { return ok([node, physical(pos)]) }
+            /** @type {_Frame} */
+            const top = stack
+            const { mapper } = top
+            /** @type {_Frame | null} */
+            const rest = top.rest
+            if (top.kind === 'variant') {
+                node = emit(mapper, [top.tag, node])
+                stack = rest
+                continue
+            }
+            if (top.kind === 'sequence') {
+                const { items } = top
+                const done = [...top.done, node]
+                const index = top.index + 1
+                if (index < items.length) {
+                    stack = { kind: 'sequence', mapper, items, index, done, rest }
+                    rule = items[Number(index)]
+                    continue
+                }
+                node = emit(mapper, done)
+                stack = rest
+                continue
+            }
+            const { shape } = top
+            const rounds = { top: node, rest: top.rounds }
+            const count = top.count + 1
+            if (another(shape, count, pos)) {
+                stack = { kind: 'repeat', mapper, shape, rounds, count, rest }
+                rule = shape.item
+                continue
+            }
+            node = emit(mapper, fromBottom(rounds))
+            stack = rest
+        }
     }
 }
 
