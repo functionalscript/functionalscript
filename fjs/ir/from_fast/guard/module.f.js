@@ -11,7 +11,7 @@
  */
 
 import { mapOk } from '../../../types/result/module.f.js'
-import { typeOf } from '../../check/module.f.js'
+import { typeOf, withLocals } from '../../check/module.f.js'
 import { any, kinds } from '../../l0/module.f.js'
 import { match, only } from '../../module.f.js'
 import { show } from '../../print/module.f.js'
@@ -85,7 +85,7 @@ export const guarded = (lowerValue, scope, receiver, first, step, what) => {
         const binder = `${base}.value`
         if (nullish.length === 0) { return lowerValue(standsFor(s, id, ['term', y]), read) }
         /** @type {_Scope} */
-        const narrowed = { ...s, ir: { ...s.ir, locals: [...s.ir.locals, [binder, only(any, ...others)]] } }
+        const narrowed = /** @type {const} */ ({ ...s, ir: withLocals(s.ir, [[binder, only(any, ...others)]]) })
         const inner = standsFor(narrowed, id, ['local', binder])
         const body = lowerValue(inner, read)
         if (body[0] === 'error') { return body }
