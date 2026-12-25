@@ -9,9 +9,9 @@
  *
  * The programs are the compiler demo's examples (`fjs/compiler/examples`), the witnesses and the arity
  * witnesses of [refusals.witnesses.mjs](./refusals.witnesses.mjs). A witness's default export is called
- * through `main = (a, b) => f(a, b)`. An example is compiled as written first; where its `main` is a
- * value, or has a rest parameter (E1, E2), it is compiled again as `() => f` or `(a, b) => f(a, b)`; it
- * is called once, with no arguments.
+ * through `main = (a, b) => f(a, b)`. An example is compiled as written first; where its `main` has a
+ * rest parameter (E2), it is compiled again as `(a, b) => f(a, b)`; it is called once, with no
+ * arguments. A `main` that is a value (E1) is read, as `value.main`.
  * A prototype, not part of the build.
  *
  * @module
@@ -29,6 +29,7 @@ import { errorTable } from '../../../fjs/ir/from_fast/link/module.f.js'
 import { readL1 } from '../../../fjs/ir/from_fast/bundle/module.mjs'
 import { lifetime } from '../../../fjs/ir/lifetime/module.f.js'
 import { check } from '../../../fjs/ir/check/module.f.js'
+import { valueExport } from '../../../fjs/ir/from_fast/values/module.f.js'
 import { emit } from '../../../fjs/ir/wasm/module.f.js'
 import { write } from '../../../fjs/media/wasm/binary/write/module.f.js'
 import { contractFactory } from '../../../fjs/ir/host/js/module.mjs'
@@ -95,10 +96,13 @@ const thrownAs = e => e instanceof Error ? `throw ${e.name}`
     : typeof e === 'string' && /^[A-Z][A-Za-z]*Error: /.test(e) ? `throw ${e.slice(0, e.indexOf(':'))}`
     : `throw ${show(e)}`
 
-/** Node's answer of `f(...args)`. @type {(f: (...a: unknown[]) => unknown, args: readonly unknown[]) => string} */
-const onNode = (f, args) => {
+/** What `main` answers `args`: its call's answer, or itself where it is no function. @type {(main: unknown, args: readonly unknown[]) => unknown} */
+const answerOf = (main, args) => typeof main === 'function' ? main(...args) : main
+
+/** Node's answer of `main` for `args`. @type {(main: () => unknown, args: readonly unknown[]) => string} */
+const onNode = (main, args) => {
     try {
-        return show(f(...args))
+        return show(answerOf(main(), args))
     } catch (e) {
         return thrownAs(e)
     }
@@ -106,7 +110,8 @@ const onNode = (f, args) => {
 
 /**
  * The JS host's answer of the module's `main` of two arguments, a missing one `undefined`: a throw of
- * the program is read from its Heap, and any other trap as the loader reads it.
+ * the program is read from its Heap, and any other trap as the loader reads it. A `main` that the
+ * program exports as a value, `value.main`, is read, and called with `args` where it is a function.
  *
  * @type {(bytes: Uint8Array<ArrayBuffer>, args: readonly unknown[]) => string}
  */
@@ -121,8 +126,14 @@ const onWasm = (bytes, args) => {
     }
     const { exports: api, host, trapped } = loaded
     const owned = [args[0], args[1]].map(x => host.own(x))
-    const main = /** @type {(...a: bigint[]) => bigint} */ (api['main'])
+    const main = /** @type {((...a: bigint[]) => bigint) | undefined} */ (api['main'])
     try {
+        if (main === undefined) {
+            const held = /** @type {() => bigint} */ (api[valueExport('main')])()
+            const read = show(answerOf(host.take(held), args))
+            host.drop(held)
+            return read
+        }
         const answer = main(...owned)
         const v = host.take(answer)
         host.drop(answer)
@@ -133,7 +144,8 @@ const onWasm = (bytes, args) => {
             const t = /** @type {() => bigint} */ (api['heap.take_thrown'])()
             return thrownAs(host.take(t))
         }
-        return `trap ${String(trapped(e))}`
+        // A function of the program that the host called throws the value itself.
+        return main === undefined && !(e instanceof WebAssembly.RuntimeError) ? thrownAs(e) : `trap ${String(trapped(e))}`
     }
 }
 
@@ -155,8 +167,8 @@ const run = async (at, main, wrap, inputs) => {
         const lowered = take('lower', lowerMade({}, runtime)(take('FAST', toFast(graph))))
         const bytes = Uint8Array.from(write(emit(take('check', check(take('lifetime', lifetime(lowered.module)))), true, false)))
         wrappers = wrappers + 1
-        /** @type {(...a: unknown[]) => unknown} */
-        const f = await import(`${pathToFileURL(wrapper).href}?${wrappers}`).then(m => m.main, e => () => { throw e })
+        /** @type {() => unknown} */
+        const f = await import(`${pathToFileURL(wrapper).href}?${wrappers}`).then(m => () => m.main, e => () => { throw e })
         const diffs = inputs.flatMap(args => {
             const node = onNode(f, args)
             const wasm = onWasm(bytes, args)
@@ -185,9 +197,7 @@ for (const [, text, id] of examples) {
     const at = place(id, { main: text, ...Object.fromEntries(dependenciesOf(id)) })
     const first = await run(at, `${id}.f.js`, 'f', [[]])
     const why = typeof first['why'] === 'string' ? first['why'] : ''
-    const wrap = why.endsWith('an export that is not a function is not in this slice') ? '() => f'
-        : why.endsWith('a rest parameter is not in this slice') ? '(a, b) => f(a, b)'
-        : null
+    const wrap = why.endsWith('a rest parameter is not in this slice') ? '(a, b) => f(a, b)' : null
     console.log(JSON.stringify({ id, area: 'example', ...first, ...(wrap === null ? {} : { wrapped: { wrap, ...await run(at, `${id}.f.js`, wrap, [[]]) } }) }))
 }
 for (const [id, area, files, inputs] of [...witnesses, ...arityWitnesses]) {

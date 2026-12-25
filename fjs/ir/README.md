@@ -295,6 +295,10 @@ answers one IR module. What it does depends on what it is given.
 - **With a runtime that holds L1** the module is a **program**: an export
   that no table types takes and answers `any`, and its operators, member
   reads and calls become calls of L1 where no faster path is known.
+  An export `k` that is a value, not a function literal, is a constant that
+  `init` makes, and the host reads it by
+  [`value.k`](./from_fast/README.md#exports-that-are-values), a function of
+  no parameters: the program has no export `k` then.
 
 A function that the module does not export is inlined at its calls, unless
 it calls itself or, in a program, passes the size that
