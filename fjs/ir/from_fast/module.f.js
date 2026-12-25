@@ -33,7 +33,7 @@ import { assertNotNullish } from '../../asserts/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 import { isAllowedCall } from '../../js/prototype/module.f.js'
 import { error, mapOk, ok, okList, okThen } from '../../types/result/module.f.js'
-import { extend, guardLate, prepare, typeOf } from '../check/module.f.js'
+import { extend, guardLate, prepare, typeOf, withLabels, withLocals } from '../check/module.f.js'
 import { any, array, builder, func, kinds, l0, object, string } from '../l0/module.f.js'
 import {
     add, bool, call, cast, codeOf, collect, constant, div, eq, equal, exact, f64, f64c, false_, field, float, fn, get, if_, le, let_, lit, loop, lt,
@@ -55,7 +55,7 @@ import { represent } from './d1/module.f.js'
 import { lengthRead } from './reads/module.f.js'
 import { everyLoop, filterLoops, locals as callbackLocals, names as callbackNames } from './callbacks/module.f.js'
 import { arrayBuilderOf, arrayBuilt, objectBuilderOf, objectBuilt } from './spread/module.f.js'
-import { bindTerm, castCall, getOf, isPure, isSpread, l1Of, linking, pure, refuse, settled, settledDeep, settledParts, standIn, standsFor, values } from './scope/module.f.js'
+import { bindTerm, castCall, getOf, hasFunction, isPure, isSpread, l1Of, linking, pure, refuse, settled, settledDeep, settledParts, signatureOf, standIn, standsFor, values } from './scope/module.f.js'
 import { components, compose } from './composition/module.f.js'
 import { iface as arraysIface } from '../runtime/containers/module.f.js'
 import { whole } from './whole/module.f.js'
@@ -105,7 +105,7 @@ const defineGroup = (lowerValue, scope, f, members, rest) => {
     const { ir, depth } = scope
     const names = [`#${depth}`, ...members.map((_, k) => `#${depth + 1 + k}`)]
     /** @type {_Scope} */
-    const inner = { ...scope, ir: { ...ir, locals: [...ir.locals, ...names.map((x, k) => /** @type {const} */ ([x, k === 0 ? array : func]))] }, depth: depth + names.length }
+    const inner = { ...scope, ir: withLocals(ir, names.map((x, k) => /** @type {const} */ ([x, k === 0 ? array : func]))), depth: depth + names.length }
     const peers = assertNotNullish(f.group)
     /** The group's frame, then each member made of it, around what follows them. @type {(frame: Term) => Result<Term, string>} */
     const around = frame => mapOk(/** @type {(body: Term) => Term} */ (body => let_(names[0], frame, cs.reduceRight((x, c, k) => let_(names[Number(k + 1)], member(members, k, c.code, get(names[0])), x), body))))(
@@ -134,7 +134,7 @@ const defineFunction = (lowerValue, scope, b, f, rest) => {
     const { ir, depth } = scope
     const name = `#${depth}`
     /** @type {_Scope} */
-    const inner = { ...scope, ir: { ...ir, locals: [...ir.locals, /** @type {const} */ ([name, func])] }, depth: depth + 1 }
+    const inner = { ...scope, ir: withLocals(ir, [/** @type {const} */ ([name, func])]), depth: depth + 1 }
     const body = rest(standsFor(inner, b, inlined.self === null ? ['closure', inlined, name] : ['local', name]))
     if (body[0] === 'error') { return body }
     return ok(readsLocal(name)(body[1]) ? let_(name, made[1], body[1]) : body[1])
@@ -170,7 +170,7 @@ const inlineTermsBy = (lowerStatement, lowerBlock) => (lowerValue, scope, f, xs,
     /** @type {_Scope} */
     const inner = {
         ...scope,
-        ir: { ...scope.ir, labels: [...scope.ir.labels ?? [], [returnTo, ['open']]] },
+        ir: withLabels(scope.ir, [[returnTo, ['open']]]),
         bindings: [
             ...scope.bindings,
             ...captured[1],
@@ -243,7 +243,7 @@ const defineAnswer = (lowerStatement, lowerBlock, lowerValue, scope, b, v, rest)
         const made = lowerValue(s, ['function', g])
         if (made[0] === 'error') { return made }
         const name = `#${s.depth}`
-        const inner = standsFor(within(scope)({ ...s, ir: { ...s.ir, locals: [...s.ir.locals, /** @type {const} */ ([name, func])] }, depth: s.depth + 1 }),
+        const inner = standsFor(within(scope)({ ...s, ir: withLocals(s.ir, [/** @type {const} */ ([name, func])]), depth: s.depth + 1 }),
             b, ['closure', g, name, s])
         return mapOk(/** @type {(t: Term) => Term} */ (t => readsLocal(name)(t) ? let_(name, made[1], t) : t))(rest(inner))
     }
@@ -428,7 +428,7 @@ const buildObjectOf = (lowerValue, scope, vs) => {
         /** @type {_Scope} */
         const inner = {
             ...s,
-            ir: { ...s.ir, locals: [...s.ir.locals, [b, how.type], [st, state], [i, f64]] },
+            ir: withLocals(s.ir, [[b, how.type], [st, state], [i, f64]]),
             depth: s.depth + 1,
             building: [label, ...s.building],
         }
@@ -494,7 +494,7 @@ const buildArrayOf = (lowerValue, scope, vs) => {
         /** @type {_Scope} */
         const inner = {
             ...s,
-            ir: { ...s.ir, locals: [...s.ir.locals, [b, how.type], [st, state], [i, f64]] },
+            ir: withLocals(s.ir, [[b, how.type], [st, state], [i, f64]]),
             depth: s.depth + 1,
             building: [label, ...s.building],
         }
@@ -832,7 +832,7 @@ const inlinedCallback = (lowerValue, s, name, f, o, held, slow) => {
     /** @type {_Scope} */
     const inner = {
         ...s,
-        ir: { ...s.ir, locals: [...s.ir.locals, [a, only(any, 'array')], ...callbackLocals(label, building ? how.type : null)] },
+        ir: withLocals(s.ir, [[a, only(any, 'array')], ...callbackLocals(label, building ? how.type : null)]),
         depth: s.depth + 1,
         building: building ? [label, ...s.building] : s.building,
     }
@@ -845,7 +845,7 @@ const inlinedCallback = (lowerValue, s, name, f, o, held, slow) => {
     const arm = building ? filterLoops(how, label, get(a), test) : call('Any', 'from_bool', [everyLoop(label, get(a), test)])
     const rest = held.filter(k => k !== 'array')
     if (rest.length === 0) { return ok(match(o, [[['array'], a, arm]])) }
-    const r = slow({ ...s, ir: { ...s.ir, locals: [...s.ir.locals, [other, only(any, ...rest)]] } }, get(other))
+    const r = slow({ ...s, ir: withLocals(s.ir, [[other, only(any, ...rest)]]) }, get(other))
     return mapOk(/** @type {(y: Term) => Term} */ (y => match(o, [[['array'], a, arm], [null, other, y]])))(r)
 }
 
@@ -939,8 +939,8 @@ const staticBody = (scope, callee, items) => {
     if (bound === undefined) { return null }
     const [, body, , variadic] = bound
     const name = `l1.${body}`
-    const f = scope.ir.functions.find(([k]) => k === name)
-    return f === undefined || items.some(isSpread) || (!variadic && f[1].params.length !== items.length) ? null : [name, variadic]
+    const f = signatureOf(scope, name)
+    return f === undefined || items.some(isSpread) || (!variadic && f.params.length !== items.length) ? null : [name, variadic]
 }
 
 /**
@@ -1025,7 +1025,7 @@ const callTerm = (lowerValue, scope, callee, items) => {
                 const t = typeOf(scope.ir)(x)
                 return t[0] === 'ok' && isFloat(t[1])
             })
-            return ok(floating || !scope.ir.functions.some(([k]) => k === name) ? ['op', m[1], xs[1]] : call('self', name, boxedFor(scope, name, xs[1])))
+            return ok(floating || !hasFunction(scope, name) ? ['op', m[1], xs[1]] : call('self', name, boxedFor(scope, name, xs[1])))
         }
     }
 }
@@ -1312,7 +1312,7 @@ const value = (scope, v) => {
         }
         case 'tryFold': {
             // The common runtime's fold: a call of L1's body of its four operands, in their order.
-            if (!scope.ir.functions.some(([k]) => k === 'l1.tryFold')) { return no('tryFold is not in this slice') }
+            if (!hasFunction(scope, 'l1.tryFold')) { return no('tryFold is not in this slice') }
             return mapOk(/** @type {(xs: readonly Term[]) => Term} */ (xs => call('self', 'l1.tryFold', boxedFor(scope, 'l1.tryFold', xs))))(values(value, scope, [v[1], v[2], v[3], v[4]]))
         }
         default: {

@@ -1,14 +1,14 @@
 /**
  * [L1](../../../wasm/runtime/l1/module.f.js) read from its files, as the
  * lowering takes it: the effect of reading each file that
- * [`l1Source`](../testlib.f.js) links into one module.
+ * [`l1Source`](../l1/source/module.f.js) links into one module.
  *
  * @module
  */
 
 import { existsSync, readFileSync } from 'node:fs'
 
-import { l1Source } from '../testlib.f.js'
+import { l1Source } from '../l1/source/module.f.js'
 
 /** L1's directory. */
 const l1 = new URL('../../../wasm/runtime/l1/', import.meta.url)
