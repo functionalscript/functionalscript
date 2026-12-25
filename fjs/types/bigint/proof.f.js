@@ -340,7 +340,16 @@ export const proof = /** @type {const} */ ({
             const v = 0x1_8945n
             const result = log2(v)
             assertEq(result, 16n)
-        }
+        },
+        () => {
+            // around the powers where the search starts, and one that takes several of its steps
+            for (const v of [1_023n, 1_024n, 1_025n, 16_383n, 16_384n, 16_385n, 21_845n, 1_048_574n]) {
+                const p = 1n << v
+                assertEq(log2(p - 1n), v - 1n)
+                assertEq(log2(p), v)
+                assertEq(log2(p + 1n), v)
+            }
+        },
     ],
     toString2: () => {
         // max for Bun (131_072 Bytes)
