@@ -5,9 +5,8 @@
  * @module
  *
  * @import { BindingId, Item, Step, Value } from '../../../js/ast/types.ts'
- * @import { Result } from '../../../types/result/types.ts'
  * @import { Term } from '../../types.ts'
- * @import { _LowerValue, _Scope } from '../types.ts'
+ * @import { _LoweredTerm, _LowerValue, _Scope } from '../types.ts'
  */
 
 import { mapOk } from '../../../types/result/module.f.js'
@@ -18,7 +17,7 @@ import { match, only } from '../../module.f.js'
 import { show } from '../../print/module.f.js'
 import { choiceOf } from '../flow/module.f.js'
 import { asAny, isFloat } from '../numbers/module.f.js'
-import { pure, refuse, standIn, standsFor } from '../scope/module.f.js'
+import { pure, refuse, standIn, standsFor, withoutType } from '../scope/module.f.js'
 import { localOf } from '../view/module.f.js'
 
 /**
@@ -59,7 +58,7 @@ const skipped = step => step === null ? undefined
  * binding that stands for `o` at its other kinds, named `o.value`, and the
  * steps after it. `o` is read once, where it stands.
  *
- * @type {(lowerValue: _LowerValue, scope: _Scope, receiver: Value, first: (id: BindingId) => Value, step: Step<Value> | null, what: string) => Result<Term, string>}
+ * @type {(lowerValue: _LowerValue, scope: _Scope, receiver: Value, first: (id: BindingId) => Value, step: Step<Value> | null, what: string) => _LoweredTerm}
  */
 export const guarded = (lowerValue, scope, receiver, first, step, what) => {
     const r = lowerValue(scope, receiver)
@@ -90,7 +89,7 @@ export const guarded = (lowerValue, scope, receiver, first, step, what) => {
         const inner = standsFor(narrowed, id, ['local', binder])
         const body = lowerValue(inner, read)
         if (body[0] === 'error') { return body }
-        return mapOk(/** @type {(u: Term) => Term} */ (u => match(x, [[nullish, null, u], [others, binder, body[1]]])))(none())
+        return mapOk(/** @type {(u: Term) => Term} */ (u => match(x, [[nullish, null, u], [others, binder, body[1]]])))(withoutType(none()))
     })
 }
 
@@ -103,7 +102,7 @@ export const guarded = (lowerValue, scope, receiver, first, step, what) => {
  * call of its member `name`, which is `undefined` where the member is
  * `undefined` or `null`. `o` is read once, where it stands.
  *
- * @type {(lowerValue: _LowerValue, scope: _Scope, receiver: Value, name: string, items: readonly Item<Value>[], step: Step<Value> | null) => Result<Term, string>}
+ * @type {(lowerValue: _LowerValue, scope: _Scope, receiver: Value, name: string, items: readonly Item<Value>[], step: Step<Value> | null) => _LoweredTerm}
  */
 export const guardedMethod = (lowerValue, scope, receiver, name, items, step) => {
     const r = lowerValue(scope, receiver)

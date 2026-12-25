@@ -12,7 +12,7 @@
  * @import { BindingId, Block, Entry, Exit, Item, Loop, Statement, Value } from '../../../js/ast/types.ts'
  * @import { ArmOf, ConstantOf, Interface, LoopParamOf, Term, Type } from '../../types.ts'
  * @import { AstImport } from '../../../compiler/ast/types.ts'
- * @import { _FirstCast, _Global, _Import, _Sourced, _LowerBlock, _LowerStatement, _LowerValue, _Meaning, _Part, _Scope, _Tail } from '../types.ts'
+ * @import { _FirstCast, _Global, _Import, _Sourced, _LowerBlock, _LowerStatement, _LoweredTerm, _LowerValue, _Meaning, _Part, _Scope, _Tail } from '../types.ts'
  */
 
 import { assertNotNullish } from '../../../asserts/module.f.js'
@@ -22,7 +22,7 @@ import { ifType, withLabels, withLocals } from '../../check/scope/module.f.js'
 import { any, func, kinds, object, string } from '../../l0/module.f.js'
 import { block, bool, br, call, cast, constant, eq, equal, exact, f64, false_, get, if_, let_, lit, loop, lt, make, match, n, ne, next, not, only, product, return_, terms, throw_, true_, u } from '../../module.f.js'
 import { asAny, boolean, isAny, isFloat, numbered, numberPath, numeric } from '../numbers/module.f.js'
-import { bindTerm, casts, getOf, isPure, l1Of, linking, okTyped, pure, refuse, settled, signatureOf, standsFor, typeHint, values } from '../scope/module.f.js'
+import { bindTerm, casts, getOf, isPure, l1Of, linking, lowerThen, okTyped, pure, refuse, settled, signatureOf, standsFor, typeHint, values, withoutType } from '../scope/module.f.js'
 import { objectBuilderOf, objectBuilt } from '../spread/module.f.js'
 import { arities } from '../../runtime/containers/module.f.js'
 import { show } from '../../print/module.f.js'
@@ -32,7 +32,7 @@ import { localOf } from '../view/module.f.js'
 /** A count in a message: `one parameter`, `2 values`. @type {(k: number, noun: string) => string} */
 export const count = (k, noun) => k === 1 ? `one ${noun}` : `${k} ${noun}s`
 
-/** The type of a lowered term in the scope that it was lowered in: the one that came with it, or the checker's. @type {(scope: _Scope, r: Result<Term, string>) => Result<Type, string>} */
+/** The type of a lowered term in the scope that it was lowered in: the one that came with it, or the checker's. @type {(scope: _Scope, r: _LoweredTerm) => Result<Type, string>} */
 export const typeIn = (scope, r) => {
     if (r[0] === 'error') { return r }
     const known = typeHint(r)
@@ -90,7 +90,7 @@ export const calleeOf = (scope, callee) => callee instanceof Array && callee[0] 
  * A term bound to a binding of FAST around the rest of its block: a `let`,
  * or the local itself where the term is a local.
  *
- * @type {(scope: _Scope, b: BindingId, r: Result<Term, string>, rest: (scope: _Scope) => Result<Term, string>) => Result<Term, string>}
+ * @type {(scope: _Scope, b: BindingId, r: _LoweredTerm, rest: (scope: _Scope) => _LoweredTerm) => _LoweredTerm}
  */
 export const bind = (scope, b, r, rest) => {
     if (r[0] === 'error') { return r }
@@ -170,7 +170,7 @@ export const firstCast = (scope, v) => {
  * to the kind, its arm named after the local and the kind, `a.string`,
  * which every binding that read the local reads from then on.
  *
- * @type {(scope: _Scope, c: readonly [string, string], rest: (scope: _Scope) => Result<Term, string>) => Result<Term, string>}
+ * @type {(scope: _Scope, c: readonly [string, string], rest: (scope: _Scope) => _LoweredTerm) => _LoweredTerm}
  */
 export const narrow = (scope, [name, kind], rest) => {
     const binder = `${name}.${kind}`
@@ -301,7 +301,7 @@ export const aligned = (scope, a, b) => {
  * The `if` of a condition and two arms that do not transfer, aligned, with
  * its type where the arms' types tell it.
  *
- * @type {(scope: _Scope, cond: Term, x: Term, y: Term, knownX?: Type, knownY?: Type) => Result<Term, string>}
+ * @type {(scope: _Scope, cond: Term, x: Term, y: Term, knownX?: Type, knownY?: Type) => _LoweredTerm}
  */
 export const conditional = (scope, cond, x, y, knownX, knownY) => {
     const [left, right, tl, tr] = alignedTyped(scope, x, y, knownX, knownY)
@@ -316,7 +316,7 @@ export const conditional = (scope, cond, x, y, knownX, knownY) => {
  * which keeps what it would refuse, the `[...t]` that `const [a, b] = t`
  * spreads where `t` is no array, from refusing the `if`.
  *
- * @type {(lowerValue: _LowerValue, scope: _Scope, c: Value, a: () => Result<Term, string>, b: () => Result<Term, string>) => Result<Term, string>}
+ * @type {(lowerValue: _LowerValue, scope: _Scope, c: Value, a: () => _LoweredTerm, b: () => _LoweredTerm) => _LoweredTerm}
  */
 export const choiceOf = (lowerValue, scope, c, a, b) => {
     const test = lowerValue(scope, c)
@@ -325,7 +325,7 @@ export const choiceOf = (lowerValue, scope, c, a, b) => {
     if (structurallySame(test[1], false_)) { return b() }
     const ra = a()
     const rb = b()
-    const parts = okList([ra, rb])
+    const parts = okList([withoutType(ra), withoutType(rb)])
     if (parts[0] === 'error') { return parts }
     const [x, y] = parts[1]
     const cond = condition(scope, test[1], typeHint(test))
@@ -372,7 +372,7 @@ const leavesTo = label => t => (t[0] === 'br' && t[1] === label) || terms(t).som
  * label, of the narrowest type that holds what each such `br` gives and
  * what the term does; any other term as it is.
  *
- * @type {(scope: _Scope, out: string, what: string) => (l: Term) => Result<Term, string>}
+ * @type {(scope: _Scope, out: string, what: string) => (l: Term) => _LoweredTerm}
  */
 export const left = (scope, out, what) => l => {
     if (!leavesTo(out)(l)) { return ok(l) }
@@ -386,7 +386,7 @@ export const left = (scope, out, what) => l => {
  * {@link left} of a lowered term, which keeps the type that came with one
  * that no `br` leaves: the term reads no label that the scope lacks.
  *
- * @type {(scope: _Scope, out: string, what: string) => (r: Result<Term, string>) => Result<Term, string>}
+ * @type {(scope: _Scope, out: string, what: string) => (r: _LoweredTerm) => _LoweredTerm}
  */
 export const leftOf = (scope, out, what) => r => r[0] === 'error' || !leavesTo(out)(r[1]) ? r : left(scope, out, what)(r[1])
 
@@ -418,7 +418,7 @@ const givenTo = (target, places) => x => {
  * refuses the loop, a float or boolean parameter that a `continue` gives a value of
  * `any` is lowered as one of `any` too, and only such a one.
  *
- * @type {(lowerValue: _LowerValue, lowerBlock: _LowerBlock, scope: _Scope, l: Loop, box: (scope: _Scope, t: Type, x: Term) => Term | null) => Result<Term, string>}
+ * @type {(lowerValue: _LowerValue, lowerBlock: _LowerBlock, scope: _Scope, l: Loop, box: (scope: _Scope, t: Type, x: Term) => Term | null) => _LoweredTerm}
  */
 export const loopTerm = (lowerValue, lowerBlock, scope, { target, parameters, initial, body }, box) => {
     const given = values(lowerValue, scope, initial)
@@ -437,7 +437,7 @@ export const loopTerm = (lowerValue, lowerBlock, scope, { target, parameters, in
     const firsts = loosened[1].map(([, x]) => x)
     const { ir, bindings, depth, loops } = scope
     const label = `L${loops.length}`
-    /** The loop of its parameters of the types `ts`, of the first values `xs`. @type {(ts: readonly Type[], xs: readonly Term[]) => Result<Term, string>} */
+    /** The loop of its parameters of the types `ts`, of the first values `xs`. @type {(ts: readonly Type[], xs: readonly Term[]) => _LoweredTerm} */
     const lowered = (ts, xs) => {
         /** @type {readonly LoopParamOf<Term>[]} */
         const params = xs.map((x, j) => [`#${depth + j}`, ts[Number(j)], x])
@@ -465,7 +465,7 @@ export const loopTerm = (lowerValue, lowerBlock, scope, { target, parameters, in
      * The type of a lowered loop that the checker takes, and `null` of one that it refuses or that did not lower. The
      * loop is asked once: what is taken keeps its type, which is its type in the scope as well where no `br` leaves it.
      *
-     * @type {(r: Result<Term, string>) => Type | null}
+     * @type {(r: _LoweredTerm) => Type | null}
      */
     const taken = r => {
         if (r[0] !== 'ok') { return null }
@@ -473,7 +473,7 @@ export const loopTerm = (lowerValue, lowerBlock, scope, { target, parameters, in
         return checked[0] === 'ok' ? checked[1] : null
     }
     const leave = leftOf(scope, outOf(label), 'a loop whose breaks before the end of its body')
-    /** A loop that leaves with the type that the checker gave it. @type {(r: Result<Term, string>, t: Type | null) => Result<Term, string>} */
+    /** A loop that leaves with the type that the checker gave it. @type {(r: _LoweredTerm, t: Type | null) => _LoweredTerm} */
     const leaveTyped = (r, t) => leave(r[0] === 'ok' && t !== null ? okTyped(r[1], t) : r)
     const first = lowered(wide, firsts)
     const widened = wide.map(unnarrowed)
@@ -487,7 +487,7 @@ export const loopTerm = (lowerValue, lowerBlock, scope, { target, parameters, in
     if (!linking(scope) || floats.length === 0) { return leaveTyped(second, firstType) }
     const secondType = firstType ?? taken(second)
     if (secondType !== null) { return leaveTyped(second, secondType) }
-    /** The loop with the parameters `js` boxed, as `asAny` boxes a float or a boolean. @type {(js: readonly number[]) => Result<Term, string>} */
+    /** The loop with the parameters `js` boxed, as `asAny` boxes a float or a boolean. @type {(js: readonly number[]) => _LoweredTerm} */
     const boxing = js => lowered(
         widened.map((t, j) => js.includes(j) ? any : t),
         firsts.map((x, j) => js.includes(j) ? assertNotNullish(asAny(widened[Number(j)], x)) : x))
@@ -507,7 +507,7 @@ export const loopTerm = (lowerValue, lowerBlock, scope, { target, parameters, in
  * Statements in their order, each around those after it, and then `rest`,
  * which stands in the scope that they leave.
  *
- * @type {(lowerStatement: _LowerStatement, lowerValue: _LowerValue, lowerBlock: _LowerBlock, scope: _Scope, statements: readonly Statement[], tail: _Tail, rest: (scope: _Scope) => Result<Term, string>) => Result<Term, string>}
+ * @type {(lowerStatement: _LowerStatement, lowerValue: _LowerValue, lowerBlock: _LowerBlock, scope: _Scope, statements: readonly Statement[], tail: _Tail, rest: (scope: _Scope) => _LoweredTerm) => _LoweredTerm}
  */
 export const sequence = (lowerStatement, lowerValue, lowerBlock, scope, statements, tail, rest) => {
     if (statements.length === 0) { return rest(scope) }
@@ -526,7 +526,7 @@ export const local = scope => v => {
 
 // values
 
-/** An operator of two operands. @type {(lowerValue: _LowerValue, scope: _Scope, f: (a: Term, b: Term) => Term, a: Value, b: Value) => Result<Term, string>} */
+/** An operator of two operands. @type {(lowerValue: _LowerValue, scope: _Scope, f: (a: Term, b: Term) => Term, a: Value, b: Value) => _LoweredTerm} */
 export const binary = (lowerValue, scope, f, a, b) => {
     const xs = values(lowerValue, scope, [a, b])
     return xs[0] === 'error' ? xs : ok(f(xs[1][0], xs[1][1]))
@@ -542,7 +542,7 @@ export const pickedOf = (scope, tag, t, x, pick) => {
  * An operator of one operand, picked by the operand's type: `pick` answers
  * the term, or `null` where no operator of the slice fits.
  *
- * @type {(lowerValue: _LowerValue, scope: _Scope, tag: string, x: Value, pick: (t: Type, x: Term) => Term | null) => Result<Term, string>}
+ * @type {(lowerValue: _LowerValue, scope: _Scope, tag: string, x: Value, pick: (t: Type, x: Term) => Term | null) => _LoweredTerm}
  */
 export const unary = (lowerValue, scope, tag, x, pick) => {
     const r = lowerValue(scope, x)
@@ -560,7 +560,7 @@ export const sameTerm = (x, y, ts, negated) => !ts.every(t => equal(t, bool)) ? 
  * `===`, or `!==` where `negated`: `eq` of two numbers, and a `match` of two
  * booleans, which evaluates each operand once on every path.
  *
- * @type {(lowerValue: _LowerValue, scope: _Scope, a: Value, b: Value, negated: boolean) => Result<Term, string>}
+ * @type {(lowerValue: _LowerValue, scope: _Scope, a: Value, b: Value, negated: boolean) => _LoweredTerm}
  */
 export const same = (lowerValue, scope, a, b, negated) => {
     const xs = values(lowerValue, scope, [a, b])
@@ -583,7 +583,7 @@ export const same = (lowerValue, scope, a, b, negated) => {
  * once, and takes that path where it is one, so only the other kinds call
  * `get` (lever P5 of the perf demos).
  *
- * @type {(lowerValue: _LowerValue, scope: _Scope, receiver: Value, key: Value) => Result<Term, string>}
+ * @type {(lowerValue: _LowerValue, scope: _Scope, receiver: Value, key: Value) => _LoweredTerm}
  */
 export const indexed = (lowerValue, scope, receiver, key) => settled(lowerValue, scope, [receiver, key], (s, [a, k]) => {
     // The receiver is a term that does nothing, but a pure one may still not
@@ -704,13 +704,13 @@ export const comparable = ts => numeric(ts) || boolean(ts)
  * IR from the operands. Where the IR has no operator for it, `fits` and
  * `native` are `null`, and the operation is always L1's.
  *
- * @type {(lowerValue: _LowerValue, scope: _Scope, name: string, fits: ((ts: readonly Type[]) => boolean) | null, vs: readonly Value[], native: ((xs: readonly Term[], ts: readonly Type[]) => Result<Term, string> | null) | null, wrap?: (x: Term) => Term) => Result<Term, string> | null}
+ * @type {(lowerValue: _LowerValue, scope: _Scope, name: string, fits: ((ts: readonly Type[]) => boolean) | null, vs: readonly Value[], native: ((xs: readonly Term[], ts: readonly Type[]) => Result<Term, string> | null) | null, wrap?: (x: Term) => Term) => _LoweredTerm | null}
  */
 export const viaL1 = (lowerValue, scope, name, fits, vs, native, wrap = x => x) => {
     const f = l1Of(scope, name)
     if (f === null) { return null }
     const rs = vs.map(v => lowerValue(scope, v))
-    const xs = okList(rs)
+    const xs = okList(rs.map(withoutType))
     if (xs[0] === 'error') { return xs }
     const ts = okList(rs.map(r => typeIn(scope, r)))
     if (ts[0] === 'error') { return ts }
@@ -730,7 +730,7 @@ export const viaL1 = (lowerValue, scope, name, fits, vs, native, wrap = x => x) 
  * of another type is L1's `strictEquals`, as `===` of it is. `null` where
  * neither operand is a string literal or the module imports no `Native`.
  *
- * @type {(lowerValue: _LowerValue, scope: _Scope, a: Value, b: Value, negated: boolean) => Result<Term, string> | null}
+ * @type {(lowerValue: _LowerValue, scope: _Scope, a: Value, b: Value, negated: boolean) => _LoweredTerm | null}
  */
 export const stringIs = (lowerValue, scope, a, b, negated) => {
     const k = typeof b === 'string' ? 1 : typeof a === 'string' ? 0 : -1
@@ -781,7 +781,7 @@ export const boxes = (t, x) => asAny(t, x) !== null
  * of `any`, built as its object here, once, its fields in their order:
  * boxed at each read, it would be a new object each time.
  *
- * @type {(scope: _Scope, b: BindingId, r: Result<Term, string>) => Result<Term, string>}
+ * @type {(scope: _Scope, b: BindingId, r: _LoweredTerm) => _LoweredTerm}
  */
 export const framedRecord = (scope, b, r) => {
     if (r[0] === 'error' || (scope.framed?.(b) !== true && scope.continued?.(b) !== true)) { return r }
@@ -810,7 +810,7 @@ export const yieldsNone = ({ exit }) => exit[0] === 'yield' && exit[1].length ==
 export const breaks = ({ statements, exit }) => exit[0] === 'break' || exit[0] === 'continue' || statements.some(s =>
     s[0] === 'block' ? breaks(s[2]) : s[0] === 'if' ? breaks(s[3]) || breaks(s[4]) : false)
 
-/** Each of `results` bound to its term of `xs`, terms that do nothing, in order, then `then`. @type {(scope: _Scope, results: readonly BindingId[], xs: readonly Term[], then: (scope: _Scope) => Result<Term, string>) => Result<Term, string>} */
+/** Each of `results` bound to its term of `xs`, terms that do nothing, in order, then `then`. @type {(scope: _Scope, results: readonly BindingId[], xs: readonly Term[], then: (scope: _Scope) => _LoweredTerm) => _LoweredTerm} */
 export const bindAll = (scope, results, xs, then) => results.length === 0 ? then(scope)
     : bind(scope, results[0], ok(xs[0]), next => bindAll(next, results.slice(1), xs.slice(1), then))
 
@@ -820,7 +820,7 @@ export const bindAll = (scope, results, xs, then) => results.length === 0 ? then
  * body, and a `continue` is a `br` to its loop anywhere in the loop's body,
  * a value given to a parameter of `any` boxed as `box` boxes it.
  *
- * @type {(lowerValue: _LowerValue, box: (scope: _Scope, t: Type, x: Term) => Term | null, scope: _Scope, exit: Exit, tail: _Tail) => Result<Term, string>}
+ * @type {(lowerValue: _LowerValue, box: (scope: _Scope, t: Type, x: Term) => Term | null, scope: _Scope, exit: Exit, tail: _Tail) => _LoweredTerm}
  */
 export const exitTerm = (lowerValue, box, scope, exit, tail) => {
     const no = refuse(scope)
@@ -877,7 +877,7 @@ export const exitTerm = (lowerValue, box, scope, exit, tail) => {
             // Before the end of its loop's body, a break leaves the block around the loop.
             const l = scope.loops.find(([t]) => t === target)
             if (l === undefined) { return no("a break before the end of its loop's body is not in this slice") }
-            return mapOk(/** @type {(x: Term) => Term} */ (x => br(outOf(l[1]), x)))(value)
+            return mapOk(/** @type {(x: Term) => Term} */ (x => br(outOf(l[1]), x)))(withoutType(value))
         }
         case 'throw': {
             if (!scope.ir.imports.some(([k]) => k === 'Functions')) { return no('a throw is a call of Functions, which a module lowered without the runtime does not import') }
@@ -910,7 +910,7 @@ export const spreadRecords = (lowerValue, scope, entries) => {
         const v = e[1]
         if (v instanceof Array && v[0] === 'object') { return spreadRecords(lowerValue, scope, v[1]) }
         if (!(v instanceof Array) || v[0] !== 'ref') { return null }
-        const t = okThen(/** @type {(x: Term) => Result<Type, string>} */ (x => typeOf(scope.ir)(x)))(lowerValue(scope, v))
+        const t = okThen(/** @type {(x: Term) => Result<Type, string>} */ (x => typeOf(scope.ir)(x)))(withoutType(lowerValue(scope, v)))
         return t[0] === 'error' || t[1][0] !== 'product' ? null : t[1][1].map(([k]) => /** @type {Entry<Value>} */ ([':', k, ['.', v, k]]))
     }
     const expanded = entries.map(spread)
@@ -929,7 +929,7 @@ export const spreadRecords = (lowerValue, scope, entries) => {
     const idle = v => !(v instanceof Array) || v[0] === 'ref'
         || (v[0] === 'array' ? v[1].every(x => !(x instanceof Array && x[0] === '...') && idle(/** @type {Value} */ (x)))
             : v[0] === 'object' ? v[1].every(e => nameOf(e) !== null && idle(/** @type {Value} */ (e[2])))
-                : v[0] === '.' && okThen(/** @type {(x: Term) => Result<boolean, string>} */ (x => ok(isPure(x))))(lowerValue(scope, v))[1] === true)
+                : v[0] === '.' && okThen(/** @type {(x: Term) => Result<boolean, string>} */ (x => ok(isPure(x))))(withoutType(lowerValue(scope, v)))[1] === true)
     if (!all.every((e, k) => keys.lastIndexOf(keyOf(e)) === k || idle(/** @type {Value} */ (e[2])))) { return null }
     // Each key at its first place, of its last value: the values that do something must keep their order, or a
     // program sees which of two that throw throws first.
@@ -954,7 +954,7 @@ export const anyOf = (scope, t, x) => asAny(t, x) ?? (t[0] === 'product' && link
  * an array or the arguments of a call, and `objectSpread`, the object of
  * what it copies into an object, cast to one.
  *
- * @type {(name: 'toIterable' | 'objectSpread') => (s: _Scope, x: Term) => Result<Term, string>}
+ * @type {(name: 'toIterable' | 'objectSpread') => (s: _Scope, x: Term) => _LoweredTerm}
  */
 export const spreadBy = name => (s, x) => {
     const f = l1Of(s, name)
@@ -988,12 +988,12 @@ export const boxedParts = (s, parts, what) => okList(parts.map(([many, x], k) =>
  * `toPropertyKey` of the value of `k`, a string, before `v` is read, as
  * JavaScript reads them.
  *
- * @type {(s: _Scope, x: Term) => Result<Term, string>}
+ * @type {(s: _Scope, x: Term) => _LoweredTerm}
  */
 const propertyKey = (s, x) => {
     const f = l1Of(s, 'toPropertyKey')
     if (f === null) { return refuse(s)("a computed key uses L1's toPropertyKey, which the program does not link") }
-    return okThen(/** @type {(t: Type) => Result<Term, string>} */ (t => {
+    return lowerThen(/** @type {(t: Type) => _LoweredTerm} */ (t => {
         const y = asAny(t, x)
         return y === null ? refuse(s)(`a computed key of ${show(t)} is not in this slice`) : ok(cast(string, call('self', f, [y]), 'string', k => k))
     }))(typeOf(s.ir)(x))
@@ -1008,17 +1008,17 @@ const propertyKey = (s, x) => {
  * object, in their order, labelled `S` and the depth. A repeated key keeps
  * its first place and its last value, as `seal` does.
  *
- * @type {(lowerValue: _LowerValue, scope: _Scope, entries: readonly Entry<Value>[]) => Result<Term, string>}
+ * @type {(lowerValue: _LowerValue, scope: _Scope, entries: readonly Entry<Value>[]) => _LoweredTerm}
  */
 export const spreadObject = (lowerValue, scope, entries) => {
-    /** Each value after the parts `done` and the names or keys of those, `''` for a spread. @type {(s: _Scope, done: readonly _Part[], names: readonly (string | Term)[]) => Result<Term, string>} */
+    /** Each value after the parts `done` and the names or keys of those, `''` for a spread. @type {(s: _Scope, done: readonly _Part[], names: readonly (string | Term)[]) => _LoweredTerm} */
     const from = (s, done, names) => {
         if (done.length === entries.length) {
             const boxed = boxedParts(s, done, 'a value of an object')
             return boxed[0] === 'error' ? boxed : ok(objectBuilt(objectBuilderOf(s.ir.imports), `S${s.depth}`, boxed[1], names))
         }
         const e = entries[Number(done.length)]
-        /** The value `v` read and bound, then the parts after it. @type {(t: _Scope, v: Value, many: boolean, name: string | Term) => Result<Term, string>} */
+        /** The value `v` read and bound, then the parts after it. @type {(t: _Scope, v: Value, many: boolean, name: string | Term) => _LoweredTerm} */
         const then = (t, v, many, name) => {
             const x = lowerValue(t, v)
             const y = x[0] === 'error' || !many ? x : spreadBy('objectSpread')(t, x[1])
@@ -1027,7 +1027,7 @@ export const spreadObject = (lowerValue, scope, entries) => {
         if (e[0] === '...') { return then(s, e[1], true, '') }
         const named = nameOf(e)
         if (named !== null) { return then(s, e[2], false, named) }
-        const k = okThen(/** @type {(x: Term) => Result<Term, string>} */ (x => propertyKey(s, x)))(lowerValue(s, e[1]))
+        const k = lowerThen(/** @type {(x: Term) => _LoweredTerm} */ (x => propertyKey(s, x)))(lowerValue(s, e[1]))
         return k[0] === 'error' ? k : pure(s, k[1], (t, key) => then(t, e[2], false, key))
     }
     return from(scope, [], [])
@@ -1111,7 +1111,7 @@ const isValue = (scope, x) => {
  * it stands, such as `65535n - 1n`, which the call of the value binds first,
  * or in a module that is no program, the call is `slow`'s, of the value.
  *
- * @type {(scope: _Scope, m: readonly ['function', string, string | null] | readonly ['code', string, string], xs: readonly Term[], slow: () => Result<Term, string>) => Result<Term, string>}
+ * @type {(scope: _Scope, m: readonly ['function', string, string | null] | readonly ['code', string, string], xs: readonly Term[], slow: () => _LoweredTerm) => _LoweredTerm}
  */
 export const calledOf = (scope, m, xs, slow) => {
     if (m[0] === 'function') { return ok(call('self', m[1], boxedFor(scope, m[1], padded(scope, m[1], xs)))) }
@@ -1141,7 +1141,7 @@ const anyable = t => isAny(t) || (t[0] === 'product' && t[1].every(([, f]) => an
  * stays inlined there, so a number or a boolean that it answers keeps its
  * type.
  *
- * @type {(scope: _Scope, name: string, xs: readonly Term[], body: Result<Term, string>) => Term | null}
+ * @type {(scope: _Scope, name: string, xs: readonly Term[], body: _LoweredTerm) => Term | null}
  */
 export const outlinedCall = (scope, name, xs, body) => {
     const answer = typeIn(scope, body)

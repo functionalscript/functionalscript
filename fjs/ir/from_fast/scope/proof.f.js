@@ -6,7 +6,7 @@
  * @import { Result } from '../../../types/result/types.ts'
  * @import { BindingId, Value } from '../../../js/ast/types.ts'
  * @import { Param, Term } from '../../types.ts'
- * @import { _Scope } from '../types.ts'
+ * @import { _LoweredTerm, _Scope } from '../types.ts'
  */
 
 import { assert, assertEq, assertNotNullish, assertStructurallySame } from '../../../asserts/module.f.js'
@@ -15,7 +15,7 @@ import { any, builder, l0 } from '../../l0/module.f.js'
 import { call, cast, constant, f64, false_, field, get, let_, lit, make, n, only, product, signature, true_ } from '../../module.f.js'
 import {
     bindTerm, castCall, getOf, hasFunction, isPure, isSpread, l1Of, letIn, linking, okTyped, pure, refuse, settled, settledDeep, settledParts, signatureOf, standIn, standsFor,
-    typeHint, values,
+    lowerThen, typeHint, values, withoutType,
 } from './module.f.js'
 import { prepare } from '../../check/module.f.js'
 
@@ -50,9 +50,6 @@ const lowerValue = (_, v) => typeof v === 'number' ? ok(n(BigInt(v)))
     : ok(get('missing'))
 
 const empty = scopeOf([], [])
-
-/** A lowered term without the type that came with it. @type {(r: Result<Term, string>) => Result<Term, string>} */
-const term = r => r[0] === 'ok' ? ok(r[1]) : r
 
 /** What `rest` reads, as a product: the terms in order. @type {(s: _Scope, xs: readonly Term[]) => Result<Term, string>} */
 const made = (_, xs) => ok(make(xs.map((x, k) => [`f${k}`, x])))
@@ -111,6 +108,11 @@ export const proof = {
         assertEq(typeHint(ok(begun)), undefined)
         assertEq(typeHint(error('no')), undefined)
         assertEq(typeHint(okTyped(begun, f64)), f64)
+        assertStructurallySame(withoutType(okTyped(begun, f64)), ok(begun))
+        assertStructurallySame(withoutType(error('no')), error('no'))
+        // what is lowered around a term keeps its own type
+        assertStructurallySame(lowerThen(/** @type {(x: Term) => _LoweredTerm} */ (x => okTyped(x, builder)))(okTyped(begun, f64)), okTyped(begun, builder))
+        assertStructurallySame(lowerThen(/** @type {(x: Term) => _LoweredTerm} */ (x => ok(x)))(error('no')), error('no'))
         const [tag, x] = okTyped(begun, f64)
         assertEq(tag, 'ok')
         assertEq(x, begun)
@@ -119,7 +121,7 @@ export const proof = {
         // not where the checker refuses the `let` whatever its body is: its local is bound already
         assertEq(typeHint(bindTerm(scopeOf([['#0', f64]], []), begun, () => okTyped(n(0n), f64))), undefined)
         // a known type of the term is the local's, and the checker is not asked: `missing` is no local
-        assertStructurallySame(term(bindTerm(empty, get('missing'), (s, name) => ok(make([['a', get(name)], ['b', n(BigInt(s.ir.locals.length))]])), f64)),
+        assertStructurallySame(withoutType(bindTerm(empty, get('missing'), (s, name) => ok(make([['a', get(name)], ['b', n(BigInt(s.ir.locals.length))]])), f64)),
             ok(let_('#0', get('missing'), make([['a', get('#0')], ['b', n(1n)]]))))
         assertStructurallySame(pure(empty, begun, (s, y) => okTyped(y, assertNotNullish(s.ir.locals[0])[1]), f64), okTyped(begun, f64))
         assertStructurallySame(settled(() => okTyped(begun, f64), empty, [0], (s, xs) => okTyped(xs[0], assertNotNullish(s.ir.locals[0])[1])), okTyped(begun, f64))
@@ -166,17 +168,17 @@ export const proof = {
         assertStructurallySame(values(lowerValue, empty, [1, 'bad']), error('bad'))
     },
     pure: () => {
-        assertStructurallySame(term(pure(empty, n(1n), (_, y) => ok(make([['a', y]])))), ok(make([['a', n(1n)]])))
-        assertStructurallySame(term(pure(empty, begun, (_, y) => ok(make([['a', y]])))), ok(let_('#0', begun, make([['a', get('#0')]]))))
+        assertStructurallySame(withoutType(pure(empty, n(1n), (_, y) => ok(make([['a', y]])))), ok(make([['a', n(1n)]])))
+        assertStructurallySame(withoutType(pure(empty, begun, (_, y) => ok(make([['a', y]])))), ok(let_('#0', begun, make([['a', get('#0')]]))))
     },
     // Each argument in order, one that does something bound before the next.
     settled: () => {
-        assertStructurallySame(term(settled(lowerValue, empty, [1, 'begun', 2], made)), ok(let_('#0', begun, make([['f0', n(1n)], ['f1', get('#0')], ['f2', n(2n)]]))))
-        assertStructurallySame(term(settled(lowerValue, empty, ['bad', 1], made)), error('bad'))
+        assertStructurallySame(withoutType(settled(lowerValue, empty, [1, 'begun', 2], made)), ok(let_('#0', begun, make([['f0', n(1n)], ['f1', get('#0')], ['f2', n(2n)]]))))
+        assertStructurallySame(withoutType(settled(lowerValue, empty, ['bad', 1], made)), error('bad'))
         // A record literal's fields at any depth, each bound in its order, the literals kept.
-        assertStructurallySame(term(settled(lowerValue, empty, ['begun', 'record'], made, settledDeep)), ok(let_('#0', begun, let_('#1', begun, let_('#2', begun,
+        assertStructurallySame(withoutType(settled(lowerValue, empty, ['begun', 'record'], made, settledDeep)), ok(let_('#0', begun, let_('#1', begun, let_('#2', begun,
             make([['f0', get('#0')], ['f1', make([['a', get('#1')], ['b', make([['c', n(3n)], ['d', get('#2')]])]])]]))))))
-        assertStructurallySame(term(settled(lowerValue, empty, ['record'], made)), ok(let_('#0', make([['a', begun], ['b', make([['c', n(3n)], ['d', begun]])]]), make([['f0', get('#0')]]))))
+        assertStructurallySame(withoutType(settled(lowerValue, empty, ['record'], made)), ok(let_('#0', make([['a', begun], ['b', make([['c', n(3n)], ['d', begun]])]]), make([['f0', get('#0')]]))))
     },
     isSpread: () => {
         assert(isSpread(['...', 1]))
