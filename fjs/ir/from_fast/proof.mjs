@@ -124,10 +124,11 @@ import * as programs from './programs.f.js'
 import * as records from './records.f.js'
 import {
     arrays as arraySignatures, builds as buildSignatures, constants as constantSignatures, helpers as helperSignatures,
-    l1, l1Arith, l1Builders, l1Coerce, l1Get, l1Iterable, l1Runtime, l1Throws, l1Whole, literals as literalSignatures,
-    objects as objectSignatures, reads as readSignatures, runtime, signatures, sourceOf, strings as stringSignatures,
+    literals as literalSignatures, objects as objectSignatures, reads as readSignatures, signatures, strings as stringSignatures,
     stringsRuntime, throws as throwSignatures, throwsRuntime,
 } from './testlib.f.js'
+import { l1, l1Arith, l1Builders, l1Coerce, l1Get, l1Iterable, l1Runtime, l1Throws, l1Whole } from './l1/module.f.js'
+import { runtime, sourceOf } from './l1/source/module.f.js'
 
 /** The module that the lowering makes of a module's text, read from `url`, for the functions that `table` names, over the runtime `r`. @type {(url: URL, table: Parameters<typeof lower>[0], r?: Parameters<typeof lower>[1]) => Module} */
 const fromText = (url, table, r = null) => {
@@ -2095,9 +2096,9 @@ export const proof = {
             const src = body !== undefined ? body : m.functions.find(([k]) => k === name)
             return print({ ...m, imports: [], functions: src !== undefined ? [src] : [], exports: [] })
         }
-        // an object of the IR heap, which programs build by default, begins with `object_begin`, or is made whole by `object_of_k`
+        // an object of the IR heap, which programs build by default, is made whole or begins with `object_begin`
         /** @type {(name: string) => boolean} */
-        const builds = name => text(name).includes('object_begin') || text(name).includes('object_of_')
+        const builds = name => ['object_begin', 'object_of_'].some(x => text(name).includes(x))
         for (const name of ['pair', 'counted', 'both', 'nested', 'chosen']) { assert(!builds(name), name) }
         for (const name of ['whole', 'missing', 'twice', 'given', 'reordered', 'kept']) { assert(builds(name), name) }
     },
