@@ -34,27 +34,23 @@ const valueAt = (name, node) => {
     if (node === null) { return null }
     switch (node.length) {
         case 1: {
-            const e = node[0]
-            return e[0] === name ? e[1] : null
+            const [[k, v]] = node
+            return k === name ? v : null
         }
         case 2: {
-            const e = node[0]
-            if (e[0] === name) { return e[1] }
-            const f = node[1]
-            return f[0] === name ? f[1] : null
+            const [[k0, v0], [k1, v1]] = node
+            return k0 === name ? v0 : k1 === name ? v1 : null
         }
         case 3: {
-            const e = node[1]
-            if (e[0] === name) { return e[1] }
-            return valueAt(name, name < e[0] ? node[0] : node[2])
+            const [left, [k, v], right] = node
+            return k === name ? v : valueAt(name, name < k ? left : right)
         }
         case 5: {
-            const e = node[1]
-            if (e[0] === name) { return e[1] }
-            if (name < e[0]) { return valueAt(name, node[0]) }
-            const f = node[3]
-            if (f[0] === name) { return f[1] }
-            return valueAt(name, name < f[0] ? node[2] : node[4])
+            const [left, [k0, v0], middle, [k1, v1], right] = node
+            return k0 === name ? v0
+                : name < k0 ? valueAt(name, left)
+                : k1 === name ? v1
+                : valueAt(name, name < k1 ? middle : right)
         }
         default: { throw ['not a B-tree node', node] }
     }
