@@ -17,7 +17,7 @@
 import { assertNotNullish } from '../../../asserts/module.f.js'
 import { entry } from '../../../types/object/entry/module.f.js'
 import { error, ok, okList, unwrap } from '../../../types/result/module.f.js'
-import { typeOf } from '../../check/module.f.js'
+import { typeOf, withLocals } from '../../check/module.f.js'
 import { any, kinds, string } from '../../l0/module.f.js'
 import { and, bool, call, constant, div, eq, equal, f64, f64c, false_, field, fits, float, get, if_, int, let_, lit, make, match, mul, n, only, or, shr, sub, terms, true_, trunc_sat, u, xor } from '../../module.f.js'
 import { show } from '../../print/module.f.js'
@@ -105,7 +105,7 @@ export const numberPath =
         /** A scope with one more local of a type, and the local's name. @type {(s: S, t: Type) => readonly [S, string]} */
         const local = (s, t) => {
             const name = `#${s.depth}`
-            return [{ ...s, ir: { ...s.ir, locals: [...s.ir.locals, /** @type {Param} */ ([name, t])] }, depth: s.depth + 1 }, name]
+            return [{ ...s, ir: withLocals(s.ir, [/** @type {Param} */ ([name, t])]), depth: s.depth + 1 }, name]
         }
         /** The match of each `any` from the `j`th on, its number bound, and the operator of the IR of them all. @type {(s: S, ys: readonly Term[], j: number, numbers: readonly Term[]) => Term} */
         const matched = (s, ys, j, numbers) => {
