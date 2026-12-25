@@ -51,5 +51,5 @@ not a guessed result.
 
 When we implement features of FunctionalScript, the first priority is a
 simplification of the VM, subject to these requirements
-([principles](../README.md)).
+([compatibility](../compatibility/README.md)).
 

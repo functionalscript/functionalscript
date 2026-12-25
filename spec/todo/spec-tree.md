@@ -64,7 +64,7 @@ demo's sources, the register row, the approval records and every link into `todo
 appends and the production site never reads ([writing a page](../design/spec-pages.md)).
 
 **No page says "allowed unless forbidden".** FunctionalScript is a whitelist
-([principles](../principles/README.md)), so every JavaScript feature gets a
+([principles](../principles/compatibility/README.md)), so every JavaScript feature gets a
 page that says which side of the line it is on, and the tree's coverage is
 checked against the ECMAScript feature list: a feature with no page is a gap,
 not a default. A page is one of two kinds.

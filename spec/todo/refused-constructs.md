@@ -5,7 +5,7 @@
 
 The language is a whitelist: a JavaScript construct is accepted only as part of
 a recognized pattern, and every other is a compilation error
-([principles](../principles/README.md)). So what the compiler refuses is part
+([principles](../principles/compatibility/README.md)). So what the compiler refuses is part
 of the language as much as what it accepts, and a refusal is held to the same
 standard as an accepted form: a proof pins it, with where and why it fails, so
 that admitting a construct by accident, or moving its error, fails a proof.

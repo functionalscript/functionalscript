@@ -11,7 +11,7 @@ FunctionalScript has no `in`. `"a" in o` is a compilation error, and the
 previous version of this record made the refusal permanent, for two reasons:
 answering for own entries only gives `"toString" in {}` a different result
 than JavaScript's `true`, which breaks the first rule of the
-[principles](../principles/README.md); and a dynamic key, `k in o`, cannot be
+[principles](../principles/compatibility/README.md); and a dynamic key, `k in o`, cannot be
 refused at compile time the way the read `o.toString` is.
 
 Both reasons hold for the operator JavaScript has, and neither holds for the

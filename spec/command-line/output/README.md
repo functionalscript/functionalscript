@@ -92,7 +92,7 @@ A failed initialization is as much computed as a value is: the code output is a
 |--------|---------|
 | `const a = []; throw "boom";` | `throw "boom";` |
 | a module that imports it | `throw "boom";`, since it fails with what its import throws |
-| `export default null.x;`, a failure the language makes itself | `throw undefined;` ([failures](../../principles/README.md)) |
+| `export default null.x;`, a failure the language makes itself | `throw undefined;` ([failures](../../principles/failure/README.md)) |
 
 In Rust the module answers `Err` of that value.
 

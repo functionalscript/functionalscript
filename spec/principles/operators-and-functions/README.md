@@ -85,7 +85,7 @@ say more than the conversion does:
    It would read `isSafeInteger` from a plain function, `undefined`, so the call
    would fail. That breaks the requirement that a successful
    FunctionalScript execution and a JavaScript one have the same result
-   ([principles](../README.md)).
+   ([compatibility](../compatibility/README.md)).
 3. So each word is reserved: an operator where the language calls it, `Number(x)`
    and `String(x)`, and a namespace of functions where it reads the members the
    language admits
