@@ -13,7 +13,8 @@
  *
  * @module
  * @import { Analysis, Node, Operand } from '../../analysis/types.ts'
- * @import { _Arm, _Children, _Heavy, _Met, _Parts, _Pending, _Places, _Walking } from './private.ts'
+ * @import { _Met, _Pending, _Walking } from './private.ts'
+ * @import { _Arm, _Children, _Heavy, _Parts, _Places } from './types.ts'
  * @import { ById, Ids } from '../../../js/ast/by_id/types.ts'
  * @import { Stack } from '../../../types/stack_walk/types.ts'
  */

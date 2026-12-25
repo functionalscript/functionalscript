@@ -3,7 +3,7 @@ import type { BindingId, Block, Function as FastFunction, FunctionTarget } from 
 import type { Ids } from '../../js/ast/by_id/types.ts'
 import type { OrderedMap } from '../../types/ordered_map/types.ts'
 import type { RefMap } from '../../types/ref_map/types.ts'
-import type { _Heavy } from './parts/private.ts'
+import type { _Heavy } from './parts/types.ts'
 
 /** One conversion step returns another step or the completed root block. */
 export type Work = () => Work | Block

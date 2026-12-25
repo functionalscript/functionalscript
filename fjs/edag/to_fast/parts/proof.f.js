@@ -3,7 +3,7 @@
  *
  * @import { Exp } from '../../types.ts'
  * @import { Analysis } from '../../analysis/types.ts'
- * @import { _Arm, _Heavy, _Parts } from './private.ts'
+ * @import { _Arm, _Heavy, _Parts } from './types.ts'
  * @import { Ids } from '../../../js/ast/by_id/types.ts'
  */
 
