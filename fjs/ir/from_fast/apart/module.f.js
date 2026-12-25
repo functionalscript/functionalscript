@@ -91,13 +91,15 @@ const leavesOf = (v, room) => {
 /** A block that yields one value. @type {(v: Value) => Block} */
 const yielding = v => ({ statements: [], exit: ['yield', [v]] })
 
-/** Whether a value makes a function. */
-const makesFunction = countNodes(node => node instanceof Array && node[0] === 'function')
+/** How many functions a value makes and how many returns it holds, none of which may stand in another function than it does. */
+const bound = countNodes(node => node instanceof Array ? node[0] === 'function'
+    : typeof node === 'object' && node !== null && node.exit[0] === 'return')
 
 /**
  * The value that a function answers, with what it captures in place of its
  * captures' bindings, where the function takes nothing, only answers one of
- * several arrays, captures only readings and makes no function; else null.
+ * several arrays, captures only readings, makes no function and has no
+ * other return; else null.
  *
  * @type {(v: Value) => readonly [Value] | null}
  */
@@ -107,7 +109,7 @@ const answerOf = v => {
     if (parameters.length !== 0 || rest !== null || self !== null || group !== undefined) { return null }
     if (body.statements.length !== 0 || body.exit[0] !== 'return') { return null }
     const answer = body.exit[2]
-    if (leavesOf(answer, leafLimit) === null || makesFunction(answer) !== 0 || !captures.every(c => atom(c.value))) { return null }
+    if (leavesOf(answer, leafLimit) === null || bound(answer) !== 0 || !captures.every(c => atom(c.value))) { return null }
     const given = captures.reduce((m, c) => mapSet(m, c.binding, c.value), /** @type {PersistentMap<BindingId, Value>} */ (empty))
     const { exit } = mapValues(x => x instanceof Array && x[0] === 'ref' && mapGet(given, x[1]) !== undefined ? mapGet(given, x[1]) : x)(yielding(answer))
     assert(exit[0] === 'yield')

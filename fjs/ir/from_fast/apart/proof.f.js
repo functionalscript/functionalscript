@@ -167,6 +167,8 @@ export const proof = {
         stays(thunk(two, { group: [2] }))
         stays(thunk(two, { body: answers([define(4, 1)], two) }))
         stays(thunk(two, { body: { statements: [], exit: ['throw', two] } }))
+        // an item that returns from the function before it answers would return from the caller
+        stays(thunk(array(['block', { statements: [['if', [], ref(0), answers([], array(7)), yields()]], exit: ['yield', [1]] }])))
         stays(thunk(1))
         stays(thunk(choice(thunk(1), array(1), array(2))))
         stays(thunk(two, { captures: [{ binding: 4, value: sum(ref(0), 1) }] }))
