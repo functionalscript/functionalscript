@@ -3,13 +3,25 @@
  */
 
 import { assertEq } from '../../asserts/module.f.js'
-import { demandedAfter, demandsInOrder, establish, requiredPrefixLength } from './module.f.js'
+import { demandedAfter, demandsInOrder, establish, requiredPrefixLength as prefixLength } from './module.f.js'
 import { empty } from '../../types/ref_map/module.f.js'
 import { generate } from '../../types/array/module.f.js'
 
 const first = /** @type {const} */ (['.', null, 'first'])
 const second = /** @type {const} */ (['.', null, 'second'])
 const fn = /** @type {const} */ (['=>', 0, [], 0])
+
+/**
+ * {@link prefixLength} where what is established before each required value is `established`, the tests of `selected`
+ * and the required values ahead of it.
+ *
+ * @type {(exp: Exp, required: readonly Exp[], established?: readonly Exp[], selected?: readonly (readonly [Exp, boolean])[]) => number}
+ */
+const requiredPrefixLength = (exp, required, established = [], selected = []) => {
+    const base = establish(empty, [...established, ...selected.map(([test]) => test)])
+    const before = required.map((_, at) => establish(base, required.slice(0, at)))
+    return prefixLength(exp, required, before, selected)
+}
 
 export const proof = /** @type {const} */ ({
     emptyAndPrimitiveRequests: () => {
