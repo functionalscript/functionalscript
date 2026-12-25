@@ -474,6 +474,29 @@ now the two are level: both run the same runtime, which takes most of the
 time, and the gains that only our emitter can reach
 ([Where C can beat WASM](#where-c-can-beat-wasm)) are still to come.
 
+c5: the effect runner of a CLI program,
+[`fjs/ir/c/host/effects.h`](../../../fjs/ir/c/host/effects.h), and its
+`main`, [`main.c`](../../../fjs/ir/c/host/main.c). The commands are the
+ones that the compile of `fjs/stable.f.js` performs on Node, counted on
+2026-12-22 (`resolveFileModule` 1,791 times, `readWhole` 172, `writeBytes`
+29, `mkdir` and `writeFile` once), and `write`, `readFile` and `readdir`,
+which a CLI writes to its streams with and the proof uses; `all` runs its
+effects in turn. Each is a POSIX call and fails as Node's runner does, with
+Node's code and message (libuv's words for the common errors). A command
+that the host lacks fails the run rather than answer `NotImplemented`. A
+continuation is called through `any.host_call`, and each step gives back
+the one before it as soon as the next starts, as the WASM runner's steps do
+(#4801). The program runs on a thread whose stack is `FJS_STACK_MIB` MiB,
+4096 by default, behind a guard page; the program's fault handler runs on
+an alternate stack, so a stack overflow reaches `main`'s handler, which
+says so and exits with 134. `engine` is `node`, the command set that the
+host performs. M2 holds: the CLI proof,
+[`cli.f.js`](../../../fjs/ir/c/host/cli.f.js), writes the same output and
+exit code with clang and gcc as on Node, and so do its runs where a file or
+a directory is missing. The same slice reads a value that `fjs_init`
+throws (`fjs_thrown`), as #4924 made the JavaScript loader do, where a bare
+trap came through before.
+
 The earlier rough estimate was 2–3 weeks to M3. c1–c4 are about a week of
 emitter and host work. c5–c7 depend on lowering time: building the
 compiler takes about 1.5 hours of lowering on Node per attempt (the

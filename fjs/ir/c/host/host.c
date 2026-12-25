@@ -117,6 +117,23 @@ static int fjshost_short_units(uint64_t b, uint16_t u[8]) {
     return -1;
 }
 
+uint32_t fjs_kind(uint64_t v) {
+    if (fjs_is_function(v)) { return 13; }
+    if (fjshost_of_ir(v)) { return fjsx_any_2e_host_5f_kind(v); }
+    uint16_t u[8];
+    return fjshost_short_units(v, u) >= 0 ? 1 : 0;
+}
+
+int fjs_is_function(uint64_t v) { return (v & FJS_REF_TAG) == FJS_DYN_REF && ((v >> 48) & 0xf) == 13; }
+
+const uint16_t *fjs_units(uint64_t v, uint16_t buffer[8], uint32_t *n) {
+    int k = fjshost_short_units(v, buffer);
+    if (k >= 0) { *n = (uint32_t)k; return buffer; }
+    if (!fjshost_of_ir(v) || fjsx_any_2e_host_5f_kind(v) != 1) { return NULL; }
+    *n = fjsx_any_2e_host_5f_units_5f_length(v);
+    return (const uint16_t *)(fjs_memory_base() + fjsx_any_2e_host_5f_units(v));
+}
+
 void fjs_write(FILE *out, uint64_t v) {
     uint32_t kind = fjshost_of_ir(v) ? fjsx_any_2e_host_5f_kind(v) : 0;
     const uint8_t *m = fjs_memory_base();
