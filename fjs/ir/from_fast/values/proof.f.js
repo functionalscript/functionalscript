@@ -41,6 +41,15 @@ export const proof = {
                 ['define', 7, ['ref', 6], 'required'], ['define', 13, ['array', [1]], 'required']],
             [[':', 'value.a', reader(7, -2)], [':', 'f', ['ref', 4]], [':', 'g', ['function', one]], [':', 'value.b', reader(13, -5)],
                 [':', 'h', ['block', { statements: [], exit: ['yield', [['function', one]]] }]]])),
+    // A function that the export alone reads is defined in the block around its value, and stays; a value defined there does not.
+    around: () => {
+        /** @type {(v: Value) => Value} */
+        const inBlock = v => ['block', { statements: [['define', 4, v, 'required']], exit: ['yield', [['ref', 4]]] }]
+        const kept = module([], [[':', 'f', inBlock(['function', one])]])
+        assertEq(untyped(kept), kept)
+        assertStructurallySame(untyped(module([], [[':', 'a', inBlock(2)]])),
+            module([['define', 5, inBlock(2), 'required']], [[':', 'value.a', reader(5, -2)]]))
+    },
     // An export that the table types, one of a computed name and a spread stay for the lowering to refuse, as a module that yields no exports does.
     kept: () => {
         const typed = module([], [[':', 'k', 1]])

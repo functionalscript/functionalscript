@@ -24,6 +24,9 @@ export const valueExport = k => `value.${k}`
 /** Whether a value is a function that a host calls by its export's name. @type {(v: Value) => boolean} */
 const called = v => v instanceof Array && v[0] === 'function'
 
+/** The bindings that statements define as functions. @type {(statements: readonly Statement[]) => readonly BindingId[]} */
+const functionsOf = statements => statements.flatMap(flat).flatMap(s => s[0] === 'define' && called(s[2]) ? [s[1]] : [])
+
 /**
  * The function of no parameters that answers the module's binding `b`,
  * which its body reads as `own`. Its target is the `k`th before the
@@ -56,12 +59,13 @@ export const valueExports = typed => block => {
     const { statements, exit } = block
     const exports = exit[0] === 'yield' && exit[1].length === 1 ? exit[1][0] : null
     if (!(exports instanceof Array) || exports[0] !== 'object') { return block }
-    const functions = fromEntries(statements.flatMap(flat).flatMap(s => s[0] === 'define' && called(s[2]) ? [/** @type {const} */ ([s[1], true])] : []))
+    const functions = fromEntries(functionsOf(statements).map(b => /** @type {const} */ ([b, true])))
     /** @type {(e: Entry<Value>) => boolean} */
     const isValue = e => {
         if (e[0] === '...' || typeof e[1] !== 'string' || typed(e[1])) { return false }
-        const [, v] = unwrapped(e[2])
-        return !called(v) && !(v instanceof Array && v[0] === 'ref' && mapHas(functions, v[1]))
+        // the functions that this export alone reads stand in the blocks around its value
+        const [around, v] = unwrapped(e[2])
+        return !called(v) && !(v instanceof Array && v[0] === 'ref' && (mapHas(functions, v[1]) || functionsOf(around).includes(v[1])))
     }
     const kinds = exports[1].map(isValue)
     if (!kinds.includes(true)) { return block }
