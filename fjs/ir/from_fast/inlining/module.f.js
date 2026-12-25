@@ -19,13 +19,13 @@ import { assertNotNullish } from '../../../asserts/module.f.js'
 import { mapOk, ok, okList } from '../../../types/result/module.f.js'
 import { typeOf } from '../../check/module.f.js'
 import { withLabels, withLocals } from '../../check/scope/module.f.js'
-import { array, func } from '../../l0/module.f.js'
+import { array, func, object } from '../../l0/module.f.js'
 import { field, get, let_, make, n } from '../../module.f.js'
 import { reverse } from '../../../types/list/module.f.js'
 import { toArray } from '../../../types/list/alt/module.f.js'
 import { leftLazy } from '../lazies/module.f.js'
 import { arrayBuilderOf } from '../spread/module.f.js'
-import { bindTerm, isPure, isSpread, knowing, letIn, linking, lowerThen, pure, refuse, settled, standsFor, typeHint, values, withPast, withoutType } from '../scope/module.f.js'
+import { bindTerm, isPure, isSpread, knowing, letIn, linking, lowerThen, mapTyped, pure, refuse, settled, standsFor, typeHint, values, withPast, withoutType } from '../scope/module.f.js'
 import { show } from '../../print/module.f.js'
 import { groupFrame, member } from '../group/module.f.js'
 import { answered, calledOnce } from '../fresh/module.f.js'
@@ -54,8 +54,11 @@ const defineGroup = (lowerValue, scope, f, members, rest) => {
     const inner = { ...scope, ir: withLocals(ir, names.map((x, k) => /** @type {const} */ ([x, k === 0 ? array : func]))), depth: depth + names.length }
     const peers = assertNotNullish(f.group)
     /** The group's frame, then each member made of it, around what follows them. @type {(frame: Term) => _LoweredTerm} */
-    const around = frame => lowerThen(/** @type {(body: Term) => _LoweredTerm} */ (body => ok(let_(names[0], frame, cs.reduceRight((x, c, k) => let_(names[Number(k + 1)], member(members, k, c.code, get(names[0])), x), body)))))(
-        rest(peers.reduce((s, b, k) => standsFor(s, b, ['local', names[Number(k + 1)]]), inner)))
+    const around = frame => {
+        const body = rest(peers.reduce((s, b, k) => standsFor(s, b, ['local', names[Number(k + 1)]]), inner))
+        // Each local is of the type that the scope of `rest` has it of, so the `let`s are of the body's.
+        return mapTyped(/** @type {(x: Term) => Term} */ (x => let_(names[0], frame, cs.reduceRight((y, c, k) => let_(names[Number(k + 1)], member(members, k, c.code, get(names[0])), y), x))), typeHint(body) ?? null)(body)
+    }
     return lowerThen(around)(lowerValue(scope, ['array', groupFrame(cs)]))
 }
 
@@ -145,7 +148,7 @@ const objectsOnce = (s, xs, next) => {
     const j = xs.findIndex(x => x[0] === 'make' && objectOfRecord(s, x) !== null)
     if (j < 0) { return next(s, xs) }
     const o = /** @type {Term} */ (objectOfRecord(s, xs[Number(j)]))
-    return pure(s, o, (t, r) => objectsOnce(t, [...xs.slice(0, j), r, ...xs.slice(j + 1)], next))
+    return pure(s, o, (t, r) => objectsOnce(t, [...xs.slice(0, j), r, ...xs.slice(j + 1)], next), object)
 }
 
 /**
@@ -284,7 +287,7 @@ const statement = (lowerValue, lowerBlock, scope, s, tail, rest) => {
             if (l.results.length === 1) { return bind(scope, l.results[0], loopTerm(lowerValue, lowerBlock, scope, l, anyOf), rest) }
             // A loop of any other count of results breaks with a record of their values, which the results then read.
             const x = loopTerm(lowerValue, lowerBlock, scope, l, anyOf)
-            return x[0] === 'error' ? x : bindTerm(knowing(scope, x), x[1], (next, name) => bindAll(next, l.results, l.results.map((_, j) => field(get(name), `${j}`)), rest))
+            return x[0] === 'error' ? x : bindTerm(knowing(scope, x), x[1], (next, name) => bindAll(next, l.results, l.results.map((_, j) => field(get(name), `${j}`)), rest), typeHint(x))
         }
     }
 }
@@ -401,7 +404,7 @@ export const inline = (lowerValue, scope, f, vs, resolve, known = [], at = s => 
         if (boxed[0] === 'error') { return boxed }
         const how = arrayBuilderOf(s.ir.imports)
         const rest = how.seal(boxed[1].reduce((b, x) => how.put(b, x), how.begin(n(BigInt(boxed[1].length)))), 'array')
-        return pure(s, rest, (t, r) => inlineTerms(lowerValue, at(t), f, [...xs.slice(0, p), r], resolve, callbacks))
+        return pure(s, rest, (t, r) => inlineTerms(lowerValue, at(t), f, [...xs.slice(0, p), r], resolve, callbacks), array)
     }
     return settled(reusing(lowerValue, scope, known), scope, given, (s, xs) => {
         const plain = applied(s, xs)

@@ -38,6 +38,7 @@ import { extend, prepare, typeOf } from '../check/module.f.js'
 import { any, array, func, kinds, l0, string } from '../l0/module.f.js'
 import { add, bool, call, cast, codeOf, collect, constant, div, equal, exact, f64, f64c, false_, float, fn, get, if_, le, let_, lit, loop, lt, match, mul, n, neg, next, not, signature, sub, true_, u } from '../module.f.js'
 import { native } from '../native/module.f.js'
+import { show } from '../print/module.f.js'
 import { andRow, arithmetic, asAny, bitwiseNotRow, boolean, complementRow, floats, inOrder, isAny, isFloat, numberRow, numeric, orRow, primitive, remainderRow, shiftLeftRow, shiftRightRow, unsignedShiftRightRow, xorRow } from './numbers/module.f.js'
 import { concat } from '../../types/list/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
@@ -53,7 +54,7 @@ import { apart } from './apart/module.f.js'
 import { represent } from './d1/bodies/module.f.js'
 import { lengthRead } from './reads/module.f.js'
 import { arrayBuilderOf } from './spread/module.f.js'
-import { bindTerm, getOf, hasFunction, inTurn, isPure, knowing, l1Of, linking, lowerThen, pastOf, refuse, settled, standIn, typeHint, values, withPast, withoutType } from './scope/module.f.js'
+import { bindTerm, getOf, hasFunction, inTurn, isPure, knowing, l1Of, linking, lowerThen, okCall, okTyped, pastOf, refuse, settled, signatureOf, standIn, typeHint, values, withPast, withoutType } from './scope/module.f.js'
 import { compose } from './composition/module.f.js'
 import { linkedName, uses } from './link/module.f.js'
 import { aloneSteps, linkedBy, linkedSplit, programSteps } from './link/chain/module.f.js'
@@ -65,7 +66,7 @@ import { idEntry, idFrom, idGet, idHas, idSet, idsWith } from '../../js/ast/by_i
 import { closuresOf, member } from './group/module.f.js'
 import { guarded, guardedMethod, sourceRead, unstep } from './guard/module.f.js'
 import { arrayOf, fieldOf, objectLiteral } from './containers/module.f.js'
-import { globals, binary, boxedFor, builtOf, codeParams, fixedOf, madeOf, comparable, condition, conditional, count, indexed, mayThrow, meaning, nullishIs, objectOfRecord, memberOf, ofConstant, pickedOf, same, sameTerm, stringIs, unary, unwrapped, viaL1 } from './flow/module.f.js'
+import { globals, binary, boxedCall, builtOf, codeParams, fixedOf, madeOf, comparable, condition, conditional, count, indexed, mayThrow, meaning, nullishIs, objectOfRecord, memberOf, ofConstant, pickedOf, same, sameTerm, stringIs, typeIn, unary, unwrapped, viaL1 } from './flow/module.f.js'
 import { boundHelpers, helperBodies, specialOf } from './bind/module.f.js'
 import { helperCode, helperCodeOf, helperValue, helperValueOf } from './bound/module.f.js'
 import { choice, block } from './inlining/module.f.js'
@@ -89,7 +90,7 @@ const swapped = (lowerValue, scope, f, a, b) => {
         const r = lowerValue(s, b)
         return r[0] === 'error' ? r : withPast(ok(f(r[1], y)), pastOf(r))
     }
-    return isPure(x[1]) ? before(knowing(scope, x), x[1]) : bindTerm(knowing(scope, x), x[1], (s, name) => before(s, get(name)))
+    return isPure(x[1]) ? before(knowing(scope, x), x[1]) : bindTerm(knowing(scope, x), x[1], (s, name) => before(s, get(name)), typeHint(x))
 }
 
 /**
@@ -101,7 +102,7 @@ const swapped = (lowerValue, scope, f, a, b) => {
  */
 const ofModule = (imports, capture) => v => {
     if (v instanceof Array) { return v[0] === 'ref' ? capture(v[1]) : error('a capture that is neither a binding of the module nor a primitive is not in this slice') }
-    const x = primitive(imports, v)
+    const x = withoutType(primitive(imports, v))
     return x[0] === 'error' ? x : ok(['term', x[1]])
 }
 
@@ -123,7 +124,7 @@ const lift = (lowerValue, scope, f) => {
     const c = scope.closureOf(f)
     if (c === null) { return no('a function as a value is not in this slice') }
     // The function's block is built in place in the IR heap: a slot per capture, with no frame array (M2B).
-    return arrayOf(lowerValue, scope, c.frame.map(({ value: v }) => v), builtOf(fixedOf(scope.ir.imports, f, c.group), codeOf(c.code), n(BigInt(lengthOf(f)))))
+    return arrayOf(lowerValue, scope, c.frame.map(({ value: v }) => v), [builtOf(fixedOf(scope.ir.imports, f, c.group), codeOf(c.code), n(BigInt(lengthOf(f)))), func])
 }
 
 /**
@@ -210,6 +211,22 @@ const booleanItself = (t, x) => equal(t, bool) ? x : null
 /** A float operand as it is, which `+` of it is. @type {(t: Type, x: Term) => Term | null} */
 const floatItself = (t, x) => isFloat(t) ? x : null
 
+/** A lowered term and its type. @type {(scope: _Scope, r: _LoweredTerm) => Result<readonly [Term, Type], string>} */
+const typed = (scope, r) => r[0] === 'error' ? error(r[1]) : mapOk(/** @type {(t: Type) => readonly [Term, Type]} */ (t => [r[1], t]))(typeIn(scope, r))
+
+/** A read of the member `key` of a term of a type: a field of a record, and else L1's `get` of the key. @type {(scope: _Scope, key: string) => (x: readonly [Term, Type]) => _LoweredTerm} */
+const readKey = (scope, key) => ([x, t]) => {
+    if (t[0] === 'product') { return okTyped(fieldOf(x, key), t[1].find(([k]) => k === key)?.[1] ?? null) }
+    const g = getOf(scope)
+    // In a program, a float or a boolean is boxed for L1's `get`, as JavaScript reads its members.
+    const y = g === null ? null : isAny(t) ? x : linking(scope) ? asAny(t, x) : null
+    if (y === null || g === null) { return refuse(scope)(`.${key} of ${show(t)} is not in this slice`) }
+    /** L1's `get` of the key. @type {(z: Term) => _LoweredTerm} */
+    const slow = z => okCall(scope, g, [z, lit(string, key)])
+    // An array's or a string's length is read in place, where `get` is L1's own.
+    return (key === 'length' && g === 'l1.get' ? lengthRead(x, t, slow, localOf(x, 'length')) : null) ?? slow(y)
+}
+
 /** @type {_LowerValue} */
 const value = (scope, v) => {
     const no = refuse(scope)
@@ -249,7 +266,7 @@ const value = (scope, v) => {
         case '!': {
             /** @type {(t: Type, x: Term) => Term | null} */
             const negation = (t, x) => equal(t, bool) ? not(x) : null
-            return viaL1(value, scope, 'toBoolean', boolean, [v[1]], (xs, ts) => pickedOf(scope, '!', ts[0], xs[0], negation), not) ?? unary(value, scope, '!', v[1], negation)
+            return viaL1(value, scope, 'toBoolean', boolean, [v[1]], (xs, ts) => pickedOf(scope, '!', ts[0], xs[0], negation, bool), not) ?? unary(value, scope, '!', v[1], negation, bool)
         }
         // `x instanceof Array`, which an array pattern reads its source
         // by: the kinds `x` holds decide it here where they are an array
@@ -261,9 +278,9 @@ const value = (scope, v) => {
                 if (t[0] === 'error') { return t }
                 const [, type] = t
                 const held = type[0] === 'sealed' ? type[3] ?? kinds : []
-                return ok(!held.includes('array') ? false_
+                return okTyped(!held.includes('array') ? false_
                     : held.length === 1 ? true_
-                    : match(x, [[['array'], null, true_], [null, null, false_]]))
+                    : match(x, [[['array'], null, true_], [null, null, false_]]), bool)
             })
         }
         case 'typeof': {
@@ -271,7 +288,7 @@ const value = (scope, v) => {
             return f === null ? no('typeof is not in this slice') : unary(value, scope, 'typeof', v[1], (t, x) => {
                 const y = asAny(t, x)
                 return y === null ? null : call('self', f, [y])
-            })
+            }, signatureOf(scope, f)?.result)
         }
         case 'Number': {
             // `float` of an integer is exact within ±2^53 alone, so a wider one is L1's, which rounds it.
@@ -303,7 +320,7 @@ const value = (scope, v) => {
         case '<<': { return viaL1(value, scope, 'shiftLeft', floats, [v[1], v[2]], shiftLeftRow) ?? rowOf(value, '<<', 'numberShiftLeft', scope, [v[1], v[2]]) }
         case '>>>': { return viaL1(value, scope, 'unsignedShiftRight', floats, [v[1], v[2]], unsignedShiftRightRow) ?? rowOf(value, '>>>', 'numberUnsignedShiftRight', scope, [v[1], v[2]]) }
         case '~': { return viaL1(value, scope, 'bitwiseNot', floats, [v[1]], bitwiseNotRow) ?? notRow(value, scope, v[1]) }
-        case '**': { return viaL1(value, scope, 'exponentiate', floats, [v[1], v[2]], xs => ok(call('Native', 'numberPower', xs))) ?? no('** is not in this slice') }
+        case '**': { return viaL1(value, scope, 'exponentiate', floats, [v[1], v[2]], xs => okTyped(call('Native', 'numberPower', xs), f64)) ?? no('** is not in this slice') }
         case 'object': { return objectLiteral(value, scope, v[1]) }
         case 'array': { return arrayOf(value, scope, v[1]) }
         case '?.': {
@@ -329,40 +346,30 @@ const value = (scope, v) => {
             const m = scope.imported(v)
             // what the receiver names: a binding, or an import that a constant's term reads itself
             const from = !(v[1] instanceof Array) ? null : v[1][0] === 'ref' ? meaning(scope, v[1][1]) : scope.imported(v[1])
-            const g = getOf(scope)
             const goes = v.length === 4 && l1Of(scope, 'get') !== null ? unstep(['.', v[1], key], v[3]) : v.length === 3 ? sourceRead(scope, v[1], key) : null
             return m !== null ? named(value, scope, m)
                 : from !== null && from[0] === 'errors' ? errorOf(scope, from[1], v.length === 3 ? key : null)
                 : goes !== null ? value(scope, goes)
                 : v.length !== 3 ? no('a member read with a further step, such as a call of the member, is not in this slice')
-                : typeof key === 'string' ? unary(value, scope, `.${key}`, v[1], (t, x) => {
-                    if (t[0] === 'product') { return fieldOf(x, key) }
-                    // In a program, a float or a boolean is boxed for L1's `get`, as JavaScript reads its members.
-                    const y = g === null ? null : isAny(t) ? x : linking(scope) ? asAny(t, x) : null
-                    if (y === null || g === null) { return null }
-                    /** L1's `get` of the key. @type {(z: Term) => Term} */
-                    const slow = z => call('self', g, [z, lit(string, key)])
-                    // An array's or a string's length is read in place, where `get` is L1's own.
-                    return (key === 'length' && g === 'l1.get' ? lengthRead(x, t, slow, localOf(x, 'length')) : null) ?? slow(y)
-                })
+                : typeof key === 'string' ? lowerThen(readKey(scope, key))(typed(scope, value(scope, v[1])))
                 : indexed(value, scope, v[1], key)
         }
         case '<': { return viaL1(value, scope, 'lessThan', numeric, [v[1], v[2]], inOrder(lt)) ?? binary(value, scope, lt, v[1], v[2]) }
         case '<=': { return viaL1(value, scope, 'lessThanOrEqual', numeric, [v[1], v[2]], inOrder(le)) ?? binary(value, scope, le, v[1], v[2]) }
         case '>': { return viaL1(value, scope, 'greaterThan', numeric, [v[1], v[2]], flipped(lt)) ?? swapped(value, scope, lt, v[1], v[2]) }
         case '>=': { return viaL1(value, scope, 'greaterThanOrEqual', numeric, [v[1], v[2]], flipped(le)) ?? swapped(value, scope, le, v[1], v[2]) }
-        case '===': { return stringIs(value, scope, v[1], v[2], false) ?? nullishIs(value, scope, v[1], v[2], false) ?? viaL1(value, scope, 'strictEquals', comparable, [v[1], v[2]], (xs, ts) => ok(sameTerm(xs[0], xs[1], ts, false))) ?? same(value, scope, v[1], v[2], false) }
-        case '!==': { return stringIs(value, scope, v[1], v[2], true) ?? nullishIs(value, scope, v[1], v[2], true) ?? viaL1(value, scope, 'strictEquals', comparable, [v[1], v[2]], (xs, ts) => ok(sameTerm(xs[0], xs[1], ts, true)), not) ?? same(value, scope, v[1], v[2], true) }
+        case '===': { return stringIs(value, scope, v[1], v[2], false) ?? nullishIs(value, scope, v[1], v[2], false) ?? viaL1(value, scope, 'strictEquals', comparable, [v[1], v[2]], (xs, ts) => okTyped(sameTerm(xs[0], xs[1], ts, false), bool)) ?? same(value, scope, v[1], v[2], false) }
+        case '!==': { return stringIs(value, scope, v[1], v[2], true) ?? nullishIs(value, scope, v[1], v[2], true) ?? viaL1(value, scope, 'strictEquals', comparable, [v[1], v[2]], (xs, ts) => okTyped(sameTerm(xs[0], xs[1], ts, true), bool), not) ?? same(value, scope, v[1], v[2], true) }
         case 'in': {
             // The common runtime's `in` of a key the parser admits: a call of L1's body of the key and the operand.
             const f = l1Of(scope, 'inOperator')
             if (f === null) { return no('in is not in this slice') }
-            return mapOk(/** @type {(xs: readonly Term[]) => Term} */ (xs => call('self', f, boxedFor(scope, f, xs))))(withoutType(values(value, scope, [v[1], v[2]])))
+            return lowerThen(/** @type {(xs: readonly Term[]) => _LoweredTerm} */ (xs => boxedCall(scope, f, xs)))(values(value, scope, [v[1], v[2]]))
         }
         case 'tryFold': {
             // The common runtime's fold: a call of L1's body of its four operands, in their order.
             if (!hasFunction(scope, 'l1.tryFold')) { return no('tryFold is not in this slice') }
-            return mapOk(/** @type {(xs: readonly Term[]) => Term} */ (xs => call('self', 'l1.tryFold', boxedFor(scope, 'l1.tryFold', xs))))(withoutType(values(value, scope, [v[1], v[2], v[3], v[4]])))
+            return lowerThen(/** @type {(xs: readonly Term[]) => _LoweredTerm} */ (xs => boxedCall(scope, 'l1.tryFold', xs)))(values(value, scope, [v[1], v[2], v[3], v[4]]))
         }
         default: {
             // The language's helper or static as a value: the module's one function value of L1's body, which a module
@@ -517,13 +524,13 @@ const lowerConstant = ({ functions, imports, constants, prepared, closureOf, rep
     }
     const x = withoutType(value(scope, v))
     if (x[0] === 'error') { return x }
-    const t = typeOf(scope.ir)(x[1])
+    const t = typeIn(scope, x)
     if (t[0] === 'error') { return t }
     const readOf = (/** @type {Type} */ type) => typeOf({ name, locals: [], functions, imports, constants: [[name, type]], prepared })(constant('self', name))
     const read = readOf(t[1])
     if (read[0] === 'ok') { return ok([name, { type: t[1], value: x[1] }]) }
     // A record that a term could not read: in a program, the object of the heap that the literal is.
-    const o = linking(scope) ? objectOfRecord(scope, x[1]) : null
+    const o = linking(scope) ? objectOfRecord(scope, x[1], t[1]) : null
     if (o === null) { return read }
     /** @type {(ot: Type) => Result<readonly [string, ConstantOf<Term>], string>} */
     const constantOf = ot => mapOk(() => /** @type {const} */ ([name, { type: ot, value: o }]))(readOf(ot))

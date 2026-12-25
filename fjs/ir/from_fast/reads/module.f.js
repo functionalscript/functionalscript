@@ -9,11 +9,14 @@
  * @module
  *
  * @import { Term, Type } from '../../types.ts'
+ * @import { _LoweredTerm } from '../types.ts'
  */
 
-import { kinds } from '../../l0/module.f.js'
-import { call, float, get, match } from '../../module.f.js'
+import { unwrap } from '../../../types/result/module.f.js'
+import { any, kinds } from '../../l0/module.f.js'
+import { call, float, get, match, only } from '../../module.f.js'
 import { isAny } from '../numbers/module.f.js'
+import { okTyped, withoutType } from '../scope/module.f.js'
 
 /** The kinds whose `length` a module of L0 reads, each with that module. @type {readonly (readonly [string, string])[]} */
 const lengths = [['array', 'Containers'], ['string', 'String']]
@@ -21,10 +24,11 @@ const lengths = [['array', 'Containers'], ['string', 'String']]
 /**
  * `x.length` of `x`, a term of type `t`: a `match` with an arm for each kind
  * of {@link lengths} that `x` may hold, boxed as a number, and one for the
- * rest, which `slow` reads of the rest, each arm naming `x` after `base`.
+ * rest, which `slow` reads of the rest, each arm naming `x` after `base`:
+ * a number where there is no rest, and else what `slow` answers, any value.
  * `null` where `x` is no `any` or holds neither kind, for `slow` alone.
  *
- * @type {(x: Term, t: Type, slow: (rest: Term) => Term, base: string) => Term | null}
+ * @type {(x: Term, t: Type, slow: (rest: Term) => _LoweredTerm, base: string) => _LoweredTerm | null}
  */
 export const lengthRead = (x, t, slow, base) => {
     if (!isAny(t) || t[0] !== 'sealed') { return null }
@@ -33,11 +37,12 @@ export const lengthRead = (x, t, slow, base) => {
     if (fast.length === 0) { return null }
     const rest = held.filter(k => !fast.some(([f]) => f === k))
     const other = `${base}.other`
-    return match(x, [
+    const others = rest.length === 0 ? null : unwrap(withoutType(slow(get(other))))
+    return okTyped(match(x, [
         ...fast.map(([k, module]) => {
             const b = `${base}.${k}`
             return /** @type {const} */ ([[k], b, call('Any', 'from_f64', [float(call(module, 'length', [get(b)]))])])
         }),
-        ...(rest.length === 0 ? [] : [/** @type {const} */ ([null, other, slow(get(other))])]),
-    ])
+        ...(others === null ? [] : [/** @type {const} */ ([null, other, others])]),
+    ]), others === null ? only(any, 'number') : any)
 }
