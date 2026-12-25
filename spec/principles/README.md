@@ -39,11 +39,10 @@ pattern that lowers to a FunctionalScript primitive, such as the bracketed
 Pattern recognition must respect JavaScript's syntax, statement boundaries,
 expression structure, and binding relationships.
 
-Outside the explicitly specified exceptions, rule 2 also decides what to do
-when JavaScript gives one text a meaning FunctionalScript cannot reproduce:
-the text is a compilation error, not an invitation to give it a second,
-more convenient meaning. Each piece of valid JavaScript the compiler refuses is
-either refused by design or not supported yet.
+If FunctionalScript cannot support a JavaScript construct without changing its
+semantics, the compiler must reject it, unless an explicitly specified semantic
+exception permits the difference. A rejected construct that is valid JavaScript
+is rejected either by design or because it is not supported yet.
 
 ## Function-source representation exception
 
