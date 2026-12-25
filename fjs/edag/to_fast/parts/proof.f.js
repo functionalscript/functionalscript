@@ -3,7 +3,7 @@
  *
  * @import { Exp } from '../../types.ts'
  * @import { Analysis } from '../../analysis/types.ts'
- * @import { Arm, Heavy, Parts } from './private.ts'
+ * @import { _Arm, _Heavy, _Parts } from './private.ts'
  * @import { Ids } from '../../../js/ast/by_id/types.ts'
  */
 
@@ -21,10 +21,10 @@ const analysed = root => {
     return { a, nodeOf: exp => a.exps.findIndex(other => Object.is(other, exp)) }
 }
 
-/** @type {(a: Analysis, bound?: Ids) => Parts} */
+/** @type {(a: Analysis, bound?: Ids) => _Parts} */
 const rootParts = (a, bound = null) => partsOf(a, bound, placesOf(a, bound, null, [a.root]), [a.root])
 
-/** The arm left, its places taken by subtraction being the ones a walk counts. @type {(a: Analysis, bound: Ids, available: Ids) => Heavy} */
+/** The arm left, its places taken by subtraction being the ones a walk counts. @type {(a: Analysis, bound: Ids, available: Ids) => _Heavy} */
 const subtracted = (a, bound, available) => {
     const places = placesOf(a, bound, null, [a.root])
     const heavy = assertNotNullish(heavyOf(a, bound, places, [a.root], partsOf(a, bound, places, [a.root]), available))
@@ -34,7 +34,7 @@ const subtracted = (a, bound, available) => {
     return heavy
 }
 
-/** @type {(parts: Parts, root: number) => Arm} */
+/** @type {(parts: _Parts, root: number) => _Arm} */
 const armOf = (parts, root) => assertNotNullish(parts.arms.find(arm => arm.root === root))
 
 /** What is tested, called or read: no node. @type {Exp} */

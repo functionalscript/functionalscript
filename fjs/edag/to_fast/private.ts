@@ -3,7 +3,7 @@ import type { BindingId, Block, Function as FastFunction, FunctionTarget } from 
 import type { Ids } from '../../js/ast/by_id/types.ts'
 import type { OrderedMap } from '../../types/ordered_map/types.ts'
 import type { RefMap } from '../../types/ref_map/types.ts'
-import type { Heavy } from './parts/private.ts'
+import type { _Heavy } from './parts/private.ts'
 
 /** One conversion step returns another step or the completed root block. */
 export type Work = () => Work | Block
@@ -34,6 +34,6 @@ export type Context = {
     /** What the bindings establish: their nodes and what those evaluate first. */
     readonly established: RefMap
     /** The arm the region around left unwalked, `null` for none; `undefined` where no node of that region repeats, and so none of this one. */
-    readonly heavy: Heavy | null | undefined
+    readonly heavy: _Heavy | null | undefined
     readonly functions: OrderedMap<_FunctionBody>
 }

@@ -6,14 +6,14 @@
  * A region is asked about its shared nodes at every depth of nested branches,
  * and a walk of everything below at every depth is quadratic. So the arms are
  * walked in turn, a node each, until one is left, and that one is not walked:
- * what it holds follows from the {@link Places} of the whole region. Its own
+ * what it holds follows from the {@link _Places} of the whole region. Its own
  * places are then the region's without the others' ({@link heavyOf}), so its
  * region starts with them. A node is walked again only as part of an arm no
  * larger than the one left, which is at most a logarithm of times.
  *
  * @module
  * @import { Analysis, Node, Operand } from '../../analysis/types.ts'
- * @import { Arm, Children, Heavy, Met, Parts, Pending, Places, Walking } from './private.ts'
+ * @import { _Arm, _Children, _Heavy, _Met, _Parts, _Pending, _Places, _Walking } from './private.ts'
  * @import { ById, Ids } from '../../../js/ast/by_id/types.ts'
  * @import { Stack } from '../../../types/stack_walk/types.ts'
  */
@@ -48,7 +48,7 @@ export const eagerOperands = node => {
 /** Reads already have a stable invocation value. @type {(node: Node) => boolean} */
 export const isRead = node => ['arg', 'rest', 'frame', 'self', 'undefined'].includes(node[0])
 
-/** What the roots reach, themselves included; a binding stops traversal. @type {(children: Children, stops: Ids) => (roots: readonly Operand[]) => Ids} */
+/** What the roots reach, themselves included; a binding stops traversal. @type {(children: _Children, stops: Ids) => (roots: readonly Operand[]) => Ids} */
 export const reachable = (children, stops) => roots => {
     /** @type {Ids} */
     let seen = null
@@ -75,7 +75,7 @@ const withPosition = (from, values, position) => values.reduce((from, value) => 
  * operand, or `null` for more. An operand is before the node it is of, so the
  * nodes are taken from the last.
  *
- * @type {(children: Children, stops: Ids, operands: readonly Operand[]) => ById<number | null>}
+ * @type {(children: _Children, stops: Ids, operands: readonly Operand[]) => ById<number | null>}
  */
 export const reachedFrom = (children, stops, operands) => {
     /** @type {ById<number | null>} */
@@ -94,10 +94,10 @@ export const nodeRef = index => ['#', index]
 const placedIn = (a, bound, operands) => operands.flatMap(value =>
     value instanceof Array && !idHas(bound, value[1]) && !isRead(a.nodes[Number(value[1])]) ? [value[1]] : [])
 
-/** The places of a region known to repeat no node, which is all it asks. @type {Places} */
+/** The places of a region known to repeat no node, which is all it asks. @type {_Places} */
 export const noPlaces = { counts: null, repeats: 0 }
 
-/** Add the places the roots give to the ones known, and whether the heavy arm is among them. @type {(a: Analysis, bound: Ids, places: Places, heavy: number | null, roots: readonly Operand[]) => { readonly places: Places, readonly met: boolean }} */
+/** Add the places the roots give to the ones known, and whether the heavy arm is among them. @type {(a: Analysis, bound: Ids, places: _Places, heavy: number | null, roots: readonly Operand[]) => { readonly places: _Places, readonly met: boolean }} */
 const withRoots = (a, bound, places, heavy, roots) => {
     let { counts, repeats } = places
     let met = false
@@ -121,7 +121,7 @@ const withRoots = (a, bound, places, heavy, roots) => {
  * The places of the region of these roots. Where they reach the heavy arm of
  * the region around them its places are taken as they are.
  *
- * @type {(a: Analysis, bound: Ids, heavy: Heavy | null, roots: readonly Operand[]) => Places}
+ * @type {(a: Analysis, bound: Ids, heavy: _Heavy | null, roots: readonly Operand[]) => _Places}
  */
 export const placesOf = (a, bound, heavy, roots) => {
     if (heavy !== null) {
@@ -140,28 +140,28 @@ const counted = names => names.reduce((/** @type {ById<number>} */ counts, i) =>
  * more than one arm come back as `between`. So does one with places not met:
  * they are in the arm left, or below another such node.
  *
- * @type {(named: (index: number) => readonly number[], places: Places, shared: Ids, roots: readonly number[]) => { readonly walked: readonly Walking[], readonly left: number | null, readonly between: readonly number[] }}
+ * @type {(named: (index: number) => readonly number[], places: _Places, shared: Ids, roots: readonly number[]) => { readonly walked: readonly _Walking[], readonly left: number | null, readonly between: readonly number[] }}
  */
 const inTurn = (named, places, shared, roots) => {
-    /** @type {ById<Met>} */
+    /** @type {ById<_Met>} */
     let met = null
-    /** @type {Stack<Walking>} */
+    /** @type {Stack<_Walking>} */
     let walked = null
-    /** @type {readonly Walking[]} */
+    /** @type {readonly _Walking[]} */
     let active = roots.map(root => ({ root, pending: { top: root, rest: null }, nodes: null }))
     while (active.length > 1) {
-        /** @type {Stack<Walking>} */
+        /** @type {Stack<_Walking>} */
         let next = null
         for (const { root, pending, nodes } of active) {
             if (pending === null) {
                 walked = { top: { root, pending, nodes }, rest: walked }
                 continue
             }
-            /** @type {Pending} */
+            /** @type {_Pending} */
             let rest = pending.rest
             for (const i of named(pending.top)) {
                 if (idHas(shared, i)) { continue }
-                /** @type {Met | undefined} */
+                /** @type {_Met | undefined} */
                 const before = idGet(met, i)
                 /** @type {number} */
                 const count = (before?.count ?? 0) + 1
@@ -188,10 +188,10 @@ const inTurn = (named, places, shared, roots) => {
  * no arm to tell from another, and nothing of its lazy operands is known.
  * Neither has one without lazy operands.
  *
- * @type {(a: Analysis, bound: Ids, places: Places, roots: readonly Operand[]) => Parts}
+ * @type {(a: Analysis, bound: Ids, places: _Places, roots: readonly Operand[]) => _Parts}
  */
 export const partsOf = (a, bound, places, roots) => {
-    /** @type {Children} */
+    /** @type {_Children} */
     const own = i => ownOperandsOf(a.nodes[Number(i)])
     const eager = reachable(i => eagerOperands(a.nodes[Number(i)]), bound)(roots)
     const eagerNodes = idsOf(eager)
@@ -224,7 +224,7 @@ export const partsOf = (a, bound, places, roots) => {
     })
     const lightNodes = light.flatMap(({ nodes }) => nodes)
     const met = left === null ? null : counted([...placedIn(a, bound, roots), ...[...knownNodes, ...lightNodes].flatMap(named)])
-    /** @type {readonly Arm[]} */
+    /** @type {readonly _Arm[]} */
     const arms = [
         ...light.map(arm => ({ ...arm, repeats: arm.repeats > 0 })),
         // what the arm left holds is what the others do not account for
@@ -245,7 +245,7 @@ export const partsOf = (a, bound, places, roots) => {
  * The places of the arm that was not walked, once `available` is bound for it:
  * the region's without the ones the nodes outside of it give.
  *
- * @type {(a: Analysis, bound: Ids, places: Places, roots: readonly Operand[], parts: Parts, available: Ids) => Heavy | null}
+ * @type {(a: Analysis, bound: Ids, places: _Places, roots: readonly Operand[], parts: _Parts, available: Ids) => _Heavy | null}
  */
 export const heavyOf = (a, bound, places, roots, { known, arms, ways, own }, available) => {
     const heavy = arms.find(({ nodes }) => nodes === null)
