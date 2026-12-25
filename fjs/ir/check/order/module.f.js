@@ -22,6 +22,19 @@ import { inside } from '../../module.f.js'
 export const union = (a, b) => [...a, ...b.filter(x => !a.includes(x))]
 
 /**
+ * Whether `only` names some of `variants`, in their order: then each of its
+ * names is a variant and, as an interface names its variants once each, none
+ * is there twice.
+ *
+ * @type {(only: readonly string[], variants: readonly string[]) => boolean}
+ */
+export const inOrder = (only, variants) => {
+    let j = 0
+    for (const v of variants) { if (v === only[Number(j)]) { j += 1 } }
+    return j === only.length
+}
+
+/**
  * Whether a typed term is a `match` that calls the kind of the type of its
  * operand: a `match` of a sealed type tests a tag where an arm before its
  * last takes a variant, as the emitter writes it.

@@ -122,7 +122,7 @@ import { asInt, bool, brandOfName, brandWidth, collect, compareIn, definedBy, eq
 import { quote, show } from '../print/module.f.js'
 import { checkOwned } from './owned/module.f.js'
 import { count, isFloat, opType } from './operators/module.f.js'
-import { kindCall, lateReads, union, unordered } from './order/module.f.js'
+import { inOrder, kindCall, lateReads, union, unordered } from './order/module.f.js'
 import { hostRename, memory, ref } from '../l0/module.f.js'
 import { SHORT_BIGINT, SHORT_MOST } from '../runtime/box/module.f.js'
 import { fields as stringFields } from '../runtime/string/ir.f.js'
@@ -178,19 +178,6 @@ const unmade = (env, t, v) => {
         : maker === null ? `${literal.module} makes the literals of ${t[2]}, and the module does not import ${literal.module}`
         : maker.instructions === true ? `${literal.module} makes the literals of ${t[2]}, and it says instructions, so its functions are the target's, and none makes a literal`
         : null
-}
-
-/**
- * Whether `only` names some of `variants`, in their order: then each of its
- * names is a variant and, as an interface names its variants once each, none
- * is there twice.
- *
- * @type {(only: readonly string[], variants: readonly string[]) => boolean}
- */
-const inOrder = (only, variants) => {
-    let j = 0
-    for (const v of variants) { if (v === only[Number(j)]) { j += 1 } }
-    return j === only.length
 }
 
 /** Why a module may not write a sealed type, or `null` where it may: an imported type, with some of its variants, each once. @type {(env: _Env, t: Sealed) => string | null} */
