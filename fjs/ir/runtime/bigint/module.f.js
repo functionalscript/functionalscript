@@ -300,6 +300,15 @@ const limbOf = (p, i) => call('Memory', 'load32', [limbAt(p, i)])
 /** The limb `i` of the block at `p` written as `v`. @type {(p: Term, i: Term, v: Term) => Term} */
 const setLimb = (p, i, v) => call('Memory', 'store32', [limbAt(p, i), v])
 
+/** The two limbs `i` and `i + 1` of the block at `p` as one word, both of which are in the block. @type {(p: Term, i: Term) => Term} */
+const limbsOf = (p, i) => call('Memory', 'load64', [limbAt(p, i)])
+
+/** The two limbs `i` and `i + 1` of the block at `p` written as the word `v`. @type {(p: Term, i: Term, v: Term) => Term} */
+const setLimbs = (p, i, v) => call('Memory', 'store64', [limbAt(p, i), v])
+
+/** The words of two limbs that `c` limbs take. @type {(c: Term) => Term} */
+const wordsIn = c => shr(add(c, n(1n)), n(1n))
+
 /** A limb index of a sum of indices, which the mask keeps a `u(32)`: below NaNVM's limit and one more limb, it is the sum. @type {(x: Term) => Term} */
 const index = x => and(x, n(LIMB))
 
@@ -329,15 +338,14 @@ const twos = (s, m) => if_(eq(s, n(0n)), m, if_(lt(m, n(1n)), n(0n), xor(sub(m, 
 const sumLimbs = (a, b) => add(if_(lt(a, b), b, a), n(1n))
 
 /**
- * `op` of two bigints of the IR, `and`, `or` or `xor`, as two's complement
- * of endless width: a negative one's limbs as their complement plus one,
- * carried up, the result's sign `op` of the two signs, and a negative
- * result made a magnitude the same way, `block` the box check of
- * {@link functions}. `k` prefixes the names it binds.
+ * {@link bitwiseLong} of two bigints one of which is negative or both: as
+ * two's complement of endless width, a negative one's limbs as their
+ * complement plus one, carried up, the result's sign `op` of the two signs,
+ * and a negative result made a magnitude the same way.
  *
- * @type {(block: (b: Term) => Term, k: string, op: (a: Term, b: Term) => Term) => Fn}
+ * @type {(block: (b: Term) => Term, k: string, op: (a: Term, b: Term) => Term, x: readonly [Term, Term, Term, Term], y: readonly [Term, Term, Term, Term]) => Term}
  */
-const bitwiseLong = (block, k, op) => overLimbs(sumLimbs, ([a, pa, ca, sa], [b, pb, cb, sb]) =>
+const bitwiseSigned = (block, k, op, [a, pa, ca, sa], [b, pb, cb, sb]) =>
     let_(`${k}c2`, sumLimbs(ca, cb), c => let_(`${k}r2`, call('self', 'big_alloc', [c]), r => let_(`${k}p2`, addressOf(block)(r), p =>
         let_(`${k}w`, loop(`${k}tc`, [[`${k}ti`, u(32), n(0n)], [`${k}tx`, int(0n, 1n), n(1n)], [`${k}ty`, int(0n, 1n), n(1n)]], (i, cx, cy) => if_(lt(i, c),
             let_(`${k}lx`, call('self', 'big_limb', [a, pa, i]), lx => let_(`${k}ly`, call('self', 'big_limb', [b, pb, i]), ly =>
@@ -350,7 +358,33 @@ const bitwiseLong = (block, k, op) => overLimbs(sumLimbs, ([a, pa, ca, sa], [b, 
                     let_(`${k}t2`, add(xor(limbOf(p, i), n(LIMB)), co), t => let_(`${k}w2`, setLimb(p, i, and(t, n(LIMB))), () =>
                         next(`${k}neg2`, [[`${k}gi`, add(i, n(1n))], [`${k}go`, shr(t, n(32n))]]))),
                     make([]))), make([])), () =>
-                    call('self', 'big_finish', [r, rs, c]))))))))
+                    call('self', 'big_finish', [r, rs, c])))))))
+
+/**
+ * {@link bitwiseLong} of two bigints that are not negative, two limbs at a
+ * time: `op` of their words up to the longer one's end.
+ *
+ * @type {(block: (b: Term) => Term, k: string, op: (a: Term, b: Term) => Term, x: readonly [Term, Term, Term], y: readonly [Term, Term, Term]) => Term}
+ */
+const bitwiseWords = (block, k, op, [a, pa, ca], [b, pb, cb]) =>
+    let_(`${k}c`, if_(lt(ca, cb), cb, ca), c => let_(`${k}r`, call('self', 'big_alloc', [c]), r => let_(`${k}p`, addressOf(block)(r), p =>
+        let_(`${k}q`, loop(`${k}l`, [[`${k}i`, u(32), n(0n)]], i => if_(lt(i, wordsIn(c)),
+            let_(`${k}s`, setLimbs(p, shl(and(i, n(0xFFFFn)), n(1n)), op(call('self', 'big_word', [a, pa, i]), call('self', 'big_word', [b, pb, i]))), () =>
+                next(`${k}l`, [[`${k}i`, add(i, n(1n))]])),
+            make([]))), () =>
+            call('self', 'big_finish', [r, n(0n), c])))))
+
+/**
+ * `op` of two bigints of the IR, `and`, `or` or `xor`, `block` the box check
+ * of {@link functions}: by words where neither is negative, as a vector's
+ * bits are, and else limb by limb with the carries of two's complement. `k`
+ * prefixes the names it binds.
+ *
+ * @type {(block: (b: Term) => Term, k: string, op: (a: Term, b: Term) => Term) => Fn}
+ */
+const bitwiseLong = (block, k, op) => overLimbs(sumLimbs, ([a, pa, ca, sa], [b, pb, cb, sb]) =>
+    if_(eq(or(sa, sb), n(0n)), bitwiseWords(block, `${k}w`, op, [a, pa, ca], [b, pb, cb]),
+        bitwiseSigned(block, k, op, [a, pa, ca, sa], [b, pb, cb, sb])))
 
 /**
  * `op` of two short bigints, `and`, `or` or `xor`, as two's complement of
@@ -433,6 +467,10 @@ export const functions = (block, thrown) => [
     ['big_limb', fn([['b', u(64)], ['p', u(32)], ['i', u(32)]], u(32), (b, p, i) => if_(isShortBigintTerm(b),
         let_('lm', magnitudeOf(b), m => if_(eq(i, n(0n)), and(m, n(0xFFFF_FFFFn)), if_(eq(i, n(1n)), shr(m, n(32n)), n(0n)))),
         if_(lt(i, call('Memory', 'load32', [p])), call('Memory', 'load32', [limbAt(p, i)]), n(0n))))],
+    // The limbs `2 i` and `2 i + 1` of a bigint of the IR's magnitude as one word, and 0 past its count.
+    ['big_word', fn([['b', u(64)], ['p', u(32)], ['i', u(32)]], u(64), (b, p, i) => if_(isShortBigintTerm(b),
+        if_(eq(i, n(0n)), magnitudeOf(b), n(0n)),
+        let_('wc', call('Memory', 'load32', [p]), c => if_(lt(i, wordsIn(c)), limbsOf(p, shl(and(i, n(0xFFFFn)), n(1n))), n(0n)))))],
     // A new long bigint's block of `c` limbs, which `big_finish` makes a value.
     ['big_alloc', fn([['c', u(32)]], bigint, c => if_(le(c, n(LIMBS_MOST + 1n)),
         seal(bigint, or(n(IR_BIGINT), call('Heap', 'alloc', [n(bigintType), add(n(8n), shl(shr(add(c, n(1n)), n(1n)), n(3n)))]))),
@@ -511,8 +549,8 @@ export const functions = (block, thrown) => [
     ['bigint_negate_ir', fn([['a', bigint]], bigint, a => let_('nb', unseal(a), b => let_('np', call('self', 'big_at', [b]), pa =>
         let_('nc', call('self', 'big_count', [b, pa]), c => let_('nr', call('self', 'big_alloc', [c]), r =>
             let_('nq', call('Heap', 'check', [block(unseal(r))]), q =>
-                let_('copied', loop('copy', [['i', u(32), n(0n)]], i => if_(lt(i, c),
-                    let_('nl', call('Memory', 'store32', [limbAt(q, i), call('self', 'big_limb', [b, pa, i])]), () => next('copy', [['i', add(i, n(1n))]])),
+                let_('copied', loop('copy', [['i', u(32), n(0n)]], i => if_(lt(i, wordsIn(c)),
+                    let_('nl', setLimbs(q, shl(and(i, n(0xFFFFn)), n(1n)), call('self', 'big_word', [b, pa, i])), () => next('copy', [['i', add(i, n(1n))]])),
                     make([]))), () => call('self', 'big_finish', [r, xor(call('self', 'big_sign', [b, pa]), n(1n)), c]))))))))],
     // How two bigints of the IR compare as values, of their bits: -1, 0 or 1. Two signs order by sign, and one by
     // magnitude, the other way where negative.
@@ -616,18 +654,23 @@ export const functions = (block, thrown) => [
                 if_(eq(cb, n(1n)), call('self', 'big_rem_limb', [a, pa, ca, call('self', 'big_limb', [b, pb, n(0n)]), sa]),
                     call('self', 'big_divmod', [a, pa, ca, b, pb, cb, sa, n(1n)])))))],
     // `a >> k` of a bigint of the IR of the sign `s`, a division by `2^k` rounded down: the limbs from `k / 32` on,
-    // each joined of two shifted by `k % 32`, and of a negative one, rounded down, one more where a bit shifted out
+    // each joined of two shifted by `k % 32`, two at a time, and of a negative one, rounded down, one more where a bit shifted out
     // is set. A shift past the top is 0, or -1 of a negative one.
     ['big_shr', fn([['a', u(64)], ['pa', u(32)], ['ca', limbs], ['s', int(0n, 1n)], ['k', int(0n, SHORT_MOST)]], bigint, (a, pa, ca, s_, k) =>
         let_('rw', shr(k, n(5n)), w => let_('rbt', and(k, n(31n)), bt =>
             let_('rc', sub(ca, w), c => if_(lt(c, n(1n)), if_(eq(s_, n(0n)), zero, minusOne('rmo')),
                 let_('rwm', and(w, n(0xFFFFn)), wm =>
                     let_('rr', call('self', 'big_alloc', [add(c, n(1n))]), r => let_('rp', addressOf(block)(r), p =>
-                        let_('rf', loop('rcopy', [['ri', u(32), n(0n)]], i => if_(lt(i, c),
+                        let_('rf', loop('rcopy', [['ri', u(32), n(0n)]], i => if_(lt(add(i, n(2n)), c),
+                            // two limbs at a time while the limb after them is of the bigint too
+                            let_('rlo2', shr(limbsOf(pa, index(add(i, wm))), bt), lo =>
+                                let_('rhi2', and(shl(limbOf(pa, index(add(add(i, wm), n(2n)))), sub(n(32n), bt)), n(LIMB)), hi =>
+                                    let_('rst2', setLimbs(p, i, or(lo, shl(hi, n(32n)))), () => next('rcopy', [['ri', index(add(i, n(2n)))]])))),
+                            if_(lt(i, c),
                             let_('rlo', shr(call('self', 'big_limb', [a, pa, index(add(i, wm))]), bt), lo =>
                                 let_('rhi', and(shl(call('self', 'big_limb', [a, pa, index(add(add(i, wm), n(1n)))]), sub(n(32n), bt)), n(LIMB)), hi =>
                                     let_('rst', setLimb(p, i, or(lo, hi)), () => next('rcopy', [['ri', add(i, n(1n))]])))),
-                            make([]))), () =>
+                                make([])))), () =>
                             let_('rtop', setLimb(p, c, n(0n)), () =>
                                 let_('rlost', if_(eq(s_, n(0n)), false_, loop('rany', [['di', u(32), n(0n)]], i => if_(lt(i, wm),
                                     if_(eq(call('self', 'big_limb', [a, pa, i]), n(0n)), next('rany', [['di', add(i, n(1n))]]), true_),
@@ -637,17 +680,20 @@ export const functions = (block, thrown) => [
                                             if_(eq(shr(t, n(32n)), n(0n)), make([]), next('rcarry', [['ci', add(i, n(1n))]])))),
                                         make([]))), make([])), () =>
                                         call('self', 'big_finish', [r, s_, add(c, n(1n))])))))))))))))],
-    // `a << (32 w + bt)` of a bigint of the IR of the sign `s`: `w` zero limbs, then each limb joined of two shifted
-    // by `bt`. The caller keeps the count within NaNVM's limit.
+    // `a << (32 w + bt)` of a bigint of the IR of the sign `s`: `w` zero limbs, then each two limbs shifted by `bt`
+    // as one word with the bits that the word below lost. The caller keeps the count within NaNVM's limit.
     ['big_shl', fn([['a', u(64)], ['pa', u(32)], ['ca', limbs], ['s', int(0n, 1n)], ['w', u(16)], ['bt', int(0n, 31n)]], bigint, (a, pa, ca, s_, w, bt) =>
         let_('lc', add(add(ca, w), n(1n)), c => let_('lr', call('self', 'big_alloc', [c]), r => let_('lp', addressOf(block)(r), p =>
             let_('lz', loop('lzero', [['zi', u(32), n(0n)]], i => if_(lt(i, w),
                 let_('lzs', setLimb(p, i, n(0n)), () => next('lzero', [['zi', add(i, n(1n))]])), make([]))), () =>
-                let_('lf', loop('lcopy', [['li', u(32), n(0n)]], i => if_(le(i, ca),
-                    let_('lhi', and(shl(call('self', 'big_limb', [a, pa, i]), bt), n(LIMB)), hi =>
-                        let_('llo', if_(lt(n(0n), i), shr(call('self', 'big_limb', [a, pa, sub(i, n(1n))]), sub(n(32n), bt)), n(0n)), lo =>
-                            let_('lst', setLimb(p, index(add(i, w)), or(hi, lo)), () => next('lcopy', [['li', add(i, n(1n))]])))),
-                    make([]))), () => call('self', 'big_finish', [r, s_, c])))))))],
+                let_('lf', loop('lcopy', [['li', u(32), n(0n)], ['lu', u(32), n(0n)]], (i, up) => if_(lt(i, wordsIn(ca)),
+                    let_('lx', call('self', 'big_word', [a, pa, i]), x => let_('lxh', shr(x, n(32n)), xh =>
+                        // the word shifted by `bt`, whose upper half is cut to the word, and the bits that the one below lost
+                        let_('lst', setLimbs(p, index(add(shl(and(i, n(0xFFFFn)), n(1n)), w)), or(or(
+                            shl(and(shl(xh, bt), n(LIMB)), n(32n)), shl(and(x, n(LIMB)), bt)), up)), () =>
+                            next('lcopy', [['li', add(i, n(1n))], ['lu', shr(xh, sub(n(32n), bt))]])))),
+                    // of an even count, the limb after the last word; an odd one's last word had room for it
+                    if_(eq(and(ca, n(1n)), n(0n)), setLimb(p, index(add(ca, w)), up), make([])))), () => call('self', 'big_finish', [r, s_, c])))))))],
     // `a & b`, `a | b` and `a ^ b` of two bigints of the IR as two's complement of endless width: a negative one's
     // limbs as their complement plus one, carried up, and a negative result made a magnitude the same way.
     ['bigint_and_ir', bitwiseLong(block, 'n', and)],
