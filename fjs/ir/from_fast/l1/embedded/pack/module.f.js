@@ -117,24 +117,25 @@ export const pack = value => {
     return { text: toArray(lines).toReversed().join('\n'), literals: toArray(literals).toReversed() }
 }
 
+/** The `count` values on top of the stack `from`, in their order, and the stack below them. @type {(from: _Stack, count: number) => readonly [readonly unknown[], _Stack]} */
+const taken = (from, count) => {
+    /** @type {List<unknown>} */
+    let items = null
+    let rest = from
+    for (let left = count; left > 0; left -= 1) {
+        const { first, tail } = /** @type {NonNullable<_Stack>} */ (rest)
+        items = { first, tail: items }
+        rest = tail
+    }
+    return [toArray(items), rest]
+}
+
 /** The value that {@link pack} packed. @type {(packed: Packed) => unknown} */
 export const unpack = ({ text, literals }) => {
     /** @type {_Stack} */
     let stack = null
     /** @type {PersistentMap<string, unknown>} */
     let names = noNames
-    /** Takes the `count` values before, in their order. @type {(from: _Stack, count: number) => readonly [readonly unknown[], _Stack]} */
-    const taken = (from, count) => {
-        /** @type {List<unknown>} */
-        let items = null
-        let rest = from
-        for (let left = count; left > 0; left -= 1) {
-            const { first, tail } = /** @type {NonNullable<_Stack>} */ (rest)
-            items = { first, tail: items }
-            rest = tail
-        }
-        return [toArray(items), rest]
-    }
     for (const line of text.split('\n')) {
         const tag = line.slice(0, 1)
         const operand = line.slice(1)
