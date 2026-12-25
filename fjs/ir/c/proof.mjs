@@ -33,7 +33,7 @@ import { lifetime } from '../lifetime/module.f.js'
 import { guarded, trapSites } from '../testlib.f.js'
 import { emit as emitWasm } from '../wasm/module.f.js'
 import { reasonsOf } from '../wasm/traps.mjs'
-import { emit } from './module.f.js'
+import { emit, emitUnits } from './module.f.js'
 import { modules } from './testlib.f.js'
 
 /** The compilers of the host that the proofs build with: clang and gcc, where each answers `--version`. */
@@ -187,23 +187,28 @@ const runs = (m, reasons = false, init = true) => () => {
     const release = assertOk(emit(checked))
     // A debug build differs only where the module has a memory, whose addresses it checks.
     const builds = release.includes('fjsm_memory') ? [['release', release], ['debug', assertOk(emit(checked, true))]] : [['release', release]]
-    for (const [build, text] of builds) {
-        for (const [cc, out] of ranBy(driver(text, init && checked.constants.length > 0, cases, reasons))) {
+    // A build of several translation units, whose driver includes the header that they share.
+    const { files } = assertOk(emitUnits(checked, false, 3))
+    const all = /** @type {const} */ ([...builds.map(([build, text]) => /** @type {const} */ ([build, text, []])), /** @type {const} */ (['units', '#include "program.internal.h"\n', files])])
+    for (const [build, text, others] of all) {
+        for (const [cc, out] of ranBy(driver(text, init && checked.constants.length > 0, cases, reasons), others)) {
             const answers = out.split('\n').slice(0, -1)
             cases.forEach(([name, , , args], k) => assert.equal(answers[k], expected[k], `${cc}, ${build}: ${name}(${args.join(', ')})`))
         }
     }
 }
 
-/** What a C program writes, built by each compiler, which it ends with status 0. @type {(source: string) => readonly (readonly [string, string])[]} */
-const ranBy = source => {
+/** What a C program writes, built by each compiler from `source` and the files `others`, which it ends with status 0. @type {(source: string, others?: readonly (readonly [string, string])[]) => readonly (readonly [string, string])[]} */
+const ranBy = (source, others = []) => {
     const dir = mkdtempSync(join(tmpdir(), 'fjs-c-'))
     try {
         const file = join(dir, 'm.c')
         writeFileSync(file, source)
+        for (const [name, text] of others) { writeFileSync(join(dir, name), text) }
+        const units = others.flatMap(([name]) => name.endsWith('.c') ? [join(dir, name)] : [])
         return compilers.map(cc => {
             const exe = join(dir, cc)
-            const built = spawnSync(cc, ['-std=gnu11', '-O2', '-ffp-contract=off', '-w', file, '-o', exe, '-lm'], { encoding: 'utf8' })
+            const built = spawnSync(cc, ['-std=gnu11', '-O2', '-ffp-contract=off', '-w', file, ...units, '-o', exe, '-lm'], { encoding: 'utf8' })
             assert.equal(built.status, 0, built.stderr)
             const ran = spawnSync(exe, [], { encoding: 'utf8' })
             assert.equal(ran.status, 0, ran.stderr)
