@@ -177,6 +177,9 @@ export const proof = {
         stays(thunk(two), ['()', ref(0), []])
         stays(thunk(two), ['()', ref(2), []], ref(2))
         stays(thunk(two), ['?.()', ref(2), []])
+        // called in a block inside the one that makes it, where its answer would declare a binding twice
+        kept(answers([define(2, thunk(array(['block', { statements: [define(5, sum(ref(0), 1))], exit: ['yield', [ref(5)]] }]))),
+            ['block', [], { statements: [define(3, ['()', ref(2), []])], exit: ['yield', []] }]], 1))
         kept(answers([define(2, thunk(two)), ['define', 3, ['()', ref(2), []], 'lazy']], 1))
         // Called so, and its answer read in another way than by index, the call is still the answer.
         assertStructurallySame(made(answers([define(2, thunk(two)), define(3, ['()', ref(2), []])], ref(3))), answers([define(3, two)], ref(3)))

@@ -271,21 +271,23 @@ const moved = (base, uses, { statements, exit }, index) => {
 }
 
 /**
- * A block with each function that is called once, with nothing, where a
- * definition of the block calls it, in place of the call, where the
+ * A block with each function that it makes and that is called once, with
+ * nothing, where a definition of the block calls it, in place of the call, where the
  * function only answers one of several arrays; and then with the last
  * definition that {@link moved} takes, moved.
  *
  * @type {(base: number, uses: _Uses) => (block: Block) => Block}
  */
 const chosen = (base, uses) => block => {
+    // A function of a block around stays there, so its answer here would declare what it declares a second time.
+    const own = block.statements.reduce((m, s) => s[0] === 'define' ? mapSet(m, s[1], true) : m, /** @type {PersistentMap<BindingId, boolean>} */ (empty))
     /** The function that a statement calls, with its answer. @type {(s: Statement) => readonly [BindingId, Value] | null} */
     const called = s => {
         if (s[0] !== 'define' || s[3] !== 'required' || !(s[2] instanceof Array) || s[2][0] !== '()' || s[2].length !== 3 || s[2][2].length !== 0) { return null }
         const callee = s[2][1]
         if (!(callee instanceof Array) || callee[0] !== 'ref') { return null }
         const use = mapGet(uses, callee[1])
-        if (use === undefined || use.reads !== 1) { return null }
+        if (use === undefined || use.reads !== 1 || mapGet(own, callee[1]) !== true) { return null }
         const answer = answerOf(use.made)
         return answer === null ? null : [callee[1], answer[0]]
     }
