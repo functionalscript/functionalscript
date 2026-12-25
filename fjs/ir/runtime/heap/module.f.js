@@ -855,6 +855,22 @@ const currentRegionAt = field(state, 0x14n)
 /** Where the state keeps the first page of class `c`'s list of pages with a free block. @type {(c: Term) => Term} */
 const headAt = c => or(state, add(n(0x40n), shl(c, n(2n))))
 
+/** How many of the first size classes, blocks of 128 bytes or less, keep a list of freed blocks of their own. */
+const cachedClasses = /** @type {const} */ (16n)
+
+/** The most blocks in a class's own list of freed blocks: with every list full, the lists hold 5 MB. */
+const cachedMost = /** @type {const} */ (0x1000n)
+
+/**
+ * Where the state keeps the first block of class `c`'s own list of freed
+ * blocks, in bits 0 to 31, and how many the list holds, above them; 0
+ * where it holds none. The same word of the rest of the list is a listed
+ * block's first.
+ *
+ * @type {(c: Term) => Term}
+ */
+const cachedAt = c => or(state, add(n(0x100n), shl(c, n(3n))))
+
 /** The paged heap's meta page: the root table and the marks, after the state's. */
 const pagedMeta = add(state, n(0x1_0000n))
 
@@ -1105,6 +1121,53 @@ const pagedFunctions = [
     ['free_run', fn([['page', address]], unit, page =>
         let_('k', memoryOf('load32', [field(page, 0x18n)]), k =>
             if_(lt(k, n(1n)), assumed('not a block'), if_(le(k, n(lastPage)), call('self', 'insert_run', [page, k]), assumed('not a block')))))],
+]
+
+/**
+ * The release paged heap's functions that keep the freed blocks of the
+ * small classes in a list for each class, whatever page they are in, so
+ * that a block that a program frees and the next that it allocates of that
+ * class read and write no page's record. A listed block is as free as one in
+ * its page's list, by its class byte, so a second `free` and the recount
+ * see it as such, but its page still counts it, and so stays its class's.
+ *
+ * @type {readonly (readonly [string, Fn])[]}
+ */
+const cachedFunctions = [
+    ['place', fn([['t', type], ['n', size]], address, (t, k) =>
+        let_('size', rounded(k), s =>
+            if_(le(s, n(8n * cachedClasses)),
+                let_('c', if_(le(s, n(8n)), n(0n), sub(shr(s, n(3n)), n(1n))), c =>
+                    let_('list', memoryOf('load64', [cachedAt(c)]), list =>
+                        if_(eq(list, n(0n)), call('self', 'small', [t, c]),
+                            let_('p', word(list), p =>
+                                let_('rest', memoryOf('store64', [cachedAt(c), memoryOf('load64', [p])]), () =>
+                                    if_(lt(p, n(8n)), assumed('not a block'),
+                                        let_('headed', memoryOf('store64', [sub(p, n(8n)), or(n(1n), or(shl(c, n(32n)), shl(t, n(40n))))]), () => p))))))),
+                if_(le(s, n(largest)),
+                    call('self', 'small', [t, call('self', 'class_of', [s])]),
+                    call('self', 'large', [t, s])))))],
+    // a released block to its class's own list, or, where the class has none or it is full, to its page
+    ['free', fn([['b', box]], unit, b => let_('p', addressOf(b), p =>
+        if_(lt(p, n(8n)), assumed('not a block'),
+            let_('at', sub(p, n(8n)), at =>
+                if_(eq(memoryOf('load32', [at]), n(0n)),
+                    let_('c', memoryOf('load8', [add(at, n(4n))]), c =>
+                        if_(eq(c, n(none)), assumed('a second free'),
+                            let_('freed', memoryOf('store8', [add(at, n(4n)), n(none)]), () =>
+                                if_(lt(c, n(cachedClasses)),
+                                    let_('list', memoryOf('load64', [cachedAt(c)]), list =>
+                                        let_('held', shr(list, n(32n)), held =>
+                                            if_(lt(held, n(cachedMost)),
+                                                let_('rest', memoryOf('store64', [p, list]), () =>
+                                                    memoryOf('store64', [cachedAt(c), or(p, shl(add(held, n(1n)), n(32n)))])),
+                                                call('self', 'free_small', [c, and(p, n(0xFFFF_0000n)), at, p])))),
+                                    call('self', 'free_paged', [c, at, p]))))),
+                    assumed('free of a live block'))))))],
+    ['free_paged', fn([['c', u(8)], ['at', address], ['p', address]], unit, (c, at, p) =>
+        let_('page', and(p, n(0xFFFF_0000n)), page =>
+            if_(eq(c, n(largeClass)), call('self', 'free_run', [page]),
+                if_(lt(c, n(40n)), call('self', 'free_small', [c, page, at, p]), assumed('not a block')))))],
 ]
 
 /**
@@ -1537,6 +1600,11 @@ const rootable = (b, then) => if_(isIrRef(b), then, misuse('not a box'))
  *   and the type in 40 to 47; `free` sets the class byte to `0xFF`, so a
  *   second `free` traps. A free block's first word links its page's free
  *   list.
+ * - **A class of 128 bytes or less keeps its freed blocks** in a list of
+ *   its own as well, up to 4,096 of them, from whatever pages, at `0x100` in
+ *   the state's page ({@link cachedFunctions}): `alloc` takes from it before
+ *   it looks at a page, and `free` gives to a page only once it is full. A
+ *   listed block counts as one of its page's, so its page becomes no run.
  * - **Pages that hold no block are runs** in one list in address order,
  *   each joined with the run before and after it where they touch. A page
  *   with no block left and a freed large block's pages become a run; a
@@ -1559,7 +1627,7 @@ export const paged = {
     constants: [['state', { type: stateAt, value: startedWith(2n, 0x2_0000n, at =>
         stored('bump', at, add(at, n(0x2_0000n)), metaStarted(add(at, n(0x1_0000n)), at))) }]],
     functions: [
-        ...pagedFunctions,
+        ...overridden(pagedFunctions, cachedFunctions),
         ...recountFunctions,
         ...rootFns(pagedMeta, (b, then) => rootable(b, untaggedRoot(b, then))),
         ...enterLeaveRecover(pagedMeta, call('self', 'recount', [])),
