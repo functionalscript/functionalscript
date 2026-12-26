@@ -1,0 +1,52 @@
+/**
+ * The `Makefile` of a program that `emitUnits` of
+ * [`fjs/ir/c`](../../module.f.js) wrote with the files of the C host beside
+ * it: what [`build.mjs`](../build.mjs) does, for a machine with `make` and
+ * a C compiler alone.
+ *
+ * @module
+ */
+
+/** Whether a file is a translation unit. @type {(name: string) => boolean} */
+const isUnit = name => name.endsWith('.c')
+
+/**
+ * The `Makefile` for the files `names`. `make` builds `program`, with the
+ * units optimized together (LTO); `make LTO=` leaves that out, `CC` picks
+ * the compiler, gcc or clang, and `CFLAGS` replaces `-O2`. `make pgo
+ * PGO_ARGS='...'` builds a program that counts what it runs, runs it with
+ * those arguments, and builds `program` again, optimized for that.
+ *
+ * @type {(names: readonly string[]) => string}
+ */
+export const makefile = names => [
+    '# Written by fjs/ir/c/host/makefile: make [CC=clang] [CFLAGS=-O2] [LTO=], or make pgo PGO_ARGS=\'...\'.',
+    'CFLAGS = -O2',
+    'CLANG := $(findstring clang,$(shell $(CC) --version))',
+    'LTO = $(if $(CLANG),-flto=thin $(if $(filter Darwin,$(shell uname)),,-fuse-ld=lld),-flto=auto)',
+    '# What the build that counts and the one after it add, which `pgo` sets.',
+    'PROFILE =',
+    'FLAGS = $(CFLAGS) $(LTO) $(PROFILE)',
+    `OBJECTS = ${names.filter(isUnit).map(x => `${x.slice(0, -2)}.o`).join(' ')}`,
+    `HEADERS = ${names.filter(x => !isUnit(x)).join(' ')}`,
+    '',
+    'program: $(OBJECTS)',
+    '\t$(CC) $(FLAGS) $(OBJECTS) -o $@ -lm -lpthread',
+    '',
+    '%.o: %.c $(HEADERS)',
+    '\t$(CC) -std=gnu11 -ffp-contract=off -w $(FLAGS) -I. -c $< -o $@',
+    '',
+    'pgo:',
+    '\trm -rf counts $(OBJECTS) program',
+    '\t$(MAKE) PROFILE=-fprofile-generate=$(CURDIR)/counts',
+    '\t./program $(PGO_ARGS)',
+    '\t$(if $(CLANG),$(shell $(CC) -print-prog-name=llvm-profdata) merge -o counts/merged.profdata counts/*.profraw)',
+    '\trm -f $(OBJECTS) program',
+    '\t$(MAKE) PROFILE=-fprofile-use=$(CURDIR)/counts$(if $(CLANG),/merged.profdata)',
+    '',
+    'clean:',
+    '\trm -rf counts $(OBJECTS) program',
+    '',
+    '.PHONY: pgo clean',
+    '',
+].join('\n')
