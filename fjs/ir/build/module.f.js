@@ -134,9 +134,15 @@ const stage = (name, f) => step(errorLine(`build: ${name}`), () => {
     return tag === 'error' ? refused(`${name}: ${value}`) : pureOk(value)
 })
 
-/** The runtime that a program is lowered over: L1, lowered. @type {() => Result<NonNullable<_LowerRuntime>, string>} */
+/**
+ * The runtime that a program is lowered over: L1, lowered. A build takes the types that the lowering carries with its
+ * terms as they are (`trusted`): the proofs of the lowering hold them to the checker's, and the `check` stage reads the
+ * whole module that the build made.
+ *
+ * @type {() => Result<NonNullable<_LowerRuntime>, string>}
+ */
 const runtimeOf = () => {
-    const base = l1Runtime(l1.errors)
+    const base = /** @type {const} */ ({ ...l1Runtime(l1.errors), trusted: true })
     return mapOk(module => ({ ...base, l1: module, d1: {} }))(lower(l1Whole, base)(l1.fast, l1.imports))
 }
 
