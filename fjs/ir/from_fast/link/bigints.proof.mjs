@@ -82,6 +82,8 @@ const text = [
     '/** @type {(a: any, b: any) => any} */',
     'export const band = (a, b) => a & b',
     '/** @type {(a: any, b: any) => any} */',
+    'export const orXor = (a, b) => [a | b, a ^ b]',
+    '/** @type {(a: any, b: any) => any} */',
     'export const bits = (a, b) => [a | b, a ^ b, ~a, a << b, a >> -b]',
     '/** @type {(u: any, a: any, b: any, c: any, d: any) => any} */',
     'export const mk = (u, a, b, c, d) => ((a * u + b) * u + c) * u + d',
@@ -323,6 +325,18 @@ export const proof = /** @type {const} */ ({
         for (const a of [0n, 1n, -1n, 5n, -5n, most, -most, 6n, -6n]) {
             for (const k of [0n, 1n, 2n, 31n, 51n, 52n, 60n, -1n, -3n, -50n, -51n, -60n, -100n, 2n ** 60n]) {
                 assertEq(run('shr', a, k), a >> k)
+            }
+        }
+        // two limbs at a time: magnitudes of one limb to nine, of odd and even counts, against each other, and shifts
+        // by whole limbs, by bits and by both
+        const lengths = Array.from({ length: 10 }, (_, c) => limbs(BigInt(c) + 77n, c).reduce((x, y) => x * 2n ** 32n + y, 1n))
+        for (const a of lengths) {
+            for (const b of lengths) { assertEq(run('band', a, b), a & b) }
+            for (const k of [0n, 1n, 31n, 32n, 33n, 63n, 64n, 65n, 96n, 127n, 200n]) {
+                assertEq(String(run('bits', a, k)), String([a | k, a ^ k, ~a, a << k, a >> -k]))
+                assertEq(run('shr', a, k), a >> k)
+                assertEq(run('shr', -a, k), -a >> k)
+                for (const b of lengths) { assertEq(String(run('orXor', a, b << k)), String([a | (b << k), a ^ (b << k)])) }
             }
         }
         for (const a of [0n, 1n, -1n, 6n, -6n, most, -most, 2n ** 50n, -(2n ** 50n)]) {
