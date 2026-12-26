@@ -29,11 +29,10 @@ Which words may name a binding is the reserved-word rule of
 [shared values](../../bindings/constants/README.md). A reserved word may still be
 a key or a property name, `{ if: 1 }` and `a.default` included.
 
-## Non-ASCII Text
+## Non-ASCII Keys
 
-The rest of JavaScript's identifier grammar is not supported yet: a non-ASCII
-character in a name, and a Unicode escape in a name. Non-ASCII text stands
-inside a string, so a non-ASCII key is written as one:
+A name is written in ASCII. Non-ASCII text stands inside a string, so a
+non-ASCII key is written as one:
 
 ```js
 { "é": 1 }
