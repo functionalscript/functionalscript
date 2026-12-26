@@ -4,8 +4,6 @@
  * repository, builds with `make` and each C compiler that is there, and the
  * program writes what the original writes on Node. It is skipped where there
  * is no `make`, no C compiler, or on Windows.
- *
- * @module
  */
 
 import assert from 'node:assert/strict'

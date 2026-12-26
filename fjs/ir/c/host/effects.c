@@ -488,19 +488,25 @@ static uint64_t fjshost_command_mkdir(uint64_t payload) {
     return r;
 }
 
-/* `rm(path)`: a file or a link removed; a directory is refused, as Node's `rm` refuses one. */
+/*
+ * `rm(path)`: a file or a link removed; a directory is refused, as Node's `rm`
+ * refuses one. The removal comes first, since `unlink` refuses a directory too,
+ * and what the path is only words the refusal: nothing can change between a
+ * test and the removal.
+ */
 static uint64_t fjshost_command_rm(uint64_t payload) {
     char *path = fjshost_item_utf8(payload, 0, "effects: rm takes a path");
     struct stat st;
     uint64_t r;
-    if (lstat(path, &st) != 0) { r = fjshost_errno_error(errno, "lstat", path); }
+    int e = unlink(path) == 0 ? 0 : errno;
+    if (e == 0) { r = fjshost_ok(FJS_UNDEFINED); }
+    else if (lstat(path, &st) != 0) { r = fjshost_errno_error(errno, "lstat", path); }
     else if (S_ISDIR(st.st_mode)) {
         char m[PATH_MAX + 64];
         snprintf(m, sizeof m, "Path is a directory: rm returned EISDIR (is a directory) %s", path);
         r = fjshost_io_error("ERR_FS_EISDIR", m);
     }
-    else if (unlink(path) != 0) { r = fjshost_errno_error(errno, "unlink", path); }
-    else { r = fjshost_ok(FJS_UNDEFINED); }
+    else { r = fjshost_errno_error(e, "unlink", path); }
     free(path);
     return r;
 }
