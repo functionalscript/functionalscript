@@ -31,7 +31,7 @@ export const empty = { references: noReferences, numbers: null, primitives: noPr
 const primitiveKey = key => `${key === null ? 'null' : typeof key}:${String(key)}`
 
 /** The order of an id, or a number that is a key, and that of the entry that starts with one. @type {(id: number, entry: readonly [number, ...any]) => Sign} */
-const toNumber = (id, [other]) => id < other ? -1 : id > other ? 1 : 0
+const cmpNumber = (id, [other]) => id < other ? -1 : id > other ? 1 : 0
 
 /**
  * Order by the number an entry starts with: a slot by its id, and an entry
@@ -39,10 +39,10 @@ const toNumber = (id, [other]) => id < other ? -1 : id > other ? 1 : 0
  *
  * @type {(id: number) => (entry: readonly [number, ...any]) => Sign}
  */
-const byNumber = id => entry => toNumber(id, entry)
+const byNumber = id => entry => cmpNumber(id, entry)
 
 /** Order by the numbers that two entries start with. @type {(a: readonly [number, ...any], b: readonly [number, ...any]) => Sign} */
-const byNumbers = ([id], entry) => toNumber(id, entry)
+const byNumbers = ([id], entry) => cmpNumber(id, entry)
 
 /** A slot in place of an older one, whose key stays. @type {<K, V>(slot: readonly [number, K, V], old: readonly [number, K, V] | null) => readonly [number, K, V]} */
 const reslot = (slot, old) => old === null ? slot : [slot[0], old[1], slot[2]]
@@ -68,7 +68,7 @@ const idOf = (map, key) => {
     }
     const number = numberOf(key)
     if (number !== null) {
-        const found = search(toNumber, number, map.numbers)
+        const found = search(cmpNumber, number, map.numbers)
         return found === null ? null : found[1]
     }
     return lookup(primitiveKey(key), map.primitives)
@@ -78,7 +78,7 @@ const idOf = (map, key) => {
 export const mapGet = (map, key) => {
     const id = idOf(map, key)
     if (id === null) { return undefined }
-    return assertNotNullish(search(toNumber, id, map.ordered))[2]
+    return assertNotNullish(search(cmpNumber, id, map.ordered))[2]
 }
 
 /** Whether the key is present, including where its value is undefined. @type {<K, V>(map: PersistentMap<K, V>, key: K) => boolean} */

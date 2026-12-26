@@ -20,7 +20,6 @@
  * if (contains('banana')(mySet)) { throw '4' }
  * ```
  *
- * @import { Sign } from '../function/compare/types.ts'
  * @import { List } from '../list/types.ts'
  * @import { StringSet } from './types.ts'
  */
@@ -31,6 +30,7 @@ import { put } from '../btree/set/module.f.js'
 import { cmp } from "../string/module.f.js"
 import { fold } from '../list/module.f.js'
 import { compose } from '../function/module.f.js'
+import { order } from '../function/compare/module.f.js'
 
 /** @type {(s: StringSet) => List<string>} */
 export const values = btValues
@@ -69,9 +69,6 @@ export const holds = (value, node) => {
 
 /** @type {(value: string) => (set: StringSet) => boolean} */
 export const contains = value => set => holds(value, set)
-
-/** @type {(a: string, b: string) => Sign} */
-const order = (a, b) => a === b ? 0 : a < b ? -1 : 1
 
 /** A set with one value more: {@link set} with both at once. @type {(value: string, s: StringSet) => StringSet} */
 export const including = (value, s) => put(order, value, s)

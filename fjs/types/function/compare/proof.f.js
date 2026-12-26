@@ -1,7 +1,13 @@
-import { bsearch, cmp, index3, index5, min, max } from './module.f.js'
+import { bsearch, cmp, index3, index5, min, max, order } from './module.f.js'
 import { assertEq } from '../../../asserts/module.f.js'
 
 export const proof = () => {
+    {
+        for (const [a, b, expected] of /** @type {const} */ ([['a', 'a', 0], ['a', 'b', -1], ['b', 'a', 1], ['', 'a', -1]])) {
+            assertEq(order(a, b), expected)
+            assertEq(cmp(a)(b), expected)
+        }
+    }
     {
         for (const key of [0, 1, 2]) { assertEq(index3(cmp(key))(1), key) }
         for (const key of [1, 2, 3, 4, 5]) { assertEq(index5(cmp(key))([2, 4]), key - 1) }
