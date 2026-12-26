@@ -11,8 +11,9 @@
  * @import { BindingId, Item, Value } from '../../../js/ast/types.ts'
  * @import { Sign } from '../../../types/function/compare/types.ts'
  * @import { OrderedMap } from '../../../types/ordered_map/types.ts'
- * @import { Param, Signature, Term } from '../../types.ts'
+ * @import { Param, Signature, Term, Type } from '../../types.ts'
  * @import { Scope as IrScope } from '../../types.ts'
+ * @import { _LoweredTerm } from '../types.ts'
  */
 
 /**
@@ -31,7 +32,8 @@ import { entry } from '../../../types/object/entry/module.f.js'
 import { at } from '../../../types/ordered_map/module.f.js'
 import { cmp } from '../../../types/string/module.f.js'
 import { error, ok, okList } from '../../../types/result/module.f.js'
-import { typeOf, withLocals } from '../../check/module.f.js'
+import { typeOf } from '../../check/module.f.js'
+import { letType, withLocals } from '../../check/scope/module.f.js'
 import { any, kinds } from '../../l0/module.f.js'
 import { call, cast, equal, false_, get, let_, make, only, true_ } from '../../module.f.js'
 
@@ -122,6 +124,41 @@ export const isPure = t => t[0] === 'get' || t[0] === 'lit' || t[0] === 'constan
     || (t[0] === 'field' && isPure(t[1]))
 
 /**
+ * A lowered term with its type in the scope that it was lowered in, where
+ * the lowering knows the type: a result of three parts, whose third part
+ * {@link typeHint} reads and {@link withoutType} drops. The
+ * checker answers the type of a term by reading all of it, so a lowering
+ * that asked for the type of each term around its parts would read a term
+ * once for each term around it. A type of `null` is not known: `ok(x)`.
+ *
+ * The type is the checker's own answer for the term in that scope, so it
+ * is given only by what asked the checker or what the checker's rule for
+ * the term tells from its parts (`letType`, `ifType`), and it is read only
+ * in a scope of the same locals and labels, or of more that the term does
+ * not read.
+ *
+ * @type {(x: Term, t: Type | null) => _LoweredTerm}
+ */
+export const okTyped = (x, t) => t === null ? ok(x) : ['ok', x, t]
+
+/** The type that {@link okTyped} gave with a lowered term, or `undefined`. @type {(r: _LoweredTerm) => Type | undefined} */
+export const typeHint = r => r[0] === 'ok' && r.length === 3 ? r[2] : undefined
+
+/** A lowered term without the type that came with it, for what makes another term of it. @type {(r: _LoweredTerm) => Result<Term, string>} */
+export const withoutType = ([tag, x]) => tag === 'ok' ? ok(x) : error(x)
+
+/**
+ * What `f` lowers around the value of a result, or why there is none: the
+ * term that `f` gives keeps its type, and that of the first is dropped.
+ *
+ * @type {<T>(f: (x: T) => _LoweredTerm) => (r: Result<T, string> | readonly ['ok', T, Type]) => _LoweredTerm}
+ */
+export const lowerThen = f => ([tag, x]) => tag === 'error' ? error(x) : f(x)
+
+/** The type that the checker answered, or `undefined` where it refused. @type {(t: Result<Type, string>) => Type | undefined} */
+const okType = ([tag, t]) => tag === 'ok' ? t : undefined
+
+/**
  * A term in a `let` of a local named by its depth, around the rest of its
  * block, which reads the local by that name. A `let` whose body is only its
  * local is its value.
@@ -129,30 +166,53 @@ export const isPure = t => t[0] === 'get' || t[0] === 'lit' || t[0] === 'constan
  * @template {Depth} S
  * @param {S} scope
  * @param {Term} x
- * @param {(scope: S, name: string) => Result<Term, string>} rest
- * @returns {Result<Term, string>}
+ * @param {(scope: S, name: string) => _LoweredTerm} rest
+ * @param {Type} [known] the type of `x` in the scope, where the caller knows it
+ * @returns {_LoweredTerm}
  */
-export const bindTerm = (scope, x, rest) => {
+export const bindTerm = (scope, x, rest, known) => {
     const { ir, depth } = scope
-    const t = typeOf(ir)(x)
-    if (t[0] === 'error') { return t }
+    const [tag, t] = known === undefined ? typeOf(ir)(x) : ok(known)
+    if (tag === 'error') { return error(t) }
     const name = `#${depth}`
-    const body = rest({ ...scope, ir: withLocals(ir, [[name, t[1]]]), depth: depth + 1 }, name)
+    const within = withLocals(ir, [[name, t]])
+    const body = rest({ ...scope, ir: within, depth: depth + 1 }, name)
     if (body[0] === 'error') { return body }
     const [, b] = body
-    return ok(b[0] === 'get' && b[1] === name ? x : let_(name, x, b))
+    if (b[0] === 'get' && b[1] === name) { return okTyped(x, t) }
+    // A body that is no `let` is the last of the `let`s around it: its type is asked for once, here, and each `let`
+    // around it has it. A `let` with no type is one whose last body the checker refused, which is not asked again.
+    const inner = typeHint(body) ?? (b[0] === 'let' ? undefined : okType(typeOf(within)(b)))
+    return okTyped(let_(name, x, b), inner === undefined ? null : letType(ir)(name, t, inner))
+}
+
+/**
+ * `let name = x in body`, where `body` was lowered in the scope with the
+ * local `name` of the type `declared`: with its type where the body's came
+ * with it and `x` is of `declared`, as the checker reads the local.
+ *
+ * @type {(scope: Depth, name: string, x: Term, declared: Type, body: _LoweredTerm) => _LoweredTerm}
+ */
+export const letIn = (scope, name, x, declared, body) => {
+    const [tag, b] = body
+    if (tag === 'error') { return error(b) }
+    const inner = typeHint(body)
+    const term = let_(name, x, b)
+    if (inner === undefined) { return ok(term) }
+    const [checked, t] = typeOf(scope.ir)(x)
+    return okTyped(term, checked === 'ok' && equal(t, declared) ? letType(scope.ir)(name, t, inner) : null)
 }
 
 /**
  * Each value lowered where the scope is.
  *
  * @template S
- * @param {(scope: S, v: Value) => Result<Term, string>} lowerValue
+ * @param {(scope: S, v: Value) => _LoweredTerm} lowerValue
  * @param {S} scope
  * @param {readonly Value[]} vs
  * @returns {Result<readonly Term[], string>}
  */
-export const values = (lowerValue, scope, vs) => okList(vs.map(v => lowerValue(scope, v)))
+export const values = (lowerValue, scope, vs) => okList(vs.map(v => withoutType(lowerValue(scope, v))))
 
 /**
  * A term that does nothing as itself, and anything else bound to a local,
@@ -161,10 +221,11 @@ export const values = (lowerValue, scope, vs) => okList(vs.map(v => lowerValue(s
  * @template {Depth} S
  * @param {S} scope
  * @param {Term} x
- * @param {(scope: S, y: Term) => Result<Term, string>} rest
- * @returns {Result<Term, string>}
+ * @param {(scope: S, y: Term) => _LoweredTerm} rest
+ * @param {Type} [known] the type of `x` in the scope, where the caller knows it
+ * @returns {_LoweredTerm}
  */
-export const pure = (scope, x, rest) => isPure(x) ? rest(scope, x) : bindTerm(scope, x, (s, name) => rest(s, get(name)))
+export const pure = (scope, x, rest, known) => isPure(x) ? rest(scope, x) : bindTerm(scope, x, (s, name) => rest(s, get(name)), known)
 
 /**
  * The arguments of a call that reads each of them once it has read them
@@ -174,19 +235,19 @@ export const pure = (scope, x, rest) => isPure(x) ? rest(scope, x) : bindTerm(sc
  * binds what a lowered value does, `pure` unless given.
  *
  * @template {Depth} S
- * @param {(scope: S, v: Value) => Result<Term, string>} lowerValue
+ * @param {(scope: S, v: Value) => _LoweredTerm} lowerValue
  * @param {S} scope
  * @param {readonly Value[]} vs
- * @param {(scope: S, xs: readonly Term[]) => Result<Term, string>} rest
- * @param {(scope: S, x: Term, rest: (scope: S, y: Term) => Result<Term, string>) => Result<Term, string>} [settle]
- * @returns {Result<Term, string>}
+ * @param {(scope: S, xs: readonly Term[]) => _LoweredTerm} rest
+ * @param {(scope: S, x: Term, rest: (scope: S, y: Term) => _LoweredTerm, known?: Type) => _LoweredTerm} [settle]
+ * @returns {_LoweredTerm}
  */
 export const settled = (lowerValue, scope, vs, rest, settle = pure) => {
-    /** @type {(s: S, done: readonly Term[]) => Result<Term, string>} */
+    /** @type {(s: S, done: readonly Term[]) => _LoweredTerm} */
     const from = (s, done) => {
         if (done.length === vs.length) { return rest(s, done) }
         const x = lowerValue(s, vs[Number(done.length)])
-        return x[0] === 'error' ? x : settle(s, x[1], (t, y) => from(t, [...done, y]))
+        return x[0] === 'error' ? x : settle(s, x[1], (t, y) => from(t, [...done, y]), typeHint(x))
     }
     return from(scope, [])
 }
@@ -200,13 +261,14 @@ export const settled = (lowerValue, scope, vs, rest, settle = pure) => {
  * @template {Depth} S
  * @param {S} scope
  * @param {Term} x
- * @param {(scope: S, y: Term) => Result<Term, string>} rest
- * @returns {Result<Term, string>}
+ * @param {(scope: S, y: Term) => _LoweredTerm} rest
+ * @param {Type} [known] the type of `x` in the scope, where the caller knows it
+ * @returns {_LoweredTerm}
  */
-export const settledDeep = (scope, x, rest) => {
-    if (x[0] !== 'make') { return pure(scope, x, rest) }
+export const settledDeep = (scope, x, rest, known) => {
+    if (x[0] !== 'make') { return pure(scope, x, rest, known) }
     const fields = x[1]
-    /** @type {(s: S, done: readonly Term[]) => Result<Term, string>} */
+    /** @type {(s: S, done: readonly Term[]) => _LoweredTerm} */
     const from = (s, done) => done.length === fields.length
         ? rest(s, make(fields.map(([k], j) => /** @type {const} */ ([k, done[Number(j)]]))))
         : settledDeep(s, fields[Number(done.length)][1], (t, y) => from(t, [...done, y]))
@@ -225,22 +287,22 @@ export const isSpread = item => item instanceof Array && item[0] === '...'
  * nothing.
  *
  * @template {Depth} S
- * @param {(scope: S, v: Value) => Result<Term, string>} lowerValue
+ * @param {(scope: S, v: Value) => _LoweredTerm} lowerValue
  * @param {S} scope
  * @param {readonly Item<Value>[]} items
- * @param {(s: S, x: Term) => Result<Term, string>} spread
- * @param {(scope: S, parts: readonly Part[]) => Result<Term, string>} rest
- * @returns {Result<Term, string>}
+ * @param {(s: S, x: Term) => _LoweredTerm} spread
+ * @param {(scope: S, parts: readonly Part[]) => _LoweredTerm} rest
+ * @returns {_LoweredTerm}
  */
 export const settledParts = (lowerValue, scope, items, spread, rest) => {
-    /** @type {(s: S, done: readonly Part[]) => Result<Term, string>} */
+    /** @type {(s: S, done: readonly Part[]) => _LoweredTerm} */
     const from = (s, done) => {
         if (done.length === items.length) { return rest(s, done) }
         const item = items[Number(done.length)]
         const many = isSpread(item)
         const x = lowerValue(s, isSpread(item) ? item[1] : item)
         const y = x[0] === 'error' || !many ? x : spread(s, x[1])
-        return y[0] === 'error' ? y : pure(s, y[1], (t, z) => from(t, [...done, [many, z]]))
+        return y[0] === 'error' ? y : pure(s, y[1], (t, z) => from(t, [...done, [many, z]]), typeHint(y))
     }
     return from(scope, [])
 }
@@ -259,13 +321,13 @@ export const casts = [['asBoolean', 'boolean'], ['asNumber', 'number'], ['asStri
  * holds none of the kinds.
  *
  * @template {Depth} S
- * @param {(scope: S, v: Value) => Result<Term, string>} lowerValue
+ * @param {(scope: S, v: Value) => _LoweredTerm} lowerValue
  * @param {S} scope
  * @param {string} module
  * @param {string} name
  * @param {readonly Param[]} params
  * @param {readonly Value[]} vs
- * @returns {Result<Term, string>}
+ * @returns {_LoweredTerm}
  */
 export const castCall = (lowerValue, scope, module, name, params, vs) => settled(lowerValue, scope, vs, ({ ir }, args) => {
     const needs = args.flatMap((x, k) => {

@@ -75,11 +75,12 @@ export const value = ([i, r]) => {
 }
 
 /**
- * Asserts that `s` is a sign, as `index3` and `index5` do for `find`.
+ * Asserts that `s` is a sign, as `index3` and `index5` do for `find`; `set` asks
+ * it of each comparison too.
  *
  * @type {(s: Sign) => Sign}
  */
-const sign = s => {
+export const sign = s => {
     assert(s === -1 || s === 0 || s === 1, s)
     return s
 }

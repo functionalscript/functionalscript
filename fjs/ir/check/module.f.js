@@ -103,7 +103,7 @@
  * @import { Result } from '../../types/result/types.ts'
  * @import { OrderedMap } from '../../types/ordered_map/types.ts'
  * @import { ArmOf, Brand, BrandName, Call, Checked, CheckedFn, Code, ConstantOf, FunctionOf, Int, Interface, Module, OpName, Param, Prepared, Product, Scope, Sealed, SealedDef, Signature, Term, Type, Typed, TypedTerm } from '../types.ts'
- * @import { _CheckTerm, _Env, _Join, _Label } from './private.ts'
+ * @import { _CheckTerm, _Env, _Join, _Label } from './types.ts'
  */
 
 import { error, mapOk, ok, okList, unwrap } from '../../types/result/module.f.js'
@@ -122,7 +122,7 @@ import { asInt, bool, brandOfName, brandWidth, collect, compareIn, definedBy, eq
 import { quote, show } from '../print/module.f.js'
 import { checkOwned } from './owned/module.f.js'
 import { count, isFloat, opType } from './operators/module.f.js'
-import { kindCall, lateReads, union, unordered } from './order/module.f.js'
+import { inOrder, kindCall, lateReads, union, unordered } from './order/module.f.js'
 import { hostRename, memory, ref } from '../l0/module.f.js'
 import { SHORT_BIGINT, SHORT_MOST } from '../runtime/box/module.f.js'
 import { fields as stringFields } from '../runtime/string/ir.f.js'
@@ -185,6 +185,8 @@ const unsealed = (env, t) => {
     const d = definition(env, t)
     if (d[0] === 'error') { return d[1] }
     const only = t[3] ?? d[1].variants
+    // Every type that a pass makes names its variants so, and it is asked about at each term of the type.
+    if (only.length !== 0 && inOrder(only, d[1].variants)) { return null }
     const stranger = only.find(v => !d[1].variants.includes(v))
     const twice = only.find((v, k) => only.indexOf(v) !== k)
     return only.length === 0 ? `${show(t)} holds no value`
@@ -249,13 +251,17 @@ const unheld = (env, t) => {
 /** Whether two products have the same fields in their order. @type {(a: Product, b: Product) => boolean} */
 const sameFields = (a, b) => equal(a[1].map(([k]) => k), b[1].map(([k]) => k))
 
+/** Whether each of the variants `a` is one of `b`. @type {(a: readonly string[], b: readonly string[]) => boolean} */
+const subKinds = (a, b) => a.every(v => b.includes(v))
+
 /** Whether every value of `a` is a value of `b`. @type {(env: _Env, a: Type, b: Type) => boolean} */
 const sub = (env, a, b) => isNever(a)
     || (a[0] === 'brand' && b[0] === 'brand' ? a[1] === b[1]
         // A closed brand opens one way: CodeUnit <: u(16), never u(16) <: CodeUnit.
         : a[0] === 'brand' && b[0] === 'int' ? subRange(brandWidth(a), b)
         : a[0] === 'int' && b[0] === 'int' ? subRange(a, b)
-        : a[0] === 'sealed' && b[0] === 'sealed' ? a[1] === b[1] && a[2] === b[2] && kinds(env, a).every(v => kinds(env, b).includes(v))
+        // Every variant of a sealed type is one of the type with all of them, which asks for no definition.
+        : a[0] === 'sealed' && b[0] === 'sealed' ? a[1] === b[1] && a[2] === b[2] && (b[3] === null || subKinds(kinds(env, a), kinds(env, b)))
         : a[0] === 'product' && b[0] === 'product' ? sameFields(a, b) && a[1].every(([, x], j) => sub(env, x, b[1][Number(j)][1]))
         : (a[0] === 'f64c' && b[0] === 'f64') || equal(a, b))
 
@@ -2155,33 +2161,6 @@ const localsViewOf = ({ locals, imports, localsView }, own) => {
 }
 
 /**
- * A scope with more locals after its own, and the checker's view of them
- * all, of which it reads only the new: a producer that asks for the type
- * of a term at each local that it adds extends its scope with each, so
- * that the checker does not read every local of the scope at each
- * question.
- *
- * @type {(scope: Scope, added: readonly Param[]) => Scope}
- */
-export const withLocals = (scope, added) => {
-    const { functions, imports, constants, prepared } = scope
-    const own = prepare(functions, imports, constants, prepared)
-    const view = localsViewOf(scope, own)
-    const env = viewEnv(own)
-    const locals = /** @type {const} */ ([...scope.locals, ...added])
-    return {
-        ...scope,
-        locals,
-        localsView: {
-            of: locals,
-            imports,
-            types: added.reduce((m, [k, t]) => setReplace(k)(t)(m), view.types),
-            why: view.why ?? added.map(([, t]) => unheld(env, t)).find(x => x !== null) ?? null,
-        },
-    }
-}
-
-/**
  * The checker's view of a scope's labels ({@link LabelsView}), `return`
  * first, which takes the result: the scope's own where it is of the very
  * labels and result of the scope, else made of them.
@@ -2192,18 +2171,6 @@ const labelsViewOf = ({ labels, result, labelsView }) => {
     if (labelsView !== undefined && labelsView.of === labels && labelsView.result === result) { return labelsView }
     const returned = result === undefined ? empty : label_('return', ['block', result])(empty)
     return { of: labels, result, labels: (labels ?? []).reduce((m, [k, l]) => label_(k, l)(m), returned) }
-}
-
-/**
- * A scope with more labels inside its own, and the checker's view of them
- * all, of which it reads only the new, as {@link withLocals} adds locals.
- *
- * @type {(scope: Scope, added: readonly (readonly [name: string, label: ScopeLabel])[]) => Scope}
- */
-export const withLabels = (scope, added) => {
-    const view = labelsViewOf(scope)
-    const labels = /** @type {const} */ ([...scope.labels ?? [], ...added])
-    return { ...scope, labels, labelsView: { of: labels, result: scope.result, labels: added.reduce((m, [k, l]) => label_(k, l)(m), view.labels) } }
 }
 
 /**
@@ -2251,6 +2218,12 @@ const scopeCheck = scope => {
  * @type {(label: string) => (t: Typed) => readonly Type[]}
  */
 const brsTo = label => ([, t]) => [...t[0] === 'br' && t[1] === label ? [t[2][0]] : [], ...inside(t).flatMap(brsTo(label))]
+
+/**
+ * What `./scope` reads of this module to extend a scope and to tell the type
+ * of a term from the types of its parts by the checker's own rules.
+ */
+export const _scopeParts = /** @type {const} */ ({ viewEnv, unheld, label_, scopeEnv, value, term, learned, joinAll, isNever, localsViewOf, labelsViewOf })
 
 /**
  * The type of a term where it stands in a function or a constant, or why

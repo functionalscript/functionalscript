@@ -12,8 +12,6 @@
  * @import { Binding, Context, ExitOwner, Link, Node, OrderScope, Scope, Summaries, Summary, Visit, _Anchor, _BlockTask, _Control, _ControlTask, _Demand, _Owning, _Pending, _ValueTask } from './private.ts'
  * @import { Task } from '../../js/ast/task/types.ts'
  * @import { List } from '../../types/list/types.ts'
- * @import { Monoid } from '../../common/monoid/types.ts'
- * @import { PersistentMap } from '../../types/map/types.ts'
  * @import { ById, Ids } from '../../js/ast/by_id/types.ts'
  * @import { Stack } from '../../types/stack_walk/types.ts'
  */
@@ -21,7 +19,6 @@
 import { assert, assertNotNullish } from '../../asserts/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
-import { empty as noEntries, fromEntries as mapOf, mapEntries, mapGet, mapSet, size as mapSize } from '../../types/map/module.f.js'
 import { fromValues as setOf, values as setValues } from '../../types/set/module.f.js'
 import { empty as noNodes } from '../../types/ref_map/module.f.js'
 import { fromBottom } from '../../types/stack_walk/module.f.js'
@@ -82,24 +79,7 @@ const orderedOperands = (values, construct) => {
 }
 
 /** @type {(scope: Scope, binding: BindingId) => Binding | undefined} */
-const bindingOf = (scope, binding) => {
-    let index = scope.index
-    while (index !== null) {
-        const found = mapGet(index.value, binding)
-        if (found !== undefined) { return found }
-        index = index.rest
-    }
-    return undefined
-}
-
-/** @type {(earlier: PersistentMap<BindingId, Binding>) => (later: PersistentMap<BindingId, Binding>) => PersistentMap<BindingId, Binding>} */
-const mergeIndex = earlier => later => mapOf([...mapEntries(earlier), ...mapEntries(later)])
-
-/** The index's runs under union, each weighing its size. @type {Monoid<PersistentMap<BindingId, Binding>>} */
-const indexUnion = { identity: noEntries, operation: mergeIndex, weight: mapSize }
-
-/** Immutable map runs avoid whole-scope copies; lookup examines logarithmically many runs. @type {(run: PersistentMap<BindingId, Binding>) => (index: Scope['index']) => Scope['index']} */
-const appendIndex = step(indexUnion)
+const bindingOf = (scope, binding) => idGet(scope.index, binding)
 
 /** @type {Scope} */
 const emptyScope = { index: null, entries: null, lazy: null }
@@ -111,7 +91,7 @@ const scopeOf = (environment, parent = emptyScope) => {
     const parentEntries = entry(parent, 'entries')
     assert(parentEntries !== undefined)
     return {
-        index: appendIndex(mapOf(environment.toReversed().map(entry => /** @type {const} */ ([entry[0], entry]))))(parent.index),
+        index: environment.reduceRight((/** @type {Scope['index']} */ index, binding) => idSet(index, binding[0], binding), parent.index),
         entries: { head: parentEntries, tail: environment },
         lazy: lazy.length === 0 ? parent.lazy : { head: parent.lazy, tail: lazy },
     }
@@ -453,25 +433,31 @@ const summary = (node, parts, external) => {
     }
 }
 
+/** What is known of a node; a primitive value is in no map, since it has nothing to know. @type {(all: Summaries, node: Node[1]) => Summary | undefined} */
+const summaryOf = (all, node) => typeof node === 'object' && node !== null ? /** @type {Summary | undefined} */ (all(node)[0]) : undefined
+
+/** @type {(all: Summaries, node: Node[1], value: Summary) => Summaries} */
+const withSummary = (all, node, value) => typeof node === 'object' && node !== null ? all(node, value)[1] : all
+
 /**
  * Immutable postorder dependency facts. Result blocks resolve local definition
  * chains once; enclosing values read their external dependencies directly.
  * The walk includes skipped regions so later lowering has their own facts.
+ * The answer is `known` with the facts of `root` added.
  * @type {(root: Node, known?: Summaries, external?: readonly BindingId[]) => Summaries}
  */
-const summaries = (root, known = noEntries, external = []) => {
+const summaries = (root, known = noNodes, external = []) => {
     const substituted = idsWith(null, external)
+    let all = known
     /** @type {Link<Visit> | null} */
     let work = { first: ['enter', root], tail: null }
     /** @type {Link<Summary> | null} */
     let results = null
-    /** @type {List<readonly [Node[1], Summary]>} */
-    let entries = null
     while (work !== null) {
         const visit = work.first
         work = work.tail
         if (visit[0] === 'enter') {
-            const prior = mapGet(known, visit[1][1])
+            const prior = summaryOf(all, visit[1][1])
             if (prior !== undefined) { results = { first: prior, tail: results }; continue }
             const nested = children(visit[1])
             work = prepend(nested.map(node => /** @type {Visit} */ (['enter', node])), { first: ['finish', visit[1], nested], tail: work })
@@ -486,16 +472,13 @@ const summaries = (root, known = noEntries, external = []) => {
         }
         const value = summary(visit[1], toArray(parts), substituted)
         results = { first: value, tail: results }
-        entries = { first: [visit[1][1], value], tail: entries }
+        all = withSummary(all, visit[1][1], value)
     }
-    return mapOf(toArray(entries))
+    return all
 }
 
-/** The summaries with those of a further root. @type {(known: Summaries, added: Summaries) => Summaries} */
-const withSummaries = (known, added) => mapEntries(added).reduce((/** @type {Summaries} */ all, [node, value]) => mapSet(all, node, value), known)
-
 /** @type {(block: Block, context: Context) => Summary} */
-const blockSummary = (block, context) => mapGet(context.summaries, block) ?? assertNotNullish(mapGet(summaries(['block', block], context.summaries, context.external), block))
+const blockSummary = (block, context) => summaryOf(context.summaries, block) ?? assertNotNullish(summaryOf(summaries(['block', block], context.summaries, context.external), block))
 
 /** @type {(valueTask: _ValueTask, input: readonly Value[], context: Context) => Task<readonly Lowered[]>} */
 const lowerValues = (valueTask, input, context) => {
@@ -595,9 +578,9 @@ const functionBody = (blockTask, valueTask, source, fn, captures, self, context)
         ...(fn.self === null ? [] : [/** @type {const} */ ([fn.self, self])]),
         ...captures,
     ]
-    const known = context.external.length === 0 ? context.summaries : noEntries
+    const known = context.external.length === 0 ? context.summaries : noNodes
     /** @type {Context} */
-    const local = { ...context, external: [], summaries: fn === source && context.external.length === 0 ? known : withSummaries(known, summaries(['block', fn.body], known)), scope: scopeOf(inner), transfer: { kind: 'default' }, functionTarget: fn.target, memoPrepared: true }
+    const local = { ...context, external: [], summaries: fn === source && context.external.length === 0 ? known : summaries(['block', fn.body], known), scope: scopeOf(inner), transfer: { kind: 'default' }, functionTarget: fn.target, memoPrepared: true }
     const root = rootLoopOf(fn)
     const length = lengthOf(fn)
     // A rest array starts after the parameters, and the node's `length`
@@ -744,7 +727,7 @@ const regionTask = (blockTask, block, context, normalize = false) => call(() => 
         return bind(completeBlockTransfersTask(memoized), normalized => blockTask(normalized, { ...context,
             functionTarget: null,
             memoPrepared: true,
-            summaries: normalized === block ? context.summaries : withSummaries(context.summaries, summaries(['block', normalized], context.summaries, context.external)),
+            summaries: normalized === block ? context.summaries : summaries(['block', normalized], context.summaries, context.external),
         }))
     })
 })
@@ -992,7 +975,7 @@ const contextFor = (node, environment, transfer, memoPrepared = false) => {
     return {
         scope: scopeOf(environment),
         transfer: transfer === undefined ? { kind: 'default' } : { kind: 'custom', transfer },
-        summaries: summaries(node, noEntries, external),
+        summaries: summaries(node, noNodes, external),
         functionTarget: null,
         memoPrepared,
         external,

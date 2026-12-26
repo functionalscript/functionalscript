@@ -739,7 +739,7 @@ export const proof = {
         ].join('\n'))
         // What a spread or a rest parameter of this slice refuses: a spread of what
         // is no value of any, a computed key, too few arguments for one with a rest parameter, and an export
-        // with one, whose signature has no rest.
+        // with one that the table types, whose signature has no rest; one that it does not type is a value.
         assertEq(assertError(over({}, 'export const f = a => [...(1n + 2n)]', programRuntime)), 'f: a spread of int(3, 3) is not in this slice')
         assertOk(over({}, 'export const f = a => [(1n + 2n), ...a]', programRuntime))
         assertOk(over({}, 'export const f = a => ({ ...a, b: (1n + 2n) })', programRuntime))
@@ -753,7 +753,8 @@ export const proof = {
         assertEq(program('const g = x => x\nexport const f = a => g(...a)').includes('Any.call(\n        self.#v0,\n        let #0 = l1.toIterable(p0)'), true)
         assertOk(over({}, 'const g = (x, ...r) => r\nexport const f = () => g()', programRuntime))
         assertOk(over({}, 'const g = (...r) => r\nexport const f = () => g(1n + 2n)', programRuntime))
-        assertEq(assertError(over({}, 'export const f = (...r) => r', programRuntime)), 'f: a rest parameter is not in this slice')
+        assertEq(assertError(over({ f: signature([], any) }, 'export const f = (...r) => r', programRuntime)), 'f: a rest parameter is not in this slice')
+        assertEq(program('export const f = (...r) => r').endsWith('\nexport value.f\n'), true)
         // A pure term that does not type-check, as a spread, an item beside one, a rest item and a callee, and a callee that
         // does not lower; and a program whose L1 has no toIterable.
         assertEq(assertError(over({}, 'export const f = a => [...({ a: 1 }).b]', programRuntime)), 'f: { a: f64c } has no field b')
