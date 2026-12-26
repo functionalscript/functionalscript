@@ -80,5 +80,14 @@ export const proof = /** @type {const} */ ({
     throw: {
         // A node of no B-tree width is refused, as `find` refuses it.
         rejectsWidth: () => replace(/** @type {never} */ (['1', '2', '3', '4']))('1')(() => '1'),
+        // An answer of the comparison that is no sign is refused, at each comparison of each width.
+        rejectsSign: [1, 2, 5, 13].flatMap(n => {
+            /** @type {(answer: (value: string) => number) => TNode<string>} */
+            const insert = answer => setSet(/** @type {never} */ (answer))(() => 'x')(squares(n))
+            return [() => insert(() => NaN), () => insert(() => 2)]
+        }),
+        // the second value of a leaf and of a branch: every comparison before it answers 1
+        rejectsSecondSign: [[2, '4'], [13, '4']].map(([n, at]) => () =>
+            setSet(/** @type {never} */ (/** @type {(value: string) => number} */ (value => value === at ? NaN : 1)))(() => 'x')(squares(Number(n)))),
     },
 })

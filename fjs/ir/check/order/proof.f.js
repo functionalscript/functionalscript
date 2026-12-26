@@ -8,6 +8,7 @@ import { assertEq, assertError, assertOk } from '../../../asserts/module.f.js'
 import { add, call, call_ref, code, codeOf, constant, f64, f64c, fn, lit, signature } from '../../module.f.js'
 import { l0 } from '../../l0/module.f.js'
 import { check, lateConstants } from '../module.f.js'
+import { inOrder } from './module.f.js'
 import { guarded, sealing, tagging } from '../../testlib.f.js'
 
 const one_ = lit(f64c, 1)
@@ -25,6 +26,12 @@ const late = m => assertOk(lateConstants(m)).join()
 const withConstants = (cs, fs = []) => ({ imports: l0, constants: cs, functions: fs, exports: [] })
 
 export const proof = {
+    // Names are some of the others in their order, each once.
+    inOrder: () => {
+        const variants = /** @type {const} */ (['a', 'b', 'c'])
+        assertEq([[], ['a', 'c'], variants].every(only => inOrder(only, variants)), true)
+        assertEq([['c', 'a'], ['a', 'a'], ['d']].some(only => inOrder(only, variants)), false)
+    },
     order: () => {
         // A `match` of a type that a module defines calls its kind where it tests a tag, so a function that has one runs that kind.
         for (const m of [sealing, tagging]) { assertOk(check(m)) }

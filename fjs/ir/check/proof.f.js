@@ -13,7 +13,7 @@ import { show } from '../print/module.f.js'
 import { lifetime } from '../lifetime/module.f.js'
 import { bits, constants, corners, counting, loops, records, referencing, samples, sealing, tagging, throws, unknown } from '../testlib.f.js'
 import { module as anyModule } from '../runtime/any/module.f.js'
-import { check, checkPlain, exitTypes, joinTypes, typeOf, withLabels, withLocals } from './module.f.js'
+import { check, checkPlain, exitTypes, joinTypes, typeOf } from './module.f.js'
 
 /** A module of one function, `f`. @type {(params: readonly Param[], result: Type, body: Term) => Module} */
 const one = (params, result, body) => ({ imports: [], functions: [['f', fn(params, result, body)]], exports: [] })
@@ -451,46 +451,6 @@ export const proof = {
         assertEq(show(assertOk(typeOf(scope)(return_(x)))), 'never')
         assertEq(assertError(typeOf(scope)(return_(true_))), 'f: return takes f64, not bool')
         assertEq(assertError(typeOf(scope)(get('y'))), 'f: no local y')
-    },
-    // A scope that a producer adds locals to keeps the checker's view of them, which reads as the locals do.
-    withLocals: () => {
-        /** @type {Scope} */
-        const base = /** @type {const} */ ({ name: 'f', locals: [['a', u(8)]], result: f64, functions: [], imports: l0 })
-        const scope = withLocals(withLocals(base, [['x', f64]]), [['c', bool], ['a', bool]])
-        assertStructurallySame(scope.locals, [['a', u(8)], ['x', f64], ['c', bool], ['a', bool]])
-        assertEq(show(assertOk(typeOf(scope)(get('x')))), 'f64')
-        // a later local of a name is the one that the name reads, as in a scope of the same locals without a view
-        assertEq(show(assertOk(typeOf(scope)(get('a')))), 'bool')
-        assertEq(show(assertOk(typeOf({ ...scope, localsView: undefined })(get('a')))), 'bool')
-        // a view of other locals, or over other imports, is not read
-        assertEq(show(assertOk(typeOf({ ...scope, locals: [['x', bool]] })(get('x')))), 'bool')
-        assertEq(show(assertOk(typeOf({ ...scope, imports: [] })(get('x')))), 'f64')
-        // a local of a type that none may hold refuses every term of the scope, added or there before
-        const empty = product([['p', never]])
-        const whyEmpty = assertError(typeOf({ ...base, locals: [['e', empty]] })(one_))
-        assertEq(assertError(typeOf(withLocals(base, [['e', empty]]))(one_)), whyEmpty)
-        assertEq(assertError(typeOf(withLocals(withLocals(base, [['e', empty]]), [['x', f64]]))(one_)), whyEmpty)
-        assertEq(assertError(typeOf(withLocals({ ...base, locals: [['e', empty]] }, [['x', f64]]))(one_)), whyEmpty)
-    },
-    // A scope that a producer adds labels to keeps the checker's view of them, which reads as the labels do.
-    withLabels: () => {
-        /** @type {Scope} */
-        const base = /** @type {const} */ ({ name: 'f', locals: [], result: f64, functions: [], imports: l0 })
-        /** The type of a leave to a label of the scope with a value, or why the checker refuses it. @type {(scope: Scope, name: string, x: Term) => string} */
-        const left = (scope, name, x) => {
-            const [tag, t] = typeOf(scope)(br(name, x))
-            return tag === 'ok' ? show(t) : t
-        }
-        const scope = withLabels(withLabels(base, [['a', ['block', f64]]]), [['b', ['block', bool]]])
-        assertStructurallySame(scope.labels, [['a', ['block', f64]], ['b', ['block', bool]]])
-        for (const s of [scope, { ...scope, labelsView: undefined }]) {
-            assertEq(left(s, 'a', one_), 'never')
-            assertEq(left(s, 'b', true_), 'never')
-            assertEq(typeOf(s)(return_(one_))[0], 'ok')
-            assertEq(typeOf(s)(return_(true_))[0], 'error')
-        }
-        // a view of other labels is not read
-        assertEq(left({ ...scope, labels: [] }, 'a', one_), left(base, 'a', one_))
     },
     trap: () => {
         assertEq(bodyType(one([], f64, trap('no'))), 'never')
