@@ -142,7 +142,7 @@ const stage = (name, f) => step(errorLine(`build: ${name}`), () => {
  * @type {() => Result<NonNullable<_LowerRuntime>, string>}
  */
 const runtimeOf = () => {
-    const base = { ...l1Runtime(l1.errors), trusted: true }
+    const base = /** @type {const} */ ({ ...l1Runtime(l1.errors), trusted: true })
     return mapOk(module => ({ ...base, l1: module, d1: {} }))(lower(l1Whole, base)(l1.fast, l1.imports))
 }
 
