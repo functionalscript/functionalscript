@@ -1,7 +1,7 @@
 # Principles
 
-The rules every FunctionalScript module follows. They hold at every development
-stage and outrank every other page of this specification.
+This section defines the fundamental principles of FunctionalScript. These
+principles take precedence over all other rules in this specification.
 
 ## Pages
 
