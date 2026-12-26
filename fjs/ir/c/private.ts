@@ -134,12 +134,14 @@ export type _Pieces = {
     readonly memory: boolean
     /** What the host gives, declared. */
     readonly externs: readonly string[]
+    /** Each constant and string literal whose value is known, defined. */
+    readonly known: readonly string[]
     /** Each static that starts at zero, as `type name`. */
     readonly state: readonly string[]
     /** The data segment, defined, where it has bytes. */
     readonly data: readonly string[]
-    /** The head of each function. */
-    readonly heads: readonly string[]
+    /** The prototype of each function, with what it says of the function's effects. */
+    readonly prototypes: readonly string[]
     /** The arrays of the function table, declared with no linkage, and the value of each. */
     readonly tableDecls: readonly string[]
     readonly tableValues: readonly string[]

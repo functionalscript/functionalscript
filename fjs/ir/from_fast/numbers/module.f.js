@@ -12,12 +12,14 @@
  * @import { Result } from '../../../types/result/types.ts'
  * @import { Primitive } from '../../../media/datajs/types.ts'
  * @import { Int, Module, Param, Scope, Term, Type } from '../../types.ts'
+ * @import { _LoweredTerm } from '../types.ts'
  */
 
 import { assertNotNullish } from '../../../asserts/module.f.js'
 import { entry } from '../../../types/object/entry/module.f.js'
 import { error, ok, okList, unwrap } from '../../../types/result/module.f.js'
-import { typeOf, withLocals } from '../../check/module.f.js'
+import { typeOf } from '../../check/module.f.js'
+import { withLocals } from '../../check/scope/module.f.js'
 import { any, kinds, string } from '../../l0/module.f.js'
 import { and, bool, call, constant, div, eq, equal, f64, f64c, false_, field, fits, float, get, if_, int, let_, lit, make, match, mul, n, only, or, shr, sub, terms, true_, trunc_sat, u, xor } from '../../module.f.js'
 import { show } from '../../print/module.f.js'
@@ -85,13 +87,13 @@ export const numbered = (name, ts) => numberOps.includes(name) || (name === 'str
 export const numberPath =
     /**
      * @template {Depth} S
-     * @param {(scope: S, x: Term, rest: (scope: S, y: Term) => Result<Term, string>) => Result<Term, string>} pure
+     * @param {(scope: S, x: Term, rest: (scope: S, y: Term) => _LoweredTerm) => _LoweredTerm} pure
      * @param {S} scope
      * @param {readonly Term[]} xs
      * @param {readonly Type[]} ts
      * @param {(xs: readonly Term[], ts: readonly Type[]) => Result<Term, string> | null} native
      * @param {(ys: readonly Term[]) => Term} slow
-     * @returns {Result<Term, string> | null}
+     * @returns {_LoweredTerm | null}
      */
     (pure, scope, xs, ts, native, slow) => {
         /** Whether an operand is matched against `number`: `false` for a float, `null` where it holds no number, or nothing else. @type {(t: Type) => boolean | null} */
@@ -120,7 +122,7 @@ export const numberPath =
             const [s2, n] = local(s1, f64c)
             return match(y, [[['number'], binder, let_(n, call('Any', 'to_f64', [get(binder)]), matched(s2, ys, j + 1, [...numbers, get(n)]))], [null, null, slow(ys)]])
         }
-        /** The operands from the `j`th on bound, in their order, then matched. @type {(s: S, j: number, ys: readonly Term[]) => Result<Term, string>} */
+        /** The operands from the `j`th on bound, in their order, then matched. @type {(s: S, j: number, ys: readonly Term[]) => _LoweredTerm} */
         const bound = (s, j, ys) => j === xs.length ? ok(matched(s, ys, 0, []))
             : pure(s, xs[Number(j)], (inner, y) => bound(inner, j + 1, [...ys, y]))
         // the operands were lowered at this depth, so what they bind is after it

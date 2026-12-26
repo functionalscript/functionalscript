@@ -17,6 +17,8 @@
  * argument goes to the compiler, after the ones that every build needs, in
  * place of `-O2`. The program is a CLI program: its `main` is the host's.
  *
+ * [`makefile`](./makefile/module.f.js) writes the same build for `make`.
+ *
  * @module
  *
  * @import { BuildOptions } from './types.ts'
