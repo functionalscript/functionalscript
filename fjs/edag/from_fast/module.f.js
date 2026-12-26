@@ -59,8 +59,9 @@ export const anchored = (value, established = [], selected = []) => {
         while (held !== null && demandedAfter(exp, held.top.exp, held.top.before, selected)) { held = held.rest }
         held = { top: { exp, before: held === null ? base : establish(held.top.before, [held.top.exp]) }, rest: held }
     }
-    const anchors = fromBottom(held).map(({ exp }) => exp)
-    const count = requiredPrefixLength(value.exp, anchors, established, selected)
+    const kept = fromBottom(held)
+    const anchors = kept.map(({ exp }) => exp)
+    const count = requiredPrefixLength(value.exp, anchors, kept.map(({ before }) => before), selected)
     return count === 0 ? value.exp : [',', [...anchors.slice(0, count), value.exp]]
 }
 
