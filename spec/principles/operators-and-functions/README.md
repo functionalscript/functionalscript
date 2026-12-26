@@ -52,8 +52,12 @@ compile time. Any other set is a compilation error.
 
 | Source | Result |
 |--------|--------|
-| `Number()`, `String()`, `Boolean()` | `0`, `""`, `false` |
+| `Number()` | `0` |
 | `Number("2")` | `2` |
+| `String()` | `""` |
+| `String(2)` | `"2"` |
+| `Boolean()` | `false` |
+| `Boolean(1)` | `true` |
 
 `Boolean()` is `Boolean(undefined)`.
 
