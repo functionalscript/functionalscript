@@ -502,13 +502,13 @@ export const loopTerm = (lowerValue, lowerBlock, scope, { target, parameters, in
     const all = boxing(floats)
     const allType = taken(all)
     if (allType === null) { return leave(all) }
-    const fewest = floats.reduce((kept, j) => {
+    const { r, t } = floats.reduce((kept, j) => {
         const fewer = kept.js.filter(k => k !== j)
         const r = boxing(fewer)
         const t = taken(r)
         return t === null ? kept : { js: fewer, r, t }
     }, { js: floats, r: all, t: allType })
-    return leaveTyped(fewest.r, fewest.t)
+    return leaveTyped(r, t)
 }
 
 /**
