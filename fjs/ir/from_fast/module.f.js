@@ -27,7 +27,7 @@
  * @import { Providers } from './composition/types.ts'
  * @import { ConstantOf, Fn, Module, OpName, Param, Prepared, Signature, Term, Type } from '../types.ts'
  * @import { ArrayBuilder } from './spread/module.f.js'
- * @import { _Arguments, _Closure, _Context, _End, _LowerRuntime, _Made, _Errors, _Global, _Import, _Lowered, _LoweredTerm, _Sourced, _LowerBlock, _LowerStatement, _LowerValue, _Meaning, _Part, _Place, _Reading, _Scope, _Tail } from './types.ts'
+ * @import { _Arguments, _Closure, _Context, _End, _LowerRuntime, _Made, _Errors, _Global, _Held, _Import, _Lowered, _LoweredOf, _LoweredTerm, _Sourced, _LowerBlock, _LowerStatement, _LowerValue, _Meaning, _Part, _Place, _Reading, _Scope, _Tail } from './types.ts'
  */
 
 import { assert, assertNotNullish, assertOk } from '../../asserts/module.f.js'
@@ -1255,9 +1255,9 @@ const outside = () => null
  * `capture` makes of the module's bindings, as are those of each function
  * of the module that it inlines.
  *
- * @type {(context: _Context, capture: (b: BindingId) => Result<_Meaning, string>) => (entry: readonly [string, FastFunction, Signature]) => Result<readonly [string, Fn], string>}
+ * @type {(context: _Context, capture: (b: BindingId) => Result<_Meaning, string>) => (entry: readonly [string, FastFunction, Signature]) => _LoweredOf<readonly [string, Fn]>}
  */
-const lowerFn = ({ functions, imports, constants, prepared, closureOf, functionOf, framed, outline, represent, trusted }, capture) => ([name, f, { params, result }]) => {
+const lowerFn = ({ functions, imports, constants, prepared, closureOf, functionOf, framed, outline, represent, trusted, past }, capture) => ([name, f, { params, result }]) => {
     /** @type {(message: string) => Result<never, string>} */
     const no = message => error(`${name}: ${message}`)
     if (f.rest !== null) { return no('a rest parameter is not in this slice') }
@@ -1276,8 +1276,8 @@ const lowerFn = ({ functions, imports, constants, prepared, closureOf, functionO
         ...(f.self === null ? [] : [/** @type {const} */ ([f.self, functionOf(name, f)])]),
         ...captured[1],
     ]
-    const body = withoutType(block(value, { ir: { name, locals: params, result, functions, imports, constants, prepared }, bindings, outer: outside, imported: outside, depth: 0, loops: [], inlining: [], building: [], module, closureOf, framed, outline, represent, trusted }, f.body, ['return']))
-    return body[0] === 'error' ? body : ok([name, fn(params, result, body[1])])
+    const body = block(value, { ir: { name, locals: params, result, functions, imports, constants, prepared }, bindings, outer: outside, imported: outside, depth: 0, loops: [], inlining: [], building: [], module, closureOf, framed, outline, represent, trusted, past }, f.body, ['return'])
+    return body[0] === 'error' ? body : withPast(ok([name, fn(params, result, body[1])]), pastOf(body))
 }
 
 /**
@@ -1313,9 +1313,9 @@ const restOf = (how, args, p) => {
  * them, in a local after them, and each other capture what it stands for
  * in the module.
  *
- * @type {(context: _Context, module: (v: Value) => Result<_Meaning, string>) => (entry: readonly [FastFunction, _Closure]) => Result<readonly [string, Fn], string>}
+ * @type {(context: _Context, module: (v: Value) => Result<_Meaning, string>) => (entry: readonly [FastFunction, _Closure]) => _LoweredOf<readonly [string, Fn]>}
  */
-const lowerClosure = ({ functions, imports, constants, prepared, closureOf, framed, outline, represent, trusted }, module) => ([f, c]) => {
+const lowerClosure = ({ functions, imports, constants, prepared, closureOf, framed, outline, represent, trusted, past }, module) => ([f, c]) => {
     const self = get('#self')
     const args = get('#args')
     const g = c.group
@@ -1350,13 +1350,12 @@ const lowerClosure = ({ functions, imports, constants, prepared, closureOf, fram
     const locals = [...params, ...(g === undefined ? [] : [/** @type {const} */ (['#group', array])]), ...names.map(k => /** @type {const} */ ([k, any])), ...(f.rest === null ? [] : [/** @type {const} */ ([restName, array])])]
     const ir = { name: c.code, locals, result: any, functions, imports, constants, prepared }
     const depth = locals.length - params.length - (g === undefined ? 0 : 1)
-    const body = withoutType(block(value, { ir, bindings, outer: outside, imported: outside, depth, loops: [], inlining: [], building: [], module, closureOf, framed, outline, represent, trusted }, f.body, ['return']))
+    const body = block(value, { ir, bindings, outer: outside, imported: outside, depth, loops: [], inlining: [], building: [], module, closureOf, framed, outline, represent, trusted, past }, f.body, ['return'])
     if (body[0] === 'error') { return body }
     const inner = f.rest === null ? body[1] : let_(restName, restOf(arrayBuilderOf(imports), args, f.parameters.length), body[1])
     const lets = items.reduceRight((x, t, k) => let_(names[Number(k)], t, x), inner)
-    return ok([c.code, fn(params, any, g === undefined ? lets : cast(array, call('Functions', 'frame', [self, n(0n)]), '#group', lets))])
+    return withPast(ok([c.code, fn(params, any, g === undefined ? lets : cast(array, call('Functions', 'frame', [self, n(0n)]), '#group', lets))]), pastOf(body))
 }
-
 
 /**
  * A constant of the module, named `name`: the term of the value that a
@@ -1452,11 +1451,14 @@ const untyped = f => signature(f.parameters.map((_, k) => /** @type {const} */ (
  * order that they are reached, with why the first that the lowering
  * refuses is refused, or `null`. A closure that `prior` holds, lowered by
  * an earlier round, is taken from it rather than lowered again: lowering
- * one reads nothing that a round changes.
+ * one reads nothing that a round changes. What each one's lowering found of
+ * the calls that pass the bound on inlining, from `held` on, is given to the
+ * next, and is the third item of the answer.
  *
- * @type {(lowerClosure: (entry: readonly [FastFunction, _Closure]) => Result<_Reading<Fn>, string>, closures: OrderedMap<readonly [FastFunction, _Closure]>, todo: readonly string[], prior: OrderedMap<_Reading<Fn>>) => readonly [readonly _Reading<Fn>[], string | null]}
+ * @type {(lowerClosure: (entry: readonly [FastFunction, _Closure], held: _Held) => readonly [Result<_Reading<Fn>, string>, _Held], closures: OrderedMap<readonly [FastFunction, _Closure]>, todo: readonly string[], prior: OrderedMap<_Reading<Fn>>, held: _Held) => readonly [readonly _Reading<Fn>[], string | null, _Held]}
  */
-const madeClosures = (lowerClosure, closures, todo, prior) => {
+const madeClosures = (lowerClosure, closures, todo, prior, held) => {
+    let known = held
     /** @type {List<_Reading<Fn>>} */
     let made = null
     /** @type {PersistentSet<string>} */
@@ -1470,14 +1472,15 @@ const madeClosures = (lowerClosure, closures, todo, prior) => {
             if (c === null) { continue }
             seen = addName(name)(seen)
             const earlier = at(name)(prior)
-            const lowered = earlier !== null ? ok(earlier) : lowerClosure(c)
-            if (lowered[0] === 'error') { return [toArray(made).toReversed(), lowered[1]] }
+            const [lowered, after] = earlier !== null ? /** @type {const} */ ([ok(earlier), known]) : lowerClosure(c, known)
+            known = after
+            if (lowered[0] === 'error') { return [toArray(made).toReversed(), lowered[1], known] }
             made = { first: lowered[1], tail: made }
             following = concat(following)(lowered[1].uses)
         }
         names = toArray(following)
     }
-    return [toArray(made).toReversed(), null]
+    return [toArray(made).toReversed(), null, known]
 }
 
 /** What each binding has, the first of its entries where it repeats. @type {<T>(entries: readonly (readonly [BindingId, T])[]) => ById<T>} */
@@ -1753,7 +1756,7 @@ const lowerLoops = (signatures, runtime, plain) => ({ statements, exit }, import
         const outlineNames = refsOf(outlines.flatMap(([k, f]) => avoided.includes(k) ? [] : [/** @type {const} */ ([f, k])]))
         const outline = limitOf === undefined ? {} : { outline: { limitOf, nameOf: /** @type {(f: FastFunction) => string | null} */ (f => /** @type {string | undefined} */ (outlineNames(f)[0]) ?? null) } }
         // The checker's view for every term that the functions' lowering types.
-        /** @type {typeof ir & Pick<_Context, 'constants' | 'prepared' | 'outline'>} */
+        /** @type {typeof ir & Pick<_Context, 'constants' | 'prepared' | 'outline' | 'past'>} */
         const context = { ...viewing(view), ...outline }
         // D1's relaxed decisions first, which keep more products; a unit that the lowering refuses so takes the strict ones.
         const relaxedContext = represented === null ? context : { ...context, represent: represented.relaxed }
@@ -1761,16 +1764,22 @@ const lowerLoops = (signatures, runtime, plain) => ({ statements, exit }, import
          * The function `key`: one that an earlier lowering made, where `reuse` keeps it, or the round before this one,
          * else lowered.
          *
-         * @type {(key: string, lowering: (c: typeof context) => Result<readonly [string, Fn], string>) => Result<_Reading<Fn>, string>}
+         * `held` is what the functions lowered before it found of the calls that pass the bound on inlining, which the
+         * answer has with what this one found: such a call is of a function of the module on what the call gives it, so
+         * it passes the same bound in every function. A lowering by other decisions of D1 takes none of it.
+         *
+         * @type {(key: string, lowering: (c: typeof context) => _LoweredOf<readonly [string, Fn]>, held: _Held) => readonly [Result<_Reading<Fn>, string>, _Held]}
          */
-        const functionAt = (key, lowering) => {
+        const functionAt = (key, lowering, held) => {
             const earlier = runtime?.reuse?.(key)
-            if (earlier !== undefined) { return ok(readingFn([key, earlier])) }
+            if (earlier !== undefined) { return [ok(readingFn([key, earlier])), held] }
             const before = at(key)(prior)
-            if (before !== null) { return ok(before) }
-            if (avoided.includes(key)) { return mapOk(readingFn)(lowering({ ...context, represent: noObjects })) }
-            const r = lowering(relaxedContext)
-            return mapOk(readingFn)(r[0] === 'ok' ? r : lowering(context))
+            if (before !== null) { return [ok(before), held] }
+            if (avoided.includes(key)) { return [mapOk(readingFn)(withoutType(lowering({ ...context, represent: noObjects }))), held] }
+            const limit = limitOf?.(key)
+            const past = held.limit === limit ? held.past : undefined
+            const r = lowering({ ...relaxedContext, past })
+            return [mapOk(readingFn)(withoutType(r[0] === 'ok' ? r : lowering(context))), { limit, past: pastOf(r) ?? past }]
         }
         // A body that lowers or checks only with the types of its arguments, which `any` alone loses (such as
         // `[Math.sqrt(x)]`), stays inlined: lower again without the IR function that the refusal names.
@@ -1790,23 +1799,32 @@ const lowerLoops = (signatures, runtime, plain) => ({ statements, exit }, import
             const [tag, value] = second
             return tag === 'ok' ? second : error(refusedTwice(first, value))
         }
-        /** The functions of `entries` that the lowering makes, and why it refuses the first that it does, or `null`. @type {(entries: readonly (readonly [string, FastFunction, Signature, BindingId | null])[]) => readonly [readonly _Reading<Fn>[], string | null]} */
-        const lowerAll = entries => {
-            const all = entries.map(([key, f, s]) => functionAt(key, c => lowerFn(c, capture)([key, f, s])))
-            return [all.flatMap(r => r[0] === 'ok' ? [r[1]] : []), all.flatMap(r => r[0] === 'error' ? [r[1]] : [])[0] ?? null]
+        /** The functions of `entries` that the lowering makes, why it refuses the first that it does, or `null`, and what is held after them. @type {(entries: readonly (readonly [string, FastFunction, Signature, BindingId | null])[], held: _Held) => readonly [readonly _Reading<Fn>[], string | null, _Held]} */
+        const lowerAll = (entries, held) => {
+            /** @type {List<Result<_Reading<Fn>, string>>} */
+            let last = null
+            let known = held
+            for (const [key, f, s] of entries) {
+                const [first, after] = functionAt(key, c => lowerFn(c, capture)([key, f, s]), known)
+                last = { first, tail: last }
+                known = after
+            }
+            const all = toArray(last).toReversed()
+            return [all.flatMap(r => r[0] === 'ok' ? [r[1]] : []), all.flatMap(r => r[0] === 'error' ? [r[1]] : [])[0] ?? null, known]
         }
-        const [exported, refused] = lowerAll(lowered)
+        const [exported, refused, first] = lowerAll(lowered, { limit: undefined, past: undefined })
         if (refused !== null) { return blamed(refused, exported) }
         // After the exports, whose refusal says which of them reads the constant.
         if (throwing[0] === 'error') { return throwing }
-        /** @type {(entry: readonly [FastFunction, _Closure]) => Result<_Reading<Fn>, string>} */
-        const lowerOne = entry => functionAt(entry[1].code, c => lowerClosure(c, moduleIn(done))(entry))
+        /** @type {(entry: readonly [FastFunction, _Closure], held: _Held) => readonly [Result<_Reading<Fn>, string>, _Held]} */
+        const lowerOne = (entry, held) => functionAt(entry[1].code, c => lowerClosure(c, moduleIn(done))(entry), held)
         // The constants that the functions read keep the code of the closures that they make, whose code may read more,
         // and the functions of the module that call themselves are lowered once something reached calls them.
         /** @type {readonly _Reading<Fn>[]} */
         let made = []
         /** @type {readonly _Reading<Fn>[]} */
         let called = []
+        let held = first
         let growing = true
         while (growing) {
             const before = fromValues(called.map(f => f.entry[0]))
@@ -1814,13 +1832,14 @@ const lowerLoops = (signatures, runtime, plain) => ({ statements, exit }, import
             const reached = [...exported, ...called, ...made]
             const used = distinct([...reached, ...kept(reached)].flatMap(x => x.uses))
             const usedNames = fromValues(used)
-            const [wanted, unwanted] = lowerAll([...helpers, ...outlines].filter(([k]) => has(k)(usedNames) && !has(k)(before)))
+            const [wanted, unwanted, more] = lowerAll([...helpers, ...outlines].filter(([k]) => has(k)(usedNames) && !has(k)(before)), held)
             if (unwanted !== null) { return blamed(unwanted, [...reached, ...wanted]) }
-            const [closed, unclosed] = madeClosures(lowerOne, closureEntries, used, fromEntries(made.map(f => /** @type {const} */ ([f.entry[0], f]))))
+            const [closed, unclosed, most] = madeClosures(lowerOne, closureEntries, used, fromEntries(made.map(f => /** @type {const} */ ([f.entry[0], f]))), more)
             if (unclosed !== null) { return blamed(unclosed, [...reached, ...wanted, ...closed]) }
             growing = closed.length > made.length || wanted.length > 0
             made = closed
             called = [...called, ...wanted]
+            held = most
         }
         /** @type {readonly _Reading<Fn>[]} */
         const reached = [...exported, ...called, ...made]
