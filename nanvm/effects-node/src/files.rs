@@ -1103,6 +1103,15 @@ mod test {
             assert_eq!(code_of(rm(&file)), Some("ENOENT".into()));
         }
 
+        /// A directory refuses a text, by a code that is the system's, and stays.
+        #[test]
+        fn write_utf8_file_over_a_directory() {
+            let dir = Scratch::new("files");
+            assert!(write_utf8_file(&dir.at(""), "x").is_err());
+            assert_eq!(write_utf8_file(&dir.at("f"), "x"), Ok(()));
+            assert_eq!(read_file(&dir.at("f")), Ok([b'x'].to_vec()));
+        }
+
         #[test]
         fn read_refuses_a_file_over_a_vec() {
             let dir = Scratch::new("files");
