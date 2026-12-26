@@ -2,8 +2,8 @@
 
 FunctionalScript is a subset of JavaScript, not a language that resembles it.
 Every accepted FunctionalScript module must be valid JavaScript ES module
-source, including lexical restrictions and early errors. Check the original text, not text repaired or stripped by a transpiler.
-Nothing has to be preprocessed for `node`, `deno`, `bun`, or a browser to parse
+source, including lexical restrictions and early errors. Check the original
+text, not text repaired or stripped by a transpiler. Nothing has to be preprocessed for `node`, `deno`, `bun`, or a browser to parse
 a `.f.js` file: the file is already JavaScript.
 
 FunctionalScript also guarantees that:
