@@ -103,7 +103,7 @@
  * @import { Result } from '../../types/result/types.ts'
  * @import { OrderedMap } from '../../types/ordered_map/types.ts'
  * @import { ArmOf, Brand, BrandName, Call, Checked, CheckedFn, Code, ConstantOf, FunctionOf, Int, Interface, Module, OpName, Param, Prepared, Product, Scope, Sealed, SealedDef, Signature, Term, Type, Typed, TypedTerm } from '../types.ts'
- * @import { _CheckTerm, _Env, _Join, _Label } from './private.ts'
+ * @import { _CheckTerm, _Env, _Join, _Label } from './types.ts'
  */
 
 import { error, mapOk, ok, okList, unwrap } from '../../types/result/module.f.js'
