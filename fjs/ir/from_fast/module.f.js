@@ -51,6 +51,7 @@ import { contains, fromValues as stringSet } from '../../types/string_set/module
 import { literals } from './literals/module.f.js'
 import { valueExports } from './values/module.f.js'
 import { forOfLoops } from '../../edag/to_fast/source/for_of/module.f.js'
+import { apart } from './apart/module.f.js'
 import { represent } from './d1/module.f.js'
 import { lengthRead } from './reads/module.f.js'
 import { everyLoop, filterLoops, locals as callbackLocals, names as callbackNames } from './callbacks/module.f.js'
@@ -1886,7 +1887,7 @@ export const lowerMade = (signatures, runtime = null) => (fast, imports = []) =>
     const typed = stringSet(Object.keys(signatures))
     // Only a program exports what the table does not name, and so a value.
     const module = runtime?.l1 === undefined ? fast : valueExports(k => contains(k)(typed))(fast)
-    return lowerLoops(signatures, runtime)(forOfLoops(module), imports)
+    return lowerLoops(signatures, runtime)(apart(forOfLoops(module)), imports)
 }
 
 /**
