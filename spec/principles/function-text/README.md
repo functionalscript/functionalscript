@@ -30,11 +30,11 @@ Every way of turning a function into a string gives that same text:
 
 This holds for exported functions too.
 
-## JavaScript Compatibility
+## A Semantic Exception
 
-A successful FunctionalScript program normally gives the same result as
-JavaScript ([compatibility](../compatibility/README.md)). Function text is a
-semantic exception to that rule: the same source run directly on a JavaScript
+A successful FunctionalScript program gives the same result as JavaScript
+([compatibility with JavaScript](../compatibility/README.md)). Function text is
+a semantic exception to that rule: the same source run directly on a JavaScript
 engine gives that engine's text, and a JavaScript program that reads the text
 of an exported function sees the engine's text too.
 
