@@ -6,6 +6,9 @@ import { at, setReplace, setReduce, empty, entries, remove, fromEntries } from '
 import { toArray } from '../list/alt/module.f.js'
 import { assertEq } from '../../asserts/module.f.js'
 
+/** The `k`th of names in order. @type {(k: number) => string} */
+const nameOf = k => String.fromCharCode(0x100 + k)
+
 export const proof = {
     main: [
         () => {
@@ -73,6 +76,19 @@ export const proof = {
         const m2 = fromEntries(/** @type {const} */([['x', 10], ['x', 20]]))
         assertEq(at('x')(m2), 20)
     },
+    // Every key of maps of each size up to 40, and every name between two of them, before the first and after the last.
+    everyPlace: () => {
+        /** @type {OrderedMap<number>} */
+        let m = empty
+        for (let n = 0; n <= 40; n += 1) {
+            for (let k = 0; k <= 2 * n; k += 1) {
+                assertEq(at(nameOf(k))(m), k % 2 === 1 ? k : null)
+            }
+            m = setReplace(nameOf(2 * n + 1))(2 * n + 1)(m)
+        }
+    },
+    // a node of no B-tree
+    throw: { node: () => { at('a')(/** @type {any} */ ([])) } },
     stress: () => {
         /** @type {OrderedMap<number>} */
         let m = empty

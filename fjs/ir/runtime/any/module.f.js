@@ -433,11 +433,12 @@ const moduleOf = (refKind, heap, block, holds, check = null) => {
                 ['drop_block', fn([['b', u(64)]], unit, b => boxOf(block, b, p => if_(call('Heap', 'drop', [p]), call('self', 'drop_last', [b, p]), make([]))))],
                 ['drop_last', fn([['b', u(64)], ['p', u(64)]], unit, lastOf(holds.released))],
             ])),
-            // L0's kind from the box: numbers, short bigints, references (by `refKind`), short strings, then scalar tags.
+            // L0's kind from the box: references (by `refKind`), which one mask tells and most values that a program
+            // asks about are, then numbers, short bigints, short strings, and scalar tags.
             ['kind', fn([['v', any]], int(0n, 8n), v => let_('b', unseal(v), b =>
-                if_(isNumberTerm(b), n(3n),
-                    if_(eq(and(b, n(1n)), n(1n)), n(5n),
-                        if_(call('self', 'isRef', [b]), refKind(b),
+                if_(call('self', 'isRef', [b]), refKind(b),
+                    if_(isNumberTerm(b), n(3n),
+                        if_(eq(and(b, n(1n)), n(1n)), n(5n),
                             if_(ne(and(b, n(0xCn)), n(0n)), n(4n),
                                 block === null ? scalarKind(b) : if_(isStaticStringTerm(b), n(4n), scalarKind(b))))))))],
             // A number's bits as an f64c; a float as a number's bits.

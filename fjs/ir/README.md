@@ -68,7 +68,7 @@ programs faster, and a program's module functions may call themselves.
 |[`assume`](./assume/module.f.js)         |the assume pass: a release build without the tests of `assumed` traps  |
 |[`names`](./names/module.f.js)           |sets of names for the passes of ownership, the lifetime pass and the owned-stage check|
 |[`wasm`](./wasm/module.f.js)             |the emitter, to the AST of [`fjs/media/wasm`](../media/wasm/README.md) |
-|[`c`](./c/module.f.js)                   |the C emitter, to the text of one translation unit (slices c1 to c3: every construct of the checked IR, the memory with guard pages, traps to the host), and its C host in [`c/host`](./c/host/host.h) (c4), with the effect runner of a CLI program, [`effects.h`](./c/host/effects.h), and its `main` (c5)|
+|[`c`](./c/module.f.js)                   |the C emitter, to the text of one translation unit or of several that compile at once (slices c1 to c3 and c6: every construct of the checked IR, the memory with guard pages, traps to the host), and its C host in [`c/host`](./c/host/host.h) (c4), with the effect runner of a CLI program, [`effects.h`](./c/host/effects.h), and its `main` (c5), and [`build.mjs`](./c/host/build.mjs), which builds a program of several units (c6)|
 |[`from_fast`](./from_fast/README.md)      |the lowering from normalized FAST, with the types from a table         |
 |[`l0`](./l0/module.f.js)                 |the interfaces of L0 as data, and `any`, the type that they seal       |
 |[`l0/host`](./l0/host/module.f.js)        |the `fjs:l0` imports as the L0 view's functions, over handles          |
@@ -237,7 +237,8 @@ const bytes = write(emit(unwrap(check({ imports: [], functions: [['max', max]], 
   a module with constants exports `init`, which sets each constant's
   global in their order, and no function of a module may have that name.
   The host calls it before anything else. It answers nothing: a program
-  is called by its named exports, and L0 §20's `init`, which answers the
+  is called by its named exports, an export `k` that is a value read by
+  [`value.k`](./from_fast/README.md#exports-that-are-values), and L0 §20's `init`, which answers the
   main module's default export, is not built yet.
 - **Constants on the host**: the [counting host](./host/js/module.mjs)
   makes Any's four constants as their NaN boxes (checkpoint 4e), immutable
