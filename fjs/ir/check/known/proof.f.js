@@ -6,10 +6,10 @@
  * @import { Known, Shapes } from './types.ts'
  */
 
-import { assertEq, assertError, assertOk } from '../../../asserts/module.f.js'
+import { assert, assertEq, assertError, assertOk } from '../../../asserts/module.f.js'
 import { add, and, block, bool, br, fn, get, i, if_, int, let_, loop, n, next, or, shl, shr, trap, u, xor } from '../../module.f.js'
 import { checkPlain } from '../module.f.js'
-import { excludes, isFree, isOwner, known, malformed, matches, ofRange, undeclared, unfree, unknown, unowned } from './module.f.js'
+import { excludes, inside, isFree, isOwner, known, malformed, matches, ofRange, undeclared, unfree, unknown, unowned } from './module.f.js'
 
 /** All 64 bits. @type {bigint} */
 const all = 0xFFFF_FFFF_FFFF_FFFFn
@@ -149,6 +149,15 @@ export const proof = {
         assertEq(malformed({ ...shapes, free: [['pair', 0xFn, 0x10n]] }, of), 'the value of 0xf/0x10 sets a bit outside its mask')
         assertEq(malformed({ owners: [[1n << 32n, 0n]], free: [] }, { ...of, bits: 32 }), 'the mask of 0x100000000/0x0 does not fit 32 bits')
         assertEq(malformed({ owners: [[-1n, 0n]], free: [] }, of), 'the mask of 0x-1/0x0 does not fit 64 bits')
+        // an owner that a seal makes is one that the type counts: its pattern is inside an owner's
+        assertEq(malformed({ ...shapes, made: [[0xFFFF_0000_0000_0003n, 0x7FF9_0000_0000_0002n]] }, of), null)
+        assertEq(malformed({ ...shapes, made: [] }, of), null)
+        assertEq(malformed({ ...shapes, made: [[0xFFFF_0000_0000_0003n, 0xFFF9_0000_0000_0002n]] }, of), "the made owner 0xffff000000000003/0xfff9000000000002 is inside no owner's pattern")
+        assertEq(malformed({ ...shapes, made: [[0x000F_0000_0000_0000n, 0x0009_0000_0000_0000n]] }, of), "the made owner 0xf000000000000/0x9000000000000 is inside no owner's pattern")
+        assertEq(malformed({ ...shapes, made: [[0xFn, 0x10n]] }, of), 'the value of 0xf/0x10 sets a bit outside its mask')
+        assert(inside([0xFFn, 0x12n], [0xFn, 0x2n]))
+        assert(!inside([0xFn, 0x2n], [0xFFn, 0x12n]))
+        assert(!inside([0xFFn, 0x13n], [0xFn, 0x2n]))
     },
     free: () => {
         // the tag with two fields at their places, whatever the fields came from
@@ -182,6 +191,12 @@ export const proof = {
         assertEq(isOwner(shapes, 0n, 32n), false)
         assertEq(isOwner(shapes, 0x7FF9_0000_0000_0002n, 64n), false)
         assertEq(isOwner({ owners: [], free: [] }, 0x7FF9_0000_0000_0002n, 32n), false)
+        // where the type names the owners that a seal makes, a new owner is one of those, and no other that it counts
+        const strings = { ...shapes, made: /** @type {const} */ ([[0xFFFF_0000_0000_0003n, 0x7FF9_0000_0000_0002n]]) }
+        assertEq(isOwner(strings, 0x7FF9_0000_0000_0002n, 32n), true)
+        assertEq(isOwner(strings, 0x7FF8_0000_0000_0002n, 32n), false)
+        assertEq(isOwner(shapes, 0x7FF8_0000_0000_0002n, 32n), true)
+        assertEq(isOwner({ ...shapes, made: [] }, 0x7FF9_0000_0000_0002n, 32n), false)
         // a width that is no address's, and a tag with a bit in the address's place
         assertEq(isOwner(shapes, 0x7FF9_0000_0000_0002n, 3n), false)
         assertEq(isOwner(shapes, 0x7FF9_0000_0000_0002n, 65n), false)

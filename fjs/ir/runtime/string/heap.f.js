@@ -44,9 +44,10 @@ import {
     trap, u, unit, unseal,
 } from '../../module.f.js'
 import { heapDefines, hookNames, withHeap as anyWithHeap } from '../any/module.f.js'
-import { EMPTY, IR_STRING, blockTerm, isStaticStringTerm, isIrStringTerm } from '../box/module.f.js'
+import { EMPTY, blockTerm } from '../box/module.f.js'
 import { iface as heap } from '../heap/module.f.js'
 import { byTag, fields, isShortBits, shortUnits, stringImport, unitOfTag } from './ir.f.js'
+import { rep } from './rep.f.js'
 import { allTags, pack } from './short.f.js'
 
 /** L0's index of a string's unit, and its length. */
@@ -60,7 +61,7 @@ const address = u(32)
  * every IR string can cross on both hosts
  * ([crossing.md](../../../../doc/sasha-gil/ir/crossing.md)).
  */
-export const most = /** @type {const} */ (0x1FFF_FFE8n)
+export const most = rep.most
 
 /** The length of a block's string. */
 const blockLength = int(0n, most)
@@ -70,9 +71,6 @@ const shortLength = int(0n, 8n)
 
 /** Which form a string's box has: 0 a short box, 1 a long string in the IR heap. */
 const form = int(0n, 1n)
-
-/** The type of a long string's block, which `alloc` takes: L0's kind 4 in the high nibble and form 0 in the low. */
-const stringType = /** @type {const} */ (0x40n)
 
 /** The box of a short string of one unit, and of two, whose units are 0: a unit's bits are `or`ed in. */
 const one = assertOk(pack([0]))
@@ -85,7 +83,7 @@ const memoryOf = (name, args) => call('Memory', name, args)
 const past = (base, offset) => and(add(base, offset), n(0xFFFF_FFFFn))
 
 /** Where the units of the block at `p` start, 4 bytes in: a block is 8-aligned, so an `or` adds them. @type {(p: Term) => Term} */
-const unitsOf = p => or(p, n(4n))
+const unitsOf = rep.first
 
 /** The string whose box is the bits `b`. @type {(b: Term) => Term} */
 const boxed = b => seal(string, b)
@@ -108,7 +106,7 @@ const short = (c0, c1) => c1 === undefined
  *
  * @type {(b: Term) => Term}
  */
-const formOf = b => if_(isShortBits(b), n(0n), if_(isIrStringTerm(b), n(1n), assumed('not a value')))
+const formOf = b => if_(isShortBits(b), n(0n), if_(rep.isBlock(b), n(1n), assumed('not a value')))
 
 /**
  * The address of the block that the box `b` of a long string names, for a
@@ -117,7 +115,7 @@ const formOf = b => if_(isShortBits(b), n(0n), if_(isIrStringTerm(b), n(1n), ass
  *
  * @type {(b: Term) => Term}
  */
-export const checked = b => if_(isStaticStringTerm(b), blockTerm(b), call('Heap', 'check', [b]))
+export const checked = b => if_(rep.isStatic(b), blockTerm(b), call('Heap', 'check', [b]))
 
 /** The length of a string of form 0 or 1 by its bits. @type {(b: Term, f: Term) => Term} */
 const lengthOf = (b, f) => if_(eq(f, n(0n)), call('self', 'short_length', [b]), call('self', 'block_length', [checked(b)]))
@@ -142,9 +140,9 @@ const unitFrom = (b, f, i) => call('self', 'unit_at', [b, n(f), i])
  *
  * @type {(k: Term, write: (to: Term) => Term) => Term}
  */
-const block = (k, write) => let_('made', boxed(or(n(IR_STRING), call('Heap', 'alloc', [n(stringType), add(shl(k, n(1n)), n(4n))]))), s =>
+const block = (k, write) => let_('made', rep.fresh(k), s =>
     let_('q', blockTerm(unseal(s)), q =>
-        let_('length', memoryOf('store32', [q, k]), () =>
+        let_('length', rep.setLength(q, k), () =>
             let_('units', write(unitsOf(q)), () => s))))
 
 /**
@@ -157,7 +155,7 @@ const block = (k, write) => let_('made', boxed(or(n(IR_STRING), call('Heap', 'al
 const stores = (to, b, tag) => {
     const [, shifts, mask, of] = fields[Number(allTags.indexOf(tag))]
     return shifts.reduceRight(
-        (rest, shift, k) => let_(`unit${k}`, memoryOf('store16', [k === 0 ? to : past(to, n(BigInt(2 * k))), of(and(shr(b, n(shift)), n(mask)))]), () => rest),
+        (rest, shift, k) => let_(`unit${k}`, rep.store(k === 0 ? to : past(to, n(rep.unit * BigInt(k))), of(and(shr(b, n(shift)), n(mask)))), () => rest),
         make([]))
 }
 
@@ -176,7 +174,7 @@ const joined = (a, b, x, y, fa, fb) => let_('la', lengthOf(x, fa), la => let_('l
                 if_(eq(total, n(2n)), short(firstUnit(x, fa), firstUnit(y, fb)),
                     if_(le(total, n(most)),
                         block(total, to => let_('first', call('self', 'put', [to, x, fa, la]), () =>
-                            call('self', 'put', [past(to, shl(la, n(1n))), y, fb, lb]))),
+                            call('self', 'put', [past(to, rep.bytes(la)), y, fb, lb]))),
                         misuse('out of memory'))))))))
 
 /**
@@ -198,9 +196,9 @@ const sliced = (s, x, f, len, start, end) =>
                             if_(eq(k, n(1n)), short(unitFrom(x, f, start)),
                                 short(unitFrom(x, f, start), unitFrom(x, f, add(start, n(1n)))))),
                         block(k, to => f === 1n
-                            ? memoryOf('copy', [to, past(unitsOf(checked(x)), shl(start, n(1n))), shl(k, n(1n))])
+                            ? memoryOf('copy', [to, past(unitsOf(checked(x)), rep.bytes(start)), rep.bytes(k)])
                             : loop('unit', [['j', shortLength, n(0n)]], j => if_(lt(j, k),
-                                let_('stored', memoryOf('store16', [past(to, shl(j, n(1n))), call('self', 'short_unit', [x, add(start, j)])]), () =>
+                                let_('stored', rep.store(past(to, rep.bytes(j)), call('self', 'short_unit', [x, add(start, j)])), () =>
                                     next('unit', [['j', add(j, n(1n))]])),
                                 make([]))))))),
             trap('not an index')),
@@ -229,7 +227,7 @@ export const withHeap = {
         ...shortUnits,
         // A block's length, which a block holds at most `most` of: a longer one is forged.
         ['block_length', hint({ inline: 'always' }, fn([['p', address]], blockLength, p =>
-            let_('n', memoryOf('load32', [p]), k => if_(le(k, n(most)), k, assumed('not a value')))))],
+            let_('n', rep.length(p), k => if_(le(k, n(most)), k, assumed('not a value')))))],
         // A short box's length by its tag, whose index in `allTags` is its units.
         ['short_length', fn([['b', u(64)]], shortLength, b => byTag(b, tag => n(BigInt(allTags.indexOf(tag))), assumed('not a value')))],
         // Marked short-box extractor: brands through `unitOfTag` / `unit_*`.
@@ -239,17 +237,17 @@ export const withHeap = {
         ['first_unit', extractsCodeUnits(fn([['b', u(64)], ['f', form]], codeUnit, (b, f) =>
             if_(eq(f, n(0n)),
                 code_unit_of(and(shr(b, n(8n)), n(0xFFFFn))),
-                code_unit_of(memoryOf('load16', [unitsOf(checked(b))])))))],
+                code_unit_of(rep.load(unitsOf(checked(b)))))))],
         // Substring short arms: brand unit `i` of form 0 or 1 (short_unit may fail past end).
         ['unit_at', extractsCodeUnits(fn([['b', u(64)], ['f', form], ['i', index]], codeUnit, (b, f, i) =>
             if_(eq(f, n(0n)), call('self', 'short_unit', [b, i]),
-                code_unit_of(memoryOf('load16', [past(unitsOf(checked(b)), shl(i, n(1n)))])))))],
+                code_unit_of(rep.load(past(unitsOf(checked(b)), rep.bytes(i)))))))],
         // The stores of a short box's units at `to`, each tag's own.
         ['short_store', fn([['to', address], ['b', u(64)]], unit, (to, b) =>
             byTag(b, tag => stores(to, b, tag), assumed('not a value')))],
         // The units of a string of form 0 or 1 at `to`: a block's by one `copy`, a short box's by their stores.
         ['put', fn([['to', address], ['b', u(64)], ['f', form], ['len', blockLength]], unit, (to, b, f, len) =>
-            if_(eq(f, n(1n)), memoryOf('copy', [to, unitsOf(checked(b)), shl(len, n(1n))]), call('self', 'short_store', [to, b])))],
+            if_(eq(f, n(1n)), memoryOf('copy', [to, unitsOf(checked(b)), rep.bytes(len)]), call('self', 'short_store', [to, b])))],
         // A unit as it is a code unit: every 16-bit unit is one (no-Rust 7e5).
         ['unit_of', extractsCodeUnits(fn([['c', u(16)]], codeUnit, c => code_unit_of(c)))],
         // The string of one unit, a short box: L0's `from_unit` in the IR, so no string of the host's is made
@@ -257,20 +255,20 @@ export const withHeap = {
         ['from_unit', fn([['c', u(16)]], string, c => short(call('self', 'unit_of', [c])))],
         ['length', fn([['s', string]], index, s => let_('b', unseal(s), b =>
             if_(isShortBits(b), byTag(b, tag => n(BigInt(allTags.indexOf(tag))), assumed('not a value')),
-                if_(isIrStringTerm(b), call('self', 'block_length', [checked(b)]), assumed('not a value')))))],
+                if_(rep.isBlock(b), call('self', 'block_length', [checked(b)]), assumed('not a value')))))],
         // Marked extractor: short / load16 / L0 arms all brand; export is CodeUnit.
         ['unit', extractsCodeUnits(fn([['s', string], ['i', index]], codeUnit, (s, i) => let_('b', unseal(s), b =>
             if_(isShortBits(b), byTag(b, tag => unitOfTag(tag, b, i), assumed('not a value')),
-                if_(isIrStringTerm(b),
+                if_(rep.isBlock(b),
                     let_('p', checked(b), p => if_(lt(i, call('self', 'block_length', [p])),
-                        code_unit_of(memoryOf('load16', [past(unitsOf(p), shl(i, n(1n)))])),
+                        code_unit_of(rep.load(past(unitsOf(p), rep.bytes(i)))),
                         call('self', 'oob', []))),
                     assumed('not a value'))))))],
         ['concat', fn([['a', string], ['b', string]], string, (a, b) => let_('x', unseal(a), x => let_('y', unseal(b), y =>
             let_('fa', formOf(x), fa => let_('fb', formOf(y), fb => joined(a, b, x, y, fa, fb))))))],
         ['substring', fn([['s', string], ['start', index], ['end', index]], string, (s, start, end) => let_('x', unseal(s), x =>
             if_(isShortBits(x), let_('len', call('self', 'short_length', [x]), len => sliced(s, x, 0n, len, start, end)),
-                if_(isIrStringTerm(x), let_('len', call('self', 'block_length', [checked(x)]), len => sliced(s, x, 1n, len, start, end)),
+                if_(rep.isBlock(x), let_('len', call('self', 'block_length', [checked(x)]), len => sliced(s, x, 1n, len, start, end)),
                     assumed('not a value')))))],
     ],
     exports: ['length', 'unit', 'concat', 'substring', 'from_unit'],

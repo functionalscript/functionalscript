@@ -24,6 +24,7 @@ import {
     false_, true_,
 } from '../../module.f.js'
 import { blockTerm } from '../box/module.f.js'
+import { rep } from '../string/rep.f.js'
 import { pack } from '../string/short.f.js'
 
 /** The rows this module answers in place of NaNVM's. @type {readonly string[]} */
@@ -109,7 +110,7 @@ const TWO_UNITS = assertOk(pack([0, 0]))
 const digitCodeUnit = d => call('self', 'digit_unit', [d])
 
 /** Address of unit `i` of the long string at `q`. @type {(q: Term, i: Term) => Term} */
-const unitAt = (q, i) => and(add(q, add(n(4n), shl(i, n(1n)))), n(0xFFFF_FFFFn))
+const unitAt = rep.unitAt
 
 /**
  * Whether `c` is ECMA-262 WhiteSpace or LineTerminator (UTF-16 unit).
@@ -199,10 +200,10 @@ const inc = x => at(add(x, n(1n)))
 const prev = x => if_(lt(n(0n), x), at(sub(x, n(1n))), misuse('not a value'))
 
 /** @type {(q: Term, i: Term) => Term} */
-const read = (q, i) => call('Memory', 'load16', [unitAt(q, i)])
+const read = (q, i) => rep.load(unitAt(q, i))
 
 /** @type {(q: Term, i: Term, d: Term) => Term} */
-const put = (q, i, d) => call('Memory', 'store16', [unitAt(q, i), d])
+const put = (q, i, d) => rep.store(unitAt(q, i), d)
 
 /** @type {(x: Term) => Term} */
 const odd = x => eq(and(x, n(1n)), n(1n))
@@ -364,7 +365,7 @@ export const functions = (_block) => [
                             let_('hr', call('self', 'dec_string', [len]), r => let_('hq', blockTerm(unseal(r)), q =>
                                 let_('hi0', call('self', 'dec_put', [q, len, lo, if_(eq(hi, n(0n)), d, n(9n))]), i =>
                                     let_('hi1', if_(eq(hi, n(0n)), i, call('self', 'dec_put', [q, i, hi, d])), () =>
-                                        let_('hneg', if_(eq(s, n(1n)), call('Memory', 'store16', [unitAt(q, n(0n)), n(0x2Dn)]), make([])), () => r))))))))))))],
+                                        let_('hneg', if_(eq(s, n(1n)), rep.store(unitAt(q, n(0n)), n(0x2Dn)), make([])), () => r))))))))))))],
 
     // Exact decimal scaling for the three Ryu boundaries. The scratch digits
     // are least significant first. m < 2^56 and at most 1076 factors of 5

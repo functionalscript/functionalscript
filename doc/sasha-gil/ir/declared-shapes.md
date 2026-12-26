@@ -356,7 +356,7 @@ Four cases can make a negative zero: the last one's magnitude may be 0
 while its sign is normalized by another value. They stay refused by the old rule until
 step 3 has BigInt's one constructor and its proof.
 
-## Step 2, in the checker (2026-12-24, local)
+## Step 2, in the checker (2026-12-24)
 
 The declaration and the call of the new rule, beside the rule of today:
 
@@ -405,6 +405,94 @@ nothing at a link: the name of a type, the fit of two representations
 and who may construct a value are each decided where they were, and
 shapes add a check of a seal in the defining module alone.
 
+## Step 6, `StringRep` as built (2026-12-24)
+
+[`runtime/string/rep.f.js`](../../../fjs/ir/runtime/string/rep.f.js)
+holds the layout of a long string's block as a record of term builders,
+`StringRep`: the most units, the bytes of the length and of a unit, a new
+string, the length and its store, the first unit, the bytes of a count
+of units, a unit's address, a unit's load and store, and which bits are
+a block or a static string. String's own heap functions are written with
+it, and so are the sites of Containers (comparison of blocks, `put_text`,
+`join_block`, the host's readers and `host_string`), BigInt
+(`dec_string`, `dec_put`, the sign) and Number (its digits). The block's
+type `0x40` is named in that module and in its proof, and in no
+component.
+
+Every exported term of the runtime's nine modules is the same term as
+before (75 exports compared), so the emitted bytes are the same by
+construction.
+
+One part of decision 4 is not built: the components do not take the
+record as a factory parameter, `containers(stringRep)`. Each imports the
+one record. A parameter means wrapping each module's body in a function,
+a change of every line of Containers, BigInt and Number for no second
+representation to pass; it goes with the witness of step 8, which brings
+one.
+
+## Step 5, as built in part
+
+Each component states its claim once, in a module of its own that
+imports no other component: `claim.f.js` of
+[String](../../../fjs/ir/runtime/string/claim.f.js),
+[BigInt](../../../fjs/ir/runtime/bigint/claim.f.js),
+[Containers](../../../fjs/ir/runtime/containers/claim.f.js) (two, an
+array's and an object's) and
+[Functions](../../../fjs/ir/runtime/functions/claim.f.js). A claim is
+of one variant: its words without an address, and its block, which is
+the kind nibble of a reference, the kind that the host reads and the
+type that `alloc` takes.
+[`runtime/claims`](../../../fjs/ir/runtime/claims/module.f.js) gathers
+them: `clash` refuses two claims of one variant, nibble, kind or block
+type, `shapesOf` gives the type's `shapes`, and `pairsOf` the nibbles
+with their kinds.
+
+Any declares `shapesOf` of the five stock claims and spells no pattern
+of a component. A first form of this step made the five claimed
+nibbles the type's `owners`, which was wrong: `dup` and `drop` count
+every dynamic reference, a function of the host's (nibble 8) among
+them, so a pattern of `free` was no longer kept apart from those. The
+declaration now says two things apart. `owners` is what the type
+counts, one pattern, the mask and the value of `isRef`, which Any
+declares itself beside its `dup` and `drop`. `made` is what a seal may
+make of a new owner, the five claimed nibbles, each inside the owner's
+pattern, which the checker asks of a declaration. A new owner of the
+host's nibble, of an unclaimed one or of a static reference is refused,
+and so is a component that claims a nibble of the host's. The boxes `IR_BIGINT`, `IR_ARRAY`, `IR_OBJECT` and
+`IR_FUNCTION`, the four block types and the three lists of nibbles are
+read from the claims.
+
+The composition root checks the claims against the Any that was
+selected, before `Heap.type_of`, and builds no declaration of its own
+(*review*): `unfit` refuses a claim that is none of the type's
+(`invalid`: its variant is one of Any's, also where it claims no word
+and no block; its nibble is 0 to 15; its kind is the variant's place
+among Any's, which the host reads; its block type has that kind in its
+high nibble), claims that clash, and a list whose `made` and `free` are
+not the very ones that the selected Any declares. So a list that is
+sound among its own claims and is not Any's is refused, and there is one
+source: the list that Any was written from. Until a component is chosen
+at the root, that is the stock list.
+
+What Any counts is its own provider's to keep: `owners` is the mask and
+the value of `isRef`, and the bodies of `isRef`, `dup` and `drop` of
+both of Any's modules are pinned by a proof. `dup` and `drop` do
+nothing to a word that `isRef` refuses; of the words that it takes, a
+reference of a claimed nibble is counted through the Heap, and every
+other one, a function of the host's, through the host's `Ref`. A static
+string has the sign bit that no dynamic reference has, so nothing
+counts it.
+
+Every exported term of the runtime's nine modules is the same term as
+before, and the definitions differ only in `shapes`.
+
+Not built: `box` is not split, so it still names `IR_STRING`,
+`STATIC_STRING` and `SHORT_BIGINT`, and Any's `kind` classifier and the
+literal encoding are written by hand, not built from the claims. The
+root checks the stock list, and Any declares the same list: a
+component is not yet chosen there, so the list is not yet a parameter
+of Any.
+
 ## Steps
 
 One small PR each.
@@ -421,6 +509,21 @@ One small PR each.
 6. `StringRep`: Containers, BigInt and Number write no string block.
 7. Literals and hosts read the claim.
 8. The witness: 8-bit strings.
+
+Where each stands on 2026-12-26. "Local" is a commit on the common
+local branch, with no pull request and no CI run.
+
+| Step | Code | Review (ChatGPT) | Owed |
+| --- | --- | --- | --- |
+| 1 | merged, #4949 | pass | nothing |
+| 2, evaluator | merged, #4971 | pass | nothing |
+| 2, in the checker | merged, #5006 | pass | nothing |
+| 3 | not started | gated | the classified table of the eleven relaxations; BigInt's one constructor and its proof; every path that makes a short bigint; evidence after lifetime and linker inlining |
+| 4 | not started | gated | the audit of brands on the tree that it starts from; the nine short-string layouts byte for byte |
+| 5 | in part, as described above | pass | `box` split; `kind` and the literal encoding from claims |
+| 6 | local but for `StringRep` itself, which came with step 5 | pass | its pull request |
+| 7 | local | pass | its pull request |
+| 8 | not started | | |
 
 ## Related
 
