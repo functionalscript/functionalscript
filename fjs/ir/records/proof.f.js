@@ -158,6 +158,13 @@ export const proof = {
         ],
     ),
     param: () => same(read(a, 'x')),
+    // a read of a value that may be an object, or one that the pass does not see
+    mixed: () => same(read(if_(c, object([['x', a]]), effect(b)), 'x')),
+    // a local that takes an object, and then one that the pass does not see
+    mixedLocal: () => same(loop('L', [['s', any, object([['i', a]])]], s_ => if_(read(s_, 'i'), next('L', [['s', effect(b)]]), read(s_, 'i')))),
+    mixedFirst: () => same(loop('L', [['s', any, effect(b)]], s_ => if_(read(s_, 'i'), next('L', [['s', object([['i', a]])]]), read(s_, 'i')))),
+    // a name of a loop's parameter that an object reaches and that may not split
+    badAlias: () => same(loop('L', [['s', any, object([['i', effect(a)]])], ['k', any, effect(b)]], (s_, k) => let_('t', s_, if_(read(get('t'), 'i'), next('L', [['s', object([['i', k]])], ['k', k]]), read(get('t'), 'i'))))),
     free: () => same(read(get('zz'), 'x')),
     loopSplit: () => golden(
         loop('L', [['s', any, object([['i', a], ['acc', b]])]], s_ => if_(read(s_, 'i'), next('L', [['s', object([['i', read(s_, 'acc')], ['acc', read(s_, 'i')]])]]), read(s_, 'acc'))),
