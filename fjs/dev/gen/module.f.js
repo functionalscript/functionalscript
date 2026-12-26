@@ -15,6 +15,7 @@ import { main as demos } from '../../nanvm/demos/module.f.js'
 import { main as fjsrs } from '../../nanvm/fjsrs/build/module.f.js'
 import { main as cloudflare } from '../../website/cloudflare/module.f.js'
 import { main as caseTables } from '../../wasm/runtime/l1/case/ucd/module.f.js'
+import { main as buildData } from '../../ir/build/gen/module.f.js'
 
 /**
  * The generators, in the order regeneration needs. Each is a `NodeProgram`
@@ -48,6 +49,8 @@ export const generators = [
     cloudflare,
     // L1's case tables, from the Unicode Character Database files in the repository.
     caseTables,
+    // What the IR's `build` command holds of the repository: L1 as data, and the C host's files.
+    buildData,
 ]
 
 /**
