@@ -3,15 +3,18 @@
  * the C host's [CLI program](../c/host/cli.f.js), taken away from the
  * repository, builds with `make` and each C compiler that is there, and the
  * program writes what the original writes on Node. It is skipped where there
- * is no `make`, no C compiler, or on Windows.
+ * is no `make`, no C compiler, or on Windows. A WebAssembly module that it
+ * writes runs in the JavaScript host.
  */
 
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { contractFactory } from '../host/js/module.mjs'
+import { loadProgram } from '../l0/host/load.mjs'
 
 /** Whether a program is there. @type {(name: string) => boolean} */
 const has = name => spawnSync(name, ['--version']).status === 0
@@ -33,6 +36,21 @@ await run(options => main({ ...options, args: ['in.txt', 'd', './d/a.txt'] }))
 `
 
 export const proof = {
+    // The module of a program answers in the JavaScript host.
+    wasm: () => {
+        const root = mkdtempSync(join(tmpdir(), 'fjs-ir-build-'))
+        try {
+            const input = join(root, 'add.f.js')
+            const output = join(root, 'out', 'add.wasm')
+            writeFileSync(input, 'export const main = x => x + 1\n')
+            succeeds(process.execPath, [at('./main.mjs'), 'build', input, output, '--target', 'wasm'])
+            const { exports: api, host } = loadProgram(contractFactory())(new WebAssembly.Module(readFileSync(output)))
+            const main = /** @type {(x: bigint) => bigint} */ (api.main)
+            assert.equal(host.take(main(host.own(41))), 42)
+        } finally {
+            rmSync(root, { recursive: true, force: true })
+        }
+    },
     make: () => {
         if (compilers.length === 0) { return }
         const root = mkdtempSync(join(tmpdir(), 'fjs-ir-build-'))

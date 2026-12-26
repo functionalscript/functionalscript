@@ -44,8 +44,9 @@ export type _Local = readonly [local: number, type: Type]
  * type, the global of each constant, by its module, `self` for the
  * module's own, and its name, the table index of each function that a
  * `code` term names, the global of `table_base` where the loader makes
- * the table, and the global of each string literal, by its type and its
- * spelling.
+ * the table, and each string literal's place, by its type and its spelling,
+ * from the global of the first one, `literalBase`. A type of the type
+ * section is by its parameters and results.
  */
 export type _Env = {
     readonly locals: OrderedMap<_Local>
@@ -56,11 +57,12 @@ export type _Env = {
     readonly imports: OrderedMap<OrderedMap<_Callee>>
     readonly bound: OrderedMap<OrderedMap<_Bound>>
     readonly interfaces: OrderedMap<Interface>
-    readonly types: readonly FuncType[]
+    readonly types: OrderedMap<number>
     readonly globals: OrderedMap<OrderedMap<number>>
     readonly codes: OrderedMap<number>
     readonly tableBase: number | null
-    readonly literals: readonly (readonly [type: Sealed, spelling: string, global: number])[]
+    readonly literals: OrderedMap<number>
+    readonly literalBase: number
     /** The `ready` flag of each guarded constant of the module's own, by its name. */
     readonly ready: OrderedMap<number>
     /** The function, or the constant, whose code the term is part of: the `where` of its trap sites. */

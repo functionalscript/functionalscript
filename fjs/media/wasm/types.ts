@@ -193,10 +193,14 @@ export type Custom = {
         | readonly ['raw', name: string, Bytes]
 }
 
-export type Module = {
+/**
+ * A module whose functions are each an `F`: a {@link Func}, or what a
+ * producer that holds one function's code at a time keeps of it.
+ */
+export type ModuleOf<F> = {
     readonly types: readonly FuncType[]
     readonly imports: readonly Import[]
-    readonly functions: readonly Func[]
+    readonly functions: readonly F[]
     readonly tables: readonly TableType[]
     readonly memories: readonly Limits[]
     readonly globals: readonly Global[]
@@ -206,4 +210,18 @@ export type Module = {
     readonly dataCount: number | null
     readonly data: readonly Data[]
     readonly customs: readonly Custom[]
+}
+
+export type Module = ModuleOf<Func>
+
+/** Bytes in chunks, and how many they are. */
+export type Packed<C> = {
+    readonly size: number
+    readonly chunks: readonly C[]
+}
+
+/** A function with its code written: its type's index, and its entry of the code section. */
+export type Coded<C> = {
+    readonly type: number
+    readonly code: Packed<C>
 }
