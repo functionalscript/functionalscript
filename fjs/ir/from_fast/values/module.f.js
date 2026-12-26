@@ -7,7 +7,9 @@
  * `value.k` of no parameters, which answers it. `k` itself is then no
  * export, so a host that calls it finds no function, as in JavaScript,
  * and one that finds `value.k` knows that it holds a value, which may be
- * a function value that the program computed.
+ * a function value that the program computed. So is a function with a rest
+ * parameter: an export of the module takes a fixed count of arguments, and
+ * a function value takes any, in an array.
  *
  * @module
  *
@@ -21,8 +23,8 @@ import { flat, unwrapped } from '../flow/module.f.js'
 /** The export that answers the value of the export `k`, which no name of JavaScript's grammar is. @type {(k: string) => string} */
 export const valueExport = k => `value.${k}`
 
-/** Whether a value is a function that a host calls by its export's name. @type {(v: Value) => boolean} */
-const called = v => v instanceof Array && v[0] === 'function'
+/** Whether a value is a function that a host calls by its export's name, one of a fixed count of parameters. @type {(v: Value) => boolean} */
+const called = v => v instanceof Array && v[0] === 'function' && v[1].rest === null
 
 /** The bindings that statements define as functions. @type {(statements: readonly Statement[]) => readonly BindingId[]} */
 const functionsOf = statements => statements.flatMap(flat).flatMap(s => s[0] === 'define' && called(s[2]) ? [s[1]] : [])

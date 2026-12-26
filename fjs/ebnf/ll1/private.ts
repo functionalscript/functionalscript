@@ -6,7 +6,7 @@
 
 import type { OrderedMap } from '../../types/ordered_map/types.ts'
 import type { RangeSet } from '../../types/range_set/types.ts'
-import type { Stack, Step } from '../../types/stack_walk/types.ts'
+import type { Stack } from '../../types/stack_walk/types.ts'
 import type { PersistentMap } from '../../types/map/types.ts'
 import type { StringSet } from '../../types/string_set/types.ts'
 
@@ -109,6 +109,7 @@ export type _SequenceFrame = {
     readonly items: readonly number[]
     readonly index: number
     readonly done: readonly unknown[]
+    readonly rest: _Frame | null
 }
 
 /** A suspended variant: the branch `tag` selected is being matched. */
@@ -116,6 +117,7 @@ export type _VariantFrame = {
     readonly kind: 'variant'
     readonly mapper: _Mapper | undefined
     readonly tag: string
+    readonly rest: _Frame | null
 }
 
 /**
@@ -130,16 +132,8 @@ export type _RepeatFrame = {
     readonly shape: _Repeat
     readonly rounds: Stack<unknown>
     readonly count: number
+    readonly rest: _Frame | null
 }
 
+/** A suspended rule, and the frames under it, the innermost first. */
 export type _Frame = _SequenceFrame | _VariantFrame | _RepeatFrame
-
-/**
- * What a visit leaves the machine: the cursor, and the step the
- * `../../types/stack_walk` driver takes next — suspend a frame and enter the
- * rule it numbers, hand a matched node to the innermost frame, or fail at a
- * cursor. A position is a cursor: `0 .. length` are the physical positions,
- * and `length + 1` is where the one synthesized end of input has been
- * consumed.
- */
-export type _Visit = readonly [pos: number, step: Step<number, _Frame, unknown, number>]
