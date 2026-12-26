@@ -9,7 +9,7 @@
 import { assertEq, assertError, assertOk } from '../../../asserts/module.f.js'
 import { add, and, block, bool, br, fn, get, i, if_, int, let_, loop, n, next, or, shl, shr, trap, u, xor } from '../../module.f.js'
 import { checkPlain } from '../module.f.js'
-import { excludes, isFree, isOwner, known, malformed, matches, ofRange, unknown } from './module.f.js'
+import { excludes, isFree, isOwner, known, malformed, matches, ofRange, undeclared, unfree, unknown, unowned } from './module.f.js'
 
 /** All 64 bits. @type {bigint} */
 const all = 0xFFFF_FFFF_FFFF_FFFFn
@@ -55,7 +55,7 @@ const shapes = {
     free: [['pair', mask, tag], ['one', all, 0x7FF0_0000_0000_0010n]],
 }
 
-const of = /** @type {const} */ ({ variants: ['pair', 'one', 'ref'], bits: 64, counts: true })
+const of = /** @type {const} */ ({ variants: ['pair', 'one', 'ref'], bits: 64, owns: true })
 
 /** The pair of two terms. @type {(a: Term, b: Term) => Term} */
 const pair = (a, b) => or(or(n(tag), shl(a, n(8n))), shl(b, n(24n)))
@@ -137,9 +137,9 @@ export const proof = {
     },
     declarations: () => {
         assertEq(malformed(shapes, of), null)
-        assertEq(malformed({ owners: [], free: [] }, { ...of, counts: false }), null)
-        // a type that counts declares an owner, so no pattern of free is taken on trust
-        assertEq(malformed({ owners: [], free: [['pair', 0n, 0n]] }, of), 'a type that counts declares an owner')
+        assertEq(malformed({ owners: [], free: [] }, { ...of, owns: false }), null)
+        // a counted type with a variant that is not copy declares an owner, so no pattern of free is taken on trust
+        assertEq(malformed({ owners: [], free: [['pair', 0n, 0n]] }, of), 'a counted type with a variant that is not copy declares an owner')
         // a pattern that reads no bit excludes no owner
         assertEq(malformed({ ...shapes, free: [['pair', 0n, 0n]] }, of), "pair's 0x0/0x0 does not exclude the owner 0xfff0000000000003/0x7ff0000000000002")
         assertEq(malformed({ ...shapes, free: [['two', mask, tag]] }, of), 'two is no variant of the type')
@@ -186,5 +186,31 @@ export const proof = {
         assertEq(isOwner(shapes, 0x7FF9_0000_0000_0002n, 3n), false)
         assertEq(isOwner(shapes, 0x7FF9_0000_0000_0002n, 65n), false)
         assertEq(isOwner(shapes, 0x7FF9_0000_0000_000An, 32n), false)
+    },
+    // a definition is asked through its own variants, carrier and hooks, and one that declares no shapes is asked nothing
+    definitions: () => {
+        const def = /** @type {const} */ ({ variants: ['pair', 'one', 'ref'], carrier: 'i64', dup: 'dup', drop: 'drop', shapes })
+        const bare = /** @type {const} */ ({ variants: ['pair'], carrier: 'i32' })
+        assertEq(undeclared(def), null)
+        assertEq(undeclared(bare), null)
+        // a linear type's values are owners too, but no rule of a seal reads its shapes: a declaration on it is refused
+        assertEq(undeclared({ ...bare, shapes: { owners: [], free: [] } }), 'the type is linear, and only the seal of a counted type reads shapes')
+        assertEq(undeclared({ ...bare, shapes }), 'the type is linear, and only the seal of a counted type reads shapes')
+        // a counted type owes an owner's pattern where a variant of it is not copy, and none where each is
+        assertEq(undeclared({ ...def, copy: ['pair', 'one'], shapes: { owners: [], free: [] } }), 'a counted type with a variant that is not copy declares an owner')
+        assertEq(undeclared({ ...def, copy: ['pair', 'one', 'ref'], shapes: { owners: [], free: [] } }), null)
+        // a type of one hook is not this rule's to refuse: the checker refuses it by its hooks
+        assertEq(undeclared({ variants: ['pair'], carrier: 'i64', drop: 'drop', shapes: { owners: [], free: [] } }), null)
+        assertEq(undeclared({ variants: ['pair'], carrier: 'i64', dup: 'dup', shapes: { owners: [], free: [] } }), null)
+        assertEq(undeclared({ ...def, shapes: { owners: [], free: [] } }), 'a counted type with a variant that is not copy declares an owner')
+        assertEq(undeclared({ ...def, carrier: 'i32', shapes: { owners: [[1n << 32n, 0n]], free: [] } }), 'the mask of 0x100000000/0x0 does not fit 32 bits')
+        const word = typed(u(64), pair(n(1n), n(2n)))
+        assertEq(unfree(def, ['pair'], word), null)
+        assertEq(unfree(bare, ['pair'], word), null)
+        assertEq(unfree(def, ['one', 'ref'], word), 'its shapes hold no such word of one or ref without an address')
+        assertEq(unowned(def, 0x7FF9_0000_0000_0002n, 32n), null)
+        assertEq(unowned(bare, 0n, 32n), null)
+        assertEq(unowned(def, 1.5, 32n), 'its shapes hold no owner of the tag 1.5 over 32 bits of address')
+        assertEq(unowned(def, 0x7FF9_0000_0000_0004n, 48n), 'its shapes hold no owner of the tag 0x7ff9000000000004 over 48 bits of address')
     },
 }

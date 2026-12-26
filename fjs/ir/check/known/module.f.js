@@ -16,7 +16,7 @@
  * @module
  *
  * @import { OrderedMap } from '../../../types/ordered_map/types.ts'
- * @import { Type, Typed } from '../../types.ts'
+ * @import { SealedDef, Type, Typed } from '../../types.ts'
  * @import { Free, Known, Of, Pattern, Shapes } from './types.ts'
  */
 
@@ -147,7 +147,7 @@ const shown = ([mask, value]) => `0x${mask.toString(16)}/0x${value.toString(16)}
 /**
  * Why a declaration of shapes is not well formed, or `null`: each mask and
  * value fits the carrier, a value sets no bit outside its mask, each
- * variant is one of the type's, a type that counts declares an owner,
+ * variant is one of the type's, a type that `owns` declares an owner,
  * each pattern of `free` excludes each of `owners`, so that a word of
  * `free` is never an owner, and each pattern of `free` excludes each of
  * another variant, so that a word of `free` is of one variant. Two
@@ -157,7 +157,7 @@ const shown = ([mask, value]) => `0x${mask.toString(16)}/0x${value.toString(16)}
  *
  * @type {(shapes: Shapes, of: Of) => string | null}
  */
-export const malformed = ({ owners, free }, { variants, bits, counts }) => {
+export const malformed = ({ owners, free }, { variants, bits, owns }) => {
     const carrier = (1n << BigInt(bits)) - 1n
     /** @type {(p: Pattern) => string | null} */
     const bad = p => {
@@ -179,7 +179,7 @@ export const malformed = ({ owners, free }, { variants, bits, counts }) => {
     }
     /** @type {readonly (string | null)[]} */
     const found = [
-        counts && owners.length === 0 ? 'a type that counts declares an owner' : null,
+        owns && owners.length === 0 ? 'a counted type with a variant that is not copy declares an owner' : null,
         ...owners.map(bad),
         ...free.map(badFree),
     ]
@@ -218,3 +218,43 @@ export const isOwner = ({ owners }, tag, width) => {
     const k = [all ^ (tag | address), tag & (all ^ address)]
     return owners.some(p => matches(k, p))
 }
+
+/**
+ * Why the shapes that a sealed type declares are not well formed for it,
+ * or `null`, also for a type that declares none: {@link malformed} against
+ * the type's own variants, the bits of its carrier, and whether a value of
+ * it may be an owner that is counted. That is the checker's own notion of
+ * a resource, and no other: a counted type names a `dup` and a `drop`, both
+ * (the checker refuses one without the other), and its values own but
+ * those of its `copy` variants, so the type owes an owner's pattern where
+ * some variant is not `copy`. A type that names neither is linear: its
+ * values are owners too, which its module ends with `release`, but no
+ * rule of a seal reads its shapes, so a declaration on it is refused
+ * rather than left unread.
+ *
+ * @type {(def: SealedDef) => string | null}
+ */
+export const undeclared = ({ shapes, variants, carrier, dup, drop, copy = [] }) => shapes === undefined ? null
+    : dup === undefined && drop === undefined ? 'the type is linear, and only the seal of a counted type reads shapes'
+    : malformed(shapes, { variants, bits: carrier === 'i64' ? 64 : 32, owns: dup !== undefined && drop !== undefined && variants.some(v => !copy.includes(v)) })
+
+/**
+ * Why a type's shapes do not take the bits of an address-free seal that
+ * holds the variants `held`, or `null` where they do or the type declares
+ * none ({@link isFree}).
+ *
+ * @type {(def: SealedDef, held: readonly string[], x: Typed) => string | null}
+ */
+export const unfree = ({ shapes }, held, x) => shapes === undefined || isFree(shapes, held, x) ? null
+    : `its shapes hold no such word of ${held.join(' or ')} without an address`
+
+/**
+ * Why a type's shapes do not take a new owner's word, of the literal
+ * `tag`, 0 for none, and an address of `width` bits, or `null` where they
+ * do or the type declares none ({@link isOwner}). A tag is a literal's
+ * value as a term holds it, and one that is no integer tags no owner.
+ *
+ * @type {(def: SealedDef, tag: unknown, width: bigint) => string | null}
+ */
+export const unowned = ({ shapes }, tag, width) => shapes === undefined || (typeof tag === 'bigint' && isOwner(shapes, tag, width)) ? null
+    : `its shapes hold no owner of the tag ${typeof tag === 'bigint' ? `0x${tag.toString(16)}` : `${tag}`} over ${width} bits of address`
