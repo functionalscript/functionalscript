@@ -290,32 +290,34 @@ pub fn module() -> Any {
     static LITERAL_195: StaticString = { static UNITS: [u8; 6] = *b"monoid"; ascii(&UNITS) };
     static LITERAL_196: StaticString = { static UNITS: [u8; 98] = *b"($4,$5)=>{if($0($5)){return $1;}else{const $6=$2($5);const $7=$6($4);return $7===null?$1:$3($7);}}"; ascii(&UNITS) };
     static LITERAL_197: StaticString = { static UNITS: [u8; 38] = *b"($1)=>{const $2=$0($1);return $2(0n);}"; ascii(&UNITS) };
-    static LITERAL_198: StaticString = { static UNITS: [u8; 983] = *b"($1)=>{if($1<=0n){return -1n;}else{const $2=Number.isFinite;const $3=$1;const $4=-1n;const $5=1024n;let $6=$3;let $7=$4;let $8=$5;let $9=undefined;L0:while(true){const $10=$6;const $11=$7;const $12=$8;const $13=$10>>$12;if($13===0n){const $14=[$10,$11,$12];$9=$14;break L0;}else{const $15=$11+$12;const $16=$12<<1n;const $17=$13;const $18=$15;const $19=$16;$6=$17;$7=$18;$8=$19;continue L0;}}const $20=$9;const $21=$20;const $22=$21[0];const $23=$21[1];const $24=$21[2];let $25=$22;let $26=$23;let $27=$24;let $28=undefined;L1:while(true){const $29=$25;const $30=$26;const $31=$27;if($31!==1024n){const $32=$31>>1n;const $33=$29>>$32;const $34=$33!==0n?[$33,$30+$32]:[$29,$30];const $35=$34[0];const $36=$34[1];const $37=$32;$25=$35;$26=$36;$27=$37;continue L1;}else{const $38=[$29,$30,$31];$28=$38;break L1;}}const $39=$28;const $40=$39;const $41=$40[0];const $42=$0(Number($41));if($2($42)){const $43=$40[1];const $44=BigInt($42|0);return $43+$44+($41>>$44);}return $40[1]+1024n;}}"; ascii(&UNITS) };
-    static LITERAL_199: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Negative, &WORDS) };
-    static LITERAL_200: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000400]; bigint(Sign::Positive, &WORDS) };
-    static LITERAL_201: StaticString = { static UNITS: [u8; 20] = *b"($1)=>Number($0($1))"; ascii(&UNITS) };
-    static LITERAL_202: StaticString = { static UNITS: [u8; 17] = *b"($0)=>($1)=>$0*$1"; ascii(&UNITS) };
-    static LITERAL_203: StaticString = { static UNITS: [u8; 11] = *b"($1)=>$0*$1"; ascii(&UNITS) };
-    static LITERAL_204: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000100000]; bigint(Sign::Positive, &WORDS) };
-    static LITERAL_205: StaticString = { static UNITS: [u8; 270] = *b"($0)=>($1)=>{const $2=$1;const $3=$1;let $4=$2;let $5=$3;let $6=undefined;L0:while(true){const $7=$4;const $8=$5;const $9=$7-1n;if($9<=$0){const $10=$8;$6=$10;break L0;}else{const $11=$8*$9;const $12=$9;const $13=$11;$4=$12;$5=$13;continue L0;}}const $14=$6;return $14;}"; ascii(&UNITS) };
-    static LITERAL_206: StaticString = { static UNITS: [u8; 264] = *b"($1)=>{const $2=$1;const $3=$1;let $4=$2;let $5=$3;let $6=undefined;L0:while(true){const $7=$4;const $8=$5;const $9=$7-1n;if($9<=$0){const $10=$8;$6=$10;break L0;}else{const $11=$8*$9;const $12=$9;const $13=$11;$4=$12;$5=$13;continue L0;}}const $14=$6;return $14;}"; ascii(&UNITS) };
-    static LITERAL_207: StaticString = { static UNITS: [u8; 47] = *b"($0)=>{const $1=$0-1n;return ($2)=>($2+$1)/$0;}"; ascii(&UNITS) };
-    static LITERAL_208: StaticString = { static UNITS: [u8; 16] = *b"($2)=>($2+$0)/$1"; ascii(&UNITS) };
-    static LITERAL_209: StaticString = { static UNITS: [u8; 599] = *b"(...$2)=>{const $3=($4,$5,$6)=>{const $7=$6[0];const $8=$6[1];const $9=$6[2];if($4){const $10=$7+$5;const $11=$5>=$8?[$5,$8]:[$8,$5];const $12=$9*$0($11[1]);return [false,[$10,$11[0],$12]];}return [true,[$7,$8,$9]];};const $13=((step,complete,source,initial)=>{let state=initial;for(const item of (source instanceof Array?source:[...source])){const iteration=step(item,state);if(iteration[0]){return iteration[1];}state=iteration[1];}return complete(state);})(($14,$15)=>$3(true,$14,$15),($16)=>$3(false,undefined,$16)[1],$2 instanceof Array?$2:[...$2],[0n,1n,1n]);return $1($13[1])($13[0])/$13[2];}"; ascii(&UNITS) };
-    static LITERAL_210: StaticString = { static UNITS: [u8; 190] = *b"($1,$2,$3)=>{const $4=$3[0];const $5=$3[1];const $6=$3[2];if($1){const $7=$4+$2;const $8=$2>=$5?[$2,$5]:[$5,$2];const $9=$6*$0($8[1]);return [false,[$7,$8[0],$9]];}return [true,[$4,$5,$6]];}"; ascii(&UNITS) };
-    static LITERAL_211: StaticString = { static UNITS: [u8; 23] = *b"($1,$2)=>$0(true,$1,$2)"; ascii(&UNITS) };
-    static LITERAL_212: StaticString = { static UNITS: [u8; 31] = *b"($1)=>$0(false,undefined,$1)[1]"; ascii(&UNITS) };
-    static LITERAL_213: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000008]; bigint(Sign::Positive, &WORDS) };
-    static LITERAL_214: StaticString = { static UNITS: [u8; 15] = *b"($2)=>$0($2)*$1"; ascii(&UNITS) };
-    static LITERAL_215: StaticString = { static UNITS: [u8; 20] = *b"($0)=>String($0)+\"n\""; ascii(&UNITS) };
-    static LITERAL_216: StaticString = { static UNITS: [u8; 1] = *b"n"; ascii(&UNITS) };
-    static LITERAL_217: StaticString = { static UNITS: [u8; 17] = *b"($0)=>($1)=>$0^$1"; ascii(&UNITS) };
-    static LITERAL_218: StaticString = { static UNITS: [u8; 11] = *b"($1)=>$0^$1"; ascii(&UNITS) };
-    static LITERAL_219: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000035]; bigint(Sign::Positive, &WORDS) };
-    static LITERAL_220: StaticBigInt = { static WORDS: [u64; 1] = [0x00000000000003ff]; bigint(Sign::Positive, &WORDS) };
-    static LITERAL_221: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
-    static LITERAL_222: StaticString = { static UNITS: [u8; 34] = *b"($1)=>[$0($1-1n),$0($1),$0($1+1n)]"; ascii(&UNITS) };
-    static LITERAL_223: StaticBigInt = { static WORDS: [u64; 1] = [0x00000000000003ca]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_198: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000400]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_199: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000004000]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_200: StaticString = { static UNITS: [u8; 753] = *b"($3)=>{if($3<=0n){return -1n;}else{const $4=Number.isFinite;const $5=$3;const $6=(()=>{let $7=$3<$0?1024n:$3<$1?16384n:524288n;while((()=>{const $8=$7;return $3>>$8!==0n;})()){const $9=$7;const $10=$9<<1n;$7=$10;}return $7;})();const $11=-1n;let $12=$5;let $13=$6;let $14=$11;let $15=undefined;L1:while(true){const $16=$12;const $17=$13;const $18=$14;if($17!==1024n){const $19=$17>>1n;const $20=$16>>$19;const $21=$20!==0n?[$20,$18+$19]:[$16,$18];const $22=$21[0];const $23=$19;const $24=$21[1];$12=$22;$13=$23;$14=$24;continue L1;}else{const $25=[$16,$17,$18];$15=$25;break L1;}}const $26=$15;const $27=$26;const $28=$27[0];const $29=$2(Number($28));if($4($29)){const $30=$27[2];const $31=BigInt($29|0);return $30+$31+($28>>$31);}return $27[2]+1024n;}}"; ascii(&UNITS) };
+    static LITERAL_201: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Negative, &WORDS) };
+    static LITERAL_202: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000080000]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_203: StaticString = { static UNITS: [u8; 20] = *b"($1)=>Number($0($1))"; ascii(&UNITS) };
+    static LITERAL_204: StaticString = { static UNITS: [u8; 17] = *b"($0)=>($1)=>$0*$1"; ascii(&UNITS) };
+    static LITERAL_205: StaticString = { static UNITS: [u8; 11] = *b"($1)=>$0*$1"; ascii(&UNITS) };
+    static LITERAL_206: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000100000]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_207: StaticString = { static UNITS: [u8; 270] = *b"($0)=>($1)=>{const $2=$1;const $3=$1;let $4=$2;let $5=$3;let $6=undefined;L0:while(true){const $7=$4;const $8=$5;const $9=$7-1n;if($9<=$0){const $10=$8;$6=$10;break L0;}else{const $11=$8*$9;const $12=$9;const $13=$11;$4=$12;$5=$13;continue L0;}}const $14=$6;return $14;}"; ascii(&UNITS) };
+    static LITERAL_208: StaticString = { static UNITS: [u8; 264] = *b"($1)=>{const $2=$1;const $3=$1;let $4=$2;let $5=$3;let $6=undefined;L0:while(true){const $7=$4;const $8=$5;const $9=$7-1n;if($9<=$0){const $10=$8;$6=$10;break L0;}else{const $11=$8*$9;const $12=$9;const $13=$11;$4=$12;$5=$13;continue L0;}}const $14=$6;return $14;}"; ascii(&UNITS) };
+    static LITERAL_209: StaticString = { static UNITS: [u8; 47] = *b"($0)=>{const $1=$0-1n;return ($2)=>($2+$1)/$0;}"; ascii(&UNITS) };
+    static LITERAL_210: StaticString = { static UNITS: [u8; 16] = *b"($2)=>($2+$0)/$1"; ascii(&UNITS) };
+    static LITERAL_211: StaticString = { static UNITS: [u8; 599] = *b"(...$2)=>{const $3=($4,$5,$6)=>{const $7=$6[0];const $8=$6[1];const $9=$6[2];if($4){const $10=$7+$5;const $11=$5>=$8?[$5,$8]:[$8,$5];const $12=$9*$0($11[1]);return [false,[$10,$11[0],$12]];}return [true,[$7,$8,$9]];};const $13=((step,complete,source,initial)=>{let state=initial;for(const item of (source instanceof Array?source:[...source])){const iteration=step(item,state);if(iteration[0]){return iteration[1];}state=iteration[1];}return complete(state);})(($14,$15)=>$3(true,$14,$15),($16)=>$3(false,undefined,$16)[1],$2 instanceof Array?$2:[...$2],[0n,1n,1n]);return $1($13[1])($13[0])/$13[2];}"; ascii(&UNITS) };
+    static LITERAL_212: StaticString = { static UNITS: [u8; 190] = *b"($1,$2,$3)=>{const $4=$3[0];const $5=$3[1];const $6=$3[2];if($1){const $7=$4+$2;const $8=$2>=$5?[$2,$5]:[$5,$2];const $9=$6*$0($8[1]);return [false,[$7,$8[0],$9]];}return [true,[$4,$5,$6]];}"; ascii(&UNITS) };
+    static LITERAL_213: StaticString = { static UNITS: [u8; 23] = *b"($1,$2)=>$0(true,$1,$2)"; ascii(&UNITS) };
+    static LITERAL_214: StaticString = { static UNITS: [u8; 31] = *b"($1)=>$0(false,undefined,$1)[1]"; ascii(&UNITS) };
+    static LITERAL_215: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000008]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_216: StaticString = { static UNITS: [u8; 15] = *b"($2)=>$0($2)*$1"; ascii(&UNITS) };
+    static LITERAL_217: StaticString = { static UNITS: [u8; 20] = *b"($0)=>String($0)+\"n\""; ascii(&UNITS) };
+    static LITERAL_218: StaticString = { static UNITS: [u8; 1] = *b"n"; ascii(&UNITS) };
+    static LITERAL_219: StaticString = { static UNITS: [u8; 17] = *b"($0)=>($1)=>$0^$1"; ascii(&UNITS) };
+    static LITERAL_220: StaticString = { static UNITS: [u8; 11] = *b"($1)=>$0^$1"; ascii(&UNITS) };
+    static LITERAL_221: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000035]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_222: StaticBigInt = { static WORDS: [u64; 1] = [0x00000000000003ff]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_223: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_224: StaticString = { static UNITS: [u8; 34] = *b"($1)=>[$0($1-1n),$0($1),$0($1+1n)]"; ascii(&UNITS) };
+    static LITERAL_225: StaticBigInt = { static WORDS: [u64; 1] = [0x00000000000003ca]; bigint(Sign::Positive, &WORDS) };
     static FUNCTION_59: StaticFunction = StaticFunction { code: { fn fjs_59(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Function::function_with_text({ fn fjs_58(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _frame = _self.frame();
         if _frame.item(0).lt(Any::view_argument(_args, 0)).view().to_boolean() { f64_any(0xbff0000000000000) } else { if _frame.item(0).gt(Any::view_argument(_args, 0)).view().to_boolean() { f64_any(0x3ff0000000000000) } else { f64_any(0x0) } }
@@ -325,29 +327,29 @@ pub fn module() -> Any {
         if core::ops::Not::not(Any::view_argument(_args, 0)).view().to_boolean() { Any::throw(_b63.clone()) } else { Nullish::Undefined.to_any() }
     } fjs_70 }, length: 1, text: Some(&LITERAL_14) };
     static FUNCTION_80: StaticFunction = StaticFunction { code: { fn fjs_80(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
-        let _b147242: Any = Any::rest(_args, 0).to_any();
+        let _b147323: Any = Any::rest(_args, 0).to_any();
         Function::from_static(&FUNCTION_70).to_any().view().call_args(Values::new(&[({
-            let _b75 = destructure(_b147242.view());
+            let _b75 = destructure(_b147323.view());
             let _b75 = _b75.view();
             strict_eq(_b75.dot(Index::Element(0)), _b75.dot(Index::Element(1)))
-        }).view(), _b147242.view()]))
+        }).view(), _b147323.view()]))
     } fjs_80 }, length: 0, text: Some(&LITERAL_16) };
     static FUNCTION_91: StaticFunction = StaticFunction { code: { fn fjs_91(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b84 = destructure(Any::view_argument(_args, 0));
         let _b84 = _b84.view();
         let _b85: ViewAny<'_> = _b84.dot(Index::Element(1));
-        let _b3255035: Any = Function::from_static(&FUNCTION_70).to_any().view().call_args(Values::new(&[strict_eq(_b84.dot(Index::Element(0)), String::from_static(&LITERAL_18).to_any().view()).view(), Any::view_argument(_args, 0)]));
+        let _b3258641: Any = Function::from_static(&FUNCTION_70).to_any().view().call_args(Values::new(&[strict_eq(_b84.dot(Index::Element(0)), String::from_static(&LITERAL_18).to_any().view()).view(), Any::view_argument(_args, 0)]));
         _b85.to_any()
     } fjs_91 }, length: 1, text: Some(&LITERAL_17) };
     static FUNCTION_191: StaticFunction = StaticFunction { code: { fn fjs_191(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
-        let _b3262034: Any = Function::from_static(&FUNCTION_70).to_any().view().call_args(Values::new(&[Any::logical_and(strict_ne(Any::view_argument(_args, 0), Nullish::Null.to_any().view()), || strict_ne(Any::view_argument(_args, 0), Nullish::Undefined.to_any().view())).view(), Any::view_argument(_args, 1)]));
+        let _b3265640: Any = Function::from_static(&FUNCTION_70).to_any().view().call_args(Values::new(&[Any::logical_and(strict_ne(Any::view_argument(_args, 0), Nullish::Null.to_any().view()), || strict_ne(Any::view_argument(_args, 0), Nullish::Undefined.to_any().view())).view(), Any::view_argument(_args, 1)]));
         Any::argument(_args, 0)
     } fjs_191 }, length: 2, text: Some(&LITERAL_30) };
     static FUNCTION_202: StaticFunction = StaticFunction { code: { fn fjs_202(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b195 = destructure(Any::view_argument(_args, 0));
         let _b195 = _b195.view();
         let _b196: ViewAny<'_> = _b195.dot(Index::Element(1));
-        let _b3262805: Any = Function::from_static(&FUNCTION_70).to_any().view().call_args(Values::new(&[strict_eq(_b195.dot(Index::Element(0)), String::from_static(&LITERAL_32).to_any().view()).view(), Any::view_argument(_args, 0)]));
+        let _b3266411: Any = Function::from_static(&FUNCTION_70).to_any().view().call_args(Values::new(&[strict_eq(_b195.dot(Index::Element(0)), String::from_static(&LITERAL_32).to_any().view()).view(), Any::view_argument(_args, 0)]));
         _b196.to_any()
     } fjs_202 }, length: 1, text: Some(&LITERAL_31) };
     static FUNCTION_204: StaticFunction = StaticFunction { code: { fn fjs_204(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_34).to_any()) } fjs_204 }, length: 0, text: Some(&LITERAL_33) };
@@ -360,21 +362,21 @@ pub fn module() -> Any {
     } fjs_283 }, 1, [Any::argument(_args, 0)], Some(String::from_static(&LITERAL_48))).to_any() } fjs_284 }, length: 1, text: Some(&LITERAL_47) };
     static FUNCTION_310: StaticFunction = StaticFunction { code: { fn fjs_310(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Function::function_with_text({ fn fjs_309(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _frame = _self.frame();
-        let mut _b3372148: Any = [(String::from_static(&LITERAL_52), Any::argument(_args, 0)), (String::from_static(&LITERAL_53), _frame.item(0).call_args(Values::new(&[Any::view_argument(_args, 0)])))].to_object().to_any();
+        let mut _b3375824: Any = [(String::from_static(&LITERAL_52), Any::argument(_args, 0)), (String::from_static(&LITERAL_53), _frame.item(0).call_args(Values::new(&[Any::view_argument(_args, 0)])))].to_object().to_any();
         '_loop304: while ({
-            let _b3372149: Any = _b3372148.clone();
-            core::ops::Not::not(_frame.item(1).call_args(Values::new(&[_b3372149.view().dot(Index::String(&LITERAL_53)), _b3372149.view().dot(Index::String(&LITERAL_52))])).view())
+            let _b3375825: Any = _b3375824.clone();
+            core::ops::Not::not(_frame.item(1).call_args(Values::new(&[_b3375825.view().dot(Index::String(&LITERAL_53)), _b3375825.view().dot(Index::String(&LITERAL_52))])).view())
         }).view().to_boolean() {
-            let _b554458: ViewAny<'_> = _b3372148.view();
-            let _b3372152: Any = [(String::from_static(&LITERAL_52), _b554458.dot(Index::String(&LITERAL_53)).to_any()), (String::from_static(&LITERAL_53), _frame.item(0).call_args(Values::new(&[_b554458.dot(Index::String(&LITERAL_53))])))].to_object().to_any();
-            _b3372148 = _b3372152;
+            let _b554763: ViewAny<'_> = _b3375824.view();
+            let _b3375828: Any = [(String::from_static(&LITERAL_52), _b554763.dot(Index::String(&LITERAL_53)).to_any()), (String::from_static(&LITERAL_53), _frame.item(0).call_args(Values::new(&[_b554763.dot(Index::String(&LITERAL_53))])))].to_object().to_any();
+            _b3375824 = _b3375828;
         }
-        let _b3372150: Any = _b3372148;
-        let _b554477: Any = {
-            let _b3372151: ViewAny<'_> = _b3372150.view();
-            _b3372151.dot(Index::String(&LITERAL_53)).to_any()
+        let _b3375826: Any = _b3375824;
+        let _b554782: Any = {
+            let _b3375827: ViewAny<'_> = _b3375826.view();
+            _b3375827.dot(Index::String(&LITERAL_53)).to_any()
         };
-        _b554477
+        _b554782
     } fjs_309 }, 1, [Any::argument(_args, 0), Any::argument(_args, 1)], Some(String::from_static(&LITERAL_51))).to_any() } fjs_310 }, length: 2, text: Some(&LITERAL_50) };
     static FUNCTION_321: StaticFunction = StaticFunction { code: { fn fjs_321(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Function::function_with_text({ fn fjs_320(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _frame = _self.frame();
@@ -476,29 +478,29 @@ pub fn module() -> Any {
         strict_eq(_frame.item(0), Any::view_argument(_args, 0))
     } fjs_543 }, 1, [Any::argument(_args, 0)], Some(String::from_static(&LITERAL_99))).to_any() } fjs_544 }, length: 1, text: Some(&LITERAL_98) };
     static FUNCTION_561: StaticFunction = StaticFunction { code: { fn fjs_561(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
-        let mut _b3372237: Any = Any::argument(_args, 0);
-        '_loop561: while _b3372237.view().typeof_().view().strict_eq(String::from_static(&LITERAL_101).to_any().view()) { _b3372237 = _b3372237.view().call_args(Values::new(&[])); }
-        let _b1021703: Any = _b3372237;
-        _b1021703
+        let mut _b3375913: Any = Any::argument(_args, 0);
+        '_loop561: while _b3375913.view().typeof_().view().strict_eq(String::from_static(&LITERAL_101).to_any().view()) { _b3375913 = _b3375913.view().call_args(Values::new(&[])); }
+        let _b1022265: Any = _b3375913;
+        _b1022265
     } fjs_561 }, length: 1, text: Some(&LITERAL_100) };
     static FUNCTION_591: StaticFunction = StaticFunction { code: { fn fjs_591(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Function::function_with_text({ fn fjs_590(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _frame = _self.frame();
         if Any::view_argument(_args, 0).strict_eq(Nullish::Null.to_any().view()) { _frame.item(0).to_any() } else { [(String::from_static(&LITERAL_104), _frame.item(0).to_any()), (String::from_static(&LITERAL_105), Any::argument(_args, 0))].to_object().to_any() }
     } fjs_590 }, 1, [Any::argument(_args, 0)], Some(String::from_static(&LITERAL_103))).to_any() } fjs_591 }, length: 1, text: Some(&LITERAL_102) };
     static FUNCTION_630: StaticFunction = StaticFunction { code: { fn fjs_630(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
-        let _b3372246: ViewAny<'_> = Any::view_argument(_args, 0);
-        let _b3372247: Any = Nullish::Null.to_any();
-        let mut _b3372248: Any = _b3372246.to_any();
-        let mut _b3372249: Any = _b3372247;
-        let mut _b3372250: Any = Nullish::Undefined.to_any();
+        let _b3375922: ViewAny<'_> = Any::view_argument(_args, 0);
+        let _b3375923: Any = Nullish::Null.to_any();
+        let mut _b3375924: Any = _b3375922.to_any();
+        let mut _b3375925: Any = _b3375923;
+        let mut _b3375926: Any = Nullish::Undefined.to_any();
         '_loop627: loop {
-            let _b1141672: ViewAny<'_> = _b3372248.view();
-            let _b1141673: ViewAny<'_> = _b3372249.view();
-            let _b597: Any = Function::from_static(&FUNCTION_561).to_any().view().call_args(Values::new(&[_b1141672]));
+            let _b1142300: ViewAny<'_> = _b3375924.view();
+            let _b1142301: ViewAny<'_> = _b3375925.view();
+            let _b597: Any = Function::from_static(&FUNCTION_561).to_any().view().call_args(Values::new(&[_b1142300]));
             let _b598: Any = _b597.view().instanceof_(Constructor::Array);
-            let mut _b3372251: Any = Nullish::Undefined.to_any();
+            let mut _b3375927: Any = Nullish::Undefined.to_any();
             if _b598.view().to_boolean() {
-                let _b3372258: Any = {
+                let _b3375934: Any = {
                     let _b563: ViewAny<'_> = _b597.view().dot(Index::String(&LITERAL_10));
                     if _b563.strict_eq(f64_any(0x0).view()) { Nullish::Null.to_any() } else {
                         let _b565: Any = _b563 - f64_any(0x3ff0000000000000).view();
@@ -512,43 +514,43 @@ pub fn module() -> Any {
                         _b580.view().call_args(Values::new(&[f64_any(0x0).view()]))
                     }
                 };
-                _b3372251 = _b3372258;
+                _b3375927 = _b3375934;
             } else {
                 if Any::logical_and(strict_ne(_b597.view(), Nullish::Null.to_any().view()), || _b597.view().in_(&String::from_static(&LITERAL_104))).view().to_boolean() {
                     let _b620: Any = Function::from_static(&FUNCTION_591).to_any().view().call_args(Values::new(&[_b597.view().dot(Index::String(&LITERAL_105))]));
-                    let _b621: Any = _b620.view().call_args(Values::new(&[_b1141673]));
-                    let _b3372259: ViewAny<'_> = _b597.view().dot(Index::String(&LITERAL_104));
-                    let _b3372260: Any = _b621;
-                    _b3372248 = _b3372259.to_any();
-                    _b3372249 = _b3372260;
+                    let _b621: Any = _b620.view().call_args(Values::new(&[_b1142301]));
+                    let _b3375935: ViewAny<'_> = _b597.view().dot(Index::String(&LITERAL_104));
+                    let _b3375936: Any = _b621;
+                    _b3375924 = _b3375935.to_any();
+                    _b3375925 = _b3375936;
                     continue '_loop627;
                 }
-                let _b3372261: ViewAny<'_> = _b597.view();
-                _b3372251 = _b3372261.to_any();
+                let _b3375937: ViewAny<'_> = _b597.view();
+                _b3375927 = _b3375937.to_any();
             }
-            let _b601: Any = _b3372251;
+            let _b601: Any = _b3375927;
             if _b601.view().strict_ne(Nullish::Null.to_any().view()) {
-                let _b3372262: Any = [(String::from_static(&LITERAL_108), _b601.view().dot(Index::String(&LITERAL_108)).to_any()), (String::from_static(&LITERAL_105), {
+                let _b3375938: Any = [(String::from_static(&LITERAL_108), _b601.view().dot(Index::String(&LITERAL_108)).to_any()), (String::from_static(&LITERAL_105), {
                     let _b606: Any = Function::from_static(&FUNCTION_591).to_any().view().call_args(Values::new(&[_b601.view().dot(Index::String(&LITERAL_105))]));
-                    _b606.view().call_args(Values::new(&[_b1141673]))
+                    _b606.view().call_args(Values::new(&[_b1142301]))
                 })].to_object().to_any();
-                _b3372250 = _b3372262;
+                _b3375926 = _b3375938;
                 break '_loop627;
-            } else { if _b1141673.strict_eq(Nullish::Null.to_any().view()) {
-                let _b3372263: Any = Nullish::Null.to_any();
-                _b3372250 = _b3372263;
+            } else { if _b1142301.strict_eq(Nullish::Null.to_any().view()) {
+                let _b3375939: Any = Nullish::Null.to_any();
+                _b3375926 = _b3375939;
                 break '_loop627;
             } else {
-                let _b3291644: Any = Nullish::Null.to_any();
-                let _b3372264: ViewAny<'_> = _b1141673;
-                let _b3372265: Any = Nullish::Null.to_any();
-                _b3372248 = _b3372264.to_any();
-                _b3372249 = _b3372265;
+                let _b3295250: Any = Nullish::Null.to_any();
+                let _b3375940: ViewAny<'_> = _b1142301;
+                let _b3375941: Any = Nullish::Null.to_any();
+                _b3375924 = _b3375940.to_any();
+                _b3375925 = _b3375941;
                 continue '_loop627;
             } }
         }
-        let _b1141691: Any = _b3372250;
-        _b1141691
+        let _b1142319: Any = _b3375926;
+        _b1142319
     } fjs_630 }, length: 1, text: Some(&LITERAL_106) };
     static FUNCTION_645: StaticFunction = StaticFunction { code: { fn fjs_645(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Function::function_with_text({ fn fjs_644(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _frame = _self.frame();
@@ -661,24 +663,24 @@ pub fn module() -> Any {
     } fjs_849 }, length: 1, text: Some(&LITERAL_132) };
     static FUNCTION_884: StaticFunction = StaticFunction { code: { fn fjs_884(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Function::function_with_text({ fn fjs_883(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _frame = _self.frame();
-        let _b3372338: Any = [(String::from_static(&LITERAL_108), _frame.item(0).to_any()), (String::from_static(&LITERAL_105), Any::argument(_args, 0))].to_object().to_any();
-        let mut _b3372339: Any = _b3372338;
-        let mut _b3372340: Any = Nullish::Undefined.to_any();
+        let _b3376014: Any = [(String::from_static(&LITERAL_108), _frame.item(0).to_any()), (String::from_static(&LITERAL_105), Any::argument(_args, 0))].to_object().to_any();
+        let mut _b3376015: Any = _b3376014;
+        let mut _b3376016: Any = Nullish::Undefined.to_any();
         '_loop878: loop {
-            let _b1597990: ViewAny<'_> = _b3372339.view();
-            let _b872: Any = _frame.item(1).call_args(Values::new(&[_b1597990.dot(Index::String(&LITERAL_105))]));
+            let _b1598869: ViewAny<'_> = _b3376015.view();
+            let _b872: Any = _frame.item(1).call_args(Values::new(&[_b1598869.dot(Index::String(&LITERAL_105))]));
             if _b872.view().strict_eq(Nullish::Null.to_any().view()) {
-                let _b3372341: ViewAny<'_> = _b1597990.dot(Index::String(&LITERAL_108));
-                _b3372340 = _b3372341.to_any();
+                let _b3376017: ViewAny<'_> = _b1598869.dot(Index::String(&LITERAL_108));
+                _b3376016 = _b3376017.to_any();
                 break '_loop878;
             } else {
-                let _b3372342: ViewAny<'_> = _b872.view();
-                _b3372339 = _b3372342.to_any();
+                let _b3376018: ViewAny<'_> = _b872.view();
+                _b3376015 = _b3376018.to_any();
                 continue '_loop878;
             }
         }
-        let _b1598009: Any = _b3372340;
-        _b1598009
+        let _b1598888: Any = _b3376016;
+        _b1598888
     } fjs_883 }, 1, [Any::argument(_args, 0), Function::from_static(&FUNCTION_630).to_any()], Some(String::from_static(&LITERAL_135))).to_any() } fjs_884 }, length: 1, text: Some(&LITERAL_134) };
     let (_b59, _b80, _b181, _b202, _b204, _b273, _b284, _b310, _b321, _b334, _b336, _b364, _b372, _b412, _b424, _b427, _b435, _b452, _b460, _b480, _b507, _b520, _b538, _b544, _b591, _b630, _b645, _b705, _b722, _b733, _b781, _b801, _b802, _b808, _b829, _b849, _b884, _b1002, _b1036, _b1062, _b912,) = module_part(|| {
         let _b59: Any = Function::from_static(&FUNCTION_59).to_any();
@@ -708,12 +710,12 @@ pub fn module() -> Any {
         } fjs_158 }, 2, [_b92, _b94.clone(), _b93, builtin_object_is.clone()], Some(String::from_static(&LITERAL_21))).to_any();
         let _b169: Any = Function::function_with_text({ fn fjs_169(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _frame = _self.frame();
-            let _b309044: Any = Any::rest(_args, 0).to_any();
+            let _b309214: Any = Any::rest(_args, 0).to_any();
             _frame.item(0).call_args(Values::new(&[({
-                let _b164 = destructure(_b309044.view());
+                let _b164 = destructure(_b309214.view());
                 let _b164 = _b164.view();
                 _frame.item(1).call_args(Values::new(&[_b164.dot(Index::Element(0)), _b164.dot(Index::Element(1))]))
-            }).view(), _b309044.view()]))
+            }).view(), _b309214.view()]))
         } fjs_169 }, 0, [_b70.clone(), _b158], Some(String::from_static(&LITERAL_25))).to_any();
         let _b181: Any = Function::function_with_text({ fn fjs_181(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _frame = _self.frame();
@@ -726,76 +728,76 @@ pub fn module() -> Any {
         let _b202: Any = Function::from_static(&FUNCTION_202).to_any();
         let _b204: Any = Function::from_static(&FUNCTION_204).to_any();
         let _b273: Any = {
-            static FUNCTION_3267844: StaticFunction = StaticFunction { code: { fn fjs_50(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Function::function_with_text({ fn fjs_49(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
+            static FUNCTION_3271450: StaticFunction = StaticFunction { code: { fn fjs_50(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Function::function_with_text({ fn fjs_49(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
                 let _frame = _self.frame();
-                let _b3372113: Any = f64_any(0x0);
-                let _b3372114: Any = _frame.item(0) - f64_any(0x3ff0000000000000).view();
-                let mut _b3372115: Any = _b3372113;
-                let mut _b3372116: Any = _b3372114;
-                let mut _b3372117: Any = Nullish::Undefined.to_any();
+                let _b3375789: Any = f64_any(0x0);
+                let _b3375790: Any = _frame.item(0) - f64_any(0x3ff0000000000000).view();
+                let mut _b3375791: Any = _b3375789;
+                let mut _b3375792: Any = _b3375790;
+                let mut _b3375793: Any = Nullish::Undefined.to_any();
                 '_loop45: loop {
-                    let _b83596: ViewAny<'_> = _b3372115.view();
-                    let _b83597: ViewAny<'_> = _b3372116.view();
-                    if _b83597.lt(_b83596).view().to_boolean() {
-                        let _b3372118: ViewAny<'_> = _b83596;
-                        _b3372117 = _b3372118.to_any();
+                    let _b83642: ViewAny<'_> = _b3375791.view();
+                    let _b83643: ViewAny<'_> = _b3375792.view();
+                    if _b83643.lt(_b83642).view().to_boolean() {
+                        let _b3375794: ViewAny<'_> = _b83642;
+                        _b3375793 = _b3375794.to_any();
                         break '_loop45;
                     } else {
-                        let _b8: Any = _b83596 + ((_b83597 - _b83596) >> f64_any(0x3ff0000000000000)).view();
+                        let _b8: Any = _b83642 + ((_b83643 - _b83642) >> f64_any(0x3ff0000000000000)).view();
                         let _b9: Any = Any::view_argument(_args, 0).call_args(Values::new(&[_b8.view()]));
-                        let _b30: Any = if _b9.view().strict_eq(f64_any(0xbff0000000000000).view()) { [String::from_static(&LITERAL_37).to_any(), [_b83596.to_any(), _b8.view() - f64_any(0x3ff0000000000000).view()].to_array().to_any()].to_array().to_any() } else { if _b9.view().strict_eq(f64_any(0x0).view()) { [String::from_static(&LITERAL_38).to_any(), _b8.clone()].to_array().to_any() } else { if _b9.view().strict_eq(f64_any(0x3ff0000000000000).view()) { [String::from_static(&LITERAL_37).to_any(), [_b8.view() + f64_any(0x3ff0000000000000).view(), _b83597.to_any()].to_array().to_any()].to_array().to_any() } else { [String::from_static(&LITERAL_37).to_any(), [_b83596.to_any(), _b83597.to_any()].to_array().to_any()].to_array().to_any() } } };
+                        let _b30: Any = if _b9.view().strict_eq(f64_any(0xbff0000000000000).view()) { [String::from_static(&LITERAL_37).to_any(), [_b83642.to_any(), _b8.view() - f64_any(0x3ff0000000000000).view()].to_array().to_any()].to_array().to_any() } else { if _b9.view().strict_eq(f64_any(0x0).view()) { [String::from_static(&LITERAL_38).to_any(), _b8.clone()].to_array().to_any() } else { if _b9.view().strict_eq(f64_any(0x3ff0000000000000).view()) { [String::from_static(&LITERAL_37).to_any(), [_b8.view() + f64_any(0x3ff0000000000000).view(), _b83643.to_any()].to_array().to_any()].to_array().to_any() } else { [String::from_static(&LITERAL_37).to_any(), [_b83642.to_any(), _b83643.to_any()].to_array().to_any()].to_array().to_any() } } };
                         if _b30.view().dot(Index::Element(0)).strict_eq(String::from_static(&LITERAL_38).to_any().view()) {
-                            let _b3372119: ViewAny<'_> = _b30.view().dot(Index::Element(1));
-                            _b3372117 = _b3372119.to_any();
+                            let _b3375795: ViewAny<'_> = _b30.view().dot(Index::Element(1));
+                            _b3375793 = _b3375795.to_any();
                             break '_loop45;
                         } else {
                             let _b39: Any = [_b30.view().dot(Index::Element(1)).dot(Index::Element(0)).to_any(), _b30.view().dot(Index::Element(1)).dot(Index::Element(1)).to_any()].to_array().to_any();
-                            let _b3372120: ViewAny<'_> = _b39.view().dot(Index::Element(0));
-                            let _b3372121: ViewAny<'_> = _b39.view().dot(Index::Element(1));
-                            _b3372115 = _b3372120.to_any();
-                            _b3372116 = _b3372121.to_any();
+                            let _b3375796: ViewAny<'_> = _b39.view().dot(Index::Element(0));
+                            let _b3375797: ViewAny<'_> = _b39.view().dot(Index::Element(1));
+                            _b3375791 = _b3375796.to_any();
+                            _b3375792 = _b3375797.to_any();
                             continue '_loop45;
                         }
                     }
                 }
-                let _b83615: Any = _b3372117;
-                _b83615
+                let _b83661: Any = _b3375793;
+                _b83661
             } fjs_49 }, 1, [Any::argument(_args, 0)], Some(String::from_static(&LITERAL_36))).to_any() } fjs_50 }, length: 1, text: Some(&LITERAL_35) };
-            let _b3267844: Any = Function::from_static(&FUNCTION_3267844).to_any();
-            static FUNCTION_3267845: StaticFunction = StaticFunction { code: { fn fjs_221(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Function::function_with_text({ fn fjs_220(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
+            let _b3271450: Any = Function::from_static(&FUNCTION_3271450).to_any();
+            static FUNCTION_3271451: StaticFunction = StaticFunction { code: { fn fjs_221(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Function::function_with_text({ fn fjs_220(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
                 let _frame = _self.frame();
                 let _b212: Any = _frame.item(0).call_args(Values::new(&[Any::view_argument(_args, 0)])) + f64_any(0x3ff0000000000000);
-                let _b3264064: Any = _frame.item(1).call_args(Values::new(&[Any::logical_or(Any::logical_or(strict_eq(_b212.view(), f64_any(0x0).view()), || strict_eq(_b212.view(), f64_any(0x3ff0000000000000).view())), || strict_eq(_b212.view(), f64_any(0x4000000000000000).view())).view(), _b212.view()]));
+                let _b3267670: Any = _frame.item(1).call_args(Values::new(&[Any::logical_or(Any::logical_or(strict_eq(_b212.view(), f64_any(0x0).view()), || strict_eq(_b212.view(), f64_any(0x3ff0000000000000).view())), || strict_eq(_b212.view(), f64_any(0x4000000000000000).view())).view(), _b212.view()]));
                 _b212
             } fjs_220 }, 1, [Any::argument(_args, 0), Function::from_static(&FUNCTION_70).to_any()], Some(String::from_static(&LITERAL_40))).to_any() } fjs_221 }, length: 1, text: Some(&LITERAL_39) };
-            let _b3267845: Any = Function::from_static(&FUNCTION_3267845).to_any();
-            static FUNCTION_3267846: StaticFunction = StaticFunction { code: { fn fjs_250(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Function::function_with_text({ fn fjs_249(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
+            let _b3271451: Any = Function::from_static(&FUNCTION_3271451).to_any();
+            static FUNCTION_3271452: StaticFunction = StaticFunction { code: { fn fjs_250(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Function::function_with_text({ fn fjs_249(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
                 let _frame = _self.frame();
                 let _b227 = destructure(Any::view_argument(_args, 0));
                 let _b227 = _b227.view();
                 let _b228: ViewAny<'_> = _b227.dot(Index::Element(1));
                 let _b232: Any = _frame.item(0).call_args(Values::new(&[_b227.dot(Index::Element(0))]));
                 let _b237: Any = if _b232.view().le(f64_any(0x0).view()).view().to_boolean() { _b232.view() + f64_any(0x3ff0000000000000).view() } else { _frame.item(0).call_args(Values::new(&[_b228])) + f64_any(0x4008000000000000) };
-                let _b3266095: Any = _frame.item(1).call_args(Values::new(&[Any::logical_or(Any::logical_or(Any::logical_or(Any::logical_or(strict_eq(_b237.view(), f64_any(0x0).view()), || strict_eq(_b237.view(), f64_any(0x3ff0000000000000).view())), || strict_eq(_b237.view(), f64_any(0x4000000000000000).view())), || strict_eq(_b237.view(), f64_any(0x4008000000000000).view())), || strict_eq(_b237.view(), f64_any(0x4010000000000000).view())).view(), _b237.view()]));
+                let _b3269701: Any = _frame.item(1).call_args(Values::new(&[Any::logical_or(Any::logical_or(Any::logical_or(Any::logical_or(strict_eq(_b237.view(), f64_any(0x0).view()), || strict_eq(_b237.view(), f64_any(0x3ff0000000000000).view())), || strict_eq(_b237.view(), f64_any(0x4000000000000000).view())), || strict_eq(_b237.view(), f64_any(0x4008000000000000).view())), || strict_eq(_b237.view(), f64_any(0x4010000000000000).view())).view(), _b237.view()]));
                 _b237
             } fjs_249 }, 1, [Any::argument(_args, 0), Function::from_static(&FUNCTION_70).to_any()], Some(String::from_static(&LITERAL_42))).to_any() } fjs_250 }, length: 1, text: Some(&LITERAL_41) };
-            let _b3267846: Any = Function::from_static(&FUNCTION_3267846).to_any();
-            static FUNCTION_3267847: StaticFunction = StaticFunction { code: { fn fjs_261(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Function::function_with_text({ fn fjs_260(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
+            let _b3271452: Any = Function::from_static(&FUNCTION_3271452).to_any();
+            static FUNCTION_3271453: StaticFunction = StaticFunction { code: { fn fjs_261(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Function::function_with_text({ fn fjs_260(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
                 let _frame = _self.frame();
                 if Any::gt({
                     let _b255: Any = _frame.item(0).call_args(Values::new(&[_frame.item(1)]));
                     _b255.view().call_args(Values::new(&[Any::view_argument(_args, 0)]))
                 }, f64_any(0x0)).view().to_boolean() { _frame.item(1).to_any() } else { Any::argument(_args, 0) }
             } fjs_260 }, 1, [Function::from_static(&FUNCTION_59).to_any(), Any::argument(_args, 0)], Some(String::from_static(&LITERAL_44))).to_any() } fjs_261 }, length: 1, text: Some(&LITERAL_43) };
-            let _b3267847: Any = Function::from_static(&FUNCTION_3267847).to_any();
-            static FUNCTION_3267848: StaticFunction = StaticFunction { code: { fn fjs_272(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Function::function_with_text({ fn fjs_271(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
+            let _b3271453: Any = Function::from_static(&FUNCTION_3271453).to_any();
+            static FUNCTION_3271454: StaticFunction = StaticFunction { code: { fn fjs_272(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Function::function_with_text({ fn fjs_271(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
                 let _frame = _self.frame();
                 if Any::lt({
                     let _b266: Any = _frame.item(0).call_args(Values::new(&[_frame.item(1)]));
                     _b266.view().call_args(Values::new(&[Any::view_argument(_args, 0)]))
                 }, f64_any(0x0)).view().to_boolean() { _frame.item(1).to_any() } else { Any::argument(_args, 0) }
             } fjs_271 }, 1, [Function::from_static(&FUNCTION_59).to_any(), Any::argument(_args, 0)], Some(String::from_static(&LITERAL_46))).to_any() } fjs_272 }, length: 1, text: Some(&LITERAL_45) };
-            let _b3267848: Any = Function::from_static(&FUNCTION_3267848).to_any();
+            let _b3271454: Any = Function::from_static(&FUNCTION_3271454).to_any();
             _b59.clone()
         };
         let _b284: Any = Function::from_static(&FUNCTION_284).to_any();
@@ -884,44 +886,44 @@ pub fn module() -> Any {
             let _frame = _self.frame();
             Function::function_with_text({ fn fjs_967(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
                 let _frame = _self.frame();
-                let _b3372349: ViewAny<'_> = _frame.item(0);
-                let _b3372350: ViewAny<'_> = _frame.item(1);
-                let mut _b3372351: Any = _b3372349.to_any();
-                let mut _b3372352: Any = _b3372350.to_any();
-                let mut _b3372353: Any = Nullish::Undefined.to_any();
+                let _b3376025: ViewAny<'_> = _frame.item(0);
+                let _b3376026: ViewAny<'_> = _frame.item(1);
+                let mut _b3376027: Any = _b3376025.to_any();
+                let mut _b3376028: Any = _b3376026.to_any();
+                let mut _b3376029: Any = Nullish::Undefined.to_any();
                 '_loop963: loop {
-                    let _b1752520: ViewAny<'_> = _b3372351.view();
-                    let _b1752521: ViewAny<'_> = _b3372352.view();
-                    let _b932 = destructure(_b1752521);
+                    let _b1753484: ViewAny<'_> = _b3376027.view();
+                    let _b1753485: ViewAny<'_> = _b3376028.view();
+                    let _b932 = destructure(_b1753485);
                     let _b932 = _b932.view();
                     let _b933: ViewAny<'_> = _b932.dot(Index::Element(1));
                     let _b934: ViewAny<'_> = _b932.dot(Index::Element(2));
                     if _b932.dot(Index::Element(0)).strict_eq(String::from_static(&LITERAL_78).to_any().view()) {
-                        let _b3372354: Any = [_b1752521.to_any()].to_array().to_any();
-                        _b3372353 = _b3372354;
+                        let _b3376030: Any = [_b1753485.to_any()].to_array().to_any();
+                        _b3376029 = _b3376030;
                         break '_loop963;
                     } else { if _b933.dot(Index::String(&LITERAL_10)).strict_ne(f64_any(0x0).view()) {
-                        let _b3372355: Any = [(String::from_static(&LITERAL_108), [String::from_static(&LITERAL_53).to_any(), _b933.to_any()].to_array().to_any()), (String::from_static(&LITERAL_105), _frame.item(2).call_args(Values::new(&[_frame.item(3), _b1752520, _frame.item(4).call_args(Values::new(&[_b934])).view()])))].to_object().to_any();
-                        _b3372353 = _b3372355;
+                        let _b3376031: Any = [(String::from_static(&LITERAL_108), [String::from_static(&LITERAL_53).to_any(), _b933.to_any()].to_array().to_any()), (String::from_static(&LITERAL_105), _frame.item(2).call_args(Values::new(&[_frame.item(3), _b1753484, _frame.item(4).call_args(Values::new(&[_b934])).view()])))].to_object().to_any();
+                        _b3376029 = _b3376031;
                         break '_loop963;
                     } else {
-                        let _b949: Any = _frame.item(5).call_args(Values::new(&[_b1752520]));
+                        let _b949: Any = _frame.item(5).call_args(Values::new(&[_b1753484]));
                         if _b949.view().strict_eq(Nullish::Null.to_any().view()) {
-                            let _b3372356: Any = [_frame.item(3).dot_index(Index::String(&LITERAL_87)).end_call_with(_frame.item(6), |call| call(Values::new(&[_b934])))].to_array().to_any();
-                            _b3372353 = _b3372356;
+                            let _b3376032: Any = [_frame.item(3).dot_index(Index::String(&LITERAL_87)).end_call_with(_frame.item(6), |call| call(Values::new(&[_b934])))].to_array().to_any();
+                            _b3376029 = _b3376032;
                             break '_loop963;
                         } else {
                             let _b954: Any = _frame.item(3).dot_index(Index::String(&LITERAL_85)).end_call_with(_frame.item(6), |call| call(Values::new(&[_b934, _b949.view().dot(Index::String(&LITERAL_108))])));
-                            let _b3372357: ViewAny<'_> = _b949.view().dot(Index::String(&LITERAL_105));
-                            let _b3372358: Any = _b954;
-                            _b3372351 = _b3372357.to_any();
-                            _b3372352 = _b3372358;
+                            let _b3376033: ViewAny<'_> = _b949.view().dot(Index::String(&LITERAL_105));
+                            let _b3376034: Any = _b954;
+                            _b3376027 = _b3376033.to_any();
+                            _b3376028 = _b3376034;
                             continue '_loop963;
                         }
                     } }
                 }
-                let _b1752539: Any = _b3372353;
-                _b1752539
+                let _b1753503: Any = _b3376029;
+                _b1753503
             } fjs_967 }, 0, [Any::argument(_args, 1), Any::argument(_args, 2), _self.keep().to_any(), Any::argument(_args, 0), _frame.item(0).to_any(), _frame.item(1).to_any(), _frame.item(2).to_any()], Some(String::from_static(&LITERAL_137))).to_any()
         } fjs_968 }, 3, [_b460.clone(), _b630.clone(), runtime.clone()], Some(String::from_static(&LITERAL_136))).to_any();
         let _b978: Any = _b884.view().call_args(Values::new(&[Nullish::Null.to_any().view()]));
@@ -934,7 +936,7 @@ pub fn module() -> Any {
                 let _b994 = _b994.view();
                 let _b995: ViewAny<'_> = _b994.dot(Index::Element(0));
                 let _b996: ViewAny<'_> = _b994.dot(Index::Element(2));
-                let _b3318736: Any = _frame.item(2).call_args(Values::new(&[strict_eq(_b995, String::from_static(&LITERAL_78).to_any().view()).view()]));
+                let _b3322342: Any = _frame.item(2).call_args(Values::new(&[strict_eq(_b995, String::from_static(&LITERAL_78).to_any().view()).view()]));
                 _b996.to_any()
             } fjs_1001 }, 1, [_frame.item(0).to_any(), _frame.item(1).to_any(), _frame.item(2).to_any(), _frame.item(3).to_any(), Any::argument(_args, 0)], Some(String::from_static(&LITERAL_139))).to_any()
         } fjs_1002 }, 1, [_b191, _b978, _b70, _b968], Some(String::from_static(&LITERAL_138))).to_any();
@@ -1076,41 +1078,41 @@ pub fn module() -> Any {
             let _frame = _self.frame();
             Function::function_with_text({ fn fjs_1347(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
                 let _frame = _self.frame();
-                let _b3372455: ViewAny<'_> = Any::view_argument(_args, 0);
-                let _b3372456: ViewAny<'_> = _frame.item(0);
-                let _b3372457: ViewAny<'_> = _frame.item(1);
-                let mut _b3372458: Any = _b3372455.to_any();
-                let mut _b3372459: Any = _b3372456.to_any();
-                let mut _b3372460: Any = _b3372457.to_any();
-                let mut _b3372461: Any = Nullish::Undefined.to_any();
+                let _b3376131: ViewAny<'_> = Any::view_argument(_args, 0);
+                let _b3376132: ViewAny<'_> = _frame.item(0);
+                let _b3376133: ViewAny<'_> = _frame.item(1);
+                let mut _b3376134: Any = _b3376131.to_any();
+                let mut _b3376135: Any = _b3376132.to_any();
+                let mut _b3376136: Any = _b3376133.to_any();
+                let mut _b3376137: Any = Nullish::Undefined.to_any();
                 '_loop1342: loop {
-                    let _b2441542: ViewAny<'_> = _b3372458.view();
-                    let _b2441543: ViewAny<'_> = _b3372459.view();
-                    let _b2441544: ViewAny<'_> = _b3372460.view();
-                    let _b1333: Any = if (_b2441543 & BigInt::from_static(&LITERAL_66).to_any().view()).view().strict_ne(BigInt::from_static(&LITERAL_65).to_any().view()) {
-                        let _b1330: Any = _frame.item(2).call_args(Values::new(&[_b2441544]));
-                        _b1330.view().call_args(Values::new(&[_b2441542]))
-                    } else { _b2441544.to_any() };
-                    let _b1334: Any = _b2441543 >> BigInt::from_static(&LITERAL_66).to_any().view();
+                    let _b2442885: ViewAny<'_> = _b3376134.view();
+                    let _b2442886: ViewAny<'_> = _b3376135.view();
+                    let _b2442887: ViewAny<'_> = _b3376136.view();
+                    let _b1333: Any = if (_b2442886 & BigInt::from_static(&LITERAL_66).to_any().view()).view().strict_ne(BigInt::from_static(&LITERAL_65).to_any().view()) {
+                        let _b1330: Any = _frame.item(2).call_args(Values::new(&[_b2442887]));
+                        _b1330.view().call_args(Values::new(&[_b2442885]))
+                    } else { _b2442887.to_any() };
+                    let _b1334: Any = _b2442886 >> BigInt::from_static(&LITERAL_66).to_any().view();
                     if _b1334.view().strict_eq(BigInt::from_static(&LITERAL_65).to_any().view()) {
-                        let _b3372462: ViewAny<'_> = _b1333.view();
-                        _b3372461 = _b3372462.to_any();
+                        let _b3376138: ViewAny<'_> = _b1333.view();
+                        _b3376137 = _b3376138.to_any();
                         break '_loop1342;
                     } else {
-                        let _b3372463: Any = {
-                            let _b1337: Any = _frame.item(2).call_args(Values::new(&[_b2441542]));
-                            _b1337.view().call_args(Values::new(&[_b2441542]))
+                        let _b3376139: Any = {
+                            let _b1337: Any = _frame.item(2).call_args(Values::new(&[_b2442885]));
+                            _b1337.view().call_args(Values::new(&[_b2442885]))
                         };
-                        let _b3372464: ViewAny<'_> = _b1334.view();
-                        let _b3372465: ViewAny<'_> = _b1333.view();
-                        _b3372458 = _b3372463;
-                        _b3372459 = _b3372464.to_any();
-                        _b3372460 = _b3372465.to_any();
+                        let _b3376140: ViewAny<'_> = _b1334.view();
+                        let _b3376141: ViewAny<'_> = _b1333.view();
+                        _b3376134 = _b3376139;
+                        _b3376135 = _b3376140.to_any();
+                        _b3376136 = _b3376141.to_any();
                         continue '_loop1342;
                     }
                 }
-                let _b2441561: Any = _b3372461;
-                _b2441561
+                let _b2442904: Any = _b3376137;
+                _b2442904
             } fjs_1347 }, 1, [Any::argument(_args, 0), _frame.item(0).to_any(), _frame.item(1).to_any()], Some(String::from_static(&LITERAL_174))).to_any()
         } fjs_1348 }, 1, [_b1319.to_any(), _b1320.to_any()], Some(String::from_static(&LITERAL_173))).to_any()
     } fjs_1349 }, length: 1, text: Some(&LITERAL_170) };
@@ -1143,28 +1145,28 @@ pub fn module() -> Any {
                 let _frame = _self.frame();
                 Function::function_with_text({ fn fjs_1431(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
                     let _frame = _self.frame();
-                    let _b3372480: Any = [(String::from_static(&LITERAL_181), Any::argument(_args, 0)), (String::from_static(&LITERAL_179), _frame.item(0).to_any()), (String::from_static(&LITERAL_180), Nullish::Null.to_any())].to_object().to_any();
-                    let mut _b3372481: Any = _b3372480;
-                    let mut _b3372482: Any = Nullish::Undefined.to_any();
+                    let _b3376156: Any = [(String::from_static(&LITERAL_181), Any::argument(_args, 0)), (String::from_static(&LITERAL_179), _frame.item(0).to_any()), (String::from_static(&LITERAL_180), Nullish::Null.to_any())].to_object().to_any();
+                    let mut _b3376157: Any = _b3376156;
+                    let mut _b3376158: Any = Nullish::Undefined.to_any();
                     '_loop1426: loop {
-                        let _b2594254: ViewAny<'_> = _b3372481.view();
-                        let _b1414: Any = _frame.item(1).call_args(Values::new(&[_b2594254]));
-                        if _b1414.view().strict_eq(_b2594254) {
-                            let _b3372483: Any = [(String::from_static(&LITERAL_179), _b2594254.dot(Index::String(&LITERAL_179)).to_any()), (String::from_static(&LITERAL_182), _b2594254.dot(Index::String(&LITERAL_181)).to_any())].to_object().to_any();
-                            _b3372482 = _b3372483;
+                        let _b2595681: ViewAny<'_> = _b3376157.view();
+                        let _b1414: Any = _frame.item(1).call_args(Values::new(&[_b2595681]));
+                        if _b1414.view().strict_eq(_b2595681) {
+                            let _b3376159: Any = [(String::from_static(&LITERAL_179), _b2595681.dot(Index::String(&LITERAL_179)).to_any()), (String::from_static(&LITERAL_182), _b2595681.dot(Index::String(&LITERAL_181)).to_any())].to_object().to_any();
+                            _b3376158 = _b3376159;
                             break '_loop1426;
                         } else { if _frame.item(2).call_args(Values::new(&[_b1414.view().dot(Index::String(&LITERAL_179))])).view().to_boolean() {
-                            let _b3372484: Any = Nullish::Null.to_any();
-                            _b3372482 = _b3372484;
+                            let _b3376160: Any = Nullish::Null.to_any();
+                            _b3376158 = _b3376160;
                             break '_loop1426;
                         } else {
-                            let _b3372485: ViewAny<'_> = _b1414.view();
-                            _b3372481 = _b3372485.to_any();
+                            let _b3376161: ViewAny<'_> = _b1414.view();
+                            _b3376157 = _b3376161.to_any();
                             continue '_loop1426;
                         } }
                     }
-                    let _b2594273: Any = _b3372482;
-                    _b2594273
+                    let _b2595700: Any = _b3376158;
+                    _b2595700
                 } fjs_1431 }, 1, [Any::argument(_args, 0), _frame.item(0).to_any(), _frame.item(1).to_any()], Some(String::from_static(&LITERAL_186))).to_any()
             } fjs_1432 }, 1, [_frame.item(0).to_any(), Any::argument(_args, 0)], Some(String::from_static(&LITERAL_185))).to_any()
         } fjs_1433 }, 1, [_b1404], Some(String::from_static(&LITERAL_184))).to_any()
@@ -1181,24 +1183,24 @@ pub fn module() -> Any {
                 let _b1454: Any = _frame.item(1).call_args(Values::new(&[_frame.item(0)]));
                 _b1454.view().call_args(Values::new(&[Any::view_argument(_args, 0).dot(Index::String(&LITERAL_179))]))
             } else {
-                let _b3372492: Any = [(String::from_static(&LITERAL_181), Any::view_argument(_args, 0).dot(Index::String(&LITERAL_182)).to_any()), (String::from_static(&LITERAL_179), Any::view_argument(_args, 0).dot(Index::String(&LITERAL_179)).to_any()), (String::from_static(&LITERAL_180), Nullish::Null.to_any())].to_object().to_any();
-                let mut _b3372493: Any = _b3372492;
-                let mut _b3372494: Any = Nullish::Undefined.to_any();
+                let _b3376168: Any = [(String::from_static(&LITERAL_181), Any::view_argument(_args, 0).dot(Index::String(&LITERAL_182)).to_any()), (String::from_static(&LITERAL_179), Any::view_argument(_args, 0).dot(Index::String(&LITERAL_179)).to_any()), (String::from_static(&LITERAL_180), Nullish::Null.to_any())].to_object().to_any();
+                let mut _b3376169: Any = _b3376168;
+                let mut _b3376170: Any = Nullish::Undefined.to_any();
                 '_loop1466: loop {
-                    let _b2666974: ViewAny<'_> = _b3372493.view();
-                    let _b1460: Any = _frame.item(2).call_args(Values::new(&[_b2666974]));
-                    if _b1460.view().strict_eq(_b2666974) {
-                        let _b3372495: ViewAny<'_> = _b2666974.dot(Index::String(&LITERAL_179));
-                        _b3372494 = _b3372495.to_any();
+                    let _b2668441: ViewAny<'_> = _b3376169.view();
+                    let _b1460: Any = _frame.item(2).call_args(Values::new(&[_b2668441]));
+                    if _b1460.view().strict_eq(_b2668441) {
+                        let _b3376171: ViewAny<'_> = _b2668441.dot(Index::String(&LITERAL_179));
+                        _b3376170 = _b3376171.to_any();
                         break '_loop1466;
                     } else {
-                        let _b3372496: ViewAny<'_> = _b1460.view();
-                        _b3372493 = _b3372496.to_any();
+                        let _b3376172: ViewAny<'_> = _b1460.view();
+                        _b3376169 = _b3376172.to_any();
                         continue '_loop1466;
                     }
                 }
-                let _b2666993: Any = _b3372494;
-                _b2666993
+                let _b2668460: Any = _b3376170;
+                _b2668460
             } }
         } fjs_1473 }, 1, [_b1443.to_any(), _b1444.to_any(), _b1447], Some(String::from_static(&LITERAL_189))).to_any()
     } fjs_1474 }, length: 1, text: Some(&LITERAL_188) };
@@ -1209,45 +1211,45 @@ pub fn module() -> Any {
             _frame.item(0).call_args(Values::new(&[_frame.item(1).dot(Index::String(&LITERAL_182))]))
         } fjs_1559 }, 0, [Function::from_static(_descriptor).to_any(), Any::argument(_args, 0)], Some(String::from_static(&LITERAL_192))).to_any())].to_object().to_any() }
     } fjs_1562 }, length: 1, text: Some(&LITERAL_191) };
-    static FUNCTION_1648: StaticFunction = StaticFunction { code: { fn fjs_1648(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Function::function_with_text({ fn fjs_1647(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
+    static FUNCTION_1649: StaticFunction = StaticFunction { code: { fn fjs_1649(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Function::function_with_text({ fn fjs_1648(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _frame = _self.frame();
         _frame.item(0) * Any::view_argument(_args, 0)
-    } fjs_1647 }, 1, [Any::argument(_args, 0)], Some(String::from_static(&LITERAL_203))).to_any() } fjs_1648 }, length: 1, text: Some(&LITERAL_202) };
-    static FUNCTION_1679: StaticFunction = StaticFunction { code: { fn fjs_1679(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Function::function_with_text({ fn fjs_1678(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
+    } fjs_1648 }, 1, [Any::argument(_args, 0)], Some(String::from_static(&LITERAL_205))).to_any() } fjs_1649 }, length: 1, text: Some(&LITERAL_204) };
+    static FUNCTION_1680: StaticFunction = StaticFunction { code: { fn fjs_1680(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Function::function_with_text({ fn fjs_1679(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _frame = _self.frame();
-        let _b3372553: ViewAny<'_> = Any::view_argument(_args, 0);
-        let _b3372554: ViewAny<'_> = Any::view_argument(_args, 0);
-        let mut _b3372555: Any = _b3372553.to_any();
-        let mut _b3372556: Any = _b3372554.to_any();
-        let mut _b3372557: Any = Nullish::Undefined.to_any();
-        '_loop1675: loop {
-            let _b3046936: ViewAny<'_> = _b3372555.view();
-            let _b3046937: ViewAny<'_> = _b3372556.view();
-            let _b1666: Any = _b3046936 - BigInt::from_static(&LITERAL_66).to_any().view();
-            if _b1666.view().le(_frame.item(0)).view().to_boolean() {
-                let _b3372558: ViewAny<'_> = _b3046937;
-                _b3372557 = _b3372558.to_any();
-                break '_loop1675;
+        let _b3376221: ViewAny<'_> = Any::view_argument(_args, 0);
+        let _b3376222: ViewAny<'_> = Any::view_argument(_args, 0);
+        let mut _b3376223: Any = _b3376221.to_any();
+        let mut _b3376224: Any = _b3376222.to_any();
+        let mut _b3376225: Any = Nullish::Undefined.to_any();
+        '_loop1676: loop {
+            let _b3050431: ViewAny<'_> = _b3376223.view();
+            let _b3050432: ViewAny<'_> = _b3376224.view();
+            let _b1667: Any = _b3050431 - BigInt::from_static(&LITERAL_66).to_any().view();
+            if _b1667.view().le(_frame.item(0)).view().to_boolean() {
+                let _b3376226: ViewAny<'_> = _b3050432;
+                _b3376225 = _b3376226.to_any();
+                break '_loop1676;
             } else {
-                let _b1670: Any = _b3046937 * _b1666.view();
-                let _b3372559: ViewAny<'_> = _b1666.view();
-                let _b3372560: Any = _b1670;
-                _b3372555 = _b3372559.to_any();
-                _b3372556 = _b3372560;
-                continue '_loop1675;
+                let _b1671: Any = _b3050432 * _b1667.view();
+                let _b3376227: ViewAny<'_> = _b1667.view();
+                let _b3376228: Any = _b1671;
+                _b3376223 = _b3376227.to_any();
+                _b3376224 = _b3376228;
+                continue '_loop1676;
             }
         }
-        let _b3046955: Any = _b3372557;
-        _b3046955
-    } fjs_1678 }, 1, [Any::argument(_args, 0)], Some(String::from_static(&LITERAL_206))).to_any() } fjs_1679 }, length: 1, text: Some(&LITERAL_205) };
-    static FUNCTION_1739: StaticFunction = StaticFunction { code: { fn fjs_1739(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
-        let _b1732: Any = Any::view_argument(_args, 0) - BigInt::from_static(&LITERAL_66).to_any().view();
-        Function::function_with_text({ fn fjs_1738(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
+        let _b3050450: Any = _b3376225;
+        _b3050450
+    } fjs_1679 }, 1, [Any::argument(_args, 0)], Some(String::from_static(&LITERAL_208))).to_any() } fjs_1680 }, length: 1, text: Some(&LITERAL_207) };
+    static FUNCTION_1740: StaticFunction = StaticFunction { code: { fn fjs_1740(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
+        let _b1733: Any = Any::view_argument(_args, 0) - BigInt::from_static(&LITERAL_66).to_any().view();
+        Function::function_with_text({ fn fjs_1739(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _frame = _self.frame();
             (Any::view_argument(_args, 0) + _frame.item(0)).view() / _frame.item(1)
-        } fjs_1738 }, 1, [_b1732, Any::argument(_args, 0)], Some(String::from_static(&LITERAL_208))).to_any()
-    } fjs_1739 }, length: 1, text: Some(&LITERAL_207) };
-    let (_b1070, _b1089, _b1104, _b1119, _b1125, _b1229, _b1271, _b1288, _b1316, _b1317, _b1349, _b1434, _b1474, _b1475, _b1505, _b1562, _b1568, _b1623, _b1640, _b1642, _b1648, _b1650, _b1652, _b1653, _b1657, _b1662, _b1679, _b1680, _b1739, _b1762, _b1766,) = module_part(|| {
+        } fjs_1739 }, 1, [_b1733, Any::argument(_args, 0)], Some(String::from_static(&LITERAL_210))).to_any()
+    } fjs_1740 }, length: 1, text: Some(&LITERAL_209) };
+    let (_b1070, _b1089, _b1104, _b1119, _b1125, _b1229, _b1271, _b1288, _b1316, _b1317, _b1349, _b1434, _b1474, _b1475, _b1505, _b1562, _b1568, _b1624, _b1641, _b1643, _b1649, _b1651, _b1653, _b1654, _b1658, _b1663, _b1680, _b1681, _b1740, _b1763, _b1767,) = module_part(|| {
         let _b1064: Any = _b912.view().call_args(Values::new(&[_b884.view().call_args(Values::new(&[f64_any(0x0).view()])).view()]));
         let _b1070: Any = Function::function_with_text({ fn fjs_1070(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _frame = _self.frame();
@@ -1262,14 +1264,14 @@ pub fn module() -> Any {
         let _b1288: Any = Function::from_static(&FUNCTION_1288).to_any();
         let _b1316: Any = Function::from_static(&FUNCTION_1316).to_any();
         let _b1317: Any = {
-            static FUNCTION_3340924: StaticFunction = StaticFunction { code: { fn fjs_1132(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
+            static FUNCTION_3344530: StaticFunction = StaticFunction { code: { fn fjs_1132(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
                 let _b854: Any = Function::from_static(&FUNCTION_284).to_any().view().call_args(Values::new(&[Function::from_static(&FUNCTION_538).to_any().view().call_args(Values::new(&[Function::from_static(&FUNCTION_1125).to_any().view()])).view()]));
                 let _b1128: Any = _b854.view().call_args(Values::new(&[Function::from_static(&FUNCTION_849).to_any().view()]));
                 let _b1129: Any = _b1128.view().call_args(Values::new(&[f64_any(0x0).view()]));
                 _b1129.view().call_args(Values::new(&[Any::view_argument(_args, 0)]))
             } fjs_1132 }, length: 1, text: Some(&LITERAL_161) };
-            let _b3340924: Any = Function::from_static(&FUNCTION_3340924).to_any();
-            static FUNCTION_3340925: StaticFunction = StaticFunction { code: { fn fjs_1244(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Function::from_static(&FUNCTION_645).to_any().view().call_args(Values::new(&[Function::function_with_text({ fn fjs_1242(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
+            let _b3344530: Any = Function::from_static(&FUNCTION_3344530).to_any();
+            static FUNCTION_3344531: StaticFunction = StaticFunction { code: { fn fjs_1244(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Function::from_static(&FUNCTION_645).to_any().view().call_args(Values::new(&[Function::function_with_text({ fn fjs_1242(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
                 let _frame = _self.frame();
                 let _b1234: ViewAny<'_> = Any::view_argument(_args, 0).dot(Index::String(&LITERAL_108));
                 let _b1235: ViewAny<'_> = Any::view_argument(_args, 0).dot(Index::String(&LITERAL_105));
@@ -1277,18 +1279,18 @@ pub fn module() -> Any {
                 let _b1239: Any = _b1238.view().call_args(Values::new(&[_b1234]));
                 _b1239.view().call_args(Values::new(&[_b1235]))
             } fjs_1242 }, 1, [Function::from_static(&FUNCTION_1229).to_any(), Any::argument(_args, 0)], Some(String::from_static(&LITERAL_163))).to_any().view()])) } fjs_1244 }, length: 1, text: Some(&LITERAL_162) };
-            let _b3340925: Any = Function::from_static(&FUNCTION_3340925).to_any();
-            static FUNCTION_1637986: StaticFunction = StaticFunction { code: { fn fjs_1250(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Function::function_with_text({ fn fjs_1249(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
+            let _b3344531: Any = Function::from_static(&FUNCTION_3344531).to_any();
+            static FUNCTION_1638887: StaticFunction = StaticFunction { code: { fn fjs_1250(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Function::function_with_text({ fn fjs_1249(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
                 let _frame = _self.frame();
                 [(String::from_static(&LITERAL_108), _frame.item(0).to_any()), (String::from_static(&LITERAL_105), Any::argument(_args, 0))].to_object().to_any()
             } fjs_1249 }, 1, [Any::argument(_args, 0)], Some(String::from_static(&LITERAL_165))).to_any() } fjs_1250 }, length: 1, text: Some(&LITERAL_164) };
-            let _b1637986: Any = Function::from_static(&FUNCTION_1637986).to_any();
+            let _b1638887: Any = Function::from_static(&FUNCTION_1638887).to_any();
             let _b895: Any = _b284.view().call_args(Values::new(&[({
-                let _b862: Any = _b284.view().call_args(Values::new(&[_b452.view().call_args(Values::new(&[_b1637986.view()])).view()]));
+                let _b862: Any = _b284.view().call_args(Values::new(&[_b452.view().call_args(Values::new(&[_b1638887.view()])).view()]));
                 let _b892: Any = _b862.view().call_args(Values::new(&[_b849.view()]));
                 _b892.view().call_args(Values::new(&[Nullish::Null.to_any().view()]))
             }).view()]));
-            let _b3340926: Any = _b895.view().call_args(Values::new(&[_b884.view().call_args(Values::new(&[Nullish::Null.to_any().view()])).view()]));
+            let _b3344532: Any = _b895.view().call_args(Values::new(&[_b884.view().call_args(Values::new(&[Nullish::Null.to_any().view()])).view()]));
             static FUNCTION_1176: StaticFunction = StaticFunction { code: { fn fjs_1176(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
                 let _descriptor = &FUNCTION_1176;
                 Function::function_with_text({ fn fjs_1175(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
@@ -1311,7 +1313,7 @@ pub fn module() -> Any {
                 } fjs_1175 }, 1, [Function::from_static(&FUNCTION_630).to_any(), Any::argument(_args, 0), Function::from_static(&FUNCTION_544).to_any(), Function::from_static(_descriptor).to_any()], Some(String::from_static(&LITERAL_167))).to_any()
             } fjs_1176 }, length: 1, text: Some(&LITERAL_166) };
             let _b1176: Any = Function::from_static(&FUNCTION_1176).to_any();
-            let _b3340927: Any = Function::function_with_text({ fn fjs_1188(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
+            let _b3344533: Any = Function::function_with_text({ fn fjs_1188(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
                 let _frame = _self.frame();
                 Function::function_with_text({ fn fjs_1187(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
                     let _frame = _self.frame();
@@ -1351,7 +1353,7 @@ pub fn module() -> Any {
         } fjs_1505 }, 1, [_b1317.clone(), _b1474.clone(), _b1475.clone(), _b460.clone(), _b435.clone(), _b1434.clone(), _b1435], Some(String::from_static(&LITERAL_49))).to_any();
         let _b1562: Any = Function::from_static(&FUNCTION_1562).to_any();
         let _b1563: Any = {
-            let _b3358144: Any = Function::function_with_text({ fn fjs_1550(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
+            let _b3361750: Any = Function::function_with_text({ fn fjs_1550(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
                 let _frame = _self.frame();
                 _frame.item(0).call_args(Values::new(&[({
                     let _b1507: ViewAny<'_> = Any::view_argument(_args, 0).dot(Index::String(&LITERAL_193));
@@ -1386,142 +1388,122 @@ pub fn module() -> Any {
             let _b1566: Any = _frame.item(0).call_args(Values::new(&[Any::view_argument(_args, 0)]));
             _b1566.view().call_args(Values::new(&[BigInt::from_static(&LITERAL_65).to_any().view()]))
         } fjs_1568 }, 1, [_b273], Some(String::from_static(&LITERAL_197))).to_any();
-        let _b1569: Any = builtin_math_log2.clone();
-        let _b1623: Any = Function::function_with_text({ fn fjs_1623(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
+        let _b1569: Any = BigInt::from_static(&LITERAL_66).to_any() << BigInt::from_static(&LITERAL_198).to_any();
+        let _b1570: Any = BigInt::from_static(&LITERAL_66).to_any() << BigInt::from_static(&LITERAL_199).to_any();
+        let _b1571: Any = builtin_math_log2.clone();
+        let _b1624: Any = Function::function_with_text({ fn fjs_1624(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _frame = _self.frame();
-            if Any::view_argument(_args, 0).le(BigInt::from_static(&LITERAL_65).to_any().view()).view().to_boolean() { BigInt::from_static(&LITERAL_199).to_any() } else {
-                let _b1572: Any = builtin_number_is_finite();
-                let _b3372521: ViewAny<'_> = Any::view_argument(_args, 0);
-                let _b3372522: Any = BigInt::from_static(&LITERAL_199).to_any();
-                let _b3372523: Any = BigInt::from_static(&LITERAL_200).to_any();
-                let mut _b3372524: Any = _b3372521.to_any();
-                let mut _b3372525: Any = _b3372522;
-                let mut _b3372526: Any = _b3372523;
-                let mut _b3372527: Any = Nullish::Undefined.to_any();
-                '_loop1604: loop {
-                    let _b2917858: ViewAny<'_> = _b3372524.view();
-                    let _b2917859: ViewAny<'_> = _b3372525.view();
-                    let _b2917860: ViewAny<'_> = _b3372526.view();
-                    let _b1594: Any = _b2917858 >> _b2917860;
-                    if _b1594.view().strict_eq(BigInt::from_static(&LITERAL_65).to_any().view()) {
-                        let _b3372528: Any = [_b2917858.to_any(), _b2917859.to_any(), _b2917860.to_any()].to_array().to_any();
-                        _b3372527 = _b3372528;
-                        break '_loop1604;
+            if Any::view_argument(_args, 0).le(BigInt::from_static(&LITERAL_65).to_any().view()).view().to_boolean() { BigInt::from_static(&LITERAL_201).to_any() } else {
+                let _b1574: Any = builtin_number_is_finite();
+                let _b3376200: ViewAny<'_> = Any::view_argument(_args, 0);
+                let _b3376201: Any = {
+                    let mut _b3376197: Any = if Any::view_argument(_args, 0).lt(_frame.item(0)).view().to_boolean() { BigInt::from_static(&LITERAL_198).to_any() } else { if Any::view_argument(_args, 0).lt(_frame.item(1)).view().to_boolean() { BigInt::from_static(&LITERAL_199).to_any() } else { BigInt::from_static(&LITERAL_202).to_any() } };
+                    '_loop1602: while ({
+                        let _b3376198: Any = _b3376197.clone();
+                        strict_ne((Any::view_argument(_args, 0) >> _b3376198.view()).view(), BigInt::from_static(&LITERAL_65).to_any().view())
+                    }).view().to_boolean() { _b3376197 = _b3376197.view() << BigInt::from_static(&LITERAL_66).to_any().view(); }
+                    let _b2915844: Any = _b3376197;
+                    _b2915844
+                };
+                let _b3376202: Any = BigInt::from_static(&LITERAL_201).to_any();
+                let mut _b3376203: Any = _b3376200.to_any();
+                let mut _b3376204: Any = _b3376201;
+                let mut _b3376205: Any = _b3376202;
+                let mut _b3376206: Any = Nullish::Undefined.to_any();
+                '_loop1593: loop {
+                    let _b2899454: ViewAny<'_> = _b3376203.view();
+                    let _b2899455: ViewAny<'_> = _b3376204.view();
+                    let _b2899456: ViewAny<'_> = _b3376205.view();
+                    if _b2899455.strict_ne(BigInt::from_static(&LITERAL_198).to_any().view()) {
+                        let _b1580: Any = _b2899455 >> BigInt::from_static(&LITERAL_66).to_any().view();
+                        let _b1581: Any = _b2899454 >> _b1580.view();
+                        let _b1587: Any = if _b1581.view().strict_ne(BigInt::from_static(&LITERAL_65).to_any().view()) { [_b1581.clone(), _b2899456 + _b1580.view()].to_array().to_any() } else { [_b2899454.to_any(), _b2899456.to_any()].to_array().to_any() };
+                        let _b3376207: ViewAny<'_> = _b1587.view().dot(Index::Element(0));
+                        let _b3376208: ViewAny<'_> = _b1580.view();
+                        let _b3376209: ViewAny<'_> = _b1587.view().dot(Index::Element(1));
+                        _b3376203 = _b3376207.to_any();
+                        _b3376204 = _b3376208.to_any();
+                        _b3376205 = _b3376209.to_any();
+                        continue '_loop1593;
                     } else {
-                        let _b1598: Any = _b2917859 + _b2917860;
-                        let _b1599: Any = _b2917860 << BigInt::from_static(&LITERAL_66).to_any().view();
-                        let _b3372529: ViewAny<'_> = _b1594.view();
-                        let _b3372530: Any = _b1598;
-                        let _b3372531: Any = _b1599;
-                        _b3372524 = _b3372529.to_any();
-                        _b3372525 = _b3372530;
-                        _b3372526 = _b3372531;
-                        continue '_loop1604;
+                        let _b3376210: Any = [_b2899454.to_any(), _b2899455.to_any(), _b2899456.to_any()].to_array().to_any();
+                        _b3376206 = _b3376210;
+                        break '_loop1593;
                     }
                 }
-                let _b2917877: Any = _b3372527;
-                let _b1605: Any = _b2917877;
-                let _b3372532: ViewAny<'_> = _b1605.view().dot(Index::Element(0));
-                let _b3372533: ViewAny<'_> = _b1605.view().dot(Index::Element(1));
-                let _b3372534: ViewAny<'_> = _b1605.view().dot(Index::Element(2));
-                let mut _b3372535: Any = _b3372532.to_any();
-                let mut _b3372536: Any = _b3372533.to_any();
-                let mut _b3372537: Any = _b3372534.to_any();
-                let mut _b3372538: Any = Nullish::Undefined.to_any();
-                '_loop1591: loop {
-                    let _b2894224: ViewAny<'_> = _b3372535.view();
-                    let _b2894225: ViewAny<'_> = _b3372536.view();
-                    let _b2894226: ViewAny<'_> = _b3372537.view();
-                    if _b2894226.strict_ne(BigInt::from_static(&LITERAL_200).to_any().view()) {
-                        let _b1578: Any = _b2894226 >> BigInt::from_static(&LITERAL_66).to_any().view();
-                        let _b1579: Any = _b2894224 >> _b1578.view();
-                        let _b1585: Any = if _b1579.view().strict_ne(BigInt::from_static(&LITERAL_65).to_any().view()) { [_b1579.clone(), _b2894225 + _b1578.view()].to_array().to_any() } else { [_b2894224.to_any(), _b2894225.to_any()].to_array().to_any() };
-                        let _b3372539: ViewAny<'_> = _b1585.view().dot(Index::Element(0));
-                        let _b3372540: ViewAny<'_> = _b1585.view().dot(Index::Element(1));
-                        let _b3372541: ViewAny<'_> = _b1578.view();
-                        _b3372535 = _b3372539.to_any();
-                        _b3372536 = _b3372540.to_any();
-                        _b3372537 = _b3372541.to_any();
-                        continue '_loop1591;
-                    } else {
-                        let _b3372542: Any = [_b2894224.to_any(), _b2894225.to_any(), _b2894226.to_any()].to_array().to_any();
-                        _b3372538 = _b3372542;
-                        break '_loop1591;
-                    }
-                }
-                let _b2894243: Any = _b3372538;
-                let _b1609: Any = _b2894243;
-                let _b1610: ViewAny<'_> = _b1609.view().dot(Index::Element(0));
-                let _b1612: Any = _frame.item(0).call_args(Values::new(&[_b1610.number_value().to_any().view()]));
-                if _b1572.view().call_args(Values::new(&[_b1612.view()])).view().to_boolean() {
-                    let _b1614: ViewAny<'_> = _b1609.view().dot(Index::Element(1));
-                    let _b1616: Any = Any::bigint(_b1612.view() | f64_any(0x0).view());
-                    (_b1614 + _b1616.view()) + (_b1610 >> _b1616.view())
-                } else { _b1609.view().dot(Index::Element(1)) + BigInt::from_static(&LITERAL_200).to_any().view() }
+                let _b2899473: Any = _b3376206;
+                let _b1610: Any = _b2899473;
+                let _b1611: ViewAny<'_> = _b1610.view().dot(Index::Element(0));
+                let _b1613: Any = _frame.item(2).call_args(Values::new(&[_b1611.number_value().to_any().view()]));
+                if _b1574.view().call_args(Values::new(&[_b1613.view()])).view().to_boolean() {
+                    let _b1615: ViewAny<'_> = _b1610.view().dot(Index::Element(2));
+                    let _b1617: Any = Any::bigint(_b1613.view() | f64_any(0x0).view());
+                    (_b1615 + _b1617.view()) + (_b1611 >> _b1617.view())
+                } else { _b1610.view().dot(Index::Element(2)) + BigInt::from_static(&LITERAL_198).to_any().view() }
             }
-        } fjs_1623 }, 1, [_b1569], Some(String::from_static(&LITERAL_198))).to_any();
-        let _b1640: Any = Function::function_with_text({ fn fjs_1640(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
+        } fjs_1624 }, 1, [_b1569, _b1570, _b1571], Some(String::from_static(&LITERAL_200))).to_any();
+        let _b1641: Any = Function::function_with_text({ fn fjs_1641(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _frame = _self.frame();
             Any::number(_frame.item(0).call_args(Values::new(&[(if Any::view_argument(_args, 0).ge(f64_any(0x0).view()).view().to_boolean() { Any::argument(_args, 0) } else { core::ops::Neg::neg(Any::view_argument(_args, 0)) }).view()])) + BigInt::from_static(&LITERAL_66).to_any())
-        } fjs_1640 }, 1, [_b1623.clone()], Some(String::from_static(&LITERAL_201))).to_any();
-        let _b1642: Any = _b1563.view().call_args(Values::new(&[[(String::from_static(&LITERAL_171), BigInt::from_static(&LITERAL_65).to_any()), (String::from_static(&LITERAL_172), _b372.clone()), (String::from_static(&LITERAL_176), _b1640.clone())].to_object().to_any().view()]));
-        let _b1648: Any = Function::from_static(&FUNCTION_1648).to_any();
-        let _b1650: Any = _b1563.view().call_args(Values::new(&[[(String::from_static(&LITERAL_171), BigInt::from_static(&LITERAL_66).to_any()), (String::from_static(&LITERAL_172), _b1648.clone()), (String::from_static(&LITERAL_176), _b1640.clone())].to_object().to_any().view()]));
-        let _b1652: Any = BigInt::from_static(&LITERAL_204).to_any() & BigInt::from_static(&LITERAL_66).to_any();
-        let _b1653: Any = BigInt::from_static(&LITERAL_204).to_any() >> BigInt::from_static(&LITERAL_66).to_any();
-        let _b1657: Any = (((BigInt::from_static(&LITERAL_66).to_any().view() << _b1653.view()) - BigInt::from_static(&LITERAL_66).to_any()).view() << _b1652.view()).view() | _b1652.view();
-        let _b1662: Any = (_b1657.view() << _b1653.view()).view() | _b1657.view();
-        let _b1679: Any = Function::from_static(&FUNCTION_1679).to_any();
-        let _b1680: Any = _b1679.view().call_args(Values::new(&[BigInt::from_static(&LITERAL_66).to_any().view()]));
-        let _b1739: Any = Function::from_static(&FUNCTION_1739).to_any();
-        let _b1762: Any = {
-            let _b3372074: Any = Function::function_with_text({ fn fjs_1730(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
+        } fjs_1641 }, 1, [_b1624.clone()], Some(String::from_static(&LITERAL_203))).to_any();
+        let _b1643: Any = _b1563.view().call_args(Values::new(&[[(String::from_static(&LITERAL_171), BigInt::from_static(&LITERAL_65).to_any()), (String::from_static(&LITERAL_172), _b372.clone()), (String::from_static(&LITERAL_176), _b1641.clone())].to_object().to_any().view()]));
+        let _b1649: Any = Function::from_static(&FUNCTION_1649).to_any();
+        let _b1651: Any = _b1563.view().call_args(Values::new(&[[(String::from_static(&LITERAL_171), BigInt::from_static(&LITERAL_66).to_any()), (String::from_static(&LITERAL_172), _b1649.clone()), (String::from_static(&LITERAL_176), _b1641.clone())].to_object().to_any().view()]));
+        let _b1653: Any = BigInt::from_static(&LITERAL_206).to_any() & BigInt::from_static(&LITERAL_66).to_any();
+        let _b1654: Any = BigInt::from_static(&LITERAL_206).to_any() >> BigInt::from_static(&LITERAL_66).to_any();
+        let _b1658: Any = (((BigInt::from_static(&LITERAL_66).to_any().view() << _b1654.view()) - BigInt::from_static(&LITERAL_66).to_any()).view() << _b1653.view()).view() | _b1653.view();
+        let _b1663: Any = (_b1658.view() << _b1654.view()).view() | _b1658.view();
+        let _b1680: Any = Function::from_static(&FUNCTION_1680).to_any();
+        let _b1681: Any = _b1680.view().call_args(Values::new(&[BigInt::from_static(&LITERAL_66).to_any().view()]));
+        let _b1740: Any = Function::from_static(&FUNCTION_1740).to_any();
+        let _b1763: Any = {
+            let _b3375750: Any = Function::function_with_text({ fn fjs_1731(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
                 let _frame = _self.frame();
-                let _b3146942: Any = Any::rest(_args, 0).to_any();
-                let _b1706: Any = Function::function_with_text({ fn fjs_1706(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
+                let _b3150492: Any = Any::rest(_args, 0).to_any();
+                let _b1707: Any = Function::function_with_text({ fn fjs_1707(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
                     let _frame = _self.frame();
-                    let _b1684: ViewAny<'_> = Any::view_argument(_args, 2).dot(Index::Element(0));
-                    let _b1685: ViewAny<'_> = Any::view_argument(_args, 2).dot(Index::Element(1));
-                    let _b1686: ViewAny<'_> = Any::view_argument(_args, 2).dot(Index::Element(2));
+                    let _b1685: ViewAny<'_> = Any::view_argument(_args, 2).dot(Index::Element(0));
+                    let _b1686: ViewAny<'_> = Any::view_argument(_args, 2).dot(Index::Element(1));
+                    let _b1687: ViewAny<'_> = Any::view_argument(_args, 2).dot(Index::Element(2));
                     if Any::view_argument(_args, 0).to_boolean() {
-                        let _b1689: Any = _b1684 + Any::view_argument(_args, 1);
-                        let _b1693: Any = if Any::view_argument(_args, 1).ge(_b1685).view().to_boolean() { [Any::argument(_args, 1), _b1685.to_any()].to_array().to_any() } else { [_b1685.to_any(), Any::argument(_args, 1)].to_array().to_any() };
-                        let _b1697: Any = _b1686 * _frame.item(0).call_args(Values::new(&[_b1693.view().dot(Index::Element(1))])).view();
-                        [false.to_any(), [_b1689, _b1693.view().dot(Index::Element(0)).to_any(), _b1697].to_array().to_any()].to_array().to_any()
-                    } else { [true.to_any(), [_b1684.to_any(), _b1685.to_any(), _b1686.to_any()].to_array().to_any()].to_array().to_any() }
-                } fjs_1706 }, 3, [_frame.item(0).to_any()], Some(String::from_static(&LITERAL_210))).to_any();
-                let _b1723: Any = call_try_fold([Function::function_with_text({ fn fjs_1711(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
+                        let _b1690: Any = _b1685 + Any::view_argument(_args, 1);
+                        let _b1694: Any = if Any::view_argument(_args, 1).ge(_b1686).view().to_boolean() { [Any::argument(_args, 1), _b1686.to_any()].to_array().to_any() } else { [_b1686.to_any(), Any::argument(_args, 1)].to_array().to_any() };
+                        let _b1698: Any = _b1687 * _frame.item(0).call_args(Values::new(&[_b1694.view().dot(Index::Element(1))])).view();
+                        [false.to_any(), [_b1690, _b1694.view().dot(Index::Element(0)).to_any(), _b1698].to_array().to_any()].to_array().to_any()
+                    } else { [true.to_any(), [_b1685.to_any(), _b1686.to_any(), _b1687.to_any()].to_array().to_any()].to_array().to_any() }
+                } fjs_1707 }, 3, [_frame.item(0).to_any()], Some(String::from_static(&LITERAL_212))).to_any();
+                let _b1724: Any = call_try_fold([Function::function_with_text({ fn fjs_1712(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
                     let _frame = _self.frame();
                     _frame.item(0).call_args(Values::new(&[true.to_any().view(), Any::view_argument(_args, 0), Any::view_argument(_args, 1)]))
-                } fjs_1711 }, 2, [_b1706.clone()], Some(String::from_static(&LITERAL_211))).to_any().view(), Function::function_with_text({ fn fjs_1717(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
+                } fjs_1712 }, 2, [_b1707.clone()], Some(String::from_static(&LITERAL_213))).to_any().view(), Function::function_with_text({ fn fjs_1718(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
                     let _frame = _self.frame();
                     _frame.item(0).call_args(Values::new(&[false.to_any().view(), Nullish::Undefined.to_any().view(), Any::view_argument(_args, 0)])).view().dot_index(Index::Element(1)).end()
-                } fjs_1717 }, 1, [_b1706.clone()], Some(String::from_static(&LITERAL_212))).to_any().view(), (if _b3146942.view().instanceof_(Constructor::Array).view().to_boolean() { _b3146942.clone() } else { spread_array([spread_item_view(_b3146942.view())]) }).view(), [BigInt::from_static(&LITERAL_65).to_any(), BigInt::from_static(&LITERAL_66).to_any(), BigInt::from_static(&LITERAL_66).to_any()].to_array().to_any().view()], _frame.item(2).dot_index(Index::String(&LITERAL_4)).end().view());
+                } fjs_1718 }, 1, [_b1707.clone()], Some(String::from_static(&LITERAL_214))).to_any().view(), (if _b3150492.view().instanceof_(Constructor::Array).view().to_boolean() { _b3150492.clone() } else { spread_array([spread_item_view(_b3150492.view())]) }).view(), [BigInt::from_static(&LITERAL_65).to_any(), BigInt::from_static(&LITERAL_66).to_any(), BigInt::from_static(&LITERAL_66).to_any()].to_array().to_any().view()], _frame.item(2).dot_index(Index::String(&LITERAL_4)).end().view());
                 ({
-                    let _b1725: Any = _frame.item(1).call_args(Values::new(&[_b1723.view().dot(Index::Element(1))]));
-                    _b1725.view().call_args(Values::new(&[_b1723.view().dot(Index::Element(0))]))
-                }).view() / _b1723.view().dot(Index::Element(2))
-            } fjs_1730 }, 0, [_b1680.clone(), _b1679.clone(), runtime.clone()], Some(String::from_static(&LITERAL_209))).to_any();
-            let _b3372075: Any = _b1739.view().call_args(Values::new(&[BigInt::from_static(&LITERAL_213).to_any().view()]));
-            let _b1743: Any = _b1739.view().call_args(Values::new(&[BigInt::from_static(&LITERAL_213).to_any().view()]));
-            let _b3372076: Any = Function::function_with_text({ fn fjs_1749(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
+                    let _b1726: Any = _frame.item(1).call_args(Values::new(&[_b1724.view().dot(Index::Element(1))]));
+                    _b1726.view().call_args(Values::new(&[_b1724.view().dot(Index::Element(0))]))
+                }).view() / _b1724.view().dot(Index::Element(2))
+            } fjs_1731 }, 0, [_b1681.clone(), _b1680.clone(), runtime.clone()], Some(String::from_static(&LITERAL_211))).to_any();
+            let _b3375751: Any = _b1740.view().call_args(Values::new(&[BigInt::from_static(&LITERAL_215).to_any().view()]));
+            let _b1744: Any = _b1740.view().call_args(Values::new(&[BigInt::from_static(&LITERAL_215).to_any().view()]));
+            let _b3375752: Any = Function::function_with_text({ fn fjs_1750(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
                 let _frame = _self.frame();
                 _frame.item(0).call_args(Values::new(&[Any::view_argument(_args, 0)])).view() * _frame.item(1)
-            } fjs_1749 }, 1, [_b1743.clone(), BigInt::from_static(&LITERAL_213).to_any()], Some(String::from_static(&LITERAL_214))).to_any();
-            static FUNCTION_3372077: StaticFunction = StaticFunction { code: { fn fjs_1755(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::view_argument(_args, 0).string_value().to_any() + String::from_static(&LITERAL_216).to_any() } fjs_1755 }, length: 1, text: Some(&LITERAL_215) };
-            let _b3372077: Any = Function::from_static(&FUNCTION_3372077).to_any();
-            static FUNCTION_3372078: StaticFunction = StaticFunction { code: { fn fjs_1761(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Function::function_with_text({ fn fjs_1760(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
+            } fjs_1750 }, 1, [_b1744.clone(), BigInt::from_static(&LITERAL_215).to_any()], Some(String::from_static(&LITERAL_216))).to_any();
+            static FUNCTION_3375753: StaticFunction = StaticFunction { code: { fn fjs_1756(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::view_argument(_args, 0).string_value().to_any() + String::from_static(&LITERAL_218).to_any() } fjs_1756 }, length: 1, text: Some(&LITERAL_217) };
+            let _b3375753: Any = Function::from_static(&FUNCTION_3375753).to_any();
+            static FUNCTION_3375754: StaticFunction = StaticFunction { code: { fn fjs_1762(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Function::function_with_text({ fn fjs_1761(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
                 let _frame = _self.frame();
                 _frame.item(0) ^ Any::view_argument(_args, 0)
-            } fjs_1760 }, 1, [Any::argument(_args, 0)], Some(String::from_static(&LITERAL_218))).to_any() } fjs_1761 }, length: 1, text: Some(&LITERAL_217) };
-            let _b3372078: Any = Function::from_static(&FUNCTION_3372078).to_any();
-            _b1623.clone()
+            } fjs_1761 }, 1, [Any::argument(_args, 0)], Some(String::from_static(&LITERAL_220))).to_any() } fjs_1762 }, length: 1, text: Some(&LITERAL_219) };
+            let _b3375754: Any = Function::from_static(&FUNCTION_3375754).to_any();
+            _b1624.clone()
         };
-        let _b1766: Any = [BigInt::from_static(&LITERAL_66).to_any(), BigInt::from_static(&LITERAL_67).to_any(), BigInt::from_static(&LITERAL_66).to_any() << BigInt::from_static(&LITERAL_219).to_any(), BigInt::from_static(&LITERAL_66).to_any() << BigInt::from_static(&LITERAL_220).to_any(), BigInt::from_static(&LITERAL_66).to_any() << BigInt::from_static(&LITERAL_200).to_any()].to_array().to_any();
-        (_b1070, _b1089, _b1104, _b1119, _b1125, _b1229, _b1271, _b1288, _b1316, _b1317, _b1349, _b1434, _b1474, _b1475, _b1505, _b1562, _b1568, _b1623, _b1640, _b1642, _b1648, _b1650, _b1652, _b1653, _b1657, _b1662, _b1679, _b1680, _b1739, _b1762, _b1766,)
+        let _b1767: Any = [BigInt::from_static(&LITERAL_66).to_any(), BigInt::from_static(&LITERAL_67).to_any(), BigInt::from_static(&LITERAL_66).to_any() << BigInt::from_static(&LITERAL_221).to_any(), BigInt::from_static(&LITERAL_66).to_any() << BigInt::from_static(&LITERAL_222).to_any(), BigInt::from_static(&LITERAL_66).to_any() << BigInt::from_static(&LITERAL_198).to_any()].to_array().to_any();
+        (_b1070, _b1089, _b1104, _b1119, _b1125, _b1229, _b1271, _b1288, _b1316, _b1317, _b1349, _b1434, _b1474, _b1475, _b1505, _b1562, _b1568, _b1624, _b1641, _b1643, _b1649, _b1651, _b1653, _b1654, _b1658, _b1663, _b1680, _b1681, _b1740, _b1763, _b1767,)
     });
-    [(String::from_static(&LITERAL_221), [_b1762.view().call_args(Values::new(&[BigInt::from_static(&LITERAL_199).to_any().view()])), _b1762.view().call_args(Values::new(&[BigInt::from_static(&LITERAL_65).to_any().view()])), _b1766.view().known_dot(&member_functions::MAP).end_call_with(|call| call(Values::new(&[Function::function_with_text({ fn fjs_1777(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
+    [(String::from_static(&LITERAL_223), [_b1763.view().call_args(Values::new(&[BigInt::from_static(&LITERAL_201).to_any().view()])), _b1763.view().call_args(Values::new(&[BigInt::from_static(&LITERAL_65).to_any().view()])), _b1767.view().known_dot(&member_functions::MAP).end_call_with(|call| call(Values::new(&[Function::function_with_text({ fn fjs_1778(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _frame = _self.frame();
         [_frame.item(0).call_args(Values::new(&[(Any::view_argument(_args, 0) - BigInt::from_static(&LITERAL_66).to_any().view()).view()])), _frame.item(0).call_args(Values::new(&[Any::view_argument(_args, 0)])), _frame.item(0).call_args(Values::new(&[(Any::view_argument(_args, 0) + BigInt::from_static(&LITERAL_66).to_any().view()).view()]))].to_array().to_any()
-    } fjs_1777 }, 1, [_b1762.clone()], Some(String::from_static(&LITERAL_222))).to_any().view()]))), _b1762.view().call_args(Values::new(&[((BigInt::from_static(&LITERAL_66).to_any() << BigInt::from_static(&LITERAL_200).to_any()) - (BigInt::from_static(&LITERAL_66).to_any() << BigInt::from_static(&LITERAL_223).to_any())).view()]))].to_array().to_any())].to_object().to_any()
+    } fjs_1778 }, 1, [_b1763.clone()], Some(String::from_static(&LITERAL_224))).to_any().view()]))), _b1763.view().call_args(Values::new(&[((BigInt::from_static(&LITERAL_66).to_any() << BigInt::from_static(&LITERAL_198).to_any()) - (BigInt::from_static(&LITERAL_66).to_any() << BigInt::from_static(&LITERAL_225).to_any())).view()]))].to_array().to_any())].to_object().to_any()
 }
