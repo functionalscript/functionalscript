@@ -1,25 +1,74 @@
 # Function Text
 
-**Adopted:** in FunctionalScript VM execution, the default string representation
-of a function is source reconstructed from its associated EDAG, not the original
-source text. Original comments, formatting and identifier spellings need not
-survive. This applies to `String(f)` and every admitted indirect conversion
-that reaches the same default function representation, including conversions
-inside complete instruction patterns. It applies to exported functions too.
+FunctionalScript allows functions to be converted to strings, as JavaScript
+does. However, the resulting string may differ from the original function's
+source code.
 
-Running source directly on a JavaScript engine retains that host's function
-representation. Its text can differ from the FunctionalScript VM's, including
-when a JavaScript consumer reflects on an exported function. The
-ordinary runtime callables produced by runtime compilation are the same case:
-they expose their host's function text after EDAG reflection has been erased.
-Differences caused by using that text as a key, comparing it or branching on it are
-consequences of this exception, not a blanket waiver for unrelated results.
-Non-function conversion, other admitted function observations and source
-syntax retain their existing contracts. The exception alone admits no new
-syntax or API.
+```js
+export default String((a, b) => { /* sum */ return a + b; });
+```
 
-Function text renders code with captures represented by external slot names
-in signature order, including unused slots. It does not serialize captured
-values or instantiate their frames. Instances of the same function template
-have the same text even when their captures differ. The compiler's canonical
-spelling is deterministic.
+`fjs compile` gives `"($0,$1)=>$0+$1"`. A JavaScript engine gives the source as
+written, comment included.
+
+## String Representation
+
+On a FunctionalScript VM, the text of a function is rebuilt from the compiled
+function, not copied from the source. Comments, formatting and names need not
+survive.
+
+Every way of turning a function into a string gives that same text:
+
+| Source | Result for `f = (a) => a + 1` |
+|--------|-------------------------------|
+| `String(f)` | `"($0)=>$0+1"` |
+| `` `${f}` `` | the same |
+| `"" + f` | the same |
+| `f.toString()` | the same |
+| `[f].join()`, `[f].toString()` | the same |
+| `{ [f]: 1 }` | the key `"($0)=>$0+1"` |
+
+This holds for exported functions too.
+
+## JavaScript Compatibility
+
+A successful FunctionalScript program normally gives the same result as
+JavaScript ([compatibility](../compatibility/README.md)). Function text is a
+semantic exception to that rule: the same source run directly on a JavaScript
+engine gives that engine's text, and a JavaScript program that reads the text
+of an exported function sees the engine's text too.
+
+So a program that uses the text of a function, compares it, uses it as a key or
+branches on it, may give different results in FunctionalScript and JavaScript.
+The exception covers those differences and nothing else:
+
+- calling a function, and everything else a program can observe about it, keeps
+  its usual rules;
+- converting any other value to a string keeps its usual rules;
+- the exception adds no syntax and no API.
+
+## Captured Values
+
+The text describes the function's code, not the values it captures. A captured
+value appears as a placeholder name, such as `$0`. So two functions made by the
+same code have the same text, even when they capture different values:
+
+```js
+const make = x => () => x.value;
+
+const f = make({ value: 1 });
+const g = make({ value: 2 });
+
+export default [
+    f(),
+    g(),
+    String(f) === String(g)
+];
+```
+
+The result is `[1, 2, true]`: both texts are `"()=>$0.value"`.
+
+## Determinism
+
+The same compiler always gives the same text for the same function. The text
+is not a stable format: a later compiler version may spell it differently.

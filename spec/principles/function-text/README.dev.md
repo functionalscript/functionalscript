@@ -4,6 +4,19 @@
 
 ### Rendering
 
+- The status of this exception is **adopted**: it is a normative part of the
+  language.
+- Captures are rendered as external slot names in signature order, including
+  unused slots. The text does not serialize captured values or instantiate
+  their frames.
+- Functions compiled at run time into host functions expose their host's
+  function text, after the EDAG is no longer attached.
+- The exception applies to every admitted conversion that reaches a function's
+  default string representation, including conversions inside complete
+  instruction patterns.
+- Historical renderer output is not a compatibility format; the canonical
+  representation is deterministic for one compiler.
+
 A body with remaining `self` reads is rendered as a named function expression.
 This text need not be accepted by the FunctionalScript source parser. The Rust VM
 also answers `String(f)`, `f.toString()`, `'' + f` and `[f].toString()` with the
