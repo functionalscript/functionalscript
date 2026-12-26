@@ -48,4 +48,5 @@ pub const COMMANDS: &[&str] = &[
     "writeBytes",
     "writeExclusive",
     "writeFile",
+    "writeUtf8File",
 ];

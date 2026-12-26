@@ -6,7 +6,7 @@
  * @module
  */
 
-import type { All, Mkdir, ReadWhole, Readdir, ResolveFileModule, Rm, Write, WriteBytes, WriteFile } from '../effects/node/types.ts'
+import type { All, Mkdir, ReadWhole, Readdir, ResolveFileModule, Write, WriteUtf8File } from '../effects/node/types.ts'
 import type { Effect } from '../effects/types.ts'
 import type { Object as HostObject } from '../edag/host/types.ts'
 import type { SourceError } from './transpiler/types.ts'
@@ -43,7 +43,7 @@ export type _OutputWriter<T> = (path: string) => Effect<ReadWhole | ResolveFileM
  * The effect operations `compile` performs: file I/O and error output, and
  * the directory walk of the check it runs with no arguments.
  */
-export type _CompileOp = All | Mkdir | ReadWhole | Readdir | ResolveFileModule | Rm | WriteBytes | WriteFile | Write
+export type _CompileOp = All | Mkdir | ReadWhole | Readdir | ResolveFileModule | WriteUtf8File | Write
 
 /**
  * What the no-argument check holds between files: the `.f.js` files it read,

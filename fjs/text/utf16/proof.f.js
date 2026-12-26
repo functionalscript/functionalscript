@@ -14,6 +14,7 @@ import {
     codeUnitToString,
     floorCodePointBoundary,
     isWellFormed,
+    toWellFormed,
     codePoints,
     utf16Decoder,
 } from './module.f.js'
@@ -228,6 +229,23 @@ export const proof = {
             loneHigh: () => codePoints('\uD800'),
             loneLow: () => codePoints('a\uDC00'),
         },
+    },
+    toWellFormed: () => {
+        /** @type {readonly (readonly [string, string])[]} */
+        const cases = [
+            ['', ''],
+            ['abc', 'abc'],
+            ['a\u{1F600}b', 'a\u{1F600}b'],
+            ['\ud83d', '\ufffd'],
+            ['\ude00', '\ufffd'],
+            ['a\ud83db', 'a\ufffdb'],
+            ['\ude00\ud83d', '\ufffd\ufffd'],
+            ['\ud83d\ud83d\ude00\ude00', '\ufffd\u{1F600}\ufffd'],
+        ]
+        for (const [s, expected] of cases) {
+            assertEq(toWellFormed(s), expected)
+            assertEq(toWellFormed(s) === s, isWellFormed(s))
+        }
     },
     isWellFormed: () => {
         assertEq(isWellFormed(''), true)

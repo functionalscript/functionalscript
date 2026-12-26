@@ -21,7 +21,7 @@
  * @module
  *
  * @import { Effect, IoChannel } from '../../effects/types.ts'
- * @import { Access, NodeProgramOptions, ReadFile, Rm, Write, WriteBytes, WriteFile } from '../../effects/node/types.ts'
+ * @import { Access, NodeProgramOptions, ReadFile, Write, WriteUtf8File } from '../../effects/node/types.ts'
  * @import { Build } from '../page/types.ts'
  */
 
@@ -34,7 +34,7 @@ import { _readBuild } from '../module.f.js'
 /**
  * The four files, written for `build`.
  *
- * @type {(build: Build) => Effect<Rm | WriteBytes | WriteFile, void, IoChannel>}
+ * @type {(build: Build) => Effect<WriteUtf8File, void, IoChannel>}
  */
 export const writeRustdocBars = build => {
     const headWritten = writeUtf8File(rustdocHeadPath, rustdocHead(build))
@@ -43,7 +43,7 @@ export const writeRustdocBars = build => {
     return step(footerWritten, () => writeUtf8File(rustdocStylesheetPath, rustdocStylesheet))
 }
 
-/** @type {(options: NodeProgramOptions) => Effect<Access | ReadFile | Rm | Write | WriteBytes | WriteFile, 0, number>} */
+/** @type {(options: NodeProgramOptions) => Effect<Access | ReadFile | Write | WriteUtf8File, 0, number>} */
 export const main = ({ env }) => {
     const build = _readBuild(env)
     const written = step(build, writeRustdocBars)
