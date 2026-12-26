@@ -1,10 +1,13 @@
 # Compatibility with JavaScript
 
-FunctionalScript is a subset of JavaScript, not a language that resembles it.
-Every accepted FunctionalScript module must be valid JavaScript ES module
-source, including lexical restrictions and early errors. Check the original
-text, not text repaired or stripped by a transpiler. Nothing has to be preprocessed for `node`, `deno`, `bun`, or a browser to parse
-a `.f.js` file: the file is already JavaScript.
+FunctionalScript is a subset of JavaScript. FunctionalScript compatibility
+applies to the original source code, without preprocessing or transpilation.
+
+## Guarantees
+
+Every accepted FunctionalScript module is valid JavaScript ES module source,
+including lexical restrictions and early errors: `node`, `deno`, `bun` or a
+browser parses a `.f.js` file as it is.
 
 FunctionalScript also guarantees that:
 
@@ -14,11 +17,15 @@ FunctionalScript also guarantees that:
    except for explicitly specified semantic exceptions. This includes later
    observations through exported functions, not just the initial module value.
 
+## Observable Results
+
 The observable result of a program is the serializable data it returns.
 Differences in the representation of compiled code, such as function names or
 source text, do not constitute a compatibility issue in themselves.
 Compatibility is determined by the observable results of executing the same
 program in a FunctionalScript VM and a JavaScript engine.
+
+## Execution Profiles
 
 Each execution profile specifies the ECMAScript environment and module
 resolution rules. Semantic exceptions must explicitly identify the execution
@@ -27,8 +34,9 @@ Unsupported constructs may be rejected, and an accepted program may fail, but it
 must never succeed with a result that differs from JavaScript's, except where
 explicitly defined otherwise.
 
-Compatibility is one-way: every FunctionalScript module is valid JavaScript, but
-most JavaScript programs are not FunctionalScript. The language uses a whitelist
+## Supported Constructs
+
+Most JavaScript programs are not FunctionalScript. The language uses a whitelist
 of complete semantic patterns rather than individual operations. An
 otherwise-forbidden JavaScript construct may be allowed as part of a recognized
 pattern that lowers to a FunctionalScript primitive, such as the bracketed
