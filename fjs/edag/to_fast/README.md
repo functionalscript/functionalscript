@@ -66,7 +66,7 @@ Implicit spread expansion, key conversion and a member call's lookup are no
 barriers before the operands that follow them: those operands are evaluated
 whenever the implicit step completes, so establishing one of them first changes
 only which failure is met first
-([failure is one outcome](../../../spec/principles/README.md#failure-is-one-outcome)).
+([failure is one outcome](../../../spec/principles/failure/README.md)).
 An operation's own execution, a call or a coercion, and a lazily selected
 operand remain barriers.
 A later snapshot cannot claim a dependency reachable from an earlier planned
@@ -139,6 +139,24 @@ graph/text fixed-point contract. These cases, redundant comma anchors and the
 pure lazy splitting above are excluded from a claim of raw graph identity.
 Existing canonical and normalized domains retain their documented graph/text
 stabilization contracts.
+
+## Nested regions
+
+A branch inside a branch is a region inside a region, and each asks which
+nodes below it are shared and by which of its lazy operands. Walking all that
+is below at every depth is quadratic in a chain of early returns or a `switch`.
+[`parts`](parts/module.f.js) walks the lazy operands of a region in turn and
+stops when one is left. What that one holds follows by subtraction from the
+places counted for the whole region, and its own region takes the difference
+over instead of counting. So a node is walked again only in an operand no
+larger than the one left: a logarithm of times, however deep the branches are.
+A region without a repeated node has none below it either, and nothing there is
+counted. What the established bindings evaluate is carried from region to
+region in the same way.
+
+An operand evaluated whatever is selected is not covered: `g(1, g(2, g(3,
+[z, z])))`, a chain of calls around one shared value, still scans the rest of
+the chain at each call.
 
 ## Tail-call eligibility
 

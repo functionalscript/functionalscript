@@ -1,7 +1,9 @@
 /**
  * The C emitter: a module that the [checker](../check/module.f.js) took, as
- * the text of one C translation unit, which clang or gcc compiles
- * ([c-backend.md](../../../doc/sasha-gil/ir/c-backend.md), slices c1 to c3).
+ * the text of one C translation unit, or of several (`emitUnits`), which
+ * clang or gcc compiles
+ * ([c-backend.md](../../../doc/sasha-gil/ir/c-backend.md), slices c1 to c3
+ * and c6).
  *
  * It reads the types that the checker answered, as the
  * [WASM emitter](../wasm/module.f.js) does, and maps each to what C has:
@@ -99,15 +101,26 @@
  *   `fjsm_load32` and the like, `memcpy`s at `fjsm_memory` plus the
  *   address, so an address past the memory faults, as it traps in WASM,
  *   with no check in the code; `copy` checks both ranges first.
- * - **A string literal is a static that `fjs_start` sets**, once for each
- *   type and spelling: to its bits where its type's encoding packs it short,
- *   to its encoding's static tag ORed with the address of a block of the
- *   data segment, its length then its UTF-16 units, eight-aligned, where it
- *   is longer, and else to what the type's maker, a function of the host,
- *   answers of the address and the count of its units in the segment.
+ * - **A string literal is a static**, once for each type and spelling: its
+ *   bits where its type's encoding packs it short, its encoding's static
+ *   tag ORed with the address of a block of the data segment, its length
+ *   then its UTF-16 units, eight-aligned, where it is longer, and else, set
+ *   by `fjs_start`, what the type's maker, a function of the host, answers
+ *   of the address and the count of its units in the segment.
  *
- * The emitter refuses a module that exports a name that is no C
- * identifier, or `start`, since `fjs_start` starts the program.
+ * What a C compiler can not see by itself, the C says:
+ *
+ * - **A constant or a string literal whose value is known** before the
+ *   program runs ([`known`](./known/module.f.js)) is a `static const`, not
+ *   a static that `fjs_init` or `fjs_start` sets.
+ * - **A function that only computes, or only reads**, has
+ *   `__attribute__((const))` or `__attribute__((pure))` on its prototype
+ *   ([`effects`](./effects/module.f.js)).
+ * - **A test of a tag above bit 31**, `(x & mask) == tag`, is a test of the
+ *   field shifted down, so that a chain of them is a test of a range.
+ *
+ * The emitter refuses a module that exports `start`, since `fjs_start`
+ * starts the program.
  *
  * @module
  *
@@ -115,7 +128,8 @@
  * @import { Result } from '../../types/result/types.ts'
  * @import { OrderedMap } from '../../types/ordered_map/types.ts'
  * @import { List } from '../../types/list/types.ts'
- * @import { _CType, _Callee, _Code, _Constant, _Decl, _EmitTerm, _Env, _Literal, _Local, _Sealed, _Sequence, _Target } from './private.ts'
+ * @import { _CType, _Callee, _Code, _Constant, _Decl, _EmitTerm, _Env, _Literal, _Local, _Pieces, _Sealed, _Sequence, _Target } from './private.ts'
+ * @import { Known } from './known/types.ts'
  */
 
 import { assert, assertNotNullish } from '../../asserts/module.f.js'
@@ -127,6 +141,8 @@ import { concat } from '../../types/list/module.f.js'
 import { stringToList } from '../../text/utf16/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
 import { asInt, compareIn, definedBy, equal, fits, i, inside, interfacesOf, never, u } from '../module.f.js'
+import { effectsOf } from './effects/module.f.js'
+import { knownOf } from './known/module.f.js'
 
 // types
 
@@ -182,8 +198,35 @@ const sanitize = s => s.split('').map(c => identifierChar(c) ? c : '_').join('')
  */
 const encoded = s => s.split('').map(c => identifierChar(c) && c !== '_' ? c : `_${c.charCodeAt(0).toString(16)}_`).join('')
 
-/** Whether a name is a C identifier, which an export's name must be. @type {(s: string) => boolean} */
+/** Whether a name is a C identifier. @type {(s: string) => boolean} */
 const isIdentifier = s => s.length > 0 && !(s[0] >= '0' && s[0] <= '9') && s.split('').every(identifierChar)
+
+/**
+ * The names whose `fjs_` name is not an export's: the emitter's own, in
+ * `program.h`, and the C host's, in [`host.h`](./host/host.h) and
+ * [`effects.h`](./host/effects.h), which a program is built with. `start` is
+ * not here, since `refusal` takes it not.
+ *
+ * @type {readonly string[]}
+ */
+const reserved = [
+    'catch', 'fail', 'memory_base', 'trap_reason',
+    'array', 'bigint', 'bigint_i64', 'number', 'object', 'root', 'string', 'string_ascii', 'thrown', 'write',
+    'is_function', 'kind', 'units',
+    'exit_code', 'options', 'run_effect', 'string_utf8',
+]
+
+/**
+ * The C name of an export: `fjs_` and its name where that is a C
+ * identifier that is not `reserved`, as `fjs_max`, and else `fjsx_` and its
+ * name `encoded`, as `fjsx_any_2e_host_5f_kind` of `any.host_kind` and
+ * `fjsx_write` of `write`. No `fjsx_` name starts with `fjs_`, so no two
+ * exports share a C name, and none has the name of a part of the program or
+ * its host.
+ *
+ * @type {(name: string) => string}
+ */
+export const exportName = name => isIdentifier(name) && !reserved.includes(name) ? `fjs_${name}` : `fjsx_${encoded(name)}`
 
 /** The C local of the name at `k`, the `k`th that its function declares. @type {(k: number, name: string) => string} */
 const localName = (k, name) => `v${k}_${sanitize(name)}`
@@ -393,13 +436,47 @@ const truncSat = (t, x) => {
 /** One value of an operator's operands, by its index. @type {(each: readonly (readonly string[])[], k: number) => string} */
 const operand = (each, k) => each[Number(k)][0]
 
+/** How many of the low bits of a positive integer are zeros, from `k` on. @type {(x: bigint, k: bigint) => bigint} */
+const lowZeros = (x, k) => ((x >> k) & 1n) === 1n ? k : lowZeros(x, k + 1n)
+
+/** The integer of a typed literal, or `null`. @type {(x: Typed) => bigint | null} */
+const integerOf = ([, t]) => t[0] === 'lit' && typeof t[2] === 'bigint' ? t[2] : null
+
+/** A literal of its own range. @type {(v: bigint) => Typed} */
+const exactly = v => [['int', v, v], ['lit', ['int', v, v], v]]
+
+/**
+ * The operands of `eq` where it tests a field of a 64-bit word by a mask,
+ * `(x & mask) == tag`, as those of the test of the field shifted down,
+ * `((x >> k) & low) == (tag >> k)`: a C compiler tests a chain of such tags
+ * as a range, and each constant is small. Only for a mask that is one run
+ * of bits, reaches past bit 31, and holds every bit of the tag.
+ *
+ * @type {(args: readonly Typed[]) => readonly Typed[]}
+ */
+const fieldTest = args => {
+    const [[, x], tagged] = args
+    const tag = integerOf(tagged)
+    if (x[0] !== 'op' || x[1] !== 'and' || tag === null) { return args }
+    const [word, masked] = x[2]
+    const mask = integerOf(masked)
+    if (mask === null || mask <= 0xffff_ffffn || tag < 0n || (tag & mask) !== tag) { return args }
+    const k = lowZeros(mask, 0n)
+    const low = mask >> k
+    if (k === 0n || (low & (low + 1n)) !== 0n) { return args }
+    /** @type {Typed} */
+    const field = [['int', 0n, low], ['op', 'and', [[u(64), ['op', 'shr', [word, exactly(k)]]], exactly(low)]]]
+    return [field, exactly(tag >> k)]
+}
+
 /**
  * An operator: its operands, each a value of the type that it runs in, then
  * the C expression, cast to the result's type.
  *
  * @type {(emitTerm: _EmitTerm, env: _Env, type: Type, name: OpName, args: readonly Typed[]) => _Code}
  */
-const operator = (emitTerm, env, type, name, args) => {
+const operator = (emitTerm, env, type, name, given) => {
+    const args = name === 'eq' ? fieldTest(given) : given
     /** The operands as values of `types`, then `f` of their expressions. @type {(types: readonly Type[], f: (each: readonly (readonly string[])[]) => string) => _Code} */
     const run = (types, f) => {
         const { code, each } = sequence(emitTerm, env, args.map((x, k) => /** @type {const} */ ([x, types[Number(k)]])))
@@ -631,7 +708,7 @@ const term = (env, [type, t]) => {
     switch (t[0]) {
         case 'lit': {
             const v = t[2]
-            // A string literal is the static that `fjs_start` sets.
+            // A string literal is a static of its own.
             return typeof v === 'string' ? values([assertNotNullish(at(literalKey(type, v))(env.literals))]) : valueOf(term, env, [type, t], type)
         }
         case 'get': {
@@ -718,38 +795,39 @@ const term = (env, [type, t]) => {
 // refusals
 
 
-/** Why the C emitter takes not a module, or `null`: one that exports a name that is no C identifier, or `start`, whose C name `fjs_start` is the program's start. @type {(m: Checked) => string | null} */
+/** Why the C emitter takes not a module, or `null`: one that exports `start`, whose C name `fjs_start` is the program's start. @type {(m: Checked) => string | null} */
 const refusal = m => {
-    const named = m.exports.find(x => !isIdentifier(x))
-    if (named !== undefined) { return `the export ${named} is no C identifier` }
     // The checker takes no function named `init`, the WASM module's own export, so only `start` would share an entry's name.
     return m.exports.includes('start') ? 'the export start would be fjs_start, which starts the program' : null
 }
 
 // functions and modules
 
-/**
- * The prelude of every translation unit: the C headers it needs, a note of
- * how to compile it, the catch point of traps, `fjs_fail`, and the helpers
- * that the functions call.
- */
-export const prelude = [
+/** The C headers that every translation unit includes, after a note of how to compile it. @type {readonly string[]} */
+const includes = [
     '/* Written by fjs/ir/c. Compile with -ffp-contract=off, so that a float operator rounds as WASM\'s does. */',
     '#include <stdint.h>',
     '#include <stdio.h>',
     '#include <stdlib.h>',
     '#include <string.h>',
     '#include <setjmp.h>',
-    '',
+]
+
+/** The catch point of traps, `fjsh_trap` and `fjs_fail`, defined, `fjsh_trap` with `linkage` before it. @type {(linkage: string) => readonly string[]} */
+const trapsDefined = linkage => [
     'sigjmp_buf *fjs_catch = 0;',
     'const char *fjs_trap_reason = 0;',
-    '__attribute__((noreturn, cold)) static void fjsh_trap(const char *where) {',
+    `__attribute__((noreturn, cold)) ${linkage}void fjsh_trap(const char *where) {`,
     '    fjs_trap_reason = where;',
     '    if (fjs_catch != 0) { siglongjmp(*fjs_catch, 1); }',
     '    fprintf(stderr, "trap with no catch: %s\\n", where);',
     '    abort();',
     '}',
     '__attribute__((noreturn, cold)) void fjs_fail(const char *why) { fjsh_trap(why); }',
+]
+
+/** The helpers that the functions call. @type {readonly string[]} */
+const helpers = [
     '__attribute__((unused)) static inline uint64_t fjsh_to_bits(double x) { uint64_t b; memcpy(&b, &x, sizeof b); return b; }',
     '__attribute__((unused)) static inline double fjsh_from_bits(uint64_t b) { double x; memcpy(&x, &b, sizeof x); return x; }',
     '__attribute__((unused)) static inline double fjsh_canon(double x) { return x != x ? fjsh_from_bits(UINT64_C(0x7ff8000000000000)) : x; }',
@@ -761,6 +839,28 @@ export const prelude = [
     '__attribute__((unused)) static inline uint32_t fjsh_clamp_u32(uint32_t v, uint32_t lo, uint32_t hi) { return v < lo ? lo : v > hi ? hi : v; }',
     '__attribute__((unused)) static inline int64_t fjsh_clamp_s64(int64_t v, int64_t lo, int64_t hi) { return v < lo ? lo : v > hi ? hi : v; }',
     '__attribute__((unused)) static inline uint64_t fjsh_clamp_u64(uint64_t v, uint64_t lo, uint64_t hi) { return v < lo ? lo : v > hi ? hi : v; }',
+]
+
+/**
+ * The prelude of a module that is one translation unit: the C headers it
+ * needs, a note of how to compile it, the catch point of traps, `fjs_fail`,
+ * and the helpers that the functions call.
+ */
+export const prelude = [...includes, ...trapsDefined('static '), ...helpers].join('\n')
+
+/**
+ * The prelude of the shared header of a module of several translation
+ * units: what `prelude` defines, declared, and the helpers, which each unit
+ * has of its own.
+ */
+const sharedPrelude = [
+    ...includes,
+    '',
+    'extern sigjmp_buf *fjs_catch;',
+    'extern const char *fjs_trap_reason;',
+    '__attribute__((noreturn, cold)) void fjsh_trap(const char *where);',
+    '__attribute__((noreturn, cold)) void fjs_fail(const char *why);',
+    ...helpers,
 ].join('\n')
 
 /** The bytes of a page of the memory, as WASM's. @type {number} */
@@ -792,17 +892,25 @@ const maxPages = 0x1_0000
  * `fjsm_check`, as WASM's engine does, so that a load whose value nothing
  * uses traps too (choice C2, debug A).
  *
- * @type {(debug: boolean) => string}
+ * Where `part` is `header` or `owner`, the memory of a module of several
+ * translation units: what the shared header declares, and the helpers that
+ * each unit has of its own, or what the unit that owns the state defines.
+ *
+ * @type {(debug: boolean, part?: 'unit' | 'header' | 'owner') => string}
  */
-const memoryText = debug => {
+const memoryText = (debug, part = 'unit') => {
     /** What a load or a store of `n` bytes checks first: in a debug build, its address. @type {(n: number) => string} */
     const check = n => debug ? `fjsm_check(a, ${n}); ` : ''
-    return [
-        '#include <signal.h>',
-        '#include <sys/mman.h>',
-        '',
-        'static uint8_t *fjsm_memory = 0;',
-        'static uint32_t fjsm_pages = 0;',
+    const linkage = part === 'unit' ? 'static ' : ''
+    /** @type {readonly string[]} */
+    const head = ['#include <signal.h>', '#include <sys/mman.h>', '']
+    /** @type {readonly string[]} */
+    const state = [
+        `${linkage}uint8_t *fjsm_memory = 0;`,
+        `${linkage}uint32_t fjsm_pages = 0;`,
+    ]
+    /** @type {readonly string[]} */
+    const owned = [
         'static struct sigaction fjsm_before[2];',
         '__attribute__((unused)) static void fjsm_fault(int s, siginfo_t *info, void *context) {',
         '    uint8_t *a = (uint8_t *)info->si_addr;',
@@ -821,7 +929,7 @@ const memoryText = debug => {
         '    signal(s, SIG_DFL);',
         '    raise(s);',
         '}',
-        `__attribute__((unused)) static int32_t fjsm_grow(uint32_t n) {`,
+        `__attribute__((unused)) ${linkage}int32_t fjsm_grow(uint32_t n) {`,
         '    uint32_t old = fjsm_pages;',
         `    if ((uint64_t)old + n > UINT64_C(${maxPages})) { return -1; }`,
         `    if (n != 0 && mprotect(fjsm_memory + (size_t)old * ${pageBytes}, (size_t)n * ${pageBytes}, PROT_READ | PROT_WRITE) != 0) { return -1; }`,
@@ -835,12 +943,17 @@ const memoryText = debug => {
         '    struct sigaction fault;',
         '    memset(&fault, 0, sizeof fault);',
         '    fault.sa_sigaction = fjsm_fault;',
-        '    fault.sa_flags = SA_SIGINFO | SA_NODEFER;',
+        '    // on the thread\'s alternate stack where it has one, so that a stack overflow reaches the handler before ours too',
+        '    fault.sa_flags = SA_SIGINFO | SA_NODEFER | SA_ONSTACK;',
         '    sigemptyset(&fault.sa_mask);',
         '    if (sigaction(SIGSEGV, &fault, &fjsm_before[0]) != 0 || sigaction(SIGBUS, &fault, &fjsm_before[1]) != 0) { fjsh_trap("memory: no handler of faults"); }',
         '    if (fjsm_grow(pages) < 0) { fjsh_trap("memory: no pages to start with"); }',
         '}',
-        '__attribute__((unused)) static inline uint32_t fjsm_size(void) { return fjsm_pages; }',
+    ]
+    const size = /** @type {const} */ ('__attribute__((unused)) static inline uint32_t fjsm_size(void) { return fjsm_pages; }')
+    const base = 'uint8_t *fjs_memory_base(void) { return fjsm_memory; }'
+    /** @type {readonly string[]} */
+    const accesses = [
         ...(debug ? [`static inline void fjsm_check(uint32_t a, uint32_t n) { if ((uint64_t)a + n > (uint64_t)fjsm_pages * ${pageBytes}) { fjsh_trap("memory: out of bounds"); } }`] : []),
         `__attribute__((unused)) static inline uint32_t fjsm_load8(uint32_t a) { ${check(1)}uint8_t v; memcpy(&v, fjsm_memory + a, 1); return v; }`,
         `__attribute__((unused)) static inline uint32_t fjsm_load16(uint32_t a) { ${check(2)}uint16_t v; memcpy(&v, fjsm_memory + a, 2); return v; }`,
@@ -856,7 +969,11 @@ const memoryText = debug => {
         '    memmove(fjsm_memory + to, fjsm_memory + from, n);',
         '}',
         '_Static_assert(__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__, "the memory of fjs/ir/c is little-endian, as the memory of WASM is");',
-    ].join('\n')
+    ]
+    const lines = part === 'unit' ? [...head, ...state, ...owned, size, base, ...accesses]
+        : part === 'owner' ? [...head, ...state, ...owned, base]
+        : ['extern uint8_t *fjsm_memory;', 'extern uint32_t fjsm_pages;', 'int32_t fjsm_grow(uint32_t n);', size, ...accesses]
+    return lines.join('\n')
 }
 
 /** The memory of a release build. */
@@ -978,24 +1095,17 @@ const literalsIn = (interfaces, sealed, m) => {
  * a memory, it reserves
  * the memory and lets the program touch as many pages as hold the data
  * segment at `data_base`, at least one, copies the segment there, and sets
- * each string literal's static: by its maker, or to its bits, ORed with
- * its block's address where it has one.
+ * the static of each string literal that has a maker.
  *
- * @type {(sealed: _Sealed, literals: readonly _Literal[], bytes: readonly number[]) => string}
+ * @type {(literals: readonly _Literal[], bytes: readonly number[]) => string}
  */
-const startText = (sealed, literals, bytes) => {
+const startText = (literals, bytes) => {
     const pages = Math.max(1, Math.ceil((dataBase + bytes.length) / pageBytes))
     return [
         'void fjs_start(void) {',
         `    fjsm_reserve(UINT32_C(${pages}));`,
         ...(bytes.length === 0 ? [] : [`    memcpy(fjsm_memory + ${dataBase}, fjsd_data, ${bytes.length});`]),
-        ...literals.map(x => {
-            const ct = ctype(sealed, x.type)
-            const value = x.maker !== null ? `${x.maker}(UINT32_C(${x.address}), UINT32_C(${x.units}))`
-                : x.block ? `${intLiteral(ct, assertNotNullish(x.bits))} | (${ct})UINT32_C(${x.address})`
-                : intLiteral(ct, assertNotNullish(x.bits))
-            return `    ${x.symbol} = ${value};`
-        }),
+        ...literals.flatMap(x => x.maker === null ? [] : [`    ${x.symbol} = ${x.maker}(UINT32_C(${x.address}), UINT32_C(${x.units}));`]),
         '}',
     ].join('\n')
 }
@@ -1023,14 +1133,14 @@ const constantNames = (prefix, name, t) => scalars(name, t).map(([x]) => `${pref
 const codesOf = ([, t]) => t[0] === 'code' ? [t[1]] : inside(t).reduce((list, x) => concat(list)(codesOf(x)), /** @type {List<string>} */ (null))
 
 /**
- * `init`, which evaluates each constant of the module in its order into
+ * `init`, which evaluates each constant of the module that is not `known`, in its order, into
  * its statics, its trap sites named for the constant, and sets a guarded
  * constant's `ready` flag after it.
  *
- * @type {(env: _Env, constants: Checked['constants']) => string}
+ * @type {(env: _Env, constants: Checked['constants'], known: OrderedMap<Known>) => string}
  */
-const initText = (env, constants) => {
-    const code = constants.reduce((done, [name, c]) => {
+const initText = (env, constants, known) => {
+    const code = constants.filter(([name]) => at(name)(known) === null).reduce((done, [name, c]) => {
         const [names, , ready] = assertNotNullish(at(name)(assertNotNullish(at('self')(env.constants))))
         const v = valueOf(term, { ...after(env, done.taken), where: name }, c.value, c.type)
         // The checker takes no constant whose term gives no value.
@@ -1041,20 +1151,17 @@ const initText = (env, constants) => {
 }
 
 /**
- * A module that the checker took as the text of one C translation unit: the
- * prelude; a declaration of each function and constant of an interface that
- * it imports, which the host gives; the statics of its constants, and the
- * `ready` flag of each guarded one; a prototype of each of its functions;
- * the table of the functions whose code it takes, with the signature of
- * each; each function; `fjs_start`, which every module has, empty where
- * it has no memory; then `fjs_init`, where it has constants. Or why the C
- * emitter takes not the module. A `debug` build checks each address of the
- * memory before it reads or writes there; a release build, the default,
- * leans on the guard pages (choice C3).
+ * The pieces of the C of a module that the checker took, which `emit` and
+ * `emitUnits` lay out: whether it has a memory, the declarations of what
+ * the host gives, the constants and literals whose value is known, its
+ * state, as `type name` each, the data segment, the
+ * prototype of each function, with `linkage` before one that is not exported,
+ * the table's declarations and values, each function's text by its name,
+ * `fjs_start` and `fjs_init`. Or why the C emitter takes not the module.
  *
- * @type {(m: Checked, debug?: boolean) => Result<string, string>}
+ * @type {(m: Checked, debug: boolean, linkage: string) => Result<_Pieces, string>}
  */
-export const emit = (m, debug = false) => {
+const piecesOf = (m, debug, linkage) => {
     const why = refusal(m)
     if (why !== null) { return error(`${why}: not in the C emitter`) }
     const interfaces = interfacesOf(m)
@@ -1062,7 +1169,7 @@ export const emit = (m, debug = false) => {
     const sealed = fromEntries(interfaces.map(([name, x]) => /** @type {const} */ ([name, fromEntries(x.types)])))
     const exported = fromEntries(m.exports.map(x => /** @type {const} */ ([x, true])))
     const own = fromEntries(m.functions.map(([name, f], k) => /** @type {const} */ ([name, /** @type {_Callee} */ ({
-        symbol: at(name)(exported) !== null ? `fjs_${name}` : `f${k}_${sanitize(name)}`,
+        symbol: at(name)(exported) !== null ? exportName(name) : `f${k}_${sanitize(name)}`,
         params: f.params.map(([, x]) => x),
         result: f.result,
         returns: null,
@@ -1108,11 +1215,33 @@ export const emit = (m, debug = false) => {
             null,
         ])])))])),
     ])
-    const statics = m.constants.flatMap(([name, c]) => {
-        const [names, , ready] = assertNotNullish(at(name)(assertNotNullish(at('self')(constants))))
-        const ts = ctypes(sealed, c.type)
-        return [...names.map((x, k) => `static ${ts[Number(k)]} ${x} = 0;`), ...(ready === null ? [] : [`static uint32_t ${ready} = 0;`])]
-    })
+    // What no code sets, defined; then each static of the state, as `type name`: the scalars of each constant, its `ready` flag, each literal's.
+    const known = knownOf(m)
+    /** @type {readonly string[]} */
+    const fixed = [
+        ...m.constants.flatMap(([name, c]) => {
+            const v = at(name)(known)
+            if (v === null) { return [] }
+            // A known value is one scalar.
+            const [[x]] = assertNotNullish(at(name)(assertNotNullish(at('self')(constants))))
+            const [ct] = ctypes(sealed, c.type)
+            return [`${ct} ${x} = ${typeof v === 'number' ? floatLiteral(v) : intLiteral(ct, v)}`]
+        }),
+        ...literals.literals.flatMap(({ type, symbol, bits, block, address }) => {
+            const ct = ctype(sealed, type)
+            return bits === null ? [] : [`${ct} ${symbol} = ${intLiteral(ct, block ? bits | BigInt(address) : bits)}`]
+        }),
+    ].map(x => `__attribute__((unused)) static const ${x};`)
+    /** @type {readonly string[]} */
+    const state = [
+        ...m.constants.flatMap(([name, c]) => {
+            if (at(name)(known) !== null) { return [] }
+            const [names, , ready] = assertNotNullish(at(name)(assertNotNullish(at('self')(constants))))
+            const ts = ctypes(sealed, c.type)
+            return [...names.map((x, k) => `${ts[Number(k)]} ${x}`), ...(ready === null ? [] : [`uint32_t ${ready}`])]
+        }),
+        ...literals.literals.flatMap(({ type, symbol, bits }) => bits === null ? [`${ctype(sealed, type)} ${symbol}`] : []),
+    ]
     // The functions whose code a term takes, in the module's order, each once.
     const taken = fromEntries(toArray([...m.functions.map(([, f]) => f.body), ...m.constants.map(([, c]) => c.value)].reduce(
         (list, x) => concat(list)(codesOf(x)), /** @type {List<string>} */ (null))).map(x => /** @type {const} */ ([x, true])))
@@ -1122,17 +1251,24 @@ export const emit = (m, debug = false) => {
     const { numbered: signatures } = pointers.reduce(
         ({ numbered, count }, x) => at(x)(numbered) === null ? { numbered: setReplace(x)(count)(numbered), count: count + 1 } : { numbered, count },
         { numbered: /** @type {OrderedMap<number>} */ (empty), count: 0 })
-    const heads = m.functions.map(([name, f]) => `${at(name)(exported) !== null ? '' : 'static '}${headOf(sealed, assertNotNullish(at(name)(own)).symbol, f)}`)
+    const knownLiterals = fromEntries(literals.literals.flatMap(({ key, bits }) => bits === null ? [] : [/** @type {const} */ ([key, true])]))
+    const effects = effectsOf(m, debug, name => at(name)(known) !== null, ([type, t]) => t[0] === 'lit' && at(literalKey(type, `${t[2]}`))(knownLiterals) !== null)
+    const heads = m.functions.map(([name, f]) => `${at(name)(exported) !== null ? '' : linkage}${headOf(sealed, assertNotNullish(at(name)(own)).symbol, f)}`)
+    const prototypes = m.functions.map(([name], k) => {
+        const effect = at(name)(effects)
+        return `${effect === null ? '' : `__attribute__((${effect})) `}${heads[Number(k)]};`
+    })
     const { literals: made, bytes } = literals
     const memory = made.length > 0 || m.imports.some(([, x]) => x.instructions === true)
-    const data = [
-        ...made.map(x => `static ${ctype(sealed, x.type)} ${x.symbol} = 0;`),
-        ...(bytes.length === 0 ? [] : [`static const uint8_t fjsd_data[${bytes.length}] = {`, ...rows(bytes), '};']),
+    const data = bytes.length === 0 ? [] : [`static const uint8_t fjsd_data[${bytes.length}] = {`, ...rows(bytes), '};']
+    const tableDecls = referenced.length === 0 ? [] : [
+        `void (*const fjst_code[${referenced.length}])(void)`,
+        `const uint32_t fjst_signature[${referenced.length}]`,
     ]
-    const table = referenced.length === 0 ? [] : [
-        `static void (*const fjst_code[${referenced.length}])(void) = { ${referenced.map(([name]) => `(void (*)(void))${assertNotNullish(at(name)(own)).symbol}`).join(', ')} };`,
-        `static const uint32_t fjst_signature[${referenced.length}] = { ${pointers.map(x => `UINT32_C(${at(x)(signatures)})`).join(', ')} };`,
-        '',
+    /** @type {readonly string[]} */
+    const tableValues = [
+        `{ ${referenced.map(([name]) => `(void (*)(void))${assertNotNullish(at(name)(own)).symbol}`).join(', ')} }`,
+        `{ ${pointers.map(x => `UINT32_C(${at(x)(signatures)})`).join(', ')} }`,
     ]
     /** @type {_Env} */
     const env = {
@@ -1140,18 +1276,185 @@ export const emit = (m, debug = false) => {
         codes: fromEntries(referenced.map(([name], k) => /** @type {const} */ ([name, k]))), signatures, tableSize: referenced.length,
         literals: fromEntries(made.map(x => /** @type {const} */ ([x.key, x.symbol]))),
     }
-    const bodies = m.functions.map(([name, f], k) => functionText({ ...env, where: name }, f, heads[Number(k)]))
+    const bodies = m.functions.map(([name, f], k) => /** @type {const} */ ([name, functionText({ ...env, where: name }, f, heads[Number(k)])]))
+    return ok({
+        memory, externs, known: fixed, state, data, prototypes, tableDecls, tableValues, bodies,
+        start: memory ? startText(made, bytes) : 'void fjs_start(void) {\n}',
+        init: m.constants.length === 0 ? [] : [initText(env, m.constants, known)],
+    })
+}
+
+/**
+ * A module that the checker took as the text of one C translation unit: the
+ * prelude; a declaration of each function and constant of an interface that
+ * it imports, which the host gives; the statics of its constants, and the
+ * `ready` flag of each guarded one; a prototype of each of its functions;
+ * the table of the functions whose code it takes, with the signature of
+ * each; each function; `fjs_start`, which every module has, empty where
+ * it has no memory; then `fjs_init`, where it has constants. Or why the C
+ * emitter takes not the module. A `debug` build checks each address of the
+ * memory before it reads or writes there; a release build, the default,
+ * leans on the guard pages (choice C3).
+ *
+ * @type {(m: Checked, debug?: boolean) => Result<string, string>}
+ */
+export const emit = (m, debug = false) => {
+    const r = piecesOf(m, debug, 'static ')
+    if (r[0] === 'error') { return r }
+    const { memory, externs, known, state, data, prototypes, tableDecls, tableValues, bodies, start, init } = r[1]
+    const statics = state.map(x => `static ${x} = 0;`)
+    const table = tableDecls.length === 0 ? [] : [...tableDecls.map((x, k) => `static ${x} = ${tableValues[Number(k)]};`), '']
     return ok([
         prelude, '',
         ...(memory ? [memoryText(debug), ''] : []),
         ...(externs.length === 0 ? [] : [...externs, '']),
+        ...(known.length === 0 ? [] : [...known, '']),
         ...(statics.length === 0 ? [] : [...statics, '']),
         ...(data.length === 0 ? [] : [...data, '']),
-        ...heads.map(x => `${x};`), '',
+        ...prototypes, '',
         ...table,
-        bodies.join('\n\n'),
-        '', memory ? startText(sealed, made, bytes) : 'void fjs_start(void) {\n}',
-        ...(m.constants.length === 0 ? [] : ['', initText(env, m.constants)]),
+        bodies.map(([, x]) => x).join('\n\n'),
+        '', start,
+        ...init.flatMap(x => ['', x]),
+        '',
+    ].join('\n'))
+}
+
+/**
+ * Whether a file is a translation unit that {@link emitUnits} names:
+ * `program.c`, or `program.1.c` and on. A build takes each one that it finds
+ * in a directory, and what writes a module there removes the ones of
+ * another module first.
+ *
+ * @type {(file: string) => boolean}
+ */
+export const isUnitName = file => {
+    const [name, k, ...rest] = file.split('.')
+    if (name !== 'program') { return false }
+    if (rest.length === 0) { return k === 'c' }
+    const n = Number(k)
+    return rest.length === 1 && rest[0] === 'c' && Number.isInteger(n) && n > 0 && `${n}` === k
+}
+
+/** The name of the shared header of a module of several translation units. */
+const sharedHeader = /** @type {const} */ ('program.internal.h')
+
+/**
+ * Where to cut the functions of a module, in its order, in up to `count`
+ * runs of about the same bytes of C each, none empty: the index at which
+ * each run ends. A function is in the run in whose share of the bytes it
+ * starts.
+ *
+ * @type {(sizes: readonly number[], count: number) => readonly number[]}
+ */
+const runsOf = (sizes, count) => {
+    const starts = offsets(0, sizes)
+    const total = sizes.reduce((sum, n) => sum + n, 0)
+    const runs = sizes.map((_, k) => Math.floor(starts[Number(k)] * count / total))
+    return runs.flatMap((run, k) => k + 1 === runs.length || runs[Number(k + 1)] !== run ? [k + 1] : [])
+}
+
+/**
+ * A module that the checker took as the text of several C translation
+ * units, so that a C compiler compiles them at once: the shared header,
+ * `program.internal.h`, which declares the state, the table, each
+ * function, `fjs_start` and `fjs_init`, and has the helpers, which each unit
+ * gets a copy of; `program.c`, which owns the state: the statics, the table,
+ * the data segment, `fjs_start` and `fjs_init`; and up to `count` units of the functions, `program.1.c` and
+ * on, in the module's order, of about the same bytes of C each. Each file
+ * comes as its name and its text, and each function with the length of its
+ * C, by its name, so that a driver can tell which ones a C compiler takes
+ * long on. Or why the C emitter takes not the module.
+ *
+ * @type {(m: Checked, debug: boolean, count: number) => Result<{ readonly files: readonly (readonly [string, string])[], readonly sizes: readonly (readonly [string, number])[] }, string>}
+ */
+export const emitUnits = (m, debug, count) => {
+    const r = piecesOf(m, debug, '')
+    if (r[0] === 'error') { return r }
+    const { memory, externs, known, state, data, prototypes, tableDecls, tableValues, bodies, start, init } = r[1]
+    const shared = [
+        '#ifndef FJS_PROGRAM_INTERNAL_H',
+        '#define FJS_PROGRAM_INTERNAL_H',
+        sharedPrelude, '',
+        ...(memory ? [memoryText(debug, 'header'), ''] : []),
+        ...(externs.length === 0 ? [] : [...externs, '']),
+        ...(known.length === 0 ? [] : [...known, '']),
+        ...(state.length === 0 ? [] : [...state.map(x => `extern ${x};`), '']),
+        ...(tableDecls.length === 0 ? [] : [...tableDecls.map(x => `extern ${x};`), '']),
+        ...prototypes,
+        'void fjs_start(void);',
+        ...(init.length === 0 ? [] : ['void fjs_init(void);']),
+        '',
+        '#endif',
+        '',
+    ].join('\n')
+    const owner = [
+        `#include "${sharedHeader}"`, '',
+        ...trapsDefined(''), '',
+        ...(memory ? [memoryText(debug, 'owner'), ''] : []),
+        ...(state.length === 0 ? [] : [...state.map(x => `${x} = 0;`), '']),
+        ...(data.length === 0 ? [] : [...data, '']),
+        ...(tableDecls.length === 0 ? [] : [...tableDecls.map((x, k) => `${x} = ${tableValues[Number(k)]};`), '']),
+        start,
+        ...init.flatMap(x => ['', x]),
+        '',
+    ].join('\n')
+    const sizes = bodies.map(([name, x]) => /** @type {const} */ ([name, x.length]))
+    const ends = runsOf(sizes.map(([, n]) => n), count)
+    const units = ends.map((end, k) => /** @type {const} */ ([
+        `program.${k + 1}.c`,
+        [`#include "${sharedHeader}"`, '', bodies.slice(k === 0 ? 0 : ends[Number(k - 1)], end).map(([, x]) => x).join('\n\n'), ''].join('\n'),
+    ]))
+    return ok({ files: [[sharedHeader, shared], ['program.c', owner], ...units], sizes })
+}
+
+/**
+ * The header of a module's C, `program.h`, that a host includes: the catch
+ * point of traps, `fjs_trap_reason` and `fjs_fail`; `fjs_start`, which
+ * every module has; `fjs_memory_base`, where the module has a memory;
+ * `fjs_init`, where it has constants; the head of each function that it
+ * exports; and what the host gives: each function and constant of an
+ * interface that it imports, but the memory's, and each maker of a literal.
+ * Or why the C emitter takes not the module.
+ *
+ * @type {(m: Checked) => Result<string, string>}
+ */
+export const header = m => {
+    const why = refusal(m)
+    if (why !== null) { return error(`${why}: not in the C emitter`) }
+    const interfaces = interfacesOf(m)
+    /** @type {_Sealed} */
+    const sealed = fromEntries(interfaces.map(([name, x]) => /** @type {const} */ ([name, fromEntries(x.types)])))
+    const exported = fromEntries(m.exports.map(x => /** @type {const} */ ([x, true])))
+    const { literals } = literalsIn(interfaces, sealed, m)
+    const memory = literals.length > 0 || m.imports.some(([, x]) => x.instructions === true)
+    // What the host gives, as `emit` declares it: each function of an interface but the memory's, once, and each maker of a literal.
+    const given = [
+        ...m.imports.flatMap(([, x]) => x.instructions === true ? [] : x.functions.map(([name, f]) => `${headOf(sealed, importName(x.abi, name), f)};`)),
+        ...m.imports.flatMap(([, x]) => (x.constants ?? []).flatMap(([name, t]) => {
+            const types = ctypes(sealed, t)
+            return scalars(name, t).map(([y], k) => `extern const ${types[Number(k)]} ${importName(x.abi, y)};`)
+        })),
+        ...literals.flatMap(({ maker, type }) => maker === null ? [] : [`${headOf(sealed, maker, { params: [['p', u(32)], ['n', u(32)]], result: type })};`]),
+    ]
+    const firsts = fromEntries(given.map((x, k) => /** @type {const} */ ([x, k])).toReversed())
+    return ok([
+        '/* Written by fjs/ir/c: the entries of a program, for its host. */',
+        '#ifndef FJS_PROGRAM_H',
+        '#define FJS_PROGRAM_H',
+        '#include <stdint.h>',
+        '#include <setjmp.h>',
+        '',
+        'extern sigjmp_buf *fjs_catch;',
+        'extern const char *fjs_trap_reason;',
+        '__attribute__((noreturn)) void fjs_fail(const char *why);',
+        'void fjs_start(void);',
+        ...(memory ? ['uint8_t *fjs_memory_base(void);'] : []),
+        ...(m.constants.length === 0 ? [] : ['void fjs_init(void);']),
+        ...m.functions.flatMap(([name, f]) => at(name)(exported) === null ? [] : [`${headOf(sealed, exportName(name), f)};`]),
+        ...(given.length === 0 ? [] : ['', '/* What the host gives. */', ...given.filter((x, k) => at(x)(firsts) === k)]),
+        '',
+        '#endif',
         '',
     ].join('\n'))
 }

@@ -71,11 +71,18 @@
  *
  * @module
  *
+ * @import { List } from '../../types/list/types.ts'
+ * @import { Entry, OrderedMap } from '../../types/ordered_map/types.ts'
+ * @import { StringSet } from '../../types/string_set/types.ts'
  * @import { Fn, Match, Module, Term, Type } from '../types.ts'
  * @import { _Env, _Fact, _Label, _Local, _Site, _Source, _Split } from './private.ts'
  */
 
 import { assertNotNullish } from '../../asserts/module.f.js'
+import { toArray } from '../../types/list/alt/module.f.js'
+import { concat, map, reverse } from '../../types/list/module.f.js'
+import { at, entries, fromEntries, setReplace } from '../../types/ordered_map/module.f.js'
+import { contains, empty as noNames, fromValues as stringSet, set as add, values as names } from '../../types/string_set/module.f.js'
 import { any } from '../l0/module.f.js'
 import { collect, freshName } from '../module.f.js'
 
@@ -254,42 +261,46 @@ const readOf = (get, t) => {
 
 // the facts
 
+/** Lists one after the other, none of them copied. @type {(ls: readonly List<_Fact>[]) => List<_Fact>} */
+const joined = ls => ls.reduceRight((/** @type {List<_Fact>} */ tail, l) => concat(l)(tail), null)
+
 /**
  * The facts of a function and where its value may come from: `facts(get)`
  * of a term at `path`, where `ends` says whether the values of the arms
  * of a `match` are where the term's value comes from, as for a read, or
  * whether the term only passes on the value at the end of a chain of
- * `let`s, as a local's value does.
+ * `let`s, as a local's value does. The facts are a list of the lists of
+ * the parts, so a term copies none that a part of it has.
  *
- * @type {(get: string, widens: readonly string[]) => (t: Term, path: string, env: _Env, ends: boolean) => readonly [readonly _Source[], readonly _Fact[]]}
+ * @type {(get: string, widens: readonly string[]) => (t: Term, path: string, env: _Env, ends: boolean) => readonly [readonly _Source[], List<_Fact>]}
  */
 const facts = (get, widens) => {
     /** @type {readonly _Source[]} */
     const opaque = [['opaque']]
-    /** @type {(t: Term, path: string, env: _Env, ends: boolean) => readonly [readonly _Source[], readonly _Fact[]]} */
+    /** @type {(t: Term, path: string, env: _Env, ends: boolean) => readonly [readonly _Source[], List<_Fact>]} */
     const of = (t, path, env, ends) => {
         /**
          * The facts of a term whose value is used where `use` says: each
          * source of it escapes, or flows into a local.
          *
-         * @type {(t: Term, path: string, env: _Env, use: string | null) => readonly _Fact[]}
+         * @type {(t: Term, path: string, env: _Env, use: string | null) => List<_Fact>}
          */
         const used = (t, path, env, use) => {
             const [from, fs] = of(t, path, env, use === null)
-            return [...fs, ...from.map(s => /** @type {_Fact} */ (use === null ? ['escape', s] : ['def', use, s]))]
+            return concat(fs)(from.map(s => /** @type {_Fact} */ (use === null ? ['escape', s] : ['def', use, s])))
         }
-        /** The facts of terms whose values escape, at `path` and their index. @type {(ts: readonly Term[], path: string, env: _Env) => readonly _Fact[]} */
-        const all = (ts, path, env) => ts.flatMap((x, j) => used(x, `${path}/${j}`, env, null))
+        /** The facts of terms whose values escape, at `path` and their index. @type {(ts: readonly Term[], path: string, env: _Env) => List<_Fact>} */
+        const all = (ts, path, env) => joined(ts.map((x, j) => used(x, `${path}/${j}`, env, null)))
         const site = siteOf(widens, t)
         if (site !== null) {
             /** @type {_Fact} */
             const fact = ['site', path, keysOf(site), site.every(([, x]) => isPure(x))]
-            return [[['site', path, keysOf(site)]], [fact, ...site.flatMap(([, x], j) => used(x, `${path}/s${j}`, env, null))]]
+            return [[['site', path, keysOf(site)]], joined([[fact], ...site.map(([, x], j) => used(x, `${path}/s${j}`, env, null))])]
         }
         const read = readOf(get, t)
         if (read !== null) {
             const [from, fs] = of(read[0], `${path}/0`, env, true)
-            return [opaque, [...fs, ['read', path, read[1], from]]]
+            return [opaque, concat(fs)([['read', path, read[1], from]])]
         }
         switch (t[0]) {
             case 'get': {
@@ -299,28 +310,28 @@ const facts = (get, widens) => {
             case 'let': {
                 const value = used(t[2], `${path}/v`, env, path)
                 const [from, fs] = of(t[3], `${path}/b`, bind(env, [t[1], path, t[1]]), ends)
-                return [from, [['local', path, 'split'], ...value, ...fs]]
+                return [from, joined([[['local', path, 'split']], value, fs])]
             }
             case 'match': {
                 const operand = used(t[1], `${path}/e`, env, null)
-                if (!ends) { return [opaque, [...operand, ...t[2].flatMap(([, binder, x], j) => used(x, `${path}/a${j}`, binder === null ? env : bind(env, [binder, `${path}/a${j}x`, binder]), null))]] }
+                if (!ends) { return [opaque, joined([operand, ...t[2].map(([, binder, x], j) => used(x, `${path}/a${j}`, binder === null ? env : bind(env, [binder, `${path}/a${j}x`, binder]), null))])] }
                 const arms = t[2].map(([, binder, x], j) => {
                     const id = `${path}/a${j}x`
                     const inner = binder === null ? env : bind(env, [binder, id, binder])
                     const [from, fs] = of(x, `${path}/a${j}`, inner, true)
-                    return /** @type {const} */ ([from, binder === null ? fs : [/** @type {_Fact} */ (['local', id, 'other']), ...fs]])
+                    return /** @type {const} */ ([from, binder === null ? fs : concat([/** @type {_Fact} */ (['local', id, 'other'])])(fs)])
                 })
-                return [arms.flatMap(([from]) => from), [...operand, ...arms.flatMap(([, fs]) => fs)]]
+                return [arms.flatMap(([from]) => from), joined([operand, ...arms.map(([, fs]) => fs)])]
             }
             case 'loop': {
                 const params = t[2].map(([k], j) => /** @type {_Local} */ ([k, `${path}#${j}`, k]))
                 const moved = !movable(widens)(t[2].map(([, , x]) => x))
-                const firsts = t[2].flatMap(([, , x], j) => used(x, `${path}/f${j}`, env, params[Number(j)][1]))
+                const firsts = t[2].map(([, , x], j) => used(x, `${path}/f${j}`, env, params[Number(j)][1]))
                 const inner = label_(params.reduce(bind, env), [t[1], params])
                 const [from, fs] = of(t[3], `${path}/b`, inner, ends)
                 /** @type {readonly _Fact[]} */
                 const own = params.flatMap(([, id]) => [/** @type {_Fact} */ (['local', id, 'split']), ...(moved ? [/** @type {_Fact} */ (['bad', id])] : [])])
-                return [ends ? from : opaque, [...own, ...firsts, ...(ends ? fs : [...fs, ...from.map(s => /** @type {_Fact} */ (['escape', s]))])]]
+                return [ends ? from : opaque, joined([own, ...firsts, fs, ends ? null : from.map(s => /** @type {_Fact} */ (['escape', s]))])]
             }
             case 'br': {
                 const target = env.labels.find(([k]) => k === t[1])
@@ -328,14 +339,14 @@ const facts = (get, widens) => {
                 const e = t[2]
                 if (params === null) { return [[], used(e, `${path}/v`, env, null)] }
                 // a loop's next state that is not a product of its parameters: none of them splits
-                if (e[0] !== 'make') { return [[], [...params.map(([, id]) => /** @type {_Fact} */ (['bad', id])), ...used(e, `${path}/v`, env, null)]] }
+                if (e[0] !== 'make') { return [[], concat(params.map(([, id]) => /** @type {_Fact} */ (['bad', id])))(used(e, `${path}/v`, env, null))] }
                 const moved = !movable(widens)(e[1].map(([, x]) => x))
                 /** @type {readonly _Fact[]} */
                 const bad = moved ? params.map(([, id]) => /** @type {_Fact} */ (['bad', id])) : []
-                return [[], [...bad, ...e[1].flatMap(([k, x], j) => {
+                return [[], joined([bad, ...e[1].map(([k, x], j) => {
                     const p = params.find(([name]) => name === k)
                     return used(x, `${path}/v${j}`, env, p === undefined ? null : p[1])
-                })]]
+                })])]
             }
             case 'block': {
                 // A pass-owned widen must not hide a later read's sources: after
@@ -362,11 +373,51 @@ const facts = (get, widens) => {
 
 // what to split
 
-/** Whether a source is one of these. @type {(a: _Source, b: _Source) => boolean} */
-const sameSource = (a, b) => a[0] === b[0] && (a[0] === 'opaque' || a[1] === b[1])
+/** A source as one text, the same for the same source. @type {(s: _Source) => string} */
+const sourceText = s => s[0] === 'opaque' ? s[0] : `${s[0]}:${s[1]}`
+
+/**
+ * Whether a fact has an object where it may be split: as what a local takes,
+ * or as what a read reads. The keys of every local that `solve` splits, and
+ * of every read, are those of such an object, so where no fact has one there
+ * is nothing to solve.
+ *
+ * @type {(f: _Fact) => boolean}
+ */
+const offered = f => f[0] === 'def' ? f[2][0] === 'site' : f[0] === 'read' && f[3].some(s => s[0] === 'site')
 
 /** The keys of a list, as one text, to compare. @type {(keys: readonly string[]) => string} */
 const keyText = keys => keys.map(k => `${k.length}:${k}`).join('')
+
+/** The values that a local takes, in order, from the last one first. @type {(e: Entry<List<_Source>>) => Entry<readonly _Source[]>} */
+const inOrder = ([target, taken]) => [target, toArray(reverse(taken))]
+
+/**
+ * The locals that an object may reach: those that take one, and those that
+ * take the value of such a local. No other local has keys. Each local is
+ * followed once, to the locals that take its value.
+ *
+ * @type {(defs: readonly (readonly [string, string, _Source])[]) => StringSet}
+ */
+const reachedBy = defs => {
+    /** The locals that take the value of each local. */
+    const takers = defs.reduce((/** @type {OrderedMap<List<string>>} */ m, [, target, s]) => s[0] === 'bind'
+        ? setReplace(s[1])(/** @type {List<string>} */ ({ first: target, tail: at(s[1])(m) }))(m)
+        : m, null)
+    /** @type {StringSet} */
+    let reached = noNames
+    /** @type {readonly string[]} */
+    let front = defs.flatMap(([, target, s]) => s[0] === 'site' ? [target] : [])
+    while (front.length > 0) {
+        /** @type {StringSet} */
+        const known = reached
+        /** @type {readonly string[]} */
+        const found = toArray(names(stringSet(front.filter(id => !contains(id)(known)))))
+        reached = found.reduce((/** @type {StringSet} */ m, id) => add(id)(m), known)
+        front = found.flatMap(id => toArray(at(id)(takers)))
+    }
+    return reached
+}
 
 /**
  * What to split, from a function's facts: the locals and the objects that
@@ -378,12 +429,25 @@ const solve = fs => {
     /** @type {readonly (readonly [string, readonly string[], boolean])[]} */
     const allSites = fs.flatMap(f => f[0] === 'site' ? [/** @type {const} */ ([f[1], f[2], f[3]])] : [])
     /** @type {readonly (readonly [string, string, _Source])[]} */
-    const defs = fs.flatMap(f => f[0] === 'def' ? [/** @type {const} */ (['def', f[1], f[2]])] : [])
+    const allDefs = fs.flatMap(f => f[0] === 'def' && f[2][0] !== 'opaque' ? [/** @type {const} */ (['def', f[1], f[2]])] : [])
+    const reached = reachedBy(allDefs)
+    /** Whether an object may come from a source: a fact of any other source tells nothing of what to split. @type {(s: _Source) => boolean} */
+    const carries = s => s[0] === 'site' || (s[0] === 'bind' && contains(s[1])(reached))
+    const defs = allDefs.filter(([, , from]) => carries(from))
     /** @type {readonly (readonly [string, string, readonly _Source[]])[]} */
-    const reads = fs.flatMap(f => f[0] === 'read' ? [/** @type {const} */ ([f[1], f[2], f[3]])] : [])
-    const escaped = fs.flatMap(f => f[0] === 'escape' ? [f[1]] : [])
-    const bad = fs.flatMap(f => f[0] === 'bad' ? [f[1]] : [])
-    const splittable = fs.flatMap(f => f[0] === 'local' && f[2] === 'split' && !bad.includes(f[1]) ? [f[1]] : [])
+    const reads = fs.flatMap(f => f[0] === 'read' && f[3].some(carries) ? [/** @type {const} */ ([f[1], f[2], f[3]])] : [])
+    const escaped = stringSet(fs.flatMap(f => f[0] === 'escape' && carries(f[1]) ? [sourceText(f[1])] : []))
+    const bad = stringSet(fs.flatMap(f => f[0] === 'bad' ? [f[1]] : []))
+    const splittable = fs.flatMap(f => f[0] === 'local' && f[2] === 'split' && contains(f[1])(reached) && !contains(f[1])(bad) ? [f[1]] : [])
+    const pureSites = stringSet(allSites.flatMap(([id, , pure]) => pure ? [id] : []))
+    /**
+     * The values that each local takes, from where, the last one first: a
+     * list grows by one with no copy of the rest.
+     */
+    const taken = fs.flatMap(f => f[0] === 'def' && contains(f[1])(reached) ? [f] : []).reduce((/** @type {OrderedMap<List<_Source>>} */ m, [, target, from]) =>
+        setReplace(target)(/** @type {List<_Source>} */ ({ first: from, tail: at(target)(m) }))(m), null)
+    /** The values that each local takes, from where, in order. */
+    const sources = fromEntries(map(inOrder)(entries(taken)))
     /**
      * One round: what is left after removing what a fact keeps, given the
      * locals, their keys, and the objects that are still left.
@@ -391,33 +455,37 @@ const solve = fs => {
      * @type {(locals: readonly (readonly [string, readonly string[]])[], sites: readonly string[]) => _Split}
      */
     const round = (locals, sites) => {
+        const keysBy = fromEntries(locals)
+        const siteSet = stringSet(sites)
         /** @type {(s: _Source) => readonly string[] | null} */
-        const keys = s => {
-            if (s[0] === 'opaque') { return null }
-            if (s[0] === 'site') { return sites.includes(s[1]) ? s[2] : null }
-            const local = locals.find(([id]) => id === s[1])
-            return local === undefined ? null : local[1]
-        }
-        const okReads = reads.filter(([, key, from]) => from.length > 0 && from.every(s => {
+        const keys = s => s[0] === 'opaque' ? null
+            : s[0] === 'site' ? (contains(s[1])(siteSet) ? s[2] : null)
+            : at(s[1])(keysBy)
+        /** @type {(read: readonly [string, string, readonly _Source[]]) => boolean} */
+        const isOk = ([, key, from]) => from.length > 0 && from.every(s => {
             const k = keys(s)
-            return k !== null && k.includes(key) && (s[0] !== 'site' || allSites.some(([id, , pure]) => id === s[1] && pure))
-        }))
-        /** Whether a source is used only where it may be split. @type {(s: _Source) => boolean} */
-        const kept = s => escaped.some(e => sameSource(e, s))
-            || defs.some(([, target, from]) => sameSource(from, s) && !locals.some(([id]) => id === target))
-            || reads.some(r => !okReads.includes(r) && r[2].some(x => sameSource(x, s)))
-        const nextSites = sites.filter(id => !kept(['site', id, []]))
+            return k !== null && k.includes(key) && (s[0] !== 'site' || contains(s[1])(pureSites))
+        })
+        const checked = reads.map(r => /** @type {const} */ ([r, isOk(r)]))
+        // each source that is used where it may not be split
+        const keptSet = stringSet([
+            ...defs.flatMap(([, target, from]) => at(target)(keysBy) === null ? [sourceText(from)] : []),
+            ...checked.flatMap(([[, , from], isFine]) => isFine ? [] : from.map(sourceText)),
+        ])
+        /** @type {(text: string) => boolean} */
+        const isKept = text => contains(text)(escaped) || contains(text)(keptSet)
+        const nextSites = sites.filter(id => !isKept(sourceText(['site', id, []])))
         const nextLocals = locals.flatMap(([id]) => {
-            const from = defs.filter(([, target]) => target === id).map(([, , s]) => s)
+            // a local has keys from what it takes
+            const from = assertNotNullish(at(id)(sources))
             const ks = from.map(keys)
-            const first = ks.find(k => k !== null)
-            const known = ks.filter(k => k !== null)
-            return from.length === 0 || first === undefined || first === null || kept(['bind', id])
-                || from.some(s => s[0] === 'opaque' || (s[0] === 'site' && !sites.includes(s[1])) || (s[0] === 'bind' && !locals.some(([x]) => x === s[1])))
-                || known.some(k => keyText(k) !== keyText(first))
+            const [first] = ks
+            // every value that the local takes has keys, the same ones
+            return first === undefined || first === null || isKept(sourceText(['bind', id]))
+                || ks.some(k => k === null || keyText(k) !== keyText(first))
                 ? [] : [/** @type {const} */ ([id, first])]
         })
-        return { locals: nextLocals, sites: nextSites, reads: okReads.map(([id]) => id) }
+        return { locals: nextLocals, sites: nextSites, reads: checked.flatMap(([[id], isFine]) => isFine ? [id] : []) }
     }
     /** The fixed point of `round`. @type {(s: _Split) => _Split} */
     const settle = s => {
@@ -426,10 +494,10 @@ const solve = fs => {
     }
     /** The keys of each local, from the objects that reach it, a round at a time. @type {(locals: readonly (readonly [string, readonly string[] | null])[]) => readonly (readonly [string, readonly string[] | null])[]} */
     const learn = locals => {
+        const keysBy = fromEntries(locals)
         const next = locals.map(([id, known]) => {
             if (known !== null) { return /** @type {const} */ ([id, known]) }
-            const found = defs.filter(([, target]) => target === id).map(([, , s]) => s[0] === 'site' ? s[2]
-                : s[0] === 'bind' ? locals.find(([x]) => x === s[1])?.[1] ?? null : null).find(k => k !== null)
+            const found = assertNotNullish(at(id)(sources)).map(s => s[0] === 'site' ? s[2] : s[0] === 'bind' ? at(s[1])(keysBy) : null).find(k => k !== null)
             return /** @type {const} */ ([id, found ?? null])
         })
         return next.filter(([, k]) => k !== null).length === locals.filter(([, k]) => k !== null).length ? next : learn(next)
@@ -796,17 +864,19 @@ const rewrite = (get, split, existing, taken, widens, fullAny) => {
  * @type {(get: string, widens: readonly string[]) => (f: Fn) => Fn}
  */
 const once = (get, widens) => f => {
+    const env = f.params.reduce((e, [k]) => bind(e, [k, `param/${k}`, k]), top)
+    // what the function answers leaves it
+    const [from, inner] = facts(get, widens)(f.body, 'f', env, true)
+    const fs = toArray(inner)
+    if (!fs.some(offered)) { return f }
+    const params = f.params.map(([k]) => /** @type {_Fact} */ (['local', `param/${k}`, 'other']))
+    const split = solve([...params, ...fs, ...from.map(s => /** @type {_Fact} */ (['escape', s]))])
+    if (split.locals.length === 0 && split.reads.length === 0) { return f }
     const existing = [...f.params.map(([k]) => k), ...binders(f.body)]
     // `return` is always open; each wrap also avoids labels inside its term
     const taken = [...labelsOf(f.body), 'return']
     // parameters of full `any` already answer get; do not wrap their gets
     const fullAny = f.params.filter(([, ty]) => isFullAny(ty)).map(([k]) => k)
-    const env = f.params.reduce((e, [k]) => bind(e, [k, `param/${k}`, k]), top)
-    // what the function answers leaves it
-    const [from, fs] = facts(get, widens)(f.body, 'f', env, true)
-    const params = f.params.map(([k]) => /** @type {_Fact} */ (['local', `param/${k}`, 'other']))
-    const split = solve([...params, ...fs, ...from.map(s => /** @type {_Fact} */ (['escape', s]))])
-    if (split.locals.length === 0 && split.reads.length === 0) { return f }
     const [body, [, hit]] = rewrite(get, split, existing, taken, widens, fullAny)(f.body, 'f', env, null, [[], false])
     return hit ? f : { ...f, body }
 }

@@ -3,7 +3,8 @@
  */
 
 import { assertEq } from '../../asserts/module.f.js'
-import { demandsInOrder, requiredPrefixLength } from './module.f.js'
+import { demandedAfter, demandsInOrder, establish, requiredPrefixLength } from './module.f.js'
+import { empty } from '../../types/ref_map/module.f.js'
 import { generate } from '../../types/array/module.f.js'
 
 const first = /** @type {const} */ (['.', null, 'first'])
@@ -18,6 +19,17 @@ export const proof = /** @type {const} */ ({
         }
         assertEq(demandsInOrder(first, [first]), true)
         assertEq(demandsInOrder(0, [first]), false)
+    },
+    oneRequestAfterEstablishedNodes: () => {
+        const available = establish(empty, [first])
+        for (const exp of /** @type {readonly Exp[]} */ ([['[]', [first, second]], ['[]', [second, first]], second, ['()', first, [second]]])) {
+            for (const required of /** @type {readonly Exp[]} */ ([first, second, fn, 0])) {
+                assertEq(demandedAfter(exp, required, empty), demandsInOrder(exp, [required]))
+                assertEq(demandedAfter(exp, required, available), demandsInOrder(exp, [required], [first]))
+            }
+        }
+        assertEq(demandedAfter(['[]', [first, second]], second, empty), false)
+        assertEq(demandedAfter(['[]', [first, second]], second, available), true)
     },
     orderedEagerContainers: () => {
         for (const exp of /** @type {readonly Exp[]} */ ([

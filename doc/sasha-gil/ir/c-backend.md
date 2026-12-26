@@ -303,12 +303,12 @@ library's admission, reader and effect functions.
 - **Size.** wasm2c turned 116 KB of `.wasm` into 1.38 MB of C. At the
   same ratio the 29.9 MB reference compiler would be about 350 MB of C.
   Our own emitter writes less, since it has no instance struct or stack
-  machine to spell, but the order of magnitude stands.
+  machine to spell: 93 MB (c6).
 - **Split into files.** The emitter writes the functions into N
   translation units plus one shared header of prototypes, types and
   externs, so `make -j` or a script compiles them in parallel (choice C9).
   Hot runtime functions that are inlined today stay inlined: the IR's
-  inline pass runs before the emitter, so C needs no LTO for them.
+  inline pass runs before the emitter. LTO still gains 12–19% (c7).
 - **Huge functions.** V8 refuses a function body over 7,654,321 bytes.
   clang has no such limit, but its -O2 passes grow faster than linear on
   very large functions. The adaptive inline bound (decided 2026-12-17)
@@ -356,7 +356,7 @@ library's admission, reader and effect functions.
 | C6 | `call_ref` | **A** a static table of function pointers, cast at the call, index and signature checked in every build; **B** a `switch` dispatch per signature | **Decided (owner, 2026-12-21): A.** one indirect call, as `call_indirect` |
 | C7 | Compilers | **A** clang and gcc on Linux and macOS, MSVC later; **B** MSVC from the start | **Decided (owner, 2026-12-21): clang and gcc, both supported; MSVC is not planned.** Two compilers also check each other (see [Tests](#tests)). The default compiler is picked by the c4 benchmark: clang 20+ against gcc 15, at `-O2` and `-O3`, with and without `-march=native` |
 | C8 | Run proofs in CI | **A** run proofs that call the system C compiler, required on jobs that have one; **B** golden text proofs only | **Decided (owner, 2026-12-21): A.** Golden text alone cannot show that the C computes the right bits; [`fjs/ir/c/proof.mjs`](../../../fjs/ir/c/proof.mjs) builds with each of clang and gcc that a job has |
-| C9 | Output files | **A** N translation units plus a header, N an option; **B** one file | **A**: one 350 MB file cannot build in parallel |
+| C9 | Output files | **A** N translation units plus a header, N an option; **B** one file | **Built as A** (c6), as recommended: one file cannot build in parallel. `emit` still writes one, for small programs |
 | C10 | Host functions (`fn_*`) | **A** trap until a slice adds C callbacks; **B** C callbacks from the first host slice | **A**: neither the benchmark (except callMany) nor the compiler CLI hands the program a host function |
 
 ## Order of work
@@ -401,7 +401,8 @@ literals, `start` and the data segment (C3). The checker still takes no
 result of more than one value, so no part needs a `struct` result (C5).
 
 c2b: a constant of the module is a `static` per scalar, which `fjs_init`
-sets in order, with a `ready` flag where it is guarded; a constant of an
+sets in order, with a `ready` flag where it is guarded, or a `static
+const` where its value is known before the program runs; a constant of an
 interface is an `extern const`. A code value indexes `fjst_code`, the
 functions whose code the module takes, and every `call_ref`, release
 builds included, checks the index and the signature number in
@@ -412,10 +413,10 @@ builds included, checks the index and the signature number in
 c2c: the memory is the program's own (C3 A, C4 A). `fjs_start` reserves 4
 GiB plus a guard page with `mmap` (`PROT_NONE`), makes the pages of the
 data segment touchable with `mprotect`, copies the segment to `data_base`
-(`0x100`, as the counting host's), and sets each string literal's static:
-packed bits, a static tag ORed with a block's address, or the result of
-the type's maker, the host's. `grow` makes more pages touchable, so an
-address past the memory faults with no check in the code. `copy` checks
+(`0x100`, as the counting host's), and sets each string literal's static
+to the result of the type's maker, the host's, unless the literal is a
+constant: packed bits, or a static tag ORed with a block's address.
+`grow` makes more pages touchable, so an address past the memory faults with no check in the code. `copy` checks
 both ranges first. The proofs run `addressing`, `outside` (addresses past
 the memory, a zero-length copy past it included) and `packed` (short and
 block literals, and every byte of the segment) against WASM with a memory
@@ -445,6 +446,197 @@ and run the client of the WASM recovery proof with a C host (nested
 entries, a failing host, a trap inside a callback) against WASM with a
 JavaScript host.
 
+c4: the C host, [`fjs/ir/c/host`](../../../fjs/ir/c/host/host.h), and
+the benchmark as C, [`benchmark.c.run.mjs`](./benchmark.c.run.mjs). The
+emitter names an export that is no C identifier `fjsx_` and its name
+encoded (`fjsx_any_2e_host_5f_kind`), and `header` writes the module's
+`program.h`: its entries and what the host gives. The program needs only
+the five `fn_*` rows of the contract from the host; the memory, the table
+and `data_base` are its own. The host admits numbers, strings, bigints,
+arrays and objects over the program's `any.*` builders and roots them,
+writes an answer as text that two hosts compare (a string's units, short or
+of the heap, a long bigint's limbs, else bits), and traps in every `fn_*`
+row (C10 A), so `callMany`, which takes a function of the host, is left
+out. M1 holds for the other nine programs: each answers the bits of its
+JavaScript answer with clang and gcc at `-O2` and `-O3`. First times (4
+shared cores, noisy; the WASM column also reads each answer into
+JavaScript, the C columns only forget it): the best C build takes 0.07 to
+0.40 of WASM on V8's time (`fib` 53 ns against 723 ns, `sumTo` 5.1 µs
+against 24.2 µs, `readFields` 471 µs against 1.48 ms). JavaScript itself is
+still faster on the programs that build strings and objects. No build wins
+everywhere: gcc -O3 is best or near it on most programs, clang -O2 on
+`readFields`. The owner picked all three c4 choices on 2026-12-22: the
+`fjsx_` names, traps in `fn_*` for now, and a wasm2c column where `wasm2c`
+is on the PATH. That column builds the same `.wasm`, as wasm2c (wabt 1.0.39)
+writes it, with the same C host and driver, through a `program.h` that
+names wasm2c's exports as `fjs/ir/c` does. Our C takes 0.74 to 1.25 of
+wasm2c's best time (`sumToAny` 0.74, `shortOps` and `bigSum` 1.2), so for
+now the two are level: both run the same runtime, which takes most of the
+time, and the gains that only our emitter can reach
+([Where C can beat WASM](#where-c-can-beat-wasm)) are still to come.
+
+c5: the effect runner of a CLI program,
+[`fjs/ir/c/host/effects.h`](../../../fjs/ir/c/host/effects.h), and its
+`main`, [`main.c`](../../../fjs/ir/c/host/main.c). The commands are the
+ones that the compile of `fjs/stable.f.js` performs on Node, counted on
+2026-12-22 (`resolveFileModule` 1,791 times, `readWhole` 172, `writeBytes`
+29, `mkdir` and `writeFile` once), and `write`, `readFile` and `readdir`,
+which a CLI writes to its streams with and the proof uses; `all` runs its
+effects in turn. Each is a POSIX call and fails as Node's runner does, with
+Node's code and message (libuv's words for the common errors). A command
+that the host lacks fails the run rather than answer `NotImplemented`. A
+continuation is called through `any.host_call`, and each step gives back
+the one before it as soon as the next starts, as the WASM runner's steps do
+(#4801). The program runs on a thread whose stack is `FJS_STACK_MIB` MiB,
+4096 by default, behind a guard page; the program's fault handler runs on
+an alternate stack, so a stack overflow reaches `main`'s handler, which
+says so and exits with 134. `engine` is `node`, the command set that the
+host performs. M2 holds: the CLI proof,
+[`cli.f.js`](../../../fjs/ir/c/host/cli.f.js), writes the same output and
+exit code with clang and gcc as on Node, and so do its runs where a file or
+a directory is missing. The same slice reads a value that `fjs_init`
+throws (`fjs_thrown`), as #4924 made the JavaScript loader do, where a bare
+trap came through before.
+
+Status of c6 (2026-12-22): `emitUnits` writes a program as
+several files: `program.internal.h`, which declares the state and every
+function and holds the helpers; `program.c`, which owns the state, the
+table, `fjs_start` and `fjs_init`; and up to N units of functions, in the
+module's order, of about the same size. Every run proof of the emitter
+compares such a build too. [`build.mjs`](../../../fjs/ir/c/host/build.mjs)
+compiles the units at once with the C host and links them, and
+[`compiler-wasm.mjs`](./compiler-wasm.mjs) `--target c` writes them:
+
+```sh
+node doc/sasha-gil/ir/compiler-wasm.mjs --target c --out DIR --cli fjs/stable.f.js
+node fjs/ir/c/host/build.mjs DIR --cc clang --out compiler
+./compiler compile fjs/stable.f.js c.f.js
+```
+
+M3's first stage holds: the compiler of `fjs/stable.f.js`, lowered once at
+the inline bound of 5,000 nodes (97 minutes), is 93 MB of C, 4,431
+functions in 61 units and `program.c`. On 4 cores, with `-O2`, clang 18 builds it in 73 s
+and gcc 13 in 85 s (gcc with other programs running beside it), to 8.3 MB
+and 8.7 MB. Both start in about 2.5 s, nearly all of it `fjs_init`, and
+compile a one-line module to the same bytes as Node.
+
+The bound on a function's C (`--budget`, in characters) is 10,000,000, past
+the largest function there and in the second stage of c7, so neither needs
+a second round. Each
+large function compiled alone:
+
+| Characters of C | clang 18 | gcc 13 |
+| ---: | ---: | ---: |
+| 4,096,646 | 37.6 s | 8.9 s |
+| 2,024,840 | 3.7 s | 3.0 s |
+| 1,284,865 | 6.5 s | 2.7 s |
+| 1,032,458 | 0.9 s | 1.1 s |
+| 494,309 | 0.7 s | 1.0 s |
+
+Only the largest one costs clang more than its share, and a second round
+of lowering to split it would cost more than the 30 s that it saves.
+`program.c`, whose `fjs_init` evaluates every constant of the compiler, is
+the other long file (33 s in clang).
+
+Status of c7 (2026-12-22): M3 holds. The clang build above compiled
+`fjs/stable.f.js` in 100 min 35 s on one core, with the default stack, to
+the same 1,271,515 bytes as Node (sha256 `c9512f82…`), on the first
+attempt. Its resident memory was 141 MB in each sample after the first
+half hour. Node 22 took 14 min 6 s for the same compile on the same
+machine, so the C build is 7 times slower than Node. The WASM self-compile
+took 13,385 s under Bun (2026-12-20, another tree and run). These are
+single runs, with other programs running beside them. Samples of the
+running program's stack showed no single hot spot: they fell in memory,
+drops, arrays and property lookup, as the WASM profile did.
+
+The compiler also reproduces itself (2026-12-23): its output above, one
+file, was lowered (4 h 15 min on Node) to 138 MB of C, gcc built that with
+LTO and PGO in 4 min 15 s, and the build compiled `fjs/stable.f.js` in
+62 min 50 s to the same bytes again, in 140 MB of memory. So a further
+stage would start from the same input. It starts in 8 ms, not 2.1 s,
+because its source has the constants already evaluated. The run took the C
+of the first round of lowering: the bound was still 5,000,000, one function
+has 7,531,015 characters, and a second round had not ended after 75
+minutes, so the bound was lifted in the running driver, by a debugger, and
+then raised here.
+
+`fjs/stable.f.js` has no lowering to the IR and no C emitter, so Node still
+runs those steps, by `compiler-wasm.mjs`.
+
+The runtime's small functions stand in one unit and most of their callers
+in others, so `build.mjs` links with LTO by default (`--no-lto` leaves it
+out; the builds and times above are without it). `--pgo ARGS` builds twice,
+the second time for what the program ran, given `ARGS`. The compile of
+`fjs/compiler/tokenizer/module.f.js`, where Node takes 23 s, by the
+compiler built each way, in seconds:
+
+| Compiler | `-O2` | LTO | LTO and PGO |
+| --- | ---: | ---: | ---: |
+| gcc 13 | 149.7 | 120.8 | 99.1 |
+| clang 18 | 153.6 | 134.7 | 109.1 |
+
+The three of a row ran at the same time, once each; two more such rows of
+clang gave 13% and 16% less with LTO, and 25% and 28% less with PGO. PGO
+counted another, smaller compile, of `fjs/types/btree/set`. Every output
+is Node's. `-O3 -march=native`, a constant address of the memory and huge
+pages gained nothing. A build of the whole compiler with clang and LTO
+takes about 105 s on 4 cores.
+
+The C says what a C compiler can not see by itself (2026-12-23), since the
+runtime and its callers stand in different units and each constant was a
+static that `fjs_init` sets:
+
+- **A constant or a string literal whose value is known** before the
+  program runs is a `static const` in the shared header:
+  [`fjs/ir/c/known`](../../../fjs/ir/c/known/module.f.js). Such are 1,803
+  of the compiler's; the `drop` of a number constant then folds away.
+- **`__attribute__((const))` or `((pure))`** stands on the prototype of a
+  function that only computes, or only reads:
+  [`fjs/ir/c/effects`](../../../fjs/ir/c/effects/module.f.js). A function
+  with a loop or a recursion gets none, since C may drop a call of a marked
+  one, and the function might not end.
+- **A test of a tag above bit 31**, `(x & mask) == tag`, tests the field
+  shifted down, so that clang makes one range test of a chain of tags.
+
+The compile of `fjs/types/list` takes 26.88 G instructions in place of
+28.35 G, and the compiler has 18.8 MB of code in place of 22.0 MB. The
+compile of `fjs/stable.f.js` by the compiler built with clang and LTO, the
+four builds side by side, twice, every output Node's, in seconds:
+
+| Build | first | second |
+| --- | ---: | ---: |
+| neither | 817 | 807 |
+| PGO | 891 | 861 |
+| hints | 729 | 721 |
+| hints and PGO | 713 | 673 |
+
+PGO stays an option. It gains only with these hints, and depends much on
+what it counts: train it on a large compile, such as
+`--pgo '["compile","fjs/compiler/tokenizer/module.f.js","/tmp/o.js"]'`, not
+on a small one. clang needs its profile runtime (`libclang-rt-18-dev` on
+Ubuntu). Two hints of a probe are left out: `cold` on the heap's slow paths
+gained 0.8%, and needs a mark in the IR; an `extern const` view of what the
+owner's unit writes gained 1.2%, and is not standard C.
+
+After M3, the driver itself moves to FJS, so that a compiler built through C
+can build a program with no Node. [`fjs/ir/build`](../../../fjs/ir/build/module.f.js)
+is that command (decided by the owner 2026-12-22: a program of its own, not
+part of `fjs/stable.f.js`; `make` runs the C compiler; C before WASM). It
+holds L1 and the C host's files as generated data, so the directory that it
+writes builds with no file of the repository:
+
+```sh
+node fjs/ir/build/main.mjs build app.f.js out
+make -C out CC=clang
+```
+
+Its C is that of `compiler-wasm.mjs --target c`, byte for byte, on four
+programs: a one-line one, a small CLI (`--cli`), and the tokenizer with one
+round and with two. The one-line program takes 3.8 s in place of 8.1 s, since
+L1 is no longer parsed. The C host gained `rm`, which `writeFiles` performs
+where a write fails. Building `fjs/ir/build/main.f.js` through itself is
+next, and waits for the refusals of `fjs/ir` in its own lowering.
+
 The earlier rough estimate was 2–3 weeks to M3. c1–c4 are about a week of
 emitter and host work. c5–c7 depend on lowering time: building the
 compiler takes about 1.5 hours of lowering on Node per attempt (the
@@ -454,9 +646,7 @@ least that much, and M3 is the riskiest part of the estimate.
 ## Risks
 
 - **Lowering time, not C, dominates M3.** Each stage-1 build lowers the
-  whole compiler first. The C build itself should be minutes on many
-  cores. The wasm2c ratio suggests compile times of tens of minutes
-  single-threaded at this size, not measured yet.
+  whole compiler first. The C build itself takes 73 s on 4 cores (c6).
 - **Undefined behavior slips in.** Every arithmetic rule above avoids UB
   by construction, and debug run proofs add `-fsanitize=undefined` to
   catch what the rules miss.

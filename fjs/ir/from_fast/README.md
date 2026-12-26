@@ -421,7 +421,7 @@ const program = unwrap(lower({}, { ...l1Runtime(errors), l1 })(fast, imports))
 | `a + b`, `a - b`, `a * b`, `a / b` of operands that the IR's operators do not take, a value of `any` or a float and a boolean | `l1.add`, `l1.subtract`, `l1.multiply`, `l1.divide` of them, each float or boolean boxed by `from_f64` or `from_bool` |
 | `a % b`, `a >> b`, `a & b` of operands that are not two floats | `l1.remainder`, `l1.shiftRight`, `l1.bitwiseAnd` of them, boxed the same way |
 | `a \| b`, `a ^ b`, `a << b`, `a >>> b`, `~x` of operands that are not floats | `l1.bitwiseOr`, `l1.bitwiseXor`, `l1.shiftLeft`, `l1.unsignedShiftRight`, `l1.bitwiseNot` of them, boxed the same way |
-| `a ** b` | `l1.exponentiate` of them, boxed the same way: exact cases only, else it throws |
+| `a ** b` | `l1.exponentiate` of them, boxed the same way; of two floats, `Native.numberPower`, the host's `pow` |
 | `Number(x)`, `String(x)` and a template literal's values, in a program, of a value that is not already a float or a string | `l1.number(x)`, `l1.toString(x)` ; refused for a function that the program makes, which has no text yet |
 | a call of a function of the module that calls itself, not last, and that the module does not export | a call of `#h0`, `#h1`, …, a function of the IR of `any` alone that no export names |
 | `a < b`, `a <= b`, `a > b`, `a >= b` of such operands | `l1.lessThan`, `l1.lessThanOrEqual`, `l1.greaterThan`, `l1.greaterThanOrEqual`, `a` still first |
@@ -469,6 +469,25 @@ A function value has no text yet: L0's `text` of one answers `undefined`
 loop, is refused, as an export as a value is: its signature is not the
 code of a function value.
 
+### Exports that are values
+
+A host calls an export of a program by its name. An export `k` that is no
+function literal, itself or through one `const`, is a value: a constant of
+the module, which `init` makes after the module's others, in the order of
+the exports, and a function `value.k` of no parameters, which answers it
+([`values`](./values/module.f.js)). The program then has no export `k`, so
+a host that calls it finds no function, as in JavaScript, and one that
+finds `value.k` knows that it reads a value. The value may be a function
+that the program computed, `export const f = curry(g)`, which the host
+calls as any function value of the program, through `any.host_call`. A
+constant that throws throws as the program loads, as Node's import does.
+
+A function with a rest parameter is such a value too, since an export of
+the module takes a fixed count of arguments: a host calls the value with
+the array of all of them, and the function's code takes its rest from it.
+C names the function `fjsx_value_2e_k`. An export that the table types has
+to be a function.
+
 ### Spread and rest parameters
 
 In a program ([slice 11c](../todo/slices.md)), an array literal, an object
@@ -488,8 +507,8 @@ as `any`, or a spread, which L1 makes the array or the object to copy.
 A function's length counts no rest parameter, as in JavaScript. A spread
 into a function that a call inlines, a spread of what is no value of
 `any`, a float or a boolean, a call with fewer arguments than a function
-with a rest parameter takes, and an export with a rest parameter, whose
-signature has none, are refused. Outside a program, a spread is refused as
+with a rest parameter takes, and an export with a rest parameter that the
+table types, whose signature has none, are refused. Outside a program, a spread is refused as
 before, but for a single spread of a known array as the arguments of a
 call of a function value.
 
@@ -683,7 +702,8 @@ program, a `lazy` definition, a string, an array, `null`, `undefined` and
 `throw` in a module lowered without the runtime, a read of L1's error
 table as a value or at a computed key, another export of its module, an item of an array
 that is a number or a boolean, a spread in an array, an object or the
-arguments of a call outside a program, a rest parameter of an export, a
+arguments of a call outside a program, a rest parameter of an export that the
+table types, a
 statement of no result or of several, `%`
 of integers, or in a module lowered without the runtime, and every
 operator not in the table. The

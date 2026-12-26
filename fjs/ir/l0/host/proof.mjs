@@ -117,6 +117,25 @@ export const proof = {
         // a module whose constants make no throw loads
         assertEq(loadThrows(program(`${thrower}const c = g('fine')\nexport default a => [a, c]\n`)), undefined)
     },
+    // An export that is no function is a function `value.k` of no parameters that answers its value, each time the same
+    // one, which `init` made: a value of each kind, and a function that the program computed, which stays callable.
+    valueExports: () => {
+        const { exports, host } = loadProgram(contract)(programOf(withL1())("const mk = a => b => [a, b]\nexport const n = -0\nexport const o = { a: [1, 'two', 3n] }\nexport const u = undefined\nexport const f = mk(5)\nexport const g = x => [x, o]\n"))
+        assertEq(Object.keys(exports).filter(k => ['n', 'o', 'u', 'f', 'g'].includes(k)).join(), 'g')
+        const valueOf = (/** @type {string} */ k) => host.take(/** @type {() => bigint} */ (exports[`value.${k}`])())
+        assert(Object.is(valueOf('n'), -0))
+        assertEq(valueOf('u'), undefined)
+        const { a } = /** @type {{ readonly a: readonly unknown[] }} */ (valueOf('o'))
+        assertEq(`${a.join()} ${typeof a[2]}`, '1,two,3 bigint')
+        const f = /** @type {(b: unknown) => readonly unknown[]} */ (valueOf('f'))
+        assertEq(f(7).join(), '5,7')
+        // a function with a rest parameter is such a value, which takes any count of arguments
+        const rest = loadProgram(contract)(programOf(withL1())('export const r = (a, ...b) => [a, b.length, b]\n'))
+        const r = /** @type {(...a: readonly unknown[]) => readonly unknown[]} */ (rest.host.take(/** @type {() => bigint} */ (rest.exports['value.r'])()))
+        assertEq([r(), r(1), r(1, 2, 3)].map(x => x.join()).join(' '), ',0, 1,0, 1,2,2,3')
+        // a constant that throws throws as the module loads, as Node's import does
+        assertEq(loadThrows(programOf(withL1())('export const v = [1, 2][5].x\n')), 'TypeError: Cannot convert undefined or null to object')
+    },
     // A program loader offers no `frame`, and the loader offers no `fjs:l1-native`.
     refuses: () => {
         assert(refused(() => loadProgram(host)(importing('fjs:host', 'frame'))))

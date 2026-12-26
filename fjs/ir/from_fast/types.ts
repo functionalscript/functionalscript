@@ -7,7 +7,7 @@
  * @module
  */
 
-import type { Result } from '../../types/result/types.ts'
+import type { Error as ErrorResult, Ok, Result } from '../../types/result/types.ts'
 import type { BindingId, Block, Capture, Function as FastFunction, Item, LoopTarget, Statement, Value } from '../../js/ast/types.ts'
 import type { ConstantOf, Fn, Module, OpName, Scope, Term, Type } from '../types.ts'
 import type { D1Stats, Represented } from './d1/types.ts'
@@ -77,12 +77,19 @@ export type _Global =
 /** A module-level definition that the lowering made a constant of: its binding, and the constant or why the lowering refused it. */
 export type _Lowered = readonly [BindingId, Result<readonly [name: string, ConstantOf<Term>], string>]
 
+/** A function or a constant that the lowering made, by its name, with the module's constants that it reads and the functions and constants that it calls or reads, each name once. */
+export type _Reading<T extends Fn | ConstantOf<Term>> = {
+    readonly entry: readonly [name: string, T]
+    readonly reads: readonly string[]
+    readonly uses: readonly string[]
+}
+
 /** What every term of a module sees: the signatures of its functions, the interfaces it imports and the types of the constants that it may read. */
 export type _Context = {
     readonly functionOf: (name: string, f: FastFunction) => _Meaning
     readonly functions: Scope['functions']
     readonly imports: Scope['imports']
-    readonly constants: readonly (readonly [name: string, Type])[]
+    readonly constants: Scope['constants']
     /** The checker's view of `functions`, `imports` and `constants`, made once (`Scope['prepared']`). */
     readonly prepared?: Scope['prepared']
     readonly closureOf: (f: FastFunction) => _Closure | null
@@ -186,7 +193,7 @@ export type _Loop = readonly [target: LoopTarget, label: string, params: readonl
  * ends where the statement's own tail, `outer`, says.
  */
 export type _Tail = readonly ['value'] | readonly ['return'] | readonly ['loop', LoopTarget]
-    | readonly ['rest', readonly BindingId[], (scope: _Scope) => Result<Term, string>, _Tail]
+    | readonly ['rest', readonly BindingId[], (scope: _Scope) => _LoweredTerm, _Tail]
 
 /**
  * The scope of a term: where it stands in the IR, as the checker reads it,
@@ -227,14 +234,25 @@ export type _Scope = {
 /** The cast that a value does before anything else. */
 export type _FirstCast = (scope: _Scope, v: Item<Value>) => readonly [string, string] | 'nothing' | null
 
+/**
+ * A lowered term, with its type in the scope that it was lowered in where
+ * the lowering knows it, or why there is none. It is a type of its own,
+ * not a `Result`, so that the checker of types tells a result that keeps
+ * the type from one that drops it.
+ */
+export type _LoweredTerm =
+    | Ok<Term>
+    | readonly ['ok', Term, Type]
+    | ErrorResult<string>
+
 /** Lower a value in the scope where it stands. */
-export type _LowerValue = (scope: _Scope, v: Value) => Result<Term, string>
+export type _LowerValue = (scope: _Scope, v: Value) => _LoweredTerm
 
 /** Lower a block, using the recursive value lowering for its values. */
-export type _LowerBlock = (lowerValue: _LowerValue, scope: _Scope, b: Block, tail: _Tail) => Result<Term, string>
+export type _LowerBlock = (lowerValue: _LowerValue, scope: _Scope, b: Block, tail: _Tail) => _LoweredTerm
 
 /** What an inlined body ends with in place of its own exit: its statements, and what is lowered in the scope that they leave. */
-export type _End = readonly [statements: readonly Statement[], rest: (scope: _Scope) => Result<Term, string>]
+export type _End = readonly [statements: readonly Statement[], rest: (scope: _Scope) => _LoweredTerm]
 
 /** Lower a statement around the continuation in the scope that it leaves. */
 export type _LowerStatement = (
@@ -243,5 +261,5 @@ export type _LowerStatement = (
     scope: _Scope,
     s: Statement,
     tail: _Tail,
-    rest: (scope: _Scope) => Result<Term, string>,
-) => Result<Term, string>
+    rest: (scope: _Scope) => _LoweredTerm,
+) => _LoweredTerm

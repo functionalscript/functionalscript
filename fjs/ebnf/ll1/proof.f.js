@@ -488,6 +488,7 @@ export const proof = {
             assertStructurallySame(parser([range('AA'), eof])([s('A')]), ['ok', [[s('A'), []], 1]])
             assertStructurallySame(parser([eof, eof])([]), ['error', 0])
             assertStructurallySame(parser([eof, { a: 'A' }])([]), ['error', 0])
+            assertStructurallySame(parser([eof, 'ab'])([]), ['error', 0])
             assertStructurallySame(parser([eof, option('A')])([]), ['ok', [[[], []], 0]])
         },
         // A string is a sequence of its symbols; the empty one is the empty
@@ -495,6 +496,7 @@ export const proof = {
         sequence: () => {
             assertStructurallySame(parser('ab')(cps('ab')), ['ok', [cps('ab'), 2]])
             assertStructurallySame(parser('ab')(cps('ac')), ['error', 1])
+            assertStructurallySame(parser('ab')(cps('cb')), ['error', 0])
             assertStructurallySame(parser('')([]), ['ok', [[], 0]])
         },
         // A variant's node is the branch taken, tagged: the branch the

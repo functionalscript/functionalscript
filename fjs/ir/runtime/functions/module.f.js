@@ -48,7 +48,7 @@
 
 import { array, func } from '../../l0/module.f.js'
 import {
-    add, and, bool, call, call_ref, code, code_at, code_bits, constant, eq, false_, fn, if_, le, lends, let_, loop, lt, make, misuse, n, next, only, or, own, seal, shl, shr, slot,
+    add, and, assumed, bool, call, call_ref, code, code_at, code_bits, constant, eq, false_, fn, if_, le, lends, let_, loop, lt, make, misuse, n, next, not, only, or, own, seal, shl, shr, slot,
     int, sub, trap, true_, never, u, unit, unseal,
 } from '../../module.f.js'
 import { any, heapModules } from '../any/module.f.js'
@@ -107,6 +107,15 @@ const dispatch = (f, w, at, k, generic) => if_(eq(and(w, n(FIXED)), n(0n)), gene
     arities.reduceRight((rest, p) => if_(eq(arityOf(w), n(BigInt(p))),
         call_ref(code_at(fixedCode(p), and(w, n(0x7FFF_FFFFn))), [f, ...arities.slice(0, p).map(j => k === null || j < k ? at(j) : constant('self', 'undefined'))]),
         rest), misuse('not a value')))
+
+/** Whether the code word `w` is a member's of a group. @type {(w: Term) => Term} */
+const isMember = w => not(eq(and(w, n(MEMBER)), n(0n)))
+
+/** The slot of the block at `p` of a member of a group that holds the group. @type {(p: Term) => Term} */
+const groupSlot = p => slotOf(p, n(before))
+
+/** The slot of the block at `p` of a member of a group that holds its place in the group. @type {(p: Term) => Term} */
+const placeSlot = p => slotOf(p, n(before + 1n))
 
 /** Whether the bits of a reference are a function of the IR heap: its kind nibble is 13. @type {(b: Term) => Term} */
 export const isIrFunctionTerm = b => eq(and(b, n(KIND)), n(IR_FUNCTION & KIND))
@@ -189,42 +198,48 @@ const functionsOf = block => [
                 let_('fcounted', memoryOf('store32', [p, add(count, n(1n))]), () => f)),
             misuse('a full frame')))))],
     // A new function of member `m` of a group (functions.md, B2 of #4631): the code `c` of the member, its `length`,
-    // and in its one frame slot an owner of `group`, the array of the group's captures, which each member of the
-    // group shares. Its code word keeps `m` in bits 48 to 50 and a 1 in bit 52, so `member_same` and `member_address` tell one
-    // member of one group from another, however many blocks a program makes of it.
-    ['make_member', fn([['c', functionCode], own('group', array), ['m', u(3)], ['length', index]], func, (c, g, m, length) =>
+    // and in its frame an owner of `group`, the array of the group's captures, which each member of the group shares,
+    // then `m`, a number as the code word is. `member_same` and `member_address` tell one member of one group from
+    // another by the two, however many blocks a program makes of it. `m` is less than the bytes of the group's block,
+    // so that no other block has the member's address; past them is misuse.
+    ['make_member', fn([['c', functionCode], own('group', array), ['m', index], ['length', index]], func, (c, g, m, length) =>
         if_(le(length, n(mostLength)),
-            let_('member', seal(func, or(n(IR_FUNCTION), call('Heap', 'alloc', [n(functionType), n(16n + 8n * (before + 1n))]))), f =>
-                let_('mq', blockTerm(unseal(f)), q =>
-                    let_('mheader', memoryOf('store64', [q, header(n(before + 1n), n(before + 1n))]), () =>
-                        let_('mparked', memoryOf('store64', [past(q, n(8n)), n(0n)]), () =>
-                            let_('mtexted', call('self', 'store_owned', [slotOf(q, n(0n)), constant('self', 'undefined')]), () =>
-                                let_('mcoded', memoryOf('store64', [slotOf(q, n(1n)), or(n(MEMBER), or(shl(m, n(48n)), or(shl(length, n(32n)), code_bits(c))))]), () =>
-                                    let_('mgrouped', call('self', 'store_owned', [slotOf(q, n(before)), g]), () => f))))))),
+            let_('mg', call('Heap', 'check', [block(unseal(g))]), p => sizes(p, (_, room) => if_(lt(m, add(n(16n), shl(room, n(3n)))),
+                let_('member', seal(func, or(n(IR_FUNCTION), call('Heap', 'alloc', [n(functionType), n(16n + 8n * (before + 2n))]))), f =>
+                    let_('mq', blockTerm(unseal(f)), q =>
+                        let_('mheader', memoryOf('store64', [q, header(n(before + 2n), n(before + 2n))]), () =>
+                            let_('mparked', memoryOf('store64', [past(q, n(8n)), n(0n)]), () =>
+                                let_('mtexted', call('self', 'store_owned', [slotOf(q, n(0n)), constant('self', 'undefined')]), () =>
+                                    let_('mcoded', memoryOf('store64', [slotOf(q, n(1n)), or(n(MEMBER), or(shl(length, n(32n)), code_bits(c)))]), () =>
+                                        let_('mplaced', memoryOf('store64', [placeSlot(q), m]), () =>
+                                            let_('mgrouped', call('self', 'store_owned', [groupSlot(q), g]), () => f)))))))),
+                misuse('not an index')))),
             misuse('not a value')))],
     // Whether `x` and `y`, the bits of two references of the IR heap, are one member of one group: both functions
-    // whose code word names the same member, and whose frame slot holds the same group.
+    // that are members, whose frames hold the same group and the same place in it.
     ['member_same', fn([['x', u(64)], ['y', u(64)]], bool, (x, y) => if_(isIrFunctionTerm(x), if_(isIrFunctionTerm(y),
         let_('sx', call('Heap', 'check', [block(x)]), px => let_('sy', call('Heap', 'check', [block(y)]), py =>
             codeWord(px, wx => let_('code_word_y', memoryOf('load64', [slotOf(py, n(1n))]), wy =>
-                if_(eq(and(wx, n(MEMBER)), n(0n)), false_,
-                    if_(eq(shr(wx, n(48n)), shr(wy, n(48n))),
-                        eq(memoryOf('load64', [slotOf(px, n(before))]), memoryOf('load64', [slotOf(py, n(before))])),
-                        false_)))))),
+                if_(isMember(wx), if_(isMember(wy),
+                    if_(eq(memoryOf('load64', [placeSlot(px)]), memoryOf('load64', [placeSlot(py)])),
+                        eq(memoryOf('load64', [groupSlot(px)]), memoryOf('load64', [groupSlot(py)])),
+                        false_), false_), false_))))),
         false_), false_))],
     // The address of `x`, the bits of a reference of the IR heap, which a reference map's trie takes its path from:
-    // its block's, or for a member of a group, its group's, which is 8-aligned, with the member in its low 3 bits.
+    // its block's, or for a member of a group, the byte of its group's block at its place, which no other block has.
     ['member_address', fn([['x', u(64)]], u(32), x => if_(isIrFunctionTerm(x),
-        let_('sa', call('Heap', 'check', [block(x)]), p => codeWord(p, w => if_(eq(and(w, n(MEMBER)), n(0n)), and(x, n(0xFFFF_FFFFn)),
-            or(and(memoryOf('load64', [slotOf(p, n(before))]), n(0xFFFF_FFF8n)), and(shr(w, n(48n)), n(7n)))))),
+        let_('sa', call('Heap', 'check', [block(x)]), p => codeWord(p, w => if_(isMember(w),
+            past(and(memoryOf('load64', [groupSlot(p)]), n(0xFFFF_FFF8n)), and(memoryOf('load64', [placeSlot(p)]), n(0xFFFF_FFFFn))),
+            and(x, n(0xFFFF_FFFFn))))),
         and(x, n(0xFFFF_FFFFn))))],
-    // The item `i` of the frame of `self`, a function of the IR heap: past its frame is misuse, as L0's is.
-    // A host function has no frame a program reads; the contract gives a program `length`, `text` and `call`.
+    // The item `i` of the frame of `self`, a function of the IR heap. Only the code of a function reads it, on its own
+    // `#self`, a function that this module made, and by the place of one of its captures, so a host's function, which
+    // has no frame a program reads, and an index past the frame are assumed away: a debug build tests both.
     // The item is lent: the function keeps it while the caller uses it.
     ['frame', lends(fn([['self', func], ['i', index]], any, (f, i_) => if_(isIrFunctionTerm(unseal(f)),
         let_('p', call('Heap', 'check', [block(unseal(f))]), p => sizes(p, count =>
-            let_('at', add(i_, n(before)), at => if_(lt(at, count), call('self', 'load_lend', [slotOf(p, at)]), misuse('not an index'))))),
-        misuse('not a value'))))],
+            let_('at', add(i_, n(before)), at => if_(lt(at, count), call('self', 'load_lend', [slotOf(p, at)]), assumed('not an index'))))),
+        assumed('not a value'))))],
     ['text', fn([['f', func]], text, f => if_(isIrFunctionTerm(unseal(f)),
         let_('p', call('Heap', 'check', [block(unseal(f))]), p => call('self', 'load_text', [slotOf(p, n(0n))])),
         call('Functions', 'text', [f])))],

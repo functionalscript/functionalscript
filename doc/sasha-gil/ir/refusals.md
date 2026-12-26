@@ -5,11 +5,13 @@ Inventory, 2026-12-21, at `main` 9d92701. Step 1 of the plan in
 which valid FunctionalScript the FAST → IR → WASM path refuses today,
 why, and what kind of refusal each one is. It changes no code.
 
-**Update, 2026-12-24, at `main` 63a2066.** The whole corpus ran again.
-R1, R2, R9, R12 and R13 are fixed, and so is the host defect of a throw
-in `init`; one new defect, R14, was found behind R1. The text below
-keeps the counts and line numbers of 2026-12-21, and marks what was
-fixed since; [the second run](#the-second-run) has the new counts.
+**Update, 2026-12-24.** The whole corpus ran again, at `main` 63a2066 and
+at c1f80f1. R1–R4, R7–R9 and R11–R14 are fixed (R14 is a defect that
+the second run found), and so is the host defect of a throw in `init`.
+E1 and E2 are fixed after that run (2026-12-25).
+The text below keeps the counts and line numbers of 2026-12-21, and marks
+what was fixed since; [the second](#the-second-run) and
+[the third run](#the-third-run) have the new counts.
 
 A refusal is a question of **completeness**, not of soundness
 ([formal-verification.md](./formal-verification.md), point 3): the
@@ -41,26 +43,26 @@ the loader throws the value that the constant threw.
 | --- | --- | --- | --- | --- |
 | R1 | `Boolean(x)` | `Boolean is not in this slice` | not built; fixed by [#4888](https://github.com/functionalscript/functionalscript/pull/4888) | L1's `toBoolean`, which exists; the lowering has no case for the EDAG's `Boolean` |
 | R2 | `+x` | `+ of one operand is not in this slice` | not built; fixed by [#4888](https://github.com/functionalscript/functionalscript/pull/4888) | L1's `toNumber`, which throws on a bigint as `+` must |
-| R3 | `Math.round`, `Math.fround`, `encodeURIComponent` | `Math.round is not in this slice` | not built | an L1 body each, bound in `from_fast/bind` beside the other statics |
-| R4 | a function the parser recognizes as `structEq` (the source in `fjs/types/object/struct_eq/source.f.js`) | `structEq is not in this slice` | not built | bind the helper to an L1 body, or keep the user's own function |
-| R5 | `String(f)`, `` `${f}` `` of a function | `the text of a function that a program makes is not in this slice` | not built | function text from the EDAG ([function-source exception](../../../spec/principles/README.md#function-source-representation-exception)): a string constant per function template |
+| R3 | `Math.round`, `Math.fround`, `encodeURIComponent` | `Math.round is not in this slice` | not built; fixed by [#4976](https://github.com/functionalscript/functionalscript/pull/4976) | an L1 body each, bound in `from_fast/bind` beside the other statics |
+| R4 | a function the parser recognizes as `structEq` (the source in `fjs/types/object/struct_eq/source.f.js`) | `structEq is not in this slice` | not built; fixed by [#4977](https://github.com/functionalscript/functionalscript/pull/4977) | bind the helper to an L1 body, or keep the user's own function |
+| R5 | `String(f)`, `` `${f}` `` of a function | `the text of a function that a program makes is not in this slice` | not built | function text from the EDAG ([function-source exception](../../../spec/principles/function-text/README.md)): a string constant per function template |
 | R6 | `f.toString()` of a function | compiles; throws L1's `functionText` `TypeError` at run time | run time | same as R5 |
-| R7 | `a ** b` whose result is not exact, `2 ** 0.3`, `3 ** -1`, `10 ** 0.5` | compiles; throws L1's `inexactPower` `RangeError` at run time | run time, by choice | a `pow` in L1 (fdlibm `e_pow.c`, as `Math.log2` was ported); Sasha chose exact cases only on 2026-12-16 |
-| R8 | more than 8 functions in one local group (functions a function defines that call each other) | `a group of 9 functions is not in this slice: a group holds at most 8` | limit | a member index that does not live in the 3 low bits of the group's address |
+| R7 | `a ** b` whose result is not exact, `2 ** 0.3`, `3 ** -1`, `10 ** 0.5` | compiles; throws L1's `inexactPower` `RangeError` at run time | run time, by choice; fixed by [#4979](https://github.com/functionalscript/functionalscript/pull/4979) | the host's `pow` ([host contract](./host-contract.md)); before it, Sasha chose exact cases only on 2026-12-16 |
+| R8 | more than 8 functions in one local group (functions a function defines that call each other) | `a group of 9 functions is not in this slice: a group holds at most 8` | limit; fixed by [#4969](https://github.com/functionalscript/functionalscript/pull/4969) | a member index that does not live in the 3 low bits of the group's address |
 | R9 | `at`, `every`, `filter`, `charCodeAt` with other than one argument: `a.at()`, `a.at(0, b)`, `a.every(f, t)`, `s.charCodeAt()` | `a call of the method at with other than one argument is not in this slice` | guard; fixed by [#4816](https://github.com/functionalscript/functionalscript/pull/4816) | one argument rule for all L1 methods: a missing one is `undefined`, an extra one is evaluated and dropped |
 | R10 | a guarded call of a prototype method other than those four: `a.map?.(f)` | `the guarded call of map is not in this slice` | guard, kept | Sasha kept this refusal on 2026-12-20; `a.at?.(0)` compiles |
-| R11 | a call or spread of a parenthesized optional chain: `(a?.f)(b)`, `(o?.a.f)(...[i, 2])` | `a guarded or asserted step after ?. is not in this slice` | guard | the chain's value first, then an ordinary call of it; `(a?.x).y` and `(a?.x)[0]` compile |
+| R11 | a call or spread of a parenthesized optional chain: `(a?.f)(b)`, `(o?.a.f)(...[i, 2])` | `a guarded or asserted step after ?. is not in this slice` | guard; fixed by [#4962](https://github.com/functionalscript/functionalscript/pull/4962) | the chain's value first, then an ordinary call of it; `(a?.x).y` and `(a?.x)[0]` compile |
 | R12 | a module constant object with a repeated key, `const c = { p: 1, p: 2 }` | `#c0: a product names p twice` | defect; fixed by [#4886](https://github.com/functionalscript/functionalscript/pull/4886) | the record (product) of a constant keeps the last value of a key, as JavaScript does; the same literal of parameters compiles |
 | R13 | a module constant made by a call that reads an item and then a member of its argument: `const f = p => p[1].y; const c = f([4, { y: 5 }])` | `#c0: no import 1` | defect; fixed by [#4885](https://github.com/functionalscript/functionalscript/pull/4885) | `imported` in `from_fast/flow` reads a number key as an import's slot; it should look only at reads of an import |
-| R14 | a `throw` of a value whose type the lowering knows as a number, a boolean or a bigint literal: `throw 1`, `throw true`, `throw Number(a) + 1`, `throw 1n` (found on 2026-12-24) | `any.throw's v is any, not f64c`; `not bool`, `not f64` and `not int(1, 1)` for the others | defect | box the value to `any` before `Functions.throw`, in the `throw` case of `from_fast/flow`; `throw 'text'` and `throw a` of a parameter compile |
+| R14 | a `throw` of a value whose type the lowering knows as a number, a boolean or a bigint literal: `throw 1`, `throw true`, `throw Number(a) + 1`, `throw 1n` (found on 2026-12-24) | `any.throw's v is any, not f64c`; `not bool`, `not f64` and `not int(1, 1)` for the others | defect; fixed by [#4956](https://github.com/functionalscript/functionalscript/pull/4956) | box the value to `any` before `Functions.throw`, in the `throw` case of `from_fast/flow`; `throw 'text'` and `throw a` of a parameter compile |
 
 Two more refusals are about the program's entry, not its body, and
 hold for any driver that exports `main`:
 
 | # | Valid FJS | What the path says | Class |
 | --- | --- | --- | --- |
-| E1 | a `main` that is a value, `export default [1, 2]` | `main: an export that is not a function is not in this slice` | not built |
-| E2 | a `main` with a rest parameter, `export default (...a) => a` | `main: a rest parameter is not in this slice` | not built |
+| E1 | a `main` that is a value, `export default [1, 2]` | `main: an export that is not a function is not in this slice` | not built; fixed by [#4996](https://github.com/functionalscript/functionalscript/pull/4996) |
+| E2 | a `main` with a rest parameter, `export default (...a) => a` | `main: a rest parameter is not in this slice` | not built; fixed by [#5007](https://github.com/functionalscript/functionalscript/pull/5007) |
 
 Each program behind E1 and E2 compiled once wrapped as `() => f` or
 `(a, b) => f(a, b)`: 44 of the 47 spec examples that stopped there.
@@ -128,8 +130,23 @@ those. The whole corpus takes about 4 minutes.
 
 Every program that compiled gave Node's answer, throws included, but the
 witnesses of R6 and R7. Three witnesses of R14 were added after the run
-(`throw-number`, `throw-boolean`, `throw-computed`); all three are
-refused.
+(`throw-number`, `throw-boolean`, `throw-computed`); all three were
+refused. Since [#4956](https://github.com/functionalscript/functionalscript/pull/4956)
+they and the `Boolean` example compile and answer as Node does.
+
+### The third run
+
+2026-12-24, `main` c1f80f1, 505 programs, the three of R14 among them:
+
+| Corpus | Programs | Compiled | Left |
+| --- | --- | --- | --- |
+| the examples | 70 | 18 as written, 47 more wrapped | 3 outside F, the parse error and the cyclic import |
+| witnesses, with the 45 record and identity cases | 295 | 290 | R5 (two witnesses), R10, and 2 outside F |
+| each admitted method with each argument count | 140 | 140 | none |
+
+Every program that compiled gave Node's answer, throws included, but the
+witness of R6. Each valid example compiles, once wrapped where
+it stops at E1 or E2.
 
 ## The refusal sites
 
@@ -179,7 +196,6 @@ no witness that throws a number, a boolean or a bigint literal.
 
 ## Next
 
-Recommended order, each a small PR with its witness from the table: R14
-(a defect); R3 and R4; E1 and E2; then the fallback rule (step 2), which
-takes in R10 and R11; R5–R7 and R8 need a design first. R13, R12, R1 and
-R2, first in the order of 2026-12-21, are done, and so is R9.
+Recommended order, each a small PR with its witness from the table: the
+fallback rule (step 2), which takes in R10; R5 and R6 need a design
+first. R1–R4, R7–R9, R11–R14, E1 and E2 are done.

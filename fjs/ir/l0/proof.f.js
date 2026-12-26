@@ -46,7 +46,7 @@ export const proof = {
         'Containers.key(o: any.only(object), i: u(31)) -> any.only(string) may fail',
         'Functions.length(f: any.only(function)) -> u(31)',
         'Functions.make_function(c: code([any.only(function), any.only(array)], any), own frame: any.only(array), length: u(31), own text: any.only(string, undefined)) -> any.only(function)',
-        'Functions.make_member(c: code([any.only(function), any.only(array)], any), own group: any.only(array), m: u(3), length: u(31)) -> any.only(function)',
+        'Functions.make_member(c: code([any.only(function), any.only(array)], any), own group: any.only(array), m: u(31), length: u(31)) -> any.only(function)',
         'Functions.call(f: any.only(function), args: any.only(array)) -> any may fail',
         'Functions.text(f: any.only(function)) -> any.only(string, undefined)',
         'Functions.throw(own v: any) -> never may fail',
@@ -88,5 +88,5 @@ export const proof = {
     },
     // A linked program renames these L0 functions, and no others.
     hostRename: () => assertEq(hostRename.map(([module, name, host]) => `${module}.${name}:${host}`).join(' '),
-        'Ref.dup_ref:fn_dup Ref.drop_ref:fn_drop Ref.same_ref:fn_same Functions.length:fn_length Functions.text:fn_text Functions.call:fn_call'),
+        'Ref.dup_ref:fn_dup Ref.drop_ref:fn_drop Ref.same_ref:fn_same Functions.length:fn_length Functions.text:fn_text Functions.call:fn_call Native.numberPower:pow'),
 }

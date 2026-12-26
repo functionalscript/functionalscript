@@ -11,7 +11,7 @@ a native EDAG representation or interpreter. The reasons:
 1. We need a canonical data representation of functions in FunctionalScript — and in the future
    content-addressable VM ([CAVM](./content-addressable-vm.md)) — to compute a hash.
 2. The EDAG can be transformed back to source code. The adopted
-   [function-source exception](../principles/README.md#function-source-representation-exception)
+   [function-source exception](../principles/function-text/README.md)
    uses EDAG-derived code-only text for default function string conversion.
    Current source and runtime-value serializers have distinct contracts;
    broader callable interchange serialization remains open below.
@@ -74,7 +74,7 @@ without excessive copying / slot allocations.
 
 **Decision:** adopt EDAG-derived default function text as an explicit exception
 to JavaScript result compatibility, as defined in the
-[language principles](../principles/README.md#function-source-representation-exception).
+[language principles](../principles/function-text/README.md).
 This is a shared conversion rule, not a special case for `String(entry)`.
 Explicit `String(f)`, array/string conversion and property-key conversion use
 it whenever their normal conversion path reaches the default representation

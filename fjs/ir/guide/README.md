@@ -9,7 +9,7 @@ Code IR is a typed, low-level intermediate representation (IR): data
 that describes a computation between source translation and machine-code
 generation. It is intended
 to serve different source languages and runtime systems; FunctionalScript
-is its first major application and WebAssembly its current target.
+is its first major application, and WebAssembly and C its current targets.
 The examples in this guide describe what exists today, not a promise
 that other language backends are already available.
 
@@ -65,7 +65,8 @@ reason about a call before its implementation is available.
 For a concrete comparison, the [host proof](../from_fast/proof.mjs) runs
 lowered string comparisons against L1. Follow the comparison in L1 for
 the algorithm, then look at L0 for how it reads individual string units.
-See the [slice history](../README.md) for when each capability arrived.
+The [reference](../README.md) says what the IR holds today, and the
+[slice history](../todo/slices.md) when each capability arrived.
 
 ## Continue reading
 

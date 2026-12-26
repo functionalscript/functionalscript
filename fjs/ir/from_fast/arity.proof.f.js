@@ -14,6 +14,7 @@ import { print } from '../print/module.f.js'
 import { methodCall } from './module.f.js'
 import { programRuntime } from './stand_in.f.js'
 import { over, program } from './program.proof.f.js'
+import { withoutType } from './scope/module.f.js'
 import {
     atExact, atExtra, atExtraThrow, atMissing, atSpreadExact, atSpreadExtra, atSpreadExtraThrow, atSpreadMissing,
     charExact, charExtra, charMissing, concatExact, concatMissing,
@@ -109,7 +110,7 @@ export const proof = {
             module: () => ['error', 'no module'],
             closureOf: () => null,
         }
-        assertEq(assertError(methodCall(() => ok(lit(f64c, 1.5)), bare, 1.5, 'at', [])), 'f: no interface Any')
+        assertEq(assertError(withoutType(methodCall(() => ok(lit(f64c, 1.5)), bare, 1.5, 'at', []))), 'f: no interface Any')
         assertEq(assertError(over({}, 'export const f = () => [1, 2].map?.(x => x)', programRuntime)), 'f: the guarded call of map is not in this slice')
     },
 }

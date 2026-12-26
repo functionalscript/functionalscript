@@ -3,103 +3,93 @@
  *
  * @module
  *
- * @import { Branch1, Branch3, Branch5, Branch7, TNode, Tree } from '../types/types.ts'
- * @import { First, PathItem, Result } from '../find/types.ts'
+ * @import { Branch1, Branch3, Branch5, TNode, Tree } from '../types/types.ts'
  * @import { Compare } from '../../function/compare/types.ts'
  */
 
+import { sign } from '../find/module.f.js'
 import { collapseRoot } from '../types/module.f.js'
-import { find } from '../find/module.f.js'
-import { fold } from '../../list/module.f.js'
 
-/** @type {<T>(b: Branch5<T> | Branch7<T>) => Branch1<T> | Branch3<T>} */
-const b57 = b => b.length === 5 ? [b] : [[b[0], b[1], b[2]], b[3], [b[4], b[5], b[6]]]
+/**
+ * The parent `x` rebuilt around `a`, which replaces its child `i`. `a` is one
+ * node, or two nodes with a value between them when the child was split.
+ *
+ * @type {<T>(i: 0 | 2, x: Branch3<T>, a: Branch1<T> | Branch3<T>) => Branch1<T> | Branch3<T>}
+ */
+const up3 = (i, [left, x, right], a) => {
+    if (a.length === 1) {
+        const [n] = a
+        return i === 0 ? [[n, x, right]] : [[left, x, n]]
+    }
+    const [l, v, r] = a
+    return i === 0 ? [[l, v, r, x, right]] : [[left, x, l, v, r]]
+}
 
-/** @type {<T>(i: PathItem<T>) => (a: Branch1<T> | Branch3<T>) => Branch1<T> | Branch3<T>} */
-const reduceOp = ([i, x]) => a => {
-    // A path item is `find`'s: `i` is 0, 2 or 4, asserted by `index3` and
-    // `index5`, and `x` a branch of width 3 or 5, the only widths `find` walks.
+/** @type {<T>(i: 0 | 2 | 4, x: Branch5<T>, a: Branch1<T> | Branch3<T>) => Branch1<T> | Branch3<T>} */
+const up5 = (i, [left, x, middle, y, right], a) => {
+    if (a.length === 1) {
+        const [n] = a
+        switch (i) {
+            case 0: { return [[n, x, middle, y, right]] }
+            case 2: { return [[left, x, n, y, right]] }
+            default: { return [[left, x, middle, y, n]] }
+        }
+    }
+    // the child was split, so the parent is split too
+    const [l, v, r] = a
     switch (i) {
-        case 0: {
-            switch (x.length) {
-                case 3: { return [[...a, x[1], x[2]]] }
-                default: { return b57([...a, x[1], x[2], x[3], x[4]]) }
-            }
-        }
-        case 2: {
-            switch (x.length) {
-                case 3: { return [[x[0], x[1], ...a]] }
-                default: { return b57([x[0], x[1], ...a, x[3], x[4]]) }
-            }
-        }
-        default: {
-            return b57([x[0], x[1], x[2], x[3], ...a])
-        }
+        case 0: { return [[l, v, r], x, [middle, y, right]] }
+        case 2: { return [[left, x, l], v, [r, y, right]] }
+        default: { return [[left, x, middle], y, [l, v, r]] }
     }
 }
 
-const reduceBranch = fold(reduceOp)
-
-/** @type {<T>(c: Compare<T>) => (g: (value: T | null) => T) => (node: TNode<T>) => TNode<T>} */
-const nodeSet = c => g => node => {
-    /** @typedef {typeof c extends Compare<infer T> ? T : never} T */
-    // Result<T> is { readonly first: First<T>, readonly tail: Path<T> }.
-    /** @type {Result<T>} */
-    const { first, tail } = find(c)(node)
-    // First<T> is one of:
-    //   readonly[Index<3>, Leaf1<T>]
-    //   readonly[1, Branch3<T>]
-    //   readonly[Index<5>, Leaf2<T>]
-    //   readonly[1|3, Branch5<T>]
-    /** @type {First<T>} */
-    const [i, x] = first
-    // `find` asserts `i` (0 to 4) and refuses any other node width, so each
-    // switch below meets only the values its cases name; its last case is
-    // the `default`.
-    /** @type {() => Branch1<T> | Branch3<T>} */
-    const f = () => {
-        switch (i) {
-            case 0: {
-                // insert
-                const value = g(null)
-                switch (x.length) {
-                    case 1: { return [[value, x[0]]] }
-                    default: { return [[value], x[0], [x[1]]] }
-                }
-            }
-            case 1: {
-                // replace
-                switch (x.length) {
-                    case 1: { return [[g(x[0])]] }
-                    case 2: { return [[g(x[0]), x[1]]] }
-                    case 3: { return [[x[0], g(x[1]), x[2]]] }
-                    default: { return [[x[0], g(x[1]), x[2], x[3], x[4]]] }
-                }
-            }
-            case 2: {
-                // insert
-                const value = g(null)
-                switch (x.length) {
-                    case 1: { return [[x[0], value]] }
-                    default: { return [[x[0]], value, [x[1]]] }
-                }
-            }
-            case 3: {
-                // replace
-                switch (x.length) {
-                    case 2: { return [[x[0], g(x[1])]] }
-                    default: { return [[x[0], x[1], x[2], g(x[3]), x[4]]] }
-                }
-            }
-            default: {
-                // 4: insert
-                const [v0, v1] = x
-                return [[v0], v1, [g(null)]]
-            }
+/**
+ * Walks down to the place of the value and rebuilds the branches on the way
+ * back. It keeps no path: the calls themselves hold the way back, where `find`
+ * builds a list that `remove` folds.
+ *
+ * @type {<T>(
+ *  c: Compare<T>,
+ *  g: (value: T | null) => T,
+ *  node: TNode<T>
+ * ) => Branch1<T> | Branch3<T>}
+ */
+const walk = (c, g, node) => {
+    switch (node.length) {
+        case 1: {
+            const [x] = node
+            const s = sign(c(x))
+            return s === 0 ? [[g(x)]] : s < 0 ? [[g(null), x]] : [[x, g(null)]]
         }
+        case 2: {
+            const [x, y] = node
+            const s = sign(c(x))
+            if (s === 0) { return [[g(x), y]] }
+            if (s < 0) { return [[g(null)], x, [y]] }
+            const r = sign(c(y))
+            return r === 0 ? [[x, g(y)]] : r < 0 ? [[x], g(null), [y]] : [[x], y, [g(null)]]
+        }
+        case 3: {
+            const [left, x, right] = node
+            const s = sign(c(x))
+            return s === 0 ? [[left, g(x), right]]
+                : s < 0 ? up3(0, node, walk(c, g, left))
+                : up3(2, node, walk(c, g, right))
+        }
+        case 5: {
+            const [left, x, middle, y, right] = node
+            const s = sign(c(x))
+            if (s === 0) { return [[left, g(x), middle, y, right]] }
+            if (s < 0) { return up5(0, node, walk(c, g, left)) }
+            const r = sign(c(y))
+            return r === 0 ? [[left, x, middle, g(y), right]]
+                : r < 0 ? up5(2, node, walk(c, g, middle))
+                : up5(4, node, walk(c, g, right))
+        }
+        default: { throw ['not a B-tree node', node] }
     }
-    return collapseRoot(reduceBranch(f())(tail))
 }
 
 /** @type {<T>(c: Compare<T>) => (f: (value: T|null) => T) => (tree: Tree<T>) => TNode<T>} */
-export const set = c => f => tree => tree === null ? [f(null)] : nodeSet(c)(f)(tree)
+export const set = c => f => tree => tree === null ? [f(null)] : collapseRoot(walk(c, f, tree))

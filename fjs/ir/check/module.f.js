@@ -99,10 +99,11 @@
  *
  * @module
  *
+ * @import { LabelsView, LocalsView, ScopeLabel } from '../types.ts'
  * @import { Result } from '../../types/result/types.ts'
  * @import { OrderedMap } from '../../types/ordered_map/types.ts'
  * @import { ArmOf, Brand, BrandName, Call, Checked, CheckedFn, Code, ConstantOf, FunctionOf, Int, Interface, Module, OpName, Param, Prepared, Product, Scope, Sealed, SealedDef, Signature, Term, Type, Typed, TypedTerm } from '../types.ts'
- * @import { _CheckTerm, _Env, _Join, _Label } from './private.ts'
+ * @import { _CheckTerm, _Env, _Join, _Label } from './types.ts'
  */
 
 import { error, mapOk, ok, okList, unwrap } from '../../types/result/module.f.js'
@@ -115,11 +116,13 @@ import {
 import { entry } from '../../types/object/entry/module.f.js'
 import { at, empty, fromEntries, setReplace } from '../../types/ordered_map/module.f.js'
 import { contains, fromValues } from '../../types/string_set/module.f.js'
+import { concat } from '../../types/list/module.f.js'
+import { toArray } from '../../types/list/alt/module.f.js'
 import { asInt, bool, brandOfName, brandWidth, collect, compareIn, definedBy, equal, f64, f64c, fits, inside, int, interfacesOf, isCopy, isOwn, never, product, u, unit } from '../module.f.js'
 import { quote, show } from '../print/module.f.js'
 import { checkOwned } from './owned/module.f.js'
 import { count, isFloat, opType } from './operators/module.f.js'
-import { kindCall, lateReads, union, unordered } from './order/module.f.js'
+import { inOrder, kindCall, lateReads, union, unordered } from './order/module.f.js'
 import { hostRename, memory, ref } from '../l0/module.f.js'
 import { SHORT_BIGINT, SHORT_MOST } from '../runtime/box/module.f.js'
 import { fields as stringFields } from '../runtime/string/ir.f.js'
@@ -182,6 +185,8 @@ const unsealed = (env, t) => {
     const d = definition(env, t)
     if (d[0] === 'error') { return d[1] }
     const only = t[3] ?? d[1].variants
+    // Every type that a pass makes names its variants so, and it is asked about at each term of the type.
+    if (only.length !== 0 && inOrder(only, d[1].variants)) { return null }
     const stranger = only.find(v => !d[1].variants.includes(v))
     const twice = only.find((v, k) => only.indexOf(v) !== k)
     return only.length === 0 ? `${show(t)} holds no value`
@@ -246,13 +251,17 @@ const unheld = (env, t) => {
 /** Whether two products have the same fields in their order. @type {(a: Product, b: Product) => boolean} */
 const sameFields = (a, b) => equal(a[1].map(([k]) => k), b[1].map(([k]) => k))
 
+/** Whether each of the variants `a` is one of `b`. @type {(a: readonly string[], b: readonly string[]) => boolean} */
+const subKinds = (a, b) => a.every(v => b.includes(v))
+
 /** Whether every value of `a` is a value of `b`. @type {(env: _Env, a: Type, b: Type) => boolean} */
 const sub = (env, a, b) => isNever(a)
     || (a[0] === 'brand' && b[0] === 'brand' ? a[1] === b[1]
         // A closed brand opens one way: CodeUnit <: u(16), never u(16) <: CodeUnit.
         : a[0] === 'brand' && b[0] === 'int' ? subRange(brandWidth(a), b)
         : a[0] === 'int' && b[0] === 'int' ? subRange(a, b)
-        : a[0] === 'sealed' && b[0] === 'sealed' ? a[1] === b[1] && a[2] === b[2] && kinds(env, a).every(v => kinds(env, b).includes(v))
+        // Every variant of a sealed type is one of the type with all of them, which asks for no definition.
+        : a[0] === 'sealed' && b[0] === 'sealed' ? a[1] === b[1] && a[2] === b[2] && (b[3] === null || subKinds(kinds(env, a), kinds(env, b)))
         : a[0] === 'product' && b[0] === 'product' ? sameFields(a, b) && a[1].every(([, x], j) => sub(env, x, b[1][Number(j)][1]))
         : (a[0] === 'f64c' && b[0] === 'f64') || equal(a, b))
 
@@ -1614,25 +1623,25 @@ const unmodular = (env, imports, functions, loaded) => {
         : null
 }
 
-/** The part of {@link unscoped} that the scope's locals and results decide. @type {(env: _Env, locals: readonly Type[], results: readonly Type[]) => string | null} */
-const unlocal = (env, locals, results) => {
-    const local = [...locals.map(t => unheld(env, t)), ...results.map(t => unsupported(env, t))].find(x => x !== null)
+/** The part of {@link unscoped} that the results decide: the view of a scope's locals tells of its locals. @type {(env: _Env, results: readonly Type[]) => string | null} */
+const unlocal = (env, results) => {
+    const local = results.map(t => unsupported(env, t)).find(x => x !== null)
     return typeof local === 'string' ? `${assertNotNullish(entry(env, 'name'))}: ${local}` : null
 }
 
 /**
  * Why the checker may not type a term in an environment, or `null` where
  * it may: the interfaces and the signatures that the environment sees are
- * ones a module may have, the types of its locals are ones a local may
- * hold, and `results`, those of its functions, ones a module may write.
+ * ones a module may have, and `results`, those of its functions, ones a
+ * module may write; the view of a scope's locals tells of their types.
  * The import checks read `loaded`, the interfaces that the loader links,
  * which leave out the one that a module defines. Every type that reaches
  * the rules of a term has passed this.
  *
- * @type {(env: _Env, imports: readonly (readonly [string, Interface])[], functions: readonly (readonly [string, Signature])[], locals: readonly Type[], results: readonly Type[], loaded?: readonly (readonly [string, Interface])[]) => string | null}
+ * @type {(env: _Env, imports: readonly (readonly [string, Interface])[], functions: readonly (readonly [string, Signature])[], results: readonly Type[], loaded?: readonly (readonly [string, Interface])[]) => string | null}
  */
-const unscoped = (env, imports, functions, locals, results, loaded = imports) =>
-    unmodular(env, imports, functions, loaded) ?? unlocal(env, locals, results)
+const unscoped = (env, imports, functions, results, loaded = imports) =>
+    unmodular(env, imports, functions, loaded) ?? unlocal(env, results)
 
 /** A function whose signature the checker took: a body of its result's type, with its inline hint, which the passes after the checker read. @type {(functions: OrderedMap<Signature>, imports: OrderedMap<Interface>, constants: OrderedMap<Type>, own: string | null, owned: boolean) => (entry: readonly [string, FunctionOf<Term>]) => Result<readonly [string, FunctionOf<Typed>], string>} */
 const checkFn = (functions, imports, constants, own, owned) => ([name, { params, result, body, inline, counts, slot, root, lends, extractsCodeUnits }]) => {
@@ -1971,7 +1980,7 @@ const checkStage = (m, owned) => {
     const scoped = own === null ? interfaces : interfaces.map(([k, i]) => /** @type {const} */ ([k, k === own ? { ...i, types: plainTypes } : i]))
     // The loader links what the module imports, and the makers of the literals of the types that it defines, but none of its own functions.
     const loaded = own === null ? m.imports : [...m.imports, /** @type {const} */ ([own, { abi: own, types: plainTypes, functions: [] }])]
-    const why = mine ?? unscoped(env, scoped, m.functions, [], [], loaded) ?? misinlined(m) ?? misslotted(m, own)
+    const why = mine ?? unscoped(env, scoped, m.functions, [], loaded) ?? misinlined(m) ?? misslotted(m, own)
     const names = m.functions.map(([name]) => name)
     const missing = m.exports.find(k => !names.includes(k))
     const again = twiceIn(m.exports)
@@ -2098,6 +2107,29 @@ export const check = m => {
     return owned[0] === 'error' ? owned : typed
 }
 
+/** The environment of no term, of a view's maps. @type {(maps: Pick<Prepared, 'functions' | 'imports' | 'constants'>) => _Env} */
+const viewEnv = ({ functions, imports, constants }) => ({
+    name: '', locals: empty, labels: empty, functions, imports, constants, own: null, owned: false, body: false, slot: null, extractsCodeUnits: false,
+})
+
+/**
+ * A view ({@link Prepared}) with more constants after its own, of which it
+ * reads only the new: a producer that makes a module's constants one by one
+ * extends its view with each.
+ *
+ * @type {(base: Prepared, constants: readonly (readonly [name: string, Type])[]) => Prepared}
+ */
+export const extend = (base, constants) => {
+    const env = viewEnv(base)
+    const [functions, imports, before = null] = base.of
+    return {
+        ...base,
+        of: [functions, imports, concat(before)(constants)],
+        constants: constants.reduce((m, [k, t]) => setReplace(k)(t)(m), base.constants),
+        unfit: base.unfit ?? constants.map(([, t]) => unsupported(env, t)).find(x => x !== null) ?? null,
+    }
+}
+
 /**
  * The checker's view of a module ({@link Prepared}). A `base` of the same
  * functions and imports keeps its view of them and why; only the
@@ -2106,14 +2138,39 @@ export const check = m => {
  * @type {(functions: Scope['functions'], imports: Scope['imports'], constants?: Scope['constants'], base?: Prepared) => Prepared}
  */
 export const prepare = (functions, imports, constants, base) => {
-    if (base !== undefined && base.of[0] === functions && base.of[1] === imports) {
-        return base.of[2] === constants ? base
-            : { of: [functions, imports, constants], functions: base.functions, imports: base.imports, constants: fromEntries(constants ?? []), why: base.why }
-    }
-    const maps = /** @type {const} */ ({ functions: fromEntries(functions), imports: fromEntries(imports), constants: fromEntries(constants ?? []) })
-    /** @type {_Env} */
-    const env = { name: '', locals: empty, labels: empty, ...maps, own: null, owned: false, body: false, slot: null, extractsCodeUnits: false }
-    return { of: [functions, imports, constants], ...maps, why: unmodular(env, imports, functions, imports) }
+    const kept = base !== undefined && base.of[0] === functions && base.of[1] === imports ? base : null
+    if (kept !== null && kept.of[2] === constants) { return kept }
+    const maps = kept ?? { functions: fromEntries(functions), imports: fromEntries(imports) }
+    const why = kept === null ? unmodular(viewEnv({ functions: maps.functions, imports: maps.imports, constants: empty }), imports, functions, imports) : kept.why
+    /** @type {Prepared} */
+    const bare = { of: [functions, imports, null], functions: maps.functions, imports: maps.imports, constants: empty, why, unfit: null }
+    return { ...extend(bare, toArray(constants ?? null)), of: [functions, imports, constants] }
+}
+
+/**
+ * The checker's view of a scope's locals ({@link LocalsView}): the scope's
+ * own where it is of the very locals and imports of the scope, else made
+ * of them.
+ *
+ * @type {(scope: Scope, own: Prepared) => LocalsView}
+ */
+const localsViewOf = ({ locals, imports, localsView }, own) => {
+    if (localsView !== undefined && localsView.of === locals && localsView.imports === imports) { return localsView }
+    const env = viewEnv(own)
+    return { of: locals, imports, types: localsOf(locals), why: locals.map(([, t]) => unheld(env, t)).find(x => x !== null) ?? null }
+}
+
+/**
+ * The checker's view of a scope's labels ({@link LabelsView}), `return`
+ * first, which takes the result: the scope's own where it is of the very
+ * labels and result of the scope, else made of them.
+ *
+ * @type {(scope: Scope) => LabelsView}
+ */
+const labelsViewOf = ({ labels, result, labelsView }) => {
+    if (labelsView !== undefined && labelsView.of === labels && labelsView.result === result) { return labelsView }
+    const returned = result === undefined ? empty : label_('return', ['block', result])(empty)
+    return { of: labels, result, labels: (labels ?? []).reduce((m, [k, l]) => label_(k, l)(m), returned) }
 }
 
 /**
@@ -2126,15 +2183,15 @@ export const prepare = (functions, imports, constants, base) => {
  */
 const scopeEnv = scope => {
     const name = assertNotNullish(entry(scope, 'name'))
-    const { locals, result, functions, imports, constants, labels = [], prepared } = scope
+    const { result, functions, imports, constants, prepared } = scope
     const own = prepare(functions, imports, constants, prepared)
+    const view = localsViewOf(scope, own)
     const results = result === undefined ? [] : [result]
-    const returned = result === undefined ? empty : label_('return', ['block', result])(empty)
     /** @type {_Env} */
     const env = {
         name,
-        locals: localsOf(locals),
-        labels: labels.reduce((m, [k, l]) => label_(k, l)(m), returned),
+        locals: view.types,
+        labels: labelsViewOf(scope).labels,
         functions: own.functions,
         imports: own.imports,
         constants: own.constants,
@@ -2144,7 +2201,7 @@ const scopeEnv = scope => {
         slot: null,
         extractsCodeUnits: false,
     }
-    const why = own.why ?? unlocal(env, locals.map(([, x]) => x), [...results, ...(constants ?? []).map(([, x]) => x)])
+    const why = own.why ?? (view.why === null ? null : `${name}: ${view.why}`) ?? unlocal(env, results) ?? (own.unfit === null ? null : `${name}: ${own.unfit}`)
     return [why, env]
 }
 
@@ -2161,6 +2218,12 @@ const scopeCheck = scope => {
  * @type {(label: string) => (t: Typed) => readonly Type[]}
  */
 const brsTo = label => ([, t]) => [...t[0] === 'br' && t[1] === label ? [t[2][0]] : [], ...inside(t).flatMap(brsTo(label))]
+
+/**
+ * What `./scope` reads of this module to extend a scope and to tell the type
+ * of a term from the types of its parts by the checker's own rules.
+ */
+export const _scopeParts = /** @type {const} */ ({ viewEnv, unheld, label_, scopeEnv, value, term, learned, joinAll, isNever, localsViewOf, labelsViewOf })
 
 /**
  * The type of a term where it stands in a function or a constant, or why

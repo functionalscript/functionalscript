@@ -64,7 +64,7 @@ before slot writes, so dependent updates read one old snapshot.
 
 Correctness preserves successful values, required failures, conditional
 evaluation, allocation sharing and invocation lifetimes. Under the
-[failure policy](../../spec/principles/README.md#failure-is-one-outcome), the
+[failure policy](../../spec/principles/failure/README.md), the
 first failure, its payload and prior work are not language observations and
 require no diagnostic-order barriers. Graph identity has its own normalization
 domain.

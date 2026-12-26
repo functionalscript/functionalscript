@@ -13,6 +13,7 @@
  */
 
 import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
+import { generate } from '../../types/array/module.f.js'
 import { any } from '../l0/module.f.js'
 import { lifetime } from '../lifetime/module.f.js'
 import {
@@ -172,6 +173,15 @@ const looped = /** @type {const} */ ('export const f = a => {\n let r = { e: 1 }
 
 /** Why a closure's frame refuses `looped`'s `q`, with no D1. */
 const frame = /** @type {const} */ ('f: an item of an array is a value of any, and item 0 is { e: f64 }')
+
+/** The count of the items of the frame of a group of `count` functions that capture nothing but each other. @type {(count: number) => string} */
+const framed = count => {
+    const members = generate(count, k => `const m${k} = k => k ? m${(k + 1) % count}(k - 1) : 0`)
+    const text = program(`export const f = () => { ${members.join('; ')}; return m0; }`)
+    // A frame of one to four items is made whole, by the row of its count.
+    const [, whole] = text.split('array_of_')
+    return whole === undefined ? text.split('array_begin(')[1].split(')')[0] : whole.split('(')[0]
+}
 
 export const proof = {
     // The originals of slice 11a, which the host proof runs against what the lowering makes of them.
@@ -545,9 +555,12 @@ export const proof = {
         assertOk(over({}, 'export const f = a => {\n    const g = x => 1 + g(x)\n    return () => g\n}', programRuntime))
         // A group that a function defines is made as values of its members, each of its own block (B2 of #4631).
         assertOk(over({}, 'export const f = n => { const a = x => x ? n : b; const b = x => x ? a : n; return a; }', programRuntime))
-        // A member's place is in the low 3 bits of its group's 8-aligned address, so a group holds at most 8.
-        assertEq(assertError(over({}, 'export const f = n => { const a = k => k ? b(k - 1) : n; const b = k => k ? c(k - 1) : n; const c = k => k ? d(k - 1) : n; const d = k => k ? e(k - 1) : n; const e = k => k ? f(k - 1) : n; const f = k => k ? g(k - 1) : n; const g = k => k ? h(k - 1) : n; const h = k => k ? i(k - 1) : n; const i = k => k ? a(k - 1) : n; return a; }', programRuntime)),
-            'f: a group of 9 functions is not in this slice: a group holds at most 8')
+        // Two groups, each of its own frame and its own places.
+        const two = program('export const f = n => { const a = k => k ? b(n) : 0; const b = k => a(k); const c = k => k ? d(n) : 1; const d = k => c(k); return [a, c]; }')
+        assert(two.includes('make_member(code(#f2), #0, 1, 1)') && two.includes('make_member(code(#f4), #1, 1, 1)'))
+        // The address of a member is the byte of its group's block at its place, and the block's first 16 bytes hold
+        // no item: the frame of a group of up to 16 holds its captures alone, and one of 17 an `undefined` more.
+        assertEq([2, 16, 17, 24, 25].map(framed).join(), '0,0,1,1,2')
         // A frame still needs boxable captures.
         assertEq(assertError(over(only([['a', u(32)]], any), 'export const f = a => () => a', programRuntime)),
             'f: an item of an array is a value of any, and item 0 is u(32)')
@@ -726,7 +739,7 @@ export const proof = {
         ].join('\n'))
         // What a spread or a rest parameter of this slice refuses: a spread of what
         // is no value of any, a computed key, too few arguments for one with a rest parameter, and an export
-        // with one, whose signature has no rest.
+        // with one that the table types, whose signature has no rest; one that it does not type is a value.
         assertEq(assertError(over({}, 'export const f = a => [...(1n + 2n)]', programRuntime)), 'f: a spread of int(3, 3) is not in this slice')
         assertOk(over({}, 'export const f = a => [(1n + 2n), ...a]', programRuntime))
         assertOk(over({}, 'export const f = a => ({ ...a, b: (1n + 2n) })', programRuntime))
@@ -740,7 +753,8 @@ export const proof = {
         assertEq(program('const g = x => x\nexport const f = a => g(...a)').includes('Any.call(\n        self.#v0,\n        let #0 = l1.toIterable(p0)'), true)
         assertOk(over({}, 'const g = (x, ...r) => r\nexport const f = () => g()', programRuntime))
         assertOk(over({}, 'const g = (...r) => r\nexport const f = () => g(1n + 2n)', programRuntime))
-        assertEq(assertError(over({}, 'export const f = (...r) => r', programRuntime)), 'f: a rest parameter is not in this slice')
+        assertEq(assertError(over({ f: signature([], any) }, 'export const f = (...r) => r', programRuntime)), 'f: a rest parameter is not in this slice')
+        assertEq(program('export const f = (...r) => r').endsWith('\nexport value.f\n'), true)
         // A pure term that does not type-check, as a spread, an item beside one, a rest item and a callee, and a callee that
         // does not lower; and a program whose L1 has no toIterable.
         assertEq(assertError(over({}, 'export const f = a => [...({ a: 1 }).b]', programRuntime)), 'f: { a: f64c } has no field b')
@@ -1192,7 +1206,7 @@ export const proof = {
         assertStructurallySame(properties({ a: 1 }), [['a'], [1], [['a', 1]]])
         assertStructurallySame(fromEntriesS([['a', 1]]), { a: 1 })
         assertStructurallySame(tests(-0, 0), [false, true, false, true, true])
-        assertStructurallySame(maths(-1.5, 2), [1.5, -1, -2, -1, 2, -1.5, -Infinity, -1.5, NaN, 0, -2, NaN])
+        assertStructurallySame(maths(-1.5, 2), [1.5, -1, -2, -1, 2, -1.5, -Infinity, -1.5, NaN, 0, -2, NaN, -1, -1.5])
         assertEq(units(0x61, 0x62), 'abA')
         const values = asValuesS({ b: 2 })
         assertStructurallySame([...values.slice(0, 6), values[7]], [true, 1, 2, 2, 1, false, ['b']])
@@ -1259,6 +1273,16 @@ export const proof = {
             `export const f = (a, o) => o.m(1, ${sum})\n`,
             `export const f = (a, o) => ({ [o]: 1, v: ${sum} })\n`,
         ]) { assertEq(assertError(over({}, text, programRuntime)), 'f: tryFold is not in this slice') }
+    },
+    // `**` is L1's body, but of two floats the host's `pow` itself.
+    power: () => {
+        const l1 = /** @type {const} */ ({ ...standIn, functions: [...standIn.functions, /** @type {const} */ (['exponentiate', fn([['a', any], ['b', any]], any, get('a'))])] })
+        /** @type {(text: string) => string} */
+        const printed = text => print(withoutLinkedAny(assertOk(over({}, text, { ...programRuntime, l1 }))))
+        assertEq(printed('export const f = a => a ** 2').includes('l1.exponentiate('), true)
+        const known = printed('export const f = a => { const n = Number(a)\nreturn n ** 3 }')
+        assertEq(known.includes('Native.pow('), true, known)
+        assertEq(known.includes('l1.exponentiate('), false)
     },
     // `in`, which a program binds to L1's body, and refuses without it.
     inOperator: () => {

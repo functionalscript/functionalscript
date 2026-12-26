@@ -263,7 +263,7 @@ const functions = [
         own('text', text),
     ], func)],
     // a member of a group that a function defines (B2 of #4631), which only Any makes, where it holds function values
-    ['make_member', signature([['c', functionCode], own('group', array), ['m', u(3)], ['length', index]], func)],
+    ['make_member', signature([['c', functionCode], own('group', array), ['m', index], ['length', index]], func)],
     ['call', mayFail(signature([['f', func], ['args', array]], any))],
     ['text', signature([['f', func]], text)],
     ['throw', mayFail(signature([own('v', any)], never))],
@@ -301,7 +301,8 @@ export const ref = ['Ref', {
 }]
 
 /**
- * The host name of each L0 function that a linked program renames
+ * The host name of each function of L0, and of L1's native rows, that a
+ * linked program renames
  * ([host-contract.md §8](../../../doc/sasha-gil/ir/host-contract.md#8-the-rename-after-this-note)):
  * the interface, the L0 name, and the name the program imports.
  * `kind_ref`, `memory`, `table`, `data_base` and `table_base` keep their names
@@ -317,6 +318,7 @@ export const hostRename = [
     ['Functions', 'length', 'fn_length'],
     ['Functions', 'text', 'fn_text'],
     ['Functions', 'call', 'fn_call'],
+    ['Native', 'numberPower', 'pow'],
 ]
 
 /**

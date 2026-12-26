@@ -18,7 +18,7 @@ when called.
 | a `bigint` | its decimal text | `String(42n)` is `"42"` |
 | an array | its elements joined with commas, `null` and `undefined` as empty text | `String([1, [2, 3], null])` is `"1,2,3,"` |
 | an object | through `toString`, then `valueOf` ([below](#objects)) | `String({ valueOf: () => 7 })` is `"[object Object]"` |
-| a function | its [EDAG-derived text](../../principles/README.md#function-source-representation-exception) | |
+| a function | its [EDAG-derived text](../../principles/function-text/README.md) | |
 | nothing: `String()` | `""` | |
 
 ## Objects
@@ -31,12 +31,12 @@ An object uses the string hint for primitive conversion:
 3. An object with no own `toString` uses the ordinary `"[object Object]"` text.
 
 If neither method produces a primitive, or a method throws, conversion fails
-([failure is one outcome](../../principles/README.md#failure-is-one-outcome)).
+([failure is one outcome](../../principles/failure/README.md)).
 
 ## Functions
 
 A function becomes its
-[EDAG-derived text](../../principles/README.md#function-source-representation-exception),
+[EDAG-derived text](../../principles/function-text/README.md),
 which describes its code without embedding captured values.
 
 ## An Expression Like Any Other
@@ -68,7 +68,7 @@ of existing bindings.
 ## Call Shapes
 
 The conversion is an operator, not a function
-([operators and functions](../../principles/README.md#operators-and-functions)),
+([operators and functions](../../principles/operators-and-functions/README.md)),
 so `String()` and `String(x)` are all the call shapes it has.
 
 | Source | Result |

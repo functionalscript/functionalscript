@@ -160,7 +160,7 @@ and Rust layouts keep their established plans.
 Parsing the first broader source output can introduce a scalar helper boundary
 between iteration and normal-result computation, changing original graph bytes,
 hashes and function text under the
-[function-source exception](../../../../../spec/principles/README.md#function-source-representation-exception).
+[function-source exception](../../../../../spec/principles/function-text/README.md).
 One-use missing/extra/spread argument setup can also inline on that parse.
 For the established canonical profiles, the graph obtained from the first
 emitted source is the source-normalized baseline. Its identity analysis and

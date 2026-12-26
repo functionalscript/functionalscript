@@ -7,7 +7,7 @@ export default ["5" - 2, "a" + 1, "10" < "9", "10" < 9];
 Each operator means what JavaScript's means and takes any value as an operand,
 converted exactly as JavaScript converts it, save a function's string, which
 the
-[function-source representation exception](../../principles/README.md#function-source-representation-exception)
+[function-source representation exception](../../principles/function-text/README.md)
 governs.
 
 ## Arithmetic and Bitwise Operators

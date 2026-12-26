@@ -34,7 +34,7 @@ Strings:
 An array and an object are made primitive as the
 [operators](../../operators/conversions/README.md) make them. Where a `valueOf`
 or a `toString` throws, so does the conversion
-([failure is one outcome](../../principles/README.md#failure-is-one-outcome)).
+([failure is one outcome](../../principles/failure/README.md)).
 
 `Number(x)` is the language's conversion to a number that accepts a `bigint`.
 Unary `+` converts as it does, but throws on a `bigint`
@@ -106,7 +106,7 @@ refused at compile time rather than read another way.
 ## Call Shapes
 
 The conversion is an operator, not a function
-([operators and functions](../../principles/README.md#operators-and-functions)),
+([operators and functions](../../principles/operators-and-functions/README.md)),
 so `Number()` and `Number(x)` are all the call shapes it has.
 
 | Source | Result |

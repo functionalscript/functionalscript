@@ -33,7 +33,6 @@ export const error = /** @type {const} */ ({
     divisionByZero: 'RangeError: Division by zero',
     bigintTooLarge: 'RangeError: Maximum BigInt size exceeded',
     negativeExponent: 'RangeError: Exponent must be non-negative',
-    inexactPower: 'RangeError: a power of numbers that is not exact is not in this slice',
     invalidIndex: 'RangeError: Invalid index',
     invalidCount: 'RangeError: Invalid count value',
     stringTooLong: 'RangeError: Invalid string length',
@@ -47,4 +46,5 @@ export const error = /** @type {const} */ ({
     referenceMapKey: 'TypeError: a reference map key is an object or a function',
     fromEntriesNotAnArray: 'Object.fromEntries: not an array',
     fromEntriesEntry: 'Object.fromEntries: an entry is not an object',
+    unpairedSurrogate: 'encodeURIComponent: unpaired surrogate',
 })

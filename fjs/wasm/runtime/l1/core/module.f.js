@@ -25,7 +25,7 @@ import {
 import {
     bigintAdd, bigintAnd, bigintDivide, bigintEquals, bigintLess, bigintMultiply, bigintNegate, bigintNot, bigintOr,
     bigintRemainder, bigintShiftRight, bigintSubtract, bigintToNumber, bigintToString, bigintXor, numberAnd, numberOr,
-    numberRemainder, numberShiftLeft, numberShiftRight, numberSqrt, numberToBigInt, numberToString,
+    numberPower, numberRemainder, numberShiftLeft, numberShiftRight, numberSqrt, numberToBigInt, numberToString,
     numberUnsignedShiftRight, numberXor, stringBefore, stringEqual, stringParseBigInt, stringToNumber,
 } from '../native/module.f.js'
 import { error } from '../error/module.f.js'
@@ -281,6 +281,15 @@ const bigintPair = (x, y) => {
 const numbers = (a, b) => kind(a) === NUMBER && kind(b) === NUMBER
 
 /**
+ * Whether both operands are strings: the fast path of each relational
+ * operator, which compares them by units as they are, since a string is
+ * its own primitive.
+ *
+ * @type {(a: unknown, b: unknown) => boolean}
+ */
+const strings = (a, b) => kind(a) === STRING && kind(b) === STRING
+
+/**
  * The `+` operator: a string when either primitive is a string, else a
  * sum of two numbers or two bigints. Both primitives are taken before
  * either is converted, the left first.
@@ -364,129 +373,9 @@ const bigintPowerFrom = (r, b, k, one) => {
     return bigintPowerFrom(power, bigintLess(next, one) === 1 ? b : bigintMultiply(b, b), next, one)
 }
 
-/** The high half of a number's 53 bits, by Veltkamp's split, for a magnitude below `2 ** 996`. @type {(a: number) => number} */
-const highHalf = a => {
-    const c = 134217729 * a
-    return c - (c - a)
-}
-
-/** `2 ** 300`, a step of {@link scaled}. @type {number} */
-const above = 2.037035976334486e+90
-
-/** `2 ** -300`, a step of {@link scaled} the other way. @type {number} */
-const below = 4.909093465297727e-91
-
 /**
- * How many steps of `2 ** 300` a nonzero finite number is from the range
- * `2 ** -300` to `2 ** 300`: positive above it, negative below.
- *
- * @type {(x: number) => number}
- */
-const stepsOf = x => {
-    let r = { m: x < 0 ? -x : x, n: 0 }
-    while (r.m >= above) { r = { m: r.m * below, n: r.n + 1 } }
-    while (r.m < below) { r = { m: r.m * above, n: r.n - 1 } }
-    return r.n
-}
-
-/** `x` times `2 ** (-300 * n)`, a step at a time, each exact where no step underflows. @type {(x: number, n: number) => number} */
-const scaled = (x, n) => {
-    let r = { x, n }
-    while (r.n > 0) { r = { x: r.x * below, n: r.n - 1 } }
-    while (r.n < 0) { r = { x: r.x * above, n: r.n + 1 } }
-    return r.x
-}
-
-/**
- * Whether `a * b` of two nonzero finite numbers is exact. Each factor is
- * scaled by powers of two into `2 ** -300` to `2 ** 300`, so that
- * Dekker's product of the two can
- * neither overflow nor underflow: its error is `0` where the scaled
- * product is exact. The product itself is then exact where it is finite
- * and scales back to the same, so that no bit was lost below the normal
- * range.
- *
- * @type {(a: number, b: number) => boolean}
- */
-const exactProduct = (a, b) => {
-    const p = a * b
-    if (p === Infinity || p === -Infinity) { return false }
-    const na = stepsOf(a)
-    const nb = stepsOf(b)
-    const x = scaled(a, na)
-    const y = scaled(b, nb)
-    const q = x * y
-    const xh = highHalf(x)
-    const xl = x - xh
-    const yh = highHalf(y)
-    const yl = y - yh
-    return ((xh * yh - q) + xh * yl + xl * yh) + xl * yl === 0 && scaled(p, na + nb) === q
-}
-
-/**
- * `|x| ** k` of a positive integer `k`, by square and multiply, while each
- * product is exact; `NaN` where one is not.
- *
- * @type {(x: number, k: number) => number}
- */
-const exactPowerOf = (x, k) => {
-    let r = { p: 1, b: x < 0 ? -x : x, k }
-    while (r.k > 0 && r.p === r.p) {
-        const odd = r.k % 2 === 1
-        const k2 = (r.k - r.k % 2) / 2
-        const exact = (!odd || exactProduct(r.p, r.b)) && (k2 === 0 || exactProduct(r.b, r.b))
-        r = { p: !exact ? NaN : odd ? r.p * r.b : r.p, b: k2 === 0 ? r.b : r.b * r.b, k: k2 }
-    }
-    return r.p
-}
-
-/**
- * [`Number::exponentiate`](https://tc39.es/ecma262/#sec-numeric-types-number-exponentiate)
- * where its result is exact, so that every correct `Math.pow` answers the
- * same: each case the specification fixes, a finite base to an integral
- * power whose every product is exact (of the reciprocal, for a negative
- * power, where it is exact itself),
- * and the square root of a square. Any other power is an approximation
- * that depends on the platform's `pow`, and throws.
- *
- * @type {(x: number, y: number) => number}
- */
-const numberPower = (x, y) => {
-    if (y !== y) { return NaN }
-    if (y === 0) { return 1 }
-    if (x !== x) { return NaN }
-    const integral = y - y % 1 === y
-    const odd = integral && y % 2 !== 0
-    if (y === Infinity || y === -Infinity) {
-        const m = x < 0 ? -x : x
-        return m === 1 ? NaN : m > 1 ? (y > 0 ? Infinity : 0) : (y > 0 ? 0 : Infinity)
-    }
-    // `1` to any finite power is `1`, exact, whichever the power.
-    if (x === 1) { return 1 }
-    if (x === Infinity) { return y > 0 ? Infinity : 0 }
-    if (x === -Infinity) { return y > 0 ? (odd ? -Infinity : Infinity) : (odd ? -0 : 0) }
-    if (x === 0) {
-        const negative = 1 / x < 0 && odd
-        return y > 0 ? (negative ? -0 : 0) : (negative ? -Infinity : Infinity)
-    }
-    if (!integral) {
-        if (x < 0) { return NaN }
-        const s = numberSqrt(x)
-        if (y === 0.5 && s * s === x && exactProduct(s, s)) { return s }
-        throw error.inexactPower
-    }
-    // A negative power is exact only where the reciprocal is, since the base is a dyadic rational: it is then the
-    // reciprocal's power.
-    const inverse = 1 / x
-    const base = y > 0 ? x : inverse * x === 1 && exactProduct(inverse, x) ? inverse : NaN
-    const p = base === base ? exactPowerOf(base, y < 0 ? -y : y) : NaN
-    if (p !== p) { throw error.inexactPower }
-    return x < 0 && odd ? -p : p
-}
-
-/**
- * The `**` operator on values of unknown type: two numbers where the power
- * is exact ({@link numberPower}), or two bigints, a negative exponent
+ * The `**` operator on values of unknown type: two numbers by the
+ * platform's `pow`, or two bigints, a negative exponent
  * throwing NaNVM's `RangeError`.
  *
  * @type {(a: unknown, b: unknown) => unknown}
@@ -654,6 +543,7 @@ const less = (a, b) => {
  */
 export const lessThan = (a, b) => {
     if (numbers(a, b)) { return asNumber(a) < asNumber(b) }
+    if (strings(a, b)) { return stringLess(a, b) }
     const pa = toPrimitive(a, false)
     return less(pa, toPrimitive(b, false)) === 1
 }
@@ -665,6 +555,7 @@ export const lessThan = (a, b) => {
  */
 export const greaterThan = (a, b) => {
     if (numbers(a, b)) { return asNumber(a) > asNumber(b) }
+    if (strings(a, b)) { return stringLess(b, a) }
     const pa = toPrimitive(a, false)
     return less(toPrimitive(b, false), pa) === 1
 }
@@ -676,6 +567,7 @@ export const greaterThan = (a, b) => {
  */
 export const lessThanOrEqual = (a, b) => {
     if (numbers(a, b)) { return asNumber(a) <= asNumber(b) }
+    if (strings(a, b)) { return !stringLess(b, a) }
     const pa = toPrimitive(a, false)
     return less(toPrimitive(b, false), pa) === 0
 }
@@ -687,6 +579,7 @@ export const lessThanOrEqual = (a, b) => {
  */
 export const greaterThanOrEqual = (a, b) => {
     if (numbers(a, b)) { return asNumber(a) >= asNumber(b) }
+    if (strings(a, b)) { return !stringLess(a, b) }
     const pa = toPrimitive(a, false)
     return less(pa, toPrimitive(b, false)) === 0
 }
@@ -815,7 +708,10 @@ const memberFunction = (o, name) => {
  */
 export const charCodeAt = (o, pos) => {
     if (kind(o) !== STRING) { return memberFunction(o, 'charCodeAt')(pos) }
-    const p = toIntegerOrInfinity(toNumber(pos))
+    const x = kind(pos) === NUMBER ? asNumber(pos) : toNumber(pos)
+    // a whole number that a string's index may be, as most calls ask, is itself
+    const i = x >>> 0
+    const p = i === x ? i : toIntegerOrInfinity(x)
     return p >= 0 && p < length(o) ? unit(o, p) : NaN
 }
 
@@ -1263,6 +1159,55 @@ export const mathCeil = v => {
 }
 
 /**
+ * [`Math.round`](https://tc39.es/ecma262/#sec-math.round) of the number a
+ * value converts to, as the common [runtime](../../../../js/runtime/module.f.js)
+ * answers it: the floor, and one more where `x` is at least half past it, so
+ * a tie rounds toward positive infinity. `x - floor` is exact wherever `x`
+ * has a fraction. `NaN` and the infinities are the floor, the value itself;
+ * a value from `-0.5` up to `0` rounds to `-0`.
+ *
+ * @type {(v: unknown) => number}
+ */
+export const mathRound = v => {
+    const x = toNumber(v)
+    const t = _truncated(x)
+    const floor = x < t ? t - 1 : t
+    const r = x - floor >= 0.5 ? floor + 1 : floor
+    return r === 0 && x < 0 ? x * 0 : r
+}
+
+/** The binary32 midpoint above its largest finite value, `2 ** 128 - 2 ** 103`, from which `Math.fround` is an infinity. @type {number} */
+const float32Overflow = 3.4028235677973366e38
+
+/**
+ * [`Math.fround`](https://tc39.es/ecma262/#sec-math.fround) of the number a
+ * value converts to, as the common [runtime](../../../../js/runtime/module.f.js)
+ * answers it: the magnitude rounded to the nearest multiple of the binary32
+ * spacing at its exponent, from `2 ** -149` for a subnormal one, a tie to an
+ * even multiple, and the sign applied last, so that an underflow of a
+ * negative number is `-0`. `NaN`, the infinities and both zeros are as they
+ * are. Each step is exact: the spacing is a power of two, and the multiple
+ * an integer below `2 ** 24`.
+ *
+ * @type {(v: unknown) => number}
+ */
+export const mathFround = v => {
+    const n = toNumber(v)
+    if (n * 0 !== 0 || n === 0) { return n }
+    const negative = n < 0
+    const a = negative ? -n : n
+    if (a >= float32Overflow) { return negative ? -Infinity : Infinity }
+    const e = _exponentOf(a)
+    const step = _timesPowerOfTwo(1, (e < -126 ? -126 : e) - 23)
+    const units = a / step
+    const lower = _truncated(units)
+    const fraction = units - lower
+    const rounded = fraction > 0.5 || fraction === 0.5 && lower % 2 !== 0 ? lower + 1 : lower
+    const magnitude = rounded * step
+    return negative ? -magnitude : magnitude
+}
+
+/**
  * [`Math.max`](https://tc39.es/ecma262/#sec-math.max) or, where `less`,
  * [`Math.min`](https://tc39.es/ecma262/#sec-math.min), with its arguments
  * as an array, as every variadic L1 operation takes them: each converted
@@ -1312,6 +1257,86 @@ const uint16 = x => {
 export const fromCharCode = args => {
     const a = asArray(args)
     return join(buildArray(length(a), 0, i => i + 1, i => fromUnit(uint16(toNumber(item(a, i))))), '')
+}
+
+/** The unit of a hexadecimal digit from `0` to `15`, an uppercase letter from `10`, as a percent escape writes it. @type {(d: number) => number} */
+const hexUnit = d => d < 10 ? 0x30 + d : 0x37 + d
+
+/** A byte as its percent escape, `%` and two uppercase hexadecimal digits. @type {(b: number) => string} */
+const percentByte = b => {
+    const low = b % 16
+    return concat(concat('%', fromUnit(hexUnit((b - low) / 16))), fromUnit(hexUnit(low)))
+}
+
+/** The escape of the UTF-8 continuation byte of a scalar `c` for its six bits at `place`: `0x80` and the six bits. @type {(c: number, place: number) => string} */
+const percentNext = (c, place) => percentByte(0x80 + _truncated(c / place) % 64)
+
+/**
+ * A Unicode scalar as the percent escapes of its UTF-8 bytes: the first
+ * its lead bits and the scalar's high bits, then a continuation byte for
+ * each six bits below them.
+ *
+ * @type {(c: number) => string}
+ */
+const percentScalar = c => c < 0x80 ? percentByte(c)
+    : c < 0x800 ? concat(percentByte(0xC0 + _truncated(c / 64)), percentNext(c, 1))
+    : c < 0x1_0000 ? concat(concat(percentByte(0xE0 + _truncated(c / 4096)), percentNext(c, 64)), percentNext(c, 1))
+    : concat(concat(concat(percentByte(0xF0 + _truncated(c / 262_144)), percentNext(c, 4096)), percentNext(c, 64)), percentNext(c, 1))
+
+/** The ASCII letters, digits and marks `-_.!~*'()` that `encodeURIComponent` leaves as they are. @type {(u: number) => boolean} */
+const uriUnreserved = u => _inRange(u, 0x41, 0x5A) || _inRange(u, 0x61, 0x7A) || _inRange(u, 0x30, 0x39) ||
+    u === 0x2D || u === 0x5F || u === 0x2E || u === 0x21 || u === 0x7E || u === 0x2A || u === 0x27 || u === 0x28 || u === 0x29
+
+/** Whether the unit `i` of the string `s` is a high surrogate with a low one after it. @type {(s: unknown, i: number) => boolean} */
+const pairAt = (s, i) => _inRange(unit(s, i), 0xD800, 0xDBFF) && i + 1 < length(s) && _inRange(unit(s, i + 1), 0xDC00, 0xDFFF)
+
+/**
+ * Whether the unit `i` of the string `s` is a lone surrogate: a high one
+ * with no low one after it, or a low one with no high one before it.
+ *
+ * @type {(s: unknown, i: number) => boolean}
+ */
+const loneAt = (s, i) => {
+    const u = unit(s, i)
+    if (_inRange(u, 0xD800, 0xDBFF)) { return !pairAt(s, i) }
+    return _inRange(u, 0xDC00, 0xDFFF) && !(i > 0 && pairAt(s, i - 1))
+}
+
+/**
+ * The piece of `encodeURIComponent` of the string `s`, which has no lone
+ * surrogate, at its unit `i`: the unit as it is where it is unreserved,
+ * the escapes of its scalar where it starts one, and `''` for the low half
+ * of a pair, whose high half wrote the pair's scalar.
+ *
+ * @type {(s: unknown, i: number) => string}
+ */
+const uriPiece = (s, i) => {
+    const u = unit(s, i)
+    if (uriUnreserved(u)) { return fromUnit(u) }
+    if (_inRange(u, 0xD800, 0xDBFF)) { return percentScalar(0x1_0000 + (u - 0xD800) * 0x400 + unit(s, i + 1) - 0xDC00) }
+    return _inRange(u, 0xDC00, 0xDFFF) ? '' : percentScalar(u)
+}
+
+/**
+ * [`encodeURIComponent`](https://tc39.es/ecma262/#sec-encodeuricomponent-uricomponent)
+ * of the string a value converts to, as the common
+ * [runtime](../../../../text/percent/encode_uri_component/module.f.js)
+ * answers it: `A-Z a-z 0-9 -_.!~*'()` as they are and every other UTF-8 byte
+ * as an uppercase percent escape. A surrogate pair is one scalar; a lone
+ * surrogate throws the runtime's text, not JavaScript's `URIError`, before
+ * any piece is built.
+ *
+ * @type {(v: unknown) => string}
+ */
+export const encodeUriComponent = v => {
+    const s = toString(v)
+    const n = length(s)
+    let i = 0
+    while (i < n) {
+        if (loneAt(s, i)) { throw error.unpairedSurrogate }
+        i = i + 1
+    }
+    return join(buildArray(length(s), 0, i => i + 1, i => uriPiece(s, i)), '')
 }
 
 // The common runtime's bodies, which a program binds

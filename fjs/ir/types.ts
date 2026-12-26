@@ -16,6 +16,7 @@
  * @module
  */
 
+import type { List } from '../types/list/types.ts'
 import type { OrderedMap } from '../types/ordered_map/types.ts'
 
 /** The integers from `lo` to `hi`, both included. */
@@ -467,7 +468,7 @@ export type Scope = {
     readonly result?: Type
     readonly functions: readonly (readonly [name: string, Signature])[]
     readonly imports: readonly (readonly [name: string, Interface])[]
-    readonly constants?: readonly (readonly [name: string, Type])[]
+    readonly constants?: List<readonly [name: string, Type]> | undefined
     /**
      * The labels around the term, innermost last: a loop's, by its
      * parameters, a block's, by its type, and an open one, whose `br`
@@ -482,19 +483,53 @@ export type Scope = {
      * three are the very ones it was made of, and otherwise makes its own.
      */
     readonly prepared?: Prepared | undefined
+    /**
+     * The checker's view of `locals`, which `withLocals` (`check/`) keeps
+     * as a producer adds locals to a scope. The checker uses it only where
+     * it is of the very `locals` and `imports` of the scope, and otherwise
+     * makes its own.
+     */
+    readonly localsView?: LocalsView | undefined
+    /**
+     * The checker's view of `labels`, which `withLabels` (`check/`) keeps
+     * as a producer adds labels to a scope. The checker uses it only where
+     * it is of the very `labels` and `result` of the scope.
+     */
+    readonly labelsView?: LabelsView | undefined
+}
+
+/** What the checker makes of a scope's labels and result. The contract is {@link Prepared}'s. */
+export type LabelsView = {
+    readonly of: Scope['labels']
+    readonly result: Type | undefined
+    readonly labels: OrderedMap<ScopeLabel>
+}
+
+/**
+ * What the checker makes of a scope's locals. The contract is
+ * {@link Prepared}'s: only the checker makes one, and the list in `of`
+ * never changes after it.
+ */
+export type LocalsView = {
+    readonly of: readonly Param[]
+    readonly imports: Scope['imports']
+    readonly types: OrderedMap<Type>
+    /** Why a local may not hold a value of its type, the first that may not, or `null`. */
+    readonly why: string | null
 }
 
 /**
  * What `prepare` (`check/`) makes of a module's functions, imports and
- * constants. The contract: only `prepare` makes one, and the arrays in
+ * constants. The contract: only `prepare` and `extend` make one, and the lists in
  * `of`, and their contents, never change after it. A value of this shape
- * made otherwise, or over arrays changed since, has maps or a `why` that
+ * made otherwise, or over lists changed since, has maps or a `why` that
  * do not match `of`. It misleads the producer's own `typeOf` questions,
  * and so its decisions, such as how the lowering represents a value. It
  * cannot make a module pass: `check` of a whole module never reads a view
  * and makes its own environment. `why` depends only on the interfaces and
  * signatures, so a view over the same functions and imports keeps it, and
- * the maps of those two, and makes only the constants' map again.
+ * the maps of those two, and makes only the constants' map and `unfit`
+ * again.
  */
 export type Prepared = {
     readonly of: readonly [Scope['functions'], Scope['imports'], Scope['constants']]
@@ -503,6 +538,8 @@ export type Prepared = {
     readonly constants: OrderedMap<Type>
     /** Why the module's interfaces and signatures do not hold together, or `null`. */
     readonly why: string | null
+    /** Why a module may not write the type of a constant, the first that it may not, or `null`. */
+    readonly unfit: string | null
 }
 
 /** What a label of a {@link Scope} names. */
