@@ -430,7 +430,7 @@ export const proof = {
     concat: concatTest,
     // with nothing after it, the first list is the answer itself
     concatNothing: () => {
-        const head = [1, 2]
+        const head = /** @type {const} */ ([1, 2])
         assertEq(concat(head)(null), head)
     },
     flatMap: flatMapTest,
