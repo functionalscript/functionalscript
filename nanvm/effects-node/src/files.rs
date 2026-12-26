@@ -355,13 +355,16 @@ pub fn write_file(path: &str, data: &[u8]) -> Result<(), IoError> {
 /// once a regular file is open removes it, so no part of the text is left for a
 /// reader to take for the whole; an open that fails removes nothing.
 pub fn write_utf8_file(path: &str, text: &str) -> Result<(), IoError> {
-    let mut file = File::create(path).map_err(|e| failure(&e, "open", path))?;
-    let regular = file.metadata().is_ok_and(|m| m.is_file());
-    let written = file
-        .write_all(text.as_bytes())
-        .map_err(|e| failure(&e, "write", path))
-        .and_then(|()| sync(&file).map_err(|e| failure(&e, "close", path)));
-    drop(file);
+    // The block closes the file before the removal.
+    let (regular, written) = {
+        let mut file = File::create(path).map_err(|e| failure(&e, "open", path))?;
+        let regular = file.metadata().is_ok_and(|m| m.is_file());
+        let written = file
+            .write_all(text.as_bytes())
+            .map_err(|e| failure(&e, "write", path))
+            .and_then(|()| sync(&file).map_err(|e| failure(&e, "close", path)));
+        (regular, written)
+    };
     if written.is_err() && regular {
         // The write's own failure is the answer, whatever the removal's is.
         let _ = fs::remove_file(path);
