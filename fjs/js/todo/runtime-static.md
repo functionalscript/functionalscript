@@ -124,7 +124,7 @@ key being the same key the property access already treats it as. The
 guarded forms `G?.n` and `G?.['n']` are refused at the word: a guard asks
 whether a value is nullish, and a namespace is no value, so the spelling
 asks nothing
-([operators and functions](../../../spec/principles/README.md#operators-and-functions)).
+([operators and functions](../../../spec/principles/operators-and-functions/README.md)).
 A call of the read, guarded or not, is a call of that value. It refuses every
 other member of a reserved global as it refuses `String.fromCharCode`
 today (`reserved word`), and a computed key, `G[k]`, since the namespace
@@ -153,7 +153,7 @@ name, such as `toString`, is refused first, at the key, as in any
 pattern (`prohibited property name`). A guarded spelling, `Object?.is`,
 never reaches the lowering: it is refused at the word, a namespace being no
 value to guard, as `String?.(x)` is, a conversion being no value either
-([operators and functions](../../../spec/principles/README.md#operators-and-functions)).
+([operators and functions](../../../spec/principles/operators-and-functions/README.md)).
 
 **One node per name, a value.** The EDAG spells each admitted static
 function as a parameterless value node of its own, `['Object.is']`, as

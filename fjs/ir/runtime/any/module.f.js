@@ -23,12 +23,12 @@
  *
  * @module
  *
- * @import { Fn, Interface, Module, Term } from '../../types.ts'
+ * @import { Fn, Interface, Module, Shapes, Term } from '../../types.ts'
  */
 
 import { kinds, ref } from '../../l0/module.f.js'
 import { patterns, v1EnabledTags } from '../string/short.f.js'
-import { STATIC_STRING, isStaticStringTerm, DYN_REF, FALSE, KIND, NULL, TRUE, UNDEFINED, blockTerm, isNumberTerm, isRefTerm } from '../box/module.f.js'
+import { REF_TAG, SHORT_BIGINT, STATIC_STRING, isStaticStringTerm, DYN_REF, FALSE, KIND, NULL, TRUE, UNDEFINED, blockTerm, isNumberTerm, isRefTerm } from '../box/module.f.js'
 import { debugIface as debugHeap, iface as heap } from '../heap/module.f.js'
 import {
     and, assumed, bool, call, canon, constant, eq, f64, f64c, false_, float, fn, from_bits, hint, if_, int, let_,
@@ -71,6 +71,23 @@ export const scalarKind = b => let_('tag', and(shr(b, n(4n)), n(3n)), tag =>
 const stringLiteral = { variant: 'string', module: 'String', member: 'make_string' }
 
 /**
+ * The words of `any` that the checker reads
+ * ([declared-shapes.md](../../../../doc/sasha-gil/ir/declared-shapes.md)):
+ * a word that holds a count is a dynamic reference, and the words of a
+ * string and of a bigint that hold no address are the short strings, each
+ * by its pattern, and the short bigint.
+ *
+ * @type {Shapes}
+ */
+const shapes = {
+    owners: [[REF_TAG, DYN_REF]],
+    free: [
+        ...patterns.map(([, mask, value]) => /** @type {const} */ (['string', mask, value])),
+        ['bigint', SHORT_BIGINT, SHORT_BIGINT],
+    ],
+}
+
+/**
  * The `any` that this module defines and its importers see: L0's Any with
  * `number` among the copy variants, so a value narrowed to a number needs no
  * count.
@@ -85,6 +102,7 @@ const types = [['any', {
     drop: 'drop',
     copy: ['undefined', 'null', 'boolean', 'number'],
     literal: stringLiteral,
+    shapes,
 }]]
 
 /**

@@ -66,7 +66,7 @@ empty string.
 JavaScript's `in` asks whether a property exists anywhere on the prototype
 chain, so `"toString" in {}` is `true`. FunctionalScript has no chain, and
 answering for own entries would give accepted text a different successful result
-than JavaScript gives it ([principles](../../principles/README.md)).
+than JavaScript gives it ([principles](../../principles/compatibility/README.md)).
 
 For a literal key outside the inventory the chain has nothing to say:
 

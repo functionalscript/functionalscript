@@ -251,7 +251,7 @@ and the EDAG function stays well under it either way.
 
 - **The parameter kept fixed, `a => a === undefined ? 5 : a`**: `length`
   `1` where JavaScript answers `0`, a plausible wrong value that rule 2 of
-  the [principles](../principles/README.md) and
+  the [principles](../principles/compatibility/README.md) and
   [DESIGN.md §10](../../doc/DESIGN.md#10-refuse-what-you-cannot-handle)
   forbid. `length` is part of the language.
 - **A default in the EDAG**, a fifth element of the function node or a

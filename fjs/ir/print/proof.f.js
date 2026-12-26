@@ -2,7 +2,7 @@
  * @import { Module, Type } from '../types.ts'
  */
 
-import { assertEq } from '../../asserts/module.f.js'
+import { assertEq, assertNotNullish } from '../../asserts/module.f.js'
 import { any, string } from '../l0/module.f.js'
 import {
     add, block, bool, br, call, call_ref, code, codeOf, codeUnit, f64, f64c, field, fn, get, hint, i, id6, if_, int, let_, lit, loop, make, match, misuse, n, never, next, only,
@@ -657,6 +657,22 @@ export const proof = {
     'export max, sum, sign, clamp, area, diff, double, delta, product, same, lessU32, lessMixed, lessU64, atMost, atMostU32, atMostI64, atMostU64, notEqual, toFloat, toFloatSigned, toFloatWide, average, magnitude, hypot, distance, safeDiv, pow, pick, xor',
     '',
     ].join('\n')),
+    // The shapes that a type declares come after its parts, a line for each pattern: its owners, then its words with no address.
+    shapes: () => {
+        const defines = assertNotNullish(tagging.defines)
+        const cell = defines.types[0]
+        /** @type {Module} */
+        const shaped = { ...tagging, defines: { ...defines, types: [[cell[0], { ...cell[1], shapes: { owners: [[0xFFF0_0000_0000_0003n, 0x7FF0_0000_0000_0002n]], free: [['small', 0xFFn, 1n], ['big', 0xFFn, 3n]] } }]] } }
+        assertEq(print(shaped).split('\n').slice(0, 7).join('\n'), [
+            'define T',
+            '    type cell = small | big',
+            '        kind: tag, carrier: i64',
+            '        owner: 0xfff0000000000003/0x7ff0000000000002',
+            '        free small: 0xff/0x1',
+            '        free big: 0xff/0x3',
+            '',
+        ].join('\n'))
+    },
     // A type that the module defines, whose kind is a function of its own.
     tagging: () => assertEq(print(tagging), [
     'define T',

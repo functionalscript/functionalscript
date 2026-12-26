@@ -939,7 +939,7 @@ new stacked PR" in the
       admits `String.fromCharCode` as a native static value; other members
       remain unrecognized. For the conversion, spreads, multiple arguments
       and guarded calls are refused by design, the conversion being an operator
-      ([operators and functions](../principles/README.md#operators-and-functions))
+      ([operators and functions](../principles/operators-and-functions/README.md))
 - [ ] `RegExp`
 
 ##### String conversion proposal and approval

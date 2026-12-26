@@ -105,7 +105,7 @@ Once recognized, each helper is a function like any other:
 - a fresh identity wherever it is written, as every arrow is;
 - passed as a value: `[a, b].map(entry)`;
 - converting to its text as any function does
-  ([function source](../../principles/README.md#function-source-representation-exception)).
+  ([function source](../../principles/function-text/README.md)).
 
 ## The One Computed Read
 

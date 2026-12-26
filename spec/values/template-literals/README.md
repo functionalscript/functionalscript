@@ -85,10 +85,10 @@ Skipping empty text chunks preserves every conversion.
 
 The result of a successful template evaluation is always a string. Evaluation or
 conversion failure propagates under
-[failure is one outcome](../../principles/README.md#failure-is-one-outcome): the
+[failure is one outcome](../../principles/failure/README.md): the
 graph construction order does not impose evaluation-count or source-order
 barriers on failing computations. Function conversion follows the
-[function-source representation exception](../../principles/README.md#function-source-representation-exception).
+[function-source representation exception](../../principles/function-text/README.md).
 
 ### `String` and `+` Differ for Objects
 

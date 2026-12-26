@@ -12,24 +12,11 @@
  */
 export type Known = readonly [zero: bigint, one: bigint]
 
-/** The words `w` with `w & mask === value`. */
-export type Pattern = readonly [mask: bigint, value: bigint]
+export type { Free, Pattern, Shapes } from '../../types.ts'
 
-/** A pattern of the words of one variant that hold no address. */
-export type Free = readonly [variant: string, mask: bigint, value: bigint]
-
-/**
- * The words of a sealed type: those that hold a count, and those of a
- * variant that hold no address.
- */
-export type Shapes = {
-    readonly owners: readonly Pattern[]
-    readonly free: readonly Free[]
-}
-
-/** What a declaration of shapes is checked against: the type's variants, the bits of its carrier, and whether it counts. */
+/** What a declaration of shapes is checked against: the type's variants, the bits of its carrier, and whether a value of it may be a counted owner. */
 export type Of = {
     readonly variants: readonly string[]
     readonly bits: 32 | 64
-    readonly counts: boolean
+    readonly owns: boolean
 }

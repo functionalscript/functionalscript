@@ -330,7 +330,8 @@ export type FunctionOf<T> = {
  * with such a literal imports. A counted type may name its copy variants:
  * a value that holds only those needs no `dup` and no `drop`, so a subset
  * of the type that holds only them is copy, and the `dup` and the `drop`
- * of the whole type do nothing to such a value.
+ * of the whole type do nothing to such a value. A type may declare the
+ * shapes of its words ({@link Shapes}).
  */
 export type SealedDef = {
     readonly variants: readonly string[]
@@ -340,6 +341,29 @@ export type SealedDef = {
     readonly drop?: string
     readonly copy?: readonly string[]
     readonly literal?: Maker
+    readonly shapes?: Shapes
+}
+
+/** The words `w` of a carrier with `w & mask === value`. */
+export type Pattern = readonly [mask: bigint, value: bigint]
+
+/** A pattern of the words of one variant that hold no address. */
+export type Free = readonly [variant: string, mask: bigint, value: bigint]
+
+/**
+ * The words of a sealed type, as the module that defines it declares
+ * them ([declared-shapes.md](../../doc/sasha-gil/ir/declared-shapes.md)):
+ * `owners`, the patterns of the words that hold a count, and `free`, the
+ * patterns of the words of a variant that hold no address. The checker
+ * refuses a declaration that is not well formed, and a `seal` of the type
+ * in the module that defines it whose word it cannot prove to be in one:
+ * a new owner's in a pattern of `owners`, an address-free pack's in a
+ * pattern of `free` of a variant that the target holds. A type that
+ * declares none is checked as before.
+ */
+export type Shapes = {
+    readonly owners: readonly Pattern[]
+    readonly free: readonly Free[]
 }
 
 /**

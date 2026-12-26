@@ -31,7 +31,12 @@
  * `kind: kind, carrier: i64, dup: dup, drop: drop`, and its copy variants:
  * `copy: undefined | null | boolean`. A type with string
  * literals names the variant that one holds and the function that makes it:
- * `literal: string by String.make_string`. A type with no tag names its
+ * `literal: string by String.make_string`. A type that declares shapes
+ * ([declared-shapes.md](../../../doc/sasha-gil/ir/declared-shapes.md))
+ * lists them after that line, a line for each pattern as its mask and its
+ * value: `owner: 0xffff000000000003/0x7ff9000000000002` for a word that
+ * holds a count, and `free string: 0xffffffffffffffff/0x7ff0000000000008`
+ * for a word of a variant that holds no address. A type with no tag names its
  * carrier alone, and a function that gives back a parameter says so after
  * its result: `-> builder, gives back b`. A function of an interface that
  * may fail says so last, as definition.md marks it:
@@ -43,7 +48,7 @@
  *
  * @module
  *
- * @import { ArmOf, Brand, Code, ConstantOf, Fn, Int, Interface, Module, Parts, Sealed, SealedDef, Signature, Term, Trap, Type } from '../types.ts'
+ * @import { ArmOf, Brand, Code, ConstantOf, Fn, Int, Interface, Module, Parts, Pattern, Sealed, SealedDef, Signature, Term, Trap, Type } from '../types.ts'
  */
 
 import { encodeScalar } from '../../basen/base16/module.f.js'
@@ -303,10 +308,17 @@ const showFn = (name, f) => [`${f.inline === undefined ? '' : `inline ${f.inline
 /** A constant as its type and its term. @type {(name: string, c: ConstantOf<Term>) => readonly string[]} */
 const showConstant = (name, { type, value, guarded }) => [`${guarded === true ? 'guarded ' : ''}const ${name}: ${show(type)} =`, ...lines(value, '    ')]
 
+/** A pattern of a word's bits, as its mask and the value under it: `0xfff0000000000003/0x7ff0000000000002`. @type {(p: Pattern) => string} */
+const showPattern = ([mask, value]) => `0x${mask.toString(16)}/0x${value.toString(16)}`
+
 /** The sealed types of an interface or of a module that defines them, a line for each and one for its parts. @type {(types: readonly (readonly [string, SealedDef])[]) => readonly string[]} */
-const showTypes = types => types.flatMap(([type, { variants, kind, carrier, dup, drop, copy, literal }]) => [
+const showTypes = types => types.flatMap(([type, { variants, kind, carrier, dup, drop, copy, literal, shapes }]) => [
     `    type ${type} = ${variants.join(' | ')}`,
     `        ${kind === undefined ? '' : `kind: ${kind}, `}carrier: ${carrier}${dup === undefined ? '' : `, dup: ${dup}`}${drop === undefined ? '' : `, drop: ${drop}`}${copy === undefined ? '' : `, copy: ${copy.join(' | ')}`}${literal === undefined ? '' : `, literal: ${literal.variant} by ${literal.module}.${literal.member}`}`,
+    ...(shapes === undefined ? [] : [
+        ...shapes.owners.map(p => `        owner: ${showPattern(p)}`),
+        ...shapes.free.map(([variant, mask, value]) => `        free ${variant}: ${showPattern([mask, value])}`),
+    ]),
 ])
 
 /** An interface as its binding, whether the target binds it, its sealed types, its constants and its functions' signatures. @type {(name: string, i: Interface) => readonly string[]} */

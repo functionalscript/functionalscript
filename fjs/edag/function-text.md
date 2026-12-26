@@ -41,7 +41,7 @@ for ordinary runtime exports; the
 
 ## Host runtime values
 
-The [function-source exception](../../spec/principles/README.md#function-source-representation-exception)
+The [function-source exception](../../spec/principles/function-text/README.md)
 allows ordinary JavaScript execution to retain its host's function text.
 Converting an EDAG function to a runtime callable intentionally loses EDAG
 reflection; that boundary remains subject to the host exception.
@@ -68,7 +68,7 @@ pre-migration graph keeps its bytes, hash or function text.
 
 Text comparisons, keys and branches based on the generated string can therefore
 change across this deliberate migration under the
-[function-source exception](../../spec/principles/README.md#function-source-representation-exception).
+[function-source exception](../../spec/principles/function-text/README.md).
 Function arity, successful evaluation, required failures, captured allocation
 identity and lazy sharing retain their existing contracts. Representative exact
 spellings and host behavior are pinned by the

@@ -356,6 +356,55 @@ Four cases can make a negative zero: the last one's magnitude may be 0
 while its sign is normalized by another value. They stay refused by the old rule until
 step 3 has BigInt's one constructor and its proof.
 
+## Step 2, in the checker (2026-12-24, local)
+
+The declaration and the call of the new rule, beside the rule of today:
+
+- `SealedDef` has an optional `shapes` ([types.ts](../../../fjs/ir/types.ts)).
+  `Any` declares one owner, a dynamic reference, the nine short-string
+  layouts of `runtime/string/short` and the short bigint.
+- The checker refuses a module whose defined type declares shapes that
+  are not well formed (`malformed`, with the type's own variants, carrier
+  width and whether a value of it may be a counted owner): `Any.any's
+  shapes: …`. That last part is the checker's own notion of a resource
+  and no new one (*review*): a counted type names a `dup` and a `drop`,
+  both, as the checker refuses one without the other, and its values own
+  but those of its `copy` variants, so it owes an owner's pattern where
+  a variant is not `copy`. A type with neither hook is linear: its values
+  are owners too, but no rule of a seal reads its shapes, so a
+  declaration on it is refused rather than left unread.
+- In `sealCounted` the new rule is a veto and no more. A new owner, with
+  a tag or with none, and an address-free pack pass the rule of today
+  first, unchanged, and then, where the target declares shapes, the
+  declared shapes must hold the word too: `seal of any: its shapes hold
+  no owner of the tag …`, `… no such word of string without an address`.
+  So the checker takes no module that it refused before, and the eleven
+  relaxations of the table above stay refused. A type that declares no
+  shapes is checked as before.
+- The rule of today moved, text unchanged, from `check/module.f.js` to
+  [check/pack](../../../fjs/ir/check/pack/module.f.js). It is now the one
+  module of the checker that imports the runtime's box and strings, and
+  the one that step 3 deletes.
+
+Evidence: every proof of `fjs/ir` passes with the shapes declared on the
+production `Any` (1289), so no seal of the runtime or of a proof's
+program that was taken is refused; the WASM of the benchmark programs
+with the whole of L1 and the runtime linked is byte for byte the same on
+both heaps, release and debug.
+
+The printed form of a type lists its shapes after its parts (*review*),
+a line for each pattern: `owner: 0xffff000000000003/0x7ff9000000000002`,
+`free string: 0xffffffffffffffff/0x7ff0000000000008`. A reader of the text
+sees what the veto reads; the text grants nothing. The texts pinned
+today do not change, since they show L0's `Any` as an importer sees it,
+which declares none.
+
+Not done here, on purpose: an imported type's shapes are not read, since
+only the module that defines a type seals it. So a declaration says
+nothing at a link: the name of a type, the fit of two representations
+and who may construct a value are each decided where they were, and
+shapes add a check of a seal in the defining module alone.
+
 ## Steps
 
 One small PR each.

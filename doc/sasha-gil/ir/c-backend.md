@@ -618,6 +618,25 @@ Ubuntu). Two hints of a probe are left out: `cold` on the heap's slow paths
 gained 0.8%, and needs a mark in the IR; an `extern const` view of what the
 owner's unit writes gained 1.2%, and is not standard C.
 
+After M3, the driver itself moves to FJS, so that a compiler built through C
+can build a program with no Node. [`fjs/ir/build`](../../../fjs/ir/build/module.f.js)
+is that command (decided by the owner 2026-12-22: a program of its own, not
+part of `fjs/stable.f.js`; `make` runs the C compiler; C before WASM). It
+holds L1 and the C host's files as generated data, so the directory that it
+writes builds with no file of the repository:
+
+```sh
+node fjs/ir/build/main.mjs build app.f.js out
+make -C out CC=clang
+```
+
+Its C is that of `compiler-wasm.mjs --target c`, byte for byte, on four
+programs: a one-line one, a small CLI (`--cli`), and the tokenizer with one
+round and with two. The one-line program takes 3.8 s in place of 8.1 s, since
+L1 is no longer parsed. The C host gained `rm`, which `writeFiles` performs
+where a write fails. Building `fjs/ir/build/main.f.js` through itself is
+next, and waits for the refusals of `fjs/ir` in its own lowering.
+
 The earlier rough estimate was 2–3 weeks to M3. c1–c4 are about a week of
 emitter and host work. c5–c7 depend on lowering time: building the
 compiler takes about 1.5 hours of lowering on Node per attempt (the

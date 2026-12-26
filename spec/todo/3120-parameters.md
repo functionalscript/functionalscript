@@ -296,7 +296,7 @@ it is not a missing prerequisite for the compiled text already supplied.
 
 Ordinary JavaScript source execution and ordinary runtime callables created
 by `toUnknown` use the host's function text under the
-[function-source exception](../principles/README.md#function-source-representation-exception).
+[function-source exception](../principles/function-text/README.md).
 The historical host-closure ruling on
 [#2469](https://github.com/functionalscript/functionalscript/pull/2469) does
 not exempt the represented EDAG interpreters from their current canonical

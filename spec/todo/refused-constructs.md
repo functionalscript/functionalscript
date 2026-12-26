@@ -5,7 +5,7 @@
 
 The language is a whitelist: a JavaScript construct is accepted only as part of
 a recognized pattern, and every other is a compilation error
-([principles](../principles/README.md)). So what the compiler refuses is part
+([principles](../principles/compatibility/README.md)). So what the compiler refuses is part
 of the language as much as what it accepts, and a refusal is held to the same
 standard as an accepted form: a proof pins it, with where and why it fails, so
 that admitting a construct by accident, or moving its error, fails a proof.
@@ -80,8 +80,8 @@ describes:
 | `op.this` | `this` | design ([design principles](../design/design-principles.md); page: [`this` Is Refused](../operators/dev/this/README.md)) |
 | `op.arguments` | `arguments` | open |
 | `op.eval` | `eval("1")` | design ([built-ins](./2360-built-in.md): never admitted, it runs source at run time; page: [`eval` Is Refused](../built-ins/dev/eval/README.md)) |
-| `op.conversion-call-shape` | `Number(1, 2)`, `Number(...a)`, `String(1, 2)`, `String(...[])` | design ([operators and functions](../principles/README.md#operators-and-functions): a conversion is an operator, with a fixed set of operands; page: [A Conversion With Other Than One Operand Is Refused](../conversions/dev/operands/README.md)) |
-| `op.guarded-conversion` | `Number?.(x)`, `String?.(x)` | design ([operators and functions](../principles/README.md#operators-and-functions): an operator is no value, so it has no nullishness to guard; page: [A Guarded Conversion Is Refused](../conversions/dev/guarded/README.md)) |
+| `op.conversion-call-shape` | `Number(1, 2)`, `Number(...a)`, `String(1, 2)`, `String(...[])` | design ([operators and functions](../principles/operators-and-functions/README.md): a conversion is an operator, with a fixed set of operands; page: [A Conversion With Other Than One Operand Is Refused](../conversions/dev/operands/README.md)) |
+| `op.guarded-conversion` | `Number?.(x)`, `String?.(x)` | design ([operators and functions](../principles/operators-and-functions/README.md): an operator is no value, so it has no nullishness to guard; page: [A Guarded Conversion Is Refused](../conversions/dev/guarded/README.md)) |
 | `op.import-call` | `import("m")` | open |
 | `op.import-meta` | `import.meta` | open |
 | `op.regex` | `/a/g` | planned (roadmap, regular expressions) |
