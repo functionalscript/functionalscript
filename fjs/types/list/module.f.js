@@ -56,8 +56,10 @@ export const concat = head => tail => append(head, tail)
  * @type {<T>(items: readonly T[], tail: Cells<T>) => Cells<T>}
  */
 export const prepend = (items, tail) => {
+    // most walks ask for the parts of a leaf, and there are none
+    if (items.length === 0) { return tail }
     let cells = tail
-    for (const first of items.toReversed()) { cells = { first, tail: cells } }
+    for (let i = items.length; i > 0; i -= 1) { cells = { first: items[Number(i - 1)], tail: cells } }
     return cells
 }
 

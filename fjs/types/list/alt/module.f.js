@@ -31,10 +31,12 @@ const plainLength = list => {
 }
 
 /** The first `n` items of a plain chain, one to three. @type {<T>(list: NonEmpty<T>, n: number) => readonly T[]} */
-const few = (list, n) => {
-    if (n === 1) { return [list.first] }
-    const second = /** @type {typeof list} */ (list.tail)
-    return n === 2 ? [list.first, second.first] : [list.first, second.first, /** @type {typeof list} */ (second.tail).first]
+const few = ({ first, tail }, n) => {
+    if (n === 1) { return [first] }
+    const { first: second, tail: rest } = /** @type {NonEmpty<any>} */ (tail)
+    if (n === 2) { return [first, second] }
+    const { first: third } = /** @type {NonEmpty<any>} */ (rest)
+    return [first, second, third]
 }
 
 /** The chain after its first `n` items. @type {<T>(list: List<T>, n: number) => List<T>} */

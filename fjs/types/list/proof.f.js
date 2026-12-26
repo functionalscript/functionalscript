@@ -442,6 +442,8 @@ export const proof = {
         const tail = /** @type {const} */ ({ first: 3, tail: null })
         assertEq(prepend([], tail), tail)
         assertStructurallySame(prepend([1, 2], tail), { first: 1, tail: { first: 2, tail } })
+        // an array longer than a stack of calls is deep
+        assertEq(first(null)(prepend(' '.repeat(100_000).split(''), null)), ' ')
     },
     flatMap: flatMapTest,
     take: takeTest,
