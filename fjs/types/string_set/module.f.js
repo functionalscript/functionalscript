@@ -20,13 +20,14 @@
  * if (contains('banana')(mySet)) { throw '4' }
  * ```
  *
+ * @import { Sign } from '../function/compare/types.ts'
  * @import { List } from '../list/types.ts'
  * @import { StringSet } from './types.ts'
  */
 
 import { empty as btEmpty, values as btValues } from '../btree/module.f.js'
 import { remove as btreeRemove } from '../btree/remove/module.f.js'
-import { insert } from '../btree/set/module.f.js'
+import { put } from '../btree/set/module.f.js'
 import { cmp } from "../string/module.f.js"
 import { fold } from '../list/module.f.js'
 import { compose } from '../function/module.f.js'
@@ -42,7 +43,7 @@ export const empty = btEmpty
  *
  * @type {(value: string, node: StringSet) => boolean}
  */
-const has = (value, node) => {
+export const holds = (value, node) => {
     if (node === null) { return false }
     switch (node.length) {
         case 1: {
@@ -55,22 +56,28 @@ const has = (value, node) => {
         }
         case 3: {
             const [left, x, right] = node
-            return x === value || has(value, value < x ? left : right)
+            return x === value || holds(value, value < x ? left : right)
         }
         case 5: {
             const [left, x, middle, y, right] = node
-            return x === value || (value < x ? has(value, left)
-                : y === value || has(value, value < y ? middle : right))
+            return x === value || (value < x ? holds(value, left)
+                : y === value || holds(value, value < y ? middle : right))
         }
         default: { throw ['not a B-tree node', node] }
     }
 }
 
 /** @type {(value: string) => (set: StringSet) => boolean} */
-export const contains = value => set => has(value, set)
+export const contains = value => set => holds(value, set)
+
+/** @type {(a: string, b: string) => Sign} */
+const order = (a, b) => a === b ? 0 : a < b ? -1 : 1
+
+/** A set with one value more: {@link set} with both at once. @type {(value: string, s: StringSet) => StringSet} */
+export const including = (value, s) => put(order, value, s)
 
 /** @type {(value: string) => (s: StringSet) => StringSet} */
-export const set = value => s => insert(cmp(value), () => value, s)
+export const set = value => s => including(value, s)
 
 /** @type {(input: List<string>) => StringSet} */
 export const fromValues = fold(set)(null)

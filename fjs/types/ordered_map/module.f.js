@@ -10,13 +10,19 @@
  * @import { Entry, OrderedMap } from './types.ts'
  */
 
-import { insert } from '../btree/set/module.f.js'
+import { insert, put } from '../btree/set/module.f.js'
 import { remove as btreeRemove } from '../btree/remove/module.f.js'
 import { values } from '../btree/module.f.js'
 import { fold } from '../list/module.f.js'
 
+/** @type {(a: string, b: string) => Sign} */
+const nameCmp = (a, b) => a === b ? 0 : a < b ? -1 : 1
+
 /** @type {(a: string) => <T>(b: Entry<T>) => Sign} */
-const keyCmp = a => ([b]) => a === b ? 0 : a < b ? -1 : 1
+const keyCmp = a => ([b]) => nameCmp(a, b)
+
+/** Order by the names of two entries. @type {<T>(a: Entry<T>, b: Entry<T>) => Sign} */
+const entryCmp = ([a], [b]) => nameCmp(a, b)
 
 /**
  * What `node` has for `name`, or `null`: {@link at} with both at once.
@@ -58,20 +64,14 @@ export const at = name => map => lookup(name, map)
 
 /** @type {<T>(reduce: Reduce<T>) => (name: string) => (value: T) => (map: OrderedMap<T>) => OrderedMap<T>} */
 export const setReduce = reduce => name => value => map =>
-    insert(keyCmp(name), old => {
-        if (old === null) { return [name, value] }
+    insert(entryCmp, (entry, old) => {
+        if (old === null) { return entry }
         const [k, v] = old
         return [k, reduce(v)(value)]
-    }, map)
-
-/** `map` with `entry`, in place of the one of its name. @type {<T>(entry: Entry<T>, map: OrderedMap<T>) => OrderedMap<T>} */
-const put = (entry, map) => {
-    const [name] = entry
-    return insert(keyCmp(name), () => entry, map)
-}
+    }, /** @type {const} */ ([name, value]), map)
 
 /** {@link setReplace} with all it takes at once. @type {<T>(name: string, value: T, map: OrderedMap<T>) => OrderedMap<T>} */
-export const replace = (name, value, map) => put([name, value], map)
+export const replace = (name, value, map) => put(entryCmp, /** @type {const} */ ([name, value]), map)
 
 /** @type {(name: string) => <T>(value: T) => (map: OrderedMap<T>) => OrderedMap<T>} */
 export const setReplace = name => value => map => replace(name, value, map)
@@ -80,7 +80,7 @@ export const setReplace = name => value => map => replace(name, value, map)
 export const entries = values
 
 /** @type {<T>(entries: List<Entry<T>>) => OrderedMap<T>} */
-export const fromEntries = fold(entry => map => put(entry, map))(null)
+export const fromEntries = fold(entry => map => put(entryCmp, entry, map))(null)
 
 /** @type {(name: string) => <T>(map: OrderedMap<T>) => OrderedMap<T>} */
 export const remove =

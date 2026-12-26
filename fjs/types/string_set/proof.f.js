@@ -1,6 +1,7 @@
 /** @import { StringSet } from './types.ts' */
 
-import { contains, fromValues, remove, set } from './module.f.js'
+import { contains, fromValues, remove, set, values } from './module.f.js'
+import { toArray } from '../list/alt/module.f.js'
 import { assert, assertEq } from '../../asserts/module.f.js'
 
 export const proof = {
@@ -54,6 +55,8 @@ export const proof = {
         for (let n = 0; n < 40; n += 1) {
             for (let i = 0; i <= n * 2; i += 1) { assertEq(contains(name(i))(all), i % 2 === 1) }
             all = set(name(n * 2 + 1))(all)
+            // a value the set already holds leaves it as it was
+            assertEq(toArray(values(set(name(n * 2 + 1))(all))).length, n + 1)
         }
     },
     // A node of no B-tree width is refused, not searched into `undefined`.

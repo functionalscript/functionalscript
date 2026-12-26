@@ -8,6 +8,9 @@ export type Sign = -1 | 0 | 1
 
 export type Compare<T> = (_: T) => Sign
 
+/** Where a key goes, compared with a value: a {@link Compare} that takes its key beside it. */
+export type KeyCompare<K, T> = (key: K, value: T) => Sign
+
 export type Cmp<T> = (a: T) => Compare<T>
 
 export type Cmp1 = boolean | string | number | bigint
