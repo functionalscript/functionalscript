@@ -4,7 +4,7 @@
  * functions of `loops` and `records` among them, and `extras`, `kinds`,
  * `pointers`, `outside` and `packed`, the forms that they leave out, then `hosted`, whose host gives its
  * functions, and `made`, whose host makes its literal, so the proof of
- * each is its text alone. [`proof.f.js`](./proof.f.js) holds the C text of
+ * each is its text alone, and `hinted`, what the emitter tells a C compiler. [`proof.f.js`](./proof.f.js) holds the C text of
  * each, and [`proof.mjs`](./proof.mjs) runs it.
  *
  * Data only, so no proof of its own: what each module is, is checked
@@ -14,8 +14,8 @@
  */
 
 import {
-    add, as, bool, call, call_ref, code, code_at, code_bits, codeOf, code_unit_of, constant, eq, extractsCodeUnits, f64, fn, get, i, if_, int,
-    let_, lit, loop, lt, make, match, mul, n, never, next, own, rem, return_, seal, sealed, signature, sub, trap, u, unit, unseal,
+    add, and, as, block, bool, br, call, call_ref, code, code_at, code_bits, codeOf, code_unit_of, constant, canon, eq, extractsCodeUnits, f64, fn, get, i, if_, int,
+    let_, lit, loop, lt, make, match, mul, n, never, next, own, rem, return_, seal, sealed, signature, sub, to_bits, trap, u, unit, unseal,
 } from '../module.f.js'
 import { at, fromEntries } from '../../types/ordered_map/module.f.js'
 import { addressing, bits, corners, counting, guarded, loops, narrowing, records, samples, sealing, tagging, trapSites } from '../testlib.f.js'
@@ -261,6 +261,81 @@ export const hosted = {
     exports: ['first', 'origin'],
 }
 
+/** A word of `Box`, which its module defines. */
+const box = sealed('Box', 'box')
+
+/** A constant of `hinted` itself. @type {(name: string) => Term} */
+const own_ = name => constant('self', name)
+
+/** Whether the bits of `x` under `mask` are `tag`. @type {(x: Term, mask: bigint, tag: bigint) => Term} */
+const tagged = (x, mask, tag) => eq(and(x, n(mask)), n(tag))
+
+/**
+ * What the emitter says to a C compiler, and where it says nothing.
+ *
+ * - Constants whose value is known: a literal, a number boxed as a lowered
+ *   program boxes it, one of another constant. And those that `init` sets: a float that C spells not, one
+ *   that a `br` gives, one that an operator computes, and a guarded one.
+ * - Tests of a field by a mask: from bit 48, from bit 63, and of the bits
+ *   past 31 of a mask that ends at 47; and those that stay as they are: a
+ *   mask from bit 0, one of 32 bits, one with a hole, and a tag outside
+ *   its mask.
+ * - Functions that only compute, that read, by themselves or by what they
+ *   call, and that do more: a store, a trap, by a call too, a loop, a
+ *   recursion, and one through another function, and no answer.
+ *
+ * @type {Module}
+ */
+export const hinted = {
+    imports: [memory],
+    defines: { name: 'Box', types: [['box', { variants: ['even', 'odd'], kind: 'kindOf', carrier: 'i64' }]] },
+    constants: [
+        ['word', { type: u(64), value: lit(u(64), 0x7ffc_0000_0000_0002n) }],
+        ['half', { type: f64, value: lit(f64, 0.5) }],
+        ['boxed', { type: box, value: let_('b', block('B', f64, lit(f64, 1)), b => seal(box, to_bits(canon(b)))) }],
+        ['again', { type: u(64), value: own_('word') }],
+        ['bits', { type: u(64), value: unseal(own_('boxed')) }],
+        ['minus', { type: f64, value: lit(f64, -0) }],
+        ['left', { type: f64, value: block('B', f64, br('B', lit(f64, 3))) }],
+        ['sum', { type: f64, value: add(own_('half'), lit(f64, 1)) }],
+        ['later', { type: f64, value: lit(f64, 2), guarded: true }],
+    ],
+    functions: [
+        ['kindOf', fn([['v', box]], int(0n, 1n), v => and(unseal(v), n(1n)))],
+        ['readWord', fn([], u(64), () => own_('word'))],
+        ['readHalf', fn([], f64, () => own_('half'))],
+        ['readAgain', fn([], u(64), () => own_('again'))],
+        ['readBits', fn([], u(64), () => own_('bits'))],
+        ['readMinus', fn([], f64, () => own_('minus'))],
+        ['readLeft', fn([], f64, () => own_('left'))],
+        ['readSum', fn([], f64, () => own_('sum'))],
+        ['readLater', fn([], f64, () => own_('later'))],
+        ['size', fn([['v', box]], u(8), v => match(v, [[['even'], null, n(1n)], [null, null, n(2n)]]))],
+        ['from48', fn([['x', u(64)]], bool, x => tagged(x, 0xffff_0000_0000_0000n, 0x7ffc_0000_0000_0000n))],
+        ['from63', fn([['x', u(64)]], bool, x => tagged(x, 1n << 63n, 1n << 63n))],
+        ['to47', fn([['x', u(64)]], bool, x => tagged(x, 0xffff_8000_0000n, 0x8000_0000n))],
+        ['from0', fn([['x', u(64)]], bool, x => tagged(x, 0xf_ffff_ffffn, 1n))],
+        ['in32', fn([['x', u(64)]], bool, x => tagged(x, 0xff00n, 0x100n))],
+        ['hole', fn([['x', u(64)]], bool, x => tagged(x, 0xff0f_0000_0000_0000n, 0x7f01_0000_0000_0000n))],
+        ['outsideMask', fn([['x', u(64)]], bool, x => tagged(x, 0xff00_0000_0000_0000n, 1n))],
+        ['load', fn([['a', u(16)]], u(8), a => call('Memory', 'load8', [a]))],
+        ['pages', fn([], u(32), () => as(u(32), call('Memory', 'size', [])))],
+        ['loads', fn([['a', u(8)]], u(9), a => add(call('self', 'load', [a]), call('self', 'load', [a])))],
+        ['store', fn([['a', u(16)], ['v', u(8)]], u(8), (a, v) => let_('s', call('Memory', 'store8', [a, v]), () => v))],
+        ['stores', fn([['a', u(16)]], u(8), a => call('self', 'store', [a, n(7n)]))],
+        ['halt', fn([['x', bool]], f64, x => if_(x, trap('halt'), lit(f64, 1)))],
+        ['nothing', fn([['x', f64]], unit, () => make([]))],
+        ['down', fn([['k', u(8)]], u(8), k => loop('L', [['j', u(8), k]], j => if_(lt(n(9n), j), next('L', [['j', sub(j, n(1n))]]), j)))],
+        ['even', fn([['k', u(8)]], bool, k => if_(eq(k, n(0n)), eq(n(0n), n(0n)), call('self', 'odd', [sub(k, n(1n))])))],
+        ['odd', fn([['k', u(8)]], bool, k => if_(eq(k, n(0n)), eq(n(0n), n(1n)), call('self', 'even', [sub(k, n(1n))])))],
+        ['isTwo', fn([], bool, () => call('self', 'even', [n(2n)]))],
+    ],
+    exports: [
+        'readWord', 'readHalf', 'readAgain', 'readBits', 'readMinus', 'readLeft', 'readSum', 'readLater', 'size', 'from48', 'from63', 'to47', 'from0', 'in32', 'hole',
+        'outsideMask', 'load', 'pages', 'loads', 'store', 'stores', 'halt', 'nothing', 'down', 'even', 'odd', 'isTwo',
+    ],
+}
+
 /** Each module that the C emitter takes and its proofs run, by its name. */
 export const modules = /** @type {const} */ ({
     samples,
@@ -281,4 +356,5 @@ export const modules = /** @type {const} */ ({
     addressing,
     outside,
     packed,
+    hinted,
 })
