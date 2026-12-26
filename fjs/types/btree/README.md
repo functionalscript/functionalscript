@@ -144,17 +144,30 @@ Posible actions:
 
 ## Insert
 
-`insert` returns `Branch1` or `Branch3`
+`insert(c, f, tree)` returns a node, `TNode<T>`. An empty tree gives `[vI]`.
 
-|type              |                                 |size|
-|------------------|---------------------------------|----|
-|`[v]`             |`[[vI,v]]`                       |    |
-|                  |`[[v,vI]]`                       |    |
-|`[v0,v1]`         |`[[vI],v0,[v1]]`                 |    |
-|                  |`[[v0],vI,[v1]]`                 |    |
-|                  |`[[v0],v1,[vI]]`                 |    |
-|`[n0,v1,n2]`      |`up([...insert(n0),v1,n2])`      |3..5|
-|                  |`up([n0,v1,...insert(n2)])`      |3..5|
-|`[n0,v1,n2,v3,n4]`|`up([...insert(n0),v1,n2,v3,n4])`|5..7|
-|                  |`up([n0,v1,...insert(n2),v3,n4])`|5..7|
-|                  |`up([n0,v1,n2,v3,...insert(n4)])`|5..7|
+Inside, `walk` returns what a node becomes: a node of the same height, or, when
+the node has no place for one more value, a `Split`,
+`{ left, value, right }`: two nodes and the value between them. The table writes
+a `Split` as `{L V R}`. A `Split` of the root is the new root, `[L,V,R]`.
+
+|type     |the value goes|`walk` returns  |
+|---------|--------------|----------------|
+|`[v]`    |before `v`    |`[vI,v]`        |
+|         |after `v`     |`[v,vI]`        |
+|`[v0,v1]`|before `v0`   |`{[vI] v0 [v1]}`|
+|         |between       |`{[v0] vI [v1]}`|
+|         |after `v1`    |`{[v0] v1 [vI]}`|
+
+A value that is found is replaced in its place, and no node is split.
+
+A branch is rebuilt around what `walk` returns for the child that it goes to: `n`,
+a node, or `{L V R}`.
+
+|type              |child|`n`              |`{L V R}`                |
+|------------------|-----|-----------------|-------------------------|
+|`[n0,v1,n2]`      |`n0` |`[n,v1,n2]`      |`[L,V,R,v1,n2]`          |
+|                  |`n2` |`[n0,v1,n]`      |`[n0,v1,L,V,R]`          |
+|`[n0,v1,n2,v3,n4]`|`n0` |`[n,v1,n2,v3,n4]`|`{[L,V,R] v1 [n2,v3,n4]}`|
+|                  |`n2` |`[n0,v1,n,v3,n4]`|`{[n0,v1,L] V [R,v3,n4]}`|
+|                  |`n4` |`[n0,v1,n2,v3,n]`|`{[n0,v1,n2] v3 [L,V,R]}`|
