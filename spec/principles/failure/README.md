@@ -1,19 +1,31 @@
-# Failure Is One Outcome
+# Failure Semantics
 
-All execution failures are one indistinguishable semantic outcome:
+All execution failures are semantically equivalent, regardless of whether they
+result from an explicit `throw`, an invalid operation, or resource exhaustion.
+
+## Failure Equivalence
 
 ```text
 throw A ≡ throw B ≡ memory failure ≡ time failure
 ```
 
-`throw value;` is the statement that reaches this outcome on purpose
-([functions](../../functions/README.md)); an operation that fails, `null.x` or `1n / 0n`,
-reaches it by accident, and the two are not distinguished.
+A `throw value;` statement ([functions](../../functions/README.md)), an invalid
+operation such as `null.x` or `1n / 0n`, and running out of memory or time all
+end a run the same way. A program cannot tell one failure from another.
+
+Failure equivalence applies only when a program runs. A module that is not
+valid JavaScript is still rejected when it is compiled.
+
+## Error Diagnostics
+
 Error types, messages, stacks, source positions, the first failing operation
-and the work performed before failure are not language-level observations.
-Operational diagnostics may report a cause, but cannot become program values
-that distinguish failures. Syntax rejection remains a compiler property:
-accepting invalid JavaScript is not excused by failure equivalence.
+and the work done before the failure are not part of a program's result. A tool
+may report the cause of a failure, but a program cannot read it as a value.
+
+## Evaluation Order
+
+The compiler may change the order of computations. So a program with two
+failures may fail at a different one than JavaScript does:
 
 ```js
 const a = null.x;
@@ -21,9 +33,8 @@ const b = undefined.y;
 export default [b, a];
 ```
 
-A graph traversal may encounter `b`'s failure first, where JavaScript
-encounters `a`'s: both are the one failure outcome, and no source-order
-barrier is needed to keep the first.
+JavaScript fails at `a` first; a FunctionalScript VM may fail at `b` first.
+Both are the same failure.
 
 The same holds inside a function, between statements:
 
@@ -36,20 +47,19 @@ const f = (s, a) => {
 export default f(null, 5);
 ```
 
-JavaScript fails at `s.i` first, reading a property of `null`. The compiled
-loop may check that `a` can be iterated before it reads `s.i`, and so fail
-because `5` is not iterable. Both are the one failure outcome.
+JavaScript fails at `s.i`, reading a property of `null`. The compiled loop may
+first check that `a` can be iterated, and so fail because `5` is not iterable.
+Both are the same failure.
 
-This deliberately allows reordering failing EDAG computations to fail earlier.
-Do not impose source-order barriers, identical evaluation counts or identical
-resource thresholds merely to preserve failure behavior. Preserve successful
-paths: failure equivalence does not authorize executing an otherwise skipped
-failure on such a path or inventing a successful value by deleting a required
-failure. Different executors may exhaust different memory or time limits; a
-more efficient one may finish where another stops. A stopped run is a failure,
-not a guessed result.
+Reordering never changes whether a program fails:
 
-When we implement features of FunctionalScript, the first priority is a
-simplification of the VM, subject to these requirements
-([compatibility](../compatibility/README.md)).
+- a failure the program requires is never skipped, so no successful result is
+  invented;
+- a computation on a branch the program does not take is never run, so no
+  failure is added.
 
+## Resource Limits
+
+Different executors may have different memory and time limits: a more efficient
+one may finish where another stops. A stopped run is a failure, not a guessed
+result.

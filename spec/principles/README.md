@@ -9,7 +9,7 @@ principles take precedence over all other rules in this specification.
   JavaScript, has no side effects, and gives JavaScript's result
 - [Function Text](./function-text/README.md): a semantic exception, the
   text of a function
-- [Failure Is One Outcome](./failure/README.md): every failure is the same result
+- [Failure Semantics](./failure/README.md): every failure is the same result
 - [Operators and Functions](./operators-and-functions/README.md): which
   built-ins are values, and which check their arguments
 
