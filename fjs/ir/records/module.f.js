@@ -82,7 +82,7 @@ import { assertNotNullish } from '../../asserts/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
 import { concat, map, reverse } from '../../types/list/module.f.js'
 import { at, entries, fromEntries, setReplace } from '../../types/ordered_map/module.f.js'
-import { contains, empty as noNames, fromValues as stringSet, set as add } from '../../types/string_set/module.f.js'
+import { contains, empty as noNames, fromValues as stringSet, set as add, values as names } from '../../types/string_set/module.f.js'
 import { any } from '../l0/module.f.js'
 import { collect, freshName } from '../module.f.js'
 
@@ -393,16 +393,30 @@ const keyText = keys => keys.map(k => `${k.length}:${k}`).join('')
 const inOrder = ([target, taken]) => [target, toArray(reverse(taken))]
 
 /**
- * The locals that an object may reach, `known` and those that take an object
- * or the value of one of them: no other local has keys.
+ * The locals that an object may reach: those that take one, and those that
+ * take the value of such a local. No other local has keys. Each local is
+ * followed once, to the locals that take its value.
  *
- * @type {(defs: readonly (readonly [string, string, _Source])[], known: StringSet) => StringSet}
+ * @type {(defs: readonly (readonly [string, string, _Source])[]) => StringSet}
  */
-const reachedBy = (defs, known) => {
-    // a local found in a round counts for the rest of it, so names of names in order take one round
-    const next = defs.reduce((m, [, target, s]) =>
-        !contains(target)(m) && (s[0] === 'site' || (s[0] === 'bind' && contains(s[1])(m))) ? add(target)(m) : m, known)
-    return next === known ? known : reachedBy(defs, next)
+const reachedBy = defs => {
+    /** The locals that take the value of each local. */
+    const takers = defs.reduce((/** @type {OrderedMap<List<string>>} */ m, [, target, s]) => s[0] === 'bind'
+        ? setReplace(s[1])(/** @type {List<string>} */ ({ first: target, tail: at(s[1])(m) }))(m)
+        : m, null)
+    /** @type {StringSet} */
+    let reached = noNames
+    /** @type {readonly string[]} */
+    let front = defs.flatMap(([, target, s]) => s[0] === 'site' ? [target] : [])
+    while (front.length > 0) {
+        /** @type {StringSet} */
+        const known = reached
+        /** @type {readonly string[]} */
+        const found = toArray(names(stringSet(front.filter(id => !contains(id)(known)))))
+        reached = found.reduce((/** @type {StringSet} */ m, id) => add(id)(m), known)
+        front = found.flatMap(id => toArray(at(id)(takers)))
+    }
+    return reached
 }
 
 /**
@@ -416,7 +430,7 @@ const solve = fs => {
     const allSites = fs.flatMap(f => f[0] === 'site' ? [/** @type {const} */ ([f[1], f[2], f[3]])] : [])
     /** @type {readonly (readonly [string, string, _Source])[]} */
     const allDefs = fs.flatMap(f => f[0] === 'def' && f[2][0] !== 'opaque' ? [/** @type {const} */ (['def', f[1], f[2]])] : [])
-    const reached = reachedBy(allDefs, noNames)
+    const reached = reachedBy(allDefs)
     /** Whether an object may come from a source: a fact of any other source tells nothing of what to split. @type {(s: _Source) => boolean} */
     const carries = s => s[0] === 'site' || (s[0] === 'bind' && contains(s[1])(reached))
     const defs = allDefs.filter(([, , from]) => carries(from))

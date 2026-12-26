@@ -163,6 +163,8 @@ export const proof = {
     // a local that takes an object, and then one that the pass does not see
     mixedLocal: () => same(loop('L', [['s', any, object([['i', a]])]], s_ => if_(read(s_, 'i'), next('L', [['s', effect(b)]]), read(s_, 'i')))),
     mixedFirst: () => same(loop('L', [['s', any, effect(b)]], s_ => if_(read(s_, 'i'), next('L', [['s', object([['i', a]])]]), read(s_, 'i')))),
+    // an object that moves one parameter down at each turn, past one that the pass does not see
+    shifted: () => same(loop('L', [['s', any, effect(b)], ['t', any, effect(b)], ['k', any, object([['i', a]])]], (s_, t, k) => if_(read(s_, 'i'), next('L', [['s', t], ['t', k], ['k', object([['i', b]])]]), read(s_, 'i')))),
     // a name of a loop's parameter that an object reaches and that may not split
     badAlias: () => same(loop('L', [['s', any, object([['i', effect(a)]])], ['k', any, effect(b)]], (s_, k) => let_('t', s_, if_(read(get('t'), 'i'), next('L', [['s', object([['i', k]])], ['k', k]]), read(get('t'), 'i'))))),
     free: () => same(read(get('zz'), 'x')),
