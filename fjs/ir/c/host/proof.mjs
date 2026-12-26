@@ -33,8 +33,9 @@ import { lower, lowerMade } from '../../from_fast/module.f.js'
 import { errorTable } from '../../from_fast/link/module.f.js'
 import { readL1 } from '../../from_fast/bundle/module.mjs'
 import { l1Runtime, l1Whole, sourceOf } from '../../from_fast/testlib.f.js'
+import { valueExport } from '../../from_fast/values/module.f.js'
 import { lifetime } from '../../lifetime/module.f.js'
-import { emit, emitUnits, header } from '../module.f.js'
+import { emit, emitUnits, exportName, header } from '../module.f.js'
 import { pack } from '../../runtime/string/short.f.js'
 import { build, hasLto } from './build.mjs'
 import { admitted, written } from './text/module.f.js'
@@ -305,6 +306,35 @@ const callDriver = [
     '',
 ].join('\n')
 
+/** Exports that are values: one that the program computes, and a function with a rest parameter. */
+const valued = [
+    'const twice = x => x + x',
+    "export const word = twice('ab')",
+    '/** @type {(...a: readonly any[]) => any} */',
+    'export const count = (...a) => a.length',
+    '',
+].join('\n')
+
+/** The C function that answers the value of the export `k`. @type {(k: string) => string} */
+const valueName = k => exportName(valueExport(k))
+
+/** A driver that writes the one, and what the other, a function value of the program, answers three arguments. */
+const valuedDriver = [
+    '#include "host.h"',
+    'int main(void) {',
+    '    static sigjmp_buf top;',
+    '    fjs_catch = &top;',
+    '    if (sigsetjmp(top, 1) != 0) { printf("trap: %s\\n", fjs_trap_reason); return 0; }',
+    '    fjs_start();',
+    '    fjs_init();',
+    `    fjs_write(stdout, ${valueName('word')}()); printf("\\n");`,
+    '    uint64_t items[] = { fjs_number(1), fjs_number(2), fjs_number(3) };',
+    `    fjs_write(stdout, ${exportName('any.host_call')}(${valueName('count')}(), fjs_array(3, items))); printf("\\n");`,
+    '    return 0;',
+    '}',
+    '',
+].join('\n')
+
 /**
  * Builds `checked` with the host, the C files `mains` written beside it and
  * the host's files `parts`, by each compiler, in a directory of its own, and
@@ -509,6 +539,11 @@ export const proof = {
         // L1's text of the error, which its table takes from NaNVM's error.rs, not V8's
         const thrown = /** @type {const} */ ('TypeError: Cannot convert undefined or null to object')
         for (const out of runs(program(throwing), initDriver)) { assert.equal(out, `throw ${written(thrown)}\n`) }
+    },
+    // An export that is a value is a function of no parameters that answers it, and one with a rest parameter is one that `any.host_call` calls.
+    values: () => {
+        if (compilers.length === 0) { return }
+        for (const out of runs(program(valued), valuedDriver)) { assert.equal(out, `${written('abab')}\n${written(3)}\n`) }
     },
     // The recover after a throw keeps a value of the heap that the call threw, and the program runs on.
     callThrow: () => {

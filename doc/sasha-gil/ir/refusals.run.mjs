@@ -9,9 +9,8 @@
  *
  * The programs are the compiler demo's examples (`fjs/compiler/examples`), the witnesses and the arity
  * witnesses of [refusals.witnesses.mjs](./refusals.witnesses.mjs). A witness's default export is called
- * through `main = (a, b) => f(a, b)`. An example is compiled as written first; where its `main` has a
- * rest parameter (E2), it is compiled again as `(a, b) => f(a, b)`; it is called once, with no
- * arguments. A `main` that is a value (E1) is read, as `value.main`.
+ * through `main = (a, b) => f(a, b)`. An example is compiled as written, and called once, with no
+ * arguments. A `main` that is a value or has a rest parameter (E1, E2) is read, as `value.main`.
  * A prototype, not part of the build.
  *
  * @module
@@ -195,10 +194,7 @@ const wanted = id => only.length === 0 || only.includes(id)
 for (const [, text, id] of examples) {
     if (!wanted(id)) { continue }
     const at = place(id, { main: text, ...Object.fromEntries(dependenciesOf(id)) })
-    const first = await run(at, `${id}.f.js`, 'f', [[]])
-    const why = typeof first['why'] === 'string' ? first['why'] : ''
-    const wrap = why.endsWith('a rest parameter is not in this slice') ? '(a, b) => f(a, b)' : null
-    console.log(JSON.stringify({ id, area: 'example', ...first, ...(wrap === null ? {} : { wrapped: { wrap, ...await run(at, `${id}.f.js`, wrap, [[]]) } }) }))
+    console.log(JSON.stringify({ id, area: 'example', ...await run(at, `${id}.f.js`, 'f', [[]]) }))
 }
 for (const [id, area, files, inputs] of [...witnesses, ...arityWitnesses]) {
     if (!wanted(id)) { continue }
