@@ -479,6 +479,20 @@ export const proof = {
         const direct = /** @type {Extract<Block['exit'], readonly ['yield', readonly Value[]]>} */ (call.exit)[1][0]
         assertEq(/** @type {readonly ['.', Value, unknown, readonly ['|()', readonly Value[]]]} */ (direct)[3][1][0], 1)
     },
+    // The callee of an optional call after other work is named at that call,
+    // whether its arguments, a region of their own, share a value or not.
+    optionalCalleeAfterWork: () => {
+        /** @type {Exp} */
+        const shared = ['()', 'f', [1]]
+        for (const [other, names] of /** @type {const} */ ([[shared, 2], [2, 1]])) {
+            /** @type {Exp} */
+            const root = ['[]', [['()', 'f', [2]], ['?.()', ['()', 'f', [3]], [['[]', [shared, other]]]]]]
+            const block = assertOk(toFast(root))
+            assertStructurallySame(block.statements, [])
+            assertEq(declared(block).length, names)
+            assertStructurallySame(fromFast(block), root)
+        }
+    },
     anchorOrder: () => {
         const second = /** @type {const} */ (['[]', [1]])
         const before = /** @type {const} */ (['[]', [2]])

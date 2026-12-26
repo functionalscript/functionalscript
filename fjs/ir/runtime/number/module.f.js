@@ -20,7 +20,7 @@
 import { assertOk } from '../../../asserts/module.f.js'
 import { string } from '../../l0/module.f.js'
 import {
-    abs, add, and, bool, call, canon, code_unit_of, div, eq, f64, field, float, fn, from_bits, if_, int, le, let_, lit, loop, lt, make, misuse, mul, n, ne, neg, next, or, rem, seal, shl, shr, sqrt, sub, to_bits, trunc_sat, u, unseal, xor,
+    abs, add, and, bool, call, canon, code_unit_of, div, eq, exact, f64, field, float, fn, from_bits, if_, int, le, let_, lit, loop, lt, make, misuse, mul, n, ne, neg, next, or, rem, seal, shl, shr, sqrt, sub, to_bits, trunc_sat, u, unseal, xor,
     false_, true_,
 } from '../../module.f.js'
 import { blockTerm } from '../box/module.f.js'
@@ -280,7 +280,8 @@ export const functions = (_block) => [
                                                             let_('m3', if_(eq(m2, n(0n)), n(0n), call('self', 'rem_sub', [m2, uy])), m3 =>
                                                                 call('self', 'rem_norm', [sx, e2, m3])))))))))))))))))],
 
-    // `%` of two floats: JavaScript specials, then rem_finite.
+    // `%` of two floats: JavaScript specials, then one division where both
+    // are positive integers of 32 bits, as most are, and else rem_finite.
     ['numberRemainder', fn([['a', f64], ['b', f64]], f64, (a, b) =>
         if_(ne(a, a), bits(NAN_BITS),
             if_(ne(b, b), bits(NAN_BITS),
@@ -288,7 +289,10 @@ export const functions = (_block) => [
                     if_(eq(b, lit(f64, 0)), bits(NAN_BITS),
                         if_(isInf(b), a,
                             if_(eq(a, lit(f64, 0)), a,
-                                call('self', 'rem_finite', [a, b]))))))))],
+                                exact(u(32), a, 'ia', ia =>
+                                    exact(int(1n, U32), b, 'ib', ib => float(rem(ia, ib)),
+                                        call('self', 'rem_finite', [a, b])),
+                                    call('self', 'rem_finite', [a, b])))))))))],
 
     // Truncate a finite float toward zero by clearing fractional mantissa bits.
     ['truncFinite', fn([['x', f64]], f64, x =>
@@ -299,13 +303,14 @@ export const functions = (_block) => [
                         let_('fb', if_(lt(f, n(1n)), misuse('not a value'), if_(lt(n(52n), f), misuse('not a value'), f)), fb =>
                             from_bits(and(b, xor(sub(shl(n(1n), fb), n(1n)), n(0xFFFF_FFFF_FFFF_FFFFn)))))))))))],
 
-    // ECMAScript ToUint32: non-finite → 0; else trunc toward zero, rem 2^32, lift negatives.
+    // ECMAScript ToUint32: an integer of 32 bits as it is; non-finite → 0; else trunc toward zero, rem 2^32, lift negatives.
     ['toUint32', fn([['x', f64]], u(32), x =>
-        if_(ne(x, x), n(0n),
-            if_(isInf(x), n(0n),
-                let_('t', call('self', 'truncFinite', [x]), t =>
-                    let_('r', call('self', 'numberRemainder', [t, lit(f64, TWO32)]), r =>
-                        trunc_sat(u(32), if_(lt(r, lit(f64, 0)), add(r, lit(f64, TWO32)), r)))))))],
+        exact(u(32), x, 'ix', ix => ix,
+            if_(ne(x, x), n(0n),
+                if_(isInf(x), n(0n),
+                    let_('t', call('self', 'truncFinite', [x]), t =>
+                        let_('r', call('self', 'numberRemainder', [t, lit(f64, TWO32)]), r =>
+                            trunc_sat(u(32), if_(lt(r, lit(f64, 0)), add(r, lit(f64, TWO32)), r))))))))],
 
     // `>>`: ToInt32(a) arithmetic-shifted by ToUint32(b) & 31.
     ['numberShiftRight', fn([['a', f64], ['b', f64]], f64, (a, b) =>
