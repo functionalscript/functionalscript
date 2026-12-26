@@ -1733,8 +1733,10 @@ const lowerLoops = (signatures, runtime) => ({ statements, exit }, imports) => {
         const helper = f.group === undefined && at(name)(helperFunctions) === f
         return ['function', name, helper ? assertNotNullish(closureOf(f)).shared : null]
     }
+    // The functions of the module that have one value, by the constant that holds it: a term asks at each constant that it reads.
+    const sharedClosures = fromEntries(closures.flatMap(c => c[1].shared === null ? [] : [/** @type {const} */ ([c[1].shared, c])]))
     /** What the constant `name` stands for where it is the one value of a function of the module. @type {(name: string) => _Meaning | null} */
-    const sharedOf = name => { const c = closures.find(([, x]) => x.shared === name); return c === undefined ? null : memberOf(fixedOf(interfaces, c[0], c[1].group), c[1].code, name) }
+    const sharedOf = name => { const c = at(name)(sharedClosures); return c === null ? null : memberOf(fixedOf(interfaces, c[0], c[1].group), c[1].code, name) }
     /** A member of a group of the module: its code, where that is fixed, and the constant that holds its one value. @type {(f: FastFunction) => Result<_Meaning, string>} */
     const groupMember = f => { const c = assertNotNullish(closureOf(f)); return ok(memberOf(fixedOf(interfaces, f, c.group), c.code, assertNotNullish(c.shared))) }
     /** The first export that names each binding. */

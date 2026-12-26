@@ -562,6 +562,34 @@ export const terms = t => {
 }
 
 /**
+ * Whether `p` holds of a term or of a term inside it, read depth first, in
+ * their order, up to the first that it holds of: what {@link terms} would
+ * give is read where it is, so a walk that finds nothing makes no list.
+ *
+ * @type {(p: (t: Term) => boolean) => (t: Term) => boolean}
+ */
+export const someTerm = p => {
+    /** @type {(t: Term) => boolean} */
+    const go = t => {
+        if (p(t)) { return true }
+        switch (t[0]) {
+            case 'let': { return go(t[2]) || go(t[3]) }
+            case 'op': { return t[2].some(go) }
+            case 'call': { return t[3].some(go) }
+            case 'call_ref': { return go(t[1]) || t[2].some(go) }
+            case 'make': { return t[1].some(([, x]) => go(x)) }
+            case 'field': { return go(t[1]) }
+            case 'variant': case 'block': { return go(t[3]) }
+            case 'match': { return go(t[1]) || t[2].some(([, , x]) => go(x)) }
+            case 'loop': { return t[2].some(([, , x]) => go(x)) || go(t[3]) }
+            case 'br': { return go(t[2]) }
+            default: { return false }
+        }
+    }
+    return go
+}
+
+/**
  * What `f` answers of a term and of every term inside it, depth first, in
  * their order: the one walker of the passes that collect names of a term.
  *
