@@ -83,7 +83,18 @@ export const proof = {
             constants: own,
             functions: [['l1.add', fn([], f64, lit(f64c, 0))]],
             exports: [],
-        })        // A program's own name that is a reached linked name is refused, as linkAny and linkString refuse one.
+        })
+        // A function of L1 and a constant of the same name: a call reaches what the function calls.
+        /** @type {Module} */
+        const twice = {
+            imports: [],
+            constants: [['f', { type: f64, value: lit(f64c, 5) }]],
+            functions: [['f', fn([], f64, call('self', 'g', []))], ['g', fn([], f64, lit(f64c, 1))]],
+            exports: [],
+        }
+        const { functions: both } = assertOk(link(twice)({ imports: [], functions: [['h', fn([], f64, call('self', 'l1.f', []))]], exports: ['h'] }))
+        assertEq(both.map(([name]) => name).join(), 'h,l1.f,l1.g')
+        // A program's own name that is a reached linked name is refused, as linkAny and linkString refuse one.
         assertEq(assertError(link(l1)({
             imports: [],
             functions: [['f', fn([], f64, call('self', 'l1.add', []))], ['l1.add', fn([], f64, lit(f64c, 3))]],

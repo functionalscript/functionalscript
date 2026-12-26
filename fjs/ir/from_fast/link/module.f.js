@@ -142,10 +142,11 @@ const merged = ({ prefix, redirect, roots, rename = (_, name) => name }) => (run
     const functions = program.functions.map(([k, f]) => [k, { ...f, body: taken(f.body) }])
     /** @type {readonly (readonly [string, ConstantOf<Term>])[]} */
     const constants = (program.constants ?? []).map(([k, c]) => [k, { type: c.type, value: taken(c.value) }])
-    // What the runtime links under each name, a function's body or a constant's value, by the name.
+    // What the runtime links under each name, a function's body or a constant's value, by the name. The body stands
+    // last, so it is the one found where a function and a constant have one name.
     const bodies = fromEntries([
-        ...linkedFunctions.map(([k, f]) => /** @type {const} */ ([k, f.body])),
         ...linkedConstants.map(([k, c]) => /** @type {const} */ ([k, c.value])),
+        ...linkedFunctions.map(([k, f]) => /** @type {const} */ ([k, f.body])),
     ])
     /** @type {(name: string) => readonly string[]} */
     const usesOf = name => {
