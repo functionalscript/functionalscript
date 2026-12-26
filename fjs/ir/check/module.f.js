@@ -122,7 +122,7 @@ import { asInt, bool, brandOfName, brandWidth, collect, compareIn, definedBy, eq
 import { quote, show } from '../print/module.f.js'
 import { checkOwned } from './owned/module.f.js'
 import { count, isFloat, opType } from './operators/module.f.js'
-import { kindCall, lateReads, union, unordered } from './order/module.f.js'
+import { inOrder, kindCall, lateReads, union, unordered } from './order/module.f.js'
 import { hostRename, memory, ref } from '../l0/module.f.js'
 import { SHORT_BIGINT, SHORT_MOST } from '../runtime/box/module.f.js'
 import { fields as stringFields } from '../runtime/string/ir.f.js'
@@ -185,6 +185,8 @@ const unsealed = (env, t) => {
     const d = definition(env, t)
     if (d[0] === 'error') { return d[1] }
     const only = t[3] ?? d[1].variants
+    // Every type that a pass makes names its variants so, and it is asked about at each term of the type.
+    if (only.length !== 0 && inOrder(only, d[1].variants)) { return null }
     const stranger = only.find(v => !d[1].variants.includes(v))
     const twice = only.find((v, k) => only.indexOf(v) !== k)
     return only.length === 0 ? `${show(t)} holds no value`
