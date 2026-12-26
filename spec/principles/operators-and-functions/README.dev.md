@@ -15,6 +15,7 @@ Each of these is valid JavaScript, refused by design.
 |--------|---------|-----|
 | `Number(a, b)`, `Number(...a)`, and the same shapes of `String` and `Boolean` | `Number takes one argument` (`String …`, `Boolean …`) | an operator takes a fixed set of operands |
 | `[1].slice`, a member function read without its call | `prohibited property name` | a prototype is no value |
+| `const x = Number;`, and so for each reserved global name | `reserved word` | the name is no value |
 | `Number?.(x)`, `Object?.is` | `reserved word` | being no value, the word has no nullishness to guard |
 
 ### Approval
