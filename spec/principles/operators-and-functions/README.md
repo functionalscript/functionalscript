@@ -12,7 +12,7 @@ third kind.
 | member function | `[1].slice(1)`, `"a".trim()` | no | no |
 
 A member function is a call on a value's prototype, which is no value of the
-language, since its read alone is refused
+language: a member function is only called, never read as a value
 ([property access](../../property-access/README.md)). Its call takes its arguments
 as a function's does, unchecked at compile time
 ([member functions](../../built-ins/member-functions/README.md)).
@@ -48,16 +48,14 @@ An operator is a construction of the language. It is no value, so the compiler
 sees every use, and each use takes **a fixed set of operands**, checked at
 compile time. Any other set is a compilation error.
 
-`Number` takes none or one, `Number()` being `0`. These are refused by design,
-with `Number takes one argument`, and the same shapes of `String` and `Boolean`:
+`Number`, `String` and `Boolean` each take no operand or one:
 
-```js
-Number(a, b)
-Number(...a)
-```
+| Source | Result |
+|--------|--------|
+| `Number()`, `String()`, `Boolean()` | `0`, `""`, `false` |
+| `Number("2")` | `2` |
 
-`Boolean()` supplies `undefined` to its common-runtime body, just as
-`Boolean(undefined)` does.
+`Boolean()` is `Boolean(undefined)`.
 
 The mistake the fixed set prevents is a quiet one, a call whose written arguments
 say more than the conversion does:
@@ -90,7 +88,3 @@ say more than the conversion does:
    and `String(x)`, and a namespace of functions where it reads the members the
    language admits
    ([built-in static functions](../../built-ins/static-functions/README.md)).
-
-Being no value, neither has a nullishness to guard: `Number?.(x)` and
-`Object?.is` ask nothing, and are refused by design (`reserved word`).
-
