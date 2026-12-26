@@ -193,7 +193,7 @@ The function representation is the EDAG, not that source tree.
 - the same successful observations under the declared identity model (A1).
   JS-compatible execution preserves JavaScript allocation and sharing;
   being non-CA grants no exemption. The separately adopted
-  [function-text exception](../spec/principles/README.md#function-source-representation-exception)
+  [function-text exception](../spec/principles/function-text/README.md)
   covers EDAG-derived text and its consequences, not arbitrary identity changes;
 - required failures are preserved (A3), subject to the explicit semantic
   exceptions; a runner may also interrupt at its own resource limits (A2);
@@ -612,7 +612,7 @@ Resource limits are a property of the **engine**, not of the function.
 Where one executor interrupts, another may complete. A2 permits different
 resource limits and interruption points, not different successful results
 under the same semantic contract. An interruption is the same opaque failure
-as any other under [the failure rule](../spec/principles/README.md#failure-is-one-outcome);
+as any other under [the failure rule](../spec/principles/failure/README.md);
 a stopped run must not invent a successful value or be cached as proof of a
 semantics-mandated failure.
 
@@ -634,7 +634,7 @@ Within a specified model and version of its identity/rendering contract,
 executors must agree on successful observations. In particular, CAVMs using
 the same content-identity and serialization version must agree; that requirement
 does not weaken JS-compatible executors' allocation and sharing guarantees.
-The [function-text exception](../spec/principles/README.md#function-source-representation-exception)
+The [function-text exception](../spec/principles/function-text/README.md)
 is independent of identity: FJS VMs use EDAG-derived default text, while direct
 JavaScript execution retains its host representation. The
 [serialization record](../spec/design/serialization.md#function-text-and-serialization)
@@ -1517,7 +1517,7 @@ The requirements below retain the historical self-contained serializer
 discussion within each serializer's declared profile; they are not a pending
 contract for `String(f)`.
 
-The [function-source exception](../spec/principles/README.md#function-source-representation-exception)
+The [function-source exception](../spec/principles/function-text/README.md)
 **is adopted**: default FJS function text comes from associated EDAG, not
 original spelling. This permits direct, indirect and exported source-text
 observations to differ from a JavaScript host. The exception does not require a

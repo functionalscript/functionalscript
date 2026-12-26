@@ -53,7 +53,7 @@ The graph outputs write the reads, as a guard is written as its conditional
 Every read is established whether or not a name reads it, as every `const` is
 ([shared values](../constants/README.md)): `const { a: { b } } = {};` throws at
 load, as it throws in JavaScript. Which of a pattern's reads fails first is no
-observation ([failure is one outcome](../../principles/README.md#failure-is-one-outcome)).
+observation ([failure is one outcome](../../principles/failure/README.md)).
 
 ## Object Patterns
 

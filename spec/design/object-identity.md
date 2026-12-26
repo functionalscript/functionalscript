@@ -61,7 +61,7 @@ on the pull request that filed the proposal, and accepted the rest in the
   one more tree.
 - **The other observations of the function:** `m.length` is 2, and
   `String(m)` is one canonical text for every map, under the
-  [function-source exception](../principles/README.md#function-source-representation-exception).
+  [function-source exception](../principles/function-text/README.md).
 - **Names:** the leaf `refMap`, the module `fjs/types/ref_map`, and its export
   `empty`.
 - **The open P1 of
@@ -76,7 +76,7 @@ compiler can admit more than one and lower them all to the same native map. A
 body is then only a choice of JavaScript performance. Each must agree with the
 reference on every successful result, primitives included, and keep the
 `O(log n)` bound; limits may differ, since
-[failure is one outcome](../principles/README.md#failure-is-one-outcome).
+[failure is one outcome](../principles/failure/README.md).
 
 Start with the body above: it is the simplest, having no limit and no guard.
 On Node 22 with one million distinct keys it takes 2.5–2.8 s for the sets

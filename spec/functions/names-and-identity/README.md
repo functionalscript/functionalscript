@@ -24,7 +24,7 @@ No program observes the difference. `name` is not an enumerable own property, so
 
 The name a JavaScript engine gives a function it loads from the written output is
 the writer's spelling, not a result of the program
-([principles](../../principles/README.md)).
+([principles](../../principles/compatibility/README.md)).
 
 Empty and rest-only parameter lists both have `length === 0`.
 

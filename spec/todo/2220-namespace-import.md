@@ -36,7 +36,7 @@ default export. Reconstructing that answer would weaken those checks.
 ### Types are tooling, not runtime imports
 
 The former plan to accept and erase `import type` and `export type` is
-withdrawn. It violates the [original-source compatibility rule](../principles/README.md).
+withdrawn. It violates the [original-source compatibility rule](../principles/compatibility/README.md).
 FunctionalScript has no TypeScript source dialect or type-stripping mode;
 the [language roadmap](./README.md#typescript-boundary) records this boundary
 for all constructs, not just imports.

@@ -66,7 +66,7 @@ Implicit spread expansion, key conversion and a member call's lookup are no
 barriers before the operands that follow them: those operands are evaluated
 whenever the implicit step completes, so establishing one of them first changes
 only which failure is met first
-([failure is one outcome](../../../spec/principles/README.md#failure-is-one-outcome)).
+([failure is one outcome](../../../spec/principles/failure/README.md)).
 An operation's own execution, a call or a coercion, and a lazily selected
 operand remain barriers.
 A later snapshot cannot claim a dependency reachable from an earlier planned

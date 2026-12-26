@@ -34,7 +34,7 @@ It answers `1`.
 **Status:** refused by design
 
 The row `op.guarded-conversion` of [refused constructs](../../../todo/refused-constructs.md)
-registers the refusal, and [operators and functions](../../../principles/README.md#operators-and-functions) gives its reason.
+registers the refusal, and [operators and functions](../../../principles/operators-and-functions/README.md) gives its reason.
 
 ### Demo
 

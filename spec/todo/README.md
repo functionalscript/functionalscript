@@ -14,7 +14,7 @@ below is this directory's own; the specification has no section numbers.
 
 ## Compatibility invariants — P1
 
-The [language principles](../principles/README.md) define source inclusion,
+The [language principles](../principles/compatibility/README.md) define source inclusion,
 successful-result agreement, purity and indistinguishable execution failures.
 [Preserve JavaScript compatibility](../../todo/fjs-javascript-compatibility.md)
 tracks the current and proposed P1 violations and their root-cause corrections.

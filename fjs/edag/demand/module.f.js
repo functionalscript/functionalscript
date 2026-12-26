@@ -24,7 +24,7 @@ const prepend = (steps, tail) => steps.reduceRight((tail, first) => ({ first, ta
  * The items in order, a spread as its operand. Expansion is no barrier: once
  * it completes, the items after it are evaluated, so establishing one of them
  * first changes only which failure is met first
- * ([spec: failure is one outcome](../../../spec/principles/README.md#failure-is-one-outcome)).
+ * ([spec: failure is one outcome](../../../spec/principles/failure/README.md)).
  *
  * @type {(items: readonly Items[]) => readonly _Step[]}
  */
