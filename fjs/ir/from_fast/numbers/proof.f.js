@@ -4,7 +4,7 @@
  *
  * @import { Result } from '../../../types/result/types.ts'
  * @import { Param, Term, Type } from '../../types.ts'
- * @import { _Scope } from '../types.ts'
+ * @import { _LoweredTerm, _Scope } from '../types.ts'
  */
 
 import { assertEq, assertNotNullish, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
@@ -15,6 +15,7 @@ import { add, bool, call, constant, eq, f64, f64c, false_, get, if_, int, let_, 
 import {
     asAny, boolean, depthAfter, floats, inOrder, isAny, isFloat, numberOps, numbered, numberPath, numberRow, numeric, primitive, remainderRow, shiftRightRow, andRow, shiftLeftRow, bitwiseNotRow,
 } from './module.f.js'
+import { withoutType } from '../scope/module.f.js'
 
 /** A scope of the lowering at a depth, with locals of these types. @type {(depth: number, locals: readonly Param[]) => _Scope} */
 const scopeOf = (depth, locals) => ({
@@ -30,7 +31,7 @@ const scopeOf = (depth, locals) => ({
     closureOf: () => null,
 })
 
-/** Each operand as it stands, as an operand that does nothing would be. @type {(scope: _Scope, x: Term, rest: (scope: _Scope, y: Term) => Result<Term, string>) => Result<Term, string>} */
+/** Each operand as it stands, as an operand that does nothing would be. @type {(scope: _Scope, x: Term, rest: (scope: _Scope, y: Term) => _LoweredTerm) => _LoweredTerm} */
 const asIs = (scope, x, rest) => rest(scope, x)
 
 /** The IR's operator of two operands, as `native` gives it. @type {(f: (a: Term, b: Term) => Term) => (xs: readonly Term[]) => Result<Term, string>} */
@@ -150,19 +151,19 @@ export const proof = {
     numberPath: {
         // A float operand is read as it is; the `any` is matched, and a float answer is boxed.
         anyAndFloat: () => assertStructurallySame(
-            assertOk(assertNotNullish(numberPath(asIs, scopeOf(0, [['a', any], ['b', f64c]]), [get('a'), get('b')], [any, f64c], native(add), slow))),
+            assertOk(withoutType(assertNotNullish(numberPath(asIs, scopeOf(0, [['a', any], ['b', f64c]]), [get('a'), get('b')], [any, f64c], native(add), slow)))),
             matchOf(get('a'), 0, call('Any', 'from_f64', [add(get('#1'), get('b'))]), [get('a'), get('b')]),
         ),
         // Two values of `any`, each matched once; a boolean answer is not boxed.
         bothAny: () => assertStructurallySame(
-            assertOk(assertNotNullish(numberPath(asIs, scopeOf(0, [['a', any], ['b', any]]), [get('a'), get('b')], [any, any], native(lt), slow))),
+            assertOk(withoutType(assertNotNullish(numberPath(asIs, scopeOf(0, [['a', any], ['b', any]]), [get('a'), get('b')], [any, any], native(lt), slow)))),
             matchOf(get('a'), 0, matchOf(get('b'), 2, lt(get('#1'), get('#3')), [get('a'), get('b')]), [get('a'), get('b')]),
         ),
         // The new locals come after those an operand binds itself.
         afterOperand: () => {
             const x = let_('#4', get('a'), get('#4'))
             assertStructurallySame(
-                assertOk(assertNotNullish(numberPath(asIs, scopeOf(1, [['a', any], ['b', f64c]]), [x, get('b')], [any, f64c], native(add), slow))),
+                assertOk(withoutType(assertNotNullish(numberPath(asIs, scopeOf(1, [['a', any], ['b', f64c]]), [x, get('b')], [any, f64c], native(add), slow)))),
                 matchOf(x, 5, call('Any', 'from_f64', [add(get('#6'), get('b'))]), [x, get('b')]),
             )
         },
