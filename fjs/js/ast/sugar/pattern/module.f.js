@@ -19,7 +19,7 @@
 import { error, ok } from '../../../../types/result/module.f.js'
 import { reverse } from '../../../../types/list/module.f.js'
 import { toArray } from '../../../../types/list/alt/module.f.js'
-import { at, empty, setReplace } from '../../../../types/ordered_map/module.f.js'
+import { empty, lookup, replace } from '../../../../types/ordered_map/module.f.js'
 import { hasEntry } from '../../../../types/object/entry/module.f.js'
 import { pushAll } from '../../../../types/stack_walk/module.f.js'
 
@@ -111,8 +111,8 @@ export const planPattern = policy => (target, namespace) => {
                 const found = policy.bindingName(current[1])
                 if (found[0] === 'error') { return found }
                 const word = found[1]
-                if (at(word)(seen) !== null) { return error(policy.refused('duplicate', current[1])) }
-                seen = setReplace(word)(true)(seen)
+                if (lookup(word, seen) !== null) { return error(policy.refused('duplicate', current[1])) }
+                seen = replace(word, true, seen)
                 reads = { first: { source, spread: false, ...fallback }, tail: reads }
                 names = { first: [current[1], count], tail: names }
                 ids = { first: sourceBinding(current[1]), tail: ids }

@@ -89,6 +89,9 @@ import { error, ok } from '../../types/result/module.f.js'
 import { arrow, fixed, isIntrinsic, isStatic, mapItems, mapSteps, member, stepOperands as edagStepOperands } from '../module.f.js'
 import { sharedNodesOf } from '../sharing/module.f.js'
 
+/** The empty answer of a walk: one array, since most of what it asks gives none. @type {readonly never[]} */
+const nothing = []
+
 /** A walk that has added nothing, and merges twins where `merges` says. @type {(merges: boolean) => _State} */
 const start = merges => ({ visited: noVisited, added: null, count: 0, twins: noVisited, problem: null, merges })
 
@@ -707,7 +710,7 @@ const memberKey = (scope, member) => `${scope}:${member}`
  * @type {(a: Analysis, kind: Node[0]) => (i: number, member?: number) => boolean}
  */
 export const scopeHolds = ({ nodes, scope, member }, kind) => {
-    const held = nodes.flatMap((n, j) => n[0] === kind ? [j] : [])
+    const held = nodes.flatMap((n, j) => n[0] === kind ? [j] : nothing)
     const scopes = fromValues(held.map(j => scope[Number(j)]))
     const members = fromValues(held.map(j => memberKey(scope[Number(j)], member?.[Number(j)])))
     return (i, index) => index === undefined ? has(i)(scopes) : has(memberKey(i, index))(members)

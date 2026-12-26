@@ -20,7 +20,7 @@ import { fixed } from '../module.f.js'
 import { isSpread, mapOperator, operatorOperands } from '../../js/ast/module.f.js'
 import { mapOk, okThen } from '../../types/result/module.f.js'
 import { idFrom, idGet, idHas, idRemove, idSet, idsOf, idsWith } from '../../js/ast/by_id/module.f.js'
-import { at, setReplace } from '../../types/ordered_map/module.f.js'
+import { lookup, replace } from '../../types/ordered_map/module.f.js'
 import { freeBindings } from '../../js/ast/control/module.f.js'
 import { demandedAfter, establish } from '../demand/module.f.js'
 import { empty as noNodes } from '../../types/ref_map/module.f.js'
@@ -285,7 +285,7 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
                     const functionOf = (outer, bound, i, done) => () => {
                         const node = /** @type {Extract<Node, readonly ['=>', number, readonly Operand[], Operand]>} */ (a.nodes[Number(i)])
                         const context = contexts[Number(i)]
-                        const body = assertNotNullish(at(String(i))(outer.functions))
+                        const body = assertNotNullish(lookup(String(i), outer.functions))
                         return gather(node[2], (value, k, next) => valueOf(outer, bound, value, value => deliver(next, { binding: context.captures[Number(k)], value })), captures =>
                             deliver(done, { parameters: body.parameters, ...counted(node[1], body.parameters), rest: body.rest, self: body.self, body: body.body, target: context.target, captures }))
                     }
@@ -342,7 +342,7 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
         // capture would be written with a copy of it. So is a callee or a
         // capture the root names through its operand: it is named here, not
         // in that operand's region, and what it holds with it.
-        const recursive = eager.filter(i => a.nodes[Number(i)][0] === '=>' && assertNotNullish(at(String(i))(context.functions)).named)
+        const recursive = eager.filter(i => a.nodes[Number(i)][0] === '=>' && assertNotNullish(lookup(String(i), context.functions)).named)
         const below = idsOf(reachable(named, bound)(roots)).filter(i => i !== single && !operands.some(operand => operand instanceof Array && operand[1] === i))
         const held = reachable(own, bound)([...recursive.flatMap(i =>
             /** @type {Extract<Node, readonly ['=>', number, readonly Operand[], Operand]>} */ (a.nodes[Number(i)])[2]), ...below.map(nodeRef)])
@@ -528,7 +528,7 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
             return region({ ...rootContext, functions, ...outermost, established: establish(noNodes, external.map(([index]) => a.exps[Number(index)])) }, idsWith(null, external.map(([index]) => index)), [a.root], terminal)
         }
         return a.nodes[Number(index)][0] === '=>'
-            ? functionBody(index, functions, body => prepareFunctions(index + 1, setReplace(String(index))(body)(functions)))
+            ? functionBody(index, functions, body => prepareFunctions(index + 1, replace(String(index), body, functions)))
             : prepareFunctions(index + 1, functions)
     }
     /** @type {Work | Block} */
