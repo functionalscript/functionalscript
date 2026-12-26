@@ -192,7 +192,7 @@ export const proof = {
         assertEq(isOwner(shapes, 0x7FF9_0000_0000_0002n, 64n), false)
         assertEq(isOwner({ owners: [], free: [] }, 0x7FF9_0000_0000_0002n, 32n), false)
         // where the type names the owners that a seal makes, a new owner is one of those, and no other that it counts
-        const strings = { ...shapes, made: /** @type {const} */ ([[0xFFFF_0000_0000_0003n, 0x7FF9_0000_0000_0002n]]) }
+        const strings = /** @type {const} */ ({ ...shapes, made: [[0xFFFF_0000_0000_0003n, 0x7FF9_0000_0000_0002n]] })
         assertEq(isOwner(strings, 0x7FF9_0000_0000_0002n, 32n), true)
         assertEq(isOwner(strings, 0x7FF8_0000_0000_0002n, 32n), false)
         assertEq(isOwner(shapes, 0x7FF8_0000_0000_0002n, 32n), true)

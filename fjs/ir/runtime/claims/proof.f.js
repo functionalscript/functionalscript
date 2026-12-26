@@ -32,7 +32,7 @@ export const proof = {
         assertEq(shapes.owners[0][0], REF_TAG)
         assertEq(shapes.owners[0][1], DYN_REF)
         // a seal makes an owner of each claimed nibble, over an address of 32 and of 48 bits, and isRef holds of its word
-        const made = [9n, 10n, 11n, 12n, 13n].map(nibble => `${unowned(def, boxOf(nibble), 32n)} ${unowned(def, boxOf(nibble), 48n)} ${isRefBits(boxOf(nibble) | 0x1000n)}`)
+        const made = /** @type {const} */ ([9n, 10n, 11n, 12n, 13n]).map(nibble => `${unowned(def, boxOf(nibble), 32n)} ${unowned(def, boxOf(nibble), 48n)} ${isRefBits(boxOf(nibble) | 0x1000n)}`)
         assertEq(made.join('; '), 'null null true; null null true; null null true; null null true; null null true')
         // and of no other: a reference of the host's (nibble 8), an unclaimed nibble, a reference with no nibble, a static
         // string, and no tag
@@ -115,8 +115,8 @@ export const proof = {
         assertEq(unfit(stock, { variants: kinds, shapes: { ...shapes, free: shapes.free.map(([, m, x]) => ['string', m, x]) } }), other)
         // a sixth component stands with the five where the type is one that declares it: a variant, a nibble, a kind
         // and a block type that no one has, and the shapes of the six
-        const six = [...stock, { component: 'Symbols', variant: 'symbol', free: [], block: { nibble: 14n, kind: 9n, type: 0x90n } }]
-        const wider = { variants: [...kinds, 'symbol'], shapes: { owners: shapes.owners, ...shapesOf(six) } }
+        const six = /** @type {const} */ ([...stock, { component: 'Symbols', variant: 'symbol', free: [], block: { nibble: 14n, kind: 9n, type: 0x90n } }])
+        const wider = /** @type {const} */ ({ variants: [...kinds, 'symbol'], shapes: { owners: shapes.owners, ...shapesOf(six) } })
         assertEq(unfit(six, wider, [8n]), null)
         assertEq(malformed(wider.shapes, { variants: wider.variants, bits: 64, owns: true }), null)
         assertEq(unowned({ ...def, ...wider }, boxOf(14n), 32n), null)
@@ -131,7 +131,7 @@ export const proof = {
     // the sign bit that a dynamic reference has not, so isRef refuses it and nothing counts it
     counted: () => {
         const irRef = irRefOf(pairsOf(stock))
-        const pinned = [withFunctions, checkedWithFunctions].map(m => {
+        const pinned = /** @type {const} */ ([withFunctions, checkedWithFunctions]).map(m => {
             const body = (/** @type {string} */ k) => assertNotNullish(m.functions.find(([f]) => f === k))[1].body
             assert(equal(body('isRef'), fn([['b', u(64)]], bool, b => isRefTerm(b)).body))
             assert(equal(body('dup'), fn([['b', u(64)]], u(64), b => if_(call('self', 'isRef', [b]), if_(irRef(b), call('self', 'dup_block', [b]), call('Ref', 'dup_ref', [b])), b)).body))
@@ -158,7 +158,7 @@ export const proof = {
     },
     // no two claims are of one variant, nibble, kind or type of block; a claim with no block clashes only by its variant
     clash: () => {
-        const free = { ...bigint, block: null }
+        const free = /** @type {const} */ ({ ...bigint, block: null })
         assertEq(clash([]), null)
         // a nibble of the host's is no component's to claim
         assertEq(clash(stock, [8n]), null)
