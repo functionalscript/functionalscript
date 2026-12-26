@@ -64,6 +64,31 @@ const takes = (s, t, body) => { assertOk(checkPlain(defining(s, t, body))); retu
 /** Why the checker refuses the module. @type {(s: Shapes | undefined, t: Type, body: Term) => string} */
 const why = (s, t, body) => assertError(checkPlain(defining(s, t, body)))
 
+/** A module that defines `word` as `def` with the hooks `hooks`, and uses no value of it. @type {(def: Omit<SealedDef, 'variants' | 'carrier'>, hooks: readonly string[]) => Module} */
+const hookedWord = (def, hooks) => ({
+    imports: [],
+    defines: { name: 'W', types: [['word', { variants: ['string', 'block'], carrier: 'i64', ...def }]] },
+    functions: [
+        ['tag', fn([['v', word]], int(0n, 1n), () => n(0n))],
+        ...(hooks.includes('dup') ? [/** @type {const} */ (['dup', fn([['b', u(64)]], u(64), b => b)])] : []),
+        ...(hooks.includes('drop') ? [/** @type {const} */ (['drop', fn([['b', u(64)]], unit, () => make([]))])] : []),
+    ],
+    exports: [],
+})
+
+/** `word` over a carrier of 32 bits, whose one owner has the tag 1, sealed from a word of 64 bits. @type {(body: Term) => Module} */
+const narrowWord = body => ({
+    imports: [['Cells', { abi: 'test:cells', types: [], functions: [['wide', countsBits('new', signature([['n', u(8)]], u(64)))]] }]],
+    defines: { name: 'W', types: [['word', { variants: ['string', 'block'], kind: 'tag', carrier: 'i32', dup: 'dup', drop: 'drop', shapes: { owners: [[7n, 1n]], free: [] } }]] },
+    functions: [
+        ['tag', fn([['v', word]], int(0n, 1n), () => n(0n))],
+        ['dup', fn([['b', u(32)]], u(32), b => b)],
+        ['drop', fn([['b', u(32)]], unit, () => make([]))],
+        ['f', fn([], word, () => body)],
+    ],
+    exports: [],
+})
+
 export const proof = {
     // a pack that the rule of today takes is taken where the shapes hold its word, and refused where they do not
     packs: () => {
@@ -93,46 +118,23 @@ export const proof = {
     // what a type owes by its hooks, through the whole checker: a linear type declares no shapes, a counted type
     // whose variants are all copy owes no owner, and a type of one hook is refused by its hooks
     resources: () => {
-        /** A module that defines `word` as `def` with the hooks `hooks`, and uses no value of it. @type {(def: Omit<SealedDef, 'variants' | 'carrier'>, hooks: readonly string[]) => Module} */
-        const of = (def, hooks) => ({
-            imports: [],
-            defines: { name: 'W', types: [['word', { variants: ['string', 'block'], carrier: 'i64', ...def }]] },
-            functions: [
-                ['tag', fn([['v', word]], int(0n, 1n), () => n(0n))],
-                ...(hooks.includes('dup') ? [/** @type {const} */ (['dup', fn([['b', u(64)]], u(64), b => b)])] : []),
-                ...(hooks.includes('drop') ? [/** @type {const} */ (['drop', fn([['b', u(64)]], unit, () => make([]))])] : []),
-            ],
-            exports: [],
-        })
         const none = /** @type {const} */ ({ owners: [], free: [] })
         const linear = /** @type {const} */ ("W.word's shapes: the type is linear, and only the seal of a counted type reads shapes")
-        assertOk(checkPlain(of({ kind: 'tag' }, [])))
-        assertEq(assertError(checkPlain(of({ kind: 'tag', shapes: none }, []))), linear)
-        assertEq(assertError(checkPlain(of({ kind: 'tag', shapes }, []))), linear)
-        assertOk(checkPlain(of({ kind: 'tag', dup: 'dup', drop: 'drop', copy: ['string', 'block'], shapes: none }, ['dup', 'drop'])))
-        assertEq(assertError(checkPlain(of({ kind: 'tag', dup: 'dup', drop: 'drop', copy: ['string'], shapes: none }, ['dup', 'drop']))),
+        assertOk(checkPlain(hookedWord({ kind: 'tag' }, [])))
+        assertEq(assertError(checkPlain(hookedWord({ kind: 'tag', shapes: none }, []))), linear)
+        assertEq(assertError(checkPlain(hookedWord({ kind: 'tag', shapes }, []))), linear)
+        assertOk(checkPlain(hookedWord({ kind: 'tag', dup: 'dup', drop: 'drop', copy: ['string', 'block'], shapes: none }, ['dup', 'drop'])))
+        assertEq(assertError(checkPlain(hookedWord({ kind: 'tag', dup: 'dup', drop: 'drop', copy: ['string'], shapes: none }, ['dup', 'drop']))),
             "W.word's shapes: a counted type with a variant that is not copy declares an owner")
-        assertEq(assertError(checkPlain(of({ kind: 'tag', dup: 'dup', shapes: none }, ['dup']))), 'W.word names a dup and no drop, and a counted type names both')
-        assertEq(assertError(checkPlain(of({ kind: 'tag', drop: 'drop', shapes: none }, ['drop']))), 'W.word names a drop and no dup, and a counted type names both')
-        assertEq(assertError(checkPlain(of({ kind: 'tag', drop: 'drop', shapes }, ['drop']))), 'W.word names a drop and no dup, and a counted type names both')
+        assertEq(assertError(checkPlain(hookedWord({ kind: 'tag', dup: 'dup', shapes: none }, ['dup']))), 'W.word names a dup and no drop, and a counted type names both')
+        assertEq(assertError(checkPlain(hookedWord({ kind: 'tag', drop: 'drop', shapes: none }, ['drop']))), 'W.word names a drop and no dup, and a counted type names both')
+        assertEq(assertError(checkPlain(hookedWord({ kind: 'tag', drop: 'drop', shapes }, ['drop']))), 'W.word names a drop and no dup, and a counted type names both')
     },
     // bits that the carrier does not hold are refused as they were before a type declared shapes, ahead of the shapes
     order: () => {
-        /** `word` over a carrier of 32 bits, whose one owner has the tag 1, sealed from a word of 64 bits. @type {(body: Term) => Module} */
-        const narrow = body => ({
-            imports: [['Cells', { abi: 'test:cells', types: [], functions: [['wide', countsBits('new', signature([['n', u(8)]], u(64)))]] }]],
-            defines: { name: 'W', types: [['word', { variants: ['string', 'block'], kind: 'tag', carrier: 'i32', dup: 'dup', drop: 'drop', shapes: { owners: [[7n, 1n]], free: [] } }]] },
-            functions: [
-                ['tag', fn([['v', word]], int(0n, 1n), () => n(0n))],
-                ['dup', fn([['b', u(32)]], u(32), b => b)],
-                ['drop', fn([['b', u(32)]], unit, () => make([]))],
-                ['f', fn([], word, () => body)],
-            ],
-            exports: [],
-        })
         const wide = call('Cells', 'wide', [n(8n)])
-        assertEq(assertError(checkPlain(narrow(seal(word, wide)))), 'f: seal of u(64): word is made of u(32)')
-        assertEq(assertError(checkPlain(narrow(seal(word, or(n(1n), wide))))), 'f: seal of u(64): word is made of u(32)')
+        assertEq(assertError(checkPlain(narrowWord(seal(word, wide)))), 'f: seal of u(64): word is made of u(32)')
+        assertEq(assertError(checkPlain(narrowWord(seal(word, or(n(1n), wide))))), 'f: seal of u(64): word is made of u(32)')
     },
     // a declaration that is not well formed is refused with the type that makes it
     declarations: () => {
