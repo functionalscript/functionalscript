@@ -50,12 +50,17 @@ const plainLength = list => {
 /**
  * The first `n` items of a plain chain, `n` at least one, as an array, and
  * the cells after them: two halves, each made the same way, put together,
- * so an item is copied once for each of the `log n` levels.
+ * so an item is copied once for each of the `log n` levels. Up to three
+ * items are one array at once.
  *
  * @type {<T>(list: NonEmpty<T>, n: number) => readonly [readonly T[], List<T>]}
  */
 const halves = (list, n) => {
     if (n === 1) { return [[list.first], list.tail] }
+    const second = /** @type {typeof list} */ (list.tail)
+    if (n === 2) { return [[list.first, second.first], second.tail] }
+    const third = /** @type {typeof list} */ (second.tail)
+    if (n === 3) { return [[list.first, second.first, third.first], third.tail] }
     const half = n >> 1
     const [left, rest] = halves(list, half)
     const [right, after] = halves(/** @type {typeof list} */ (rest), n - half)
