@@ -51,6 +51,12 @@ export const serialize = a => `${a}n`
 
 const { log2: mathLog2 } = Math
 
+/** `2 ** 0x400`: a value below it converts to a finite `number`, or rounds up to `Infinity`. */
+const pow0x400 = 1n << 0x400n
+
+/** `2 ** 0x4000`: {@link log2} searches a value below it in four steps. */
+const pow0x4000 = 1n << 0x4000n
+
 /**
  * Calculates the base-2 logarithm (floor).
  *
@@ -64,40 +70,31 @@ const { log2: mathLog2 } = Math
  *
  * @remarks
  * The function operates in two phases:
- * 1. **Fast Doubling Phase:** Uses exponential steps to quickly narrow down the range
- *    of the most significant bit.
- * 2. **Binary Search Phase:** Refines the result by halving the step size and incrementally
- *    determining the exact value of the logarithm.
+ * 1. **Range:** A comparison with a power of two picks where the search starts, so that a short value
+ *    takes few steps. Past `2 ** 0x8_0000` the start is doubled until it is past the value.
+ * 2. **Binary Search Phase:** Halves the step size and shifts the value down by each step that it has.
+ *    A shift by more than the value's bits costs nothing, and each other one leaves half of the value
+ *    or less, so that all of them together read the value about once.
  * 3. **Remainder Phase:** Using `Math.log2`.
  */
 export const log2 = v => {
     if (v <= 0n) { return -1n }
 
     //
-    // 1. Fast Doubling.
+    // 1. Range.
     //
 
-    let result = -1n
     // `bigints` higher than 2**1023 may lead to `Inf` during conversion to `number`.
     // For example: `Number((1n << 1024n) - (1n << 970n)) === Inf`.
-    let i = 0x400n
-    while (true) {
-        const n = v >> i
-        if (n === 0n) {
-            // overshot
-            break
-        }
-        v = n
-        result += i
-        i <<= 1n
-    }
+    let i = v < pow0x400 ? 0x400n : v < pow0x4000 ? 0x4000n : 0x8_0000n
+    while (v >> i !== 0n) { i <<= 1n }
 
     //
     // 2. Binary Search.
     //
 
-    // We know that `v` is not 0 so it doesn't make sense to check `n` when `i` is 0.
-    // Because of this, We check if `i` is greater than 1023 before we divide it by 2.
+    // `v` is below `1n << i`. We stop at 1024, below which `Math.log2` answers.
+    let result = -1n
     while (i !== 0x400n) {
         i >>= 1n
         const n = v >> i
