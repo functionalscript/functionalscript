@@ -1,0 +1,1004 @@
+diff --git a/nanvm/lib/src/vm/any/mod.rs b/nanvm/lib/src/vm/any/mod.rs
+index 4d4a48c1..fc65104d 100644
+--- a/nanvm/lib/src/vm/any/mod.rs
++++ b/nanvm/lib/src/vm/any/mod.rs
+@@ -80,7 +80,7 @@ pub enum Ref<'a> {
+     Function(&'a Function),
+ }
+
+-/// A value of one type under that type's name: the same sixteen bytes, so
++/// A value of one type under that type's name: the same eight bytes, so
+ /// the way to an `Any` and back is a copy.
+ ///
+ /// # Safety
+@@ -90,7 +90,7 @@ pub(in crate::vm) unsafe trait Typed: Sized {
+     const TYPE: Type;
+ }
+
+-/// A type that is the sixteen bytes of a value: `Any`, and a value of one
++/// A type that is the eight bytes of a value: `Any`, and a value of one
+ /// type under that type's name. Only this crate implements it.
+ ///
+ /// # Safety
+@@ -128,7 +128,7 @@ impl Drop for Any {
+
+ impl ViewAny<'_> {
+     /// `===`. A number, a string and a bigint are equal by their value.
+-    /// Every other value is equal to itself alone, and is the same sixteen
++    /// Every other value is equal to itself alone, and is the same eight
+     /// bytes wherever it is: `undefined`, `null` and a boolean have nothing
+     /// else, and an object, an array and a function are what they point at.
+     pub fn strict_eq(self, other: ViewAny<'_>) -> bool {
+@@ -155,7 +155,7 @@ impl PartialEq for Any {
+ }
+
+ impl Any {
+-    /// A value of these sixteen bytes.
++    /// A value of these eight bytes.
+     ///
+     /// # Safety
+     ///
+@@ -165,19 +165,19 @@ impl Any {
+         Self(v)
+     }
+
+-    /// The value's sixteen bytes, which it goes on keeping.
++    /// The value's eight bytes, which it goes on keeping.
+     pub(in crate::vm) const fn internal(&self) -> Internal {
+         self.0
+     }
+
+-    /// The value's sixteen bytes and, if it is counted, its reference.
++    /// The value's eight bytes and, if it is counted, its reference.
+     pub(in crate::vm) const fn into_internal(self) -> Internal {
+         let v = self.0;
+         core::mem::forget(self);
+         v
+     }
+
+-    pub(in crate::vm) const fn type_(&self) -> Type {
++    pub(in crate::vm) fn type_(&self) -> Type {
+         self.0.type_()
+     }
+
+@@ -222,7 +222,7 @@ impl Any {
+         match self.type_() {
+             Type::Undefined => Ref::Nullish(Nullish::Undefined),
+             Type::Null => Ref::Nullish(Nullish::Null),
+-            Type::Boolean => Ref::Boolean(self.0.bits() != 0),
++            Type::Boolean => Ref::Boolean(self.0.bits() & 1 != 0),
+             Type::Number => Ref::Number(Number::from_canonical_bits(self.0.bits())),
+             Type::String => Ref::String(typed(self)),
+             Type::BigInt => Ref::BigInt(typed(self)),
+diff --git a/nanvm/lib/src/vm/function/mod.rs b/nanvm/lib/src/vm/function/mod.rs
+index 8c3b3ea1..d8eba6f6 100644
+--- a/nanvm/lib/src/vm/function/mod.rs
++++ b/nanvm/lib/src/vm/function/mod.rs
+@@ -11,7 +11,7 @@ use crate::vm::{
+     Any, Array, StaticFunction, String, ViewFunction,
+     any::Typed,
+     error,
+-    internal::value::{Internal, Ownership, Type, allocate, retain},
++    internal::value::{Internal, Type, allocate, retain},
+     storage::values,
+     throw,
+ };
+@@ -21,12 +21,21 @@ enum Text {
+     Vm(String),
+ }
+
++/// A member points back to the shared frame. Its own address gives it identity.
++#[repr(C)]
+ struct Entry {
++    frame: *const u8,
+     code: StaticCode,
+     length: u32,
+     text: Option<Text>,
+ }
+
++/// # Safety
++/// The payload of a live counted function points directly at its entry.
++pub(in crate::vm) unsafe fn group_data(p: *const u8) -> *const u8 {
++    unsafe { (*p.cast::<Entry>()).frame }
++}
++
+ /// Rust code for a compiler-generated function, a runtime closure or a host
+ /// function. The function called and its arguments are seen for the call.
+ pub type StaticCode = fn(ViewFunction<'_>, Values<'_>) -> Any;
+@@ -75,9 +84,8 @@ impl<const N: usize> CaptureFrame for [Any; N] {
+ }
+
+ /// What follows the captured values in the block of a function group: how
+-/// many members it has, and then the members. A function value points at
+-/// the captured values, holds their number as its length and the member it
+-/// is as its index, so a call finds its frame without reading the block.
++/// many members it has, and then the members. Each member points back to the shared frame.
++/// The function value points at the selected member.
+ #[repr(C)]
+ struct Members {
+     count: usize,
+@@ -99,10 +107,9 @@ const fn block_bytes(frame: usize, members: usize) -> usize {
+ unsafe fn members(v: Internal) -> *mut Members {
+     // SAFETY: the members follow the `len` captured values the value points at.
+     unsafe {
+-        v.ptr()
+-            .cast_mut()
+-            .add(members_offset(v.len() as usize))
+-            .cast()
++        let data = group_data(v.payload());
++        let len = data.sub(8).cast::<u64>().read() as u32;
++        data.cast_mut().add(members_offset(len as usize)).cast()
+     }
+ }
+
+@@ -131,15 +138,17 @@ pub(in crate::vm) unsafe fn drop_members(v: Internal) -> usize {
+     unsafe {
+         let members = members(v);
+         let count = (*members).count;
++        // Read the frame length while the member entry is still live.
++        let frame = v.len() as usize;
+         core::ptr::drop_in_place(core::ptr::slice_from_raw_parts_mut(
+             (&raw mut (*members).entries).cast::<Entry>(),
+             count,
+         ));
+-        block_bytes(v.len() as usize, count)
++        block_bytes(frame, count)
+     }
+ }
+
+-/// A callable value identified by its static descriptor or its closure group and index.
++/// A callable value identified by its static descriptor or its entry in a closure group.
+ #[derive(Clone)]
+ #[repr(transparent)]
+ pub struct Function(ManuallyDrop<Any>);
+@@ -198,7 +207,7 @@ impl Function {
+         // members; any other points at a descriptor of the program.
+         unsafe {
+             if v.is_dyn() {
+-                Kind::Dynamic(&entries(v)[usize::from(v.index())])
++                Kind::Dynamic(&*v.payload().cast::<Entry>())
+             } else {
+                 Kind::Static(&*v.ptr().cast::<StaticFunction>())
+             }
+@@ -220,8 +229,13 @@ impl Function {
+         // SAFETY: the block has room for the captured values, the member
+         // count and the members, in that order, and is kept once.
+         unsafe {
+-            let v = Internal::pointer(Ownership::Dyn, Type::Function, 0, len, data);
+-            let members = members(v);
++            Internal::set_meta(data, len, 0);
++            let members = data.add(members_offset(count)).cast::<Members>();
++            let mut entries = entries;
++            for entry in &mut entries {
++                entry.frame = data;
++            }
++            let v = Internal::member((&raw const (*members).entries).cast());
+             (&raw mut (*members).count).write(N);
+             (&raw mut (*members).entries)
+                 .cast::<[Entry; N]>()
+@@ -232,7 +246,15 @@ impl Function {
+     }
+
+     fn new(code: StaticCode, length: u32, frame: impl CaptureFrame, text: Option<Text>) -> Self {
+-        Self::dynamic(frame, [Entry { code, length, text }])
++        Self::dynamic(
++            frame,
++            [Entry {
++                frame: core::ptr::null(),
++                code,
++                length,
++                text,
++            }],
++        )
+     }
+
+     /// Construct sibling closures over a shared frame and return the first member.
+@@ -243,6 +265,7 @@ impl Function {
+         Self::dynamic(
+             frame,
+             entries.map(|entry| Entry {
++                frame: core::ptr::null(),
+                 code: entry.code,
+                 length: entry.length,
+                 text: entry.text.map(Text::Utf8),
+@@ -260,9 +283,9 @@ impl Function {
+         // SAFETY: a counted function points at a live group, which the new
+         // value keeps once more.
+         unsafe {
+-            assert!(index < entries(v).len());
++            let sibling = Internal::member(core::ptr::from_ref(&entries(v)[index]).cast());
+             retain(v.ptr());
+-            Self::of(Any::from_internal(v.with_index(index as u16)))
++            Self::of(Any::from_internal(sibling))
+         }
+     }
+
+diff --git a/nanvm/lib/src/vm/internal/value.rs b/nanvm/lib/src/vm/internal/value.rs
+index 12d43577..3f7f2124 100644
+--- a/nanvm/lib/src/vm/internal/value.rs
++++ b/nanvm/lib/src/vm/internal/value.rs
+@@ -1,193 +1,207 @@
+-//! The sixteen bytes every VM value is made of, and the counted blocks a
+-//! value built while the program runs points at.
+-//!
+-//! A value is two words. The first says what it is: who keeps its data
+-//! ([`Ownership`]), its [`Type`], a small `index` the type gives a meaning
+-//! to, and a length. The second is the value itself, a number's bits or a
+-//! pointer to the data. A constant and a value the program built have one
+-//! shape and point at data of one layout, so a read does not ask which of
+-//! the two it has; only keeping a value and letting go of it do, and that is
+-//! one test of one bit.
+-//!
+-//! The first word is never zero, which leaves `Option` of a value at
+-//! sixteen bytes, and both words are scalars, which lets a value travel in
+-//! two registers.
+-
+-use core::{cell::Cell, num::NonZeroU64};
++//! Experimental x86-64 Linux layout. All program and heap addresses must
++//! fit in 48 bits. Static pointers use ELF relocations with a tag addend.
++//! Keeping a pointer (including during tagging) preserves its provenance.
++use core::cell::Cell;
+ use std::alloc::{Layout, alloc, dealloc, handle_alloc_error};
+
+-/// Who keeps the data a value points at.
+-#[repr(u8)]
++#[cfg(not(all(target_os = "linux", target_arch = "x86_64")))]
++compile_error!("Any64 prototype requires low-address x86-64 Linux");
++
+ #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+ pub enum Ownership {
+-    /// The program's own data, or no data at all. Nothing is counted.
+-    Static = 0,
+-    /// A counted block: every value kept counts one reference to it.
+-    Dyn = 1,
++    Static,
++    Dyn,
+ }
+
+-/// What a value is. Never zero, so that the first word is not.
+-#[repr(u8)]
+ #[derive(Clone, Copy, PartialEq, Eq, Debug)]
++#[repr(u8)]
+ pub enum Type {
+-    Undefined = 1,
+-    Null = 2,
+-    Boolean = 3,
+-    Number = 4,
+-    String = 5,
+-    BigInt = 6,
+-    Object = 7,
+-    Array = 8,
+-    Function = 9,
+-}
+-
+-/// The second word: a number's bits or a pointer. On a 64-bit target it is
+-/// a pointer either way, so that a value is two scalars and a constant can
+-/// hold an address; bits are a pointer that points nowhere.
+-#[cfg(target_pointer_width = "64")]
+-mod word {
+-    #[derive(Clone, Copy)]
+-    #[repr(transparent)]
+-    pub struct Word(*const u8);
+-
+-    impl Word {
+-        pub const fn from_bits(bits: u64) -> Self {
+-            Self(core::ptr::without_provenance(bits as usize))
+-        }
+-        pub const fn from_ptr(ptr: *const u8) -> Self {
+-            Self(ptr)
+-        }
+-        pub fn bits(self) -> u64 {
+-            self.0.addr() as u64
+-        }
+-        pub const fn ptr(self) -> *const u8 {
+-            self.0
+-        }
+-    }
++    Number,
++    Boolean,
++    Undefined,
++    Array,
++    String,
++    BigInt,
++    Function,
++    Object,
++    Null,
+ }
+
+-/// Where a pointer is narrower than a number, the word is either.
+-#[cfg(not(target_pointer_width = "64"))]
+-mod word {
+-    #[derive(Clone, Copy)]
+-    #[repr(C)]
+-    pub union Word {
+-        bits: u64,
+-        ptr: *const u8,
+-    }
++const BOX: usize = 0x7ff8_0000_0000_0000;
++const DYN: usize = 0xfff8_0000_0000_0000;
++const MASK: usize = 0x0000_ffff_ffff_ffff;
+
+-    impl Word {
+-        pub const fn from_bits(bits: u64) -> Self {
+-            Self { bits }
+-        }
+-        pub const fn from_ptr(ptr: *const u8) -> Self {
+-            let mut word = Self { bits: 0 };
+-            word.ptr = ptr;
+-            word
+-        }
+-        pub fn bits(self) -> u64 {
+-            // SAFETY: every bit of the word is initialized by both constructors.
+-            unsafe { self.bits }
+-        }
+-        pub const fn ptr(self) -> *const u8 {
+-            // SAFETY: as `bits`; a word of bits is never read as a pointer
+-            // that is then followed.
+-            unsafe { self.ptr }
+-        }
+-    }
+-}
+-
+-pub use word::Word;
+-
+-const TYPE_SHIFT: u32 = 8;
+-const INDEX_SHIFT: u32 = 16;
+-const LEN_SHIFT: u32 = 32;
+-const DYN: u64 = Ownership::Dyn as u64;
++#[derive(Clone, Copy)]
++#[repr(transparent)]
++pub struct Internal(*const u8);
+
+-/// A value's sixteen bytes. `Copy`: what it costs to keep one is the
+-/// business of the wrappers around it.
++/// Literal data can live separately from its descriptor.
+ #[derive(Clone, Copy)]
+ #[repr(C)]
+-pub struct Internal {
+-    meta: NonZeroU64,
+-    word: Word,
++pub struct Literal {
++    pub data: *const u8,
++    pub len: u32,
++    pub index: u16,
+ }
+
+ impl Internal {
+-    const fn new(own: Ownership, type_: Type, index: u16, len: u32, word: Word) -> Self {
+-        let meta = own as u64
+-            | (type_ as u64) << TYPE_SHIFT
+-            | (index as u64) << INDEX_SHIFT
+-            | (len as u64) << LEN_SHIFT;
+-        // A type is never zero.
+-        Self {
+-            meta: NonZeroU64::new(meta).unwrap(),
+-            word,
+-        }
+-    }
+-
+-    /// A value that is its own bits and points at nothing.
+-    pub const fn scalar(type_: Type, bits: u64) -> Self {
+-        Self::new(Ownership::Static, type_, 0, 0, Word::from_bits(bits))
++    pub const fn scalar(t: Type, bits: u64) -> Self {
++        let raw = match t {
++            Type::Number => crate::vm::Number::canonical_bits(f64::from_bits(bits)) as usize,
++            Type::Boolean => BOX | (1 << 48) | (bits as usize & 1),
++            Type::Undefined => BOX | (2 << 48),
++            Type::Null => BOX | (2 << 48) | 1,
++            _ => panic!("not a scalar"),
++        };
++        Self(core::ptr::without_provenance(raw))
+     }
+
+-    /// A value that points at data.
+-    ///
+     /// # Safety
+-    ///
+-    /// `ptr` is the data `type_`, `index` and `len` describe, laid out as
+-    /// its type lays it out. For [`Ownership::Static`] it lives as long as
+-    /// the program; for [`Ownership::Dyn`] it is the data of a counted
+-    /// block, and the caller hands over one reference to it.
++    /// A static descriptor or a newly allocated counted block of the
++    /// specified type. Dynamic functions use member() instead.
+     pub const unsafe fn pointer(
+         own: Ownership,
+-        type_: Type,
++        t: Type,
+         index: u16,
+         len: u32,
+-        ptr: *const u8,
++        p: *const u8,
+     ) -> Self {
+-        Self::new(own, type_, index, len, Word::from_ptr(ptr))
++        let tag = match own {
++            Ownership::Static => BOX,
++            Ownership::Dyn => {
++                // SAFETY: exclusive initialization before publishing the block.
++                unsafe { Self::set_meta(p, len, index) };
++                DYN
++            }
++        };
++        Self(p.wrapping_add(tag | ((t as usize) << 48)))
+     }
+
+-    pub const fn is_dyn(self) -> bool {
+-        self.meta.get() & DYN != 0
++    /// # Safety
++    /// The data of a newly allocated, unpublished block.
++    pub const unsafe fn set_meta(p: *const u8, len: u32, index: u16) {
++        unsafe {
++            p.cast_mut()
++                .sub(8)
++                .cast::<u64>()
++                .write(len as u64 | ((index as u64) << 32))
++        };
+     }
+
+-    pub const fn type_(self) -> Type {
+-        // SAFETY: the byte was written from a `Type` by `new`.
+-        unsafe { core::mem::transmute::<u8, Type>((self.meta.get() >> TYPE_SHIFT) as u8) }
++    /// # Safety
++    /// A member of a live group, transferring one reference.
++    pub unsafe fn member(p: *const u8) -> Self {
++        assert!(p.addr() <= MASK);
++        Self(p.wrapping_add(DYN | ((Type::Function as usize) << 48)))
+     }
+
+-    pub const fn index(self) -> u16 {
+-        (self.meta.get() >> INDEX_SHIFT) as u16
++    #[inline]
++    pub fn is_dyn(self) -> bool {
++        self.0.addr() >= DYN
+     }
+
+-    pub const fn len(self) -> u32 {
+-        (self.meta.get() >> LEN_SHIFT) as u32
++    #[inline]
++    pub fn type_(self) -> Type {
++        let v = self.0.addr();
++        if v & BOX != BOX {
++            return Type::Number;
++        }
++        match (v >> 48) & 7 {
++            0 => Type::Number,
++            1 => Type::Boolean,
++            2 if v & 1 == 1 => Type::Null,
++            2 => Type::Undefined,
++            3 => Type::Array,
++            4 => Type::String,
++            5 => Type::BigInt,
++            6 => Type::Function,
++            _ => Type::Object,
++        }
+     }
+
+     pub fn bits(self) -> u64 {
+-        self.word.bits()
++        self.0.addr() as u64
++    }
++    #[inline]
++    pub fn payload(self) -> *const u8 {
++        self.0.map_addr(|a| a & MASK)
+     }
+
+-    pub const fn ptr(self) -> *const u8 {
+-        self.word.ptr()
++    // A static single code unit uses the low alignment bit of its u16
++    // address to distinguish the shared unit table from a descriptor.
++    fn single(self) -> bool {
++        self.0.addr() & 1 != 0
+     }
+
+-    /// The same data under another `index`.
+-    pub const fn with_index(self, index: u16) -> Self {
+-        let cleared = self.meta.get() & !(0xffff << INDEX_SHIFT);
+-        Self {
+-            meta: NonZeroU64::new(cleared | (index as u64) << INDEX_SHIFT).unwrap(),
+-            word: self.word,
++    #[inline]
++    pub fn ptr(self) -> *const u8 {
++        let p = self.payload();
++        // SAFETY: static strings and bigints name Literal descriptors,
++        // except for the explicitly tagged one-unit table.
++        unsafe {
++            match self.0.addr() >> 48 {
++                0xfffe => crate::vm::function::group_data(p),
++                0x7ffc if self.single() => p.sub(1),
++                0x7ffc | 0x7ffd => (*p.cast::<Literal>()).data,
++                _ => p,
++            }
+         }
+     }
+
+-    /// Whether the two are one: the same sixteen bytes.
+-    pub fn same(self, other: Self) -> bool {
+-        self.meta == other.meta && self.word.ptr().addr() == other.word.ptr().addr()
++    #[inline]
++    pub fn index(self) -> u16 {
++        if !matches!(self.type_(), Type::String | Type::BigInt) {
++            return 0;
++        }
++        // SAFETY: dynamic data has a header, literals have a descriptor.
++        unsafe {
++            if self.is_dyn() {
++                (self.payload().sub(8).cast::<u64>().read() >> 32) as u16
++            } else if self.single() {
++                0
++            } else {
++                (*self.payload().cast::<Literal>()).index
++            }
++        }
++    }
++
++    /// # Safety
++    /// An array, object or dynamic non-function with a length before its data.
++    #[inline]
++    pub unsafe fn block_len(self) -> u32 {
++        unsafe { self.payload().sub(8).cast::<u64>().read() as u32 }
++    }
++
++    /// # Safety
++    /// A live string, including table-backed single units.
++    #[inline]
++    pub unsafe fn string_len(self) -> u32 {
++        if self.is_dyn() {
++            unsafe { self.block_len() }
++        } else if self.single() {
++            1
++        } else {
++            unsafe { (*self.payload().cast::<Literal>()).len }
++        }
+     }
+
++    #[inline]
++    pub fn len(self) -> u32 {
++        // SAFETY: dynamic and static array/object data both have a length
++        // word immediately before the items, including empty sequences.
++        unsafe {
++            match self.0.addr() >> 48 {
++                0x7ffc if self.single() => return 1,
++                0x7ffc | 0x7ffd => return (*self.payload().cast::<Literal>()).len,
++                0x7ffb | 0x7fff | 0xfffb..=0xffff => (),
++                _ => return 0,
++            }
++            self.ptr().sub(8).cast::<u64>().read() as u32
++        }
++    }
++    pub fn same(self, other: Self) -> bool {
++        self.0 == other.0
++    }
+     /// The `count` items of `T` the value points at.
+     ///
+     /// # Safety
+@@ -200,10 +214,9 @@ impl Internal {
+     }
+ }
+
+-/// What precedes the data of a counted block: the number of values that
+-/// keep it. A constant's data has nothing before it that is read.
++/// The reference count, followed by length and string form or bigint sign.
+ #[repr(C, align(8))]
+-struct Header(Cell<usize>);
++struct Header(Cell<usize>, u64);
+
+ const HEADER: usize = size_of::<Header>();
+
+@@ -225,7 +238,11 @@ pub fn allocate(bytes: usize) -> *mut u8 {
+     }
+     // SAFETY: the block is `layout`'s, aligned for and at least as large as a header.
+     unsafe {
+-        block.cast::<Header>().write(Header(Cell::new(1)));
++        block.cast::<Header>().write(Header(Cell::new(1), 0));
++        if block.add(layout.size()).addr() > MASK {
++            dealloc(block, layout);
++            panic!("allocation above 48 bits");
++        }
+         block.add(HEADER)
+     }
+ }
+@@ -406,37 +423,47 @@ mod tests {
+
+     #[test]
+     fn the_words_of_a_value() {
+-        assert_eq!(size_of::<Internal>(), 16);
++        assert_eq!(size_of::<Internal>(), 8);
+         assert_eq!(size_of::<Option<Internal>>(), 16);
+         let n = Internal::scalar(Type::Number, 1.5f64.to_bits());
+         assert!(!n.is_dyn());
+         assert_eq!(n.type_(), Type::Number);
+         assert_eq!(f64::from_bits(n.bits()), 1.5);
+-        assert_eq!((n.index(), n.len()), (0, 0));
+-        let all = Internal::scalar(Type::Number, u64::MAX);
+-        assert_eq!(all.bits(), u64::MAX);
+-        static UNITS: [u16; 3] = [0x61, 0x62, 0x63];
+-        // SAFETY: three units that live as long as the program.
+-        let s = unsafe {
+-            Internal::pointer(
+-                Ownership::Static,
+-                Type::String,
+-                0xffff,
+-                3,
+-                UNITS.as_ptr().cast(),
+-            )
+-        };
+-        assert_eq!((s.type_(), s.index(), s.len()), (Type::String, 0xffff, 3));
+-        // SAFETY: as above.
+-        assert_eq!(unsafe { s.items::<u16>(3) }, &UNITS);
+-        let other = s.with_index(7);
+-        assert_eq!(
+-            (other.type_(), other.index(), other.len()),
+-            (Type::String, 7, 3)
+-        );
+-        assert!(s.same(s));
+-        assert!(!s.same(other));
+-        assert!(!n.same(all));
++        for bits in [u64::MAX, 0xfff8_0000_0000_0001, 0x7ffc_1234_5678_1234] {
++            let v = Internal::scalar(Type::Number, bits);
++            assert_eq!(v.type_(), Type::Number);
++            assert!(!v.is_dyn());
++            assert_eq!(v.bits(), BOX as u64);
++        }
++    }
++
++    #[test]
++    fn tags_and_numeric_boundaries() {
++        for number in [
++            0.0f64,
++            -0.0,
++            f64::INFINITY,
++            f64::NEG_INFINITY,
++            f64::MAX,
++            f64::from_bits(1),
++        ] {
++            let v = Internal::scalar(Type::Number, number.to_bits());
++            assert_eq!(v.type_(), Type::Number);
++            assert_eq!(v.bits(), number.to_bits());
++            assert!(!v.is_dyn());
++        }
++        for (kind, bits) in [
++            (Type::Boolean, 0),
++            (Type::Boolean, 1),
++            (Type::Undefined, 0),
++            (Type::Null, 0),
++        ] {
++            let v = Internal::scalar(kind, bits);
++            assert!(!v.is_dyn());
++            assert_eq!(v.type_(), kind);
++        }
++        assert_eq!(size_of::<Header>(), 16);
++        assert_eq!(size_of::<crate::vm::StaticAny>(), 8);
+     }
+
+     #[test]
+diff --git a/nanvm/lib/src/vm/static_value.rs b/nanvm/lib/src/vm/static_value.rs
+index ce522d78..1d9e38ee 100644
+--- a/nanvm/lib/src/vm/static_value.rs
++++ b/nanvm/lib/src/vm/static_value.rs
+@@ -1,9 +1,5 @@
+-//! The constants of a program: values that have no owner and nothing to
+-//! count. A constant has the shape every value has, and points at data laid
+-//! out as a counted block lays it out, so the VM reads it as it reads a
+-//! value the program built: an array at its items, an object at its slots,
+-//! a string at its code units and a bigint at its words, each with its
+-//! length in the value.
++//! Each static value is one word. Arrays and objects keep length before
++//! their data. String and bigint literals have separate descriptors.
+ //!
+ //! The address of that data is the constant's identity, so a `static` of
+ //! its own holds it. Data a constant only spells, such as `&[1, 2]` or a
+@@ -14,7 +10,7 @@ use crate::{
+     sign::Sign,
+     vm::{
+         Any, Nullish, Number, StaticCode, ViewAny, ViewString,
+-        internal::value::{Internal, Ownership, Type},
++        internal::value::{Internal, Literal, Ownership, Type},
+         storage::{bigint::sign_index, object::Slot, string::form},
+     },
+ };
+@@ -50,12 +46,28 @@ impl StaticAny {
+
+     /// A string constant as a constant of any type: a copy.
+     pub const fn string(v: &'static StaticString) -> Self {
+-        Self(v.0)
++        Self(unsafe {
++            Internal::pointer(
++                Ownership::Static,
++                Type::String,
++                0,
++                0,
++                core::ptr::from_ref(&v.0).cast(),
++            )
++        })
+     }
+
+     /// A bigint constant as a constant of any type: a copy.
+     pub const fn bigint(v: &'static StaticBigInt) -> Self {
+-        Self(v.0)
++        Self(unsafe {
++            Internal::pointer(
++                Ownership::Static,
++                Type::BigInt,
++                0,
++                0,
++                core::ptr::from_ref(&v.0).cast(),
++            )
++        })
+     }
+
+     pub const fn array<const N: usize>(v: &'static StaticArray<N>) -> Self {
+@@ -67,7 +79,7 @@ impl StaticAny {
+                 Type::Array,
+                 0,
+                 N as u32,
+-                (&raw const v.items).cast(),
++                core::ptr::from_ref(v).cast::<u8>().add(8),
+             )
+         })
+     }
+@@ -81,7 +93,7 @@ impl StaticAny {
+                 Type::Object,
+                 0,
+                 N as u32,
+-                (&raw const v.slots).cast(),
++                core::ptr::from_ref(v).cast::<u8>().add(8),
+             )
+         })
+     }
+@@ -112,15 +124,14 @@ impl StaticAny {
+     }
+ }
+
+-/// A string constant: the value itself, which points at its code units and
+-/// holds their number.
++/// A string descriptor names its code units, encoding and length.
+ ///
+ /// Two literals of a program are equal exactly when they are one: their
+ /// content is not compared. Generated programs reuse canonical constants
+ /// to preserve string equality.
+ #[repr(transparent)]
+ #[derive(Clone, Copy)]
+-pub struct StaticString(Internal);
++pub struct StaticString(Literal);
+
+ // SAFETY: a string constant points only at immutable units of the program.
+ unsafe impl Sync for StaticString {}
+@@ -137,14 +148,10 @@ unsafe impl Sync for StaticString {}
+ pub const unsafe fn utf16(units: &'static [u16]) -> StaticString {
+     assert!(units.len() <= u32::MAX as usize);
+     // SAFETY: `units` live as long as the program.
+-    StaticString(unsafe {
+-        Internal::pointer(
+-            Ownership::Static,
+-            Type::String,
+-            form::LITERAL_UTF16,
+-            units.len() as u32,
+-            units.as_ptr().cast(),
+-        )
++    StaticString(Literal {
++        index: form::LITERAL_UTF16,
++        len: units.len() as u32,
++        data: units.as_ptr().cast(),
+     })
+ }
+
+@@ -159,43 +166,39 @@ pub const fn ascii(units: &'static [u8]) -> StaticString {
+     assert!(units.is_ascii());
+     assert!(units.len() <= u32::MAX as usize);
+     // SAFETY: `units` live as long as the program.
+-    StaticString(unsafe {
+-        Internal::pointer(
+-            Ownership::Static,
+-            Type::String,
+-            form::LITERAL_ASCII,
+-            units.len() as u32,
+-            units.as_ptr(),
+-        )
++    StaticString(Literal {
++        index: form::LITERAL_ASCII,
++        len: units.len() as u32,
++        data: units.as_ptr(),
+     })
+ }
+
+ impl StaticString {
+-    pub(in crate::vm) const fn internal(&self) -> Internal {
+-        self.0
++    pub(in crate::vm) const fn internal(&'static self) -> Internal {
++        StaticAny::string(self).internal()
+     }
+
+     /// The constant as a value: a copy.
+-    pub(in crate::vm) const fn any(&self) -> Any {
+-        StaticAny(self.0).load()
++    pub(in crate::vm) const fn any(&'static self) -> Any {
++        StaticAny::string(self).load()
+     }
+ }
+
+-/// A bigint constant: the value itself, which holds its sign and points at
++/// A bigint descriptor holds the sign and points at
+ /// a canonical little-endian magnitude with no high zero word. Zero has no
+ /// words and a positive sign. Made only by [`bigint`], for the reason a
+ /// [`StaticString`] is made only by its two functions.
+ #[repr(transparent)]
+ #[derive(Clone, Copy)]
+-pub struct StaticBigInt(Internal);
++pub struct StaticBigInt(Literal);
+
+ // SAFETY: a bigint constant points only at immutable words of the program.
+ unsafe impl Sync for StaticBigInt {}
+
+ impl StaticBigInt {
+     /// The constant as a value: a copy.
+-    pub(in crate::vm) const fn any(&self) -> Any {
+-        StaticAny(self.0).load()
++    pub(in crate::vm) const fn any(&'static self) -> Any {
++        StaticAny::bigint(self).load()
+     }
+ }
+
+@@ -209,14 +212,10 @@ impl StaticBigInt {
+ pub const unsafe fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
+     assert!(words.len() <= u32::MAX as usize);
+     // SAFETY: `words` live as long as the program.
+-    StaticBigInt(unsafe {
+-        Internal::pointer(
+-            Ownership::Static,
+-            Type::BigInt,
+-            sign_index(sign),
+-            words.len() as u32,
+-            words.as_ptr().cast(),
+-        )
++    StaticBigInt(Literal {
++        index: sign_index(sign),
++        len: words.len() as u32,
++        data: words.as_ptr().cast(),
+     })
+ }
+
+@@ -227,7 +226,7 @@ pub const unsafe fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
+ /// otherwise have no size, and no address of its own.
+ #[repr(C)]
+ pub struct StaticArray<const N: usize> {
+-    identity: u64,
++    length: u64,
+     items: [ViewAny<'static>; N],
+ }
+
+@@ -245,7 +244,10 @@ impl<const N: usize> StaticArray<N> {
+             items[i] = ViewAny::constant(constants[i]);
+             i += 1;
+         }
+-        Self { identity: 0, items }
++        Self {
++            length: N as u64,
++            items,
++        }
+     }
+ }
+
+@@ -254,7 +256,7 @@ impl<const N: usize> StaticArray<N> {
+ /// counted object, under the one type both are read as.
+ #[repr(C)]
+ pub struct StaticObject<const N: usize> {
+-    identity: u64,
++    length: u64,
+     slots: [Slot<'static>; N],
+ }
+
+@@ -275,7 +277,10 @@ impl<const N: usize> StaticObject<N> {
+             };
+             i += 1;
+         }
+-        Self { identity: 0, slots }
++        Self {
++            length: N as u64,
++            slots,
++        }
+     }
+ }
+
+diff --git a/nanvm/lib/src/vm/storage/array.rs b/nanvm/lib/src/vm/storage/array.rs
+index ee117189..b0895a45 100644
+--- a/nanvm/lib/src/vm/storage/array.rs
++++ b/nanvm/lib/src/vm/storage/array.rs
+@@ -54,11 +54,12 @@ impl Array {
+     pub(in crate::vm) fn as_slice(&self) -> &[ViewAny<'_>] {
+         let v = self.0.internal();
+         // SAFETY: an array points at `len` values, which live while it does.
+-        unsafe { values(v, v.len() as usize) }
++        unsafe { values(v, v.block_len() as usize) }
+     }
+
+     pub(in crate::vm) fn length(&self) -> u32 {
+-        self.0.internal().len()
++        // SAFETY: this wrapper always holds a array.
++        unsafe { self.0.internal().block_len() }
+     }
+
+     /// Panics if the index is out of bounds.
+diff --git a/nanvm/lib/src/vm/storage/object.rs b/nanvm/lib/src/vm/storage/object.rs
+index f334be34..3f30449d 100644
+--- a/nanvm/lib/src/vm/storage/object.rs
++++ b/nanvm/lib/src/vm/storage/object.rs
+@@ -100,10 +100,11 @@ impl Object {
+     pub(in crate::vm) fn slots(&self) -> &[Slot<'_>] {
+         let v = self.0.internal();
+         // SAFETY: an object points at `len` slots, which live while it does.
+-        unsafe { v.items(v.len() as usize) }
++        unsafe { v.items(v.block_len() as usize) }
+     }
+     pub(in crate::vm) fn length(&self) -> u32 {
+-        self.0.internal().len()
++        // SAFETY: this wrapper always holds a object.
++        unsafe { self.0.internal().block_len() }
+     }
+     pub(in crate::vm) fn property_at(&self, index: u32) -> Property {
+         let slot = self.slots()[index as usize];
+diff --git a/nanvm/lib/src/vm/storage/string.rs b/nanvm/lib/src/vm/storage/string.rs
+index 07d8db8a..5a3cc6fd 100644
+--- a/nanvm/lib/src/vm/storage/string.rs
++++ b/nanvm/lib/src/vm/storage/string.rs
+@@ -77,7 +77,7 @@ impl String {
+                 Type::String,
+                 form::UTF16,
+                 1,
+-                unit.cast(),
++                unit.cast::<u8>().wrapping_add(1),
+             ))
+         })
+     }
+@@ -102,7 +102,7 @@ impl String {
+ ///
+ /// `v` is a string whose units are alive.
+ pub(in crate::vm) unsafe fn unit(v: Internal, i: usize) -> u16 {
+-    let len = v.len() as usize;
++    let len = unsafe { v.string_len() } as usize;
+     if v.index() == form::LITERAL_ASCII {
+         // SAFETY: an ASCII literal points at `len` bytes.
+         unsafe { v.items::<u8>(len)[i] }.into()
+@@ -115,7 +115,8 @@ pub(in crate::vm) unsafe fn unit(v: Internal, i: usize) -> u16 {
+ impl SizedIndex<usize> for String {
+     type Output = u16;
+     fn length(&self) -> usize {
+-        self.0.internal().len() as usize
++        // SAFETY: this wrapper always holds a string.
++        unsafe { self.0.internal().string_len() as usize }
+     }
+     fn item(&self, i: usize) -> u16 {
+         // SAFETY: the string keeps its units while it is borrowed.
+diff --git a/nanvm/lib/src/vm/view.rs b/nanvm/lib/src/vm/view.rs
+index fe05a8b8..a307e809 100644
+--- a/nanvm/lib/src/vm/view.rs
++++ b/nanvm/lib/src/vm/view.rs
+@@ -2,5 +2,5 @@
+ //! container holds lives as long as the container does, and a read of it
+ //! needs no reference counted: [`View`] is that read. An owner keeps the
+-//! value; the view is the same sixteen bytes, `Copy`, with nothing to drop,
++//! value; the view is the same eight bytes, `Copy`, with nothing to drop,
+ //! and becomes a value of its own only where one is kept ([`View::keep`]),
+ //! which is where a reference is counted.
+@@ -410,5 +410,5 @@ mod tests {
+     }
+
+-    /// A view is the value's own sixteen bytes and counts nothing: only
++    /// A view is the value's own eight bytes and counts nothing: only
+     /// keeping it does.
+     #[test]
+@@ -428,7 +428,7 @@ mod tests {
+         drop(kept);
+         assert_eq!(references(), 1);
+-        assert_eq!(size_of::<ViewAny<'_>>(), 16);
++        assert_eq!(size_of::<ViewAny<'_>>(), 8);
+         assert_eq!(size_of::<Option<ViewAny<'_>>>(), 16);
+-        assert_eq!(size_of::<Any>(), 16);
++        assert_eq!(size_of::<Any>(), 8);
+         assert_eq!(size_of::<Option<Any>>(), 16);
+     }
+@@ -489,5 +489,5 @@ mod tests {
+         assert_eq!(references(), before + 1);
+         assert_eq!(kept.to_any(), list);
+-        assert_eq!(size_of::<ViewString<'_>>(), 16);
++        assert_eq!(size_of::<ViewString<'_>>(), 8);
+         assert_eq!(size_of::<Option<ViewArray<'_>>>(), 16);
+     }
