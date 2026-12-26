@@ -13,7 +13,7 @@
  *   holds one step at a time (#4801). `all` runs its effects in turn.
  * - The commands are the ones that the compiler's run and the CLI proof use:
  *   `write`, `readFile`, `readWhole`, `readdir` (not recursive),
- *   `writeFile`, `writeBytes`, `mkdir` and `resolveFileModule`, POSIX
+ *   `writeFile`, `writeBytes`, `rm`, `mkdir` and `resolveFileModule`, POSIX
  *   calls each, failing as Node's runner fails: an `IoError` with Node's
  *   code and message. Any other command fails the run.
  * - `fjs_exit_code` reads the exit code of a program's `Result`.

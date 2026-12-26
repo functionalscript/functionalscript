@@ -5,14 +5,15 @@
  * directory that the second names, writes a file there and reads it back,
  * patches its first bytes and reads it whole, makes a directory twice over,
  * resolves the first file as a module, and from it the specifier that its
- * third argument is, writes to `stderr`, and ends with the exit code 3, or
+ * third argument is, removes the file that it wrote and lists the directory
+ * again, writes to `stderr`, and ends with the exit code 3, or
  * with 1 where a command failed, whose message it writes to `stderr`. Node and the C build
  * must give the same output and exit code.
  *
  * @module
  */
 
-import { error, errorExit, errorMessage, log, mkdir, readdir, readUtf8File, readWhole, resolveFileModule, writeBytes, writeFile } from '../../../effects/node/module.f.js'
+import { error, errorExit, errorMessage, log, mkdir, readdir, readUtf8File, readWhole, resolveFileModule, rm, writeBytes, writeFile } from '../../../effects/node/module.f.js'
 import { history, historyStep, pureError, resultStep, step } from '../../../effects/module.f.js'
 import { utf8 } from '../../../text/module.f.js'
 import { nameOf } from '../../../types/object/name/module.f.js'
@@ -49,6 +50,9 @@ export const main = ({ args, packageRoot }) => {
     const told = historyStep(found, ({ id, path }) => log(`${id.endsWith(file)} ${path.endsWith(file)}`))
     const next = step(told, ([, { id }]) => resolveFileModule(sibling, id))
     const resolved = step(next, ({ id, path }) => log(`resolved: ${id.split('/').at(-1)} ${path.split('/').at(-1)}`))
-    const warned = step(resolved, () => error('to stderr'))
+    const removed = step(resolved, () => rm(out))
+    const left = step(removed, () => readdir(dir, {}))
+    const listedAgain = step(left, entries => log(entries.map(entryName).join(', ')))
+    const warned = step(listedAgain, () => error('to stderr'))
     return resultStep(warned, ([tag, e]) => tag === 'ok' ? pureError(ioExit) : errorExit(errorMessage(e)))
 }

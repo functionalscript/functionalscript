@@ -488,6 +488,29 @@ static uint64_t fjshost_command_mkdir(uint64_t payload) {
     return r;
 }
 
+/*
+ * `rm(path)`: a file or a link removed; a directory is refused, as Node's `rm`
+ * refuses one. The removal comes first, since `unlink` refuses a directory too,
+ * and what the path is only words the refusal: nothing can change between a
+ * test and the removal.
+ */
+static uint64_t fjshost_command_rm(uint64_t payload) {
+    char *path = fjshost_item_utf8(payload, 0, "effects: rm takes a path");
+    struct stat st;
+    uint64_t r;
+    int e = unlink(path) == 0 ? 0 : errno;
+    if (e == 0) { r = fjshost_ok(FJS_UNDEFINED); }
+    else if (lstat(path, &st) != 0) { r = fjshost_errno_error(errno, "lstat", path); }
+    else if (S_ISDIR(st.st_mode)) {
+        char m[PATH_MAX + 64];
+        snprintf(m, sizeof m, "Path is a directory: rm returned EISDIR (is a directory) %s", path);
+        r = fjshost_io_error("ERR_FS_EISDIR", m);
+    }
+    else { r = fjshost_errno_error(e, "unlink", path); }
+    free(path);
+    return r;
+}
+
 /* The path `p`, whose first `base` bytes are its root, with its empty and dot segments folded: `..` leaves no root, and no slash ends it. */
 static char *fjshost_fold(const char *p, size_t base) {
     size_t n = strlen(p), o = base, k = base;
@@ -843,6 +866,7 @@ static uint64_t fjshost_perform(uint64_t command, uint64_t payload) {
     if (fjshost_is(command, "readdir")) { return fjshost_command_readdir(payload); }
     if (fjshost_is(command, "writeFile")) { return fjshost_command_write_file(payload); }
     if (fjshost_is(command, "writeBytes")) { return fjshost_command_write_bytes(payload); }
+    if (fjshost_is(command, "rm")) { return fjshost_command_rm(payload); }
     if (fjshost_is(command, "mkdir")) { return fjshost_command_mkdir(payload); }
     if (fjshost_is(command, "resolveFileModule")) { return fjshost_command_resolve(payload); }
     if (fjshost_is(command, "all")) { return fjshost_command_all(payload); }
