@@ -78,7 +78,7 @@ export const proof = {
     },
     // `arrayIndexOf` is `indexOf` of an array from an index on: by `===`, so no `NaN` is found and the zeros are one.
     arrayIndexOf: () => {
-        const o = {}
+        const o = /** @type {const} */ ({})
         assertEq(arrayIndexOf([1, 'a', o, 'a'], 'a', 0), 1)
         assertEq(arrayIndexOf([1, 'a', o, 'a'], 'a', 2), 3)
         assertEq(arrayIndexOf([1, {}, o], o, 0), 2)

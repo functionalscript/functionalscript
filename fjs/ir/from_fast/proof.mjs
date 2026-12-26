@@ -1631,21 +1631,10 @@ export const proof = {
             getOther: ([a, k]) => ({ any: getOther(held(a), held(k)) }),
         }
         const f = /** @type {() => unknown} */ (() => {})
-        const reads = [
-            [{ any: { a: 1 } }, { any: 'a' }],
-            [{ any: { a: 1 } }, { any: 0 }],
-            [{ any: [10, 20] }, { any: 1 }],
-            [{ any: [10, 20] }, { any: '1' }],
-            [{ any: [10, 20] }, { any: 'length' }],
-            [{ any: 'ab' }, { any: 1 }],
-            [{ any: 'ab' }, { any: 'length' }],
-            [{ any: f }, { any: 'length' }],
-            [{ any: f }, { any: 'name' }],
-            [{ any: 1 }, { any: 'x' }],
-            [{ any: true }, { any: 0 }],
-            [{ any: undefined }, { any: 'a' }],
-            [{ any: null }, { any: 'a' }],
-        ]
+        const reads = /** @type {const} */ ([
+            [{ a: 1 }, 'a'], [{ a: 1 }, 0], [[10, 20], 1], [[10, 20], '1'], [[10, 20], 'length'], ['ab', 1], ['ab', 'length'],
+            [f, 'length'], [f, 'name'], [1, 'x'], [true, 0], [undefined, 'a'], [null, 'a'],
+        ]).map(([a, k]) => [{ any: a }, { any: k }])
         return run(fromL1Get(true), twins, {
             stringEquals: [
                 [{ any: 'a' }, { any: 'a' }],
