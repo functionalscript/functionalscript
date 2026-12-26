@@ -1,15 +1,21 @@
 /** Ordered demands retain eager work, lazy selection and established identity.
  * @import { Exp } from '../types.ts'
+ * @import { RefMap } from '../../types/ref_map/types.ts'
  */
 
 import { assertEq } from '../../asserts/module.f.js'
 import { demandedAfter, demandsInOrder, establish, requiredPrefixLength as prefixLength } from './module.f.js'
 import { empty } from '../../types/ref_map/module.f.js'
 import { generate } from '../../types/array/module.f.js'
+import { toArray } from '../../types/list/alt/module.f.js'
+import { stateScan } from '../../types/list/module.f.js'
 
 const first = /** @type {const} */ (['.', null, 'first'])
 const second = /** @type {const} */ (['.', null, 'second'])
 const fn = /** @type {const} */ (['=>', 0, [], 0])
+
+/** What is established before `value`, and with it. @type {(value: Exp, before: RefMap) => readonly [RefMap, RefMap]} */
+const establishNext = (value, before) => [before, establish(before, [value])]
 
 /**
  * {@link prefixLength} where what is established before each required value is `established`, the tests of `selected`
@@ -19,7 +25,7 @@ const fn = /** @type {const} */ (['=>', 0, [], 0])
  */
 const requiredPrefixLength = (exp, required, established = [], selected = []) => {
     const base = establish(empty, [...established, ...selected.map(([test]) => test)])
-    const before = required.map((_, at) => establish(base, required.slice(0, at)))
+    const before = toArray(stateScan(establishNext)(base)(required))
     return prefixLength(exp, required, before, selected)
 }
 
