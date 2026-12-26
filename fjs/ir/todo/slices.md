@@ -483,4 +483,4 @@ copied it into the adapter's; 12d imports L0 design §5's table, with
   and the typed lowering that the L1 slices follow
 - [`fjs/wasm/runtime`](../../wasm/runtime/README.md) — the L0 view and the L1
   bodies that are the slices' subjects
-- [`fjs/ir/README.md`](../README.md) — what each merged slice admits
+- [`fjs/ir/README.md`](../README.md) — what the IR is today

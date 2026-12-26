@@ -485,6 +485,14 @@ export const proof = {
         const ragged = u8ArrayMsb(vec(9n)(0x83n))
         assertStructurallySame(ragged, [0x41, 0x80])
         assertEq(u8ListToVecMsb(ragged), vec(16n)(0x4180n))
+        // every place where a word or a block of the reading ends, whole bytes or not, as the byte-wide chunks have it
+        for (const words of [0n, 1n, 2n, 15n, 16n, 17n, 32n]) {
+            for (const more of [0n, 1n, 7n, 8n, 9n, 24n, 25n, 40n, 47n]) {
+                const size = words * 48n + more
+                const v = vec(size)(0x9E37_79B9_7F4A_7C15n ** 27n)
+                assertStructurallySame(u8ArrayMsb(v), toArray(u8List(msb)(v)))
+            }
+        }
     },
     tryConcat: () => {
         const a = vec(8n)(0x45n)

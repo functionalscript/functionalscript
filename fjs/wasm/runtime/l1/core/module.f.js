@@ -708,7 +708,10 @@ const memberFunction = (o, name) => {
  */
 export const charCodeAt = (o, pos) => {
     if (kind(o) !== STRING) { return memberFunction(o, 'charCodeAt')(pos) }
-    const p = toIntegerOrInfinity(toNumber(pos))
+    const x = kind(pos) === NUMBER ? asNumber(pos) : toNumber(pos)
+    // a whole number that a string's index may be, as most calls ask, is itself
+    const i = x >>> 0
+    const p = i === x ? i : toIntegerOrInfinity(x)
     return p >= 0 && p < length(o) ? unit(o, p) : NaN
 }
 

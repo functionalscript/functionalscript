@@ -18,7 +18,7 @@ and the `refinement` proofs in
 [`fjs/ir/check/proof.f.js`](../../../fjs/ir/check/proof.f.js) /
 [`fjs/ir/check/refinement/proof.f.js`](../../../fjs/ir/check/refinement/proof.f.js).
 The shipped surface is also summarised in
-[`fjs/ir/README.md`](../../../fjs/ir/README.md#what-flow-refinement-adds).
+[`fjs/ir/README.md`](../../../fjs/ir/README.md#flow-refinement).
 
 ## Why formalise what already runs
 
