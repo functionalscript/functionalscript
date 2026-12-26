@@ -15,7 +15,11 @@
  *   fills leaves its class's list.
  * - **A larger block** takes the last pages of the first run that has as
  *   many, or pages that no class has had, and its first page's record holds the run's length.
- * - **`free`** puts a block first in its page's free list; a page that
+ * - **A freed block of 128 bytes or less** goes first in its class's own
+ *   list, up to 4,096 of them, which the next block of the class takes
+ *   from before it looks at a page; its page counts it all the while. The
+ *   debug heap keeps no such lists.
+ * - **`free`** else puts a block first in its page's free list; a page that
  *   holds no block then becomes a run, and a page that was full goes first
  *   in its class's list. A large block's pages become a run. Runs are in
  *   address order, and a run joins its neighbours where they touch.
@@ -54,6 +58,12 @@ const pageHeader = /** @type {const} */ (0x30)
 
 /** The most bytes that a size class holds. */
 const largest = /** @type {const} */ (0x2000)
+
+/** The classes, the first ones, that keep a list of freed blocks of their own. */
+const cachedClasses = /** @type {const} */ (16)
+
+/** The most blocks in a class's own list of freed blocks. */
+const cachedMost = /** @type {const} */ (0x1000)
 
 /** The class byte of a large run's first page. */
 export const largeClass = /** @type {const} */ (0x40)
@@ -114,6 +124,7 @@ export const start = (pages, most, tagged = false) => {
         first: 0,
         runs: [],
         lists: repeat(40)(/** @type {readonly number[]} */ ([])),
+        cached: repeat(tagged ? 0 : cachedClasses)(/** @type {readonly number[]} */ ([])),
         records: empty,
         blocks: empty,
         tagged,
@@ -135,6 +146,9 @@ const withBlock = (h, p, b) => ({ ...h, blocks: setReplace(`${p}`)(b)(h.blocks) 
 
 /** The heap where class `c`'s list is `list`. @type {(h: Paged, c: number, list: readonly number[]) => Paged} */
 const withList = (h, c, list) => ({ ...h, lists: h.lists.map((l, k) => k === c ? list : l) })
+
+/** The heap where class `c`'s own list of freed blocks is `list`. @type {(h: Paged, c: number, list: readonly number[]) => Paged} */
+const withCached = (h, c, list) => ({ ...h, cached: h.cached.map((l, k) => k === c ? list : l) })
 
 /**
  * The heap where the run of `k` pages from `at` holds no block: among the
@@ -274,6 +288,8 @@ export const alloc = (h, t, n) => {
         return [withBlock(withRecord(h1, at, { cls: largeClass, free: [], bump: 0, used: 1, run: k }), p, { t, count: 1, freed: false, tag: 0 }), p]
     }
     const c = classOf(s)
+    const [last, ...others] = h.cached[Number(c)] ?? []
+    if (last !== undefined) { return [withBlock(withCached(h, c, others), last, { t, count: 1, freed: false, tag: 0 }), last] }
     const [head] = h.lists[Number(c)]
     const f = head === undefined ? fresh(h, c) : /** @type {const} */ ([h, head])
     if (f === null) { return null }
@@ -345,6 +361,8 @@ export const free = (h, p) => {
     }
     const h0 = withBlock(h, p, { ...b, freed: true })
     if (r.cls === largeClass) { return insertRun(h0, at, r.run) }
+    const held = h0.cached[Number(r.cls)]
+    if (held !== undefined && held.length < cachedMost) { return withCached(h0, r.cls, [p, ...held]) }
     const listed = h0.lists[Number(r.cls)].includes(at)
     const r1 = { ...r, free: [p - 8, ...r.free], used: r.used - 1 }
     const h1 = withRecord(h0, at, r1)

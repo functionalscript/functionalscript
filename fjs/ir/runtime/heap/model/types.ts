@@ -114,6 +114,8 @@ export type Paged = {
     readonly first: number
     readonly runs: readonly (readonly [start: number, pages: number])[]
     readonly lists: readonly (readonly number[])[]
+    /** The freed blocks that each of the first classes keeps in its own list, the last freed first; none in the debug heap. */
+    readonly cached: readonly (readonly number[])[]
     readonly records: OrderedMap<PagedPage>
     readonly blocks: OrderedMap<PagedBlock>
     readonly tagged: boolean
