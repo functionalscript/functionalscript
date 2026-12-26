@@ -1,5 +1,5 @@
 /**
- * What the checker carries through a function.
+ * What the checker carries through a function, which [`scope`](./scope/module.f.js) extends.
  *
  * @module
  */

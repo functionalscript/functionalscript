@@ -13,14 +13,10 @@
 import { set } from '../btree/set/module.f.js'
 import { remove as btreeRemove } from '../btree/remove/module.f.js'
 import { values } from '../btree/module.f.js'
-import { cmp } from '../string/module.f.js'
 import { fold } from '../list/module.f.js'
 
 /** @type {(a: string) => <T>(b: Entry<T>) => Sign} */
-const keyCmp = a => {
-    const c = cmp(a)
-    return ([b]) => c(b)
-}
+const keyCmp = a => ([b]) => a === b ? 0 : a < b ? -1 : 1
 
 /**
  * What `node` has for `name`, or `null`. It is `findValue` of
