@@ -131,6 +131,23 @@ export type Readdir = readonly['readdir', (path: string, options: ReaddirOptions
 
 export type WriteFile = readonly['writeFile', (path: string, data: Vec) => IoResult<void>]
 
+// writeUtf8File
+
+/**
+ * Writes the whole of `text` to `path` as UTF-8, replacing what the file held.
+ * The host takes the string as it is, so a text of any length is one operation
+ * and no `Vec` of its bytes is ever made.
+ *
+ * - **An unpaired surrogate is written as U+FFFD**, as `TextEncoder` writes
+ *   it, so the file is always well-formed UTF-8.
+ * - **It fails closed**: a write or a close that fails once the file is open
+ *   removes the file, where it is a regular one, before the error is returned,
+ *   so no truncated file is left for a reader to mistake for the whole. An open
+ *   that fails removes nothing. Only the runner can tell the two apart, which
+ *   is why the removal is part of the operation.
+ */
+export type WriteUtf8File = readonly['writeUtf8File', (path: string, text: string) => IoResult<void>]
+
 // rm
 
 export type Rm = readonly['rm', (path: string) => IoResult<void>]
@@ -543,7 +560,7 @@ export type Close = readonly['close', (handle: Handle) => IoResult<void>]
 
 // Fs
 
-export type Fs = Mkdir | ResolveFileModule | ReadFile | ReadBytes | ReadWhole | Readdir | WriteFile | Rm | Rmdir | Rename | Exec | ExecFile | Access | CreateExclusive | WriteExclusive | WriteBytes | Stat | Open | Fstat | Pread | Close
+export type Fs = Mkdir | ResolveFileModule | ReadFile | ReadBytes | ReadWhole | Readdir | WriteFile | Rm | Rmdir | Rename | Exec | ExecFile | Access | CreateExclusive | WriteExclusive | WriteBytes | WriteUtf8File | Stat | Open | Fstat | Pread | Close
 
 // Server
 

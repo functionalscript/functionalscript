@@ -432,7 +432,7 @@ export const proof = {
             // a directory that a user may list and not search, so no entry's own metadata is read
             const listed = join(work, 'd')
             // a device that is full, which a read never ends of
-            const full = existsSync('/dev/full') ? [['writeFile', '/dev/full'], ['writeBytes', '/dev/full']] : []
+            const full = existsSync('/dev/full') ? /** @type {const} */ ([['writeFile', '/dev/full'], ['writeUtf8File', '/dev/full'], ['writeBytes', '/dev/full']]) : []
             const removed = /** @type {const} */ (['rm', 'd', '', 'in.txt/', 'in.txt/x', 'none', 'link', 'link/', 'loop', 'loop/x', 'n'.repeat(300), '.', 'in.txt'])
             for (const [mode, args] of /** @type {const} */ ([[0o755, ['all', ...failingPaths]], [0o755, removed], ...full.map(x => /** @type {const} */ ([0o755, x])), [0o444, ['readdir', 'd', '.']]])) {
                 links()
@@ -462,12 +462,14 @@ export const proof = {
             'int close(int fd) { (void)fd; errno = EIO; return -1; }',
             '',
         ].join('\n')
-        const names = /** @type {const} */ (['readdir', 'writeFile', 'writeBytes', 'readFile', 'readWhole'])
+        const names = /** @type {const} */ (['readdir', 'writeFile', 'writeBytes', 'readFile', 'readWhole', 'writeUtf8File'])
         builds(checked, [['faults.c', faults]], ['effects.c', 'main.c'], (exe, dir, cc) => {
             for (const name of names) {
                 const ran = spawnSync(exe, [name, name === 'readdir' ? '.' : 'out'], { encoding: 'utf8', cwd: dir })
                 const call = name === 'readdir' ? "scandir '.'" : 'close'
                 assert.deepEqual([ran.status, ran.stdout, ran.stderr], [0, `${name} EIO: EIO: i/o error, ${call}\n`, ''], cc)
+                // a write of a text that fails leaves no file
+                if (name === 'writeUtf8File') { assert.equal(existsSync(join(dir, 'out')), false, cc) }
             }
         })
     },
@@ -512,7 +514,7 @@ export const proof = {
         builds(one, [], ['effects.c', 'main.c'], (exe, dir, cc) => {
             tree(dir)
             const cwd = join(dir, 'work')
-            const commands = ['readFile', 'readWhole', 'readdir', 'writeFile', 'writeBytes', 'mkdir', 'resolveFileModule'].map(x => [x, x === 'readdir' ? 'd@x' : 'in.txt@x'])
+            const commands = /** @type {const} */ (['readFile', 'readWhole', 'readdir', 'writeFile', 'writeUtf8File', 'writeBytes', 'mkdir', 'resolveFileModule']).map(x => [x, x === 'readdir' ? 'd@x' : 'in.txt@x'])
             for (const args of [...commands, ['write', 'stdout@x'], ['resolveFileModule', './in.txt', 'file:///@x']]) {
                 const ran = spawnSync(exe, args, { encoding: 'utf8', cwd })
                 assert.deepEqual([ran.status, ran.stdout, ran.stderr], [1, '', 'fjs: trap: effects: a string with a null character, which the C host does not take\n'], `${cc} ${args.join(' ')}`)

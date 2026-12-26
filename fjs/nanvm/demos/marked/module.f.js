@@ -23,7 +23,7 @@
  *
  * @module
  *
- * @import { IoChannel, NodeProgram } from '../../../effects/node/types.ts'
+ * @import { IoChannel, NodeProgram, Rm } from '../../../effects/node/types.ts'
  * @import { Effect } from '../../../effects/types.ts'
  * @import { _CompileOp } from '../../../compiler/types.ts'
  * @import { FunctionPlace, Place } from '../page/types.ts'
@@ -59,7 +59,7 @@ const compiled = places => step(linkedRuntime(), runtime => {
  * Compiles every one of `places`, then writes each one's marked Rust, then
  * removes the marked Rust of any sample not among them.
  *
- * @type {(places: readonly (Place | FunctionPlace)[]) => Effect<_CompileOp, void, IoChannel>}
+ * @type {(places: readonly (Place | FunctionPlace)[]) => Effect<_CompileOp | Rm, void, IoChannel>}
  */
 export const writeMarked = places => step(
     compiled(places),

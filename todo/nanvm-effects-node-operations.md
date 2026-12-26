@@ -35,7 +35,7 @@ implementation details remain unspecified here.
 
 - [ ] Implement effects whose observable contracts the synchronous loop can preserve.
   - [x] Console: `write`, `read`.
-  - [x] Files and directories: `mkdir`, `readFile`, `readWhole`, `readdir`, `writeFile`, `writeBytes`, `rm`.
+  - [x] Files and directories: `mkdir`, `readFile`, `readWhole`, `readdir`, `writeFile`, `writeUtf8File`, `writeBytes`, `rm`.
   - [x] `resolveFileModule`.
   - [x] `stat`, `access`, `rename`, `rmdir`.
   - [x] `createExclusive`, `writeExclusive`, `readBytes`.

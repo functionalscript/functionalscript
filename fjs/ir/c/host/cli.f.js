@@ -2,7 +2,7 @@
  * A small CLI program for the C host's effect runner (c-backend.md, slice
  * c5, milestone M2): it writes its arguments, reads the file that the first
  * names as UTF-8 and writes how many lines it has and its first, lists the
- * directory that the second names, writes a file there and reads it back,
+ * directory that the second names, writes a file there and reads it back, as bytes and twice as a text,
  * patches its first bytes and reads it whole, makes a directory twice over,
  * resolves the first file as a module, and from it the specifier that its
  * third argument is, removes the file that it wrote and lists the directory
@@ -13,7 +13,7 @@
  * @module
  */
 
-import { error, errorExit, errorMessage, log, mkdir, readdir, readUtf8File, readWhole, resolveFileModule, rm, writeBytes, writeFile } from '../../../effects/node/module.f.js'
+import { error, errorExit, errorMessage, log, mkdir, readdir, readUtf8File, readWhole, resolveFileModule, rm, writeBytes, writeFile, writeUtf8File } from '../../../effects/node/module.f.js'
 import { history, historyStep, pureError, resultStep, step } from '../../../effects/module.f.js'
 import { utf8 } from '../../../text/module.f.js'
 import { nameOf } from '../../../types/object/name/module.f.js'
@@ -39,7 +39,14 @@ export const main = ({ args, packageRoot }) => {
     const listed = step(lines, () => readdir(dir, {}))
     const named = step(listed, entries => log(entries.map(entryName).join(', ')))
     const written = step(named, () => writeFile(out, utf8('ä€😀 back\n')))
-    const back = step(written, () => readUtf8File(out))
+    const read8 = step(written, () => readUtf8File(out))
+    const first = step(read8, text => log(`back: ${text}`))
+    // a null character, an unpaired surrogate of each kind, and a text past the host's buffer, whose edge a pair is on
+    const texted = step(first, () => writeUtf8File(out, `\u0000ä€😀\ud800\udc00\udc00-\ud800${'€'.repeat(21838)}${'😀'.repeat(10000)}`))
+    const wide = step(texted, () => readUtf8File(out))
+    const shownWide = step(wide, log)
+    const rewritten = step(shownWide, () => writeUtf8File(out, 'ä€😀 back\n'))
+    const back = step(rewritten, () => readUtf8File(out))
     const shown = step(back, text => log(`back: ${text}`))
     const patched = step(shown, () => writeBytes(out, 0, utf8('Ä')))
     const whole = step(patched, () => readWhole(out))

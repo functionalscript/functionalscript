@@ -278,8 +278,8 @@ const commonHead = /** @type {const} */ ([
  *
  * **A string, for a document larger than one `Vec`.** A `Vec` holds at most
  * `maxLengthBytes`, and a page can be larger — a demo's first view written
- * into it is one way — so a caller writing it chunks the string as it encodes
- * it, as `writeUtf8File` does.
+ * into it is one way — so a caller writing it gives the string itself to
+ * `writeUtf8File`.
  *
  * @type {(lang: string) => (...head: readonly Node[]) => (...body: readonly Node[]) => string}
  */

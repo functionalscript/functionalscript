@@ -332,6 +332,29 @@ export const isWellFormed = s =>
     none(codePoint => (codePoint & errorMask) !== 0)(stringToCodePointList(s))
 
 /**
+ * A string with U+FFFD in place of each unpaired surrogate, so that it is
+ * well-formed: what `String.prototype.toWellFormed` answers, and the text whose
+ * UTF-8 `TextEncoder` writes. A surrogate is unpaired where the unit beside it
+ * is not its other half.
+ *
+ * @example
+ *
+ * ```js
+ * toWellFormed('a😀')      // 'a😀'
+ * toWellFormed('a\ud800b') // 'a\ufffdb'
+ * ```
+ *
+ * @type {(s: string) => string}
+ */
+export const toWellFormed = s => generate(s.length, i => {
+    const unit = s.charCodeAt(i)
+    const unpaired = isHighSurrogate(unit)
+        ? !isLowSurrogate(s.charCodeAt(i + 1))
+        : isLowSurrogate(unit) && !isHighSurrogate(s.charCodeAt(i - 1))
+    return unpaired ? '\ufffd' : String.fromCharCode(unit)
+}).join('')
+
+/**
  * The code points of a well-formed string, as an array: what
  * {@link stringToCodePointList} reads, with a string that is not
  * {@link isWellFormed} refused rather than read as code points tagged with

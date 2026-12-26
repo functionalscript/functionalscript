@@ -140,6 +140,18 @@ export const exclusive = {
     expected: [['ok', null], ['error', 'EEXIST'], ['error', 'EEXIST'], ['ok', null], ['ok', true], ['error', 'ENOENT']],
 };
 
+/** The text, and what the file then holds: `e2 82 ac`, `ef bf bd` for the unpaired surrogate, `00`. */
+export const writeUtf8File = {
+    run: (/** @type {string} */ root) => step('writeFile', [root + '/f', hihi], none)(
+        step('writeUtf8File', [root + '/f', '\u20ac\ud800\u0000'], none)(
+            step('readFile', [root + '/f'], (/** @type {unknown} */ v) => v === 0xe282acefbfbd00n)(
+                step('writeUtf8File', [root + '/f', ''], none)(
+                    step('stat', [root + '/f'], (/** @type {any} */ v) => v.size)(
+                        step('writeUtf8File', [root, 'x'], none)(
+                            step('writeUtf8File', [root + '/none/f', 'x'], none)(end)))))))([]),
+    expected: [['ok', null], ['ok', null], ['ok', true], ['ok', null], ['ok', 0], ['error', 'EISDIR'], ['error', 'ENOENT']],
+};
+
 export const writeBytes = {
     run: (/** @type {string} */ root) => step('writeFile', [root + '/f', hihi], none)(
         step('writeBytes', [root + '/f', 1, -55898n], none)(

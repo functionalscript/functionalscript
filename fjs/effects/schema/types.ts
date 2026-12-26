@@ -10,10 +10,10 @@ import type { Assert } from '../../asserts/types.ts'
 import type { Check, CheckRaw, Ts } from '../../rtti/ts/types.ts'
 import type { Type } from '../../rtti/types.ts'
 import type { Vec } from '../../types/bit_vec/types.ts'
-import type { Mkdir, ReadFile, Readdir, ResolveFileModule, Rm, Write, WriteBytes, WriteFile } from '../node/types.ts'
+import type { Mkdir, ReadFile, Readdir, ResolveFileModule, Rm, Write, WriteBytes, WriteFile, WriteUtf8File } from '../node/types.ts'
 import type { Read } from '../common/types.ts'
 import type { Operation, Param, Return } from '../types.ts'
-import type { mkdir, nothing, read, readFile, readdir, resolveFileModule, rm, vec, write, writeBytes, writeFile } from './module.f.js'
+import type { mkdir, nothing, read, readFile, readdir, resolveFileModule, rm, vec, write, writeBytes, writeFile, writeUtf8File } from './module.f.js'
 
 // Rebuilding the call signature drops the Phantom field, forcing a structural
 // check of the runtime schema. CheckRaw also pins that its root excludes absence.
@@ -52,6 +52,7 @@ type _ReadFile = Assert<_Same<Derived<typeof readFile>, ReadFile>>
 type _ResolveFileModule = Assert<_Same<Derived<typeof resolveFileModule>, ResolveFileModule>>
 type _Readdir = Assert<_Same<Derived<typeof readdir>, Readdir>>
 type _WriteFile = Assert<_Same<Derived<typeof writeFile>, WriteFile>>
+type _WriteUtf8File = Assert<_Same<Derived<typeof writeUtf8File>, WriteUtf8File>>
 type _WriteBytes = Assert<_Same<Derived<typeof writeBytes>, WriteBytes>>
 type _Rm = Assert<_Same<Derived<typeof rm>, Rm>>
 type _Write = Assert<_Same<Derived<typeof write>, Write>>

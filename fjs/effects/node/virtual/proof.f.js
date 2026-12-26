@@ -12,7 +12,7 @@
 import { assert, assertEq, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
 import { assertIoMessage } from '../../testlib.f.js'
 import { catch_, homedir, now, randomInt, read, sandbox, write } from '../module.f.js'
-import { both, resolveFileModule, access, awaitIfPromise, close, doubledLengthMessage, exec, fetch, framingHeaderMessage, fstat, handleSource, log, open, pread, readChunks, rm, rmdir, writeFile, readFile, readdir, import_, rename, readBytes, readRequestBytes, writeBytes, stat, createExclusive, writeExclusive, createServer, errorMessage, forever, listen, readWhole, notAFileCode, notAFileMessage, requestBodyOffsetMessage, mkdir, unframedBodyMessage, maxOffset } from '../module.f.js'
+import { both, resolveFileModule, access, awaitIfPromise, close, doubledLengthMessage, exec, fetch, framingHeaderMessage, fstat, handleSource, log, open, pread, readChunks, rm, rmdir, writeFile, readFile, readdir, import_, rename, readBytes, readRequestBytes, writeBytes, stat, createExclusive, writeExclusive, writeUtf8File, createServer, errorMessage, forever, listen, readWhole, notAFileCode, notAFileMessage, requestBodyOffsetMessage, mkdir, unframedBodyMessage, maxOffset } from '../module.f.js'
 import { empty, length, maxLengthBytes, msb, vec, vec8 } from '../../../types/bit_vec/module.f.js'
 import { history, historyStep, pureError, pureOk, resultMapStep, resultStep, step } from '../../module.f.js'
 import { empty as endOfBody, nonEmpty } from '../../list/module.f.js'
@@ -385,6 +385,12 @@ export const proof = {
         const root = { 'mydir': inner }
         const [, result] = virtualAt(root)(writeFile('mydir', vec8(0x42n)))
         assert(result[0] === 'error')
+    },
+    // A text replaces what a file held; a directory refuses it.
+    writeUtf8File: () => {
+        const over = virtualAt({ f: [utf8('long')], d: {} })
+        assertStructurallySame(over(writeUtf8File('f', 'ä'))[0].root.f, [utf8('ä')])
+        assertEq(over(writeUtf8File('d', 'ä'))[1][0], 'error')
     },
     writeFileOverJsModule: () => {
         // writeFile onto a path currently holding a JsModule (function) covers the

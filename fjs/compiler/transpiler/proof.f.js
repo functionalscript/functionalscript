@@ -530,7 +530,7 @@ export const proof = {
                     assertEq(stream, 'stderr')
                     return [state + utf8ToString(data), ok(undefined)]
                 },
-                writeFile: () => state => {
+                writeUtf8File: () => state => {
                     assert(false, 'a failed compilation must not write output')
                     return [state, ok(undefined)]
                 },
