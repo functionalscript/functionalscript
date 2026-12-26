@@ -6,8 +6,7 @@ source, including lexical restrictions and early errors. Check the original text
 Nothing has to be preprocessed for `node`, `deno`, `bun`, or a browser to parse
 a `.f.js` file: the file is already JavaScript.
 
-Source inclusion and the following requirements hold at every development
-stage and outrank everything else:
+FunctionalScript also guarantees that:
 
 1. code that passes FunctionalScript validation/compilation has no side effects;
 2. for the same admitted inputs and dependency environment, successful
