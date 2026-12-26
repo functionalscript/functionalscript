@@ -1109,7 +1109,7 @@ mod test {
             let dir = Scratch::new("files");
             assert!(write_utf8_file(&dir.at(""), "x").is_err());
             assert_eq!(write_utf8_file(&dir.at("f"), "x"), Ok(()));
-            assert_eq!(read_file(&dir.at("f")), Ok([b'x'].to_vec()));
+            assert_eq!(read_file(&dir.at("f")), Ok(b"x".to_vec()));
         }
 
         #[test]
