@@ -20,4 +20,7 @@ export type Tree<T> = TNode<T> | null
 
 export type Branch1<T> = readonly [TNode<T>]
 
+/** What an insertion makes of a node that has no place for one more value: two nodes and the value between them. */
+export type Split<T> = { readonly left: TNode<T>, readonly value: T, readonly right: TNode<T> }
+
 export type Branch7<T> = readonly [...Branch5<T>, T, TNode<T>]

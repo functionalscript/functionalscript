@@ -6,18 +6,18 @@
  * Undefined values are stored inside slots, independently of absence.
  *
  * @module
+ * @import { Tree } from '../btree/types/types.ts'
  * @import { Sign } from '../function/compare/types.ts'
  * @import { RefMapKey } from '../ref_map/types.ts'
  * @import { MapEntry, PersistentMap } from './types.ts'
  */
 
 import { assert, assertNotNullish } from '../../asserts/module.f.js'
-import { findValue } from '../btree/find/module.f.js'
 import { remove as removeSlot } from '../btree/remove/module.f.js'
-import { set as setSlot } from '../btree/set/module.f.js'
+import { insert } from '../btree/set/module.f.js'
 import { values as slots } from '../btree/module.f.js'
 import { toArray } from '../list/alt/module.f.js'
-import { at, empty as noPrimitives, remove, setReplace } from '../ordered_map/module.f.js'
+import { empty as noPrimitives, lookup, remove, setReplace } from '../ordered_map/module.f.js'
 import { empty as noReferences } from '../ref_map/module.f.js'
 
 /** The map with no entries. @type {PersistentMap<never, never>} */
@@ -37,6 +37,44 @@ const primitiveKey = key => `${key === null ? 'null' : typeof key}:${String(key)
  * @type {(id: number) => (entry: readonly [number, ...any]) => Sign}
  */
 const byNumber = id => ([other]) => id < other ? -1 : id > other ? 1 : 0
+
+/**
+ * The entry of `node` that starts with the number `id`, or `null`: what
+ * `findValue` of {@link byNumber} answers, with no function for a lookup.
+ *
+ * @type {<E extends readonly [number, ...any]>(id: number, node: Tree<E>) => E | null}
+ */
+const entryAt = (id, node) => {
+    if (node === null) { return null }
+    switch (node.length) {
+        case 1: {
+            const [x] = node
+            const [k] = x
+            return k === id ? x : null
+        }
+        case 2: {
+            const [x, y] = node
+            const [k] = x
+            const [l] = y
+            return k === id ? x : l === id ? y : null
+        }
+        case 3: {
+            const [left, x, right] = node
+            const [k] = x
+            return k === id ? x : entryAt(id, id < k ? left : right)
+        }
+        case 5: {
+            const [left, x, middle, y, right] = node
+            const [k] = x
+            const [l] = y
+            return k === id ? x
+                : id < k ? entryAt(id, left)
+                : l === id ? y
+                : entryAt(id, id < l ? middle : right)
+        }
+        default: { throw ['not a B-tree node', node] }
+    }
+}
 
 /** Whether a key is in the reference index. @type {(key: unknown) => key is RefMapKey} */
 const isReference = key => key !== null && (typeof key === 'object' || typeof key === 'function')
@@ -59,21 +97,17 @@ const idOf = (map, key) => {
     }
     const number = numberOf(key)
     if (number !== null) {
-        /** @type {(entry: readonly [number, number]) => Sign} */
-        const compare = byNumber(number)
-        const found = findValue(compare)(map.numbers)
+        const found = entryAt(number, map.numbers)
         return found === null ? null : found[1]
     }
-    return at(primitiveKey(key))(map.primitives)
+    return lookup(primitiveKey(key), map.primitives)
 }
 
 /** @type {<K, V>(map: PersistentMap<K, V>, key: K) => V | undefined} */
 export const mapGet = (map, key) => {
     const id = idOf(map, key)
     if (id === null) { return undefined }
-    /** @type {(slot: readonly [number, any, any]) => Sign} */
-    const compare = byNumber(id)
-    return assertNotNullish(findValue(compare)(map.ordered))[2]
+    return assertNotNullish(entryAt(id, map.ordered))[2]
 }
 
 /** Whether the key is present, including where its value is undefined. @type {<K, V>(map: PersistentMap<K, V>, key: K) => boolean} */
@@ -103,7 +137,7 @@ export const mapSet = (map, key, value) => {
     const slot = slot => [id, slot === null ? canonicalKey(key) : slot[1], value]
     /** @type {(slot: readonly [number, K, V]) => Sign} */
     const compare = byNumber(id)
-    const ordered = setSlot(compare)(slot)(map.ordered)
+    const ordered = insert(compare, slot, map.ordered)
     if (old !== null) { return { ...map, ordered } }
     /** @type {PersistentMap<K, V>} */
     const added = { ...map, ordered, count: map.count + 1, next: id + 1 }
@@ -112,7 +146,7 @@ export const mapSet = (map, key, value) => {
     if (number !== null) {
         /** @type {(entry: readonly [number, number]) => Sign} */
         const compareKey = byNumber(number)
-        return { ...added, numbers: setSlot(compareKey)(() => [number, id])(map.numbers) }
+        return { ...added, numbers: insert(compareKey, () => [number, id], map.numbers) }
     }
     return { ...added, primitives: setReplace(primitiveKey(key))(id)(map.primitives) }
 }
