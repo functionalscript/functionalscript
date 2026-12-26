@@ -55,7 +55,8 @@ export const proof = {
     partTypes: () => {
         /** @type {Scope} */
         const scope = /** @type {const} */ ({ name: 'f', locals: [['a', u(8)], ['x', f64], ['c', bool]], result: f64, functions: [], imports: l0 })
-        const unfit = { ...scope, locals: /** @type {const} */ ([['e', product([['p', never]])], ['c', bool]]) }
+        /** @type {Scope} */
+        const unfit = { ...scope, locals: [['e', product([['p', never]])], ['c', bool]] }
         assertEq(letType(scope)('y', bool, f64), f64)
         assertEq(show(assertOk(typeOf(scope)(let_('y', get('c'), get('x'))))), 'f64')
         assertEq(letType(scope)('x', bool, f64), null)

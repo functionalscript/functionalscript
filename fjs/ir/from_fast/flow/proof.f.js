@@ -102,6 +102,7 @@ export const proof = {
     },
     // Arms boxed in a scope that does not import what boxes them have no type, and the `if` of them has none.
     unboxed: () => {
+        /** @type {_Scope} */
         const bare = { ...linked, ir: { ...linked.ir, imports: [] } }
         assertStructurallySame(conditional(bare, true_, get('#3'), true_, f64, bool), ok(if_(true_, call('Any', 'from_f64', [get('#3')]), call('Any', 'from_bool', [true_]))))
     },
@@ -133,7 +134,8 @@ export const proof = {
         // arms that no conversion aligns stay, with no type that holds both
         assertStructurallySame(conditional(scope, true_, lit(f64c, 1), true_), ok(if_(true_, lit(f64c, 1), true_)))
         // the condition's known type is not asked for again
-        const truthy = { ...linked, ir: { ...linked.ir, functions: [...linked.ir.functions, /** @type {const} */ (['l1.toBoolean', signature([['a', any]], bool)])] } }
+        /** @type {_Scope} */
+        const truthy = { ...linked, ir: { ...linked.ir, functions: [...linked.ir.functions, ['l1.toBoolean', signature([['a', any]], bool)]] } }
         assertStructurallySame(condition(truthy, get('nope'), bool), get('nope'))
         assertStructurallySame(condition(truthy, get('nope'), f64), call('self', 'l1.toBoolean', [call('Any', 'from_f64', [get('nope')])]))
         // the arms of a choice bring their types
