@@ -36,9 +36,13 @@
  *   any order. A call is a statement whose result goes to a local, so the
  *   calls of a term's operands run in the order that the IR gives, which C
  *   leaves unspecified for the arguments of one call.
- * - **Every local is declared once, at the top of its function**, and
- *   zeroed, so that a `goto` skips no declaration. A local is named for the
- *   IR's name with the number of its place in the function: `v3_x`.
+ * - **Every local is declared once, at the top of its function**, so that
+ *   a `goto` skips no declaration, and with no value: each path sets a local
+ *   before it reads it, and one that ends in a call that does not return is
+ *   ended for C too. A zero there would be a second store of each local,
+ *   which clang's time for a function grows as the square of. A local is
+ *   named for the IR's name with the number of its place in the function:
+ *   `v3_x`.
  * - **A `match` of a `bool` is a `?:`** where neither arm has a statement,
  *   and an `if` that sets the match's locals where one has. A `block` is
  *   its body and a label after it, which a `br` sets the block's locals
@@ -406,7 +410,8 @@ const sequence = (emitTerm, env, parts) => sequenceBy((e, x, to) => valueOf(emit
  * @type {(env: _Env, name: string, result: Type, call: string) => _Code}
  */
 const called = (env, name, result, call) => {
-    if (equal(result, never)) { return ended(lines(env, [`${call};`])) }
+    // C is told that no path runs past it, so that it reads no local there that the path did not set.
+    if (equal(result, never)) { return ended(lines(env, [`${call};`, '__builtin_unreachable();'])) }
     const [c] = ctypes(env.module.sealed, result)
     if (c === undefined) { return lines(env, [`${call};`]) }
     const local = localName(env.next, name)
@@ -1023,15 +1028,20 @@ const noLocals = empty
 /** @type {OrderedMap<_Target>} */
 const noLabels = empty
 
+/** A function of C: its head, then the locals of `code`, its statements and `last`. @type {(head: string, code: _Code, last: readonly string[]) => string} */
+const blockText = (head, code, last) => {
+    const declared = toArray(code.locals).flatMap(([x, ct]) => ct === null ? [] : [`    ${ct} ${x};`])
+    return [`${head} {`, ...declared, ...toArray(code.stmts), ...last.map(x => `    ${x}`), '}'].join('\n')
+}
+
 /** A function's C text: its head, then its locals, its statements and its return. @type {(env: _Env, f: CheckedFn, head: string) => string} */
 const functionText = (env, f, head) => {
     const params = paramsOf(env.module.sealed, f)
     const locals = fromEntries(f.params.map(([k, x], j) => /** @type {const} */ ([k, /** @type {_Local} */ ([namesOf(params[Number(j)]), x])])))
     const body = valueOf(term, { ...env, locals, labels: setReplace('return')(/** @type {_Target} */ (['return', f.result]))(noLabels) }, f.body, f.result)
-    const declared = toArray(body.locals).flatMap(([x, ct]) => ct === null ? [] : [`    ${ct} ${x} = 0;`])
     // A `void` function ends with no `return`, and one whose body ends on no path tells C so.
     const last = ctypes(env.module.sealed, f.result).length === 0 ? [] : body.dead ? ['__builtin_unreachable();'] : [returned(body.vals)]
-    return [`${head} {`, ...declared, ...toArray(body.stmts), ...last.map(x => `    ${x}`), '}'].join('\n')
+    return blockText(head, body, last)
 }
 
 /**
@@ -1171,22 +1181,37 @@ const constantNames = (prefix, name, t) => scalars(name, t).map(([x]) => `${pref
 /** The codes that a typed term takes, as a list. @type {(x: Typed) => List<string>} */
 const codesOf = ([, t]) => t[0] === 'code' ? [t[1]] : inside(t).reduce((list, x) => concat(list)(codesOf(x)), /** @type {List<string>} */ (null))
 
+/** The most statements of a function that evaluates constants, unless one constant has more: a C compiler's time grows faster than a function does. */
+const initSize = 500
+
 /**
  * `init`, which evaluates each constant of the module that is not `known`, in its order, into
  * its statics, its trap sites named for the constant, and sets a guarded
- * constant's `ready` flag after it.
+ * constant's `ready` flag after it. Past {@link initSize} statements, it
+ * calls functions that do so, `fjs_init_0` first, each for the constants
+ * after the one before it.
  *
  * @type {(env: _Env, constants: Checked['constants'], known: OrderedMap<Known>) => string}
  */
 const initText = (env, constants, known) => {
-    const code = constants.filter(([name]) => at(name)(known) === null).reduce((done, [name, c]) => {
+    /** The statements that evaluate a constant, after the code `before` of its function. @type {(before: _Code, constant: Checked['constants'][number]) => _Code} */
+    const evaluated = (before, [name, c]) => {
         const [names, , ready] = assertNotNullish(at(name)(assertNotNullish(at('self')(env.module.constants))))
-        const v = valueOf(term, { ...after(env, done.taken), module: { ...env.module, where: name } }, c.value, c.type)
+        const v = valueOf(term, { ...after(env, before.taken), module: { ...env.module, where: name } }, c.value, c.type)
         // The checker takes no constant whose term gives no value.
-        return seq(done, v, assign(env, names, v.vals), ready === null ? none : lines(env, [`${ready} = 1;`]))
-    }, none)
-    const declared = toArray(code.locals).flatMap(([x, ct]) => ct === null ? [] : [`    ${ct} ${x} = 0;`])
-    return ['void fjs_init(void) {', ...declared, ...toArray(code.stmts), '}'].join('\n')
+        return seq(before, v, assign(env, names, v.vals), ready === null ? none : lines(env, [`${ready} = 1;`]))
+    }
+    const [full, last] = constants.filter(([name]) => at(name)(known) === null).reduce(
+        (/** @type {readonly [List<_Code>, _Code]} */ [done, code], c) => code.size < initSize
+            ? /** @type {const} */ ([done, evaluated(code, c)])
+            : /** @type {const} */ ([concat(done)([code]), evaluated(none, c)]),
+        /** @type {readonly [List<_Code>, _Code]} */ ([null, none]))
+    const parts = toArray(concat(full)([last]))
+    if (parts.length === 1) { return blockText('void fjs_init(void)', last, []) }
+    return [
+        ...parts.map((code, k) => blockText(`static __attribute__((noinline)) void fjs_init_${k}(void)`, code, [])),
+        blockText('void fjs_init(void)', none, parts.map((_, k) => `fjs_init_${k}();`)),
+    ].join('\n\n')
 }
 
 /**
