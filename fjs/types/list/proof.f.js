@@ -5,7 +5,7 @@
  * @import { Transducer } from '../function/operator/types.ts'
  */
 
-import { length, concat, prepend, countdown, cycle, drop, dropWhile, entries, every, filter, find, flat, flatMap, fromArray, map, next, reduce, reverse, scan, some, someBy, none, includes, take, takeWhile, zip, first, filterMap, findMap, isEmpty, sameItems, intersperse, mergeAdjacent, tryFold, repeat, transduce, run, fromAccumulator } from './module.f.js'
+import { length, append, concat, prepend, countdown, cycle, drop, dropWhile, entries, every, filter, find, flat, flatMap, fromArray, map, next, reduce, reverse, scan, some, someBy, none, includes, take, takeWhile, zip, first, filterMap, findMap, isEmpty, sameItems, intersperse, mergeAdjacent, tryFold, repeat, transduce, run, fromAccumulator } from './module.f.js'
 import { toArray } from './alt/module.f.js'
 import { stringifySorted } from '../../media/json/module.f.js'
 import { addition, reduceToScan, nextStep, doneStep } from '../function/operator/module.f.js'
@@ -432,6 +432,11 @@ export const proof = {
     concatNothing: () => {
         const head = /** @type {const} */ ([1, 2])
         assertEq(concat(head)(null), head)
+    },
+    append: () => {
+        const head = /** @type {const} */ ([1, 2])
+        assertEq(append(head, null), head)
+        assertStructurallySame(toArray(append(head, [3])), [1, 2, 3])
     },
     prepend: () => {
         const tail = /** @type {const} */ ({ first: 3, tail: null })

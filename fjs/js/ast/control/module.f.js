@@ -22,10 +22,13 @@ import { mapOperator, operatorOperands } from '../module.f.js'
 import { bind as taskBind, call, done as taskDone, run } from '../task/module.f.js'
 import { ok, unwrap } from '../../../types/result/module.f.js'
 import { fromBottom } from '../../../types/stack_walk/module.f.js'
-import { findValue } from '../../../types/btree/find/module.f.js'
-import { set as btreeSet } from '../../../types/btree/set/module.f.js'
+import { search } from '../../../types/btree/find/module.f.js'
+import { put } from '../../../types/btree/set/module.f.js'
 import { bsearch, cmp } from '../../../types/function/compare/module.f.js'
 import { empty as noGroups, mapGet, mapSet } from '../../../types/map/module.f.js'
+
+/** The empty answer of a walk: one array, since most of what it asks gives none. @type {readonly never[]} */
+const nothing = []
 
 /**
  * Up to this many identities, a scan of the few there are is cheaper than a
@@ -43,18 +46,21 @@ const smallList = 32
  */
 const smallBound = 64
 
-/** Order by binding identity, whatever an entry maps it to. @type {(id: BindingId) => (entry: readonly [BindingId, any]) => Sign} */
-const byId = id => ([other]) => cmp(id)(other)
+/** Order of an identity and that of an entry, whatever it maps to. @type {(id: BindingId, entry: readonly [BindingId, any]) => Sign} */
+const byId = (id, [other]) => id < other ? -1 : id > other ? 1 : 0
+
+/** Order by the identities of two entries. @type {(a: readonly [BindingId, any], b: readonly [BindingId, any]) => Sign} */
+const byIds = ([id], entry) => byId(id, entry)
 
 /** @type {<T>(map: ById<T>, id: BindingId) => readonly [BindingId, T] | null} */
-const idGet = (map, id) => findValue(byId(id))(map)
+const idGet = (map, id) => search(byId, id, map)
 
-/** Whether `map` holds `id`. A non-number is never a binding: `cmp` answers equal for `undefined` against every number. @type {(map: ById<true>, id: BindingId) => boolean} */
+/** Whether `map` holds `id`. A non-number is never a binding: `undefined` is neither below nor above any number. @type {(map: ById<true>, id: BindingId) => boolean} */
 const idHas = (map, id) => typeof id === 'number' && idGet(map, id) !== null
 
-/** A non-number is left out: `cmp` answers equal for `undefined` against every number, so inserting one would replace a numeric entry. @type {<T>(map: ById<T>, id: BindingId, value: T) => ById<T>} */
+/** A non-number is left out: `undefined` is neither below nor above any number, so inserting one would replace a numeric entry. @type {<T>(map: ById<T>, id: BindingId, value: T) => ById<T>} */
 const idSet = (map, id, value) => typeof id === 'number'
-    ? btreeSet(byId(id))(() => /** @type {const} */ ([id, value]))(map)
+    ? put(byIds, /** @type {const} */ ([id, value]), map)
     : map
 
 /** @type {(ids: readonly BindingId[]) => ById<true>} */
@@ -200,16 +206,16 @@ export const exitValues = exit => exit[0] === 'yield' ? exit[1]
  * @type {(node: Value | Block) => readonly (Value | Block)[]}
  */
 export const children = node => {
-    if (node === null || typeof node !== 'object') { return [] }
+    if (node === null || typeof node !== 'object') { return nothing }
     if (node instanceof Array) {
-        return node[0] === 'ref' ? [] : node[0] === 'function' ? node[1].captures.map(capture => capture.value)
+        return node[0] === 'ref' ? nothing : node[0] === 'function' ? node[1].captures.map(capture => capture.value)
             : node[0] === 'block' ? [node[1]] : node[0] === 'if' ? [node[1], node[2], node[3]] : operatorOperands(node)
     }
     const { exit } = node
     return [...node.statements.flatMap(/** @returns {readonly (Value | Block)[]} */ statement => statement[0] === 'define' ? [statement[2]]
         : statement[0] === 'loop' ? [...statement[1].initial, statement[1].body]
             : statement[0] === 'block' ? [statement[2]] : [statement[2], statement[3], statement[4]]), ...exitValues(exit),
-        ...exit[0] === 'loop' ? [exit[1].body] : []]
+        ...exit[0] === 'loop' ? [exit[1].body] : nothing]
 }
 
 /**
