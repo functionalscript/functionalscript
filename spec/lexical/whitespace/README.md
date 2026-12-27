@@ -26,10 +26,11 @@ token. It generally does not affect program behavior, except where line
 terminators are syntactically significant
 ([where a line break matters](#where-a-line-break-matters)).
 
-## A Line Break Reads as a Space
+## Line Breaks in Expressions
 
-Inside an expression a line break reads as a space does, exactly as JavaScript
-reads it:
+A line break inside an expression does not end it: the next line continues the
+expression, as in JavaScript. The exceptions are listed in
+[where a line break matters](#where-a-line-break-matters).
 
 | Source | Reads as |
 |--------|----------|

@@ -51,9 +51,9 @@ either inside a block comment as a line break.
 
 ## JSDoc
 
-Block comments carry JSDoc/TypeScript type declarations, which is why the
-language has them: a `.f.js` file is type-checked as JavaScript, and JSDoc is
-how it says what its types are.
+Block comments can contain JSDoc annotations, allowing TypeScript and other
+compatible tools to type-check FunctionalScript source files. These annotations
+do not affect program evaluation.
 
 ## Examples
 
