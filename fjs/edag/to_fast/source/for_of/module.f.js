@@ -12,11 +12,12 @@
  *
  * @module
  *
- * @import { BindingId, Block, Function as FastFunction, Statement, Value, _Call as Call, _TryFold } from '../../../../js/ast/types.ts'
+ * @import { BindingId, Block, Capture, Function as FastFunction, Statement, Value, _Call as Call, _TryFold } from '../../../../js/ast/types.ts'
  * @import { Task } from '../../../../js/ast/task/types.ts'
  * @import { Result } from '../../../../types/result/types.ts'
- * @import { _Facts, _Gathered, _Helper } from './types.ts'
+ * @import { _Facts, _Gathered, _Helper, _HelperParts, _Link, _Places, _Scope } from './types.ts'
  * @import { PersistentMap } from '../../../../types/map/types.ts'
+ * @import { Stack } from '../../../../types/stack_walk/types.ts'
  */
 
 import { assert } from '../../../../asserts/module.f.js'
@@ -24,14 +25,15 @@ import { established, firstFold, foldHelper, guardOf, held, ref, substituted } f
 import { exited } from './exits.f.js'
 import { hoisted } from './hoist.f.js'
 import { isSpread, operatorOperands, unskipped } from '../../../../js/ast/module.f.js'
-import { countNodes, exitValues, foldNodes, mapValues, reads, rebuild } from '../../../../js/ast/control/module.f.js'
+import { children, countNodes, exitValues, foldNodes, mapValues, reads, rebuild } from '../../../../js/ast/control/module.f.js'
 import { ends, forOfLoopOf, mapEnds } from '../../../../js/ast/loop/for_of/module.f.js'
 import { bind, call, done, fresh, runFrom } from '../../../../js/ast/task/module.f.js'
-import { after } from '../../../../js/ast/unique/module.f.js'
+import { after, pastNode } from '../../../../js/ast/unique/module.f.js'
 import { generate } from '../../../../types/array/generate/module.f.js'
 import { empty, mapGet, mapHas, mapSet } from '../../../../types/map/module.f.js'
 import { structurallySame } from '../../../../types/object/structurally_same/module.f.js'
 import { ok, unwrap } from '../../../../types/result/module.f.js'
+import { pushAll } from '../../../../types/stack_walk/module.f.js'
 
 /** A binding that can disappear when its last reader is removed. @type {(value: Value) => boolean} */
 const inert = value => !(value instanceof Array) || value[0] === 'ref'
@@ -73,6 +75,23 @@ const misstates = (target, count) => node => {
 }
 
 /**
+ * The parts that {@link helperOf} reads of a function of its shape, or
+ * null: a function of at most one parameter whose one statement is a loop
+ * of a parameter and a result, whose round ends in a conditional.
+ *
+ * @type {(fn: FastFunction) => _HelperParts | null}
+ */
+const helperParts = fn => {
+    const [first, second] = fn.body.statements
+    if (first === undefined || second !== undefined || first[0] !== 'loop' || fn.parameters.length > 1 || fn.rest !== null || fn.self !== null) { return null }
+    const [, loop] = first
+    const [state] = loop.parameters
+    const [result] = loop.results
+    const branch = loop.body.statements.at(-1)
+    return state === undefined || result === undefined || branch === undefined || branch[0] !== 'if' ? null : { loop, state, result, branch }
+}
+
+/**
  * The loop a defined helper is, or null: a function of one state array
  * whose body is one loop over that array and the return of its result. A
  * round reads the state by position alone, each position once, and ends by
@@ -88,14 +107,10 @@ const helperOf = holds => statement => {
     const value = statement[2]
     if (!(value instanceof Array) || value[0] !== 'function') { return null }
     const fn = value[1]
-    const first = fn.body.statements[0]
-    if (first === undefined || first[0] !== 'loop') { return null }
-    const loop = first[1]
+    const parts = helperParts(fn)
+    if (parts === null) { return null }
+    const { loop, state, result, branch } = parts
     const { target, body } = loop
-    const state = loop.parameters[0]
-    const result = loop.results[0]
-    const branch = body.statements.at(-1)
-    if (state === undefined || result === undefined || branch === undefined || branch[0] !== 'if') { return null }
     const projections = body.statements.slice(0, -1)
     const names = generate(projections.length, k => projections.flatMap(projection =>
         projection[0] === 'define' && structurallySame(projection, ['define', projection[1], ['.', ref(state), k], 'required']) ? [projection[1]] : []))
@@ -263,15 +278,18 @@ const folded = (values, block, place, fold, first, asSource) => {
 }
 
 /** What the walks of a tree have gathered so far, and nothing yet. @type {_Gathered} */
-const nothing = { holds: empty, handed: null, folds: null, bodies: null }
+const nothing = { holds: empty, handed: null, folds: null, made: null }
 
 /** The bindings handed so far, with the one that `value` names, where it names one. @type {(handed: _Gathered['handed'], value: Value | readonly ['...', Value]) => _Gathered['handed']} */
 const handing = (handed, value) => value instanceof Array && value[0] === 'ref' ? { first: value[1], tail: handed } : handed
 
+/** Whether a capture is a peer that a group's member takes as the peer's own binding. @type {(capture: Capture) => boolean} */
+const isPeer = ({ binding, value }) => value instanceof Array && value[0] === 'ref' && value[1] === binding
+
 /**
- * What a walk has gathered, with one node more: what a definition or a
- * capture holds, the binding a call or a break was handed, a fold, and
- * the body of a function, which is walked after the tree that makes it.
+ * What a walk has gathered, with one node more: what a definition
+ * holds, the binding a call or a break was handed, a fold, and
+ * a function, whose body is walked after the tree that makes it.
  * Each list grows at its front, so a node costs what it holds and not what
  * was gathered before it.
  *
@@ -285,12 +303,7 @@ const gathered = (acc, node) => {
         return { ...acc, holds, handed: exit[0] === 'break' ? exit[2].reduce(handing, acc.handed) : acc.handed }
     }
     switch (node[0]) {
-        case 'function': {
-            // A group's member takes a peer as the peer's own binding.
-            const holds = node[1].captures.reduce((holds, capture) => structurallySame(capture.value, ref(capture.binding)) ? holds
-                : mapSet(holds, capture.binding, capture.value), acc.holds)
-            return { ...acc, holds, bodies: { first: node[1].body, tail: acc.bodies } }
-        }
+        case 'function': { return { ...acc, made: { first: node[1], tail: acc.made } } }
         case 'tryFold': { return { ...acc, folds: { first: node, tail: acc.folds } } }
         case '()': { return { ...acc, handed: node[2].reduce(handing, acc.handed) } }
         default: { return acc }
@@ -318,44 +331,124 @@ const callbackRefs = (holds, fold) => {
     return references
 }
 
+/** One reading more of a binding, where `counts` has it. @type {(counts: PersistentMap<BindingId, number>, id: BindingId) => PersistentMap<BindingId, number>} */
+const counting = (counts, id) => {
+    const count = mapGet(counts, id)
+    return count === undefined ? counts : mapSet(counts, id, count + 1)
+}
+
 /**
- * How often a tree reads each of the bindings that `counts` has, added to what it has.
+ * How often a tree reads each of the bindings that `counts` has, added to
+ * what it has. A peer that a group's member captures is read in the
+ * member's body as the peer's own binding: the capture counts for that too,
+ * since the body need not be walked.
  *
  * @type {(counts: PersistentMap<BindingId, number>) => (root: Value | Block) => PersistentMap<BindingId, number>}
  */
 const countAmong = counts => foldNodes(
     /** @type {(counts: PersistentMap<BindingId, number>, node: Value | Block) => PersistentMap<BindingId, number>} */
     ((counts, node) => {
-        if (!(node instanceof Array) || node[0] !== 'ref') { return counts }
-        const count = mapGet(counts, node[1])
-        return count === undefined ? counts : mapSet(counts, node[1], count + 1)
+        if (!(node instanceof Array)) { return counts }
+        if (node[0] === 'function') { return node[1].captures.reduce((counts, capture) => isPeer(capture) ? counting(counts, capture.binding) : counts, counts) }
+        return node[0] === 'ref' ? counting(counts, node[1]) : counts
     }), counts)
 
+/** Whether a function has the shape of a fold's shared step: three parameters, and a body that chooses by the first. @type {(fn: FastFunction) => boolean} */
+const isStep = ({ parameters, body: { exit } }) => {
+    const [active] = parameters
+    const dispatch = exit[0] === 'return' ? exit[2] : null
+    return parameters.length === 3 && dispatch instanceof Array && dispatch[0] === 'if' && structurallySame(dispatch[1], ref(active))
+}
+
+/** `places` with the function of `scope` and every function around it. @type {(places: _Places['entered'], scope: _Scope | null) => _Places['entered']} */
+const around = (places, scope) => {
+    let all = places
+    let at = scope
+    while (at !== null && !mapHas(all, at.index)) {
+        all = mapSet(all, at.index, true)
+        at = at.outer
+    }
+    return all
+}
+
 /**
- * What a tree's bindings hold, the functions it makes included, and the
- * bindings a call or a break was handed with those that only name one of
- * them: a state at entry and an empty answer are among these, and the
- * last reader of each can be the helper this pass dissolves.
+ * Where a tree has something to recover, or null where it has nothing: one
+ * walk of the whole tree, which finds each fold and each function of a
+ * helper's shape. The rest of the pass reads only the places it finds, and
+ * most functions of a program are none.
  *
- * @type {(root: Block) => _Facts}
+ * @type {(root: Block) => _Places | null}
  */
-const factsOf = root => {
-    /** @type {_Gathered['bodies']} */
+const placesOf = root => {
+    /** @type {_Link<{ readonly body: Block, readonly scope: _Scope | null }> | null} */
+    let pending = { first: { body: root, scope: null }, tail: null }
+    let next = 0
+    let found = false
+    let entered = /** @type {_Places['entered']} */ (empty)
+    let read = /** @type {_Places['read']} */ (empty)
+    while (pending !== null) {
+        const { first: { body, scope }, tail } = /** @type {NonNullable<typeof pending>} */ (pending)
+        pending = tail
+        let here = false
+        /** @type {Stack<Value | Block>} */
+        let work = { top: body, rest: null }
+        while (work !== null) {
+            /** @type {NonNullable<Stack<Value | Block>>} */
+            const { top: node, rest } = work
+            next = pastNode(next, node)
+            if (node instanceof Array && node[0] === 'function') {
+                const [, fn] = node
+                const { index } = fn.target
+                const helper = helperParts(fn) !== null
+                pending = { first: { body: fn.body, scope: { index, outer: scope } }, tail: pending }
+                read = helper || isStep(fn) ? mapSet(read, index, true) : read
+                here = here || helper
+            }
+            here = here || node instanceof Array && node[0] === 'tryFold'
+            work = pushAll(children(node), rest)
+        }
+        found = found || here
+        entered = here ? around(entered, scope) : entered
+    }
+    return found ? { entered, read, next } : null
+}
+
+/** What bindings hold, with what a capture does. @type {(holds: _Facts['holds'], capture: Capture) => _Facts['holds']} */
+const capturing = (holds, capture) => isPeer(capture) ? holds : mapSet(holds, capture.binding, capture.value)
+
+/**
+ * What a tree's bindings hold, and the bindings a call or a break was
+ * handed with those that only name one of them: a state at entry and an
+ * empty answer are among these, and the last reader of each can be the
+ * helper this pass dissolves. Only the root and the functions of `places`
+ * are walked: what a fold or a helper is read through is defined around it
+ * or in the step itself.
+ *
+ * @type {(root: Block, places: _Places) => _Facts}
+ */
+const factsOf = (root, { entered, read }) => {
+    /** @type {_Link<Block> | null} */
     let pending = { first: root, tail: null }
     let all = nothing
-    /** @type {_Gathered['bodies']} */
+    /** @type {_Link<Block> | null} */
     let walked = null
     while (pending !== null) {
-        const { first: block, tail } = /** @type {NonNullable<_Gathered['bodies']>} */ (pending)
+        const { first: block, tail } = /** @type {_Link<Block>} */ (pending)
         walked = { first: block, tail: walked }
-        all = foldNodes(gathered, { ...all, bodies: null })(block)
+        all = foldNodes(gathered, { ...all, made: null })(block)
         // the functions that the block makes are walked next, in their order
         let rest = tail
-        let body = all.bodies
-        while (body !== null) {
-            rest = { first: body.first, tail: rest }
-            body = body.tail
+        let made = all.made
+        let { holds } = all
+        while (made !== null) {
+            const { body, captures, target: { index } } = made.first
+            if (mapHas(entered, index) || mapHas(read, index)) {
+                rest = { first: body, tail: rest }
+                holds = captures.reduce(capturing, holds)
+            }
+            made = made.tail
         }
+        all = { ...all, holds }
         pending = rest
     }
     const { holds: values } = all
@@ -390,7 +483,7 @@ const factsOf = root => {
     while (handed !== null) {
         /** @type {Value} */
         let current = ref(handed.first)
-        while (current instanceof Array && current[0] === 'ref' && mapHas(values, current[1])) {
+        while (current instanceof Array && current[0] === 'ref' && mapHas(values, current[1]) && !mapHas(passed, current[1])) {
             passed = mapSet(passed, current[1], true)
             current = mapGet(values, current[1])
         }
@@ -424,9 +517,14 @@ const spent = (ids, scope) => {
  * tree's own. Each loop is one that source can write where `asSource`
  * holds, as {@link dissolved} says.
  *
- * @type {(block: Block, facts: _Facts, inherited: _Facts['passed'], asSource: boolean) => Block}
+ * Only the root's region and the functions of `entered` are walked: any
+ * other function has nothing to recover, so it is the function it was. The
+ * bindings the pass makes are numbered from `next`, and the first number
+ * after them is answered with the tree.
+ *
+ * @type {(block: Block, facts: _Facts, inherited: _Facts['passed'], entered: _Places['entered'], next: number, asSource: boolean) => readonly [Block, number]}
  */
-const pass = (block, { holds, passed, privateFolds }, inherited, asSource) => {
+const pass = (block, { holds, passed, privateFolds }, inherited, entered, next, asSource) => {
     const dissolve = dissolved(holds, asSource)
     /** Whether a binding held a call's argument. @type {(id: BindingId) => boolean} */
     const handed = id => mapHas(passed, id) || mapHas(inherited, id)
@@ -443,9 +541,8 @@ const pass = (block, { holds, passed, privateFolds }, inherited, asSource) => {
             return made === null ? each(block, index + 1) : each(made, 0)
         })
     })
-    /** @type {(value: Value) => Task<Result<Value, string>>} */
+    /** A function without the captures that its body reads no more. @type {(value: readonly ['function', FastFunction]) => Task<Result<Value, string>>} */
     const released = value => {
-        if (!(value instanceof Array) || value[0] !== 'function') { return done(ok(value)) }
         const idle = spent(value[1].captures.flatMap(capture => inert(capture.value) && handed(capture.binding) ? [capture.binding] : []), value[1].body)
         const kept = value[1].captures.filter(capture => !mapHas(idle, capture.binding))
         return done(ok(kept.length === value[1].captures.length ? value : ['function', { ...value[1], captures: kept }]))
@@ -480,20 +577,32 @@ const pass = (block, { holds, passed, privateFolds }, inherited, asSource) => {
         })
         return attempt(0)
     }
-    return unwrap(runFrom(rebuild({ value: released, statement: statement => done(ok(statement)), block: atSites })(block), after(block))[0])
-
+    /** A function that the pass enters, its own region walked as the root's is. @type {(value: Value) => Task<Result<Value, string>>} */
+    const inside = value => !(value instanceof Array) || value[0] !== 'function' || !mapHas(entered, value[1].target.index) ? done(ok(value))
+        : bind(region(value[1].body), result => {
+            const body = unwrap(result)
+            return released(body === value[1].body ? value : ['function', { ...value[1], body }])
+        })
+    /** @type {(block: Block) => Task<Result<Block, string>>} */
+    const region = block => rebuild({ value: inside, statement: statement => done(ok(statement)), block: atSites, own: true })(block)
+    const [result, past] = runFrom(region(block), next)
+    return [unwrap(result), past]
 }
 
 /** The recovered loops of a block, including loops exposed by inlining a callback, each one that source can write where `asSource` holds. @type {(block: Block, asSource: boolean) => Block} */
 const recovered = (block, asSource) => {
-    let facts = factsOf(block)
+    const places = placesOf(block)
+    if (places === null) { return block }
+    let facts = factsOf(block, places)
     const { passed } = facts
+    let { next } = places
     let current = block
     while (true) {
-        const result = pass(current, facts, passed, asSource)
+        const [result, past] = pass(current, facts, passed, places.entered, next, asSource)
         if (result === current) { return result }
         current = result
-        facts = factsOf(result)
+        next = past
+        facts = factsOf(result, places)
     }
 }
 
