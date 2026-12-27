@@ -11,6 +11,7 @@ import { fromAnalysis } from '../../module.f.js'
 import { _sourceLoops } from '../loops/module.f.js'
 import { _sourceGraph } from '../loops/proof.f.js'
 import { mapValues } from '../../../../js/ast/control/module.f.js'
+import { isSpread } from '../../../../js/ast/module.f.js'
 import { ends, forOfLoopOf } from '../../../../js/ast/loop/for_of/module.f.js'
 import { after, collisions } from '../../../../js/ast/unique/module.f.js'
 import { ref } from './fold.f.js'
@@ -108,6 +109,35 @@ const exported = source => {
     const value = exit[1][0]
     assert(value instanceof Array && value[0] === 'function')
     return value[1].body
+}
+
+/** The one value that a block answers. @type {(block: Block) => Value} */
+const answerOf = ({ exit }) => {
+    assert(exit[0] === 'yield' || exit[0] === 'return')
+    return exit[0] === 'yield' ? exit[1][0] : exit[2]
+}
+
+/** The function that a value is. @type {(value: Value) => FastFunction} */
+const functionOf = value => {
+    assert(value instanceof Array && value[0] === 'function')
+    return value[1]
+}
+
+/** The functions that a block answers in an array. @type {(block: Block) => readonly FastFunction[]} */
+const listed = block => {
+    const value = answerOf(block)
+    assert(value instanceof Array && value[0] === 'array')
+    return value[1].map(item => {
+        assert(!isSpread(item))
+        return functionOf(item)
+    })
+}
+
+/** A callback of a fold that captures the step by its name. @type {(step: BindingId, callback: Value) => Value} */
+const naming = (step, callback) => {
+    const fn = functionOf(callback)
+    const [{ binding }] = fn.captures
+    return ['function', { ...fn, captures: [{ binding, value: ref(step) }] }]
 }
 
 export const proof = /** @type {const} */ ({
@@ -409,19 +439,6 @@ export const proof = /** @type {const} */ ({
     places: () => {
         const loop = 'let total = 0; for (const x of xs) { total = total + x } return total'
         const tree = sourceBlock(`export default [x => x + 1, xs => { ${loop} }, y => [xs => { ${loop} }, z => z + y]]`)
-        /** The functions that an array of functions holds. @type {(value: Value) => readonly FastFunction[]} */
-        const functions = value => {
-            assert(value instanceof Array && value[0] === 'array')
-            return value[1].map(item => {
-                assert(item instanceof Array && item[0] === 'function')
-                return item[1]
-            })
-        }
-        /** @type {(block: Block) => readonly FastFunction[]} */
-        const listed = ({ exit }) => {
-            assert(exit[0] === 'yield' || exit[0] === 'return')
-            return functions(exit[0] === 'yield' ? exit[1][0] : exit[2])
-        }
         for (const recovery of [_sourceForOf, forOfLoops]) {
             const [plain, looping, around] = listed(tree)
             const [plainMade, loopingMade, aroundMade] = listed(recovery(tree))
@@ -439,21 +456,11 @@ export const proof = /** @type {const} */ ({
     // A function that holds a fold keeps what it captures: a peer of its
     // group, and a value that it hands to a call.
     capturing: () => {
-        /** The function that a value is. @type {(value: Value) => FastFunction} */
-        const functionOf = value => {
-            assert(value instanceof Array && value[0] === 'function')
-            return value[1]
-        }
-        /** The function that a block answers. @type {(block: Block) => FastFunction} */
-        const answered = ({ exit }) => {
-            assert(exit[0] === 'yield' || exit[0] === 'return')
-            return functionOf(exit[0] === 'yield' ? exit[1][0] : exit[2])
-        }
         const loop = 'let total = 0; for (const x of xs) { total = total + one(x) } return total'
         const handing = sourceBlock(`export default one => xs => { ${loop} }`)
         const group = sourceBlock(`const sum = xs => { ${loop} }; const one = x => x instanceof Array ? sum(x) : x; export default sum`)
         for (const recovery of [_sourceForOf, forOfLoops]) {
-            const inner = answered(answered(recovery(handing)).body)
+            const inner = functionOf(answerOf(functionOf(answerOf(recovery(handing))).body))
             assertEq(inner.captures.length, 1)
             assertStructurallySame(loopOf(inner.body).initial, [0])
             const [first] = recovery(group).statements
@@ -476,13 +483,7 @@ export const proof = /** @type {const} */ ({
         const named = mapValues(value => {
             if (!(value instanceof Array) || value[0] !== 'tryFold') { return value }
             const [, iteration, completion, source, state] = value
-            /** A callback that captures the step by its name. @type {(callback: Value) => Value} */
-            const naming = callback => {
-                assert(callback instanceof Array && callback[0] === 'function')
-                const [{ binding }] = callback[1].captures
-                return ['function', { ...callback[1], captures: [{ binding, value: ref(step) }] }]
-            }
-            return ['tryFold', naming(iteration), naming(completion), source, state]
+            return ['tryFold', naming(step, iteration), naming(step, completion), source, state]
         })(body)
         const { exit } = body
         assert(exit[0] === 'return')
