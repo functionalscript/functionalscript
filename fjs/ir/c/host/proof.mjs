@@ -39,6 +39,9 @@ import { pack } from '../../runtime/string/short.f.js'
 import { build, hasLto } from './build.mjs'
 import { admitted, written } from './text/module.f.js'
 
+/** What the C emitter reads of a module. */
+const readyC = readyOf(cChecked)
+
 /** The compilers of the machine: clang and gcc, where each answers `--version`. */
 const compilers = process.platform === 'win32' ? [] : ['clang', 'gcc'].filter(cc => spawnSync(cc, ['--version']).status === 0)
 
@@ -139,13 +142,13 @@ const runtimeOf = () => {
 /** The module of the text `text`, lowered over the runtime as the benchmark's programs are. @type {(text: string) => import('../../pipeline/types.ts').Ready} */
 const program = text => {
     const { fast, imports } = assertOk(sourceOf(text))
-    return assertOk(readyOf(cChecked)(assertOk(lower({}, runtimeOf())(fast, imports))))
+    return assertOk(readyC(assertOk(lower({}, runtimeOf())(fast, imports))))
 }
 
 /** The program of the module file `path` and what it imports, as compiler-wasm.mjs lowers the compiler. @type {(path: string) => Promise<import('../../pipeline/types.ts').Ready>} */
 const programOf = async path => {
     const fast = assertOk(toFast(assertOk(await runNodeEffect(resolve(path)))))
-    return assertOk(readyOf(cChecked)(assertOk(lowerMade({}, { ...runtimeOf(), d1: {} })(fast)).module))
+    return assertOk(readyC(assertOk(lowerMade({}, { ...runtimeOf(), d1: {} })(fast)).module))
 }
 
 /** What Node's runner does with the CLI program `path` and `args`, in `cwd`: its exit code and what it writes. @type {(path: string, args: readonly string[], cwd: string) => readonly [number | null, string, string]} */

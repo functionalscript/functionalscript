@@ -22,6 +22,9 @@ import { pack } from './short.f.js'
 import { module as stringModule } from './ir.f.js'
 import { readyOf, wasmChecked } from '../../pipeline/module.f.js'
 
+/** What the WASM emitter reads of a module. */
+const readyWasm = readyOf(wasmChecked)
+
 /** @type {(b: bigint) => bigint} */
 const i64 = b => BigInt.asIntN(64, b)
 
@@ -41,7 +44,7 @@ const load = () => {
         exports: ['len', 'at'],
     }
     const linked = assertOk(linkString(stringModule)(assertOk(linkAny(anyModule)(program))))
-    const bytes = new Uint8Array(write(emit(assertOk(readyOf(wasmChecked)(linked)))))
+    const bytes = new Uint8Array(write(emit(assertOk(readyWasm(linked)))))
     assert(WebAssembly.validate(bytes))
     const h = jsTestHost([])
     const { exports } = new WebAssembly.Instance(new WebAssembly.Module(bytes), { 'fjs:l0': h.imports })

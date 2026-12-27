@@ -8,9 +8,12 @@ import { emit } from '../wasm/module.f.js'
 import { compose, disjoint, packetA, packetB, packet, left } from './module.f.js'
 import { readyOf, wasmChecked } from '../pipeline/module.f.js'
 
+/** What the WASM emitter reads of a module. */
+const readyWasm = readyOf(wasmChecked)
+
 const sample = () => compose(false)
 /** @type {(m: Module) => ReturnType<typeof emit>} */
-const wasm = m => emit(assertOk(readyOf(wasmChecked)(assertOk(inline(m)))))
+const wasm = m => emit(assertOk(readyWasm(assertOk(inline(m)))))
 
 export const proof = {
     layouts: () => {

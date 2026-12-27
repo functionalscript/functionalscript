@@ -35,6 +35,18 @@ import { emit, emitUnits } from './module.f.js'
 import { modules } from './testlib.f.js'
 import { cChecked, ownedReadyOf, readyOf, wasmChecked } from '../pipeline/module.f.js'
 
+/** What the WASM emitter reads of a module that has its own `dup` and `drop`. */
+const ownedWasm = ownedReadyOf(wasmChecked)
+
+/** What the WASM emitter reads of a module. */
+const readyWasm = readyOf(wasmChecked)
+
+/** What the C emitter reads of a module that has its own `dup` and `drop`. */
+const ownedC = ownedReadyOf(cChecked)
+
+/** What the C emitter reads of a module. */
+const readyC = readyOf(cChecked)
+
 /** The compilers of the host that the proofs build with: clang and gcc, where each answers `--version`. */
 const compilers = process.platform === 'win32' ? [] : ['clang', 'gcc'].filter(cc => spawnSync(cc, ['--version']).status === 0)
 
@@ -141,7 +153,7 @@ const wordOf = (m, t) => {
  * @type {(m: Module, cases: readonly (readonly [string, readonly Type[], readonly Type[], readonly (bigint | number)[]])[], reasons: boolean, init: boolean) => readonly string[]}
  */
 const wasmAnswers = (m, cases, reasons, init) => {
-    const compiled = new WebAssembly.Module(new Uint8Array(write(emitWasm(assertOk(ownedReadyOf(wasmChecked)(m)), false, reasons))))
+    const compiled = new WebAssembly.Module(new Uint8Array(write(emitWasm(assertOk(ownedWasm(m)), false, reasons))))
     // A module that imports the memory gets one of a page, as the WASM emitter's proofs give it, and so does its C, and
     // `data_base` is where the C emitter puts the data segment. A module whose proofs run here imports nothing else.
     const memory = new WebAssembly.Memory({ initial: 1 })
@@ -174,7 +186,7 @@ const wasmAnswers = (m, cases, reasons, init) => {
  * @type {(m: Module, reasons?: boolean, init?: boolean) => () => void}
  */
 const runs = (m, reasons = false, init = true) => () => {
-    const ready = assertOk(ownedReadyOf(cChecked)(m))
+    const ready = assertOk(ownedC(m))
     const { module: checked } = ready
     const exported = new Set(m.exports)
     const cases = checked.functions.flatMap(([name, f]) => {
@@ -225,7 +237,7 @@ const ranBy = (source, others = []) => {
  * the host installed before: here one that writes `theirs` and ends.
  */
 const faults = () => {
-    const text = assertOk(emit(assertOk(ownedReadyOf(cChecked)(modules.outside))))
+    const text = assertOk(emit(assertOk(ownedC(modules.outside))))
     const source = [
         text,
         '#include <unistd.h>',
@@ -256,7 +268,7 @@ const faults = () => {
  * sent ends the process too.
  */
 const sent = () => {
-    const text = assertOk(emit(assertOk(ownedReadyOf(cChecked)(modules.outside))))
+    const text = assertOk(emit(assertOk(ownedC(modules.outside))))
     const source = [
         text,
         '#include <sys/wait.h>',
@@ -306,7 +318,7 @@ const sent = () => {
 
 /** A debug build traps on a load past the memory whose value nothing uses, which a C compiler may drop in a release build. */
 const unusedLoad = () => {
-    const text = assertOk(emit(assertOk(ownedReadyOf(cChecked)(modules.outside)), true))
+    const text = assertOk(emit(assertOk(ownedC(modules.outside)), true))
     const source = [
         text,
         'static sigjmp_buf trapped;',
@@ -377,7 +389,7 @@ const steps = [
  * @type {() => string}
  */
 const recoveredByWasm = () => {
-    const compiled = new WebAssembly.Module(new Uint8Array(write(emitWasm(assertOk(readyOf(wasmChecked)(client)), false, true))))
+    const compiled = new WebAssembly.Module(new Uint8Array(write(emitWasm(assertOk(readyWasm(client)), false, true))))
     /** @type {string[]} */
     const out = []
     let failing = false
@@ -421,7 +433,7 @@ const recoveredByWasm = () => {
  * failure of the host is `fjs_fail`.
  */
 const recovery = () => {
-    const text = assertOk(emit(assertOk(readyOf(cChecked)(client))))
+    const text = assertOk(emit(assertOk(readyC(client))))
     const source = [
         text,
         'static int failing = 0;',

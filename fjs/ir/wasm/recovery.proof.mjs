@@ -12,6 +12,9 @@ import { emit } from './module.f.js'
 import { call, f64, fn, let_, mayFail, misuse, own, sealed, signature, trap } from '../module.f.js'
 import { readyOf, wasmChecked } from '../pipeline/module.f.js'
 
+/** What the WASM emitter reads of a module. */
+const readyWasm = readyOf(wasmChecked)
+
 const resource = sealed('External', 'handle')
 const open = call('External', 'open', [])
 
@@ -36,7 +39,7 @@ const client = {
     exports: ['transfer', 'parent', 'trap', 'misuse'],
 }
 
-const compiled = () => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(readyOf(wasmChecked)(client))))))
+const compiled = () => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(readyWasm(client))))))
 
 const failure = new Error('provider failure')
 const busy = new Error('outstanding obligation')

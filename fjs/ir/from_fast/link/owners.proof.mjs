@@ -32,6 +32,9 @@ import { readL1 } from '../bundle/module.mjs'
 import { errorTable } from './module.f.js'
 import { readyOf, wasmChecked } from '../../pipeline/module.f.js'
 
+/** What the WASM emitter reads of a module. */
+const readyWasm = readyOf(wasmChecked)
+
 const here = (/** @type {string} */ path) => new URL(path, import.meta.url)
 
 /** Reads of strings, bigints, arrays and objects, identity, calls of nested host functions, a call that throws and one that builds and abandons what it made. */
@@ -67,7 +70,7 @@ const compiled = debug => {
     const l1 = assertOk(lower(l1Whole, l1Runtime(errors))(l1Source.fast, l1Source.imports))
     const { fast, imports } = assertOk(sourceOf(text))
     const program = assertOk(lower({}, { ...l1Runtime(errors), l1, debug })(fast, imports))
-    return new WebAssembly.Module(new Uint8Array(write(emit(assertOk(readyOf(wasmChecked)(program))))))
+    return new WebAssembly.Module(new Uint8Array(write(emit(assertOk(readyWasm(program))))))
 }
 
 /** The release program, then the debug one, each compiled once. */

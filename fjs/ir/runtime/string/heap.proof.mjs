@@ -37,8 +37,11 @@ import { concat, substring, unit } from './model/module.f.js'
 import { isShort, pack } from './short.f.js'
 import { readyOf, wasmChecked } from '../../pipeline/module.f.js'
 
+/** What the WASM emitter reads of a module. */
+const readyWasm = readyOf(wasmChecked)
+
 /** A module's WebAssembly module, after the lifetime pass, compiled once. @type {(m: Module) => WebAssembly.Module} */
-const compile = m => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(readyOf(wasmChecked)(m))))))
+const compile = m => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(readyWasm(m))))))
 
 /** The release arena's, the debug arena's, the paged heap's, the debug paged heap's, String's and Any's WebAssembly modules. */
 const releaseArena = compile(release)

@@ -24,6 +24,9 @@ import { admitHostObjects, dropAdmitted, isIrObjectBits, jsHost, plainObject } f
 import { jsTestHost, loadCounting } from './test/module.mjs'
 import { ownedReadyOf, wasmChecked } from '../../pipeline/module.f.js'
 
+/** What the WASM emitter reads of a module that has its own `dup` and `drop`. */
+const ownedWasm = ownedReadyOf(wasmChecked)
+
 const string = only(any, 'string')
 
 /** An i64 as the WebAssembly JavaScript API passes one. @type {(b: bigint) => bigint} */
@@ -51,7 +54,7 @@ const cells = h => h.live().map(([k, count]) => `${k}:${count}`).join()
  * @type {(params: readonly Param[], result: Type, body: Term, values: readonly unknown[]) => { readonly f: Function, readonly h: Counting }}
  */
 const load = (params, result, body, values) => {
-    const ready = assertOk(ownedReadyOf(wasmChecked)({ imports: l0, functions: [['f', fn(params, result, body)]], exports: ['f'] }))
+    const ready = assertOk(ownedWasm({ imports: l0, functions: [['f', fn(params, result, body)]], exports: ['f'] }))
     const bytes = new Uint8Array(write(emit(ready)))
     assert(WebAssembly.validate(bytes))
     const h = jsTestHost(values)
@@ -591,7 +594,7 @@ export const proof = {
         const text = only(any, 'string', 'undefined')
         /** @type {(c: string, length: number) => Term} */
         const make = (c, length) => call('Functions', 'make_function', [codeOf(c), get('fr'), index(length), get('t')])
-        const ready = assertOk(ownedReadyOf(wasmChecked)({
+        const ready = assertOk(ownedWasm({
             imports: l0,
             functions: [
                 // the item 1 of its frame
@@ -672,7 +675,7 @@ export const proof = {
     // One compiled module loaded twice: two instances, each on its own host, whose cells are apart (one-loader L1b).
     // The loader keeps the first values, so a host shows only the result it has not dropped yet.
     loadTwice: () => {
-        const ready = assertOk(ownedReadyOf(wasmChecked)({ imports: l0, functions: [['f', fn([['a', string]], string, concat(a, a))]], exports: ['f'] }))
+        const ready = assertOk(ownedWasm({ imports: l0, functions: [['f', fn([['a', string]], string, concat(a, a))]], exports: ['f'] }))
         const compiled = new WebAssembly.Module(new Uint8Array(write(emit(ready))))
         const one = loadCounting(compiled, ['ab'])
         const two = loadCounting(compiled, ['cd', 'e'])

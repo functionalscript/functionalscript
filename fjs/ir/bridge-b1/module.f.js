@@ -35,6 +35,9 @@ import { compose } from '../providers-v3/module.f.js'
 import { emit } from '../wasm/module.f.js'
 import { readyOf, wasmChecked } from '../pipeline/module.f.js'
 
+/** What the WASM emitter reads of a module. */
+const readyWasm = readyOf(wasmChecked)
+
 /** The `name` of a WASM import or export, a property that FunctionalScript reads only by entry. @type {(x: { readonly name: string }) => string} */
 const nameOf = x => assertNotNullish(entry(x, 'name'))
 
@@ -235,7 +238,7 @@ export const gate = registry => ({ nodes, links }) => {
  * @type {(inlined: boolean) => (m: Module) => Result<WasmModule, string>}
  */
 export const pipeline = inlined => m =>
-    mapOk(emit)(okThen(readyOf(wasmChecked))(inlined ? inline(m) : ok(m)))
+    mapOk(emit)(okThen(readyWasm)(inlined ? inline(m) : ok(m)))
 
 /** The type of the function `index` of a WASM module, `undefined` where it is an import. @type {(w: WasmModule, index: number) => FuncType | undefined} */
 const funcType = (w, index) => {

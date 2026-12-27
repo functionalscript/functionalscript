@@ -27,6 +27,9 @@ import { checkedWithArrays } from '../containers/module.f.js'
 import { aloneRows, functions, heapNames } from './module.f.js'
 import { readyOf, wasmChecked } from '../../pipeline/module.f.js'
 
+/** What the WASM emitter reads of a module. */
+const readyWasm = readyOf(wasmChecked)
+
 /** A module that holds only the heap-free number rows. */
 const alone = {
     imports: [],
@@ -35,7 +38,7 @@ const alone = {
 }
 
 /** A module's WebAssembly module, after the lifetime pass, compiled once. @type {(m: import('../../types.ts').Module) => WebAssembly.Module} */
-const compile = m => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(readyOf(wasmChecked)(m))))))
+const compile = m => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(readyWasm(m))))))
 
 const compiled = compile(alone)
 const debugHeap = compile(checkedPaged)

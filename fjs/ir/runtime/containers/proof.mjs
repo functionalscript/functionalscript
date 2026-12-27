@@ -36,7 +36,10 @@ import { IR_ARRAY, checkedWithArrays, withArrays } from './module.f.js'
 import { readyOf, wasmChecked, wasmRelease } from '../../pipeline/module.f.js'
 
 /** A module's WebAssembly module, through the chain of a profile, compiled once. @type {(profile: Profile) => (m: Module) => WebAssembly.Module} */
-const compile = profile => m => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(readyOf(profile)(m))))))
+const compile = profile => {
+    const ready = readyOf(profile)
+    return m => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(ready(m))))))
+}
 
 const checked = compile(wasmChecked)
 const release = compile(wasmRelease)

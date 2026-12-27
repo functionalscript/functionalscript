@@ -26,6 +26,9 @@ import { emit } from '../../wasm/module.f.js'
 import { load, loadProgram } from './load.mjs'
 import { readyOf, wasmChecked } from '../../pipeline/module.f.js'
 
+/** What the WASM emitter reads of a module. */
+const readyWasm = readyOf(wasmChecked)
+
 /**
  * A module whose only import is the function `module.name`.
  *
@@ -80,7 +83,7 @@ const withL1 = () => {
  */
 const programOf = runtime => text => {
     const { fast, imports } = assertOk(sourceOf(text))
-    return new WebAssembly.Module(Uint8Array.from(write(emit(assertOk(readyOf(wasmChecked)(assertOk(lower({}, runtime)(fast, imports))))))))
+    return new WebAssembly.Module(Uint8Array.from(write(emit(assertOk(readyWasm(assertOk(lower({}, runtime)(fast, imports))))))))
 }
 
 /**

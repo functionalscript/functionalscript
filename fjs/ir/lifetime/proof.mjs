@@ -28,6 +28,9 @@ import { edges, held, product, run, trap } from '../wasm/testlib.mjs'
 import { lifetime } from './module.f.js'
 import { ownedChainOf, ownedReadyOf, run as runChain, wasmChecked } from '../pipeline/module.f.js'
 
+/** What the WASM emitter reads of a module that has its own `dup` and `drop`. */
+const ownedWasm = ownedReadyOf(wasmChecked)
+
 const string = only(any, 'string')
 
 /** A module of plain IR over L0 that exports `f`, with any more functions before it. @type {(params: readonly Param[], result: Type, body: Term, more?: Module['functions']) => Module} */
@@ -250,6 +253,6 @@ export const proof = {
         const m = module_([['c', u(16)]], u(31), let_('s', fromUnit(c), s => length(s)))
         // The chain of the first has the checker without its owned stage, which would refuse the leak.
         assertEq(leftAfter(assertOk(runChain({ ...ownedChainOf(wasmChecked), check: ['check', checkPlain] })(m)), [0x61]), '0:1')
-        assertEq(leftAfter(assertOk(ownedReadyOf(wasmChecked)(owned(m))), [0x61]), '')
+        assertEq(leftAfter(assertOk(ownedWasm(owned(m))), [0x61]), '')
     },
 }

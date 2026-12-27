@@ -32,6 +32,9 @@ import { readL1 } from '../bundle/module.mjs'
 import { errorTable } from './module.f.js'
 import { readyOf, wasmChecked } from '../../pipeline/module.f.js'
 
+/** What the WASM emitter reads of a module. */
+const readyWasm = readyOf(wasmChecked)
+
 const here = (/** @type {string} */ path) => new URL(path, import.meta.url)
 
 /** A program of each bigint operator that Any answers, one that it does not, and an array that holds a bigint. @type {string} */
@@ -109,7 +112,7 @@ const compiledOf = text => {
     const l1 = assertOk(lower(l1Whole, l1Runtime(errors))(l1Source.fast, l1Source.imports))
     const { fast, imports } = assertOk(sourceOf(text))
     const program = assertOk(lower({}, { ...l1Runtime(errors), l1, debug: true })(fast, imports))
-    return new WebAssembly.Module(new Uint8Array(write(emit(assertOk(readyOf(wasmChecked)(program))))))
+    return new WebAssembly.Module(new Uint8Array(write(emit(assertOk(readyWasm(program))))))
 }
 
 /** The program. */

@@ -130,6 +130,9 @@ import { l1, l1Arith, l1Builders, l1Coerce, l1Get, l1Iterable, l1Runtime, l1Thro
 import { runtime, sourceOf } from './l1/source/module.f.js'
 import { ownedReadyOf, wasmChecked } from '../pipeline/module.f.js'
 
+/** What the WASM emitter reads of a module that has its own `dup` and `drop`. */
+const ownedWasm = ownedReadyOf(wasmChecked)
+
 /** The module that the lowering makes of a module's text, read from `url`, for the functions that `table` names, over the runtime `r`. @type {(url: URL, table: Parameters<typeof lower>[0], r?: Parameters<typeof lower>[1]) => Module} */
 const fromText = (url, table, r = null) => {
     const { fast, imports } = assertOk(sourceOf(readFileSync(url, 'utf8')))
@@ -505,7 +508,7 @@ const runPrograms = (m, originals, abandons) => {
  * @type {(m: Module, name: string, times: number) => number}
  */
 const grown = (m, name, times) => {
-    const compiled = new WebAssembly.Module(new Uint8Array(write(emit(assertOk(ownedReadyOf(wasmChecked)(m))))))
+    const compiled = new WebAssembly.Module(new Uint8Array(write(emit(assertOk(ownedWasm(m))))))
     const loaded = loadAdmitting((values, { data, scratch, entries }) => jsTestHost(values, data, entries, emitA, scratch))
     const { exports, host } = loaded(compiled, [])
     const f = /** @type {() => bigint} */ (exports[name])

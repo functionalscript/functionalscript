@@ -52,6 +52,9 @@ import { emit } from './module.f.js'
 import { layoutOf } from './layout.mjs'
 import { ownedReadyOf, wasmChecked } from '../pipeline/module.f.js'
 
+/** What the WASM emitter reads of a module that has its own `dup` and `drop`. */
+const ownedWasm = ownedReadyOf(wasmChecked)
+
 export { layoutOf }
 
 /**
@@ -373,7 +376,7 @@ const agrees = given => (got, expected) => got[0] === 'trapped'
  * @type {(m: Module, twins: StringMap<_Twin>, inputs: StringMap<readonly (readonly _Value[])[]>, abandons?: readonly string[]) => void}
  */
 export const run = (m, twins, inputs, abandons = []) => {
-    const ready = assertOk(ownedReadyOf(wasmChecked)(m))
+    const ready = assertOk(ownedWasm(m))
     const { module: checked } = ready
     const bytes = new Uint8Array(write(emit(ready)))
     assert(WebAssembly.validate(bytes))

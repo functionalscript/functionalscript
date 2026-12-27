@@ -26,8 +26,11 @@ import { write } from '../../media/wasm/binary/write/module.f.js'
 import { parse } from '../../media/wasm/binary/parse/module.f.js'
 import { ownedReadyOf, wasmChecked } from '../pipeline/module.f.js'
 
+/** What the WASM emitter reads of a module that has its own `dup` and `drop`. */
+const ownedWasm = ownedReadyOf(wasmChecked)
+
 /** @type {(m: Module) => ReturnType<typeof emit>} */
-const emitted = m => emit(assertOk(ownedReadyOf(wasmChecked)(m)), false)
+const emitted = m => emit(assertOk(ownedWasm(m)), false)
 
 /** The instructions of a module's first function, one after another. @type {(m: Module) => string} */
 const body = m => emitted(m).functions[0].body.map(x => x.join(' ')).join(', ')
@@ -54,7 +57,7 @@ export const proof = {
     // Reused locals: the loops fixture takes fewer locals than each value's own, and runs the same instructions
     // but for the locals' indices.
     reused: () => {
-        const ready = assertOk(ownedReadyOf(wasmChecked)(loops))
+        const ready = assertOk(ownedWasm(loops))
         const own = emit(ready, false).functions
         const fewer = emit(ready).functions
         /** @type {(fs: typeof own) => number} */
@@ -2052,7 +2055,7 @@ export const proof = {
     "",
     ].join('\n')),
     // A debug build: each trap stores its site's code in `trap_reason` before it traps, and `fjs.traps` holds the sites.
-    trapReasons: () => assertEq(wat(emit(assertOk(ownedReadyOf(wasmChecked)(trapSites)), false, true)), [
+    trapReasons: () => assertEq(wat(emit(assertOk(ownedWasm(trapSites)), false, true)), [
     "(module",
     "  (type (;0;) (func (param f64) (result f64)))",
     "  (global $trap_reason (;0;) (mut i32) i32.const 0)",
@@ -2107,7 +2110,7 @@ export const proof = {
     ].join('\n')),
     // A read of a guarded constant before `init` is a site of the function that reads it.
     trapGuarded: () => {
-        const traps = emit(assertOk(ownedReadyOf(wasmChecked)(guarded)), false, true).customs.flatMap(({ content }) => content[0] === 'raw' && content[1] === trapsName ? [content[2]] : [])
+        const traps = emit(assertOk(ownedWasm(guarded)), false, true).customs.flatMap(({ content }) => content[0] === 'raw' && content[1] === trapsName ? [content[2]] : [])
         assertEq(toJson(assertOk(fromSections(traps))), '[["later","k read before init"],["readK","k read before init"]]')
     },
     // A release build of the same module traps alone.
@@ -2117,7 +2120,7 @@ export const proof = {
     sectionOrder: () => {
         assertEq(places(write(emitted(literals))), '[["data","name"],["data","fjs.layout"]]')
         assertEq(places(write(emitted(addressing))), '[["data","name"],["data","fjs.layout"]]')
-        assertEq(places(write(emit(assertOk(ownedReadyOf(wasmChecked)(trapSites)), false, true))), '[["data","name"],["data","fjs.traps"]]')
+        assertEq(places(write(emit(assertOk(ownedWasm(trapSites)), false, true))), '[["data","name"],["data","fjs.traps"]]')
         assertEq(places(write(emitted(samples))), '[["code","name"]]')
     },
     // A module that has no constants has no `init`.

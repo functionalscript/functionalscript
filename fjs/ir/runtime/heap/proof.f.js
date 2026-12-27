@@ -22,6 +22,9 @@ import { emit } from '../../wasm/module.f.js'
 import { checkedPaged, counted, debugIface, iface, module, paged } from './module.f.js'
 import { ownedReadyOf, wasmChecked } from '../../pipeline/module.f.js'
 
+/** What the WASM emitter reads of a module that has its own `dup` and `drop`. */
+const ownedWasm = ownedReadyOf(wasmChecked)
+
 /** The interface's functions by name. */
 const names = iface.functions.map(([k]) => k)
 
@@ -30,7 +33,7 @@ const debugNames = debugIface.functions.map(([k]) => k)
 
 /** The WAT of a module's function `name`. @type {(m: Module, name: string) => string} */
 const wat = (m, name) => {
-    const ready = assertOk(ownedReadyOf(wasmChecked)(m))
+    const ready = assertOk(ownedWasm(m))
     const k = ready.module.functions.findIndex(([f]) => f === name)
     return functions(emit(ready))[Number(k)]
 }

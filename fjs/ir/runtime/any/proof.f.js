@@ -19,12 +19,15 @@ import { emit } from '../../wasm/module.f.js'
 import { checked, checkedWithHeap, heapModules, iface, irRefOf, module, withHeap } from './module.f.js'
 import { readyOf, wasmChecked } from '../../pipeline/module.f.js'
 
+/** What the WASM emitter reads of a module. */
+const readyWasm = readyOf(wasmChecked)
+
 /** @type {(m: import('../../types.ts').Module) => string} */
-const emittedWat = m => wat(emit(assertOk(readyOf(wasmChecked)(m))))
+const emittedWat = m => wat(emit(assertOk(readyWasm(m))))
 
 /** The WAT of a module's function `name`, after the lifetime pass. @type {(m: import('../../types.ts').Module, name: string) => string} */
 const watOf = (m, name) => {
-    const ready = assertOk(readyOf(wasmChecked)(m))
+    const ready = assertOk(readyWasm(m))
     const k = ready.module.functions.findIndex(([f]) => f === name)
     return functions(emit(ready))[Number(k)]
 }

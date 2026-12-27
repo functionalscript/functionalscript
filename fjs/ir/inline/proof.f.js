@@ -18,6 +18,9 @@ import { emit } from '../wasm/module.f.js'
 import { inline, inlineHooks } from './module.f.js'
 import { guarded } from '../testlib.f.js'
 
+/** What the WASM emitter reads of a module. */
+const readyWasm = readyOf(wasmChecked)
+
 const one = lit(f64c, 1)
 
 /** `x + 1`, which every module here inlines. */
@@ -293,7 +296,7 @@ export const proof = {
         assertEq(out.functions.map(([k]) => k).join(' '), m.functions.map(([k]) => k).join(' '))
         assertEq(out.functions.flatMap(([, f]) => selfCalls(f.body)).filter(k => k === 'dup' || k === 'drop').join(' '), '')
         // The emitter takes the copies, which the pipeline writes for it.
-        emit(assertOk(readyOf(wasmChecked)(anyInlined())))
+        emit(assertOk(readyWasm(anyInlined())))
     },
     // A copy of a hook is written into terms of every kind, and the module still emits.
     hookShapes: () => {
@@ -318,7 +321,7 @@ export const proof = {
         const after = selfCalls(assertNotNullish(out.functions.find(([k]) => k === 'shape'))[1].body)
         assertEq(before.includes('drop'), true)
         assertEq(after.includes('drop'), false)
-        emit(assertOk(readyOf(wasmChecked)(assertOk(inline(hinted)))))
+        emit(assertOk(readyWasm(assertOk(inline(hinted)))))
     },
     // A module with no hook hinted is left as it is.
     noHooks: () => {

@@ -20,6 +20,9 @@ import { readL1 } from '../../../ir/from_fast/bundle/module.mjs'
 import { emit } from '../../../ir/wasm/module.f.js'
 import { readyOf, wasmChecked } from '../../../ir/pipeline/module.f.js'
 
+/** What the WASM emitter reads of a module. */
+const readyWasm = readyOf(wasmChecked)
+
 /** A path from the repository's root, as a URL. @type {(path: string) => URL} */
 export const here = path => new URL(`../../../../${path}`, import.meta.url)
 
@@ -45,5 +48,5 @@ const runtime = { ...l1Runtime(errors), l1: assertOk(lower(l1Whole, l1Runtime(er
  * @type {(name: string) => Uint8Array<ArrayBuffer>}
  */
 export const programBytes = name => {
-    return new Uint8Array(write(emit(assertOk(readyOf(wasmChecked)(fromText(here(`fjs/nanvm/demos/${name}/ir.f.js`), {}, runtime))))))
+    return new Uint8Array(write(emit(assertOk(readyWasm(fromText(here(`fjs/nanvm/demos/${name}/ir.f.js`), {}, runtime))))))
 }

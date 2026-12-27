@@ -34,6 +34,9 @@ import { addressing, arrays, bits, constants, corners, counter, counting, guarde
 import { edges, held, product, run, spellings, trap } from './testlib.mjs'
 import { ownedReadyOf, wasmChecked } from '../pipeline/module.f.js'
 
+/** What the WASM emitter reads of a module that has its own `dup` and `drop`. */
+const ownedWasm = ownedReadyOf(wasmChecked)
+
 // arrays
 
 /** @type {(k: Term) => Term} */
@@ -361,7 +364,7 @@ const inputs = {
 /** Compile a fixture for direct instantiation, without the runtime host.
  * @type {(m: Module) => WebAssembly.Module}
  */
-export const compiledOf = m => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(ownedReadyOf(wasmChecked)(m))))))
+export const compiledOf = m => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(ownedWasm(m))))))
 
 /**
  * What a call throws, `null` where it returns: an engine's refusal or trap,

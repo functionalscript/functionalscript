@@ -27,8 +27,11 @@ import { counted, module } from './module.f.js'
 import { byAddress } from './testlib.mjs'
 import { ownedReadyOf, wasmChecked } from '../../pipeline/module.f.js'
 
+/** What the WASM emitter reads of a module that has its own `dup` and `drop`. */
+const ownedWasm = ownedReadyOf(wasmChecked)
+
 /** A module's WebAssembly module, compiled once. @type {(m: Module) => WebAssembly.Module} */
-const compile = m => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(ownedReadyOf(wasmChecked)(m))))))
+const compile = m => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(ownedWasm(m))))))
 
 /** The release arena's and the debug arena's WebAssembly modules. */
 const release = compile(module)

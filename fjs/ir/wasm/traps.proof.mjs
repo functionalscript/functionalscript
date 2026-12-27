@@ -19,8 +19,11 @@ import { emit } from './module.f.js'
 import { compiledOf, thrown } from './proof.mjs'
 import { ownedReadyOf, wasmChecked } from '../pipeline/module.f.js'
 
+/** What the WASM emitter reads of a module that has its own `dup` and `drop`. */
+const ownedWasm = ownedReadyOf(wasmChecked)
+
 /** A debug build of `m`: each trap stores its site's code. @type {(m: Module) => WebAssembly.Module} */
-const debugOf = m => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(ownedReadyOf(wasmChecked)(m)), true, true))))
+const debugOf = m => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(ownedWasm(m)), true, true))))
 
 /**
  * The module of `m`, made, and what the text of its trap is after `f`

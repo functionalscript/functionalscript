@@ -15,8 +15,14 @@ import { hosted, made, modules } from './testlib.f.js'
 import { cChecked, ownedReadyOf, wasmChecked } from '../pipeline/module.f.js'
 import { emit, emitUnits, header, isUnitName, memoryPrelude, prelude } from './module.f.js'
 
+/** What the WASM emitter reads of a module that has its own `dup` and `drop`. */
+const ownedWasm = ownedReadyOf(wasmChecked)
+
+/** What the C emitter reads of a module that has its own `dup` and `drop`. */
+const ownedC = ownedReadyOf(cChecked)
+
 /** What the pass pipeline answers for a module whose author wrote each `dup` and `drop`, for a build as C that keeps every test. @type {(m: Module) => Ready} */
-const ready = m => assertOk(ownedReadyOf(cChecked)(m))
+const ready = m => assertOk(ownedC(m))
 
 /** The C text of a module that the checker takes. @type {(m: Module) => string} */
 const text = m => assertOk(emit(ready(m)))
@@ -1762,7 +1768,7 @@ export const proof = {
         },
         // What the pipeline made ready for another target is refused, by the module's C and by its header.
         target: () => {
-            const other = assertOk(ownedReadyOf(wasmChecked)({ imports: [], functions: [['f', same]], exports: ['f'] }))
+            const other = assertOk(ownedWasm({ imports: [], functions: [['f', same]], exports: ['f'] }))
             assertEq(assertError(emit(other)), 'a module made ready for wasm: not in the C emitter')
             assertEq(assertError(header(other)), 'a module made ready for wasm: not in the C emitter')
         },

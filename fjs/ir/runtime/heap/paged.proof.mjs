@@ -31,6 +31,9 @@ import { byAddress } from './testlib.mjs'
 import { DYN_REF } from '../box/module.f.js'
 import { ownedReadyOf, wasmChecked } from '../../pipeline/module.f.js'
 
+/** What the WASM emitter reads of a module that has its own `dup` and `drop`. */
+const ownedWasm = ownedReadyOf(wasmChecked)
+
 /**
  * The box of a reference into the IR heap whose block's token is `t`, as
  * Any hands it to `root`: an array's nibble, 11, though the Heap reads
@@ -41,7 +44,7 @@ import { ownedReadyOf, wasmChecked } from '../../pipeline/module.f.js'
 const ir = t => DYN_REF | 11n << 48n | t
 
 /** The paged heap's WebAssembly module and the debug paged heap's, which tags, each compiled once. */
-const [compiled, tagging] = [paged, checkedPaged].map(m => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(ownedReadyOf(wasmChecked)(m)))))))
+const [compiled, tagging] = [paged, checkedPaged].map(m => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(ownedWasm(m)))))))
 
 /**
  * A paged heap on a memory of one page that may grow to `most`, after
