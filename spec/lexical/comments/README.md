@@ -62,6 +62,7 @@ This page's example is a function of one number — a line comment, a JSDoc comm
 ```js
 // a line comment runs to the end of the line
 
+/** @type {(...a: readonly number[]) => number} */
 export default (...a) => /* a block comment */ a[0] * 2;
 ```
 
