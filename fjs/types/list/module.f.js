@@ -41,12 +41,9 @@ export const fromArray =
         return at(0)
     }
 
-/** {@link concat} with both lists at once. @type {<T>(head: List<T>, tail: List<T>) => List<T>} */
-export const append = (head, tail) =>
-    tail === null ? head : ({ head, tail })
-
 /** @type {<T>(head: List<T>) => (tail: List<T>) => List<T>} */
-export const concat = head => tail => append(head, tail)
+export const concat = head => tail =>
+    tail === null ? head : ({ head, tail })
 
 /**
  * The items of an array in cells of their own, in their order, before the

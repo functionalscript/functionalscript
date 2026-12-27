@@ -25,7 +25,7 @@ import { error, ok, unwrap } from '../../../types/result/module.f.js'
 import {
     badPortCode, badPortMessage, carriesNoBody, emptyHost, emptyHostError, fileSizeRefusal, ioError, isPort, lexicalFileModule, nodeCommands,
     notAFileCode, notAFileMessage, pumpCell, refusalMessage, refusedStatus, requestBody, requestBodyOffsetMessage,
-    responseGate, runnerResponse, windowRefusal,
+    responseGate, runnerResponse, utf8Chunks, windowRefusal,
 } from '../module.f.js'
 import { partialRun } from '../../mock/module.f.js'
 import { memoryInitial, memoryOperationMap } from '../../memory/module.f.js'
@@ -514,17 +514,17 @@ const import_ = readOperation((dir, path) => {
 
 const writeFileError = fail('invalid file')
 
-/** @type {(payload: Vec) => (dir: Dir, path: readonly string[]) => readonly [Dir, IoResult<void>]} */
+/** @type {(payload: readonly Vec[]) => (dir: Dir, path: readonly string[]) => readonly [Dir, IoResult<void>]} */
 const writeFileOp = payload => (dir, path) => {
     if (path.length !== 1) { return [dir, writeFileError] }
     const [name] = path
     const file = entryOf(dir, name)
     if (file !== undefined && !isBinFile(file)) { return [dir, writeFileError] }
-    dir = { ...dir, [name]: [payload] }
+    dir = { ...dir, [name]: payload }
     return [dir, okVoid]
 }
 
-/** @type {(payload: Vec) => (path: string) => (state: State) => readonly [State, IoResult<void>]} */
+/** @type {(payload: readonly Vec[]) => (path: string) => (state: State) => readonly [State, IoResult<void>]} */
 const writeFile = payload => mirrorsToHandles(operation(writeFileOp(payload)))
 
 const invalidPath = fail('invalid path')
@@ -1462,7 +1462,8 @@ const baseOperationMap = /** @type {const} */ ({
     },
     readFile,
     readdir: (path, { recursive }) => readdir(path, recursive === true)(path),
-    writeFile: (path, payload) => writeFile(payload)(path),
+    writeFile: (path, payload) => writeFile([payload])(path),
+    writeUtf8File: (path, text) => writeFile(utf8Chunks(text))(path),
     access,
     import: import_,
     rm,

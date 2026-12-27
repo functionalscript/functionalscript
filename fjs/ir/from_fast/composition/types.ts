@@ -1,3 +1,4 @@
+import type { Claim } from '../../runtime/claims/types.ts'
 import type { Module, Signature } from '../../types.ts'
 
 export type Component = {
@@ -11,6 +12,8 @@ export type Components = {
         readonly requiresTypeOf: Signature | null
     }
     readonly heap: Component
+    /** What the linked components claim of Any's word. */
+    readonly claims: readonly Claim[]
 }
 
 export type Providers = {

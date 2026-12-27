@@ -14,7 +14,7 @@
  * @import { Vec } from '../../../types/bit_vec/types.ts'
  */
 
-import { errorExit, log, mkdir, readdir, readFile, readWhole, resolveFileModule, rm, writeBytes, writeFile } from '../../../effects/node/module.f.js'
+import { errorExit, log, mkdir, readdir, readFile, readWhole, resolveFileModule, rm, writeBytes, writeFile, writeUtf8File } from '../../../effects/node/module.f.js'
 import { errorMessage, forEachStep, mapStep, pureOk, resultStep } from '../../../effects/module.f.js'
 import { utf8 } from '../../../text/module.f.js'
 import { nameOf } from '../../../types/object/name/module.f.js'
@@ -35,6 +35,7 @@ const commands = [
     ['mkdir', path => mkdir(path)],
     ['mkdir recursive', path => mkdir(path, { recursive: true })],
     ['writeFile', path => writeFile(path, data)],
+    ['writeUtf8File', path => writeUtf8File(path, 'x')],
     ['rm', rm],
 ]
 

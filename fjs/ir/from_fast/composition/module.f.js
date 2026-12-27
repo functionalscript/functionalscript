@@ -9,7 +9,11 @@
 import { assertNotNullish } from '../../../asserts/module.f.js'
 import { error, ok } from '../../../types/result/module.f.js'
 import { sameShape } from '../../check/module.f.js'
+import { undeclared } from '../../check/known/module.f.js'
 import { equal } from '../../module.f.js'
+import { hostKinds } from '../../runtime/any/module.f.js'
+import { unfit } from '../../runtime/claims/module.f.js'
+import { stock } from '../../runtime/claims/stock.f.js'
 import { checkedWithFunctions, withFunctions } from '../../runtime/functions/module.f.js'
 import { debugIface, checkedPaged, counted as countedHeap, module as releaseHeap, paged } from '../../runtime/heap/module.f.js'
 import { withHeap as stringWithHeap } from '../../runtime/string/heap.f.js'
@@ -28,9 +32,19 @@ const checkedPagedHeap = { label: 'checked paged heap', module: checkedPaged }
 /**
  * Check the selected Heap before any program linking or reachability pruning.
  * Its function definition supplies the shape and its export list grants access.
+ * Before that, the components' claims must be those of the selected Any:
+ * each a claim of its type, standing together, and giving the very shapes
+ * that it declares, which must be well formed. The root builds no
+ * declaration of its own to check
+ * ([declared-shapes.md](../../../../doc/sasha-gil/ir/declared-shapes.md), Claims).
  * @type {(components: Components) => Result<Providers, string>}
  */
-export const compose = ({ any, heap }) => {
+export const compose = ({ any, heap, claims }) => {
+    const def = any.component.module.defines?.types.find(([name]) => name === 'any')?.[1]
+    if (def === undefined) { return error(`${any.component.label} defines no type any`) }
+    // the claims are the selected Any's own, and what it declares for them is well formed
+    const unshaped = unfit(claims, def, hostKinds.map(([nibble]) => nibble)) ?? undeclared(def)
+    if (unshaped !== null) { return error(`the claims of ${any.component.label}'s word: ${unshaped}`) }
     const required = any.requiresTypeOf
     if (required !== null) {
         const fn = heap.module.functions.find(([name]) => name === 'type_of')
@@ -59,5 +73,5 @@ export const components = options => {
         ? (checked ? countedArena : releaseArena)
         : (checked ? checkedPagedHeap : pagedHeap)
     const any = checked ? checkedWithFunctions : withFunctions
-    return { any: { component: { label: checked ? 'checked Any' : 'Any', module: any }, requiresTypeOf: checked ? typeOf : null }, heap }
+    return { any: { component: { label: checked ? 'checked Any' : 'Any', module: any }, requiresTypeOf: checked ? typeOf : null }, heap, claims: stock }
 }

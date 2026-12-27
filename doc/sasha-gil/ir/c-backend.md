@@ -634,8 +634,18 @@ Its C is that of `compiler-wasm.mjs --target c`, byte for byte, on four
 programs: a one-line one, a small CLI (`--cli`), and the tokenizer with one
 round and with two. The one-line program takes 3.8 s in place of 8.1 s, since
 L1 is no longer parsed. The C host gained `rm`, which `writeFiles` performs
-where a write fails. Building `fjs/ir/build/main.f.js` through itself is
-next, and waits for the refusals of `fjs/ir` in its own lowering.
+where a write fails. Built through C, the
+command built itself again with no Node, to the same 70 files (2026-12-23,
+62 minutes, about 1.06 GB).
+
+`--target wasm` writes a WebAssembly module in place of the directory: the
+bytes that `compiler-wasm.mjs --out` writes. The emitter gives each function
+to the binary writer as soon as it is emitted, and the writer keeps it as bit
+vectors, a byte a byte, so that the build holds the instructions of one
+function at a time and no array of numbers as long as the file. With
+no Node, the command built through C wrote its own WebAssembly module, 37 MB,
+in 102 minutes and 1.8 GB, 16 minutes of them in the emitter, to Node's
+bytes (2026-12-23; with C units compiled without LTO or PGO).
 
 The earlier rough estimate was 2–3 weeks to M3. c1–c4 are about a week of
 emitter and host work. c5–c7 depend on lowering time: building the

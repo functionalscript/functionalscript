@@ -127,6 +127,8 @@ export const readdir = operation(
 
 export const writeFile = operation('writeFile', [string, vec], ioResult(nothing))
 
+export const writeUtf8File = operation('writeUtf8File', [string, string], ioResult(nothing))
+
 export const writeBytes = operation(
     'writeBytes', [string, number, vec], ioResult(nothing))
 
@@ -138,4 +140,4 @@ export const write = operation(
 export const read = operation('read', ['stdin'], opResult(or(number, null)))
 
 /** The operations described by this module, keyed by command. */
-export const operations = /** @type {const} */ ({ mkdir, readFile, resolveFileModule, readdir, writeFile, writeBytes, rm, write, read })
+export const operations = /** @type {const} */ ({ mkdir, readFile, resolveFileModule, readdir, writeFile, writeUtf8File, writeBytes, rm, write, read })

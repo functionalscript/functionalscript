@@ -12,14 +12,14 @@ import { runNodeEffect } from '../../effects/node/module.mjs'
 import { withTemporary } from '../../effects/node/testlib.mjs'
 import {
     directory, exclusive, files, handles, inflates, mkdirs, readWhole,
-    renames, resolution, rmOfADirectory, rmdirs, stats, thunks, windows, writeBytes,
+    renames, resolution, rmOfADirectory, rmdirs, stats, thunks, windows, writeBytes, writeUtf8File,
 } from '../../../nanvm/harness/fixtures/parity.mjs'
 
 // Keep the namespace's alphabetical export order when enumerating the corpus.
 /** @type {typeof import('../../../nanvm/harness/fixtures/parity.mjs')} */
 const parity = {
     directory, exclusive, files, handles, inflates, mkdirs, readWhole,
-    renames, resolution, rmOfADirectory, rmdirs, stats, thunks, windows, writeBytes,
+    renames, resolution, rmOfADirectory, rmdirs, stats, thunks, windows, writeBytes, writeUtf8File,
 }
 
 /** @type {(name: string) => (c: { readonly run: (root: string) => any, readonly expected: unknown }) => Promise<void>} */
