@@ -42,9 +42,9 @@ the source tree stays untouched.
       66 successful runs of 2026-12-25 to 2026-12-27, with about 177,000
       entries, `ci report` took a median of 44 to 50 seconds for the first
       check of most Linux and ARM jobs and 14 for the job record. On macOS
-      Intel the job record took 136. The reader decodes the pack index in
+      Intel the job record took 136. The reader decoded the pack index in
       JavaScript.
-- [ ] Add cache entries through native Git, as the coverage cache does.
+- [x] Add cache entries through native Git, as the coverage cache does.
 
 ### Related
 

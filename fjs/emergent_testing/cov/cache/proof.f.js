@@ -89,9 +89,9 @@ const cacheAt = (opts = options, root = repository()) => {
 /** @type {(cache: Cache, value?: Unknown) => Entry} */
 const entryOf = (cache, value = manifest) => assertOk(run(cache.prepare(value), [])[1])
 /** @type {(entry: Entry, oid?: string) => string} */
-const row = (entry, oid = tip) => `100644 blob ${oid}\t${entry.path}\u0000`
+const row = (entry, oid = tip) => `100644 blob ${oid}\t${entry.file.path}\u0000`
 /** @type {(entry: Entry, oid?: string) => string} */
-const blob = (entry, oid = tip) => `${oid} blob ${entry.byteLength}\n${entry.payload}\n`
+const blob = (entry, oid = tip) => `${oid} blob ${entry.file.byteLength}\n${entry.file.payload}\n`
 /** @type {(id?: string) => IoResult<ExecResult>} */
 const ref = (id = tip) => reply(`refs/heads/build-cache\u0000${id}\n`)
 /** @type {(state: State, path: string) => string} */
@@ -103,10 +103,10 @@ export const proof = /** @type {const} */ ({
         const a = entryOf(cache, { z: '雪\n😀', a: 1 })
         const b = entryOf(cache, { a: 1, z: '雪\n😀' })
         assertEq(a.key, b.key)
-        assertEq(a.path, b.path)
-        assertEq(a.payload, '{"a":1,"z":"雪\\n😀"}')
-        assertEq(a.byteLength, 23)
-        assertEq(a.path, `.cas/${a.key.slice(0, 2)}/${a.key.slice(2, 4)}/${a.key.slice(4)}`)
+        assertEq(a.file.path, b.file.path)
+        assertEq(a.file.payload, '{"a":1,"z":"雪\\n😀"}')
+        assertEq(a.file.byteLength, 23)
+        assertEq(a.file.path, `.cas/${a.key.slice(0, 2)}/${a.key.slice(2, 4)}/${a.key.slice(4)}`)
         assertStructurallySame(a.manifest, { z: '雪\n😀', a: 1 })
     },
     lookupBatchesAllEntriesWithoutAuthor: () => {
@@ -155,7 +155,7 @@ export const proof = /** @type {const} */ ({
             reply(`${tip} missing\n`),
             reply(blob(a).replace(' blob ', ' tree ')),
             reply(blob(a).replace(tip, other)),
-            reply(blob(a).replace(`blob ${a.byteLength}`, `blob ${a.byteLength + 1}`)),
+            reply(blob(a).replace(`blob ${a.file.byteLength}`, `blob ${a.file.byteLength + 1}`)),
             reply(blob(a).replace('雪', '雨')),
             reply(blob(a).slice(0, -1)),
             reply(`${blob(a)}extra`),
@@ -182,17 +182,17 @@ export const proof = /** @type {const} */ ({
         for (const response of /** @type {const} */ ([
             reply('', 'warning'), reply(row(a).slice(0, -1)), denied,
             .../** @type {const} */ ([
-                `100644 blob ${tip} ${a.path}\u0000`,
-                `100644 blob ${tip} extra\t${a.path}\u0000`,
-                `100755 blob ${tip}\t${a.path}\u0000`,
-                `100644 tree ${tip}\t${a.path}\u0000`,
-                `100644 blob bad\t${a.path}\u0000`,
+                `100644 blob ${tip} ${a.file.path}\u0000`,
+                `100644 blob ${tip} extra\t${a.file.path}\u0000`,
+                `100755 blob ${tip}\t${a.file.path}\u0000`,
+                `100644 tree ${tip}\t${a.file.path}\u0000`,
+                `100644 blob bad\t${a.file.path}\u0000`,
                 '100644 blob\t.cas/ab/cd/ef\u0000',
                 `100644 blob ${tip}\tnot-cas\u0000`,
                 `100644 blob ${tip}\t.cas/!!/cd/ef\u0000`,
                 `100644 blob ${tip}\t.cas/${a.key}\u0000`,
                 `${row(a)}\u0000`,
-                `100644 blob ${tip}\t${a.path}\textra\u0000`,
+                `100644 blob ${tip}\t${a.file.path}\textra\u0000`,
             ]).map(text => reply(text)),
         ])) { assertError(run(cache.lookup([a]), [ref(), response])[1]) }
     },
@@ -207,8 +207,8 @@ export const proof = /** @type {const} */ ({
         const input = imported?.options?.stdin ?? ''
         assert(input.startsWith('commit refs/heads/build-cache\n'))
         assert(input.includes(`from ${tip}\n`))
-        assert(input.includes(`M 100644 inline ${a.path}\ndata ${a.byteLength}\n${a.payload}\n`))
-        assert(input.includes(`M 100644 inline ${b.path}\ndata ${b.byteLength}\n${b.payload}\n`))
+        assert(input.includes(`M 100644 inline ${a.file.path}\ndata ${a.file.byteLength}\n${a.file.payload}\n`))
+        assert(input.includes(`M 100644 inline ${b.file.path}\ndata ${b.file.byteLength}\n${b.file.payload}\n`))
         assertEq(input.split('M 100644 inline ').length - 1, 2)
         assertEq(input.split('commit refs/heads/build-cache\n').length - 1, 1)
         assert(!input.includes('--force'))
@@ -264,8 +264,8 @@ export const proof = /** @type {const} */ ({
         assertEq(imports.length, 2)
         assert(imports[0].options?.stdin?.includes(`from ${tip}\n`) === true)
         assert(imports[1].options?.stdin?.includes(`from ${other}\n`) === true)
-        assert(imports[1].options?.stdin?.includes(a.path) === true)
-        assert(!imports[1].options?.stdin?.includes(b.path))
+        assert(imports[1].options?.stdin?.includes(a.file.path) === true)
+        assert(!imports[1].options?.stdin?.includes(b.file.path))
         const [complete, done] = run(cache.saveMany([a]), [ref(), reply(), reply(ident), denied, ref(other), reply(row(a))])
         assertOk(done)
         assertEq(calls(complete).filter(call => call.args.includes('fast-import')).length, 1)

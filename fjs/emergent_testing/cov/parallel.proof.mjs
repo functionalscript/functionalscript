@@ -22,7 +22,7 @@ import { ok, unwrap } from '../../types/result/module.f.js'
 import { _runPlan, _saveBatch } from './module.f.js'
 
 /** @type {(name: string) => Entry} */
-const entry = name => ({ manifest: { module: name }, key: name, path: `.cas/${name}`, payload: name, byteLength: name.length })
+const entry = name => ({ manifest: { module: name }, key: name, file: { path: `.cas/${name}`, payload: name, byteLength: name.length } })
 
 export const proof = /** @type {const} */ ({
     boundedBatchesDrainBeforePublication: async () => {
