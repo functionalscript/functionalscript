@@ -462,12 +462,14 @@ const moduleOf = (refKind, heap, block, holds, check = null) => {
             // Each is tests of the bits and one call, so that a call with a number, a boolean or a short string, which is
             // most calls, saves no register and enters no frame. A block of the IR heap goes on to `dup_block` or
             // `drop_block`, which count it, and its last owner from there to `drop_last`, which gives up what it holds.
+            // `drop_last` is written into no caller, in C neither: its body saves registers that the other drops, most
+            // of them, would save and restore for nothing.
             ['dup', fn([['b', u(64)]], u(64), dupOf(block, irRef))],
             ['drop', hint({ inline: 'always' }, fn([['b', u(64)]], unit, dropOf(block, irRef)))],
             ...(block === null ? [] : /** @type {const} */ ([
                 ['dup_block', fn([['b', u(64)]], u(64), b => let_('counted', call('Heap', 'dup', [block(b)]), () => b))],
                 ['drop_block', fn([['b', u(64)]], unit, b => boxOf(block, b, p => if_(call('Heap', 'drop', [p]), call('self', 'drop_last', [b, p]), make([]))))],
-                ['drop_last', fn([['b', u(64)], ['p', u(64)]], unit, lastOf(holds.released))],
+                ['drop_last', hint({ inline: 'never' }, fn([['b', u(64)], ['p', u(64)]], unit, lastOf(holds.released)))],
             ])),
             // L0's kind from the box: references (by `refKind`), which one mask tells and most values that a program
             // asks about are, then numbers, short bigints, short strings, and scalar tags.

@@ -223,7 +223,7 @@ export const proof = {
             'fn drop_block(b: u(64)) -> unit =',
             '    if Heap.drop(b) then drop_last(b, b) else {}',
             '',
-            'fn drop_last(b: u(64), p: u(64)) -> unit =',
+            'inline never fn drop_last(b: u(64), p: u(64)) -> unit =',
             '    Heap.free(p)',
         ].join('\n')))
         // the checked variant's parts take the block only where its box and its type are a string's, as its `kind`
@@ -266,7 +266,7 @@ export const proof = {
             '            misuse(\'not a value\')',
             '    if Heap.drop(p) then drop_last(b, p) else {}',
             '',
-            'fn drop_last(b: u(64), p: u(64)) -> unit =',
+            'inline never fn drop_last(b: u(64), p: u(64)) -> unit =',
             '    Heap.free(p)',
         ].join('\n')))
     },
