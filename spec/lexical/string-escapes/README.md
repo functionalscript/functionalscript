@@ -7,40 +7,34 @@ export default ["hello!", 'hello!'];
 A string is written between double or single quotes. The quote is a spelling,
 not part of the value, and every output writes the string between double quotes.
 
-## Double Quotes
+## Escape Sequences
 
-Between double quotes a string admits JSON's escapes, and `\u{…}`:
+| Escape | Denotes | Quotes |
+|--------|---------|--------|
+| `\"` | `"` | both |
+| `\'` | `'` | single only |
+| `\\` | `\` | both |
+| `\/` | `/` | both |
+| `\b`, `\f`, `\n`, `\r`, `\t` | backspace, form feed, line feed, carriage return, tab | both |
+| `\v` | U+000B, vertical tab | single only |
+| `\xHH` | exactly two hexadecimal digits: a UTF-16 code unit from U+0000 through U+00FF | single only |
+| `\uXXXX` | the UTF-16 code unit `XXXX` | both |
+| `\u{…}` | a code point ([below](#braced-unicode-escapes)) | both |
 
-| Escape | Denotes |
-|--------|---------|
-| `\"` | `"` |
-| `\\` | `\` |
-| `\/` | `/` |
-| `\b`, `\f`, `\n`, `\r`, `\t` | backspace, form feed, line feed, carriage return, tab |
-| `\uXXXX` | the UTF-16 code unit `XXXX` |
-| `\u{…}` | a code point ([below](#braced-unicode-escapes)) |
-
-An unescaped `"`, `\` or C0 control character (U+0000 through U+001F) does not
-stand between double quotes.
-
-## Single Quotes
-
-Between single quotes the delimiters are swapped: a `"` stands for itself, and
-`\'` escapes the apostrophe. Single quotes also add two escapes:
-
-| Escape | Denotes |
-|--------|---------|
-| `\'` | `'` |
-| `\xHH` | exactly two hexadecimal digits: a UTF-16 code unit from U+0000 through U+00FF |
-| `\v` | U+000B, vertical tab |
-
-Hexadecimal digits may use either case.
+Hexadecimal digits may use either case. A single-quoted string comes out
+between double quotes:
 
 | Single quotes | Double quotes |
 |---------------|---------------|
 | `'it\'s'` | `"it's"` |
 | `'\x41'` | `"A"` |
 | `'\v'` | `"\u000b"` |
+
+## Quotes
+
+Between double quotes, an unescaped `"`, `\` or C0 control character (U+0000
+through U+001F) does not stand. Between single quotes the delimiters are
+swapped: a `"` stands for itself, and the apostrophe is written `\'`.
 
 ## Braced Unicode Escapes
 
