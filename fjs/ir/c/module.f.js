@@ -1270,6 +1270,7 @@ const piecesOf = (ready, debug, linkage) => {
     const heads = m.functions.map(([name, f]) => `${at(name)(exported) !== null ? '' : linkage}${headOf(sealed, assertNotNullish(at(name)(own)).symbol, f)}`)
     const prototypes = m.functions.map(([name, { inline }], k) => {
         const effect = at(name)(effects)
+        /** @type {readonly string[]} */
         const attributes = [...(effect === null ? [] : [effect]), ...(inline === 'never' ? ['noinline'] : [])]
         return `${attributes.length === 0 ? '' : `__attribute__((${attributes.join(', ')})) `}${heads[Number(k)]};`
     })
