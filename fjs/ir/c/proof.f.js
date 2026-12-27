@@ -14,6 +14,7 @@ import { add, call, f64, fn, lit, own, sealed, signature, u, unit } from '../mod
 import { hosted, made, modules } from './testlib.f.js'
 import { cChecked, ownedReadyOf, wasmChecked } from '../pipeline/module.f.js'
 import { emit, emitUnits, header, isUnitName, memoryPrelude, prelude } from './module.f.js'
+import { generate } from '../../types/array/generate/module.f.js'
 
 /** What the WASM emitter reads of a module that has its own `dup` and `drop`. */
 const ownedWasm = ownedReadyOf(wasmChecked)
@@ -1769,11 +1770,12 @@ export const proof = {
         assertEq(parts.length, 3)
         const [first, second, third] = parts
         assert(first.startsWith('0(void) {\n    double v0_B;\n') && !second.includes('    double '), text)
-        const at = parts.map(x => x.split('\n').filter(l => l.startsWith('    fjsc_')))
-        assertEq(at[0][0], '    fjsc_0_s0 = v0_B;')
-        assertEq(at.flatMap(x => x).length, 1_100)
-        assert(at[0][at[0].length - 1].startsWith('    fjsc_496_s496 = ') && at[2][0].startsWith('    fjsc_997_s997 = '), text)
-        assertEq(at[1][0], `    fjsc_${at[0].length}_s${at[0].length} = (fjsc_${at[0].length - 1}_s${at[0].length - 1} + 1.0);`)
+        const sets = text.split('\n').filter(l => l.startsWith('    fjsc_'))
+        assertEq(sets.length, 1_100)
+        assertEq(sets[0], '    fjsc_0_s0 = v0_B;')
+        assertEq(sets.slice(1).join('\n'), generate(1_099, k => `    fjsc_${k + 1}_s${k + 1} = (fjsc_${k}_s${k} + 1.0);`).join('\n'))
+        assert(first.includes('    fjsc_496_s496 = ') && second.startsWith('1(void) {\n    fjsc_497_s497 = '), text)
+        assert(second.includes('    fjsc_996_s996 = ') && third.startsWith('2(void) {\n    fjsc_997_s997 = '), text)
         assert(third.endsWith('\n}\n\nvoid fjs_init(void) {\n    fjsp_0();\n    fjsp_1();\n    fjsp_2();\n}\n'), third)
     },
     refusals: {
