@@ -897,6 +897,14 @@ const pageBytes = 0x1_0000
 const maxPages = 0x1_0000
 
 /**
+ * Where the memory begins: the variable that `variable` declares, or, in a
+ * build that gives it, a constant.
+ *
+ * @type {(variable: string) => readonly string[]}
+ */
+const placeOf = variable => ['#ifdef FJSM_BASE', '#define fjsm_memory ((uint8_t *)(uintptr_t)FJSM_BASE)', '#else', variable, '#endif']
+
+/**
  * The memory of a module that imports L0's `Memory` or has string
  * literals, after the prelude: one buffer at `fjsm_memory`, of
  * `fjsm_pages` pages (c-backend.md, choice C3). `fjsm_reserve` reserves 4
@@ -931,11 +939,9 @@ const memoryText = (debug, part = 'unit') => {
     const linkage = part === 'unit' ? 'static ' : ''
     /** @type {readonly string[]} */
     const head = ['#include <signal.h>', '#include <sys/mman.h>', '']
-    /** Where the memory begins: a variable, or, in a build that gives it, a constant. @type {(variable: string) => readonly string[]} */
-    const place = variable => ['#ifdef FJSM_BASE', '#define fjsm_memory ((uint8_t *)(uintptr_t)FJSM_BASE)', '#else', variable, '#endif']
     /** @type {readonly string[]} */
     const state = [
-        ...(part === 'owner' ? ['#ifndef FJSM_BASE', 'uint8_t *fjsm_memory = 0;', '#endif'] : place(`${linkage}uint8_t *fjsm_memory = 0;`)),
+        ...(part === 'owner' ? ['#ifndef FJSM_BASE', 'uint8_t *fjsm_memory = 0;', '#endif'] : placeOf(`${linkage}uint8_t *fjsm_memory = 0;`)),
         `${linkage}uint32_t fjsm_pages = 0;`,
     ]
     /** @type {readonly string[]} */
@@ -1007,7 +1013,7 @@ const memoryText = (debug, part = 'unit') => {
     ]
     const lines = part === 'unit' ? [...head, ...state, ...owned, size, base, ...accesses]
         : part === 'owner' ? [...head, ...state, ...owned, base]
-        : [...place('extern uint8_t *fjsm_memory;'), 'extern uint32_t fjsm_pages;', 'int32_t fjsm_grow(uint32_t n);', size, ...accesses]
+        : [...placeOf('extern uint8_t *fjsm_memory;'), 'extern uint32_t fjsm_pages;', 'int32_t fjsm_grow(uint32_t n);', size, ...accesses]
     return lines.join('\n')
 }
 
