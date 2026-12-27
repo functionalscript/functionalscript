@@ -8,7 +8,6 @@ import { assert, assertEq, assertNotNullish, assertStructurallySame } from '../.
 import { ioError, mapStep, pureOk, step } from '../../../effects/module.f.js'
 import { partialRun } from '../../../effects/mock/module.f.js'
 import { nodeCommands } from '../../../effects/node/module.f.js'
-import { defaultNodeProgramOptions } from '../../../effects/node/virtual/module.f.js'
 import { asNominal } from '../../../types/nominal/module.f.js'
 import { error, ok } from '../../../types/result/module.f.js'
 import { openSync } from './module.f.js'
@@ -51,7 +50,7 @@ const execute = (outcomes, listed = 'abc\trefs/heads/build-cache\n', synchronize
         },
         childWait: () => calls => [calls, assertNotNullish(outcomes[Number(calls.length - 1)])],
     }
-    const opened = openSync({ ...defaultNodeProgramOptions, env: { RUNNER_TEMP: '/tmp', GITHUB_JOB: 'cov' } }, root)
+    const opened = openSync(root)
     const program = step(opened, sync => synchronize ? mapStep(sync(), () => true) : pureOk(true))
     return partialRun(nodeCommands)(operations)([])(program)
 }
@@ -92,29 +91,28 @@ export const proof = /** @type {const} */ ({
     firstSuccessPublishes: () => {
         const [calls, result] = execute([
             done, done, absent,
-            done, absent, done, done, done, done, done,
+            done, absent, done, done, done,
         ], '', true)
         assertEq(result[0], 'ok')
         assertStructurallySame(calls, [
             list, drop, exists,
             ...inspect.slice(0, 2),
-            ['-C', root, 'worktree', 'add', '/tmp/fjs-ci-cov/publish', 'build-cache'],
             ['-C', root, 'push', 'origin', 'build-cache'],
-            ['-C', root, 'worktree', 'remove', '--force', '/tmp/fjs-ci-cov/publish'],
             fetch, update,
         ])
     },
     finalPublicationRefreshesLocalView: () => {
         const [calls, result] = execute([
             done, done, absent, done,
-            done, done, absent, done, absent,
-            done, done, done, done,
+            // Rejected push: fetch, merge, compare, squash, push again.
+            done, done, absent, absent,
+            done, done, done,
             done, done,
         ], undefined, true)
         assertEq(result[0], 'ok')
         assertStructurallySame(calls.slice(-2), [fetch, update])
         assertEq(calls.filter(args => args.includes('push')).length, 1)
-        assert(calls.some(args => args.includes('--squash')))
+        assert(calls.some(args => args.includes('merge-tree')))
     },
     initializationErrors: () => {
         for (const outcomes of /** @type {const} */ ([
@@ -140,7 +138,7 @@ export const proof = /** @type {const} */ ({
             [done, done, done, invalid],
             [done, done, absent, done, invalid],
             [done, done, absent, done, done, done, done, invalid],
-            [done, done, absent, done, done, done, done, done, invalid],
+            [done, done, absent, done, done, done, absent, done, invalid],
         ])) {
             const [, result] = execute(outcomes, undefined, true)
             assertEq(result[0], 'error')

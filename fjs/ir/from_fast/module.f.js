@@ -73,7 +73,7 @@ import { idEntry, idFrom, idGet, idHas, idSet, idsWith } from '../../js/ast/by_i
 import { closuresOf, groupFrame, member } from './group/module.f.js'
 import { answered, calledOnce } from './fresh/module.f.js'
 import { guarded, guardedMethod, unstep } from './guard/module.f.js'
-import { anyOf, globals, binary, bind, bindAll, boxedFor, boxedParts, boxes, breaks, calleeOf, calling, choiceOf, builtOf, codeParams, fixedCall, fixedOf, madeOf, comparable, completes, condition, conditional, count, exceeds, exitTerm, firstCast, framedRecord, holding, indexed, leftOf, local, loopTerm, loose, mayThrow, meaning, nameOf, narrow, objectOfRecord, outlinedCall, calledOf, memberOf, ofConstant, pickedOf, readsLocal, recordsIn, same, sameTerm, sequence, spreadBy, spreadObject, spreadRecords, stringIs, unary, unwrapped, viaL1, yieldsNone } from './flow/module.f.js'
+import { anyOf, globals, binary, bind, bindAll, boxedFor, boxedParts, boxes, breaks, calleeOf, calling, choiceOf, builtOf, codeParams, fixedCall, fixedOf, madeOf, comparable, completes, condition, conditional, count, exceeds, exitTerm, firstCast, framedRecord, holding, indexed, leftOf, local, loopTerm, loose, mayThrow, meaning, nameOf, narrow, nullishIs, objectOfRecord, outlinedCall, calledOf, memberOf, ofConstant, pickedOf, readsLocal, recordsIn, same, sameTerm, sequence, spreadBy, spreadObject, spreadRecords, stringIs, unary, unwrapped, viaL1, yieldsNone } from './flow/module.f.js'
 import { boundHelpers, boundStatics, helperBodies, helperLength } from './bind/module.f.js'
 import { helperCode, helperCodeOf, helperFrame, helperValueOf } from './bound/module.f.js'
 
@@ -1311,8 +1311,8 @@ const value = (scope, v) => {
         case '<=': { return viaL1(value, scope, 'lessThanOrEqual', numeric, [v[1], v[2]], inOrder(le)) ?? binary(value, scope, le, v[1], v[2]) }
         case '>': { return viaL1(value, scope, 'greaterThan', numeric, [v[1], v[2]], flipped(lt)) ?? swapped(value, scope, lt, v[1], v[2]) }
         case '>=': { return viaL1(value, scope, 'greaterThanOrEqual', numeric, [v[1], v[2]], flipped(le)) ?? swapped(value, scope, le, v[1], v[2]) }
-        case '===': { return stringIs(value, scope, v[1], v[2], false) ?? viaL1(value, scope, 'strictEquals', comparable, [v[1], v[2]], (xs, ts) => ok(sameTerm(xs[0], xs[1], ts, false))) ?? same(value, scope, v[1], v[2], false) }
-        case '!==': { return stringIs(value, scope, v[1], v[2], true) ?? viaL1(value, scope, 'strictEquals', comparable, [v[1], v[2]], (xs, ts) => ok(sameTerm(xs[0], xs[1], ts, true)), not) ?? same(value, scope, v[1], v[2], true) }
+        case '===': { return stringIs(value, scope, v[1], v[2], false) ?? nullishIs(value, scope, v[1], v[2], false) ?? viaL1(value, scope, 'strictEquals', comparable, [v[1], v[2]], (xs, ts) => ok(sameTerm(xs[0], xs[1], ts, false))) ?? same(value, scope, v[1], v[2], false) }
+        case '!==': { return stringIs(value, scope, v[1], v[2], true) ?? nullishIs(value, scope, v[1], v[2], true) ?? viaL1(value, scope, 'strictEquals', comparable, [v[1], v[2]], (xs, ts) => ok(sameTerm(xs[0], xs[1], ts, true)), not) ?? same(value, scope, v[1], v[2], true) }
         case 'in': {
             // The common runtime's `in` of a key the parser admits: a call of L1's body of the key and the operand.
             const f = l1Of(scope, 'inOperator')

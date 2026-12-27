@@ -32,6 +32,7 @@ import { memoryInitial, memoryOperationMap } from '../../memory/module.f.js'
 import { asBase, asNominal } from '../../../types/nominal/module.f.js'
 import { entry as ownEntry } from '../../../types/object/entry/module.f.js'
 import { fromEntries } from '../../../types/object/module.f.js'
+import { each, reached } from '../tasks/module.f.js'
 import { _compareNames } from './readdir/module.f.js'
 
 /** @type {State} */
@@ -1464,6 +1465,8 @@ const baseOperationMap = /** @type {const} */ ({
     readdir: (path, { recursive }) => readdir(path, recursive === true)(path),
     writeFile: (path, payload) => writeFile([payload])(path),
     writeUtf8File: (path, text) => writeFile(utf8Chunks(text))(path),
+    parallel: (f, n) => state => [state, ok(each(f, n))],
+    reach: (f, roots, n) => state => [state, ok(reached(f, roots, n))],
     access,
     import: import_,
     rm,

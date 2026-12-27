@@ -11,6 +11,7 @@ import { fromAnalysis } from '../../module.f.js'
 import { _sourceLoops } from '../loops/module.f.js'
 import { _sourceGraph } from '../loops/proof.f.js'
 import { mapValues } from '../../../../js/ast/control/module.f.js'
+import { isSpread } from '../../../../js/ast/module.f.js'
 import { ends, forOfLoopOf } from '../../../../js/ast/loop/for_of/module.f.js'
 import { after, collisions } from '../../../../js/ast/unique/module.f.js'
 import { ref } from './fold.f.js'
@@ -108,6 +109,35 @@ const exported = source => {
     const value = exit[1][0]
     assert(value instanceof Array && value[0] === 'function')
     return value[1].body
+}
+
+/** The one value that a block answers. @type {(block: Block) => Value} */
+const answerOf = ({ exit }) => {
+    assert(exit[0] === 'yield' || exit[0] === 'return')
+    return exit[0] === 'yield' ? exit[1][0] : exit[2]
+}
+
+/** The function that a value is. @type {(value: Value) => FastFunction} */
+const functionOf = value => {
+    assert(value instanceof Array && value[0] === 'function')
+    return value[1]
+}
+
+/** The functions that a block answers in an array. @type {(block: Block) => readonly FastFunction[]} */
+const listed = block => {
+    const value = answerOf(block)
+    assert(value instanceof Array && value[0] === 'array')
+    return value[1].map(item => {
+        assert(!isSpread(item))
+        return functionOf(item)
+    })
+}
+
+/** A callback of a fold that captures the step by its name. @type {(step: BindingId, callback: Value) => Value} */
+const naming = (step, callback) => {
+    const fn = functionOf(callback)
+    const [{ binding }] = fn.captures
+    return ['function', { ...fn, captures: [{ binding, value: ref(step) }] }]
 }
 
 export const proof = /** @type {const} */ ({
@@ -404,6 +434,73 @@ export const proof = /** @type {const} */ ({
         const kept = forOfLoops(using(ref(local), fold[4], [prior, work])).statements
         assertStructurallySame(kept.slice(0, 2), [prior, work])
         assertStructurallySame(kept.map(statement => statement[0]), ['define', 'define', 'define', 'loop'])
+    },
+    // Only the functions around a fold are rebuilt: any other is the function it was.
+    places: () => {
+        const loop = 'let total = 0; for (const x of xs) { total = total + x } return total'
+        const tree = sourceBlock(`export default [x => x + 1, xs => { ${loop} }, y => [xs => { ${loop} }, z => z + y]]`)
+        for (const recovery of [_sourceForOf, forOfLoops]) {
+            const [plain, looping, around] = listed(tree)
+            const [plainMade, loopingMade, aroundMade] = listed(recovery(tree))
+            assertEq(plainMade, plain)
+            assert(loopingMade !== looping)
+            assertStructurallySame(loopOf(loopingMade.body).initial, [0])
+            const [, beside] = listed(around.body)
+            const [insideMade, besideMade] = listed(aroundMade.body)
+            assertStructurallySame(loopOf(insideMade.body).initial, [0])
+            assertEq(besideMade, beside)
+            const { body } = plain
+            assertEq(recovery(body), body)
+        }
+    },
+    // A function that holds a fold keeps what it captures: a peer of its
+    // group, and a value that it hands to a call.
+    capturing: () => {
+        const loop = 'let total = 0; for (const x of xs) { total = total + one(x) } return total'
+        const handing = sourceBlock(`export default one => xs => { ${loop} }`)
+        const group = sourceBlock(`const sum = xs => { ${loop} }; const one = x => x instanceof Array ? sum(x) : x; export default sum`)
+        for (const recovery of [_sourceForOf, forOfLoops]) {
+            const inner = functionOf(answerOf(functionOf(answerOf(recovery(handing))).body))
+            assertEq(inner.captures.length, 1)
+            assertStructurallySame(loopOf(inner.body).initial, [0])
+            const [first] = recovery(group).statements
+            assert(first[0] === 'define')
+            const sum = functionOf(first[2])
+            assertEq(sum.captures.length, 1)
+            assertStructurallySame(loopOf(sum.body).initial, [0])
+        }
+    },
+    // A step under a name is the fold's own while nothing else reads it. A
+    // group's member that takes the step as a peer reads it in its body too.
+    peerReadsStep: () => {
+        const tree = sourceBlock('export default xs => { let total = 0; for (const x of xs) { total = total + x } return total }')
+        assert(tree.exit[0] === 'yield')
+        const fn = tree.exit[1][0]
+        assert(fn instanceof Array && fn[0] === 'function')
+        const step = after(tree)
+        const peer = step + 1
+        const { body } = fn[1]
+        const named = mapValues(value => {
+            if (!(value instanceof Array) || value[0] !== 'tryFold') { return value }
+            const [, iteration, completion, source, state] = value
+            return ['tryFold', naming(step, iteration), naming(step, completion), source, state]
+        })(body)
+        const { exit } = body
+        assert(exit[0] === 'return')
+        const projection = exit[2]
+        assert(projection instanceof Array && projection[0] === '.')
+        const fold = projection[1]
+        assert(fold instanceof Array && fold[0] === 'tryFold')
+        const iteration = fold[1]
+        assert(iteration instanceof Array && iteration[0] === 'function')
+        const definition = define(step, iteration[1].captures[0].value)
+        /** @type {(statements: readonly Statement[]) => Block} */
+        const using = statements => ({ ...named, statements: [...named.statements, definition, ...statements] })
+        assertStructurallySame(forOfLoops(using([])).statements.map(statement => statement[0]), ['define', 'loop'])
+        const member = define(peer, ['function', { target: owner, group: [step, peer], parameters: [], rest: null, self: null,
+            captures: [{ binding: step, value: ref(step) }], body: { statements: [], exit: ['return', owner, ref(step)] } }])
+        const taken = using([member])
+        assertEq(forOfLoops(taken), taken)
     },
     // Graphs produced before tryFold used a recursive helper over
     // [cursor, ...variables]. Spell that helper directly so this proof

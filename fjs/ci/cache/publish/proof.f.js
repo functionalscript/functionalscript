@@ -1,6 +1,6 @@
 /**
  * @import { IoResult } from '../../../effects/types.ts'
- * @import { Child, Env, ExitStatus, NodeOp, NodeProgramOptions } from '../../../effects/node/types.ts'
+ * @import { Child, ExitStatus, NodeOp } from '../../../effects/node/types.ts'
  * @import { PartialMemOperationMap } from '../../../effects/mock/types.ts'
  * @import { Result } from '../../../types/result/types.ts'
  */
@@ -23,8 +23,6 @@ const done = ok(['exited', 0])
 const rejected = ok(['exited', 1])
 /** @type {IoResult<ExitStatus>} */
 const invalid = ok(['exited', 128])
-/** @type {Env} */
-const env = { RUNNER_TEMP: 'tmp', GITHUB_JOB: 'node' }
 /** A local branch and baseline whose committed trees differ. @type {readonly IoResult<ExitStatus>[]} */
 const different = [done, done, rejected]
 /** @type {readonly (readonly string[])[]} */
@@ -36,9 +34,9 @@ const comparison = [
 
 /**
  * Script child outcomes while retaining an immutable transcript of Git argv.
- * @type {(outcomes: readonly IoResult<ExitStatus>[], environment?: Env, failSpawn?: boolean, root?: string) => readonly [readonly (readonly string[])[], Result<0, number>]}
+ * @type {(outcomes: readonly IoResult<ExitStatus>[], failSpawn?: boolean, root?: string) => readonly [readonly (readonly string[])[], Result<0, number>]}
  */
-const execute = (outcomes, environment = env, failSpawn = false, root = undefined) => {
+const execute = (outcomes, failSpawn = false, root = undefined) => {
     /** @type {PartialMemOperationMap<NodeOp, readonly (readonly string[])[]>} */
     const operations = {
         spawn: (command, args, options) => calls => {
@@ -56,59 +54,48 @@ const execute = (outcomes, environment = env, failSpawn = false, root = undefine
         childWait: () => calls => [calls, assertNotNullish(outcomes[Number(calls.length - 1)])],
         write: () => calls => [calls, ok(undefined)],
     }
-    /** @type {NodeProgramOptions} */
-    const options = { ...defaultNodeProgramOptions, env: environment }
-    return partialRun(nodeCommands)(operations)([])(root === undefined ? main(options) : exitStep(publishFrom(root, options)))
+    return partialRun(nodeCommands)(operations)([])(root === undefined ? main(defaultNodeProgramOptions) : exitStep(publishFrom(root)))
 }
 
-const directory = /** @type {const} */ ('tmp/fjs-ci-node/publish')
-/** @type {readonly string[]} */
-const create = ['worktree', 'add', directory, 'build-cache']
-/** @type {readonly string[]} */
-const remove = ['worktree', 'remove', '--force', directory]
+const localRef = /** @type {const} */ ('refs/heads/build-cache')
+const remoteRef = /** @type {const} */ ('refs/remotes/origin/build-cache')
 /** @type {readonly string[]} */
 const push = ['push', 'origin', 'build-cache']
-/** @type {(remote?: boolean) => readonly (readonly string[])[]} */
-const squash = (remote = true) => [
+/** @type {(tree?: string, remote?: boolean) => readonly (readonly string[])[]} */
+const squash = (tree = 'abc', remote = true) => [
     comparison[1],
-    ['-C', directory, 'write-tree'],
-    ['-C', directory, 'commit-tree', 'abc', ...(remote ? ['-p', 'refs/remotes/origin/build-cache'] : []), '-m', 'ci: publish cache additions'],
-    ['update-ref', 'refs/heads/build-cache', 'abc'],
+    ['commit-tree', tree, ...(remote ? ['-p', remoteRef] : []), '-m', 'ci: publish cache additions'],
+    ['update-ref', localRef, 'abc'],
 ]
+const committedTree = /** @type {const} */ ('refs/heads/build-cache^{tree}')
 /** @type {readonly (readonly string[])[]} */
 const reconcile = [
     ['fetch', 'origin', 'build-cache:refs/remotes/origin/build-cache'],
-    ['-C', directory, 'merge', '--squash', '--allow-unrelated-histories', 'refs/remotes/origin/build-cache'],
-    ['-C', directory, 'diff', '--cached', '--quiet', 'refs/remotes/origin/build-cache', '--'],
+    ['merge-tree', '--write-tree', '--no-messages', '--allow-unrelated-histories', localRef, remoteRef],
+    ['diff', '--quiet', remoteRef, 'abc', '--'],
 ]
-/** @type {readonly IoResult<ExitStatus>[]} */
-const prepared = [...different, done, done, done, done, done]
+/** The comparison and the first squash. @type {readonly IoResult<ExitStatus>[]} */
+const prepared = [...different, done, done, done]
+/** A reconciliation that finds new entries, up to its push. @type {readonly IoResult<ExitStatus>[]} */
+const retry = [done, done, rejected, done, done, done]
 
 export const proof = /** @type {const} */ ({
     explicitCheckout: () => {
-        const [calls, result] = execute([...different, done, done, done], env, false, '/checkout')
+        const [calls, result] = execute([...different, done], false, '/checkout')
         assertEq(exitCode(result), 0)
-        assertStructurallySame(calls, [...comparison, create, push, remove].map(args => ['-C', '/checkout', ...args]))
+        assertStructurallySame(calls, [...comparison, push].map(args => ['-C', '/checkout', ...args]))
     },
     explicitCheckoutRace: () => {
-        const [calls, result] = execute([
-            ...different, done, rejected,
-            done, done, rejected, done, done, done, done, done, done,
-        ], env, false, '/checkout')
+        const [calls, result] = execute([...different, rejected, ...retry, done], false, '/checkout')
         assertEq(exitCode(result), 0)
         assertStructurallySame(calls, [
-            ...comparison, create, push, ...reconcile, ...squash(), push, remove,
+            ...comparison, push, ...reconcile, ...squash(), push,
         ].map(args => ['-C', '/checkout', ...args]))
     },
-    explicitCheckoutTemporaryDirectory: () => {
-        const [calls, result] = execute([...different, done, done, done], {}, false, '/checkout')
-        assertEq(exitCode(result), 0)
-        assertStructurallySame(calls[3], ['-C', '/checkout', 'worktree', 'add', '/checkout/fjs-ci-/publish', 'build-cache'])
-    },
     uncontended: () => {
-        const [calls, result] = execute([...prepared, done, done])
+        const [calls, result] = execute([...prepared, done])
         assertEq(exitCode(result), 0)
-        assertStructurallySame(calls, [...comparison, create, ...squash(), push, remove])
+        assertStructurallySame(calls, [...comparison, ...squash(committedTree), push])
     },
     unchanged: () => {
         const [calls, result] = execute([done, done, done])
@@ -121,66 +108,48 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(calls, [comparison[0]])
     },
     firstPublication: () => {
-        const [calls, result] = execute([done, rejected, done, rejected, done, done, done, done, done])
+        const [calls, result] = execute([done, rejected, rejected, done, done, done])
         assertEq(exitCode(result), 0)
-        assertStructurallySame(calls, [...comparison.slice(0, 2), create, ...squash(false), push, remove])
+        assertStructurallySame(calls, [...comparison.slice(0, 2), ...squash(committedTree, false), push])
     },
     repeatedRaces: () => {
-        /** @type {readonly IoResult<ExitStatus>[]} */
-        const retry = [done, done, rejected, done, done, done, done]
-        const [calls, result] = execute([...prepared, rejected, ...retry, rejected, ...retry, done, done])
+        const [calls, result] = execute([...prepared, rejected, ...retry, rejected, ...retry, done])
         assertEq(exitCode(result), 0)
         assertStructurallySame(calls, [
-            ...comparison, create, ...squash(), push,
+            ...comparison, ...squash(committedTree), push,
             ...reconcile, ...squash(), push,
-            ...reconcile, ...squash(), push, remove,
+            ...reconcile, ...squash(), push,
         ])
     },
     alreadyPublished: () => {
-        const [calls, result] = execute([...prepared, rejected, done, done, done, done])
+        const [calls, result] = execute([...prepared, rejected, done, done, done])
         assertEq(exitCode(result), 0)
-        assertStructurallySame(calls, [...comparison, create, ...squash(), push, ...reconcile, remove])
+        assertStructurallySame(calls, [...comparison, ...squash(committedTree), push, ...reconcile])
     },
     bounded: () => {
-        /** @type {readonly IoResult<ExitStatus>[]} */
-        const retry = [done, done, rejected, done, done, done, done, rejected]
-        const [calls, result] = execute([...prepared, rejected, ...generate(9, () => retry).flat(), done])
+        const [calls, result] = execute([...prepared, rejected, ...generate(9, () => [...retry, rejected]).flat()])
         assertEq(exitCode(result), 1)
         assertEq(calls.filter(args => args[0] === 'push').length, 10)
         assertEq(calls.filter(args => args[0] === 'fetch').length, 9)
-        assertStructurallySame(calls.at(-1), remove)
-    },
-    creationFailure: () => {
-        const [calls, result] = execute([...different, rejected])
-        assertEq(exitCode(result), 1)
-        assertEq(calls.length, 4)
     },
     preparationFailures: () => {
-        for (const index of [0, 1, 2, 3]) {
-            /** @type {readonly IoResult<ExitStatus>[]} */
-            const outcomes = [invalid, rejected, rejected, rejected]
-            const [calls, result] = execute([...different, done, ...generate(index, () => done), assertNotNullish(outcomes[Number(index)]), done])
+        for (const index of [0, 1, 2]) {
+            const [calls, result] = execute([...different, ...generate(index, () => done), invalid])
             assertEq(exitCode(result), 1)
+            assertEq(calls.length, 4 + index)
             assertEq(calls.filter(args => args[0] === 'push').length, 0)
-            assertStructurallySame(calls.at(-1), remove)
         }
     },
     reconciliationFailures: () => {
-        /** @type {readonly IoResult<ExitStatus>[]} */
-        const retry = [done, done, rejected, done, done, done, done]
-        for (const index of [0, 1, 2, 3, 4, 5, 6]) {
-            const [calls, result] = execute([...prepared, rejected, ...retry.slice(0, index), invalid, done])
+        for (const index of [0, 1, 2, 3, 4, 5]) {
+            const [calls, result] = execute([...prepared, rejected, ...retry.slice(0, index), invalid])
             assertEq(exitCode(result), 1)
+            assertEq(calls.length, 8 + index)
             assertEq(calls.filter(args => args[0] === 'push').length, 1)
-            assertStructurallySame(calls.at(-1), remove)
         }
     },
-    cleanupDoesNotReplaceSuccess: () => {
-        const [, result] = execute([...prepared, done, rejected])
-        assertEq(exitCode(result), 0)
-    },
     cannotStart: () => {
-        const [calls, result] = execute([], env, true)
+        const [calls, result] = execute([], true)
         assertEq(exitCode(result), 1)
         assertEq(calls.length, 1)
     },
@@ -198,19 +167,7 @@ export const proof = /** @type {const} */ ({
         for (const outcomes of [[invalid], [done, invalid], [done, done, invalid]]) {
             const [calls, result] = execute(outcomes)
             assertEq(exitCode(result), 1)
-            assertEq(calls.filter(args => args[0] === 'push' || args[0] === 'worktree').length, 0)
+            assertEq(calls.filter(args => args[0] === 'push').length, 0)
         }
-    },
-    defaultDirectory: () => {
-        const [calls, result] = execute([...prepared, done, done], {})
-        assertEq(exitCode(result), 0)
-        assertEq(calls[3]?.[2], '/fjs-ci-/publish')
-    },
-    literalDirectory: () => {
-        const path = /** @type {const} */ ("C:/tmp's $(false) & %PATH%/fjs-ci-/publish")
-        const [calls, result] = execute([...prepared, done, done], { RUNNER_TEMP: "C:/tmp's $(false) & %PATH%" })
-        assertEq(exitCode(result), 0)
-        assertStructurallySame(calls[5], ['-C', path, 'write-tree'])
-        assertEq(calls[6]?.[1], path)
     },
 })

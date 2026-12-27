@@ -4,7 +4,7 @@
  * writers' results are deferred until the caller finishes its coverage batch.
  * @module
  * @import { Effect, IoChannel } from '../../../effects/types.ts'
- * @import { NodeOp, NodeProgramOptions } from '../../../effects/node/types.ts'
+ * @import { NodeOp } from '../../../effects/node/types.ts'
  * @import { Synchronize } from './types.ts'
  */
 
@@ -41,9 +41,9 @@ const fetch = root => git(root, ['fetch', 'origin', `${localRef}:${remoteRef}`])
  * Fetch the remote baseline and preserve/replay any unpublished local entries.
  * A missing remote branch is the first publication, not an error. The caller
  * decides when publication is allowed (for example excluding fork CI jobs).
- * @type {(options: NodeProgramOptions, root: string) => Effect<NodeOp, Synchronize, IoChannel>}
+ * @type {(root: string) => Effect<NodeOp, Synchronize, IoChannel>}
  */
-export const openSync = (options, root) => {
+export const openSync = root => {
     const listed = history(execFile('git', ['-C', root, 'ls-remote', 'origin', localRef]))
     const remote = historyStep(listed, ({ stdout }) => stdout.trim() === ''
         ? mapStep(git(root, ['update-ref', '-d', remoteRef]), () => false)
@@ -51,7 +51,7 @@ export const openSync = (options, root) => {
     const local = historyStep(remote, () => hasLocal(root))
     /** @type {Synchronize} */
     const synchronize = () => {
-        const published = publishFrom(root, options)
+        const published = publishFrom(root)
         const fetched = step(published, () => fetch(root))
         // The publisher may discover that another writer already stored all of
         // our entries. Advancing here also imports those writers' other keys.
