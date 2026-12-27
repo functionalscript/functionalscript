@@ -34,7 +34,7 @@ const sum = n => fold(/** @type {(i: number) => (acc: number) => number} */ (i =
 /** An answer of the task `k`, which may name `old`, a value made before the tasks. @type {(old: readonly unknown[], broken: number) => (k: number) => unknown} */
 const answer = (old, broken) => k => {
     if (k === broken) { throw `the task ${k}` }
-    const own = [k, `task ${k} of them`, -(1n << BigInt(k))]
+    const own = /** @type {const} */ ([k, `task ${k} of them`, -(1n << BigInt(k))])
     const kind = k % 13
     return kind === 0 ? k + 0.5
         : kind === 1 ? `s${k}`
@@ -61,7 +61,7 @@ const shares = x => `${x.own === x.again[0]} ${x.own === x.again[1][0]}`
 export const main = ({ args }) => {
     const [file, count] = args
     const n = Number(count)
-    const old = [`made before ${n} tasks`, { a: 1n << 200n }, 2n ** 70n]
+    const old = /** @type {const} */ ([`made before ${n} tasks`, { a: 1n << 200n }, 2n ** 70n])
     const f = answer(old, args.length > 2 ? Number(args[2]) : -1)
     const every = history(parallel(f, n))
     const met = historyStep(every, () => reach(k => [f(k), next(n)(k)], [0], n))

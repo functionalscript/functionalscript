@@ -584,6 +584,7 @@ export const linkHeap = heapModule => program => {
             : /** @type {const} */ ([k, f]))
     // The host calls depth, recover_to, and the root ops. enter, leave,
     // note_throw, recover, and park stay linked and unexported (C4).
+    /** @type {readonly string[]} */
     const hostHeap = [...linkedHeapHostNames, ...copying.map(linkedHeapName)]
         .filter(name => functions.find(([k]) => k === name) !== undefined
             && !program.exports.includes(name))
@@ -658,6 +659,7 @@ const bracketed = (params, result, target) =>
 export const linkBrackets = program => {
     const has = (/** @type {string} */ name) => program.functions.some(([k]) => k === name)
     if (!has(linkedHeapName('enter')) || !has(linkedHeapName('leave'))) { return ok(program) }
+    /** @type {readonly string[]} */
     const hostOnly = [...linkedAnyHostNames, ...linkedHeapHostNames, ...heapCopyNames.map(linkedHeapName)]
     const entries = program.exports.filter(k => !hostOnly.includes(k) && has(k))
     const constantsOf = program.constants ?? []

@@ -515,7 +515,7 @@ export const proof = {
             '}',
             '',
         ].join('\n')
-        const count = '120'
+        const count = /** @type {const} */ ('120')
         builds(checked, [['forks.c', forks]], cli, (exe, dir, cc) => {
             const [made, out] = ['node.txt', 'out.txt'].map(x => join(dir, x))
             assert.deepEqual(onNode(path, [made, count], dir), [0, '', ''])
@@ -525,7 +525,7 @@ export const proof = {
                 const { status, stdout, stderr } = spawnSync(exe, [out, ...args], { encoding: 'utf8', env: { ...process.env, ...env }, timeout: 60_000 })
                 return [status, stdout, stderr]
             }
-            const alarms = ['0', '1', '300', '1000', '3000', '10000', '30000']
+            const alarms = /** @type {const} */ (['0', '1', '300', '1000', '3000', '10000', '30000'])
             for (const env of [{ FJS_JOBS: '1' }, { FJS_JOBS: '2' }, { FJS_JOBS: '4' }, { FJS_JOBS: '7' }, {},
                 { FJS_JOBS: '4', FORKS: '0' }, { FJS_JOBS: '4', FORKS: '1' }, ...alarms.flatMap(ALARM => [{ FJS_JOBS: '4', ALARM }, { FJS_JOBS: '4', ALARM, READABLE: '1' }])]) {
                 rmSync(out, { force: true })

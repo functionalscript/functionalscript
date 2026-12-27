@@ -285,7 +285,7 @@ export const proof = {
     copies: () => {
         const next = random(7)
         const { heap, memory } = load(0x1_0000, false, copying)
-        const sizes = [0, 1, 8, 9, 40, 500, 0x2000, 0x2009, 0xFFC8, 0xFFC9, 0x3_0000]
+        const sizes = /** @type {const} */ ([0, 1, 8, 9, 40, 500, 0x2000, 0x2009, 0xFFC8, 0xFFC9, 0x3_0000])
         /** @type {(j: number, n: number) => readonly [j: number, p: number, n: number]} */
         const made = (j, n) => {
             const p = heap.alloc(1, n) >>> 0
