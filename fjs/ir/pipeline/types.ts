@@ -6,6 +6,7 @@
 
 import type { Result } from '../../types/result/types.ts'
 import type { Checked, Module } from '../types.ts'
+import type { Split } from '../split/types.ts'
 import type { Codes } from './codes/types.ts'
 import type { Literals } from './literals/types.ts'
 
@@ -21,6 +22,9 @@ export type Profile = {
 
 /** A step of the chain that keeps the form of the module: the stage's name, and what it does. */
 export type Step<T> = readonly [stage: string, run: (m: T) => Result<T, string>]
+
+/** A {@link Step} in the parts of its work. */
+export type SplitStep<T> = readonly [stage: string, run: (m: T) => Split<Result<T, string>>]
 
 /** Why a stage refuses a module: the stage's name, and its reason. */
 export type Refusal = readonly [stage: string, reason: string]
@@ -49,4 +53,12 @@ export type Chain = {
     readonly typed: readonly Step<Checked>[]
     /** The last stage, which answers what an emitter reads. */
     readonly ready: readonly [stage: string, run: (m: Checked) => Result<Ready, string>]
+}
+
+/** A {@link Chain} whose stages say their work in parts. */
+export type SplitChain = {
+    readonly plain: readonly SplitStep<Module>[]
+    readonly check: readonly [stage: string, run: (m: Module) => Split<Result<Checked, string>>]
+    readonly typed: readonly SplitStep<Checked>[]
+    readonly ready: readonly [stage: string, run: (m: Checked) => Split<Result<Ready, string>>]
 }

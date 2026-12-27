@@ -102,6 +102,7 @@
  * @import { LabelsView, LocalsView } from '../types.ts'
  * @import { Result } from '../../types/result/types.ts'
  * @import { OrderedMap } from '../../types/ordered_map/types.ts'
+ * @import { Split } from '../split/types.ts'
  * @import { Stack } from '../../types/stack_walk/types.ts'
  * @import { StringSet } from '../../types/string_set/types.ts'
  * @import { ArmOf, Brand, Call, Checked, CheckedFn, Code, ConstantOf, FunctionOf, Int, Interface, Module, Param, Prepared, Product, Scope, Sealed, SealedDef, Signature, Term, Type, Typed } from '../types.ts'
@@ -122,7 +123,8 @@ import { concat } from '../../types/list/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
 import { bool, brandOfName, brandWidth, collect, collectTyped, definedBy, equal, fits, inside, int, interfacesOf, isCopy, isOwn, never, product, u, unit } from '../module.f.js'
 import { quote, show } from '../print/module.f.js'
-import { checkOwned } from './owned/module.f.js'
+import { done, settleSplit, splitMap, splitOk } from '../split/module.f.js'
+import { checkOwnedSplit } from './owned/module.f.js'
 import { count, isFloat, opType } from './operators/module.f.js'
 import { inOrder, kindCall, lateReads, unordered } from './order/module.f.js'
 import { hostRename, memory, ref } from '../l0/module.f.js'
@@ -1808,14 +1810,57 @@ const misslotted = (m, own) => {
         : null
 }
 
-/**
- * A module's stage, checked: the plain stage, or the owned one, which the
- * lifetime pass writes and where alone the pass's forms for a counted type
- * that the module defines stand. See `checkPlain`.
- *
- * @type {(m: Module, owned: boolean) => Result<Checked, string>}
- */
-const checkStage = (m, owned) => {
+/** The rules of a whole module, which {@link checkStage} asks once its functions are typed. @type {(m: Module, env: _Env, typed: readonly (readonly [string, FunctionOf<Typed>])[]) => Result<Checked, string>} */
+const checkWhole = (m, { functions, imports, constants, own, owned }, typed) => {
+    const values = okList((m.constants ?? []).map(checkConstant(functions, imports, constants, own, owned)))
+    if (values[0] === 'error') { return values }
+    const late = unordered(imports, own, givesCode(m.imports), values[1], typed)
+    if (late !== null) { return error(late) }
+    const forged = uncoded(m.imports, [...values[1].map(([, { value }]) => value), ...typed.map(([, { body }]) => body)])
+    if (forged !== null) { return error(forged) }
+    const fails = failing(imports, own, typed)
+    // The pass writes the hooks after the effects are inferred, so a hook that may fail would be a failure that no function declares.
+    const failingHook = own === null ? undefined : assertNotNullish(m.defines).types
+        .flatMap(([type, { dup, drop }]) => [['dup', type, dup], ['drop', type, drop]])
+        .find(([, , f]) => f !== undefined && contains(f)(fails))
+    if (failingHook !== undefined) { return error(`${own}.${failingHook[1]}'s ${failingHook[0]} may fail, and the ${failingHook[0]}s that the lifetime pass writes cannot`) }
+    // A hook calls a function that counts on bits only as its last term.
+    const astray = own === null ? undefined : assertNotNullish(m.defines).types
+        .flatMap(([type, { dup, drop }]) => [['dup', type, dup], ['drop', type, drop]])
+        .flatMap(([which, type, f]) => {
+            const body = typed.find(([k]) => k === f)?.[1].body
+            const call = body === undefined ? null : misplaced(imports)(body, true)
+            return call === null ? [] : [[which, type, call]]
+        })[0]
+    if (astray !== undefined) {
+        const [which, type, call] = astray
+        return error(which === 'dup' ? `${own}.${type}'s dup answers ${call}'s result, so it calls ${call} only as its last term`
+            : `${own}.${type}'s drop calls ${call} only as its last term, so at most once on each path`)
+    }
+    const checked = typed.map(withEffect(fails))
+    // A module function's `counts` is only linkHeap's Heap.alloc
+    // (`heap.alloc`): same shape as an interface's, never `dup`/`drop`.
+    // Only linkHeap writes this mark (by construction); checkPlain trusts
+    // the linked name and shape, and does not try to prove provenance.
+    const miscounted = checked.find(([name, { result, fails: mayFail, counts }]) => {
+        if (counts === undefined) { return false }
+        if (counts !== 'new') { return true }
+        if (name !== 'heap.alloc') { return true }
+        return !(newWord(result) && mayFail !== true)
+    })
+    if (miscounted !== undefined) {
+        const [name, { counts }] = miscounted
+        return error(counts !== 'new'
+            ? `${name} counts ${counts}, so only an interface function does`
+            : name !== 'heap.alloc'
+                ? `${name} counts new, so only heap.alloc does`
+                : `${name} counts new, so it answers one word of bits, u(64), u(48) or u(32), and does not fail`)
+    }
+    return ok({ imports: m.imports, ...(m.defines === undefined ? {} : { defines: m.defines }), constants: values[1], functions: checked, exports: m.exports })
+}
+
+/** {@link checkStage} in parts, a run of functions each. @type {(m: Module, owned: boolean) => Split<Result<Checked, string>>} */
+const checkStageSplit = (m, owned) => {
     const interfaces = interfacesOf(m)
     const imports = fromEntries(interfaces)
     const functions = fromEntries(m.functions)
@@ -1839,60 +1884,26 @@ const checkStage = (m, owned) => {
         const reason = unkept(env, type)
         return reason === null ? null : `${k}: ${reason}`
     }).find(x => x !== null)
-    if (why !== null) { return error(why) }
-    if (missing !== undefined) { return error(`no function ${missing} to export`) }
-    if (again !== undefined) { return error(`${again} is exported twice`) }
-    if (names.includes('init') || names.includes('trap_reason')) { return error('init and trap_reason are the module\'s own exports, so no function has either name') }
-    if (constant !== undefined) { return error(`two constants are named ${constant}`) }
-    if (typeof kept === 'string') { return error(kept) }
-    const typed = okList(m.functions.map(checkFn(functions, imports, constants, own, owned)))
-    if (typed[0] === 'error') { return typed }
-    const values = okList(declared.map(checkConstant(functions, imports, constants, own, owned)))
-    if (values[0] === 'error') { return values }
-    const late = unordered(imports, own, givesCode(m.imports), values[1], typed[1])
-    if (late !== null) { return error(late) }
-    const forged = uncoded(m.imports, [...values[1].map(([, { value }]) => value), ...typed[1].map(([, { body }]) => body)])
-    if (forged !== null) { return error(forged) }
-    const fails = failing(imports, own, typed[1])
-    // The pass writes the hooks after the effects are inferred, so a hook that may fail would be a failure that no function declares.
-    const failingHook = own === null ? undefined : assertNotNullish(m.defines).types
-        .flatMap(([type, { dup, drop }]) => [['dup', type, dup], ['drop', type, drop]])
-        .find(([, , f]) => f !== undefined && contains(f)(fails))
-    if (failingHook !== undefined) { return error(`${own}.${failingHook[1]}'s ${failingHook[0]} may fail, and the ${failingHook[0]}s that the lifetime pass writes cannot`) }
-    // A hook calls a function that counts on bits only as its last term.
-    const astray = own === null ? undefined : assertNotNullish(m.defines).types
-        .flatMap(([type, { dup, drop }]) => [['dup', type, dup], ['drop', type, drop]])
-        .flatMap(([which, type, f]) => {
-            const body = typed[1].find(([k]) => k === f)?.[1].body
-            const call = body === undefined ? null : misplaced(imports)(body, true)
-            return call === null ? [] : [[which, type, call]]
-        })[0]
-    if (astray !== undefined) {
-        const [which, type, call] = astray
-        return error(which === 'dup' ? `${own}.${type}'s dup answers ${call}'s result, so it calls ${call} only as its last term`
-            : `${own}.${type}'s drop calls ${call} only as its last term, so at most once on each path`)
-    }
-    const checked = typed[1].map(withEffect(fails))
-    // A module function's `counts` is only linkHeap's Heap.alloc
-    // (`heap.alloc`): same shape as an interface's, never `dup`/`drop`.
-    // Only linkHeap writes this mark (by construction); checkPlain trusts
-    // the linked name and shape, and does not try to prove provenance.
-    const miscounted = checked.find(([name, { result, fails: mayFail, counts }]) => {
-        if (counts === undefined) { return false }
-        if (counts !== 'new') { return true }
-        if (name !== 'heap.alloc') { return true }
-        return !(newWord(result) && mayFail !== true)
+    if (why !== null) { return done(error(why)) }
+    if (missing !== undefined) { return done(error(`no function ${missing} to export`)) }
+    if (again !== undefined) { return done(error(`${again} is exported twice`)) }
+    if (names.includes('init') || names.includes('trap_reason')) { return done(error('init and trap_reason are the module\'s own exports, so no function has either name')) }
+    if (constant !== undefined) { return done(error(`two constants are named ${constant}`)) }
+    if (typeof kept === 'string') { return done(error(kept)) }
+    return splitMap(checkFn(functions, imports, constants, own, owned), m.functions, answers => {
+        const typed = okList(answers)
+        return done(typed[0] === 'error' ? typed : checkWhole(m, env, typed[1]))
     })
-    if (miscounted !== undefined) {
-        const [name, { counts }] = miscounted
-        return error(counts !== 'new'
-            ? `${name} counts ${counts}, so only an interface function does`
-            : name !== 'heap.alloc'
-                ? `${name} counts new, so only heap.alloc does`
-                : `${name} counts new, so it answers one word of bits, u(64), u(48) or u(32), and does not fail`)
-    }
-    return ok({ imports: m.imports, ...(m.defines === undefined ? {} : { defines: m.defines }), constants: values[1], functions: checked, exports: m.exports })
 }
+
+/**
+ * A module's stage, checked: the plain stage, or the owned one, which the
+ * lifetime pass writes and where alone the pass's forms for a counted type
+ * that the module defines stand. See `checkPlain`.
+ *
+ * @type {(m: Module, owned: boolean) => Result<Checked, string>}
+ */
+const checkStage = (m, owned) => settleSplit(checkStageSplit(m, owned))
 
 /**
  * A module's plain stage, checked: the interfaces it imports, its constants
@@ -1943,6 +1954,12 @@ export const guardLate = m => mapOk(late => {
     }
 })(lateConstants(m))
 
+/** {@link checkPlain} in parts. @type {(m: Module) => Split<Result<Checked, string>>} */
+export const checkPlainSplit = m => checkStageSplit(m, false)
+
+/** {@link check} in parts: the functions typed, then their owned stage checked. @type {(m: Module) => Split<Result<Checked, string>>} */
+export const checkSplit = m => splitOk(typed => splitOk(() => done(ok(typed)), checkOwnedSplit(typed)), checkStageSplit(m, true))
+
 /**
  * A module, checked: its plain stage typed, and its owned stage checked,
  * each owned value consumed once on every path. The answer is the module
@@ -1950,12 +1967,7 @@ export const guardLate = m => mapOk(late => {
  *
  * @type {(m: Module) => Result<Checked, string>}
  */
-export const check = m => {
-    const typed = checkStage(m, true)
-    if (typed[0] === 'error') { return typed }
-    const owned = checkOwned(typed[1])
-    return owned[0] === 'error' ? owned : typed
-}
+export const check = m => settleSplit(checkSplit(m))
 
 /** The environment of no term, of a view's maps. @type {(maps: Pick<Prepared, 'functions' | 'imports' | 'constants'>) => _Env} */
 const viewEnv = ({ functions, imports, constants }) => ({

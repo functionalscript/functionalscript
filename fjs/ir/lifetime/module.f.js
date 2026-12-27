@@ -97,6 +97,7 @@
  * @import { List } from '../../types/list/types.ts'
  * @import { Counts, Names, Row } from '../names/types.ts'
  * @import { RefMap } from '../../types/ref_map/types.ts'
+ * @import { Split } from '../split/types.ts'
  * @import { ConstantOf, FunctionOf, Interface, LoopParamOf, Module, Sealed, SealedDef, Signature, Term, Type, Typed, TypedArm, TypedTerm } from '../types.ts'
  * @import { _Env, _Exits, _Frame, _Go, _Live, _Local, _Mode, _Name, _Step, _Steps, _Target } from './private.ts'
  */
@@ -104,7 +105,8 @@
 import { assert, assertNotNullish } from '../../asserts/module.f.js'
 import { error, ok, okList } from '../../types/result/module.f.js'
 import { at, empty, fromEntries, setReplace } from '../../types/ordered_map/module.f.js'
-import { checkPlain } from '../check/module.f.js'
+import { checkPlainSplit } from '../check/module.f.js'
+import { done, settleSplit, splitMap, splitOk } from '../split/module.f.js'
 import { definedBy, equal, fieldName, freshName, interfacesOf, isCopy, isLocalName, isOwn, never } from '../module.f.js'
 import { quote, show } from '../print/module.f.js'
 import { concat } from '../../types/list/module.f.js'
@@ -1481,6 +1483,20 @@ const lifetimeConstant = (functions, imports, own, late) => ([fn, { type, value,
     return r[0] === 'error' ? r : ok([fn, { type, value: r[1].term, ...(guarded === true ? { guarded } : {}) }])
 }
 
+/** {@link lifetime} in parts: its check's, then its own, a run of functions each. @type {(m: Module) => Split<Result<Module, string>>} */
+export const lifetimeSplit = m => splitOk(typed => {
+    const functions = fromEntries(m.functions)
+    const imports = fromEntries(interfacesOf(m))
+    const own = definedBy(m)
+    const late = typed.constants.flatMap(([k, c]) => c.guarded === true ? [k] : [])
+    const constants = okList(typed.constants.map(lifetimeConstant(functions, imports, own, late)))
+    if (constants[0] === 'error') { return done(constants) }
+    return splitMap(lifetimeFn(functions, imports, own, late), typed.functions, answers => {
+        const written = okList(answers)
+        return done(written[0] === 'error' ? written : ok({ imports: m.imports, ...(m.defines === undefined ? {} : { defines: m.defines }), constants: constants[1], functions: written[1], exports: m.exports }))
+    })
+}, checkPlainSplit(m))
+
 /**
  * A module's owned stage, from its plain stage: each constant and each
  * function with the `dup` and the `drop` of each sealed type's interface
@@ -1491,14 +1507,4 @@ const lifetimeConstant = (functions, imports, own, late) => ([fn, { type, value,
  *
  * @type {(m: Module) => Result<Module, string>}
  */
-export const lifetime = m => {
-    const typed = checkPlain(m)
-    if (typed[0] === 'error') { return typed }
-    const functions = fromEntries(m.functions)
-    const imports = fromEntries(interfacesOf(m))
-    const late = typed[1].constants.flatMap(([k, c]) => c.guarded === true ? [k] : [])
-    const constants = okList(typed[1].constants.map(lifetimeConstant(functions, imports, definedBy(m), late)))
-    if (constants[0] === 'error') { return constants }
-    const written = okList(typed[1].functions.map(lifetimeFn(functions, imports, definedBy(m), late)))
-    return written[0] === 'error' ? written : ok({ imports: m.imports, ...(m.defines === undefined ? {} : { defines: m.defines }), constants: constants[1], functions: written[1], exports: m.exports })
-}
+export const lifetime = m => settleSplit(lifetimeSplit(m))

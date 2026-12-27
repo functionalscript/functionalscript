@@ -24,8 +24,9 @@ of those questions to answer. The names below are search terms in that file.
   managed value repeatedly. Some operations reserved for the lifetime
   pass are illegal here. This is the input check inside
   [lifetime](../lifetime/module.f.js).
-- **`check(m)`** calls `checkStage(m, true)`, then `checkOwned` on
-  success. It returns the typed module if ownership also checks out.
+- **`check(m)`** types the module as `checkStage(m, true)` does, then
+  runs `checkOwnedSplit` on success. It returns the typed module if
+  ownership also checks out.
   It never inserts a missing copy or release. A hand-written owned
   module can go straight here.
 

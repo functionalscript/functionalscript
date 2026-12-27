@@ -137,6 +137,7 @@
  * @import { OrderedMap } from '../../types/ordered_map/types.ts'
  * @import { List } from '../../types/list/types.ts'
  * @import { Literals } from '../pipeline/literals/types.ts'
+ * @import { Split } from '../split/types.ts'
  * @import { _CType, _Callee, _Code, _Constant, _Decl, _EmitTerm, _Env, _Literal, _Local, _Pieces, _Sealed, _Sequence, _Target } from './private.ts'
  * @import { Known } from './known/types.ts'
  */
@@ -148,6 +149,7 @@ import { at, empty, fromEntries, setReplace } from '../../types/ordered_map/modu
 import { error, ok } from '../../types/result/module.f.js'
 import { concat } from '../../types/list/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
+import { done, settleSplit, splitMap, splitOk } from '../split/module.f.js'
 import { asInt, compareIn, definedBy, equal, fits, i, interfacesOf, never, u } from '../module.f.js'
 import { effectsOf } from './effects/module.f.js'
 import { knownOf } from './known/module.f.js'
@@ -1169,12 +1171,12 @@ const initText = (env, constants, known) => {
  * the table's declarations and values, each function's text by its name,
  * `fjs_start` and `fjs_init`. Or why the C emitter takes not the module.
  *
- * @type {(ready: Ready, debug: boolean, linkage: string) => Result<_Pieces, string>}
+ * @type {(ready: Ready, debug: boolean, linkage: string) => Split<Result<_Pieces, string>>}
  */
 const piecesOf = (ready, debug, linkage) => {
     const { module: m } = ready
     const why = refusal(ready)
-    if (why !== null) { return error(`${why}: not in the C emitter`) }
+    if (why !== null) { return done(error(`${why}: not in the C emitter`)) }
     const interfaces = interfacesOf(m)
     /** @type {_Sealed} */
     const sealed = fromEntries(interfaces.map(([name, x]) => /** @type {const} */ ([name, fromEntries(x.types)])))
@@ -1196,7 +1198,7 @@ const piecesOf = (ready, debug, linkage) => {
         const first = assertNotNullish(at(symbol)(firsts))
         return pointerType(sealed, first.params.map(([, y]) => y), first.result) !== pointerType(sealed, f.params.map(([, y]) => y), f.result)
     })
-    if (clash !== undefined) { return error(`the module imports ${clash[0]} of two types: not in the C emitter`) }
+    if (clash !== undefined) { return done(error(`the module imports ${clash[0]} of two types: not in the C emitter`)) }
     const externs = [
         ...declared.filter(([symbol, f]) => at(symbol)(firsts) === f).map(([symbol, f]) => `extern ${headOf(sealed, symbol, f)};`),
         ...hosted.flatMap(([, x]) => (x.constants ?? []).flatMap(([name, t]) => scalars(name, t).map(([y]) => importName(x.abi, y)).map((y, k) => `extern const ${ctypes(sealed, t)[Number(k)]} ${y};`))),
@@ -1290,12 +1292,11 @@ const piecesOf = (ready, debug, linkage) => {
             literals: fromEntries(made.map(x => /** @type {const} */ ([x.key, x.symbol]))),
         },
     }
-    const bodies = m.functions.map(([name, f], k) => /** @type {const} */ ([name, functionText({ ...env, module: { ...env.module, where: name } }, f, heads[Number(k)])]))
-    return ok({
+    return splitMap(([name, f], k) => /** @type {const} */ ([name, functionText({ ...env, module: { ...env.module, where: name } }, f, heads[Number(k)])]), m.functions, bodies => done(ok({
         memory, externs, known: fixed, state, data, prototypes, tableDecls, tableValues, bodies,
         start: memory ? startText(made, bytes) : 'void fjs_start(void) {\n}',
         init: m.constants.length === 0 ? [] : [initText(env, m.constants, known)],
-    })
+    })))
 }
 
 /**
@@ -1313,7 +1314,7 @@ const piecesOf = (ready, debug, linkage) => {
  * @type {(ready: Ready, debug?: boolean) => Result<string, string>}
  */
 export const emit = (ready, debug = false) => {
-    const r = piecesOf(ready, debug, 'static ')
+    const r = settleSplit(piecesOf(ready, debug, 'static '))
     if (r[0] === 'error') { return r }
     const { memory, externs, known, state, data, prototypes, tableDecls, tableValues, bodies, start, init } = r[1]
     const statics = state.map(x => `static ${x} = 0;`)
@@ -1368,24 +1369,8 @@ const runsOf = (sizes, count) => {
     return runs.flatMap((run, k) => k + 1 === runs.length || runs[Number(k + 1)] !== run ? [k + 1] : [])
 }
 
-/**
- * A module that the checker took as the text of several C translation
- * units, so that a C compiler compiles them at once: the shared header,
- * `program.internal.h`, which declares the state, the table, each
- * function, `fjs_start` and `fjs_init`, and has the helpers, which each unit
- * gets a copy of; `program.c`, which owns the state: the statics, the table,
- * the data segment, `fjs_start` and `fjs_init`; and up to `count` units of the functions, `program.1.c` and
- * on, in the module's order, of about the same bytes of C each. Each file
- * comes as its name and its text, and each function with the length of its
- * C, by its name, so that a driver can tell which ones a C compiler takes
- * long on. Or why the C emitter takes not the module.
- *
- * @type {(ready: Ready, debug: boolean, count: number) => Result<{ readonly files: readonly (readonly [string, string])[], readonly sizes: readonly (readonly [string, number])[] }, string>}
- */
-export const emitUnits = (ready, debug, count) => {
-    const r = piecesOf(ready, debug, '')
-    if (r[0] === 'error') { return r }
-    const { memory, externs, known, state, data, prototypes, tableDecls, tableValues, bodies, start, init } = r[1]
+/** The files of {@link emitUnits} and the size of each function, of a module's pieces. @type {(pieces: _Pieces, debug: boolean, count: number) => { readonly files: readonly (readonly [string, string])[], readonly sizes: readonly (readonly [string, number])[] }} */
+const unitsOf = ({ memory, externs, known, state, data, prototypes, tableDecls, tableValues, bodies, start, init }, debug, count) => {
     const shared = [
         '#ifndef FJS_PROGRAM_INTERNAL_H',
         '#define FJS_PROGRAM_INTERNAL_H',
@@ -1419,8 +1404,27 @@ export const emitUnits = (ready, debug, count) => {
         `program.${k + 1}.c`,
         [`#include "${sharedHeader}"`, '', bodies.slice(k === 0 ? 0 : ends[Number(k - 1)], end).map(([, x]) => x).join('\n\n'), ''].join('\n'),
     ]))
-    return ok({ files: [[sharedHeader, shared], ['program.c', owner], ...units], sizes })
+    return { files: [[sharedHeader, shared], ['program.c', owner], ...units], sizes }
 }
+
+/** {@link emitUnits} in parts, a run of functions each. @type {(ready: Ready, debug: boolean, count: number) => Split<Result<{ readonly files: readonly (readonly [string, string])[], readonly sizes: readonly (readonly [string, number])[] }, string>>} */
+export const emitUnitsSplit = (ready, debug, count) => splitOk(pieces => done(ok(unitsOf(pieces, debug, count))), piecesOf(ready, debug, ''))
+
+/**
+ * A module that the checker took as the text of several C translation
+ * units, so that a C compiler compiles them at once: the shared header,
+ * `program.internal.h`, which declares the state, the table, each
+ * function, `fjs_start` and `fjs_init`, and has the helpers, which each unit
+ * gets a copy of; `program.c`, which owns the state: the statics, the table,
+ * the data segment, `fjs_start` and `fjs_init`; and up to `count` units of the functions, `program.1.c` and
+ * on, in the module's order, of about the same bytes of C each. Each file
+ * comes as its name and its text, and each function with the length of its
+ * C, by its name, so that a driver can tell which ones a C compiler takes
+ * long on. Or why the C emitter takes not the module.
+ *
+ * @type {(ready: Ready, debug: boolean, count: number) => Result<{ readonly files: readonly (readonly [string, string])[], readonly sizes: readonly (readonly [string, number])[] }, string>}
+ */
+export const emitUnits = (ready, debug, count) => settleSplit(emitUnitsSplit(ready, debug, count))
 
 /**
  * The header of a module's C, `program.h`, that a host includes: the catch
