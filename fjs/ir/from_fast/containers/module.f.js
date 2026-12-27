@@ -1,0 +1,191 @@
+/**
+ * The object and array literals of the [lowering](../module.f.js): what
+ * Containers builds of them, or the record that a literal is where one of
+ * its values is no value of `any`.
+ *
+ * @module
+ *
+ * @import { Result } from '../../../types/result/types.ts'
+ * @import { Entry, Item, Value } from '../../../js/ast/types.ts'
+ * @import { Term, Type } from '../../types.ts'
+ * @import { _LoweredTerm, _LowerValue, _Scope } from '../types.ts'
+ */
+
+import { assertNotNullish } from '../../../asserts/module.f.js'
+import { mapOk, ok, okList, okThen } from '../../../types/result/module.f.js'
+import { typeOf } from '../../check/module.f.js'
+import { string } from '../../l0/module.f.js'
+import { field, lit, make, n } from '../../module.f.js'
+import { asAny, isAny } from '../numbers/module.f.js'
+import { fromValues, values as setValues } from '../../../types/set/module.f.js'
+import { arrayBuilderOf, arrayBuilt, objectBuilderOf } from '../spread/module.f.js'
+import { isPure, isSpread, linking, refuse, settled, settledDeep, settledParts, withoutType } from '../scope/module.f.js'
+import { show } from '../../print/module.f.js'
+import { anyOf, boxedParts, boxes, nameOf, objectOfRecord, spreadBy, spreadObject, spreadRecords } from '../flow/module.f.js'
+
+// records
+
+/**
+ * An object literal, as a product of its keys in their order: each entry a
+ * key that is a name and its value. A record never leaves its function, so
+ * nothing reads it as an object, and the checker refuses a name given
+ * twice.
+ *
+ * @type {(lowerValue: _LowerValue, scope: _Scope, entries: readonly Entry<Value>[]) => _LoweredTerm}
+ */
+const record = (lowerValue, scope, entries) => {
+    const fields = okList(entries.map(e => {
+        const k = nameOf(e)
+        if (k === null) { return refuse(scope)('an entry of an object that is not a name and its value is not in this slice') }
+        const x = withoutType(lowerValue(scope, /** @type {Value} */ (e[2])))
+        return x[0] === 'error' ? x : ok(/** @type {const} */ ([k, x[1]]))
+    }))
+    return fields[0] === 'error' ? fields : ok(make(fields[1]))
+}
+
+// spread
+
+/**
+ * An array of parts, one or more of them spread, as a program builds one:
+ * L1's `toIterable` of each spread, then the builder of each part, in
+ * their order, an item by `push` and a spread by one `push_all`, labelled
+ * `S` and the depth. The array, a call's arguments too, is the IR heap's
+ * where the module imports `Arrays`, as every module lowered over a runtime
+ * does (S2 of the post-step-7 plan).
+ *
+ * @type {(lowerValue: _LowerValue, scope: _Scope, items: readonly Item<Value>[], what: string) => _LoweredTerm}
+ */
+export const spreadArray = (lowerValue, scope, items, what) => settledParts(lowerValue, scope, items, spreadBy('toIterable'), (s, parts) => {
+    const boxed = boxedParts(s, parts, what)
+    return boxed[0] === 'error' ? boxed : ok(arrayBuilt(arrayBuilderOf(s.ir.imports), `S${s.depth}`, boxed[1]))
+})
+
+/**
+ * An object literal built by Containers: each name:value as a
+ * `push_property` of a string literal and a value of `any`. Where a value
+ * is not of `any`, the literal is a record instead. The choice is made
+ * before any `let` binds a field: falling back to a record from inside
+ * `settled` would re-lower fields under those binds and shadow their `#n`
+ * names. A spread is refused here — see `objectLiteral`.
+ *
+ * @type {(lowerValue: _LowerValue, scope: _Scope, entries: readonly Entry<Value>[]) => _LoweredTerm}
+ */
+const objectOf = (lowerValue, scope, entries) => {
+    // Spread and a missing Containers import are refused or redirected in
+    // `objectLiteral` before this runs; here every entry is a name:value.
+    const no = refuse(scope)
+    const parsed = okList(entries.map(e => {
+        const k = nameOf(e)
+        if (k === null) { return no('an entry of an object that is not a name and its value is not in this slice') }
+        return ok(/** @type {const} */ ([k, /** @type {Value} */ (e[2])]))
+    }))
+    if (parsed[0] === 'error') { return parsed }
+    const named = parsed[1]
+    // Peek each field as a sibling term (same scope): decide record vs Containers
+    // before `settled` binds any of them.
+    const peeked = okList(named.map(([, v]) => withoutType(lowerValue(scope, v))))
+    if (peeked[0] === 'error') { return peeked }
+    const typed = okList(peeked[1].map(x => typeOf(scope.ir)(x)))
+    if (typed[0] === 'error') { return typed }
+    // A record owns no value of `any`: where the literal makes one, such as an array, it is an object, of each other
+    // value boxed as `any`, unless one of them is no float or boolean.
+    const owns = typed[1].some((t, i) => isAny(t) && !isPure(peeked[1][Number(i)]))
+    const boxable = typed[1].every((t, i) => boxes(t, peeked[1][Number(i)]))
+    // D1: a literal that must be an object is one, made where it stands.
+    const d1 = linking(scope) && scope.represent?.(entries) === 'object'
+    if (typed[1].some(t => !isAny(t)) && !((owns || d1) && boxable)) {
+        return ok(make(named.map(([k], i) => /** @type {const} */ ([k, peeked[1][Number(i)]]))))
+    }
+    // Bind each value that does something, at any depth of a record literal among them, before begin/push/seal, so
+    // the builder stays linear between those calls. `seal` answers array|object; `begin_object` makes an object
+    // alone, so narrow.
+    return settled(lowerValue, scope, named.map(([, v]) => v), (s, xs) => {
+        const how = objectBuilderOf(s.ir.imports)
+        const boxed = okList(xs.map(x => okThen(/** @type {(t: Type) => Result<Term, string>} */ (t => ok(assertNotNullish(asAny(t, x) ?? objectOfRecord(s, x)))))(typeOf(s.ir)(x))))
+        return mapOk(/** @type {(ys: readonly Term[]) => Term} */ (ys => how.seal(ys.reduce(
+            (b, x, i) => how.put(b, lit(string, named[Number(i)][0]), x),
+            how.begin(n(BigInt(ys.length))),
+        ), 'object')))(boxed)
+    }, settledDeep)
+}
+
+/**
+ * Whether an object literal whose every entry is a name and its value gives a name twice, `{ p: 1, p: 2 }`: its
+ * names, as a set, are fewer than they are.
+ *
+ * @type {(entries: readonly Entry<Value>[]) => boolean}
+ */
+const namesTwice = entries => {
+    const names = entries.map(e => assertNotNullish(nameOf(e)))
+    return setValues(fromValues(names)).length !== names.length
+}
+
+/**
+ * An object literal: a Containers object where every value is of `any` and
+ * the runtime is present, otherwise a record. One that holds a spread is
+ * `spreadObject`'s in a program, and refused elsewhere, unless each spread
+ * copies fields known where it is lowered (`spreadRecords`).
+ *
+ * @type {(lowerValue: _LowerValue, scope: _Scope, entries: readonly Entry<Value>[]) => _LoweredTerm}
+ */
+export const objectLiteral = (lowerValue, scope, entries) => {
+    if (entries.some(e => e[0] === '...')) {
+        const plain = spreadRecords(lowerValue, scope, entries)
+        if (plain !== null) { return objectLiteral(lowerValue, scope, plain) }
+        return linking(scope) ? spreadObject(lowerValue, scope, entries) : refuse(scope)('a spread in an object literal is not in this slice')
+    }
+    // A computed key, or a name given twice, which a record cannot hold: a program builds the object, reading each key
+    // before its value, and the last value of a name is its property's, at the place of its first.
+    if (linking(scope) && (entries.some(e => nameOf(e) === null) || namesTwice(entries))) { return spreadObject(lowerValue, scope, entries) }
+    if (!scope.ir.imports.some(([k]) => k === 'Containers')) { return record(lowerValue, scope, entries) }
+    return objectOf(lowerValue, scope, entries)
+}
+
+/**
+ * A field of a record: of a record that is made where it is read, whose
+ * other fields do nothing, the field's own term, so that an inlined
+ * function that takes a record reads what its call gives.
+ *
+ * @type {(x: Term, key: string) => Term}
+ */
+export const fieldOf = (x, key) => {
+    const given = x[0] === 'make' && x[1].every(([k, t]) => k === key || isPure(t)) ? x[1].find(([k]) => k === key) : undefined
+    return given === undefined ? field(x, key) : given[1]
+}
+
+// arrays
+
+/**
+ * An array literal, as Containers builds one: its items first, each lowered
+ * where it stands as the arguments of a call are, so that each is a term
+ * that does nothing, then `seal` of a `push` of each, in their order, onto
+ * `begin_array` of their count. Nothing between `begin_array` and `seal`
+ * traps or leaves, so the builder, which is linear, is never left behind.
+ * An item is a value of `any`, or a float or boolean boxed as one. A
+ * spread is `spreadArray`'s in a program, and refused elsewhere.
+ *
+ * `build`, where given, builds something else of the boxed items.
+ *
+ * @type {(lowerValue: _LowerValue, scope: _Scope, items: readonly Item<Value>[], build?: (xs: readonly Term[]) => Term) => _LoweredTerm}
+ */
+export const arrayOf = (lowerValue, scope, items, build) => {
+    const no = refuse(scope)
+    if (!scope.ir.imports.some(([k]) => k === 'Containers')) { return no('an array is a value that Containers builds, which a module lowered without the runtime does not import') }
+    const vs = items.flatMap(item => isSpread(item) ? [] : [item])
+    if (vs.length !== items.length) {
+        return linking(scope) ? spreadArray(lowerValue, scope, items, 'an item of an array') : no('a spread in an array literal is not in this slice')
+    }
+    return settled(lowerValue, scope, vs, (s, xs) => {
+        // Each item is a term that does nothing, but a pure one, such as a read
+        // of a field a record has not, may still not type-check.
+        const typed = okList(xs.map(x => typeOf(s.ir)(x)))
+        if (typed[0] === 'error') { return typed }
+        const boxed = okList(typed[1].map((t, i) => {
+            const y = anyOf(s, t, xs[Number(i)])
+            return y === null ? no(`an item of an array is a value of any, and item ${i} is ${show(t)}`) : ok(y)
+        }))
+        if (boxed[0] === 'error') { return boxed }
+        const how = arrayBuilderOf(s.ir.imports)
+        return ok(build?.(boxed[1]) ?? how.seal(boxed[1].reduce((b, x) => how.put(b, x), how.begin(n(BigInt(boxed[1].length)))), 'array'))
+    })
+}
