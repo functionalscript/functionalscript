@@ -1,17 +1,19 @@
 /**
- * Publishes cache additions despite concurrent CI writers. Git's squash merge joins
- * immutable CAS paths in a temporary worktree; the source checkout keeps its
- * branch, index and checkout-scoped credentials.
+ * Publishes cache additions despite concurrent CI writers. Git merges the
+ * immutable CAS paths as trees in the object database, so no entry of the cache
+ * is checked out and the source checkout keeps its branch and index.
  *
  * @module
  *
  * @import { Effect, IoChannel } from '../../../effects/types.ts'
- * @import { ExecFile, NodeProgram, NodeProgramOptions, Subprocess } from '../../../effects/node/types.ts'
+ * @import { ExecFile, NodeProgram, Subprocess } from '../../../effects/node/types.ts'
  */
 
-import { attemptStep, finallyStep, history, historyStep, mapStep, pureError, pureOk, refuse, step } from '../../../effects/module.f.js'
+import { attemptStep, history, historyStep, mapStep, pureError, pureOk, refuse, step } from '../../../effects/module.f.js'
 import { childWait, execFile, exitStep, spawn } from '../../../effects/node/module.f.js'
-import { join } from '../../../path/module.f.js'
+
+const localRef = /** @type {const} */ ('refs/heads/build-cache')
+const remoteRef = /** @type {const} */ ('refs/remotes/origin/build-cache')
 
 const pushAttempts = /** @type {const} */ (10)
 
@@ -19,9 +21,9 @@ const pushAttempts = /** @type {const} */ (10)
  * One publication policy over a checkout. Existing CI squashes before its first
  * push; a local coverage cache pushes its unpublished commits first, so a newer
  * fetched baseline cannot turn a stale local tree into a destructive update.
- * @type {(root: string, squashFirst: boolean, options: NodeProgramOptions) => Effect<Subprocess | ExecFile, 0, IoChannel>}
+ * @type {(root: string, squashFirst: boolean) => Effect<Subprocess | ExecFile, 0, IoChannel>}
  */
-const publish = (root, squashFirst, { env }) => {
+const publish = (root, squashFirst) => {
     /** Git runs without a shell, on the job's terminal. @type {(args: readonly string[]) => Effect<Subprocess, number, IoChannel>} */
     const gitStatus = args => {
         const started = spawn('git', root === '.' ? args : ['-C', root, ...args], { stdio: 'inherit' })
@@ -43,12 +45,12 @@ const publish = (root, squashFirst, { env }) => {
 
     /** Compare trees, including the initial publication where no remote cache exists. @type {() => Effect<Subprocess, boolean, IoChannel>} */
     const hasNewInformation = () => {
-        const local = history(gitTest(['show-ref', '--verify', '--quiet', 'refs/heads/build-cache']))
+        const local = history(gitTest(['show-ref', '--verify', '--quiet', localRef]))
         const remote = historyStep(local, present => present
-            ? gitTest(['show-ref', '--verify', '--quiet', 'refs/remotes/origin/build-cache'])
+            ? gitTest(['show-ref', '--verify', '--quiet', remoteRef])
             : pureOk(false))
         const same = step(remote, ([known, present]) => !present ? pureOk(true) : known
-            ? gitTest(['diff', '--quiet', 'refs/remotes/origin/build-cache', 'refs/heads/build-cache', '--'])
+            ? gitTest(['diff', '--quiet', remoteRef, localRef, '--'])
             : pureOk(false))
         return mapStep(same, equal => !equal)
     }
@@ -56,59 +58,50 @@ const publish = (root, squashFirst, { env }) => {
     /** Capture plumbing output with literal argv on every platform. @type {(args: readonly string[]) => Effect<ExecFile, string, IoChannel>} */
     const gitOutput = args => mapStep(execFile('git', root === '.' ? args : ['-C', root, ...args]), ({ stdout }) => stdout.trim())
 
-    /** One commit of the index, with only the remote tip as parent (or a root). @type {(directory: string) => Effect<Subprocess | ExecFile, 0, IoChannel>} */
-    const squash = directory => {
-        const remote = history(gitTest(['show-ref', '--verify', '--quiet', 'refs/remotes/origin/build-cache']))
-        const tree = historyStep(remote, () => gitOutput(['-C', directory, 'write-tree']))
-        const commit = step(tree, ([tree, remote]) => gitOutput([
-            '-C', directory, 'commit-tree', tree,
-            ...(remote ? ['-p', 'refs/remotes/origin/build-cache'] : []),
+    /** One commit of a tree, with only the remote tip as parent (or a root). @type {(tree: string) => Effect<Subprocess | ExecFile, 0, IoChannel>} */
+    const squash = tree => {
+        const remote = gitTest(['show-ref', '--verify', '--quiet', remoteRef])
+        const commit = step(remote, remote => gitOutput([
+            'commit-tree', tree,
+            ...(remote ? ['-p', remoteRef] : []),
             '-m', 'ci: publish cache additions',
         ]))
-        return step(commit, commit => git(['update-ref', 'refs/heads/build-cache', commit]))
+        return step(commit, commit => git(['update-ref', localRef, commit]))
     }
 
-    /** Push normally, fetching and squashing after rejection, up to the push limit. @type {(directory: string, remaining: number, afterRejection: (directory: string, remaining: number) => Effect<Subprocess | ExecFile, 0, IoChannel>) => Effect<Subprocess | ExecFile, 0, IoChannel>} */
-    const retryPush = (directory, remaining, afterRejection) => {
-        // Network operations use the source checkout's checkout-scoped credentials.
+    /** Push normally, fetching and squashing after rejection, up to the push limit. @type {(remaining: number, afterRejection: (remaining: number) => Effect<Subprocess | ExecFile, 0, IoChannel>) => Effect<Subprocess | ExecFile, 0, IoChannel>} */
+    const retryPush = (remaining, afterRejection) => {
         const pushed = attemptStep(git(['push', 'origin', 'build-cache']))
         return step(pushed, result => result[0] === 'ok'
             ? pureOk(0)
-            : remaining === 1 ? pureError(result[1]) : afterRejection(directory, remaining - 1))
+            : remaining === 1 ? pureError(result[1]) : afterRejection(remaining - 1))
     }
 
-    /** Combine concurrent immutable paths without recording a merge parent. @type {(directory: string, remaining: number) => Effect<Subprocess | ExecFile, 0, IoChannel>} */
-    const reconcile = (directory, remaining) => {
-        const fetched = git(['fetch', 'origin', 'build-cache:refs/remotes/origin/build-cache'])
-        const merged = step(fetched, () => git(['-C', directory, 'merge', '--squash', '--allow-unrelated-histories', 'refs/remotes/origin/build-cache']))
-        const same = step(merged, () => gitTest(['-C', directory, 'diff', '--cached', '--quiet', 'refs/remotes/origin/build-cache', '--']))
-        const committed = step(same, same => same ? pureOk(false) : mapStep(squash(directory), () => true))
-        return step(committed, changed => changed ? retryPush(directory, remaining, reconcile) : pureOk(0))
+    /** Combine concurrent immutable paths without recording a merge parent. @type {(remaining: number) => Effect<Subprocess | ExecFile, 0, IoChannel>} */
+    const reconcile = remaining => {
+        const fetched = git(['fetch', 'origin', `build-cache:${remoteRef}`])
+        // A conflict exits nonzero, so its tree is never committed.
+        const merged = history(step(fetched, () => gitOutput(['merge-tree', '--write-tree', '--no-messages', '--allow-unrelated-histories', localRef, remoteRef])))
+        const same = historyStep(merged, tree => gitTest(['diff', '--quiet', remoteRef, tree, '--']))
+        const committed = step(same, ([same, tree]) => same ? pureOk(false) : mapStep(squash(tree), () => true))
+        return step(committed, changed => changed ? retryPush(remaining, reconcile) : pureOk(0))
     }
 
-    /** Owns the temporary worktree's lifetime, including failed squash merges. @type {(directory: string) => Effect<Subprocess | ExecFile, 0, IoChannel>} */
-    const publishInWorktree = directory => {
-        const created = git(['worktree', 'add', directory, 'build-cache'])
-        const committed = squashFirst
-            ? step(squash(directory), () => retryPush(directory, pushAttempts, reconcile))
-            : retryPush(directory, pushAttempts, reconcile)
-        return step(created, () => finallyStep(
-            committed,
-            () => git(['worktree', 'remove', '--force', directory])))
-    }
+    const publishAdditions = () => squashFirst
+        ? step(squash(`${localRef}^{tree}`), () => retryPush(pushAttempts, reconcile))
+        : retryPush(pushAttempts, reconcile)
 
-    const directory = join(env.RUNNER_TEMP ?? (squashFirst ? '' : root), `fjs-ci-${env.GITHUB_JOB ?? ''}`, 'publish')
     const changed = hasNewInformation()
-    return step(changed, changed => changed ? publishInWorktree(directory) : pureOk(0))
+    return step(changed, changed => changed ? publishAdditions() : pureOk(0))
 }
 
 /**
  * Publish from an explicit source checkout while preserving its branch/index.
  * A rejected push fetches and replays the union of immutable manifest entries
  * onto the latest remote parent, then retries without force pushing.
- * @type {(root: string, options: NodeProgramOptions) => Effect<Subprocess | ExecFile, 0, IoChannel>}
+ * @type {(root: string) => Effect<Subprocess | ExecFile, 0, IoChannel>}
  */
-export const publishFrom = (root, options) => publish(root, false, options)
+export const publishFrom = root => publish(root, false)
 
 /** @type {NodeProgram} */
-export const main = options => exitStep(publish('.', true, options))
+export const main = () => exitStep(publish('.', true))
