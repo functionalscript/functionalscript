@@ -84,7 +84,7 @@ import { toArray } from '../../types/list/alt/module.f.js'
 import { concat, map, reverse } from '../../types/list/module.f.js'
 import { at, entries, fromEntries, setReplace } from '../../types/ordered_map/module.f.js'
 import { contains, empty as noNames, fromValues as stringSet, set as add, values as names } from '../../types/string_set/module.f.js'
-import { binders, collect, freshName } from '../module.f.js'
+import { binders, collect, freshName, someTerm } from '../module.f.js'
 import { done, settleSplit, splitMap } from '../split/module.f.js'
 
 /** @type {_Env} */
@@ -385,6 +385,30 @@ const sourceText = s => s[0] === 'opaque' ? s[0] : `${s[0]}:${s[1]}`
  * @type {(f: _Fact) => boolean}
  */
 const offered = f => f[0] === 'def' ? f[2][0] === 'site' : f[0] === 'read' && f[3].some(s => s[0] === 'site')
+
+/** Whether a term's value may be an object that it builds: at the end of a chain of `let`s, of an arm, of a loop or of a `block`. @type {(t: Term) => boolean} */
+const mayEnd = t => chainOf(t) !== null
+    || (t[0] === 'let' || t[0] === 'loop' || t[0] === 'block' ? mayEnd(t[3]) : t[0] === 'match' && t[2].some(([, , x]) => mayEnd(x)))
+
+/**
+ * Whether a function's body may have a fact that is {@link offered}: a
+ * local that takes an object, or a read of one, where it is built. The
+ * terms alone tell, so a function with neither, as most that build objects
+ * are, is left before its facts are gathered.
+ *
+ * @type {(get: string) => (body: Term) => boolean}
+ */
+const mayOffer = get => someTerm(t => {
+    switch (t[0]) {
+        case 'let': { return mayEnd(t[2]) }
+        case 'loop': { return t[2].some(([, , x]) => mayEnd(x)) }
+        case 'br': { return t[2][0] === 'make' && t[2][1].some(([, x]) => mayEnd(x)) }
+        default: {
+            const read = readOf(get, t)
+            return read !== null && mayEnd(read[0])
+        }
+    }
+})
 
 /** The keys of a list, as one text, to compare. @type {(keys: readonly string[]) => string} */
 const keyText = keys => keys.map(k => `${k.length}:${k}`).join('')
@@ -866,6 +890,7 @@ const rewrite = (reads, split, existing, taken, widens, fullAny) => {
  */
 const once = (reads, widens) => f => {
     const [get] = reads
+    if (!mayOffer(get)(f.body)) { return f }
     const env = f.params.reduce((e, [k]) => bind(e, [k, `param/${k}`, k]), top)
     // what the function answers leaves it
     const [from, inner] = facts(get, widens)(f.body, 'f', env, true)
