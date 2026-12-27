@@ -16,7 +16,6 @@ import {
     strictEqual,
     stateScanToScan,
     foldToScan,
-    reduceToScan,
     nextStep,
     doneStep,
 } from '../function/operator/module.f.js'
@@ -62,16 +61,16 @@ export const next = head => {
         if (head instanceof Array) {
             head = fromArray(head)
         } else if (head !== null && 'head' in head) {
-            tail = concat(head.tail)(tail)
+            tail = tail === null ? head.tail : { head: head.tail, tail }
             head = head.head
             continue
         }
 
-        if (head !== null) {
-            return { first: head.first, tail: concat(head.tail)(tail) }
-        }
+        if (tail === null) { return head }
 
-        if (tail === null) { return null }
+        if (head !== null) {
+            return { first: head.first, tail: { head: head.tail, tail } }
+        }
 
         head = tail
         tail = null
@@ -279,11 +278,31 @@ export const stateScan = op => compose(stateScanToScan(op))(scan)
 /** @type {<I, O>(op: Fold<I, O>) => (init: O) => (input: List<I>) => Thunk<O>} */
 export const foldScan = op => compose(foldToScan(op))(scan)
 
-/** @type {<I, O>(op: Fold<I, O>) => (init: O) => (input: List<I>) => O} */
-export const fold = op => init => compose(foldScan(op)(init))(last(init))
+/**
+ * The last item of {@link foldScan}, or `init` of an empty list. It makes no
+ * list of the states before the last one.
+ *
+ * @type {<I, O>(op: Fold<I, O>) => (init: O) => (input: List<I>) => O}
+ */
+export const fold = op => init => input => {
+    let state = init
+    if (input instanceof Array) {
+        for (const i of input) { state = op(i)(state) }
+        return state
+    }
+    let rest = next(input)
+    while (rest !== null) {
+        state = op(rest.first)(state)
+        rest = next(rest.tail)
+    }
+    return state
+}
 
 /** @type {<T>(op: Reduce<T>) => <D>(def: D) => (input: List<T>) => D | T} */
-export const reduce = op => def => compose(scan(reduceToScan(op)))(last(def))
+export const reduce = op => def => input => {
+    const n = next(input)
+    return n === null ? def : fold(op)(n.first)(n.tail)
+}
 
 /** @type {<I, S, O, A>(machine: Transducer<I, S, O, A>, input: List<I>, current: Step<S, O, A>) => Thunk<Transduced<O, A>>} */
 const transduceFrom = (machine, input, current) => () => {

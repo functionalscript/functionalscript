@@ -428,6 +428,11 @@ export const proof = {
     countdown: countdownTest,
     flat: flatTest,
     concat: concatTest,
+    // with nothing after it, the first list is the answer itself
+    concatNothing: () => {
+        const head = /** @type {const} */ ([1, 2])
+        assertEq(concat(head)(null), head)
+    },
     flatMap: flatMapTest,
     take: takeTest,
     find: findTest,
