@@ -12,9 +12,10 @@ export type Payload = {
 }
 
 /** One canonical manifest, hashed once while preparing the coverage plan. */
-export type Entry = Payload & {
+export type Entry = {
     readonly manifest: Unknown
     readonly key: string
+    readonly file: Payload
 }
 
 /** The branch's commit, if it has one, and the paths of the valid entries found there. */

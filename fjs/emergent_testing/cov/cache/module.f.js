@@ -65,7 +65,7 @@ const prepare = manifest => {
     const payload = stringifySorted(manifest)
     const bytes = toArray(stringToU8List(payload))
     const key = contentKey(sha256)(fromList(u8ListToMaxVecChunksMsb(bytes)))
-    return mapStep(key, key => ({ manifest, key: vecToCBase32(key), path: toPath(key), payload, byteLength: bytes.length }))
+    return mapStep(key, key => ({ manifest, key: vecToCBase32(key), file: { path: toPath(key), payload, byteLength: bytes.length } }))
 }
 
 /** One immutable cache tree, pinned before its inventory is requested. @type {(dir: string) => Effect<NodeOp, {readonly tip: string | null, readonly paths: readonly string[], readonly objects: Readonly<Record<string, string>>}, IoChannel>} */
@@ -120,7 +120,7 @@ const batch = (message, entries, tip, ident) => `commit ${branch}\nauthor ${iden
 /** A path map avoids a scan of the inventory for every target. @type {(paths: readonly string[]) => Readonly<Record<string, true>>} */
 const pathMap = paths => Object.fromEntries(paths.map(file => [file, true]))
 
-/** A path is a hit only when its pinned blob still holds the exact prepared manifest. @type {(dir: string, entries: readonly Entry[], objects: Readonly<Record<string, string>>) => Effect<NodeOp, readonly boolean[], IoChannel>} */
+/** A path is a hit only when its pinned blob still holds the exact prepared manifest. @type {(dir: string, entries: readonly Payload[], objects: Readonly<Record<string, string>>) => Effect<NodeOp, readonly boolean[], IoChannel>} */
 const lookup = (dir, entries, objects) => {
     const found = entries.map(entry => hasEntry(objects, entry.path))
     const hits = Object.values(Object.fromEntries(entries.filter((_, i) => found[Number(i)]).map(entry => [entry.path, entry])))
@@ -166,6 +166,9 @@ export const save = (store, entries) => {
     })
 }
 
+/** The part of a prepared manifest that Git stores. @type {(entry: Entry) => Payload} */
+const fileOf = ({ file }) => file
+
 /** Open the caller's repository, including direct subtree and linked-worktree invocation. @type {(options: NodeProgramOptions) => Effect<NodeOp, Cache, IoChannel>} */
 export const open = options => {
     const root = history(directory('--show-toplevel'))
@@ -173,9 +176,9 @@ export const open = options => {
     return mapStep(git, ([dir, root]) => ({
         root,
         prepare,
-        lookup: entries => entries.length === 0 ? pureOk([]) : step(inventory(dir), found => lookup(dir, entries, found.objects)),
+        lookup: entries => entries.length === 0 ? pureOk([]) : step(inventory(dir), found => lookup(dir, entries.map(fileOf), found.objects)),
         saveMany: entries => entries.length === 0
             ? pureOk(undefined)
-            : save({ dir, message, ident: step(authorOf(dir, options), author => identity(dir, author)), present: inventory(dir) }, entries),
+            : save({ dir, message, ident: step(authorOf(dir, options), author => identity(dir, author)), present: inventory(dir) }, entries.map(fileOf)),
     }))
 }

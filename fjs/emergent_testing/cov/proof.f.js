@@ -249,7 +249,7 @@ export const proof = /** @type {const} */ ({
             /** @type {readonly Planned[]} */
             const plan = ['before', 'child', 'after'].map(name => ({
                 command: { directory: name, files: ['module.f.js'], args: ['--test'] },
-                entries: [{ manifest: { module: name }, key: name, path: name, payload: name, byteLength: name.length }],
+                entries: [{ manifest: { module: name }, key: name, file: { path: name, payload: name, byteLength: name.length } }],
                 cached: allCached || name !== 'child', admissionFailed: false,
             }))
             const [state, result] = run({ clock: 0, snapshots: [], commands: 0 })(
