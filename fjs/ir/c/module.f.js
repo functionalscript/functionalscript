@@ -107,7 +107,11 @@
  *   `data_base`, `0x100`. L0's `Memory` is the memory prelude's functions,
  *   `fjsm_load32` and the like, `memcpy`s at `fjsm_memory` plus the
  *   address, so an address past the memory faults, as it traps in WASM,
- *   with no check in the code; `copy` checks both ranges first.
+ *   with no check in the code; `copy` checks both ranges first. A build
+ *   may define `FJSM_BASE`, the address where the memory begins, on a
+ *   system that keeps those 4 GiB free, as Linux on x86-64 does at 1 GiB:
+ *   then no access reads where the memory is, and on x86-64 the address is
+ *   part of the instruction.
  * - **A string literal is a static**, once for each type and spelling: its
  *   bits where its type's encoding packs it short, its encoding's static
  *   tag ORed with the address of a block of the data segment, its length
@@ -927,9 +931,11 @@ const memoryText = (debug, part = 'unit') => {
     const linkage = part === 'unit' ? 'static ' : ''
     /** @type {readonly string[]} */
     const head = ['#include <signal.h>', '#include <sys/mman.h>', '']
+    /** Where the memory begins: a variable, or, in a build that gives it, a constant. @type {(variable: string) => readonly string[]} */
+    const place = variable => ['#ifdef FJSM_BASE', '#define fjsm_memory ((uint8_t *)(uintptr_t)FJSM_BASE)', '#else', variable, '#endif']
     /** @type {readonly string[]} */
     const state = [
-        `${linkage}uint8_t *fjsm_memory = 0;`,
+        ...(part === 'owner' ? ['#ifndef FJSM_BASE', 'uint8_t *fjsm_memory = 0;', '#endif'] : place(`${linkage}uint8_t *fjsm_memory = 0;`)),
         `${linkage}uint32_t fjsm_pages = 0;`,
     ]
     /** @type {readonly string[]} */
@@ -960,9 +966,15 @@ const memoryText = (debug, part = 'unit') => {
         '    return (int32_t)old;',
         '}',
         `__attribute__((unused)) static void fjsm_reserve(uint32_t pages) {`,
+        '#ifdef FJSM_BASE',
+        '    // at the address that the build gives, and nowhere else: a mapping that is there already is no memory of ours',
+        `    void *p = mmap(fjsm_memory, ((size_t)${maxPages} + 1) * ${pageBytes}, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0);`,
+        '    if (p != (void *)fjsm_memory) { fjsh_trap("memory: no addresses to reserve"); }',
+        '#else',
         `    void *p = mmap(0, ((size_t)${maxPages} + 1) * ${pageBytes}, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);`,
         '    if (p == MAP_FAILED) { fjsh_trap("memory: no addresses to reserve"); }',
         '    fjsm_memory = (uint8_t *)p;',
+        '#endif',
         '    struct sigaction fault;',
         '    memset(&fault, 0, sizeof fault);',
         '    fault.sa_sigaction = fjsm_fault;',
@@ -995,7 +1007,7 @@ const memoryText = (debug, part = 'unit') => {
     ]
     const lines = part === 'unit' ? [...head, ...state, ...owned, size, base, ...accesses]
         : part === 'owner' ? [...head, ...state, ...owned, base]
-        : ['extern uint8_t *fjsm_memory;', 'extern uint32_t fjsm_pages;', 'int32_t fjsm_grow(uint32_t n);', size, ...accesses]
+        : [...place('extern uint8_t *fjsm_memory;'), 'extern uint32_t fjsm_pages;', 'int32_t fjsm_grow(uint32_t n);', size, ...accesses]
     return lines.join('\n')
 }
 

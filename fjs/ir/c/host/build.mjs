@@ -35,6 +35,14 @@ const host = fileURLToPath(new URL('.', import.meta.url))
 /** The files of the host of a CLI program. */
 const parts = ['host.c', 'effects.c', 'copies.c', 'main.c'].map(x => join(host, x))
 
+/**
+ * Where the program's memory begins, as [`makefile`](./makefile/module.f.js)
+ * says it: a constant on Linux on x86-64, and elsewhere what the system picks.
+ *
+ * @type {readonly string[]}
+ */
+const base = process.platform === 'linux' && process.arch === 'x64' ? ['-DFJSM_BASE=0x40000000'] : []
+
 /** Runs the compiler, to what it writes on `stderr`, or throws that where it fails. @type {(cc: string, args: readonly string[]) => Promise<string>} */
 const run = (cc, args) => new Promise((done, fail) => {
     const child = spawn(cc, args, { stdio: ['ignore', 'ignore', 'pipe'] })
@@ -89,7 +97,7 @@ export const build = async (dir, { cc = 'clang', out = join(dir, 'program'), job
         await Promise.all(Array.from({ length: Math.max(1, jobs) }, async () => {
             for (const [k, file] of left) {
                 const start = performance.now()
-                await run(cc, ['-std=gnu11', '-ffp-contract=off', '-w', ...all, `-I${dir}`, `-I${host}`, '-c', file, '-o', objects[k]])
+                await run(cc, ['-std=gnu11', '-ffp-contract=off', '-w', ...base, ...all, `-I${dir}`, `-I${host}`, '-c', file, '-o', objects[k]])
                 times.push([basename(file), performance.now() - start])
             }
         }))
