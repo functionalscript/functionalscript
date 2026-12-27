@@ -91,15 +91,8 @@ export type _Callee = {
     readonly returns: number | null
 }
 
-/**
- * The scope of a term: the locals by their IR names, the labels, the first
- * number that no name before the term took, the module's functions, and
- * the name of the function that the term is in, which a trap's text gives.
- */
-export type _Env = {
-    readonly locals: OrderedMap<_Local>
-    readonly labels: OrderedMap<_Target>
-    readonly next: number
+/** What the terms of one function read of its module, which is the same for each of them. */
+export type _EnvModule = {
     /** The functions that a term may call, by their module, `self` or an interface's name, then by their names. */
     readonly modules: OrderedMap<OrderedMap<_Callee>>
     /** The sealed types that the module's terms name, by their module, then by their names. */
@@ -114,7 +107,21 @@ export type _Env = {
     readonly tableSize: number
     /** The static of each string literal, by its type and spelling. */
     readonly literals: OrderedMap<string>
+    /** The function or constant that the terms are of, as a trap names it. */
     readonly where: string
+}
+
+/**
+ * The scope of a term: the locals by their IR names, the labels, the first
+ * number that no name before the term took, and what it reads of the
+ * module. It is copied for most terms, so what stays the same in a
+ * function is one field of it, `module`.
+ */
+export type _Env = {
+    readonly locals: OrderedMap<_Local>
+    readonly labels: OrderedMap<_Target>
+    readonly next: number
+    readonly module: _EnvModule
     /** The indent of the statements written here. */
     readonly indent: string
 }
