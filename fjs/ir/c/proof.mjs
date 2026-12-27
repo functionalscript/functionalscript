@@ -31,6 +31,7 @@ import { call, f64, fits, fn, interfacesOf, let_, mayFail, misuse, own, sealed, 
 import { guarded, trapSites } from '../testlib.f.js'
 import { emit as emitWasm } from '../wasm/module.f.js'
 import { reasonsOf } from '../wasm/traps.mjs'
+import { warnings } from './compilers.mjs'
 import { emit, emitUnits } from './module.f.js'
 import { modules } from './testlib.f.js'
 import { cChecked, ownedReadyOf, readyOf, wasmChecked } from '../pipeline/module.f.js'
@@ -220,7 +221,7 @@ const ranBy = (source, others = []) => {
         const units = others.flatMap(([name]) => name.endsWith('.c') ? [join(dir, name)] : [])
         return compilers.map(cc => {
             const exe = join(dir, cc)
-            const built = spawnSync(cc, ['-std=gnu11', '-O2', '-ffp-contract=off', '-w', file, ...units, '-o', exe, '-lm'], { encoding: 'utf8' })
+            const built = spawnSync(cc, ['-std=gnu11', '-O2', '-ffp-contract=off', ...warnings(cc), file, ...units, '-o', exe, '-lm'], { encoding: 'utf8' })
             assert.equal(built.status, 0, built.stderr)
             const ran = spawnSync(exe, [], { encoding: 'utf8' })
             assert.equal(ran.status, 0, ran.stderr)

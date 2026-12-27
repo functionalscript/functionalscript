@@ -36,6 +36,7 @@ import { valueExport } from '../../from_fast/values/module.f.js'
 import { cChecked, readyOf } from '../../pipeline/module.f.js'
 import { emit, emitUnits, exportName, header } from '../module.f.js'
 import { pack } from '../../runtime/string/short.f.js'
+import { warnings } from '../compilers.mjs'
 import { build, hasLto } from './build.mjs'
 import { admitted, written } from './text/module.f.js'
 
@@ -356,7 +357,7 @@ const builds = (checked, mains, parts, f) => {
             const exe = join(dir, cc)
             /** @type {readonly string[]} */
             const files = [join(dir, 'program.c'), ...['host.c', ...parts].map(x => join(host, x)), ...mains.map(([name]) => join(dir, name))]
-            const built = spawnSync(cc, ['-std=gnu11', '-O2', '-ffp-contract=off', '-w', `-I${dir}`, `-I${host}`, ...files, '-o', exe, '-lm', '-lpthread'], { encoding: 'utf8' })
+            const built = spawnSync(cc, ['-std=gnu11', '-O2', '-ffp-contract=off', ...warnings(cc), `-I${dir}`, `-I${host}`, ...files, '-o', exe, '-lm', '-lpthread'], { encoding: 'utf8' })
             assert.equal(built.status, 0, built.stderr)
             return f(exe, dir, cc)
         })

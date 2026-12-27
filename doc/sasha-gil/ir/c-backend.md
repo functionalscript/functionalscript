@@ -538,6 +538,18 @@ of lowering to split it would cost more than the 30 s that it saves.
 `program.c`, whose `fjs_init` evaluates every constant of the compiler, is
 the other long file (33 s in clang).
 
+Status of clang's time (2026-12-27): much of it was the emitter's own
+doing. Each local was zeroed at the top of its function, a million of them
+in the compiler, and the time of clang's SROA pass grows as the square of
+these in one function. A local now has no value where it is declared, a
+call that does not return is followed by `__builtin_unreachable()`, and
+`fjs_init` calls functions of about 500 statements each. Clang finds no
+local that a path may read before it sets it, and the host proofs ask it
+for that. `make -j4 CC=clang` on the compiler's C went from 91 s to 67 s
+with LTO, and from 51 s to 31 s without, one run each. The program is as
+fast as before: 337 s against 344 s of processor time for its own build on
+one core, means of four runs each, side by side.
+
 Status of c7 (2026-12-22): M3 holds. The clang build above compiled
 `fjs/stable.f.js` in 100 min 35 s on one core, with the default stack, to
 the same 1,271,515 bytes as Node (sha256 `c9512f82…`), on the first
