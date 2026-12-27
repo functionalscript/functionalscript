@@ -6,8 +6,9 @@ export default a
     .length;
 ```
 
-Trivia is the whitespace and line breaks between tokens. FunctionalScript admits
-JSON's four whitespace characters, the same four DataJS admits:
+Trivia consists of whitespace, line terminators and
+[comments](../comments/README.md). FunctionalScript admits JSON's four
+whitespace characters, the same four DataJS admits:
 
 | Character | Code point | Kind |
 |-----------|------------|------|
@@ -16,7 +17,7 @@ JSON's four whitespace characters, the same four DataJS admits:
 | line feed (LF) | U+000A | newline |
 | carriage return (CR) | U+000D | newline |
 
-CR followed by LF is one line break. Nothing else is trivia.
+CR followed by LF is one line break.
 
 ## Where Trivia Stands
 
