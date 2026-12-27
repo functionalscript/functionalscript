@@ -41,7 +41,9 @@
  *   with two slots per property, the key and then its value, in insertion
  *   order, so the recount, the release and the worklist walk its slots as
  *   an array's. `object_push` keeps a key's first place and takes its last
- *   value, as L0's builder does, and `find` walks the keys: the same bits
+ *   value, as L0's builder does; `object_append` pushes the properties of
+ *   an object, which it borrows, and copies its slots at once into an
+ *   empty builder, as `{ ...o, k: v }` needs, with no key looked up; and `find` walks the keys: the same bits
  *   first, and where either key is not a short box, its units through L0's
  *   String `length` and `unit`, which `linkString` sends to String's IR
  *   path. `length`, `item` and `key` read an object's properties. A host
@@ -284,6 +286,7 @@ export const iface = {
         ...wholes.map(k => /** @type {const} */ ([`array_of_${k}`, signature(itemsOf(k), array)])),
         ['object_begin', signature([['n', index]], object)],
         ['object_push', mayFail(signature([own('b', object), own('k', string), own('v', any)], object))],
+        ['object_append', mayFail(signature([own('b', object), ['o', object]], object))],
         ['object_seal', signature([own('b', object)], object)],
         ...wholes.map(k => /** @type {const} */ ([`object_of_${k}`, signature(propertiesOf(k), object)])),
         ['function_begin', signature([['c', code([['borrow', func], ['borrow', array]], any)], ['n', index], ['length', index], own('text', only(any, 'string', 'undefined'))], func)],
@@ -502,10 +505,10 @@ const functionsOf = (block, holder) => [
     // keeps a key's first place and its last value, and a new key goes last, the block growing as an array's does,
     // except a key that is an array index, which goes after the smaller ones (`place_index`).
     ['object_push', fn([own('b', object), own('k', string), own('v', any)], object, (b, k, v) => let_('p', call('Heap', 'check', [block(unseal(b))]), p => sizes(p, (len, cap) =>
-        let_('kv', call('self', 'index_value', [k]), kv => let_('slot', call('self', 'find_slot', [p, len, k]), j => if_(lt(j, len),
+        let_('slot', call('self', 'find_slot', [p, len, k]), j => if_(lt(j, len),
             let_('dropped', call('self', 'drop_owned', [slotOf(p, add(j, n(1n)))]), () =>
                 let_('stored', call('self', 'store_owned', [slotOf(p, add(j, n(1n))), v]), () => b)),
-            let_('appended', let_('need', add(len, n(2n)), need => if_(le(need, cap),
+            let_('kv', call('self', 'index_value', [k]), kv => let_('appended', let_('need', add(len, n(2n)), need => if_(le(need, cap),
                 let_('keyed', call('self', 'store_owned', [slotOf(p, len), k]), () =>
                     let_('stored', call('self', 'store_owned', [slotOf(p, add(len, n(1n))), v]), () =>
                         let_('counted', memoryOf('store32', [p, need]), () => b))),
@@ -518,6 +521,26 @@ const functionsOf = (block, holder) => [
                                     let_('emptied', memoryOf('store32', [p, n(0n)]), () => c))))),
                     misuse('out of memory'))))),
                 o => if_(le(n(0n), kv), call('self', 'place_index', [o, len, kv]), o))))))))],
+    // Whether the block at `p`, a builder's, is empty and has room for the `count` slots of the object's block at `q`,
+    // which it then takes as they are, each owner copied: the keys of an object differ, and are in their order already.
+    ['copy_slots', fn([['p', address], ['q', address], ['count', items]], bool, (p, q, count) => sizes(p, (len, cap) =>
+        if_(if_(eq(len, n(0n)), le(count, cap), false_),
+            loop('slot', [['j', items, n(0n)]], j => if_(lt(j, count),
+                let_('stored', call('self', 'store_owned', [slotOf(p, j), call('self', 'load_dup', [slotOf(q, j)])]), () =>
+                    next('slot', [['j', add(j, n(1n))]])),
+                let_('counted', memoryOf('store32', [p, count]), () => true_))),
+            false_)))],
+    // The properties of `o`, an object of the IR heap, each pushed in its order, or all copied at once into an empty
+    // builder; any other value is misuse (S2).
+    ['object_append', fn([own('b', object), ['o', object]], object, (b, o) => if_(isIrObjectTerm(unseal(o)),
+        let_('po', call('Heap', 'check', [block(unseal(o))]), po => sizes(po, olen =>
+            if_(call('self', 'copy_slots', [call('Heap', 'check', [block(unseal(b))]), po, olen]), b,
+                loop('property', [['j', keySlot, n(0n)], ['acc', object, b]], (j, acc) => if_(lt(j, olen),
+                    let_('key', call('self', 'load_key', [slotOf(po, j)]), k =>
+                        let_('loaded', call('self', 'load_dup', [slotOf(po, add(j, n(1n)))]), x =>
+                            let_('pushed', call('self', 'object_push', [acc, k, x]), next_ => next('property', [['j', add(j, n(2n))], ['acc', next_]])))),
+                    acc))))),
+        assumed('not a value')))],
     ['object_seal', fn([own('b', object)], object, b => b)],
     // An object of `k` properties, made whole: a block of two slots per property, and each key and value stored in its
     // slot. Its caller answers for what `object_push` tests per property: the keys differ from one another, and none
@@ -664,7 +687,7 @@ export const holdsOf = (holder, more, thrown = throw_) => ({
     functions: block => [...functionsOf(block, holder), ...bigintFunctions(block, thrown), ...numberFunctions(block), ...more.functions(block)],
     exports: [
         'root_constant', 'ir_object', 'array_begin', 'array_push', 'array_append', 'array_seal', ...wholes.map(k => `array_of_${k}`),
-        'object_begin', 'object_push', 'object_seal', ...wholes.map(k => `object_of_${k}`), 'length', 'item', 'host_kind', 'host_units', 'host_units_length', 'host_raw_item', 'host_raw_key', 'host_string', 'host_dup', 'find', 'key', 'join', 'arrayIndexOf', ...bigintRows, 'bigint_length',
+        'object_begin', 'object_push', 'object_append', 'object_seal', ...wholes.map(k => `object_of_${k}`), 'length', 'item', 'host_kind', 'host_units', 'host_units_length', 'host_raw_item', 'host_raw_key', 'host_string', 'host_dup', 'find', 'key', 'join', 'arrayIndexOf', ...bigintRows, 'bigint_length',
         'big_alloc', 'big_finish', 'host_big_count', 'host_big_sign', 'host_big_limbs',
         ...numberRows,
         ...more.exports,

@@ -728,6 +728,7 @@ export const proof = {
         "    fn array_of_4(own v1: any, own v2: any, own v3: any, own v4: any) -> any.only(array)",
         "    fn object_begin(n: u(31)) -> any.only(object)",
         "    fn object_push(own b: any.only(object), own k: any.only(string), own v: any) -> any.only(object) may fail",
+        "    fn object_append(own b: any.only(object), o: any.only(object)) -> any.only(object) may fail",
         "    fn object_seal(own b: any.only(object)) -> any.only(object)",
         "    fn object_of_1(own k1: any.only(string), own v1: any) -> any.only(object)",
         "    fn object_of_2(own k1: any.only(string), own v1: any, own k2: any.only(string), own v2: any) -> any.only(object)",
