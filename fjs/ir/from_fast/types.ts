@@ -74,8 +74,8 @@ export type _Global =
     | readonly ['constant', Value]
     | _Import
 
-/** A module-level definition that the lowering made a constant of: its binding, and the constant or why the lowering refused it. */
-export type _Lowered = readonly [BindingId, Result<readonly [name: string, ConstantOf<Term>], string>]
+/** What the lowering made of a module-level definition: its constant, or why the lowering refused it. */
+export type _Lowered = Result<readonly [name: string, ConstantOf<Term>], string>
 
 /** A function or a constant that the lowering made, by its name, with the module's constants that it reads and the functions and constants that it calls or reads, each name once. */
 export type _Reading<T extends Fn | ConstantOf<Term>> = {
@@ -99,6 +99,8 @@ export type _Context = {
     readonly outline?: _Outline | undefined
     /** D1's representation of a program's object literal, by its entries array of FAST: `'object'` makes it the object it is where it stands. */
     readonly represent?: Represented['of'] | undefined
+    /** Whether the type that came with a lowered term is taken as it is (`_LowerRuntime['trusted']`). */
+    readonly trusted: boolean
 }
 
 /**
@@ -137,6 +139,12 @@ export type _LowerRuntime = {
      * `{}`, the default), or `false` for none: each literal then is what the lowering's own rules make of it, as before D1.
      */
     readonly d1?: false | { readonly depth?: number, readonly budget?: number }
+    /**
+     * Whether the type that the lowering carries with a term is taken as it is, as a build takes it. Absent, the
+     * lowering asks the checker for the type of each such term too and throws where the two differ, which holds the
+     * lowering's rules for types to the checker's at the price of the checker's reading.
+     */
+    readonly trusted?: boolean
 } | null
 
 /** A module that a lowering made, and the functions that it lowered, before it linked anything in. */
@@ -229,6 +237,8 @@ export type _Scope = {
     readonly represent?: Represented['of'] | undefined
     /** Whether a `continue` gives the binding to a loop's parameter of `any`: its value is boxed where it is defined, once. */
     readonly continued?: ((b: BindingId) => boolean) | undefined
+    /** Whether the type that came with a lowered term is taken as it is (`_LowerRuntime['trusted']`). */
+    readonly trusted?: boolean | undefined
 }
 
 /** The cast that a value does before anything else. */

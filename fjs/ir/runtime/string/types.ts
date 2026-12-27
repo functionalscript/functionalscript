@@ -5,6 +5,8 @@
  * @module
  */
 
+import type { Term } from '../../types.ts'
+
 /** Sergey's scalar short-string encodings. */
 export type ShortTag =
     | 'empty'
@@ -64,4 +66,69 @@ export type Manifest = {
     readonly longPath: string
     /** C-flag vs C-sentinel; only meaningful for variant C (open Q2). */
     readonly layout?: 'C-flag' | 'C-sentinel'
+}
+
+/**
+ * How a long string lies in a block of the IR heap, as builders of terms
+ * ([declared-shapes.md](../../../../doc/sasha-gil/ir/declared-shapes.md), decision 4).
+ * A component that makes or reads a string's block writes it with these,
+ * and so names no offset, width or block type of its own. Each field is
+ * named and typed so that it can later be a function of the IR.
+ */
+export type StringRep = {
+    /** The most units of a long string. */
+    readonly most: bigint
+    /** The bytes of a block before its units. */
+    readonly header: bigint
+    /** The bytes of one unit. */
+    readonly unit: bigint
+    /** Whether the bits `b` of a reference are a long string of the IR heap. */
+    readonly isBlock: (b: Term) => Term
+    /** Whether the bits `b` are a static string, whose block is the program's data. */
+    readonly isStatic: (b: Term) => Term
+    /**
+     * The address of the block that the bits `b` of a long string name, for a read: a static one's is in
+     * the bits, and the Heap checks one of its own, by `held`, the same bits as the caller's own check of
+     * a box answers them, or by `b` with none.
+     */
+    readonly block: (b: Term, held?: Term) => Term
+    /** A new string of `units` units, sealed from its first owner: its length and its units are not written yet. */
+    readonly fresh: (units: Term) => Term
+    /** The length in units of the block at `p`. */
+    readonly length: (p: Term) => Term
+    /** The store of the length `units` of the block at `p`. */
+    readonly setLength: (p: Term, units: Term) => Term
+    /** The address of the first unit of the block at `p`. */
+    readonly first: (p: Term) => Term
+    /** The bytes of `units` units. */
+    readonly bytes: (units: Term) => Term
+    /** The address of the unit `i` of the block at `p`. */
+    readonly unitAt: (p: Term, i: Term) => Term
+    /**
+     * The address at which the length and the units of the string `s` are written: of a string that `fresh`
+     * made, in the function that made it or that it was handed to for its writing, before anyone reads it.
+     * It is the term that the function's own check takes for it, and opens no other value.
+     */
+    readonly writable: (s: Term) => Term
+    /**
+     * What tells the block at `p` from most others with no walk of its units: `found` of a mask and of a
+     * head. `begins` of another string's bits with them answers true for every string of the same units,
+     * so a string that it refuses is another one; one that it takes may be another one too, and its units
+     * decide.
+     */
+    readonly head: (p: Term, found: (mask: Term, head: Term) => Term) => Term
+    /**
+     * Whether the block of a long string of the bits `b`, static or of the heap, begins with `head` under
+     * `mask`, as `head` of another block gave them. Its reads are inside the block of every string that
+     * the representation admits, the shortest one too.
+     */
+    readonly begins: (b: Term, mask: Term, head: Term) => Term
+    /** Whether the blocks at `p` and `q` hold the same units. */
+    readonly alike: (p: Term, q: Term) => Term
+    /** Whether the units of the block at `p` come before those of the block at `q`, as `<` of two strings orders them. */
+    readonly before: (p: Term, q: Term) => Term
+    /** The unit at the address `at`. */
+    readonly load: (at: Term) => Term
+    /** The store of `unit` at the address `at`. */
+    readonly store: (at: Term, unit: Term) => Term
 }

@@ -59,6 +59,7 @@
  * @module
  *
  * @import { Fn, Interface, Term } from '../../types.ts'
+ * @import { StringRep } from '../string/types.ts'
  */
 
 import { l0, string } from '../../l0/module.f.js'
@@ -66,7 +67,9 @@ import {
     abs, add, and, bool, call, canon, cast, codeUnit, code_unit_of, div, eq, extractsCodeUnits, f64, false_, float, fn, from_bits, if_, int, let_, lit, loop, lt, le, make, misuse, mul, n, ne, neg, never, next, only, or, own, rem, seal, shl, shr, sub, to_bits, true_, trunc_sat, u, unseal, xor,
 } from '../../module.f.js'
 import { any } from '../any/module.f.js'
-import { IR_STRING, KIND, REF_TAG, SHORT_BIGINT, SHORT_MOST, blockTerm, isShortBigintTerm } from '../box/module.f.js'
+import { KIND, REF_TAG, SHORT_BIGINT, SHORT_MOST, isShortBigintTerm } from '../box/module.f.js'
+import { boxOf } from '../claims/module.f.js'
+import { block as bigintBlock } from './claim.f.js'
 import { pack } from '../string/short.f.js'
 import { assertOk } from '../../../asserts/module.f.js'
 import { error } from '../../../wasm/runtime/l1/error/module.f.js'
@@ -74,17 +77,14 @@ import { error } from '../../../wasm/runtime/l1/error/module.f.js'
 /** A bigint. */
 const bigint = only(any, 'bigint')
 
-/** The type of a block of the IR heap that holds a long string, which a scratch block borrows. */
-const stringType = /** @type {const} */ (0x40n)
-
 /**
  * The box of a long bigint in the IR heap whose block is at address 0: a
  * reference whose kind nibble is 10 (choice 3).
  */
-export const IR_BIGINT = /** @type {const} */ (0x7FFA_0000_0000_0002n)
+export const IR_BIGINT = boxOf(bigintBlock.nibble)
 
 /** The type of a long bigint's block: kind 5, as Any's `kind` answers, in its high nibble. */
-const bigintType = /** @type {const} */ (0x50n)
+const bigintType = bigintBlock.type
 
 /** NaNVM's limit, `2^14` words of 64 bits, in limbs of 32 (choice 5). */
 const LIMBS_MOST = /** @type {const} */ (0x8000n)
@@ -285,9 +285,6 @@ const digitUnit = d => add(n(0x30n), d)
 /** A decimal digit branded as a `CodeUnit` for String short-box packs. @type {(d: Term) => Term} */
 const digitCodeUnit = d => call('self', 'digit_unit', [d])
 
-/** The address of the unit `i` of a long string's block at `q`, past its length, which the mask keeps a `u(32)`. @type {(q: Term, i: Term) => Term} */
-const unitAt = (q, i) => and(add(q, add(n(4n), shl(i, n(1n)))), n(0xFFFF_FFFFn))
-
 /** Zero, a short bigint. */
 const zero = seal(bigint, n(SHORT_BIGINT))
 
@@ -443,14 +440,16 @@ const digitOf = c => let_('dc', c, u_ => if_(lt(u_, n(0x30n)), n(16n), if_(le(u_
 const lessOf = (o, swapped) => let_('lo', o, x => if_(eq(x, n(2n)), lit(f64, -1), if_(eq(x, n(swapped ? 1n : -1n)), lit(f64, 1), lit(f64, 0))))
 
 /**
- * The functions that Any's module defines for bigints, of the box check
- * `block`: the scratch and limb helpers and the {@link rows}, whose
- * errors `thrown` throws: L0's `Functions.throw`, or Any's own `throw`
- * where Any holds throws in the Heap (no-Rust 7d2).
+ * The functions that Any's module defines for bigints, of the
+ * representation `rep` of a long string, which the decimal text of a
+ * bigint is written in, and of the box check `block`: the scratch and limb
+ * helpers and the {@link rows}, whose errors `thrown` throws: L0's
+ * `Functions.throw`, or Any's own `throw` where Any holds throws in the
+ * Heap (no-Rust 7d2).
  *
- * @type {(block: (b: Term) => Term, thrown: (v: Term) => Term) => readonly (readonly [string, Fn])[]}
+ * @type {(rep: StringRep) => (block: (b: Term) => Term, thrown: (v: Term) => Term) => readonly (readonly [string, Fn])[]}
  */
-export const functions = (block, thrown) => [
+export const functionsOf = rep => (block, thrown) => [
     // A row's throw of the error text `v`, a string of the IR.
     ['bigint_throw', fn([own('v', string)], never, thrown)],
     // The address of a bigint of the IR's block, or 0 of a short one.
@@ -911,14 +910,14 @@ export const functions = (block, thrown) => [
     ['dec_put', fn([['q', u(32)], ['i', u(32)], ['x', u(32)], ['k', int(0n, 10n)]], u(32), (q, i, x, k) =>
         loop('dp', [['pi', u(32), i], ['px', u(32), x], ['pk', int(0n, 10n), k]], (pi, px, pk) => if_(lt(n(0n), pk),
             if_(lt(n(0n), pi), let_('pj', sub(pi, n(1n)), j =>
-                let_('pw', call('Memory', 'store16', [unitAt(q, j), digitUnit(rem(px, n(10n)))]), () =>
+                let_('pw', rep.store(rep.unitAt(q, j), digitUnit(rem(px, n(10n)))), () =>
                     next('dp', [['pi', j], ['px', div(px, n(10n))], ['pk', sub(pk, n(1n))]]))),
                 misuse('not a value')),
             pi)))],
     // A new long string's block of `len` units, of 3 or more, its length written: its value and its address.
-    ['dec_string', fn([['len', int(3n, 0x1FFF_FFE8n)]], string, len =>
-        let_('ds', seal(string, or(n(IR_STRING), call('Heap', 'alloc', [n(stringType), add(shl(len, n(1n)), n(4n))]))), r =>
-            let_('dl', call('Memory', 'store32', [blockTerm(unseal(r)), len]), () => r)))],
+    ['dec_string', fn([['len', int(3n, rep.most)]], string, len =>
+        let_('ds', rep.fresh(len), r =>
+            let_('dl', rep.setLength(rep.writable(r), len), () => r)))],
     // A decimal digit as a branded `CodeUnit` for String short-box packs (A2 digit helper before A3 extractors).
     ['digit_unit', extractsCodeUnits(fn([['d', int(0n, 9n)]], codeUnit, d => code_unit_of(add(n(0x30n), d))))],
     // `String(b)` of a short bigint of the IR's bits: its magnitude in two chunks of nine digits at most, a string of
@@ -932,10 +931,10 @@ export const functions = (block, thrown) => [
                         let_('hu1', digitCodeUnit(rem(lo, n(10n))), u1 => let_('hu0', if_(eq(s, n(1n)), code_unit_of(n(0x2Dn)), digitCodeUnit(rem(div(lo, n(10n)), n(10n)))), u0 =>
                             if_(eq(len, n(1n)), seal(string, or(n(ONE_UNIT), shl(u1, n(8n)))),
                                 seal(string, or(or(n(TWO_UNITS), shl(u0, n(8n))), shl(u1, n(24n))))))),
-                        let_('hr', call('self', 'dec_string', [len]), r => let_('hq', blockTerm(unseal(r)), q =>
+                        let_('hr', call('self', 'dec_string', [len]), r => let_('hq', rep.writable(r), q =>
                             let_('hi0', call('self', 'dec_put', [q, len, lo, if_(eq(hi, n(0n)), d, n(9n))]), i =>
                                 let_('hi1', if_(eq(hi, n(0n)), i, call('self', 'dec_put', [q, i, hi, d])), () =>
-                                    let_('hneg', if_(eq(s, n(1n)), call('Memory', 'store16', [unitAt(q, n(0n)), n(0x2Dn)]), make([])), () => r)))))))))))))],
+                                    let_('hneg', if_(eq(s, n(1n)), rep.store(rep.unitAt(q, n(0n)), n(0x2Dn)), make([])), () => r)))))))))))))],
     // `String(b)` of a long bigint of the IR's bits: its magnitude divided by `10^9` in place in a copy, the
     // remainders the chunks of nine digits, lowest first, kept as the limbs of a second block, then written into a
     // new string from its end.
@@ -962,11 +961,11 @@ export const functions = (block, thrown) => [
                             let_('gtop', limbOf(pc, sub(k, n(1n))), top => let_('gtd', call('self', 'dec_digits', [top]), d =>
                                 let_('gs', call('self', 'big_sign', [b, p]), s =>
                                     let_('glen', add(add(mul(sub(k, n(1n)), n(9n)), d), s), len =>
-                                        let_('gr', call('self', 'dec_string', [len]), r => let_('gq', blockTerm(unseal(r)), q =>
+                                        let_('gr', call('self', 'dec_string', [len]), r => let_('gq', rep.writable(r), q =>
                                             let_('gall', loop('gwrite', [['wj', chunks, n(0n)], ['wi', u(32), len]], (j, i) => if_(lt(j, sub(k, n(1n))),
                                                 next('gwrite', [['wj', add(j, n(1n))], ['wi', call('self', 'dec_put', [q, i, limbOf(pc, j), n(9n)])]]),
                                                 call('self', 'dec_put', [q, i, top, d]))), () =>
-                                                let_('gneg', if_(eq(s, n(1n)), call('Memory', 'store16', [unitAt(q, n(0n)), n(0x2Dn)]), make([])), () => r)))))))))))))))))))],
+                                                let_('gneg', if_(eq(s, n(1n)), rep.store(rep.unitAt(q, n(0n)), n(0x2Dn)), make([])), () => r)))))))))))))))))))],
     // L1's bigint of a decimal integer's text, an optional `-` and one digit or more, as NaNVM's row takes it: of 15
     // digits at most, short, read into one word, and of more, read nine digits at a time into limbs, each chunk a
     // multiply and add over the limbs so far; a value past NaNVM's limit throws its `RangeError`, and one that leading

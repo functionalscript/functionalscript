@@ -9,7 +9,8 @@
  * Prefer `node --test` for this file
  * ([fjs/AGENTS.md §1.6](../../AGENTS.md#16-a-host-proof-is-for-an-effect-and-for-nothing-else)).
  *
- * @import { Checked, Module, Param, Term, Type } from '../types.ts'
+ * @import { Module, Param, Term, Type } from '../types.ts'
+ * @import { Ready } from '../pipeline/types.ts'
  * @import { StringMap } from '../../types/object/types.ts'
  * @import { _Twin, _Value } from '../wasm/types.ts'
  */
@@ -25,6 +26,10 @@ import { throws } from '../testlib.f.js'
 import { emit } from '../wasm/module.f.js'
 import { edges, held, product, run, trap } from '../wasm/testlib.mjs'
 import { lifetime } from './module.f.js'
+import { ownedChainOf, ownedReadyOf, run as runChain, wasmChecked } from '../pipeline/module.f.js'
+
+/** What the WASM emitter reads of a module that has its own `dup` and `drop`. */
+const ownedWasm = ownedReadyOf(wasmChecked)
 
 const string = only(any, 'string')
 
@@ -58,10 +63,10 @@ const doubled = (s, i, k) => i < k ? doubled(s + s, i + 1, k) : s
 const grown = (s, k) => s.length < k ? grown(s + s, k) : s
 
 /**
- * `f` of a checked module, called on a counting host of no cells, and the
+ * `f` of a module that a chain made ready, called on a counting host of no cells, and the
  * cells alive after it, as text: each handle and its count.
  *
- * @type {(m: Checked, args: readonly unknown[]) => string}
+ * @type {(m: Ready, args: readonly unknown[]) => string}
  */
 const leftAfter = (m, args) => {
     const bytes = new Uint8Array(write(emit(m)))
@@ -246,7 +251,8 @@ export const proof = {
     // Without the pass, nothing drops the string that from_unit makes; with it, no cell is left.
     leaks: () => {
         const m = module_([['c', u(16)]], u(31), let_('s', fromUnit(c), s => length(s)))
-        assertEq(leftAfter(assertOk(checkPlain(m)), [0x61]), '0:1')
-        assertEq(leftAfter(assertOk(check(owned(m))), [0x61]), '')
+        // The chain of the first has the checker without its owned stage, which would refuse the leak.
+        assertEq(leftAfter(assertOk(runChain({ ...ownedChainOf(wasmChecked), check: ['check', checkPlain] })(m)), [0x61]), '0:1')
+        assertEq(leftAfter(assertOk(ownedWasm(owned(m))), [0x61]), '')
     },
 }

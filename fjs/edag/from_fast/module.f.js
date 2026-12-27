@@ -17,6 +17,7 @@
  */
 
 import { assert, assertNotNullish } from '../../asserts/module.f.js'
+import { prepend } from '../../types/list/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 import { fromValues as setOf, values as setValues } from '../../types/set/module.f.js'
@@ -40,9 +41,6 @@ import { maxLength } from '../../types/function/length/module.f.js'
 import { demandedAfter, demandsInOrder, establish, requiredPrefixLength } from '../demand/module.f.js'
 import { arrow, member } from '../module.f.js'
 
-/** @type {<T>(items: readonly T[], tail: Link<T> | null) => Link<T> | null} */
-const prepend = (items, tail) => items.reduceRight((tail, first) => ({ first, tail }), tail)
-
 /** @type {(exp: Exp) => Lowered} */
 const plain = exp => ({ exp, anchors: [] })
 
@@ -59,8 +57,9 @@ export const anchored = (value, established = [], selected = []) => {
         while (held !== null && demandedAfter(exp, held.top.exp, held.top.before, selected)) { held = held.rest }
         held = { top: { exp, before: held === null ? base : establish(held.top.before, [held.top.exp]) }, rest: held }
     }
-    const anchors = fromBottom(held).map(({ exp }) => exp)
-    const count = requiredPrefixLength(value.exp, anchors, established, selected)
+    const kept = fromBottom(held)
+    const anchors = kept.map(({ exp }) => exp)
+    const count = requiredPrefixLength(value.exp, anchors, kept.map(({ before }) => before), selected)
     return count === 0 ? value.exp : [',', [...anchors.slice(0, count), value.exp]]
 }
 

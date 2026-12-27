@@ -15,15 +15,15 @@
  * @module
  *
  * @import { Fn, Term } from '../../types.ts'
+ * @import { StringRep } from '../string/types.ts'
  */
 
 import { assertOk } from '../../../asserts/module.f.js'
 import { string } from '../../l0/module.f.js'
 import {
-    abs, add, and, bool, call, canon, code_unit_of, div, eq, exact, f64, field, float, fn, from_bits, if_, int, le, let_, lit, loop, lt, make, misuse, mul, n, ne, neg, next, or, rem, seal, shl, shr, sqrt, sub, to_bits, trunc_sat, u, unseal, xor,
+    abs, add, and, bool, call, canon, code_unit_of, div, eq, exact, f64, field, float, fn, from_bits, if_, int, le, let_, lit, loop, lt, make, misuse, mul, n, ne, neg, next, or, rem, seal, shl, shr, sqrt, sub, to_bits, trunc_sat, u, xor,
     false_, true_,
 } from '../../module.f.js'
-import { blockTerm } from '../box/module.f.js'
 import { pack } from '../string/short.f.js'
 
 /** The rows this module answers in place of NaNVM's. @type {readonly string[]} */
@@ -107,9 +107,6 @@ const TWO_UNITS = assertOk(pack([0, 0]))
 
 /** A decimal digit branded as a `CodeUnit` for String short-box packs. @type {(d: Term) => Term} */
 const digitCodeUnit = d => call('self', 'digit_unit', [d])
-
-/** Address of unit `i` of the long string at `q`. @type {(q: Term, i: Term) => Term} */
-const unitAt = (q, i) => and(add(q, add(n(4n), shl(i, n(1n)))), n(0xFFFF_FFFFn))
 
 /**
  * Whether `c` is ECMA-262 WhiteSpace or LineTerminator (UTF-16 unit).
@@ -198,11 +195,11 @@ const inc = x => at(add(x, n(1n)))
 /** @type {(x: Term) => Term} */
 const prev = x => if_(lt(n(0n), x), at(sub(x, n(1n))), misuse('not a value'))
 
-/** @type {(q: Term, i: Term) => Term} */
-const read = (q, i) => call('Memory', 'load16', [unitAt(q, i)])
+/** The unit `i` of the long string at `q`, in the representation `rep`. @type {(rep: StringRep, q: Term, i: Term) => Term} */
+const read = (rep, q, i) => rep.load(rep.unitAt(q, i))
 
-/** @type {(q: Term, i: Term, d: Term) => Term} */
-const put = (q, i, d) => call('Memory', 'store16', [unitAt(q, i), d])
+/** The store of the unit `d` at `i` of the long string at `q`, in the representation `rep`. @type {(rep: StringRep, q: Term, i: Term, d: Term) => Term} */
+const put = (rep, q, i, d) => rep.store(rep.unitAt(q, i), d)
 
 /** @type {(x: Term) => Term} */
 const odd = x => eq(and(x, n(1n)), n(1n))
@@ -210,10 +207,10 @@ const odd = x => eq(and(x, n(1n)), n(1n))
 /** @type {(x: Term) => Term} */
 const flag = x => if_(x, n(1n), n(0n))
 
-/** @type {(s: readonly number[]) => Term} */
-const special = s => let_('text', call('self', 'dec_string', [n(BigInt(s.length))]), text =>
-    let_('ptr', blockTerm(unseal(text)), ptr =>
-        s.reduceRight((body, c, i) => let_('unit' + i, put(ptr, n(BigInt(i)), n(BigInt(c))), () => body), text)))
+/** @type {(rep: StringRep, s: readonly number[]) => Term} */
+const special = (rep, s) => let_('text', call('self', 'dec_string', [n(BigInt(s.length))]), text =>
+    let_('ptr', rep.writable(text), ptr =>
+        s.reduceRight((body, c, i) => let_('unit' + i, put(rep, ptr, n(BigInt(i)), n(BigInt(c))), () => body), text)))
 
 /** @type {(c: Term) => Term} */
 const isDigit = c => if_(le(n(0x30n), c), le(c, n(0x39n)), false_)
@@ -229,11 +226,13 @@ const scaleType = int(-1200n, 1200n)
 const low60 = x => and(x, n(0xfff_ffff_ffff_ffffn))
 
 /**
- * The functions: remainder helpers, then `ToInt32` / bit rows.
+ * The functions, of the representation `rep` of a long string, which the
+ * text of a number is written in and read from: remainder helpers, then
+ * `ToInt32` / bit rows.
  *
- * @type {(block?: (b: Term) => Term) => readonly (readonly [string, Fn])[]}
+ * @type {(rep: StringRep) => (block?: (b: Term) => Term) => readonly (readonly [string, Fn])[]}
  */
-export const functions = (_block) => [
+export const functionsOf = rep => (_block) => [
     // Scale a normalized significand back to a float of sign `sx`.
     ['rem_scale', fn([['sx', u(64)], ['e', exp], ['m', u(64)]], f64, (sx, e, m) =>
         if_(lt(n(0n), e),
@@ -361,10 +360,10 @@ export const functions = (_block) => [
                                 if_(eq(len, n(1n)), seal(string, or(n(ONE_UNIT), shl(u1, n(8n)))),
                                     seal(string, or(or(n(TWO_UNITS), shl(u0, n(8n))), shl(u1, n(24n))))))),
                         if_(lt(n(17n), len), misuse('not a value'),
-                            let_('hr', call('self', 'dec_string', [len]), r => let_('hq', blockTerm(unseal(r)), q =>
+                            let_('hr', call('self', 'dec_string', [len]), r => let_('hq', rep.writable(r), q =>
                                 let_('hi0', call('self', 'dec_put', [q, len, lo, if_(eq(hi, n(0n)), d, n(9n))]), i =>
                                     let_('hi1', if_(eq(hi, n(0n)), i, call('self', 'dec_put', [q, i, hi, d])), () =>
-                                        let_('hneg', if_(eq(s, n(1n)), call('Memory', 'store16', [unitAt(q, n(0n)), n(0x2Dn)]), make([])), () => r))))))))))))],
+                                        let_('hneg', if_(eq(s, n(1n)), rep.store(rep.unitAt(q, n(0n)), n(0x2Dn)), make([])), () => r))))))))))))],
 
     // Exact decimal scaling for the three Ryu boundaries. The scratch digits
     // are least significant first. m < 2^56 and at most 1076 factors of 5
@@ -372,8 +371,8 @@ export const functions = (_block) => [
     ['num_times', fn([['q', u(32)], ['len', u(31)], ['factor', u(28)], ['seed', digits]], u(31), (q, len, factor, seed) =>
         loop('times', [['i', u(31), n(0n)], ['carry', digits, seed]], (i, carry) =>
             if_(if_(lt(i, len), true_, ne(carry, n(0n))),
-                let_('v', add(carry, mul(factor, if_(lt(i, len), read(q, i), n(0n)))), v =>
-                    let_('write', put(q, i, rem(v, n(10n))), () =>
+                let_('v', add(carry, mul(factor, if_(lt(i, len), read(rep, q, i), n(0n)))), v =>
+                    let_('write', put(rep, q, i, rem(v, n(10n))), () =>
                         next('times', [['i', inc(i)], ['carry', div(v, n(10n))]]))),
                 i)))],
 
@@ -391,10 +390,10 @@ export const functions = (_block) => [
     ['num_prefix', fn([['q', u(32)], ['len', u(31)], ['cut', u(31)]], digits, (q, len, cut) =>
         loop('prefix', [['i', u(31), len], ['v', digits, n(0n)]], (i, v) =>
             if_(le(i, cut), v, let_('j', prev(i), j =>
-                next('prefix', [['i', j], ['v', low60(add(mul(v, n(10n)), read(q, j)))]])))))],
+                next('prefix', [['i', j], ['v', low60(add(mul(v, n(10n)), read(rep, q, j)))]])))))],
     ['num_tail', fn([['q', u(32)], ['cut', u(31)]], bool, (q, cut) =>
         loop('tail', [['i', u(31), n(0n)]], i =>
-            if_(eq(i, cut), false_, if_(ne(read(q, i), n(0n)), true_, next('tail', [['i', inc(i)]])))))],
+            if_(eq(i, cut), false_, if_(ne(read(rep, q, i), n(0n)), true_, next('tail', [['i', inc(i)]])))))],
 
     // Convert an endpoint to an inclusive integer bound. An odd binary
     // significand excludes both midpoints (round to nearest, ties to even).
@@ -449,8 +448,8 @@ export const functions = (_block) => [
                         let_('index', sub(add(i, sub(point, dot)), flag(lt(dot, i))), index =>
                             let_('ch', if_(eq(i, dot), n(0x2en),
                                 if_(lt(index, n(0n)), n(0x30n), if_(lt(index, count),
-                                    add(n(0x30n), and(read(q, prev(at(sub(count, index)))), n(0xfn))), n(0x30n)))), ch =>
-                                let_('w', put(out, at(add(start, i)), ch), () => next('write', [['i', inc(i)]]))))))))],
+                                    add(n(0x30n), and(read(rep, q, prev(at(sub(count, index)))), n(0xfn))), n(0x30n)))), ch =>
+                                let_('w', put(rep, out, at(add(start, i)), ch), () => next('write', [['i', inc(i)]]))))))))],
 
     ['num_render', fn([['q', u(32)], ['v', digits], ['power', scaleType], ['sign', u(1)]], string, (q, v, power, sign) =>
         let_('count', num('times', q, n(0n), n(0n), v), count =>
@@ -464,23 +463,23 @@ export const functions = (_block) => [
                                     let_('len', add(add(sign, size), if_(sci, add(n(2n), ed), n(0n))), len =>
                                         if_(lt(len, n(3n)), misuse('not a value'), if_(lt(n(25n), len), misuse('not a value'),
                                             let_('out', call('self', 'dec_string', [len]), out =>
-                                                let_('p', blockTerm(unseal(out)), p =>
-                                                    let_('minus', if_(odd(sign), put(p, n(0n), n(0x2dn)), make([])), () =>
+                                                let_('p', rep.writable(out), p =>
+                                                    let_('minus', if_(odd(sign), put(rep, p, n(0n), n(0x2dn)), make([])), () =>
                                                         let_('end', num('body', q, p, sign, count, pos, size), end =>
                                                             let_('suffix', if_(sci,
-                                                                let_('mark', put(p, end, n(0x65n)), () =>
-                                                                    let_('dir', put(p, inc(end), if_(lt(point, n(1n)), n(0x2dn), n(0x2bn))), () =>
+                                                                let_('mark', put(rep, p, end, n(0x65n)), () =>
+                                                                    let_('dir', put(rep, p, inc(end), if_(lt(point, n(1n)), n(0x2dn), n(0x2bn))), () =>
                                                                         call('self', 'dec_put', [p, len, mag, ed]))), n(0n)), () => out))))))))))))))))],
 
     ['num_float', fn([['x', f64]], string, x =>
         let_('scratch', call('self', 'dec_string', [n(800n)]), scratch =>
-            let_('q', blockTerm(unseal(scratch)), q =>
+            let_('q', rep.writable(scratch), q =>
                 num('interval', q, to_bits(canon(abs(x))), flag(lt(x, lit(f64, 0)))))))],
 
     // `String(n)` keeps the integer fast path, including both signs of zero.
     ['numberToString', fn([['n', f64]], string, n_ =>
-        if_(ne(n_, n_), special([0x4e, 0x61, 0x4e]),
-            if_(isInf(n_), if_(lt(n_, lit(f64, 0)), special([0x2d, 0x49, 0x6e, 0x66, 0x69, 0x6e, 0x69, 0x74, 0x79]), special([0x49, 0x6e, 0x66, 0x69, 0x6e, 0x69, 0x74, 0x79])),
+        if_(ne(n_, n_), special(rep, [0x4e, 0x61, 0x4e]),
+            if_(isInf(n_), if_(lt(n_, lit(f64, 0)), special(rep, [0x2d, 0x49, 0x6e, 0x66, 0x69, 0x6e, 0x69, 0x74, 0x79]), special(rep, [0x49, 0x6e, 0x66, 0x69, 0x6e, 0x69, 0x74, 0x79])),
                 if_(ne(n_, call('self', 'truncFinite', [n_])), num('float', n_),
                     if_(lt(lit(f64, SAFE), abs(n_)), num('float', n_),
                         let_('sg', if_(lt(n_, lit(f64, 0)), n(1n), n(0n)), s =>
@@ -529,15 +528,15 @@ export const functions = (_block) => [
                             if_(ne(point, p), lt(p, point),
                                 loop('compare', [['i', u(31), n(0n)]], i =>
                                     if_(eq(i, n(801n)), odd(raw),
-                                        let_('a', read(buf, i), a =>
-                                            let_('b', if_(lt(i, len), read(q, prev(at(sub(len, i)))), n(0n)), b =>
+                                        let_('a', read(rep, buf, i), a =>
+                                            let_('b', if_(lt(i, len), read(rep, q, prev(at(sub(len, i)))), n(0n)), b =>
                                                 if_(eq(a, b), next('compare', [['i', inc(i)]]), lt(b, a)))))))))))))],
 
     // Positive binary64 bit patterns are ordered. Find the first bin whose
     // upper boundary admits this input. Infinity is the final sentinel.
     ['num_search', fn([['buf', u(32)], ['point', scaleType]], f64, (buf, point) =>
         let_('scratch', call('self', 'dec_string', [n(800n)]), scratch =>
-            let_('q', blockTerm(unseal(scratch)), q =>
+            let_('q', rep.writable(scratch), q =>
                 loop('search', [['lo', u(63), n(0n)], ['hi', u(63), n(INF_BITS)]], (lo, hi) =>
                     if_(eq(lo, hi), from_bits(lo),
                         let_('mid', shr(add(lo, hi), n(1n)), mid =>
@@ -562,14 +561,14 @@ export const functions = (_block) => [
                     let_('k', if_(minus, sub(point, power), add(point, power)), k =>
                         if_(lt(k, n(-323n)), lit(f64, 0), if_(lt(n(309n), k), bits(INF_BITS),
                             let_('pad', loop('pad', [['j', u(31), count]], j =>
-                                if_(lt(j, n(801n)), let_('w', put(buf, j, n(0n)), () => next('pad', [['j', inc(j)]])), j)),
+                                if_(lt(j, n(801n)), let_('w', put(rep, buf, j, n(0n)), () => next('pad', [['j', inc(j)]])), j)),
                             () => num('search', buf, k))))))))],
 
     // Retain 800 significant decimal places and one sticky digit. Every
     // binary64 midpoint terminates before that digit, including 2^-1075.
     ['num_decimal', fn([['s', string], ['lo', u(31)], ['hi', u(31)]], f64, (s, lo, hi) =>
         let_('scratch', call('self', 'dec_string', [n(801n)]), scratch =>
-            let_('buf', blockTerm(unseal(scratch)), buf =>
+            let_('buf', rep.writable(scratch), buf =>
                 loop('scan', [['i', u(31), lo], ['count', u(31), n(0n)], ['seen', bool, false_], ['dot', bool, false_],
                     ['before', u(31), n(0n)], ['zeros', u(31), n(0n)]], (i, count, seen, dot, before, zeros) =>
                     let_('c', if_(lt(i, hi), call('String', 'unit', [s, i]), n(0n)), c =>
@@ -577,8 +576,8 @@ export const functions = (_block) => [
                             let_('d', and(c, n(0xfn)), d =>
                                 let_('leading', if_(eq(count, n(0n)), eq(d, n(0n)), false_), leading =>
                                     let_('size', if_(leading, count, if_(lt(count, n(800n)),
-                                        let_('store', put(buf, count, d), () => inc(count)),
-                                        if_(eq(d, n(0n)), count, let_('sticky', put(buf, n(800n), n(1n)), () => n(801n))))), size =>
+                                        let_('store', put(rep, buf, count, d), () => inc(count)),
+                                        if_(eq(d, n(0n)), count, let_('sticky', put(rep, buf, n(800n), n(1n)), () => n(801n))))), size =>
                                         next('scan', [['i', inc(i)], ['count', size], ['seen', true_], ['dot', dot],
                                             ['before', if_(dot, before, inc(before))], ['zeros', if_(leading, inc(zeros), zeros)]])))),
                             if_(if_(dot, false_, eq(c, n(0x2en))),

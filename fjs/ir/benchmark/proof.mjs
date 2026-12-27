@@ -19,7 +19,6 @@
 import { readFileSync } from 'node:fs'
 import { assertEq, assertOk } from '../../asserts/module.f.js'
 import { write } from '../../media/wasm/binary/write/module.f.js'
-import { check } from '../check/module.f.js'
 import { lower } from '../from_fast/module.f.js'
 import { errorTable } from '../from_fast/link/module.f.js'
 import { l1Runtime, l1Whole, sourceOf } from '../from_fast/testlib.f.js'
@@ -34,6 +33,13 @@ import { print } from '../print/module.f.js'
 import { layoutOf } from '../wasm/testlib.mjs'
 import { thrown } from '../wasm/proof.mjs'
 import * as programs from './programs.f.js'
+import { ownedReadyOf, readyOf, wasmChecked } from '../pipeline/module.f.js'
+
+/** What the WASM emitter reads of a module that has its own `dup` and `drop`. */
+const ownedWasm = ownedReadyOf(wasmChecked)
+
+/** What the WASM emitter reads of a module. */
+const readyWasm = readyOf(wasmChecked)
 
 /**
  * The imports that the module may call before any program runs, while its
@@ -91,7 +97,7 @@ const loweredWith = more => {
 }
 
 /** {@link loweredWith}, checked and compiled, as a debug build where `reasons` is `true` (host-contract.md R8). @type {(more: { readonly functions?: boolean }, reasons?: boolean) => WebAssembly.Module} */
-const compiledWith = (more, reasons = false) => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(loweredWith(more))), true, reasons))))
+const compiledWith = (more, reasons = false) => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(ownedWasm(loweredWith(more))), true, reasons))))
 
 /**
  * `imports` where each function whose name, under `prefix`, `refused`
@@ -202,7 +208,7 @@ const exitCompiled = () => {
     const errors = assertOk(errorTable(assertOk(sourceOf(readFileSync(here('../../wasm/runtime/l1/error/module.f.js'), 'utf8'))).fast))
     const runtime = /** @type {const} */ ({ ...l1Runtime(errors), l1: lowerL1(l1Runtime(errors)) })
     const { fast, imports } = assertOk(sourceOf(exitText))
-    return new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(assertOk(lifetime(assertOk(lower({}, runtime)(fast, imports))))))))))
+    return new WebAssembly.Module(new Uint8Array(write(emit(assertOk(readyWasm(assertOk(lower({}, runtime)(fast, imports))))))))
 }
 
 /**

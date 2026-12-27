@@ -43,7 +43,8 @@
  *
  * @module
  *
- * @import { Fn, Interface, Term } from '../../types.ts'
+ * @import { Fn, Interface, Module, Term } from '../../types.ts'
+ * @import { StringRep } from '../string/types.ts'
  */
 
 import { array, func } from '../../l0/module.f.js'
@@ -53,6 +54,8 @@ import {
 } from '../../module.f.js'
 import { any, heapModules } from '../any/module.f.js'
 import { blockTerm, KIND } from '../box/module.f.js'
+import { boxOf, pairsOf } from '../claims/module.f.js'
+import { block, claim } from './claim.f.js'
 import { arities, fixedCode, header, holdsOf, isIrContainerTerm, memoryOf, most, past, sizes, slotOf } from '../containers/module.f.js'
 
 /**
@@ -60,10 +63,10 @@ import { arities, fixedCode, header, holdsOf, isIrContainerTerm, memoryOf, most,
  * reference whose kind nibble is 13
  * ([long-strings.md, choice 3](../../../../doc/sasha-gil/ir/long-strings.md#3-the-box-of-a-reference-into-the-ir-heap)).
  */
-export const IR_FUNCTION = /** @type {const} */ (0x7FFD_0000_0000_0002n)
+export const IR_FUNCTION = boxOf(block.nibble)
 
 /** The type of a function's block, which `alloc` takes: L0's kind 8 in the high nibble. */
-export const functionType = /** @type {const} */ (0x80n)
+export const functionType = block.type
 
 /** The most parameters that a function's `length` counts: 16 bits, so its word reads as a number. */
 export const mostLength = /** @type {const} */ (0xFFFFn)
@@ -293,10 +296,12 @@ const functionsOf = block => [
 /**
  * What the IR heap holds where it holds function values: what it holds
  * where it holds arrays, and functions of nibble 13, whose blocks hold
- * slots as arrays' do.
+ * slots as arrays' do, of the representation `rep` of a long string.
+ *
+ * @type {(rep: StringRep) => import('../any/module.f.js').HeapHolds}
  */
-const holds = holdsOf(isHolder, {
-    pairs: [[13n, 8n]],
+const holdsWith = rep => holdsOf(rep)(isHolder, {
+    pairs: pairsOf([claim]),
     // Functions is already imported for bigint's throws where Any holds no throws; do not add it twice.
     imports: [],
     functions: functionsOf,
@@ -304,19 +309,14 @@ const holds = holdsOf(isHolder, {
     exports: ['make_function', 'function_begin', ...arities.map(p => `fixed_begin_${p}`), 'function_push', ...arities.map(k => `call_${k}`), 'make_member', 'frame', 'text', 'function_length', 'call', 'throw', 'host_call', 'host_frame_length', 'host_frame_item'],
 }, v => call('self', 'throw', [v]))
 
-/** Any's modules where the IR heap holds function values: release and debug. */
-const modules = heapModules(holds)
-
 /**
- * Any's IR module where the IR heap holds long strings, arrays, objects
- * and function values, which a program links whenever it holds containers in
- * the IR heap.
+ * Any's modules where the IR heap holds long strings, in the
+ * representation `rep`, arrays, objects and function values: the one that
+ * a program links whenever it holds containers in the IR heap, and the
+ * one for a debug build, whose heap's `type_of` checks the block of each
+ * reference into the IR heap before the hooks count it. The stock ones
+ * are in [stock.f.js](./stock.f.js).
+ *
+ * @type {(rep: StringRep) => { readonly plain: Module, readonly checked: Module }}
  */
-export const withFunctions = modules.plain
-
-/**
- * {@link withFunctions} for a debug build: the debug heap's `type_of`
- * checks the block of each reference into the IR heap before the hooks
- * count it.
- */
-export const checkedWithFunctions = modules.checked
+export const modulesOf = rep => heapModules(holdsWith(rep))

@@ -16,8 +16,6 @@
 
 import { assert, assertEq, assertOk } from '../../../asserts/module.f.js'
 import { write } from '../../../media/wasm/binary/write/module.f.js'
-import { check } from '../../check/module.f.js'
-import { lifetime } from '../../lifetime/module.f.js'
 import { emit } from '../../wasm/module.f.js'
 import { hostOf } from '../../wasm/testlib.mjs'
 import { irHeapSlot, withIrHeap } from '../heap/bracket.mjs'
@@ -25,18 +23,23 @@ import { checkedPaged } from '../heap/module.f.js'
 import { withHeap as strings } from '../string/heap.f.js'
 import { isIrStringBits } from '../box/module.f.js'
 import { pack } from '../string/short.f.js'
-import { checkedWithArrays } from '../containers/module.f.js'
-import { aloneRows, functions, heapNames } from './module.f.js'
+import { checkedWithArrays } from '../containers/stock.f.js'
+import { rep } from '../string/rep.f.js'
+import { aloneRows, functionsOf, heapNames } from './module.f.js'
+import { readyOf, wasmChecked } from '../../pipeline/module.f.js'
+
+/** What the WASM emitter reads of a module. */
+const readyWasm = readyOf(wasmChecked)
 
 /** A module that holds only the heap-free number rows. */
 const alone = {
     imports: [],
-    functions: functions().filter(([k]) => !heapNames.includes(k)),
+    functions: functionsOf(rep)().filter(([k]) => !heapNames.includes(k)),
     exports: aloneRows,
 }
 
 /** A module's WebAssembly module, after the lifetime pass, compiled once. @type {(m: import('../../types.ts').Module) => WebAssembly.Module} */
-const compile = m => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(assertOk(lifetime(m))))))))
+const compile = m => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(readyWasm(m))))))
 
 const compiled = compile(alone)
 const debugHeap = compile(checkedPaged)

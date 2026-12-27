@@ -9,8 +9,10 @@
 import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import { exitCode } from '../../effects/node/module.f.js'
 import { nodeProgramOptions, virtualAt } from '../../effects/node/virtual/module.f.js'
+import { parse } from '../../media/wasm/binary/parse/module.f.js'
+import { length, u8ArrayMsb } from '../../types/bit_vec/module.f.js'
+import { nameOf } from '../../types/object/name/module.f.js'
 import { utf8 } from '../../text/module.f.js'
-import { length } from '../../types/bit_vec/module.f.js'
 import { main } from './main.f.js'
 import { entryOnly, optionsOf, withEntry } from './module.f.js'
 
@@ -33,11 +35,14 @@ const helped = /** @type {const} */ (`const big = x => ${additions(21)}\nexport 
 
 export const proof = {
     options: () => {
-        assertStructurallySame(assertOk(optionsOf(['a', 'b'])), { cli: false, checked: false, inlineLimit: 5_000, budget: 5_000_000, units: 64, input: 'a', output: 'b' })
+        assertStructurallySame(assertOk(optionsOf(['a', 'b'])), { target: 'c', cli: false, checked: false, inlineLimit: 5_000, budget: null, units: null, input: 'a', output: 'b' })
         assertStructurallySame(
             assertOk(optionsOf(['--cli', '--checked', '--inline-limit', '0', 'a', '--budget', '7', 'b', '--units', '3'])),
-            { cli: true, checked: true, inlineLimit: 0, budget: 7, units: 3, input: 'a', output: 'b' })
+            { target: 'c', cli: true, checked: true, inlineLimit: 0, budget: 7, units: 3, input: 'a', output: 'b' })
         for (const args of [[], ['a'], ['a', 'b', 'c']]) { assert(assertError(optionsOf(args)).startsWith('usage: '), args) }
+        assertEq(assertOk(optionsOf(['a', '--target', 'wasm', 'b'])).target, 'wasm')
+        for (const target of [[], ['js']]) { assertEq(assertError(optionsOf(['a', 'b', '--target', ...target])), '--target takes c or wasm') }
+        assertEq(assertError(optionsOf(['a', 'b', '--units', '2', '--target', 'wasm'])), '--units is of --target c')
         assert(assertError(optionsOf(['a', 'b', '--none'])).startsWith('unknown option --none'))
         for (const value of [[], [''], ['x'], ['0'], ['1.5']]) {
             assertEq(assertError(optionsOf(['a', 'b', '--units', ...value])), '--units takes a whole number, 1 or more')
@@ -51,7 +56,7 @@ export const proof = {
             assert(files.includes(name), name)
         }
         assertEq(files.length, 11)
-        assertEq(state.stderr, ['L1', 'read', 'FAST', 'lower', 'lifetime', 'check', 'C', 'write'].map(x => `build: ${x}\n`).join(''))
+        assertEq(state.stderr, ['L1', 'read', 'FAST', 'lower', 'lifetime', 'check', 'assume', 'ready', 'C', 'write'].map(x => `build: ${x}\n`).join(''))
     },
     // A release build has none of the tests that the runtime makes of its own data; `--checked` keeps them.
     checked: () => {
@@ -62,6 +67,20 @@ export const proof = {
         const bits = ({ root: { out } }) => typeof out === 'object' && !(out instanceof Array)
             ? Object.values(out).flatMap(x => x instanceof Array ? x : []).reduce((n, x) => n + Number(length(x)), 0) : 0
         assert(bits(checked) > bits(release))
+    },
+    // The bytes of a module, whose functions the budget bounds as it does C's.
+    wasm: () => {
+        const [state, code] = built(identity, ['--target', 'wasm'])
+        assertEq(code, 0, state.stderr)
+        // A WASM build copies the hooks, as a stage of its own.
+        assertEq(state.stderr, ['L1', 'read', 'FAST', 'lower', 'lifetime', 'check', 'assume', 'hooks', 'ready', 'WASM', 'write'].map(x => `build: ${x}\n`).join(''))
+        const { out } = state.root
+        assert(out instanceof Array)
+        const m = assertOk(parse(out.flatMap(u8ArrayMsb)))
+        assert(m.exports.some(x => nameOf(x) === 'main'))
+        const [over, overCode] = built(identity, ['--target', 'wasm', '--budget', '1', '--inline-limit', '0'])
+        assertEq(overCode, 1)
+        assert(over.stderr.includes('its WASM passes 1 bytes with nothing more to outline'), over.stderr)
     },
     refusals: () => {
         const [usage, usageCode] = built(identity, ['more'])
@@ -74,11 +93,12 @@ export const proof = {
         assertEq(loweringCode, 1)
         assert(lowering.stderr.includes('lower: main: '), lowering.stderr)
         assertEq(names(lowering).length, 0)
-        // The C host calls `main`, which a value is not.
+        // The C host calls `main`, which a value is not; a host of WebAssembly may read it.
         const [value, valueCode] = built('export const main = 1\n')
         assertEq(valueCode, 1)
         assert(value.stderr.includes('C: main: a value'), value.stderr)
         assertEq(names(value).length, 0)
+        assertEq(built('export const main = 1\n', ['--target', 'wasm'])[1], 0)
     },
     // A function whose C passes the budget is lowered again, alone, with half its limit, until a helper is called.
     rounds: () => {

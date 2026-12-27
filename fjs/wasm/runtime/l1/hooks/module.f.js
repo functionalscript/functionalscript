@@ -104,13 +104,17 @@ const itemsEqual = (x, y, i, rest) => {
 export const structEq = (a, b) => itemsEqual([a], [b], 0, [])
 
 /**
- * The bit of a key's path that a reference map's trie takes at the depth
- * whose `step` is `2 ** depth`: the path is the key's `address`, read from
- * its lowest bit up.
+ * The path of a key in a reference map's trie, a digit of 0 to 3 at each
+ * depth, the lowest first: the number of the 8 bytes that hold its
+ * `address`, since a block starts at a multiple of 8, so the first digits
+ * would tell no two blocks apart.
  *
- * @type {(path: number, step: number) => number}
+ * @type {(key: unknown) => number}
  */
-const pathBit = (path, step) => path % (step + step) < step ? 0 : 1
+const pathOf = key => {
+    const at = address(key)
+    return (at - at % 8) / 8
+}
 
 /** Whether `v` may be a reference map's key: an array, an object or a function. @type {(v: unknown) => boolean} */
 const isRefKey = v => {
@@ -118,33 +122,43 @@ const isRefKey = v => {
     return k === ARRAY || k === OBJECT || k === FUNCTION
 }
 
+/** The child of a node at a digit, or `undefined`, as a leaf has none. @type {(node: unknown, digit: number) => unknown} */
+const childAt = (node, digit) => length(node) === 2 ? undefined : item(node, 2 + digit)
+
 /**
  * The value `key` has in a reference map's trie under `node`, or
- * `undefined`. A node is `[key, value, zero, one]`, as NaNVM's `ref_map`
- * has it, and `undefined` where the trie ends; `path` is the key's
- * `address`, and `step` the depth's, as {@link pathBit} reads it.
+ * `undefined`. A node is `[key, value]` where nothing is under it, and
+ * else `[key, value, a, b, c, d]` with the node, or `undefined`, that each
+ * digit of `path` takes; `path` is what the nodes above left of the key's.
  *
- * @type {(node: unknown, key: unknown, path: number, step: number) => unknown}
+ * @type {(node: unknown, key: unknown, path: number) => unknown}
  */
-const refFind = (node, key, path, step) => {
+const refFind = (node, key, path) => {
     if (kind(node) === UNDEFINED) { return undefined }
     if (same(item(node, 0), key)) { return item(node, 1) }
-    return refFind(item(node, 2 + pathBit(path, step)), key, path, step + step)
+    const digit = path % 4
+    return refFind(childAt(node, digit), key, (path - digit) / 4)
 }
 
 /**
  * The trie that `made` ends, with each node of `trail` above it made anew:
- * `trail` is `[node, bit, rest]` for the node a set passed last, the child
- * it took and the trail above it, or `[]` at the root.
+ * `trail` is `[node, digit, rest]` for the node a set passed last, the
+ * child it took and the trail above it, or `undefined` at the root.
  *
  * @type {(trail: unknown, made: unknown) => unknown}
  */
 const refUp = (trail, made) => {
-    if (length(trail) === 0) { return made }
+    if (kind(trail) === UNDEFINED) { return made }
     const node = item(trail, 0)
-    const next = asNumber(item(trail, 1)) === 0 ? [item(node, 0), item(node, 1), made, item(node, 3)]
-        : [item(node, 0), item(node, 1), item(node, 2), made]
-    return refUp(item(trail, 2), next)
+    const digit = asNumber(item(trail, 1))
+    return refUp(item(trail, 2), [
+        item(node, 0),
+        item(node, 1),
+        digit === 0 ? made : childAt(node, 0),
+        digit === 1 ? made : childAt(node, 1),
+        digit === 2 ? made : childAt(node, 2),
+        digit === 3 ? made : childAt(node, 3),
+    ])
 }
 
 /**
@@ -154,13 +168,15 @@ const refUp = (trail, made) => {
  * keeping the `trail` of the nodes it passes, and makes them anew on the
  * way up, so neither walk calls itself other than last.
  *
- * @type {(node: unknown, key: unknown, value: unknown, path: number, step: number, trail: unknown) => unknown}
+ * @type {(node: unknown, key: unknown, value: unknown, path: number, trail: unknown) => unknown}
  */
-const refDown = (node, key, value, path, step, trail) => {
-    if (kind(node) === UNDEFINED) { return refUp(trail, [key, value, undefined, undefined]) }
-    if (same(item(node, 0), key)) { return refUp(trail, [key, value, item(node, 2), item(node, 3)]) }
-    const bit = pathBit(path, step)
-    return refDown(item(node, 2 + bit), key, value, path, step + step, [node, bit, trail])
+const refDown = (node, key, value, path, trail) => {
+    if (kind(node) === UNDEFINED) { return refUp(trail, [key, value]) }
+    if (same(item(node, 0), key)) {
+        return refUp(trail, length(node) === 2 ? [key, value] : [key, value, item(node, 2), item(node, 3), item(node, 4), item(node, 5)])
+    }
+    const digit = path % 4
+    return refDown(childAt(node, digit), key, value, (path - digit) / 4, [node, digit, trail])
 }
 
 /**
@@ -176,7 +192,7 @@ const refDown = (node, key, value, path, step, trail) => {
  *
  * @type {(root: unknown, key: unknown) => unknown}
  */
-export const refMapRead = (root, key) => isRefKey(key) ? refFind(root, key, address(key), 1) : undefined
+export const refMapRead = (root, key) => isRefKey(key) ? refFind(root, key, pathOf(key)) : undefined
 
 /**
  * A set of a reference map whose entries are the trie under `root`: the
@@ -189,7 +205,7 @@ export const refMapRead = (root, key) => isRefKey(key) ? refFind(root, key, addr
  */
 export const refMapWrite = (root, key, value) => {
     if (!isRefKey(key)) { throw error.referenceMapKey }
-    return refDown(root, key, value, address(key), 1, [])
+    return refDown(root, key, value, pathOf(key), undefined)
 }
 
 /**

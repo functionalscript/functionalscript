@@ -1,7 +1,7 @@
 import { assert, assertEq } from '../../../../asserts/module.f.js'
 import {
     bigintAdd, bigintDivide, bigintEquals, bigintLess, bigintMultiply, bigintNegate, bigintSubtract,
-    bigintToString, numberPower, numberRemainder, numberToString, stringBefore, stringEqual, stringToNumber,
+    arrayIndexOf, bigintToString, numberPower, numberRemainder, numberToString, stringBefore, stringEqual, stringToNumber,
     numberShiftRight, numberAnd, numberOr, numberXor, numberShiftLeft, numberUnsignedShiftRight, bigintRemainder, bigintShiftRight, bigintAnd, bigintOr, bigintXor, bigintNot, numberToBigInt, stringParseBigInt, bigintToNumber, stringToBigInt,
     numberSqrt,
 } from './module.f.js'
@@ -76,6 +76,16 @@ export const proof = {
         assertEq(stringBefore('', 'a'), true)
         assertEq(stringBefore('\uFFFF', '\u{10000}'), false)
     },
+    // `arrayIndexOf` is `indexOf` of an array from an index on: by `===`, so no `NaN` is found and the zeros are one.
+    arrayIndexOf: () => {
+        const o = /** @type {const} */ ({})
+        assertEq(arrayIndexOf([1, 'a', o, 'a'], 'a', 0), 1)
+        assertEq(arrayIndexOf([1, 'a', o, 'a'], 'a', 2), 3)
+        assertEq(arrayIndexOf([1, {}, o], o, 0), 2)
+        assertEq(arrayIndexOf([1, -0], 0, 0), 1)
+        assertEq(arrayIndexOf([NaN], NaN, 0), -1)
+        assertEq(arrayIndexOf([1], 1, 1), -1)
+    },
     // `stringToNumber` is `Number` of a string.
     stringToNumber: () => {
         assertEq(stringToNumber(' 12 '), 12)
@@ -141,6 +151,10 @@ export const proof = {
         stringEqual: () => { stringEqual('a', 1) },
         // a non-string operand of `stringBefore`
         stringBefore: () => { stringBefore('a', 1) },
+        // a value that the row does not take, and no array
+        arrayIndexOfBigint: () => { arrayIndexOf([], 1n, 0) },
+        arrayIndexOfFunction: () => { arrayIndexOf([], () => 1, 0) },
+        arrayIndexOf: () => { arrayIndexOf('a', 'a', 0) },
         bigintAddFirst: () => { bigintAdd(1, 1n) },
         bigintSubtractSecond: () => { bigintSubtract(1n, 1) },
         bigintMultiply: () => { bigintMultiply(1, 1) },

@@ -5,7 +5,7 @@
  *
  * @import { Nullable } from '../nullable/types.ts'
  * @import {Binary, Scan, StateScan, Fold, Reduce, Equal, Step, Transduced, Transducer} from '../function/operator/types.ts'
- * @import { Accumulator, Indexed, List, NonEmpty, NotLazy, Result, Thunk } from './types.ts'
+ * @import { Accumulator, Cells, Indexed, List, NonEmpty, NotLazy, Result, Thunk } from './types.ts'
  */
 
 import { identity, compose } from '../function/module.f.js'
@@ -16,7 +16,6 @@ import {
     strictEqual,
     stateScanToScan,
     foldToScan,
-    reduceToScan,
     nextStep,
     doneStep,
 } from '../function/operator/module.f.js'
@@ -46,6 +45,21 @@ export const fromArray =
 export const concat = head => tail =>
     tail === null ? head : ({ head, tail })
 
+/**
+ * The items of an array in cells of their own, in their order, before the
+ * cells of `tail`: how a walk with a stack of its own puts the parts of a
+ * node on it.
+ *
+ * @type {<T>(items: readonly T[], tail: Cells<T>) => Cells<T>}
+ */
+export const prepend = (items, tail) => {
+    // most walks ask for the parts of a leaf, and there are none
+    if (items.length === 0) { return tail }
+    let cells = tail
+    for (let i = items.length; i > 0; i -= 1) { cells = { first: items[Number(i - 1)], tail: cells } }
+    return cells
+}
+
 /** @type {<T>(list: List<T>) => NotLazy<T>} */
 export const trampoline = list => {
     while (typeof list === 'function') { list = list() }
@@ -62,16 +76,16 @@ export const next = head => {
         if (head instanceof Array) {
             head = fromArray(head)
         } else if (head !== null && 'head' in head) {
-            tail = concat(head.tail)(tail)
+            tail = tail === null ? head.tail : { head: head.tail, tail }
             head = head.head
             continue
         }
 
-        if (head !== null) {
-            return { first: head.first, tail: concat(head.tail)(tail) }
-        }
+        if (tail === null) { return head }
 
-        if (tail === null) { return null }
+        if (head !== null) {
+            return { first: head.first, tail: { head: head.tail, tail } }
+        }
 
         head = tail
         tail = null
@@ -279,11 +293,31 @@ export const stateScan = op => compose(stateScanToScan(op))(scan)
 /** @type {<I, O>(op: Fold<I, O>) => (init: O) => (input: List<I>) => Thunk<O>} */
 export const foldScan = op => compose(foldToScan(op))(scan)
 
-/** @type {<I, O>(op: Fold<I, O>) => (init: O) => (input: List<I>) => O} */
-export const fold = op => init => compose(foldScan(op)(init))(last(init))
+/**
+ * The last item of {@link foldScan}, or `init` of an empty list. It makes no
+ * list of the states before the last one.
+ *
+ * @type {<I, O>(op: Fold<I, O>) => (init: O) => (input: List<I>) => O}
+ */
+export const fold = op => init => input => {
+    let state = init
+    if (input instanceof Array) {
+        for (const i of input) { state = op(i)(state) }
+        return state
+    }
+    let rest = next(input)
+    while (rest !== null) {
+        state = op(rest.first)(state)
+        rest = next(rest.tail)
+    }
+    return state
+}
 
 /** @type {<T>(op: Reduce<T>) => <D>(def: D) => (input: List<T>) => D | T} */
-export const reduce = op => def => compose(scan(reduceToScan(op)))(last(def))
+export const reduce = op => def => input => {
+    const n = next(input)
+    return n === null ? def : fold(op)(n.first)(n.tail)
+}
 
 /** @type {<I, S, O, A>(machine: Transducer<I, S, O, A>, input: List<I>, current: Step<S, O, A>) => Thunk<Transduced<O, A>>} */
 const transduceFrom = (machine, input, current) => () => {

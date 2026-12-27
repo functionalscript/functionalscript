@@ -5,7 +5,7 @@
  * @import { Transducer } from '../function/operator/types.ts'
  */
 
-import { length, concat, countdown, cycle, drop, dropWhile, entries, every, filter, find, flat, flatMap, fromArray, map, next, reduce, reverse, scan, some, someBy, none, includes, take, takeWhile, zip, first, filterMap, findMap, isEmpty, sameItems, intersperse, mergeAdjacent, tryFold, repeat, transduce, run, fromAccumulator } from './module.f.js'
+import { length, concat, prepend, countdown, cycle, drop, dropWhile, entries, every, filter, find, flat, flatMap, fromArray, map, next, reduce, reverse, scan, some, someBy, none, includes, take, takeWhile, zip, first, filterMap, findMap, isEmpty, sameItems, intersperse, mergeAdjacent, tryFold, repeat, transduce, run, fromAccumulator } from './module.f.js'
 import { toArray } from './alt/module.f.js'
 import { stringifySorted } from '../../media/json/module.f.js'
 import { addition, reduceToScan, nextStep, doneStep } from '../function/operator/module.f.js'
@@ -428,6 +428,18 @@ export const proof = {
     countdown: countdownTest,
     flat: flatTest,
     concat: concatTest,
+    // with nothing after it, the first list is the answer itself
+    concatNothing: () => {
+        const head = /** @type {const} */ ([1, 2])
+        assertEq(concat(head)(null), head)
+    },
+    prepend: () => {
+        const tail = /** @type {const} */ ({ first: 3, tail: null })
+        assertEq(prepend([], tail), tail)
+        assertStructurallySame(prepend([1, 2], tail), { first: 1, tail: { first: 2, tail } })
+        // an array longer than a stack of calls is deep
+        assertEq(first(null)(prepend(' '.repeat(100_000).split(''), null)), ' ')
+    },
     flatMap: flatMapTest,
     take: takeTest,
     find: findTest,

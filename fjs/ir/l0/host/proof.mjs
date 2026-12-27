@@ -16,16 +16,18 @@
 import { readFileSync } from 'node:fs'
 import { assert, assertEq, assertOk } from '../../../asserts/module.f.js'
 import { write } from '../../../media/wasm/binary/write/module.f.js'
-import { check } from '../../check/module.f.js'
 import { readL1 } from '../../from_fast/bundle/module.mjs'
 import { errorTable } from '../../from_fast/link/module.f.js'
 import { lower } from '../../from_fast/module.f.js'
 import { l1Runtime, l1Whole, sourceOf } from '../../from_fast/testlib.f.js'
 import { contractFactory, contractRows, jsHost } from '../../host/js/module.mjs'
 import { jsTestHost } from '../../host/js/test/module.mjs'
-import { lifetime } from '../../lifetime/module.f.js'
 import { emit } from '../../wasm/module.f.js'
 import { load, loadProgram } from './load.mjs'
+import { readyOf, wasmChecked } from '../../pipeline/module.f.js'
+
+/** What the WASM emitter reads of a module. */
+const readyWasm = readyOf(wasmChecked)
 
 /**
  * A module whose only import is the function `module.name`.
@@ -81,7 +83,7 @@ const withL1 = () => {
  */
 const programOf = runtime => text => {
     const { fast, imports } = assertOk(sourceOf(text))
-    return new WebAssembly.Module(Uint8Array.from(write(emit(assertOk(check(assertOk(lifetime(assertOk(lower({}, runtime)(fast, imports))))))))))
+    return new WebAssembly.Module(Uint8Array.from(write(emit(assertOk(readyWasm(assertOk(lower({}, runtime)(fast, imports))))))))
 }
 
 /**
@@ -114,6 +116,9 @@ export const proof = {
         assertEq(`${o.e} ${o.l.join()}`, 'boom 1,two')
         const f = /** @type {(y: unknown) => readonly unknown[]} */ (loadThrows(program(`const g = x => { if (x === 'boom') { throw y => [x, y] } return x }\nconst c = g('boom')\nexport default a => [a, c]\n`)))
         assertEq(f(2).join(), 'boom,2')
+        // one that no function reads throws too, itself or in one that it reads
+        assertEq(loadThrows(program('const c = null.length\nexport default a => a\n')), 'TypeError: Cannot convert undefined or null to object')
+        assertEq(loadThrows(program(`${thrower}const c = [g('boom')]\nconst d = [c]\nexport default a => a\n`)), 'boom')
         // a module whose constants make no throw loads
         assertEq(loadThrows(program(`${thrower}const c = g('fine')\nexport default a => [a, c]\n`)), undefined)
     },

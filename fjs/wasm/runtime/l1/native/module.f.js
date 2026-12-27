@@ -22,7 +22,7 @@
  * @module
  */
 
-import { asBigInt, asNumber, asString } from '../../l0/module.f.js'
+import { asArray, asBigInt, asNumber, asString } from '../../l0/module.f.js'
 import { error } from '../error/module.f.js'
 
 /**
@@ -140,6 +140,18 @@ export const stringEqual = (a, b) => asString(a) === asString(b)
  * @type {(a: unknown, b: unknown) => boolean}
  */
 export const stringBefore = (a, b) => asString(a) < asString(b)
+
+/**
+ * The first index from the index `from` on whose item of the array `a` is
+ * `x` by `===`, or -1 where none is. `x` is neither a bigint nor a
+ * function, whose equality the bits of their boxes do not tell.
+ *
+ * @type {(a: unknown, x: unknown, from: unknown) => number}
+ */
+export const arrayIndexOf = (a, x, from) => {
+    if (typeof x === 'bigint' || typeof x === 'function') { throw 'l1.arrayIndexOf: a bigint or a function' }
+    return asArray(a).indexOf(x, asNumber(from))
+}
 
 /**
  * The bigint that a decimal integer's text spells, an optional `-` and one

@@ -131,6 +131,50 @@ export type Readdir = readonly['readdir', (path: string, options: ReaddirOptions
 
 export type WriteFile = readonly['writeFile', (path: string, data: Vec) => IoResult<void>]
 
+// writeUtf8File
+
+/**
+ * Writes the whole of `text` to `path` as UTF-8, replacing what the file held.
+ * The host takes the string as it is, so a text of any length is one operation
+ * and no `Vec` of its bytes is ever made.
+ *
+ * - **An unpaired surrogate is written as U+FFFD**, as `TextEncoder` writes
+ *   it, so the file is always well-formed UTF-8.
+ * - **It fails closed**: a write or a close that fails once the file is open
+ *   removes the file, where it is a regular one, before the error is returned,
+ *   so no truncated file is left for a reader to mistake for the whole. An open
+ *   that fails removes nothing. Only the runner can tell the two apart, which
+ *   is why the removal is part of the operation.
+ */
+export type WriteUtf8File = readonly['writeUtf8File', (path: string, text: string) => IoResult<void>]
+
+// parallel
+
+/**
+ * The answers of `f` to each number below `n`, in their order. `f` is pure,
+ * so a host may compute them in any order, at the same time, or one more
+ * than once. The hosts here compute one after another. What `f` throws, the
+ * operation throws.
+ *
+ * An answer is plain data. A map keyed by references is none: its keys'
+ * places are of the process that made it.
+ */
+export type Parallel = readonly['parallel', <T>(f: (k: number) => T, n: number) => IoResult<readonly T[]>]
+
+// reach
+
+/**
+ * What {@link Parallel} does, for tasks that lead to one another: `f(k)` is
+ * the answer of the task `k` and the tasks, numbers below `n`, that it
+ * leads to. The answers are of the tasks that `roots` reach, each in its
+ * place, and `undefined` in the place of any other. A root, or a task that
+ * another leads to, that is no number of a task makes the operation throw.
+ */
+export type Reach = readonly['reach', <T>(f: (k: number) => _Task<T>, roots: readonly number[], n: number) => IoResult<readonly (T | undefined)[]>]
+
+/** The answer of a task, and the tasks that it leads to. */
+export type _Task<T> = readonly [answer: T, next: readonly number[]]
+
 // rm
 
 export type Rm = readonly['rm', (path: string) => IoResult<void>]
@@ -543,7 +587,7 @@ export type Close = readonly['close', (handle: Handle) => IoResult<void>]
 
 // Fs
 
-export type Fs = Mkdir | ResolveFileModule | ReadFile | ReadBytes | ReadWhole | Readdir | WriteFile | Rm | Rmdir | Rename | Exec | ExecFile | Access | CreateExclusive | WriteExclusive | WriteBytes | Stat | Open | Fstat | Pread | Close
+export type Fs = Mkdir | ResolveFileModule | ReadFile | ReadBytes | ReadWhole | Readdir | WriteFile | Rm | Rmdir | Rename | Exec | ExecFile | Access | CreateExclusive | WriteExclusive | WriteBytes | WriteUtf8File | Stat | Open | Fstat | Pread | Close
 
 // Server
 
@@ -993,7 +1037,9 @@ export type NodeOp =
     | Inflate
     | MemOp
     | Now
+    | Parallel
     | RandomInt
+    | Reach
     | Read
     | Sandbox
     | Subprocess

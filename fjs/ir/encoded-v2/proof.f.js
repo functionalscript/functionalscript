@@ -2,15 +2,18 @@
 
 import { assertEq, assertError, assertNotNullish, assertOk } from '../../asserts/module.f.js'
 import { call, codeUnit, eq, fn, get, if_, match, n, own, seal, signature, unit, u } from '../module.f.js'
-import { check, checkPlain } from '../check/module.f.js'
-import { lifetime } from '../lifetime/module.f.js'
+import { checkPlain } from '../check/module.f.js'
 import { inline } from '../inline/module.f.js'
 import { emit } from '../wasm/module.f.js'
 import { compose, disjoint, packetA, packetB, packet, left } from './module.f.js'
+import { readyOf, wasmChecked } from '../pipeline/module.f.js'
+
+/** What the WASM emitter reads of a module. */
+const readyWasm = readyOf(wasmChecked)
 
 const sample = () => compose(false)
 /** @type {(m: Module) => ReturnType<typeof emit>} */
-const wasm = m => emit(assertOk(check(assertOk(lifetime(assertOk(inline(m)))))))
+const wasm = m => emit(assertOk(readyWasm(assertOk(inline(m)))))
 
 export const proof = {
     layouts: () => {

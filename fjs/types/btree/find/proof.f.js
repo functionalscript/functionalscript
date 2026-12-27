@@ -4,7 +4,7 @@
  * @import { TNode } from '../types/types.ts'
  */
 
-import { find as btreeFind, findValue, contains, value, isFound } from './module.f.js'
+import { find as btreeFind, findValue, contains, search, value, isFound } from './module.f.js'
 import { map } from '../../list/module.f.js'
 import { toArray } from '../../list/alt/module.f.js'
 import { cmp } from '../../string/module.f.js'
@@ -141,6 +141,7 @@ export const proof = {
                 const { first } = btreeFind(cmp(k))(_map)
                 assertEq(findValue(cmp(k))(_map), value(first))
                 assertEq(contains(cmp(k))(_map), isFound(first))
+                assertEq(search((key, v) => cmp(key)(v), k, _map), value(first))
             }
         }
     },
@@ -149,6 +150,7 @@ export const proof = {
         lookupRejectsSign: () => findValue(() => /** @type {never} */ (2))(squares(1)),
         // A node of no B-tree width is refused, not searched into `undefined`.
         findRejectsWidth: () => btreeFind(cmp('1'))(/** @type {never} */ (['1', '2', '3', '4'])),
+        searchRejectsWidth: () => search(() => 0, '1', /** @type {never} */ (['1', '2', '3', '4'])),
         lookupRejectsWidth: () => contains(cmp('1'))(/** @type {never} */ (['1', '2', '3', '4'])),
     },
 }
