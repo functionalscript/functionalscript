@@ -126,6 +126,7 @@
  *
  * @import { Checked, CheckedFn, Int, Interface, OpName, Param, Sealed, Type, Typed, TypedArm } from '../types.ts'
  * @import { Result } from '../../types/result/types.ts'
+ * @import { Ready } from '../pipeline/types.ts'
  * @import { OrderedMap } from '../../types/ordered_map/types.ts'
  * @import { List } from '../../types/list/types.ts'
  * @import { _CType, _Callee, _Code, _Constant, _Decl, _EmitTerm, _Env, _Literal, _Local, _Pieces, _Sealed, _Sequence, _Target } from './private.ts'
@@ -795,8 +796,15 @@ const term = (env, [type, t]) => {
 // refusals
 
 
-/** Why the C emitter takes not a module, or `null`: one that exports `start`, whose C name `fjs_start` is the program's start. @type {(m: Checked) => string | null} */
-const refusal = m => {
+/**
+ * Why the C emitter takes not what the pass pipeline answered, or `null`: a
+ * module made ready for another target, or one that exports `start`, whose
+ * C name `fjs_start` is the program's start.
+ *
+ * @type {(ready: Ready) => string | null}
+ */
+const refusal = ({ profile: { target }, module: m }) => {
+    if (target !== 'c') { return `a module made ready for ${target}` }
     // The checker takes no function named `init`, the WASM module's own export, so only `start` would share an entry's name.
     return m.exports.includes('start') ? 'the export start would be fjs_start, which starts the program' : null
 }
@@ -1159,10 +1167,11 @@ const initText = (env, constants, known) => {
  * the table's declarations and values, each function's text by its name,
  * `fjs_start` and `fjs_init`. Or why the C emitter takes not the module.
  *
- * @type {(m: Checked, debug: boolean, linkage: string) => Result<_Pieces, string>}
+ * @type {(ready: Ready, debug: boolean, linkage: string) => Result<_Pieces, string>}
  */
-const piecesOf = (m, debug, linkage) => {
-    const why = refusal(m)
+const piecesOf = (ready, debug, linkage) => {
+    const { module: m } = ready
+    const why = refusal(ready)
     if (why !== null) { return error(`${why}: not in the C emitter`) }
     const interfaces = interfacesOf(m)
     /** @type {_Sealed} */
@@ -1296,10 +1305,10 @@ const piecesOf = (m, debug, linkage) => {
  * memory before it reads or writes there; a release build, the default,
  * leans on the guard pages (choice C3).
  *
- * @type {(m: Checked, debug?: boolean) => Result<string, string>}
+ * @type {(ready: Ready, debug?: boolean) => Result<string, string>}
  */
-export const emit = (m, debug = false) => {
-    const r = piecesOf(m, debug, 'static ')
+export const emit = (ready, debug = false) => {
+    const r = piecesOf(ready, debug, 'static ')
     if (r[0] === 'error') { return r }
     const { memory, externs, known, state, data, prototypes, tableDecls, tableValues, bodies, start, init } = r[1]
     const statics = state.map(x => `static ${x} = 0;`)
@@ -1366,10 +1375,10 @@ const runsOf = (sizes, count) => {
  * C, by its name, so that a driver can tell which ones a C compiler takes
  * long on. Or why the C emitter takes not the module.
  *
- * @type {(m: Checked, debug: boolean, count: number) => Result<{ readonly files: readonly (readonly [string, string])[], readonly sizes: readonly (readonly [string, number])[] }, string>}
+ * @type {(ready: Ready, debug: boolean, count: number) => Result<{ readonly files: readonly (readonly [string, string])[], readonly sizes: readonly (readonly [string, number])[] }, string>}
  */
-export const emitUnits = (m, debug, count) => {
-    const r = piecesOf(m, debug, '')
+export const emitUnits = (ready, debug, count) => {
+    const r = piecesOf(ready, debug, '')
     if (r[0] === 'error') { return r }
     const { memory, externs, known, state, data, prototypes, tableDecls, tableValues, bodies, start, init } = r[1]
     const shared = [
@@ -1417,10 +1426,11 @@ export const emitUnits = (m, debug, count) => {
  * interface that it imports, but the memory's, and each maker of a literal.
  * Or why the C emitter takes not the module.
  *
- * @type {(m: Checked) => Result<string, string>}
+ * @type {(ready: Ready) => Result<string, string>}
  */
-export const header = m => {
-    const why = refusal(m)
+export const header = ready => {
+    const { module: m } = ready
+    const why = refusal(ready)
     if (why !== null) { return error(`${why}: not in the C emitter`) }
     const interfaces = interfacesOf(m)
     /** @type {_Sealed} */

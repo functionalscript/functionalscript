@@ -141,10 +141,11 @@
  * @module
  *
  * @import { BlockType, Bytes, Custom, Export, Expr, Func, FuncType, Import, IndirectNameMap, Instruction, Locals, Module as WasmModule, ModuleOf, NameMap, ValType } from '../../media/wasm/types.ts'
- * @import { Checked, Code, ConstantOf, Int, Interface, OpName, Sealed, SealedDef, Signature, Type, Typed, TypedArm } from '../types.ts'
+ * @import { Code, ConstantOf, Int, Interface, OpName, Sealed, SealedDef, Signature, Type, Typed, TypedArm } from '../types.ts'
  * @import { List } from '../../types/list/types.ts'
  * @import { OrderedMap } from '../../types/ordered_map/types.ts'
  * @import { _Bound, _Callee, _Code, _EmitTerm, _Env, _Target, _ValueOf } from './private.ts'
+ * @import { Ready } from '../pipeline/types.ts'
  * @import { Site } from './traps/types.ts'
  */
 
@@ -153,7 +154,6 @@ import { bitsOf } from '../../types/number/module.f.js'
 import { stringToList } from '../../text/utf16/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
 import { at, empty, fromEntries, setReplace } from '../../types/ordered_map/module.f.js'
-import { inlineHooks } from '../inline/module.f.js'
 import { encode as encodeLayout, name as layoutName } from './layout/module.f.js'
 import { encode as encodeTraps, name as trapsName } from './traps/module.f.js'
 import { reuseLocals } from './reuse/module.f.js'
@@ -880,7 +880,7 @@ const layout = (data, scratch, entries) => ({ after: 'data', content: ['raw', la
 const zero = t => t === 'f64' ? ['f64.const', 0n] : t === 'i64' ? ['i64.const', 0n] : ['i32.const', 0]
 
 /**
- * A checked module as a WASM module: an import for each function of each
+ * What the [pass pipeline](../pipeline/module.f.js) answers for a module, as a WASM module: an import for each function of each
  * interface that it imports from a host, then for each function that makes
  * its string literals, then its memory where it has string literals or
  * touches the memory, then a global for each constant of the interfaces,
@@ -893,9 +893,9 @@ const zero = t => t === 'f64' ? ['f64.const', 0n] : t === 'i64' ? ['i64.const', 
  * functions, their locals and the globals, `fjs.traps` in a debug build, and
  * `fjs.layout`. Those customs follow `data` where the writer emits that
  * section, and `code` otherwise: wabt refuses a data section after `name`.
- * Each call of a hook hinted
- * `always` is a copy of the hook's body
- * ([`inlineHooks`](../inline/module.f.js)). Unless `reuse` is `false`, each
+ * A profile that copies hooks has done so before
+ * ([`inlineHooks`](../inline/module.f.js)), and one for another target is
+ * refused. Unless `reuse` is `false`, each
  * function's locals are then [reused](./reuse/module.f.js): locals of one
  * type whose ranges do not meet share an index. Where `reasons` is `true`,
  * each trap stores its site's code first, for a debug build: see `trap`
@@ -905,11 +905,10 @@ const zero = t => t === 'f64' ? ['f64.const', 0n] : t === 'i64' ? ['i64.const', 
  * emitted, so that a caller who [writes](../../media/wasm/binary/write/module.f.js)
  * it there holds one function's instructions at a time.
  *
- * @type {<F>(each: (f: Func) => F) => (m: Checked, reuse?: boolean, reasons?: boolean) => ModuleOf<F>}
+ * @type {<F>(each: (f: Func) => F) => (ready: Ready, reuse?: boolean, reasons?: boolean) => ModuleOf<F>}
  */
-export const emitWith = each => (checked, reuse = true, reasons = false) => {
-    // A hook hinted `always` is copied into each of its calls first: the lifetime pass wrote them after the inline pass had run.
-    const m = inlineHooks(checked)
+export const emitWith = each => ({ profile, module: m }, reuse = true, reasons = false) => {
+    assert(profile.target === 'wasm', profile)
     const interfaces = fromEntries(interfacesOf(m))
     // An interface that says instructions is the target's, so it imports no function and no constant.
     const hosted = m.imports.filter(([, { instructions }]) => instructions !== true)
@@ -1159,5 +1158,5 @@ export const emitWith = each => (checked, reuse = true, reasons = false) => {
     }
 }
 
-/** A checked module as a WASM module, as {@link emitWith} says. @type {(m: Checked, reuse?: boolean, reasons?: boolean) => WasmModule} */
+/** A module made ready for WASM as a WASM module, as {@link emitWith} says. @type {(ready: Ready, reuse?: boolean, reasons?: boolean) => WasmModule} */
 export const emit = emitWith(f => f)

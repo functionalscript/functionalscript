@@ -30,8 +30,7 @@ import runtimeEdag from '../../../fjs/js/runtime/gen.edag.js'
 import { lowerMade, lower } from '../../../fjs/ir/from_fast/module.f.js'
 import { l1Runtime, l1Whole, sourceOf } from '../../../fjs/ir/from_fast/testlib.f.js'
 import { errorTable } from '../../../fjs/ir/from_fast/link/module.f.js'
-import { lifetime } from '../../../fjs/ir/lifetime/module.f.js'
-import { check } from '../../../fjs/ir/check/module.f.js'
+import { chainOf, staged, wasmChecked } from '../../../fjs/ir/pipeline/module.f.js'
 import { emit } from '../../../fjs/ir/wasm/module.f.js'
 import { write } from '../../../fjs/media/wasm/binary/write/module.f.js'
 import { readL1 } from '../../../fjs/ir/from_fast/bundle/module.mjs'
@@ -87,8 +86,8 @@ const fastOf = async file => take('FAST', toFast(take('resolve', await runNodeEf
 const compileFast = (fast, debug = false) => {
     const runtime = { ...base, l1: l1plain, ...(debug ? { debug: true } : {}) }
     const lowered = take('lower', lowerMade({}, runtime)(fast))
-    const checked = take('check', check(take('lifetime', lifetime(lowered.module))))
-    const bytes = Uint8Array.from(write(emit(checked)))
+    const made = staged(chainOf(wasmChecked))(lowered.module)
+    const bytes = Uint8Array.from(write(emit(made[0] === 'error' ? take(made[1][0], /** @type {const} */ (['error', made[1][1]])) : made[1])))
     const compiled = new WebAssembly.Module(bytes)
     return loadProgram(contractFactory())(compiled)
 }

@@ -14,7 +14,6 @@
 
 import { assert, assertEq, assertNotNullish, assertOk } from '../../../asserts/module.f.js'
 import { write } from '../../../media/wasm/binary/write/module.f.js'
-import { check } from '../../check/module.f.js'
 import { add, bool, call, codeOf, f64, float, fn, get, if_, let_, lit, loop, lt, match, next, only, own, return_, throw_, u, unit } from '../../module.f.js'
 import { EMPTY, isShortBigintBits } from '../../runtime/box/module.f.js'
 import { emitA, emitB, isShort, pack, packEnabled, v1EnabledTags } from '../../runtime/string/short.f.js'
@@ -23,6 +22,10 @@ import { layoutOf } from '../../wasm/testlib.mjs'
 import { any, array, func, l0 } from '../../l0/module.f.js'
 import { admitHostObjects, dropAdmitted, isIrObjectBits, jsHost, plainObject } from './module.mjs'
 import { jsTestHost, loadCounting } from './test/module.mjs'
+import { ownedReadyOf, wasmChecked } from '../../pipeline/module.f.js'
+
+/** What the WASM emitter reads of a module that has its own `dup` and `drop`. */
+const ownedWasm = ownedReadyOf(wasmChecked)
 
 const string = only(any, 'string')
 
@@ -51,8 +54,8 @@ const cells = h => h.live().map(([k, count]) => `${k}:${count}`).join()
  * @type {(params: readonly Param[], result: Type, body: Term, values: readonly unknown[]) => { readonly f: Function, readonly h: Counting }}
  */
 const load = (params, result, body, values) => {
-    const checked = assertOk(check({ imports: l0, functions: [['f', fn(params, result, body)]], exports: ['f'] }))
-    const bytes = new Uint8Array(write(emit(checked)))
+    const ready = assertOk(ownedWasm({ imports: l0, functions: [['f', fn(params, result, body)]], exports: ['f'] }))
+    const bytes = new Uint8Array(write(emit(ready)))
     assert(WebAssembly.validate(bytes))
     const h = jsTestHost(values)
     const { exports } = new WebAssembly.Instance(new WebAssembly.Module(bytes), { 'fjs:l0': h.imports })
@@ -591,7 +594,7 @@ export const proof = {
         const text = only(any, 'string', 'undefined')
         /** @type {(c: string, length: number) => Term} */
         const make = (c, length) => call('Functions', 'make_function', [codeOf(c), get('fr'), index(length), get('t')])
-        const checked = assertOk(check({
+        const ready = assertOk(ownedWasm({
             imports: l0,
             functions: [
                 // the item 1 of its frame
@@ -606,7 +609,7 @@ export const proof = {
             ],
             exports: ['makeCaptured', 'makeFirst', 'makeBoom'],
         }))
-        const bytes = new Uint8Array(write(emit(checked)))
+        const bytes = new Uint8Array(write(emit(ready)))
         assert(WebAssembly.validate(bytes))
         const compiled = new WebAssembly.Module(bytes)
         const { entries } = layoutOf(compiled)
@@ -672,8 +675,8 @@ export const proof = {
     // One compiled module loaded twice: two instances, each on its own host, whose cells are apart (one-loader L1b).
     // The loader keeps the first values, so a host shows only the result it has not dropped yet.
     loadTwice: () => {
-        const checked = assertOk(check({ imports: l0, functions: [['f', fn([['a', string]], string, concat(a, a))]], exports: ['f'] }))
-        const compiled = new WebAssembly.Module(new Uint8Array(write(emit(checked))))
+        const ready = assertOk(ownedWasm({ imports: l0, functions: [['f', fn([['a', string]], string, concat(a, a))]], exports: ['f'] }))
+        const compiled = new WebAssembly.Module(new Uint8Array(write(emit(ready))))
         const one = loadCounting(compiled, ['ab'])
         const two = loadCounting(compiled, ['cd', 'e'])
         const f1 = one.exports.f

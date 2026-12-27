@@ -2,9 +2,8 @@
 import assert from 'node:assert/strict'
 import { compose } from '../../../fjs/ir/encoded-v2/module.f.js'
 import { and, eq, fn, if_, n, or, shl, shr, u } from '../../../fjs/ir/module.f.js'
-import { check } from '../../../fjs/ir/check/module.f.js'
 import { inline } from '../../../fjs/ir/inline/module.f.js'
-import { lifetime } from '../../../fjs/ir/lifetime/module.f.js'
+import { readyOf, wasmChecked } from '../../../fjs/ir/pipeline/module.f.js'
 import { emit } from '../../../fjs/ir/wasm/module.f.js'
 import { write } from '../../../fjs/media/wasm/binary/write/module.f.js'
 import { functions } from '../../../fjs/media/wasm/wat/module.f.js'
@@ -47,8 +46,7 @@ function ok(pair) {
 
 /** @param {string} label @param {Module} source @returns {Record<string, (...args: number[]) => number>} */
 function run(label, source) {
-    const checked = ok(check(ok(lifetime(source))))
-    const module = emit(checked)
+    const module = emit(ok(readyOf(wasmChecked)(source)))
     const bytes = Uint8Array.from(write(module))
     console.log(label, bytes.length, sizes(bytes), functions(module).join('\n'))
     return /** @type {Record<string, (...args: number[]) => number>} */ (new WebAssembly.Instance(new WebAssembly.Module(bytes)).exports)

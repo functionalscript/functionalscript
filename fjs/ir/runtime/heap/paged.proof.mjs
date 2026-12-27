@@ -23,13 +23,16 @@
 
 import { assert, assertEq, assertNotNullish, assertOk } from '../../../asserts/module.f.js'
 import { write } from '../../../media/wasm/binary/write/module.f.js'
-import { check } from '../../check/module.f.js'
 import { emit } from '../../wasm/module.f.js'
 import { alloc, block, classOf, drop, dup, free, other, recount, record, start } from './model/paged/module.f.js'
 import { round } from './model/module.f.js'
 import { checkedPaged, paged } from './module.f.js'
 import { byAddress } from './testlib.mjs'
 import { DYN_REF } from '../box/module.f.js'
+import { ownedReadyOf, wasmChecked } from '../../pipeline/module.f.js'
+
+/** What the WASM emitter reads of a module that has its own `dup` and `drop`. */
+const ownedWasm = ownedReadyOf(wasmChecked)
 
 /**
  * The box of a reference into the IR heap whose block's token is `t`, as
@@ -41,7 +44,7 @@ import { DYN_REF } from '../box/module.f.js'
 const ir = t => DYN_REF | 11n << 48n | t
 
 /** The paged heap's WebAssembly module and the debug paged heap's, which tags, each compiled once. */
-const [compiled, tagging] = [paged, checkedPaged].map(m => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(m)))))))
+const [compiled, tagging] = [paged, checkedPaged].map(m => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(ownedWasm(m)))))))
 
 /**
  * A paged heap on a memory of one page that may grow to `most`, after

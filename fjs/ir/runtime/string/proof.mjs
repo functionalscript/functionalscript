@@ -11,17 +11,19 @@
 
 import { assert, assertEq, assertOk } from '../../../asserts/module.f.js'
 import { write } from '../../../media/wasm/binary/write/module.f.js'
-import { check } from '../../check/module.f.js'
 import { linkAny, linkString } from '../../from_fast/link/module.f.js'
 import { l0, string } from '../../l0/module.f.js'
 import { jsTestHost } from '../../host/js/test/module.mjs'
-import { lifetime } from '../../lifetime/module.f.js'
 import { call, fn, u } from '../../module.f.js'
 import { emit } from '../../wasm/module.f.js'
 import { module as anyModule } from '../any/module.f.js'
 import { EMPTY } from '../box/module.f.js'
 import { pack } from './short.f.js'
 import { module as stringModule } from './ir.f.js'
+import { readyOf, wasmChecked } from '../../pipeline/module.f.js'
+
+/** What the WASM emitter reads of a module. */
+const readyWasm = readyOf(wasmChecked)
 
 /** @type {(b: bigint) => bigint} */
 const i64 = b => BigInt.asIntN(64, b)
@@ -42,8 +44,7 @@ const load = () => {
         exports: ['len', 'at'],
     }
     const linked = assertOk(linkString(stringModule)(assertOk(linkAny(anyModule)(program))))
-    const checked = assertOk(check(assertOk(lifetime(linked))))
-    const bytes = new Uint8Array(write(emit(checked)))
+    const bytes = new Uint8Array(write(emit(assertOk(readyWasm(linked)))))
     assert(WebAssembly.validate(bytes))
     const h = jsTestHost([])
     const { exports } = new WebAssembly.Instance(new WebAssembly.Module(bytes), { 'fjs:l0': h.imports })

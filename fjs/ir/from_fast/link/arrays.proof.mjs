@@ -23,11 +23,9 @@
 import { readFileSync } from 'node:fs'
 import { assert, assertEq, assertOk } from '../../../asserts/module.f.js'
 import { write } from '../../../media/wasm/binary/write/module.f.js'
-import { check } from '../../check/module.f.js'
 import { admitHostObjects, dropAdmitted } from '../../host/js/module.mjs'
 import { jsTestHost } from '../../host/js/test/module.mjs'
 import { loadAdmitting } from '../../l0/host/load.mjs'
-import { lifetime } from '../../lifetime/module.f.js'
 import { isRefBits } from '../../runtime/box/module.f.js'
 import { irHeapSlot, withIrHeap } from '../../runtime/heap/bracket.mjs'
 import { emitB } from '../../runtime/string/short.f.js'
@@ -37,6 +35,10 @@ import { lower } from '../module.f.js'
 import { l1Runtime, l1Whole, sourceOf } from '../testlib.f.js'
 import { readL1 } from '../bundle/module.mjs'
 import { errorTable } from './module.f.js'
+import { readyOf, wasmChecked } from '../../pipeline/module.f.js'
+
+/** What the WASM emitter reads of a module. */
+const readyWasm = readyOf(wasmChecked)
 
 const here = (/** @type {string} */ path) => new URL(path, import.meta.url)
 
@@ -116,7 +118,7 @@ const compiled = (() => {
     const l1 = assertOk(lower(l1Whole, l1Runtime(errors))(l1Source.fast, l1Source.imports))
     const { fast, imports } = assertOk(sourceOf(text))
     const program = assertOk(lower({}, { ...l1Runtime(errors), l1, debug: true })(fast, imports))
-    return new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(assertOk(lifetime(program))))))))
+    return new WebAssembly.Module(new Uint8Array(write(emit(assertOk(readyWasm(program))))))
 })()
 
 export const proof = {

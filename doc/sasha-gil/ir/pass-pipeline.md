@@ -271,10 +271,10 @@ Steps 1 to 4 need `fjs/ir/build`, the C emitter's slices c3 to c8 and
 like the rest. They touch `fjs/ir/c/module.f.js`, which the C backend
 thread is editing, so the code starts after its current probes end.
 
-## Status of step 1 (2026-12-23)
+## Status of step 1 (2026-12-27)
 
-Done on a local branch, one commit on the C backend's `hints` branch
-(`e17fad07`), not pushed: the pending work it stands on is not on main.
+Lands in
+[#5033](https://github.com/functionalscript/functionalscript/pull/5033).
 
 - `fjs/ir/pipeline` as above, with proofs that pin the stages of the four
   profiles and of the chains with no `lifetime`.
@@ -293,7 +293,7 @@ stage names and the module; the literals and the data segment are step
 
 ## Status of step 2 (2026-12-23)
 
-Done as a second commit on the same local branch.
+Done as a commit on a local branch, not on main yet.
 
 - `fjs/ir/pipeline/literals` collects a checked module's string
   literals, each once for its type and its spelling, in the order that

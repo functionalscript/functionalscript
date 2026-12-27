@@ -16,7 +16,9 @@
  * function. Each function starts at the same limit, and one whose output passes
  * the budget is lowered again with half its limit, alone, round after round.
  *
- * A build is a release build, without the runtime's tests of its own data
+ * The passes between the lowering and the emitter are the
+ * [pass pipeline](../pipeline/module.f.js)'s. A build is a release build,
+ * without the runtime's tests of its own data
  * ([`assume`](../assume/module.f.js)); `--checked` keeps them.
  *
  * Each stage is an effect of its own, which says its name on `stderr` before
@@ -34,7 +36,8 @@
  * @import { Block } from '../../js/ast/types.ts'
  * @import { Result } from '../../types/result/types.ts'
  * @import { _LowerRuntime, _Made } from '../from_fast/types.ts'
- * @import { Checked, Module } from '../types.ts'
+ * @import { Module } from '../types.ts'
+ * @import { Step } from '../pipeline/types.ts'
  * @import { Options, _Emitted, _Round, _Target } from './types.ts'
  */
 
@@ -47,16 +50,14 @@ import { coded, writeChunked } from '../../media/wasm/binary/write/module.f.js'
 import { parent } from '../../path/module.f.js'
 import { empty, fromEntries, mapGet, mapHas, mapSet } from '../../types/map/module.f.js'
 import { error, mapOk, ok, okThen } from '../../types/result/module.f.js'
-import { assume } from '../assume/module.f.js'
 import { hostFiles } from '../c/host/embedded/module.f.js'
 import { makefile } from '../c/host/makefile/module.f.js'
 import { emitUnits, header } from '../c/module.f.js'
-import { check } from '../check/module.f.js'
 import { l1 } from '../from_fast/l1/embedded/module.f.js'
 import { l1Runtime, l1Whole } from '../from_fast/l1/module.f.js'
 import { lower, lowerMade } from '../from_fast/module.f.js'
 import { valueExport } from '../from_fast/values/module.f.js'
-import { lifetime } from '../lifetime/module.f.js'
+import { cChecked, cRelease, chainOf, wasmChecked, wasmRelease } from '../pipeline/module.f.js'
 import { emitWith } from '../wasm/module.f.js'
 
 // ── the arguments ─────────────────────────────────────────────────────────────
@@ -153,6 +154,9 @@ const stage = (name, f) => step(errorLine(`build: ${name}`), () => {
     return tag === 'error' ? refused(`${name}: ${value}`) : pureOk(value)
 })
 
+/** The steps `steps` in their order after `first`, each a stage. @type {<T>(steps: readonly Step<T>[], first: Effect<Write, T, IoChannel>) => Effect<Write, T, IoChannel>} */
+const through = (steps, first) => steps.reduce((before, [name, run]) => step(before, x => stage(name, () => run(x))), first)
+
 /**
  * The runtime that a program is lowered over: L1, lowered. A build takes the types that the lowering carries with its
  * terms as they are (`trusted`): the proofs of the lowering hold them to the checker's, and the `check` stage reads the
@@ -199,15 +203,17 @@ const madeName = name => name.startsWith(bracket) ? name.slice(bracket.length) :
  * @param {Block} fast
  * @returns {(round: _Round) => Effect<Write, T, IoChannel>}
  */
-const rounds = ({ title, unit, most, emitted: emittedOf }, { inlineLimit, budget: asked, checked: keeps }, runtime, fast) => {
+const rounds = ({ title, unit, most, release, checked, emitted: emittedOf }, { inlineLimit, budget: asked, checked: keeps }, runtime, fast) => {
     const budget = asked ?? most
-    /** @type {(m: Checked) => Checked} */
-    const released = m => keeps ? m : assume(m)
-    /** What the target makes of a lowered module, each step a stage of its own. @type {(module: Module) => Effect<Write, _Emitted<T>, IoChannel>} */
+    // The chain of passes between the lowering and the emitter.
+    const { plain, check: [checking, checker], typed, ready: [last, finish] } = chainOf(keeps ? checked : release)
+    /** What the target makes of a lowered module, each step of the chain a stage of its own. @type {(module: Module) => Effect<Write, _Emitted<T>, IoChannel>} */
     const emittedFrom = module => {
-        const live = stage('lifetime', () => lifetime(module))
-        const checked = step(live, m => stage('check', () => mapOk(released)(check(m))))
-        return step(checked, m => stage(title, () => emittedOf(m)))
+        const before = through(plain, pureOk(module))
+        const held = step(before, m => stage(checking, () => checker(m)))
+        const after = through(typed, held)
+        const ready = step(after, m => stage(last, () => finish(m)))
+        return step(ready, m => stage(title, () => emittedOf(m)))
     }
     /** @type {(round: _Round) => Effect<Write, T, IoChannel>} */
     const round = ({ limits, made: before, again }) => {
@@ -244,7 +250,9 @@ const cTarget = units => ({
     title: 'C',
     unit: 'characters',
     most: 10_000_000,
-    emitted: m => m.exports.includes(valueExport('main')) ? error(valueMain) : okThen(/** @type {(head: string) => Result<_Emitted<readonly (readonly [string, string])[]>, string>} */ (head =>
+    release: cRelease,
+    checked: cChecked,
+    emitted: m => m.module.exports.includes(valueExport('main')) ? error(valueMain) : okThen(/** @type {(head: string) => Result<_Emitted<readonly (readonly [string, string])[]>, string>} */ (head =>
         mapOk(/** @type {(x: { readonly files: readonly (readonly [string, string])[], readonly sizes: _Emitted<unknown>['sizes'] }) => _Emitted<readonly (readonly [string, string])[]>} */ (({ files, sizes }) =>
             ({ output: [...files, ['program.h', head]], sizes })))(emitUnits(m, false, units))))(header(m)),
 })
@@ -258,8 +266,10 @@ const wasmTarget = {
     title: 'WASM',
     unit: 'bytes',
     most: Math.floor(7_654_321 * 0.9),
-    emitted: checked => {
-        const m = emitWith(coded)(checked)
+    release: wasmRelease,
+    checked: wasmChecked,
+    emitted: ready => {
+        const m = emitWith(coded)(ready)
         const names = functionNames(m.customs)
         const imported = names.length - m.functions.length
         return ok({
