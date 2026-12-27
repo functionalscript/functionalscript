@@ -15,7 +15,7 @@ import { definedEntries } from '../../types/object/module.f.js'
 import { stepSchema, uses } from '../common/module.f.js'
 import { images, jobTimeout } from '../config/module.f.js'
 import { miseDevelop, miseInstall } from '../mise/module.f.js'
-import { packageJobId } from '../node/module.f.js'
+import { hostProofs, packageJobId } from '../node/module.f.js'
 import { fromValues, values } from '../../types/set/module.f.js'
 import { compare as selfCompare, prepare as selfPrepare, writes as selfWrites } from '../self_compile/module.f.js'
 
@@ -119,7 +119,7 @@ const checkId = (jobId, step) => {
     const run = command(step)
     return jobId === 'deno' || jobId === 'bun' ? 'suite'
         : run.startsWith('cargo ') ? 'rust'
-        : run === 'node --test ./fjs/emergent_testing/js-only.mjs' || run === 'npm start t' ? 'suite'
+        : run === hostProofs || run === 'npm start t' ? 'suite'
         : run === 'tsc' ? 'tsc'
         : run === 'npm start compile' ? 'compile'
         : run === 'npm run sm c' ? 'spidermonkey-compile'

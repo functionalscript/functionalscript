@@ -30,6 +30,7 @@ import {
 } from './rust/module.f.js'
 import {
     coverageJob,
+    hostProofs,
     installNode,
     nodeVersionJobs,
     nodeVersionStep,
@@ -75,7 +76,7 @@ const shellPlatformSteps = (rust, o, a) => [
     ...environmentSteps([
         'npm ci',
         ...(rust ? shellRustCommands(o, a) : []),
-        ...(a === 'arm' ? ['node --test ./fjs/emergent_testing/js-only.mjs'] : []),
+        ...(a === 'arm' ? [hostProofs] : []),
     ]),
 ]
 

@@ -3,7 +3,7 @@
  * @import { Effect, NotImplemented } from '../effects/types.ts'
  * @import { IoResult, Module, NodeProgramOptions, OpResult, Sandbox, Write } from '../effects/node/types.ts'
  * @import { JsModule } from '../effects/node/virtual/types.ts'
- * @import { Reporter } from './types.ts'
+ * @import { Part, Reporter } from './types.ts'
  * @import { All, Await, Catch, Import, Readdir, Test, TestContext } from '../effects/node/types.ts'
  * @import { Ts } from '../rtti/ts/types.ts'
  */
@@ -27,6 +27,7 @@ import { error, ok, unwrap } from '../types/result/module.f.js'
 import { pureError, pureOk, step, unreadableThrownValue } from '../effects/module.f.js'
 import { nameOf } from '../types/object/name/module.f.js'
 import { last } from '../types/array/module.f.js'
+import { cmp } from '../types/string/module.f.js'
 
 /**
  * The mock reporter's stdout lines. A schema rather than a hand-written type:
@@ -810,9 +811,10 @@ export const registerEmptyModuleMap = () => {
  *     invoke: boolean,
  *     select?: (path: string) => boolean,
  *     single?: boolean,
+ *     part?: Part,
  * ) => readonly (readonly [TestContext, string, boolean])[]}
  */
-const runRegister = (testContext, files, load, invoke, select, single = false) => {
+const runRegister = (testContext, files, load, invoke, select, single = false, part) => {
     /** @typedef {Test | All | Await} _RegisterMockOps */
     /** The `test` calls made so far, in order. @typedef {readonly (readonly [TestContext, string, boolean])[]} _Calls */
     /** @type {RunInstance<_RegisterMockOps | Readdir | Import, _Calls>} */
@@ -830,7 +832,7 @@ const runRegister = (testContext, files, load, invoke, select, single = false) =
         ...defaultNodeProgramOptions, env: {}, testContext,
     }
     return runner([])(/** @type {Effect<_RegisterMockOps | Readdir | Import, 0, number>} */ (
-        single ? registerOne(opts) : register(opts, select)))[0]
+        single ? registerOne(opts) : register(opts, select, part)))[0]
 }
 
 /**
@@ -1122,6 +1124,24 @@ export const registerSelectsProofClass = () => {
     }
 }
 
+/** The parts of a suite hold each leaf once, a module that did not load included. */
+export const registerParts = () => {
+    /** @type {(part?: Part) => readonly string[]} */
+    const names = part => runRegister(registerNoopCtx, ['a.f.js', 'b.f.js', 'c.f.js'], path => path.endsWith('b.f.js')
+        ? loadFails()
+        : ok({ proof: { x: ok0, y: ok0, z: [ok0, ok0] } }), false, undefined, false, part).map(([, name]) => name)
+    const all = names()
+    assertEq(all.length, 9)
+    const count = 4
+    /** @type {(a: string, b: string) => number} */
+    const order = (a, b) => cmp(a)(b)
+    const parts = [0, 1, 2, 3].map(index => names({ index, count }))
+    assertStructurallySame(parts.map(part => part.length), [3, 2, 2, 2])
+    assertStructurallySame(parts.flat().toSorted(order), all.toSorted(order))
+    // More parts than leaves: the last ones are empty.
+    assertStructurallySame(names({ index: 9, count: 10 }), [])
+}
+
 /** An unreadable returned tree fails its producing leaf without aborting the run. */
 const returnedTreeReadFailure = () => {
     const runner = mockRun(/** @type {Parameters<typeof mockRun<Catch, undefined>>[0]} */ ({
@@ -1165,6 +1185,7 @@ export const proof = {
     returnedTreeReadFailure,
     mainSelectsAuthoredOnly,
     registerSelectsProofClass,
+    registerParts,
     testResult: testResultProofs,
     runTotals: runTotalsProofs,
     formatDuration: formatDurationProofs,

@@ -18,7 +18,7 @@
  * @import { Result } from '../types/result/types.ts'
  * @import { Effect, NotImplemented } from '../effects/types.ts'
  * @import { LoadedModule, LoadModuleOperations, ModuleMap } from '../dev/types.ts'
- * @import { TestFn, TestEntry, TestSet, Path, LeafReporter, Reporter, RunState, RunTotals, TestFailure, TestId, TestResult, _TestAndPath } from './types.ts'
+ * @import { TestFn, TestEntry, TestSet, Path, LeafReporter, Reporter, RunState, RunTotals, TestFailure, TestId, TestResult, Part, _ModuleLeaf, _TestAndPath } from './types.ts'
  * @import { All, Await, Env, IoChannel, NodeProgram, NodeProgramOptions, Program, Test, TestContext, Write, WriteConsoles } from '../effects/node/types.ts'
  * @import { Catch, Sandbox, SandboxResult } from '../effects/common/types.ts'
  */
@@ -243,6 +243,50 @@ const resultOf = (id, { result: [s], duration }) => ({
 })
 
 /**
+ * Registers one leaf of module `k`, and, once the framework has run it, the
+ * leaves of the tree it returned.
+ *
+ * @type {(ctx: TestContext, k: string, entry: _TestAndPath) => Effect<Test | All | Await, void, NotImplemented>}
+ */
+const registerLeaf = (ctx, k, entry) => {
+    const [path, { fn, throws }] = entry
+    const name = fmtImport(k, path)
+    // The registered callback panics on failure, deliberately. `Test` hands
+    // it to an external framework (node `--test`, Bun, Deno) that takes a
+    // body which either returns or throws: there is no channel to answer a
+    // failure through, so propagating it here would only discard it one
+    // level up.
+    // A throw is what that framework *does* understand — it reports the
+    // test as failed, which is the outcome a caller wants anyway. The `test`
+    // operation's own result is propagated normally, just below.
+    //
+    // `catchStep` rather than `unwrapStep`, so the absorption is visible in
+    // the type: the body answers `Effect<…, void, never>`, and the `never`
+    // is *because* this handler panics. `errorSummary` still names what is
+    // being panicked on and pins it, so if the body's channel ever widens
+    // past the node one, the compiler asks here rather than turning a new
+    // recoverable failure into a crash.
+    /** @type {(t: TestContext) => Effect<Test | All | Await, void, never>} */
+    const body = t =>
+        catchStep(step(awaitIfPromise(fn()), resolved => {
+            const sub = returnedTests(entry, resolved)
+            if (sub.length === 0) {
+                return pureOk(undefined)
+            }
+            return mapStep(allOk(...sub.map(e => registerLeaf(t, k, e))), () => undefined)
+        }), e => { throw errorSummary(e) })
+    return test(ctx, name, throws, body)
+}
+
+/** The leaves of one module's `proof` export, each with its module. @type {(module: readonly [string, unknown]) => readonly _ModuleLeaf[]} */
+const moduleLeaves = ([k, v]) => collectTests([], false, v).map(entry => [k, entry])
+
+/** Registers `leaves` and answers their number. @type {(ctx: TestContext, leaves: readonly _ModuleLeaf[]) => Effect<Test | All | Await, number, NotImplemented>} */
+const registerLeaves = (ctx, leaves) => leaves.length === 0
+    ? pureOk(0)
+    : mapStep(allOk(...leaves.map(([k, entry]) => registerLeaf(ctx, k, entry))), () => leaves.length)
+
+/**
  * Registers all tests reachable from module export `v` (keyed by `k`) with
  * the given `TestContext`.
  *
@@ -258,39 +302,8 @@ const resultOf = (id, { result: [s], duration }) => ({
  * @type {(ctx: TestContext, k: string, v: unknown) => Effect<Test | All | Await, number, NotImplemented>}
  */
 export const registerModule = (ctx, k, v) => {
-    /** @type {(ctx: TestContext, entry: _TestAndPath) => Effect<Test | All | Await, void, NotImplemented>} */
-    const registerOne = (ctx, entry) => {
-        const [path, { fn, throws }] = entry
-        const name = fmtImport(k, path)
-        // The registered callback panics on failure, deliberately. `Test` hands
-        // it to an external framework (node `--test`, Bun, Deno) that takes a
-        // body which either returns or throws: there is no channel to answer a
-        // failure through, so propagating it here would only discard it one
-        // level up.
-        // A throw is what that framework *does* understand — it reports the
-        // test as failed, which is the outcome a caller wants anyway. The `test`
-        // operation's own result is propagated normally, just below.
-        //
-        // `catchStep` rather than `unwrapStep`, so the absorption is visible in
-        // the type: the body answers `Effect<…, void, never>`, and the `never`
-        // is *because* this handler panics. `errorSummary` still names what is
-        // being panicked on and pins it, so if the body's channel ever widens
-        // past the node one, the compiler asks here rather than turning a new
-        // recoverable failure into a crash.
-        /** @type {(t: TestContext) => Effect<Test | All | Await, void, never>} */
-        const body = t =>
-            catchStep(step(awaitIfPromise(fn()), resolved => {
-                const sub = returnedTests(entry, resolved)
-                if (sub.length === 0) {
-                    return pureOk(undefined)
-                }
-                return mapStep(allOk(...sub.map(e => registerOne(t, e))), () => undefined)
-            }), e => { throw errorSummary(e) })
-        return test(ctx, name, throws, body)
-    }
-    const tests = collectTests([], false, v)
-    if (tests.length === 0) { return pureOk(0) }
-    return mapStep(allOk(...tests.map(e => registerOne(ctx, e))), () => tests.length)
+    const leaves = moduleLeaves([k, v])
+    return registerLeaves(ctx, leaves)
 }
 
 /**
@@ -583,18 +596,20 @@ const exitCodeStep = e =>
 export const testAll = (reporter, select) => options =>
     exitCodeStep(step(loadModuleMap(options, select), runModuleMap(reporter)))
 
+/** The whole suite as its only part. @type {Part} */
+const whole = { index: 0, count: 1 }
+
 /**
- * Registers all modules in `moduleMap` that export a `proof` property with
- * `ctx`. Delegates to `registerModule` for each matching entry.
+ * Registers with `ctx` the leaves of `part` from all modules in `moduleMap`
+ * that export a `proof` property. A leaf's place in the list of all leaves
+ * decides its part, so the parts of one map hold each leaf exactly once.
+ * Slow leaves are often neighbours, and neighbours go to different parts.
  *
- * @type {(ctx: TestContext) => (moduleMap: ModuleMap) => Effect<Test | All | Await, number, NotImplemented>}
+ * @type {(ctx: TestContext, part?: Part) => (moduleMap: ModuleMap) => Effect<Test | All | Await, number, NotImplemented>}
  */
-const registerModuleMap = ctx => moduleMap => {
-    const modules = proofEntries(moduleMap)
-    if (modules.length === 0) { return pureOk(0) }
-    return mapStep(
-        allOk(...modules.map(([k, v]) => registerModule(ctx, k, v))),
-        counts => counts.reduce((sum, count) => sum + count, 0))
+const registerModuleMap = (ctx, { index, count } = whole) => moduleMap => {
+    const leaves = proofEntries(moduleMap).flatMap(moduleLeaves)
+    return registerLeaves(ctx, leaves.filter((_, i) => i % count === index))
 }
 
 /**
@@ -795,12 +810,16 @@ export const main =
  * Discovers test modules via `loadModuleMap`, then registers each with the
  * host-selected `TestContext` supplied through `NodeProgramOptions`.
  *
+ * `part` registers a share of the leaves, for a suite that several processes
+ * run together.
+ *
  * @param {NodeProgramOptions} o
  * @param {(path: string) => boolean} [select]
+ * @param {Part} [part]
  * @returns {ReturnType<NodeProgram>}
  */
-export const register = (o, select) => {
-    const registered = step(loadModuleMap(o, select), registerModuleMap(o.testContext))
+export const register = (o, select, part) => {
+    const registered = step(loadModuleMap(o, select), registerModuleMap(o.testContext, part))
     // `exitStep`, not `mapStep(…, () => 0)`: registering is the whole job here,
     // so "registered nothing, exit 0" is the answer this used to give and the
     // one it must not. A success has no code of its own, which is exactly the
