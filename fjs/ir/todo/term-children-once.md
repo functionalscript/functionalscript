@@ -37,9 +37,8 @@ Around them, passes re-spell the child table for one node kind's sake:
   [`check`](../check/module.f.js). The collectors over a `Term`, `uses`
   in `from_fast/link`, `reads`, `codes` and `callees` in `check`, and
   `codesOf`, `callKeys`, `heapUses`, `labelsOf` and `binders` beside them,
-  now share `collect` of [`module.f.js`](../module.f.js). The collectors
-  over a typed term do not yet: `uses` in `check`, and those in `wasm`
-  and `inline`.
+  now share `collect` of [`module.f.js`](../module.f.js), and those over
+  a typed term in `check`, `wasm` and `inline` share `collectTyped`.
 
 A new term kind is an edit to each of these switches, and one that
 forgets `bound` hands the lifetime pass a fresh name that is not fresh.

@@ -100,17 +100,17 @@ reconstructed pointer can flow. See the [code proofs](../check/code.proof.f.js).
 
 ### Which functions may fail?
 
-`failures` walks a typed body and collects two things, a direct failure
-flag and local callees. An ordinary trap sets the flag. A trap marked
-`misuse` does not. An imported call uses the interface declaration.
+`failures` walks a typed body and collects two things, a mark for each
+direct failure and the names of local callees. An ordinary trap gives a
+mark. A trap marked `misuse` does not. An imported call uses the interface declaration.
 A match that needs a tag test can also invoke a kind function, even
 when the source contains no explicit call. An unresolved indirect
 call conservatively counts as a possible failure.
 
-`failing` starts with an empty set. Imagine that `h` can trap, `g`
-calls `h`, and `f` calls `g`. Successive rounds mark `h`, then `g`,
-then `f`. Another round adds nothing. A recursive cycle without any
-source of failure stays unmarked. Thus `fails: false` says nothing
+`failing` starts from the functions that fail by themselves and goes to
+their callers. Imagine that `h` can trap, `g` calls `h`, and `f` calls
+`g`. It marks `h`, then `g`, then `f`, and reads each call once. A
+recursive cycle without any source of failure stays unmarked. Thus `fails: false` says nothing
 about termination.
 
 This result constrains the module's own duplication and release hooks.

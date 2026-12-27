@@ -3,8 +3,9 @@
  */
 
 import { assert, assertEq } from '../asserts/module.f.js'
+import { generate } from '../types/array/generate/module.f.js'
 import {
-    abs, add, as, asInt, assumed, block, brandOfName, brandWidth, collect, bool, br, call, call_ref, cast, code, code_at, code_bits, codeOf, codeUnit, code_unit_of, compareIn, constant, div, eq, equal, exact, extractsCodeUnits, f64, f64c, false_, field, fits, float, fn,
+    abs, add, as, asInt, assumed, block, brandOfName, brandWidth, collect, collectTyped, bool, br, call, call_ref, cast, code, code_at, code_bits, codeOf, codeUnit, code_unit_of, compareIn, constant, div, eq, equal, exact, extractsCodeUnits, f64, f64c, false_, field, fits, float, fn,
     fieldName, freshName, get, hint, i, id6, id6_of, if_, inside, int, isCopy, isLocalName, isOwn, isWithin, le, leaves, lends, let_, lit, loop, lt, make, mayFail, match, misuse, mul, n, ne, neg, never, next, not, only, own, return_,
     definedBy, interfacesOf, release, seal, rootMark, sealed, signature, slot, sqrt, sub, terms, throw_, trap, true_, trunc_sat, u, unit, unit7, unit7_of, unseal, variant, someTerm,
 } from './module.f.js'
@@ -148,6 +149,13 @@ export const proof = {
     collect: () => {
         const t = let_('v', call('self', 'f', [get('x')]), call('self', 'g', [call('self', 'h', [])]))
         assert(equal(collect(x => x[0] === 'call' ? [x[2]] : [])(t), ['f', 'g', 'h']))
+        // A long chain of `let`s, each answer once and in its order.
+        const names = generate(2000, k => `v${k}`)
+        const chain = names.reduceRight((body, v) => let_(v, call('self', v, []), body), get('x'))
+        assertEq(collect(x => x[0] === 'call' ? [x[2]] : [])(chain).join(), names.join())
+        /** @type {Typed} */
+        const typed = [f64, ['let', 'a', [f64, ['call', 'self', 'f', []]], [f64, ['call', 'self', 'g', [[f64, ['call', 'self', 'h', []]]]]]]]
+        assertEq(collectTyped(([, x]) => x[0] === 'call' ? [x[2]] : x[0] === 'let' ? [x[1]] : [])(typed).join(), 'a,f,g,h')
         assert(equal(freshName(x => x !== 'a0' && x !== 'a1', k => `a${k}`, 0), ['a2', 3]))
         assert(equal(freshName(() => true, k => `a${k}`, 5), ['a5', 6]))
     },

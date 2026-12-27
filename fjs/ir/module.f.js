@@ -8,10 +8,15 @@
  * @module
  *
  * @import { ArmOf, Brand, BrandName, Code, CodeParam, Defines, F64, F64c, Fn, Hints, Int, Interface, LoopParamOf, OpName, Param, Parts, Product, Root, Sealed, SealedDef, Signature, Slot, Sum, Term, Type, Typed, TypedTerm } from './types.ts'
+ * @import { Cells } from '../types/list/types.ts'
+ * @import { StringSet } from '../types/string_set/types.ts'
  */
 
 import { assertNotNullish } from '../asserts/module.f.js'
+import { toArray } from '../types/list/alt/module.f.js'
+import { prepend } from '../types/list/module.f.js'
 import { entry } from '../types/object/entry/module.f.js'
+import { contains, set } from '../types/string_set/module.f.js'
 
 // types
 
@@ -590,18 +595,28 @@ export const someTerm = p => {
 }
 
 /**
+ * What `f` answers of a node and of every node inside it, as `parts` gives
+ * them, depth first, in their order. Each answer is put once before what
+ * follows it, from the last node to the first, so no list is copied at
+ * each node above it.
+ *
+ * @type {<N>(parts: (x: N) => readonly N[]) => <T>(f: (x: N) => readonly T[]) => (x: N) => readonly T[]}
+ */
+const collected = parts => f => {
+    /** @typedef {typeof parts extends (x: infer N) => unknown ? N : never} N */
+    /** @typedef {typeof f extends (x: N) => readonly (infer T)[] ? T : never} T */
+    /** @type {(x: N, after: Cells<T>) => Cells<T>} */
+    const go = (x, after) => prepend(f(x), parts(x).reduceRight((/** @type {Cells<T>} */ r, y) => go(y, r), after))
+    return x => toArray(go(x, null))
+}
+
+/**
  * What `f` answers of a term and of every term inside it, depth first, in
  * their order: the one walker of the passes that collect names of a term.
  *
- * @template T
- * @param {(t: Term) => readonly T[]} f
- * @returns {(t: Term) => readonly T[]}
+ * @type {<T>(f: (t: Term) => readonly T[]) => (t: Term) => readonly T[]}
  */
-export const collect = f => {
-    /** @type {(t: Term) => readonly T[]} */
-    const go = t => [...f(t), ...terms(t).flatMap(go)]
-    return go
-}
+export const collect = collected(terms)
 
 /**
  * Whether a name may be a local's in the passes of ownership: it holds no
@@ -658,14 +673,25 @@ export const inside = t => {
 }
 
 /**
+ * What `f` answers of a typed term and of every typed term inside it, as
+ * {@link collect} gathers it of a term.
+ *
+ * @type {<T>(f: (t: Typed) => readonly T[]) => (t: Typed) => readonly T[]}
+ */
+export const collectTyped = collected(([, t]) => inside(t))
+
+/**
  * The labels that a typed term may leave to, by a `br` that no `block` or
  * `loop` inside it binds the label of: `return`, or a region around it.
  *
  * @type {(t: Typed) => readonly string[]}
  */
-export const leaves = ([, t]) => {
-    const inner = inside(t).flatMap(leaves)
-    return t[0] === 'br' ? [t[1], ...inner]
-        : t[0] === 'block' || t[0] === 'loop' ? inner.filter(l => l !== t[1])
-        : inner
+export const leaves = t => {
+    /** The labels of `x`, whose regions around it inside `t` are `within`, before `after`. @type {(x: Typed, within: StringSet, after: Cells<string>) => Cells<string>} */
+    const go = ([, x], within, after) => {
+        const inner = x[0] === 'block' || x[0] === 'loop' ? set(x[1])(within) : within
+        const rest = inside(x).reduceRight((/** @type {Cells<string>} */ r, y) => go(y, inner, r), after)
+        return x[0] === 'br' && !contains(x[1])(within) ? { first: x[1], tail: rest } : rest
+    }
+    return toArray(go(t, null, null))
 }

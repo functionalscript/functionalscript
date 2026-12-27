@@ -18,9 +18,6 @@ import { fromBottom } from '../../../types/stack_walk/module.f.js'
 import { contains, empty as noNames, set } from '../../../types/string_set/module.f.js'
 import { inside } from '../../module.f.js'
 
-/** The names of `a`, then those of `b` that `a` does not have. @type {(a: readonly string[], b: readonly string[]) => readonly string[]} */
-export const union = (a, b) => [...a, ...b.filter(x => !a.includes(x))]
-
 /**
  * Whether `only` names some of `variants`, in their order: then each of its
  * names is a variant and, as an interface names its variants once each, none
