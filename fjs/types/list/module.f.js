@@ -5,7 +5,7 @@
  *
  * @import { Nullable } from '../nullable/types.ts'
  * @import {Binary, Scan, StateScan, Fold, Reduce, Equal, Step, Transduced, Transducer} from '../function/operator/types.ts'
- * @import { Accumulator, Indexed, List, NonEmpty, NotLazy, Result, Thunk } from './types.ts'
+ * @import { Accumulator, Cells, Indexed, List, NonEmpty, NotLazy, Result, Thunk } from './types.ts'
  */
 
 import { identity, compose } from '../function/module.f.js'
@@ -44,6 +44,21 @@ export const fromArray =
 /** @type {<T>(head: List<T>) => (tail: List<T>) => List<T>} */
 export const concat = head => tail =>
     tail === null ? head : ({ head, tail })
+
+/**
+ * The items of an array in cells of their own, in their order, before the
+ * cells of `tail`: how a walk with a stack of its own puts the parts of a
+ * node on it.
+ *
+ * @type {<T>(items: readonly T[], tail: Cells<T>) => Cells<T>}
+ */
+export const prepend = (items, tail) => {
+    // most walks ask for the parts of a leaf, and there are none
+    if (items.length === 0) { return tail }
+    let cells = tail
+    for (let i = items.length; i > 0; i -= 1) { cells = { first: items[Number(i - 1)], tail: cells } }
+    return cells
+}
 
 /** @type {<T>(list: List<T>) => NotLazy<T>} */
 export const trampoline = list => {

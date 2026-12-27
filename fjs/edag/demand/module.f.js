@@ -12,13 +12,11 @@
 
 import { isSpread } from '../../js/ast/module.f.js'
 import { eagerOperandsOf } from '../sharing/module.f.js'
+import { prepend } from '../../types/list/module.f.js'
 import { empty } from '../../types/ref_map/module.f.js'
 
 /** Only graph-node references can name established computations. @type {(value: unknown) => (available: RefMap) => boolean} */
 const known = value => available => value instanceof Array && available(value)[0] === true
-
-/** @type {<T>(steps: readonly T[], tail: _Work<T> | null) => _Work<T> | null} */
-const prepend = (steps, tail) => steps.reduceRight((tail, first) => ({ first, tail }), tail)
 
 /**
  * The items in order, a spread as its operand. Expansion is no barrier: once

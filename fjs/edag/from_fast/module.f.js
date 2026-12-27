@@ -17,6 +17,7 @@
  */
 
 import { assert, assertNotNullish } from '../../asserts/module.f.js'
+import { prepend } from '../../types/list/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 import { fromValues as setOf, values as setValues } from '../../types/set/module.f.js'
@@ -39,9 +40,6 @@ import { step } from '../../common/monoid/module.f.js'
 import { maxLength } from '../../types/function/length/module.f.js'
 import { demandedAfter, demandsInOrder, establish, requiredPrefixLength } from '../demand/module.f.js'
 import { arrow, member } from '../module.f.js'
-
-/** @type {<T>(items: readonly T[], tail: Link<T> | null) => Link<T> | null} */
-const prepend = (items, tail) => items.reduceRight((tail, first) => ({ first, tail }), tail)
 
 /** @type {(exp: Exp) => Lowered} */
 const plain = exp => ({ exp, anchors: [] })
