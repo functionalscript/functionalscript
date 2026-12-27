@@ -11,7 +11,7 @@
 
 import { assert, assertEq, assertError, assertOk } from '../../asserts/module.f.js'
 import { generate } from '../../types/array/generate/module.f.js'
-import { add, call, f64, fn, get, if_, let_, lit, lt, own, sealed, signature, u, unit } from '../module.f.js'
+import { add, call, f64, fn, get, if_, let_, lit, lt, signature, u } from '../module.f.js'
 import { hosted, made, modules } from './testlib.f.js'
 import { cChecked, ownedReadyOf, wasmChecked } from '../pipeline/module.f.js'
 import { emit, emitUnits, header, isUnitName, memoryPrelude, prelude } from './module.f.js'
