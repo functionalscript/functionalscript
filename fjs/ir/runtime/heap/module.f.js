@@ -1636,6 +1636,42 @@ export const paged = {
 }
 
 /**
+ * What a host calls that works in copies of the program's process, each
+ * with the whole heap as it was
+ * ([copies.h](../../c/host/copies.h)): `copy_start()`, in a copy, gives up
+ * each free block and page that the heap keeps, so that no block after it
+ * is placed among those before, and answers the least address that one may
+ * have; `copy_size(p)` answers the bytes of the slot of the block at `p`;
+ * and `copy_place(t, n)`, in the program's own process, is `place`, for a
+ * block of `n` bytes that a copy made.
+ *
+ * @type {readonly (readonly [string, Fn])[]}
+ */
+const copyFunctions = [
+    ['copy_start', fn([], address, () =>
+        stored('runs', runsAt, n(0n),
+            loop('heads', [['c', int(0n, 40n), n(0n)]], c => if_(lt(c, n(40n)),
+                stored('head', headAt(c), n(0n), next('heads', [['c', add(c, n(1n))]])),
+                loop('lists', [['k', int(0n, cachedClasses), n(0n)]], k => if_(lt(k, n(cachedClasses)),
+                    let_('list', memoryOf('store64', [cachedAt(k), n(0n)]), () => next('lists', [['k', add(k, n(1n))]])),
+                    memoryOf('load32', [bumpAt])))))))],
+    ['copy_size', fn([['p', address]], address, p => if_(lt(p, n(8n)), misuse('not a block'),
+        let_('c', memoryOf('load8', [sub(p, n(4n))]), c =>
+            if_(lt(c, n(40n)), call('self', 'class_size', [c]),
+                if_(eq(c, n(largeClass)),
+                    word(add(shl(memoryOf('load32', [field(and(p, n(0xFFFF_0000n)), 0x18n)]), n(16n)), n(0x1_0000_0000n - pageHeader - 8n))),
+                    misuse('not a block'))))))],
+    ['copy_place', fn([['t', type], ['n', size]], address, (t, k) => call('self', 'place', [t, k]))],
+]
+
+/** {@link paged}, for a host that works in copies of the process: with {@link copyFunctions}. @type {Module} */
+export const copied = {
+    ...paged,
+    functions: [...paged.functions, ...copyFunctions],
+    exports: [...paged.exports, ...copyFunctions.map(([name]) => name)],
+}
+
+/**
  * The debug paged heap (H4d): {@link paged} with a tag in each header,
  * which every function that takes a box checks, so that a stale reference
  * traps even after its block is reused, with `root` taking only a box of
