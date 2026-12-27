@@ -36,7 +36,7 @@
  * @import { Chain, Profile, Ready, Refusal, Step } from './types.ts'
  */
 
-import { error, ok } from '../../types/result/module.f.js'
+import { error, ok, okThen } from '../../types/result/module.f.js'
 import { assume } from '../assume/module.f.js'
 import { check } from '../check/module.f.js'
 import { inlineHooks } from '../inline/module.f.js'
@@ -92,10 +92,16 @@ export const stagesOf = ({ plain, typed }) => named(plain, typed)
 // ── the fold ──────────────────────────────────────────────────────────────────
 
 /** What a stage answers, its refusal with the stage's name. @type {<T>(stage: string, r: Result<T, string>) => Result<T, Refusal>} */
-const under = (stage, r) => r[0] === 'error' ? error([stage, r[1]]) : r
+const under = (stage, r) => {
+    const [tag, value] = r
+    return tag === 'error' ? error([stage, value]) : ok(value)
+}
 
 /** The steps `steps` in their order over `first`, up to the first that refuses. @type {<T>(steps: readonly Step<T>[], first: Result<T, Refusal>) => Result<T, Refusal>} */
-const through = (steps, first) => steps.reduce((r, [stage, step]) => r[0] === 'error' ? r : under(stage, step(r[1])), first)
+const through = (steps, first) => steps.reduce((r, [stage, step]) => {
+    const [tag, value] = r
+    return tag === 'error' ? r : under(stage, step(value))
+}, first)
 
 /**
  * A module through every stage of a chain: what an emitter reads, or the
@@ -104,11 +110,10 @@ const through = (steps, first) => steps.reduce((r, [stage, step]) => r[0] === 'e
  *
  * @type {(c: Chain) => (m: Module) => Result<Ready, Refusal>}
  */
-export const staged = ({ plain, check: [checking, checker], typed, ready: [last, finish] }) => m => {
-    const lowered = through(plain, ok(m))
-    if (lowered[0] === 'error') { return lowered }
-    const checked = through(typed, under(checking, checker(lowered[1])))
-    return checked[0] === 'error' ? checked : under(last, finish(checked[1]))
+export const staged = ({ plain, check: [checking, checker], typed, ready: [last, finish] }) => {
+    const checkedOf = okThen(/** @type {(m: Module) => Result<Checked, Refusal>} */ (m => under(checking, checker(m))))
+    const finished = okThen(/** @type {(m: Checked) => Result<Ready, Refusal>} */ (m => under(last, finish(m))))
+    return m => finished(through(typed, checkedOf(through(plain, ok(m)))))
 }
 
 /**
@@ -116,9 +121,14 @@ export const staged = ({ plain, check: [checking, checker], typed, ready: [last,
  *
  * @type {(c: Chain) => (m: Module) => Result<Ready, string>}
  */
-export const run = c => m => {
-    const r = staged(c)(m)
-    return r[0] === 'error' ? error(`${r[1][0]}: ${r[1][1]}`) : r
+export const run = c => {
+    const stagedOf = staged(c)
+    return m => {
+        const [tag, value] = stagedOf(m)
+        if (tag === 'ok') { return ok(value) }
+        const [stage, reason] = value
+        return error(`${stage}: ${reason}`)
+    }
 }
 
 /** {@link run} of a profile's chain, for a module with no `dup` and no `drop` written. @type {(profile: Profile) => (m: Module) => Result<Ready, string>} */
