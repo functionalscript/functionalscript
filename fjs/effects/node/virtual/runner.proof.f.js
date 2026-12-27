@@ -4,15 +4,15 @@
  * @import { PartialMemOperationMap } from '../../mock/types.ts'
  */
 
-import { assertEq, assertOk } from '../../../asserts/module.f.js'
-import { both, createServer, listen, nodeCommands, now } from '../module.f.js'
+import { assertEq, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
+import { both, createServer, listen, nodeCommands, now, parallel, reach } from '../module.f.js'
 import { pureOk, resultMapStep, step } from '../../module.f.js'
 import { empty, nonEmpty } from '../../list/module.f.js'
 import { partialRun } from '../../mock/module.f.js'
 import { ok } from '../../../types/result/module.f.js'
 import { utf8 } from '../../../text/module.f.js'
 import { utf8ToString } from '../../../text/utf8/module.f.js'
-import { emptyState, virtualOperationMap } from './module.f.js'
+import { emptyState, virtual, virtualOperationMap } from './module.f.js'
 
 const endOfBody = empty()
 const holdsNothing = pureOk(null)
@@ -26,6 +26,12 @@ const reportedNow = () => resultMapStep(now(), r => ok({
 }))
 
 export const proof = /** @type {const} */ ({
+    // there is no second process, so one task is computed after another
+    tasks: () => {
+        assertStructurallySame(virtual(emptyState)(parallel(k => k * k, 4)), [emptyState, ok([0, 1, 4, 9])])
+        // of the tasks that 0 leads to, 1 is none
+        assertStructurallySame(virtual(emptyState)(reach(k => [`t${k}`, k === 0 ? [2, 3] : [0]], [0], 4)), [emptyState, ok(['t0', undefined, 't2', 't3'])])
+    },
     composedMapKeepsListenerRunner: () => {
         /** @type {number} */
         const clock = 123_456

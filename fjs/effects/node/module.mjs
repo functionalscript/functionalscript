@@ -39,6 +39,7 @@ import { normalize, toPosix } from '../../path/module.f.js'
 import { decode as decodeImportPath } from '../../path/import/module.f.js'
 import { asyncRunAll, io } from '../module.mjs'
 import { asyncMemoryOperationMap } from './memory/module.mjs'
+import { taskOperationMap } from './tasks/module.mjs'
 import { commonOperationMap, randomIntOperationMap } from '../common/module.mjs'
 import {
     emptyHost, emptyHostCode, emptyHostMessage, exitCode, fileSizeRefusal, inflateTrailingCode, inflateTrailingMessage, invalidModuleSpecifier,
@@ -1132,6 +1133,7 @@ export const runNodeEffect = asyncRunAll({
     // `../common/module.mjs`.
     ...commonOperationMap,
     ...randomIntOperationMap,
+    ...taskOperationMap,
     await: async p => ok(await awaitPromise(p)),
     write: async (stream, data) => ok(await writeAll(streams[stream], fromVec(data))),
     read: async () => ok(await readStdinByte()),

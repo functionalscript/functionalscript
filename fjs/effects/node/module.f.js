@@ -21,7 +21,7 @@
  * @import { Commands, CommandSet, Effect, Func, NotImplemented, Operation } from '../types.ts'
  * @import { EffectList, Next } from '../list/types.ts'
  * @import { List } from '../../types/list/types.ts'
- * @import { Access, AvailableParallelism, Await, Capture, Catch, ChildWait, Close, Console, CreateExclusive, CreateServer, Dirent, Env, Exec, ExecFile, ExecResult, Fetch, FileModule, FileStat, Forever, Fstat, Fs, Handle, Headers, Homedir, Http, IncomingMessage, Inflate, IoChannel, IoError, IoErrorInfo, Listen, MakeDirectoryOptions, Mkdir, Now, NodeOp, NodeProgramOptions, Open, Overrun, Pread, RandomInt, Read, ReadBytes, ReadConsoles, ReadFile, ReadRequestBytes, RequestBody, ResolveFileModule, ReadWhole, Readdir, ReaddirOptions, RequestListener, Rename, Rm, Rmdir, Sandbox, SandboxResult, Server, ServerResponse, Spawn, Stat, Test, TestContext, TestFn, Underrun, Write, WriteBytes, WriteConsoles, WriteExclusive, WriteFile, WriteUtf8File, _ChunkSource, _DoubledLength, _FramingHeader, _Gate, _NoBody, _PumpStep, _ReadChunks, _Unframed, _UtfList, _WriteLoop } from './types.ts'
+ * @import { Access, AvailableParallelism, Await, Capture, Catch, ChildWait, Close, Console, CreateExclusive, CreateServer, Dirent, Env, Exec, ExecFile, ExecResult, Fetch, FileModule, FileStat, Forever, Fstat, Fs, Handle, Headers, Homedir, Http, IncomingMessage, Inflate, IoChannel, IoError, IoErrorInfo, Listen, MakeDirectoryOptions, Mkdir, Now, NodeOp, NodeProgramOptions, Open, Overrun, Parallel, Pread, RandomInt, Reach, Read, ReadBytes, ReadConsoles, ReadFile, ReadRequestBytes, RequestBody, ResolveFileModule, ReadWhole, Readdir, ReaddirOptions, RequestListener, Rename, Rm, Rmdir, Sandbox, SandboxResult, Server, ServerResponse, Spawn, Stat, Test, TestContext, TestFn, Underrun, Write, WriteBytes, WriteConsoles, WriteExclusive, WriteFile, WriteUtf8File, _ChunkSource, _DoubledLength, _FramingHeader, _Gate, _NoBody, _PumpStep, _ReadChunks, _Task, _Unframed, _UtfList, _WriteLoop } from './types.ts'
  * @import { Nullable } from '../../types/nullable/types.ts'
  */
 
@@ -300,9 +300,8 @@ const nodeCommandSet = {
     createExclusive: null,
     createServer: null, exec: null, execFile: null, fetch: null, forever: null, fstat: null,
     homedir: null, import: null, inflate: null, listen: null, memCreate: null, memRead: null,
-    memWrite: null, mkdir: null, now: null, open: null, pread: null,
-    randomInt: null,
-    read: null, readBytes: null, readFile: null, readRequestBytes: null,
+    memWrite: null, mkdir: null, now: null, open: null, parallel: null, pread: null,
+    randomInt: null, reach: null, read: null, readBytes: null, readFile: null, readRequestBytes: null,
     readWhole: null, readdir: null, rename: null, resolveFileModule: null,
     rm: null, rmdir: null, sandbox: null, spawn: null, stat: null,
     test: null, write: null, writeBytes: null, writeExclusive: null,
@@ -704,6 +703,22 @@ export const utf8Chunks = text => {
  * @type {Func<WriteUtf8File>}
  */
 export const writeUtf8File = do_('writeUtf8File')
+
+/**
+ * The answers of a pure `f` to each number below `n`, computed at the same
+ * time where the host can. See {@link Parallel}.
+ *
+ * @type {<T>(f: (k: number) => T, n: number) => Effect<Parallel, readonly T[], IoChannel>}
+ */
+export const parallel = /** @type {any} */ (do_('parallel'))
+
+/**
+ * The answers of the tasks below `n` that `roots` reach, computed at the
+ * same time where the host can. See {@link Reach}.
+ *
+ * @type {<T>(f: (k: number) => _Task<T>, roots: readonly number[], n: number) => Effect<Reach, readonly (T | undefined)[], IoChannel>}
+ */
+export const reach = /** @type {any} */ (do_('reach'))
 
 /**
  * Writes each `[path, text]` of `files` as UTF-8 after creating the directory

@@ -49,7 +49,7 @@ import { tagLoose, tagPayload } from '../../git/testlib.f.js'
 import {
     availableParallelism, awaitIfPromise, both, capture, catch_, execFile, childWait, close, doubledLengthMessage, errorMessage,
     framingHeaderMessage, fstat, homedir, import_,
-    inflate, inflateTrailingCode, open, pread, randomInt, readWhole, rename, requestBodyOffsetMessage,
+    inflate, inflateTrailingCode, open, parallel, pread, randomInt, reach, readWhole, rename, requestBodyOffsetMessage,
     resolveFileModule, maxOffset, readBytes, rmdir, spawn, unframedBodyMessage, utf8Chunks, writeBytes, writeExclusive, writeUtf8File,
     writeFile as writeFileEffect,
 } from './module.f.js'
@@ -771,6 +771,10 @@ export const proof = {
                 })
             }
         }),
+    },
+    tasks: async () => {
+        await hostCheck(parallel(k => k * k, 4), result => assertStructurallySame(result, ok([0, 1, 4, 9])))
+        await hostCheck(reach(k => [`t${k}`, k === 0 ? [2, 3] : [0]], [0], 4), result => assertStructurallySame(result, ok(['t0', undefined, 't2', 't3'])))
     },
     writeUtf8File: {
         // The bytes are those of the encoder in FunctionalScript, a text past a `Vec` too.

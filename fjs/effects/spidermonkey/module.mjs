@@ -3,7 +3,8 @@
  *
  * It runs a `NodeProgram` through {@link asyncPartialRun} over
  * `nodeCommands` with the operations `fjs t` and `fjs compile` need and no
- * others: `sandbox` and `catch` from `commonOperationMap`, `all` from the
+ * others: `sandbox` and `catch` from `commonOperationMap`, `parallel` and
+ * `reach` from `taskOperationMap`, `all` from the
  * runner itself, which answers it because `nodeCommands` name it, and
  * `readdir`, `import`, `resolveFileModule`, `readWhole`, `mkdir`, `rm`,
  * `writeFile`, `writeUtf8File`, `writeBytes`, and `write` here. Every other Node operation
@@ -33,6 +34,7 @@
 import { asyncPartialRun, io } from '../module.mjs'
 import { commonOperationMap } from '../common/module.mjs'
 import { exitCode, lexicalFileModule, nodeCommands, utf8Chunks } from '../node/module.f.js'
+import { taskOperationMap } from '../node/tasks/module.mjs'
 import { _orderDirents } from '../node/virtual/readdir/module.f.js'
 import { concat, normalize } from '../../path/module.f.js'
 import { fromVec, toVec } from '../../types/uint8array/module.mjs'
@@ -122,6 +124,7 @@ const writeText = (stream, text) => {
 /** @type {<T, E>(effect: Effect<NodeOp, T, E>) => Promise<Result<T, E>>} */
 const runShellEffect = asyncPartialRun(nodeCommands)({
     ...commonOperationMap,
+    ...taskOperationMap,
     readdir: (path, { recursive }) => io(async () => {
         if (recursive === true) { throw new Error('a recursive readdir is not implemented in the SpiderMonkey shell') }
         const parentPath = normalize(path)
