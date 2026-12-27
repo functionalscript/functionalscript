@@ -68,6 +68,19 @@ export const proof = {
         const { shapes: _shapes, ...unshaped } = def
         assertEq(defined(unshaped), other)
         assertEq(defined({ ...unshaped, shapes: { owners: shapes.owners, free: shapes.free } }), other)
+        // the hosts read the units of a string two bytes each, a static one's too: an Any whose static blocks have
+        // units of another width is no Any of theirs, and one with no encoding has no static block
+        const literal = assertNotNullish(def.literal)
+        const encoding = assertNotNullish(literal.encoding)
+        assertEq(defined({ ...def, literal: { ...literal, encoding: { ...encoding, block: { ...encoding.block, unit: 1n } } } }),
+            "Any's static strings have units of 1 bytes, and the hosts read units of 2")
+        // a definition is composed before it is checked: an encoding with no block, past its type, is refused here
+        for (const block of [undefined, null]) {
+            assertEq(defined({ ...def, literal: { ...literal, encoding: { ...encoding, block: /** @type {typeof encoding.block} */ (/** @type {unknown} */ (block)) } } }),
+                "Any's literal encoding lays out no static block")
+        }
+        const { encoding: _encoding, ...hosted } = literal
+        assertOk(compose({ ...selected, any: { ...selected.any, component: { ...component, module: { ...component.module, defines: { ...defines, types: [[defines.types[0][0], { ...def, literal: hosted }]] } } } } }))
         // and one that declares the claims and counts other words than they are made of is refused as its declaration is
         assertEq(defined({ ...def, shapes: { ...shapes, owners: [[0xFFF0_0000_0000_0003n, 0xFFF0_0000_0000_0002n]] } }),
             "the claims of Any's word: the made owner 0xffff000000000003/0x7ff9000000000002 is inside no owner's pattern")

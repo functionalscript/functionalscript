@@ -19,13 +19,16 @@ const literalsOf = (imports, spellings) => assertOk(ownedWasm({
     exports: [],
 })).literals
 
-/** L0 with an encoding for the literals of `any`: up to two units are short. @type {Module['imports']} */
-const encoded = l0.map(([k, x]) => [k, k !== 'Any' ? x : {
+/** L0 with an encoding for the literals of `any`, of blocks laid out as `block`: up to two units are short. @type {(block: { readonly header: bigint, readonly length: bigint, readonly unit: bigint }) => Module['imports']} */
+const encodedAs = block => l0.map(([k, x]) => [k, k !== 'Any' ? x : {
     ...x,
     types: x.types.map(([t, d]) => [t, d.literal === undefined ? d : {
-        ...d, literal: { ...d.literal, encoding: { carrier: 'i64', staticTag: 0x1_0000_0007n, shortTags: [1n, 2n, 3n], unitShift: 4n } },
+        ...d, literal: { ...d.literal, encoding: { carrier: 'i64', staticTag: 0x1_0000_0007n, shortTags: [1n, 2n, 3n], unitShift: 4n, block } },
     }]),
 }])
+
+/** The same with blocks as String's stock ones are. */
+const encoded = encodedAs({ header: 4n, length: 4n, unit: 2n })
 
 export const proof = {
     // A module with no string literal has an empty segment.
@@ -65,6 +68,34 @@ export const proof = {
         // The block of three units ends at 10, so six bytes pad the next.
         assertStructurallySame(list.map(x => x.offset), [0, 0, 10, 16])
         assertEq(bytes.join(), [3, 0, 0, 0, 97, 0, 98, 0, 99, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 100, 0, 101, 0, 102, 0, 103, 0].join())
+    },
+    // A block is laid out as the encoding says: its length in so many bytes and each unit in so many, low first.
+    // A literal with a unit that a unit's bytes do not hold is no block: the maker makes it at the start from its
+    // UTF-16 units, as one of a type with no encoding, so a narrow block loses no unit of a string. The maker's
+    // units stand at an even byte, also after a block of an odd count of bytes, so a host reads them as units.
+    laid: () => {
+        const narrow = /** @type {const} */ ({ header: 8n, length: 8n, unit: 1n })
+        const { list, bytes } = literalsOf(encodedAs(narrow), ['abc', 'ab\u0142', 'xy', 'de\u00ff'])
+        assertStructurallySame(list.map(x => x.block), [true, false, false, true])
+        assertStructurallySame(list.map(x => x.bits), [0x1_0000_0007n, null, 3n | (120n << 4n) | (121n << 20n), 0x1_0000_0007n])
+        // the block of three units ends at 11, and the maker's units begin at 12
+        assertStructurallySame(list.map(x => x.offset), [0, 12, 18, 24])
+        assertEq(bytes.join(), [3, 0, 0, 0, 0, 0, 0, 0, 97, 98, 99, 0, 97, 0, 98, 0, 0x42, 1, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 100, 101, 255].join())
+        // the border of a unit of one byte: 0xff is the last that a block holds, and 0x100 is the maker's; a lone
+        // surrogate is a unit as any other, the maker's here and a block's unit where a unit has two bytes
+        const border = literalsOf(encodedAs(narrow), ['\u00ff\u00ff\u00ff', '\u00ff\u0100\u00ff', 'a\ud800b', 'a\udc00b'])
+        assertStructurallySame(border.list.map(x => x.block), [true, false, false, false])
+        assertStructurallySame(border.list.map(x => x.offset % 2), [0, 0, 0, 0])
+        assertEq(border.bytes.slice(12, 18).join(), [0xff, 0, 0, 1, 0xff, 0].join())
+        assertEq(border.bytes.slice(18, 24).join(), [97, 0, 0, 0xd8, 98, 0].join())
+        // the same literals in units of two bytes are blocks, the wide ones too
+        const wide = literalsOf(encodedAs({ header: 4n, length: 4n, unit: 2n }), ['abc', 'ab\u0142', 'xy', 'de\u00ff', 'a\ud800b'])
+        assertStructurallySame(wide.list.map(x => x.block), [true, true, false, true, true])
+        assertEq(wide.bytes.slice(16, 26).join(), [3, 0, 0, 0, 97, 0, 98, 0, 0x42, 1].join())
+        assertEq(wide.bytes.slice(48, 58).join(), [3, 0, 0, 0, 97, 0, 0, 0xd8, 98, 0].join())
+        // with no encoding every literal is the maker's and its units are two bytes each, so each stands at an even
+        // byte as it did: nothing pads them
+        assertStructurallySame(literalsOf(l0, ['a', 'bc', '', 'd']).list.map(x => x.offset), [0, 2, 6, 6])
     },
     // The key holds the type's module and name and the spelling, and no type but a sealed one has one.
     key: {

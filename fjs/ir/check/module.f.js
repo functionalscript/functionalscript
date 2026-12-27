@@ -1262,6 +1262,15 @@ const checkInterface = imports => ([name, iface]) => {
         return tag !== undefined && (tag < 0n || tag >= (1n << 64n))
     })
     // The static tag must leave the address field free, as each short tag leaves its units.
+    // An encoding lays out its static block: the emitters write a length of 4 or 8 bytes, which is the whole of
+    // the header, since nothing says what other bytes of it would hold, and a unit of 1 or 2 bytes. An encoding
+    // that came with no block, past the types, is refused here and not where the block is read.
+    const unlaid = types.find(([, { literal }]) => {
+        const encoding = literal?.encoding
+        if (encoding === undefined) { return false }
+        const block = /** @type {typeof encoding.block | undefined | null} */ (encoding.block)
+        return block === undefined || block === null || !((block.length === 4n || block.length === 8n) && block.header === block.length && (block.unit === 1n || block.unit === 2n))
+    })
     const overlapping = types.find(([, { literal }]) => ((literal?.encoding?.staticTag ?? 0n) & literalAddress) !== 0n)
     const unmaking = types.find(([, { variants, literal }]) => literal !== undefined && !variants.includes(literal.variant))
     const uncounted = types.find(([, { dup, copy }]) => dup === undefined && copy !== undefined)
@@ -1296,6 +1305,7 @@ const checkInterface = imports => ([name, iface]) => {
         : colliding !== undefined ? `${name}: ${colliding[0]}'s literal forms collide`
         : wide !== undefined ? `${name}: ${wide[0]}'s static literal tag does not fit i64`
         : overlapping !== undefined ? `${name}: ${overlapping[0]}'s static literal tag overlaps the data address`
+        : unlaid !== undefined ? `${name}: ${unlaid[0]}'s static literal block has a header that is its length, of 4 or 8 bytes, and units of 1 or 2`
         : unmaking !== undefined ? `${name}: ${unmaking[0]}'s literals hold ${unmaking[1].literal?.variant}, which is none of its variants`
         : uncounted !== undefined ? `${name}: ${uncounted[0]} names copy variants, and only a counted type has them`
         : miscopied !== undefined ? `${name}: ${miscopied[0]}'s copy variants are its variants, each once`

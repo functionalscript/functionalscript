@@ -9,7 +9,7 @@
 import { assert, assertEq, assertError, assertOk } from '../../../asserts/module.f.js'
 import { add, and, block, bool, br, fn, get, i, if_, int, let_, loop, n, next, or, shl, shr, trap, u, xor } from '../../module.f.js'
 import { checkPlain } from '../module.f.js'
-import { excludes, inside, isFree, isOwner, known, malformed, matches, ofRange, undeclared, unfree, unknown, unowned } from './module.f.js'
+import { excludes, inside, isFree, isOwner, known, malformed, matches, ofRange, sameShapes, undeclared, unfree, unknown, unowned } from './module.f.js'
 
 /** All 64 bits. @type {bigint} */
 const all = 0xFFFF_FFFF_FFFF_FFFFn
@@ -134,6 +134,23 @@ export const proof = {
         // two patterns exclude each other by a bit that both read differently
         assertEq(excludes([mask, tag], [0xFFF0_0000_0000_0003n, 0x7FF0_0000_0000_0002n]), true)
         assertEq(excludes([0xFFn, 0x28n], [0xFF00n, 0x1200n]), false)
+    },
+    // Two declarations are one where their patterns are, in whatever order and however often a pattern is written,
+    // and a declaration with no `made` says that a seal makes every owner.
+    same: () => {
+        /** @type {Shapes} */
+        const a = { owners: [[0xF0n, 0x10n], [0xF0n, 0x20n]], made: [[0xF0n, 0x10n]], free: [['x', 0xFn, 1n], ['y', 0xFn, 2n]] }
+        assert(sameShapes(a, a))
+        assert(sameShapes(a, { owners: [[0xF0n, 0x20n], [0xF0n, 0x10n], [0xF0n, 0x20n]], made: [[0xF0n, 0x10n], [0xF0n, 0x10n]], free: [['y', 0xFn, 2n], ['x', 0xFn, 1n]] }))
+        assert(sameShapes({ owners: a.owners, free: a.free }, { owners: a.owners, made: [[0xF0n, 0x20n], [0xF0n, 0x10n]], free: a.free }))
+        assert(!sameShapes(a, { owners: a.owners, free: a.free }))
+        assert(!sameShapes(a, { ...a, owners: [[0xF0n, 0x10n]] }))
+        assert(!sameShapes({ ...a, owners: [[0xF0n, 0x10n]] }, a))
+        assert(!sameShapes(a, { ...a, made: [[0xF0n, 0x20n]] }))
+        assert(!sameShapes(a, { ...a, free: [['x', 0xFn, 1n]] }))
+        assert(!sameShapes(a, { ...a, free: [['y', 0xFn, 1n], ['x', 0xFn, 2n]] }))
+        assert(!sameShapes(a, { ...a, free: [['x', 0xFn, 1n], ['y', 0xFn, 3n]] }))
+        assert(!sameShapes(a, { ...a, free: [['x', 0xFn, 1n], ['y', 0x1Fn, 2n]] }))
     },
     declarations: () => {
         assertEq(malformed(shapes, of), null)

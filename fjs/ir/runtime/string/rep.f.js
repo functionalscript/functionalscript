@@ -102,6 +102,7 @@ const readable = (b, held = b) => if_(isStaticStringTerm(b), blockTerm(b), call(
 export const rep = {
     most,
     header,
+    lengthBytes: header,
     unit,
     isBlock: isIrStringTerm,
     isStatic: isStaticStringTerm,

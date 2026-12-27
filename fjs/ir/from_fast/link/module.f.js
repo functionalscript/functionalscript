@@ -24,7 +24,7 @@
  *
  * @import { Block } from '../../../js/ast/types.ts'
  * @import { Result } from '../../../types/result/types.ts'
- * @import { ConstantOf, Fn, Module, Param, Term, Type } from '../../types.ts'
+ * @import { ConstantOf, Fn, Module, Param, SealedDef, Term, Type } from '../../types.ts'
  * @import { StringSet } from '../../../types/string_set/types.ts'
  * @import { _Pending } from './private.ts'
  */
@@ -32,6 +32,7 @@
 import { hostRename } from '../../l0/module.f.js'
 import { toArray } from '../../../types/list/alt/module.f.js'
 import { stateScan } from '../../../types/list/module.f.js'
+import { sameShapes } from '../../check/known/module.f.js'
 import { at, fromEntries } from '../../../types/ordered_map/module.f.js'
 import { error, ok } from '../../../types/result/module.f.js'
 import { contains, empty as emptySet, fromValues, set } from '../../../types/string_set/module.f.js'
@@ -264,6 +265,25 @@ export const linkedAnyHostNames = [linkedAnyName('ir_object'), linkedAnyName('fo
 export const linkedAnyEntryNames = [linkedAnyName('host_call')]
 
 /**
+ * Whether two encodings of a type's literals are one: the same carrier, tags and shift, and the same layout of a
+ * static block, its header, the bytes of its length and those of a unit.
+ *
+ * The modules are linked before they are checked, so an encoding may come here with no block, past its type: it
+ * is the same as no other.
+ *
+ * @typedef {NonNullable<NonNullable<SealedDef['literal']>['encoding']>} Encoding
+ * @type {(a: Encoding, b: Encoding | undefined) => boolean}
+ */
+const sameEncoding = (a, b) => {
+    if (b === undefined) { return false }
+    const [p, q] = [/** @type {Encoding['block'] | undefined | null} */ (a.block), /** @type {Encoding['block'] | undefined | null} */ (b.block)]
+    return p !== undefined && p !== null && q !== undefined && q !== null
+        && a.carrier === b.carrier && a.staticTag === b.staticTag && a.unitShift === b.unitShift
+        && a.shortTags.length === b.shortTags.length && a.shortTags.every((tag, k) => tag === b.shortTags[Number(k)])
+        && p.header === q.header && p.length === q.length && p.unit === q.unit
+}
+
+/**
  * A program that links Any's IR module
  * ([checkpoint 4e](../../../../doc/sasha-gil/ir/runtime-in-ir.md)): drops the `Any`
  * import, keeps `Ref` (and the rest of L0), defines `any`, rewrites every
@@ -289,7 +309,20 @@ export const linkAny = any => program => {
     const own = definedBy(program)
     if (own !== null) { return error(`the program already defines ${own}`) }
     if (any.defines === undefined) { return error('Any has no defines') }
-    if (program.imports.find(([k]) => k === 'Any') === undefined) { return error('the program imports no Any') }
+    const anyImport = program.imports.find(([k]) => k === 'Any')
+    if (anyImport === undefined) { return error('the program imports no Any') }
+    // The linked module's literals are laid out as Any's own definition says. A program whose view of Any says
+    // another encoding of them was written for another layout, so it is refused and not relaid.
+    const relaid = anyImport[1].types.find(([type, { literal }]) => literal?.encoding !== undefined
+        && !sameEncoding(literal.encoding, any.defines?.types.find(([k]) => k === type)?.[1].literal?.encoding))
+    if (relaid !== undefined) { return error(`the program's Any encodes the literals of ${relaid[0]} otherwise than the Any that it is linked with`) }
+    // So with the shapes of its words: a program that declares none is of any Any, and one that declares them is of
+    // an Any that declares the same, in whatever order.
+    const reshaped = anyImport[1].types.find(([type, { shapes }]) => {
+        const theirs = any.defines?.types.find(([k]) => k === type)?.[1].shapes
+        return shapes !== undefined && (theirs === undefined || !sameShapes(shapes, theirs))
+    })
+    if (reshaped !== undefined) { return error(`the program's Any declares other shapes of ${reshaped[0]} than the Any that it is linked with`) }
     // A program that builds arrays of the IR heap calls them through `Arrays`, which only an Any that holds them has.
     const holdsArrays = any.exports.includes('array_begin')
     if (!holdsArrays && program.imports.find(([k]) => k === 'Arrays') !== undefined) { return error('the program imports Arrays, and Any holds no arrays') }

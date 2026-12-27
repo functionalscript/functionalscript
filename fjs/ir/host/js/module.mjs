@@ -125,9 +125,16 @@ import { limbsMost } from '../../runtime/bigint/module.f.js'
 import { error } from '../../../wasm/runtime/l1/error/module.f.js'
 import { DYN_REF, FALSE, KIND, NAN, NULL, STATIC_STRING, TRUE, UNDEFINED, isNumberBits, isRefBits, isShortBigintBits, shortBigintBits, shortBigintOf } from '../../runtime/box/module.f.js'
 import { IR_ARRAY, IR_OBJECT } from '../../runtime/containers/module.f.js'
+import { hostUnit } from '../../runtime/any/module.f.js'
 import { begin, builders, cellOf, dropCell, dropOwned, dupCell, empty, hold, keep, live, newCell, ownKept, pin, recover, take } from './state/module.f.js'
 
 export { emitA, emitB }
+
+/** The bytes of a unit of a string in the memory, as Any's host contract gives them: this host's codec is of two. */
+const unitBytes = Number(hostUnit)
+
+/** The unit `k` of the `unitBytes`-wide units at `ptr`. @type {(bytes: DataView, ptr: number, k: number) => number} */
+const unitAt = (bytes, ptr, k) => bytes.getUint16(ptr + unitBytes * k, true)
 
 /**
  * Whether `v` is a plain object that Containers may seal, not an array.
@@ -511,10 +518,10 @@ export const irReader = (readers, memory, read, drop, fns = null) => (b0, memo =
                 const ptr = r.host_units(b) >>> 0
                 const len = r.host_units_length(b) >>> 0
                 const bytes = new DataView(memory())
-                if (ptr < 0 || ptr + 2 * len > bytes.byteLength) { throw 'fjs:l0 host: units past the memory' }
+                if (ptr < 0 || ptr + unitBytes * len > bytes.byteLength) { throw 'fjs:l0 host: units past the memory' }
                 let out = ''
                 for (let k = 0; k < len; k += 0x1000) {
-                    out += String.fromCharCode(...Array.from({ length: Math.min(0x1000, len - k) }, (_, j) => bytes.getUint16(ptr + 2 * (k + j), true)))
+                    out += String.fromCharCode(...Array.from({ length: Math.min(0x1000, len - k) }, (_, j) => unitAt(bytes, ptr, k + j)))
                 }
                 return out
             }
@@ -734,7 +741,7 @@ export const deepAdmitOf = (exports, own, drop, memory, ownIr = () => null, shor
         const s = string(v.length)
         const ptr = Number(units(s)) >>> 0
         const bytes = new DataView(memory.buffer)
-        for (let k = 0; k < v.length; k += 1) { bytes.setUint16(ptr + 2 * k, v.charCodeAt(k), true) }
+        for (let k = 0; k < v.length; k += 1) { bytes.setUint16(ptr + unitBytes * k, v.charCodeAt(k), true) }
         return s
     }
     return values => {
@@ -1111,11 +1118,11 @@ export const countingHost = (contract, values, data, entries, stringEmit, scratc
     /** @type {(ptr: number, len: number) => string} */
     const units = (ptr, len) => {
         const bytes = new DataView(memory.buffer)
-        if (ptr < 0 || len < 0 || ptr + 2 * len > bytes.byteLength) { throw 'fjs:l0 host: make_string past the memory' }
+        if (ptr < 0 || len < 0 || ptr + unitBytes * len > bytes.byteLength) { throw 'fjs:l0 host: make_string past the memory' }
         // in chunks, as NaNVM's JS reader does: V8 caps how many arguments a call takes
         let out = ''
         for (let k = 0; k < len; k += 0x1000) {
-            out += String.fromCharCode(...Array.from({ length: Math.min(0x1000, len - k) }, (_, j) => bytes.getUint16(ptr + 2 * (k + j), true)))
+            out += String.fromCharCode(...Array.from({ length: Math.min(0x1000, len - k) }, (_, j) => unitAt(bytes, ptr, k + j)))
         }
         return out
     }
