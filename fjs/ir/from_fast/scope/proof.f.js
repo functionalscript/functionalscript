@@ -6,7 +6,7 @@
  * @import { Result } from '../../../types/result/types.ts'
  * @import { BindingId, Value } from '../../../js/ast/types.ts'
  * @import { Param, Term } from '../../types.ts'
- * @import { _LoweredTerm, _Scope } from '../types.ts'
+ * @import { _LoweredTerm, _Scope, _Wanted } from '../types.ts'
  */
 
 import { assert, assertEq, assertNotNullish, assertStructurallySame } from '../../../asserts/module.f.js'
@@ -15,7 +15,7 @@ import { any, builder, l0 } from '../../l0/module.f.js'
 import { call, cast, constant, f64, false_, field, get, let_, lit, make, n, only, product, signature, true_ } from '../../module.f.js'
 import {
     bindTerm, castCall, getOf, hasFunction, isPure, isSpread, l1Of, letIn, linking, okTyped, pure, refuse, settled, settledDeep, settledParts, signatureOf, standIn, standsFor,
-    lowerThen, typeAt, typeHint, values, withoutType,
+    lowerThen, typeAt, typeHint, values, wantedOf, withoutType,
 } from './module.f.js'
 import { prepare } from '../../check/module.f.js'
 
@@ -123,6 +123,17 @@ export const proof = {
         assertEq(typeHint(okTyped(begun, f64)), f64)
         assertStructurallySame(withoutType(okTyped(begun, f64)), ok(begun))
         assertStructurallySame(withoutType(error('no')), error('no'))
+        // a refused `continue` names the parameters to widen, and what is lowered around it, or in its place, keeps them
+        /** @type {_Wanted} */
+        const wanted = [{ kind: 'loop', index: 2 }, [0, 3]]
+        /** @type {_LoweredTerm} */
+        const refused = ['error', 'no', wanted]
+        assertEq(wantedOf(refused), wanted)
+        assertEq(wantedOf(error('no')), undefined)
+        assertEq(wantedOf(ok(begun)), undefined)
+        assertEq(wantedOf(lowerThen(/** @type {(x: Term) => _LoweredTerm} */ (x => ok(x)))(refused)), wanted)
+        assertEq(wantedOf(bindTerm(empty, begun, () => refused)), wanted)
+        assertStructurallySame(withoutType(refused), error('no'))
         // what is lowered around a term keeps its own type
         assertStructurallySame(lowerThen(/** @type {(x: Term) => _LoweredTerm} */ (x => okTyped(x, builder)))(okTyped(begun, f64)), okTyped(begun, builder))
         assertStructurallySame(lowerThen(/** @type {(x: Term) => _LoweredTerm} */ (x => ok(x)))(error('no')), error('no'))
