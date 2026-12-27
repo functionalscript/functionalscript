@@ -1,10 +1,9 @@
 # Comments
 
-Comments are [trivia](../whitespace/README.md). Their text does not
-become an AST value, but the parser preserves line-terminator information
-needed by JavaScript's grammar. A line break inside a block comment counts at
-a restricted boundary too, such as after `return` or `throw`, or before `=>`
-([functions](../../functions/README.md)).
+Comments are treated as [trivia](../whitespace/README.md) and do not directly
+affect program evaluation. Line breaks within comments remain significant
+wherever JavaScript's syntax depends on line terminators
+([where a line break matters](../whitespace/README.md#where-a-line-break-matters)).
 
 ```js
 // a line comment runs to the end of the line
