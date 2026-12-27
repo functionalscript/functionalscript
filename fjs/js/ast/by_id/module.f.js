@@ -21,16 +21,22 @@
  */
 
 import { values } from '../../../types/btree/module.f.js'
-import { findValue } from '../../../types/btree/find/module.f.js'
-import { set as btreeSet } from '../../../types/btree/set/module.f.js'
+import { search } from '../../../types/btree/find/module.f.js'
+import { put } from '../../../types/btree/set/module.f.js'
 import { remove as btreeRemove } from '../../../types/btree/remove/module.f.js'
 import { toArray } from '../../../types/list/alt/module.f.js'
 
-/** Order by binding identity, whatever an entry maps it to. @type {(id: BindingId) => (entry: readonly [BindingId, any]) => Sign} */
-const byId = id => ([other]) => id < other ? -1 : id > other ? 1 : 0
+/** The order of an identity and that of an entry, whatever it maps to. @type {(id: BindingId, entry: readonly [BindingId, any]) => Sign} */
+const cmpId = (id, [other]) => id < other ? -1 : id > other ? 1 : 0
+
+/** {@link cmpId} for a search that takes its key first. @type {(id: BindingId) => (entry: readonly [BindingId, any]) => Sign} */
+const byId = id => entry => cmpId(id, entry)
+
+/** Order by the identities of two entries. @type {(a: readonly [BindingId, any], b: readonly [BindingId, any]) => Sign} */
+const byIds = ([id], entry) => cmpId(id, entry)
 
 /** The identity's entry, or `null`. @type {<T>(map: ById<T>, id: BindingId) => readonly [BindingId, T] | null} */
-export const idEntry = (map, id) => map === null ? null : findValue(byId(id))(map)
+export const idEntry = (map, id) => search(cmpId, id, map)
 
 /** What the map has for the identity, or `undefined`. @type {<T>(map: ById<T>, id: BindingId) => T | undefined} */
 export const idGet = (map, id) => idEntry(map, id)?.[1]
@@ -39,7 +45,7 @@ export const idGet = (map, id) => idEntry(map, id)?.[1]
 export const idHas = (map, id) => idEntry(map, id) !== null
 
 /** @type {<T>(map: ById<T>, id: BindingId, value: T) => ById<T>} */
-export const idSet = (map, id, value) => btreeSet(byId(id))(() => /** @type {const} */ ([id, value]))(map)
+export const idSet = (map, id, value) => put(byIds, /** @type {const} */ ([id, value]), map)
 
 /** @type {<T>(map: ById<T>, id: BindingId) => ById<T>} */
 export const idRemove = (map, id) => btreeRemove(byId(id))(map)

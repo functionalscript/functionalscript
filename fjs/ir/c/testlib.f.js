@@ -22,6 +22,7 @@ import { addressing, bits, corners, counting, guarded, loops, narrowing, records
 import { memory } from '../l0/module.f.js'
 import { lifetime } from '../lifetime/module.f.js'
 import { assertOk } from '../../asserts/module.f.js'
+import { generate } from '../../types/array/generate/module.f.js'
 
 /** The functions of a module by their names, which import nothing. @type {(m: Module, names: readonly string[]) => Module} */
 const pick = (m, names) => {
@@ -336,6 +337,17 @@ export const hinted = {
     ],
 }
 
+/** The constants of {@link sums}: as many statements of `init` as make it three functions of C. @type {number} */
+const sumsLength = 1_100
+
+/** Constants that each read the one before them, so many that `init` is several functions of C, and functions that read the ones at the ends of these, one with a name like that of a part of `init`. @type {Module} */
+export const sums = {
+    imports: [],
+    constants: generate(sumsLength, k => /** @type {const} */ ([`s${k}`, { type: f64, value: k === 0 ? block('B', f64, br('B', lit(f64, 1))) : add(own_(`s${k - 1}`), lit(f64, 1)) }])),
+    functions: ['s0', 's496', 's497', 's996', 's997', `s${sumsLength - 1}`].map(x => /** @type {const} */ ([x === 's0' ? 'init_0' : `read_${x}`, fn([], f64, () => own_(x))])),
+    exports: ['init_0', 'read_s496', 'read_s497', 'read_s996', 'read_s997', `read_s${sumsLength - 1}`],
+}
+
 /** Each module that the C emitter takes and its proofs run, by its name. */
 export const modules = /** @type {const} */ ({
     samples,
@@ -357,4 +369,5 @@ export const modules = /** @type {const} */ ({
     outside,
     packed,
     hinted,
+    sums,
 })

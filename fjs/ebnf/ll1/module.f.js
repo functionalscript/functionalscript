@@ -44,6 +44,9 @@ import { fromBottom } from '../../types/stack_walk/module.f.js'
 import { empty as emptyMap, mapGet, mapHas, mapSet } from '../../types/map/module.f.js'
 import { at, empty as emptyOrdered, fromEntries as fromEntriesMap, setReduce, setReplace } from '../../types/ordered_map/module.f.js'
 
+/** The empty answer of a walk: one array, since most of what it asks gives none. @type {readonly never[]} */
+const nothing = []
+
 const { keys, fromEntries } = Object
 
 /** @type {(name: string) => <T>(map: OrderedMap<T>) => T} */
@@ -482,7 +485,7 @@ const build = (ruleSet, empty, entry, mappers, greedy) => {
          *
          * @type {(pos: number) => unknown}
          */
-        const leafAt = pos => pos < length ? symbols[Number(pos)] : []
+        const leafAt = pos => pos < length ? symbols[Number(pos)] : nothing
 
         /**
          * Whether a repetition that has matched `count` rounds starts one
@@ -541,7 +544,7 @@ const build = (ruleSet, empty, entry, mappers, greedy) => {
                 if (shape.kind === 'sequence') {
                     const { items } = shape
                     if (items.length === 0) {
-                        node = emit(mapper, [])
+                        node = emit(mapper, nothing)
                         rule = matched
                         continue
                     }
@@ -554,7 +557,7 @@ const build = (ruleSet, empty, entry, mappers, greedy) => {
                         rule = items[1]
                         continue
                     }
-                    stack = { kind: 'sequence', mapper, items, index: 0, done: [], rest: stack }
+                    stack = { kind: 'sequence', mapper, items, index: 0, done: nothing, rest: stack }
                     rule = items[0]
                     continue
                 }
@@ -563,7 +566,7 @@ const build = (ruleSet, empty, entry, mappers, greedy) => {
                     rule = shape.item
                     continue
                 }
-                node = emit(mapper, [])
+                node = emit(mapper, nothing)
                 rule = matched
                 continue
             }
