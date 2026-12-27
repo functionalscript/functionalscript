@@ -824,9 +824,6 @@ const sitesOf = (guarded, where) => {
     return f
 }
 
-/** The names of the module's functions that a typed term takes as `code` values. @type {(x: Typed) => readonly string[]} */
-const codesOf = ([, t]) => t[0] === 'code' ? [t[1]] : inside(t).flatMap(codesOf)
-
 /**
  * The functions of interfaces that a typed term reaches, as module and
  * name: each that it calls, and the kind of each sealed type that a
@@ -841,9 +838,6 @@ const importsOf = (interfaces, [, t]) => [
         : []),
     ...inside(t).flatMap(x => importsOf(interfaces, x)),
 ]
-
-/** Whether a typed term has a `call_ref`. @type {(x: Typed) => boolean} */
-const hasCallRef = ([, t]) => t[0] === 'call_ref' || inside(t).some(hasCallRef)
 
 /** The WASM types of the `call_ref`s in a typed term. @type {(interfaces: OrderedMap<Interface>, x: Typed) => readonly FuncType[]} */
 const callRefTypes = (interfaces, [, t]) => t[0] === 'call_ref' && t[1][0][0] === 'code'
@@ -895,7 +889,7 @@ const makerKey = ({ abi, member }) => `${abi}\u0000${member}`
  *
  * @type {<F>(each: (f: Func) => F) => (ready: Ready, reuse?: boolean, reasons?: boolean) => ModuleOf<F>}
  */
-export const emitWith = each => ({ profile, module: m, literals: prepared }, reuse = true, reasons = false) => {
+export const emitWith = each => ({ profile, module: m, literals: prepared, codes: table }, reuse = true, reasons = false) => {
     assert(profile.target === 'wasm', profile)
     const interfaces = fromEntries(interfacesOf(m))
     // An interface that says instructions is the target's, so it imports no function and no constant.
@@ -927,12 +921,9 @@ export const emitWith = each => ({ profile, module: m, literals: prepared }, reu
     /** @type {readonly FuncType[]} */
     const start = literals.length === 0 ? [] : [{ params: [], results: [] }]
     // The codes that the terms take, read once: each function's own and each constant's.
-    const taken = distinct(name => name, [...m.functions.flatMap(([, f]) => codesOf(f.body)), ...constants.flatMap(([, c]) => codesOf(c.value))]).places
-    const referenced = m.functions.map(([name]) => name).filter(name => at(name)(taken) !== null)
+    const { names: referenced, slots: codeIndex, places: functionPlaces, callsRefs } = table
     // `call_indirect` needs table 0 even when no `code(f)` fills it.
-    const needsTable = referenced.length > 0
-        || m.functions.some(([, f]) => hasCallRef(f.body))
-        || constants.some(([, c]) => hasCallRef(c.value))
+    const needsTable = referenced.length > 0 || callsRefs
     // The loader makes the table where the module imports an interface that a host binds, as it does the memory: a module that imports none hands no code to a host, and keeps a table of its own.
     const tableAbi = needsTable && hosted.length > 0 ? hosted[0][1].abi : null
     const signatures = [
@@ -983,7 +974,6 @@ export const emitWith = each => ({ profile, module: m, literals: prepared }, reu
         ])),
         ...(m.defines === undefined ? [] : [/** @type {const} */ ([assertNotNullish(definedBy(m)), functions])]),
     ])
-    const codeIndex = fromEntries(referenced.map((name, k) => /** @type {const} */ ([name, k])))
     /** Each function of an interface that says instructions, one of L0's `Memory`, as the checker took. @type {OrderedMap<OrderedMap<_Bound>>} */
     const bound = fromEntries(targets.map(([module, { functions }]) => /** @type {const} */ ([
         module,
@@ -1081,14 +1071,14 @@ export const emitWith = each => ({ profile, module: m, literals: prepared }, reu
             ...(trapGlobal === null ? [] : [/** @type {const} */ ('i32')]),
         ].map(t => ({ type: { type: t, mutable: true }, init: [zero(t)] })),
         exports: [
-            ...m.exports.map(name => funcExport(name, own + m.functions.findIndex(([k]) => k === name))),
+            ...m.exports.map(name => funcExport(name, own + assertNotNullish(at(name)(functionPlaces)))),
             ...(init.length === 0 ? [] : [funcExport('init', initIndex)]),
             ...(trapGlobal === null ? [] : [/** @type {Export} */ ({ name: 'trap_reason', kind: 'global', index: trapGlobal })]),
         ],
         start: start.length === 0 ? null : startIndex,
         elements: referenced.length === 0 ? [] : [{
             mode: /** @type {const} */ (['active', 0, [tableAbi === null ? ['i32.const', 0] : ['global.get', tableBase]]]),
-            init: /** @type {const} */ (['func', referenced.map(name => own + m.functions.findIndex(([k]) => k === name))]),
+            init: /** @type {const} */ (['func', referenced.map(name => own + assertNotNullish(at(name)(functionPlaces)))]),
         }],
         dataCount: null,
         data: dataAbi === null ? [] : [{ mode: ['active', 0, [['global.get', dataBase]]], bytes }],
