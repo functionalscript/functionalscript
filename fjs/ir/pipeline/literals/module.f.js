@@ -70,10 +70,10 @@ export const literalsIn = m => {
     // The first of each key: a later entry of the reversed list replaces an earlier one.
     const firsts = fromEntries(keys.map((k, j) => /** @type {const} */ ([k, j])).toReversed())
     const unique = all.flatMap(([t, s], j) => at(keys[Number(j)])(firsts) === j ? [/** @type {const} */ ([/** @type {Sealed} */ (t), s, keys[Number(j)]])] : [])
-    const interfaces = fromEntries(interfacesOf(m))
+    const interfaces = fromEntries(interfacesOf(m).map(([name, { abi, types }]) => /** @type {const} */ ([name, { abi, types: fromEntries(types) }])))
     const shapes = unique.map(([type, spelling]) => {
         const [, module, name] = type
-        const { literal } = assertNotNullish(assertNotNullish(at(module)(interfaces)).types.find(([k]) => k === name))[1]
+        const { literal } = assertNotNullish(at(name)(assertNotNullish(at(module)(interfaces)).types))
         const { encoding, module: makerModule, member } = assertNotNullish(literal)
         const units = toArray(stringToList(spelling))
         const tag = encoding?.shortTags[Number(units.length)]
