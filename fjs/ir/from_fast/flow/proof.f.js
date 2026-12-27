@@ -19,8 +19,8 @@ import { assertEq, assertStructurallySame } from '../../../asserts/module.f.js'
 import { error, ok } from '../../../types/result/module.f.js'
 import { any, l0, string } from '../../l0/module.f.js'
 import { native } from '../../native/module.f.js'
-import { block, bool, br, call, f64, f64c, false_, get, if_, let_, lit, loop, make, match, next, not, only, product, signature, true_, u } from '../../module.f.js'
-import { aligned, calledOf, choiceOf, condition, conditional, count, completes, exitTerm, framedRecord, holding, left, leftOf, loopTerm, loose, meaning, nameOf, outOf, recordsIn, stringIs, typeIn, unwrapped } from './module.f.js'
+import { block, bool, br, call, constant, f64, f64c, false_, get, if_, let_, lit, loop, make, match, next, not, only, product, signature, true_, u } from '../../module.f.js'
+import { aligned, calledOf, choiceOf, condition, conditional, count, completes, exitTerm, framedRecord, holding, left, leftOf, loopTerm, loose, meaning, nameOf, nullishIs, outOf, recordsIn, stringIs, typeIn, unwrapped } from './module.f.js'
 import { okTyped, typeHint } from '../scope/module.f.js'
 import { proof as lowering } from '../proof.f.js'
 import { proof as programs } from '../program.proof.f.js'
@@ -92,6 +92,23 @@ export const proof = {
         assertEq(three?.[0], 'ok')
         assertEq(stringIs(literalOrLocal, linked, ['ref', 4], 'a', false)?.[0], 'error')
         assertEq(stringIs(literalOrLocal, linked, ['ref', 9], 'a', false)?.[0], 'error')
+    },
+    // `===` and `!==` of `null` or `undefined`: a value of `any` is matched once; a kind that is not the literal's is never it, and the literal's alone always is.
+    nullishIs: () => {
+        /** The literal as Any's constant, and `['ref', k]` as local `#k`. @type {_LowerValue} */
+        const nullishOrLocal = (_, v) => v === null ? ok(constant('Any', 'null')) : v === undefined ? ok(constant('Any', 'undefined')) : ok(get(`#${/** @type {readonly unknown[]} */ (v)[1]}`))
+        /** `===` of a value of `any` and the literal of `kind`. @type {(kind: string) => Term} */
+        const is = kind => match(get('#1'), [[[kind], null, true_], [null, null, false_]])
+        assertEq(nullishIs(nullishOrLocal, linked, ['ref', 1], ['ref', 2], false), null)
+        assertEq(nullishIs(nullishOrLocal, scope, ['ref', 1], null, false), null)
+        assertStructurallySame(nullishIs(nullishOrLocal, linked, ['ref', 1], null, false), okTyped(is('null'), bool))
+        assertStructurallySame(nullishIs(nullishOrLocal, linked, undefined, ['ref', 1], true), okTyped(not(is('undefined')), bool))
+        assertStructurallySame(nullishIs(nullishOrLocal, linked, ['ref', 2], null, false), okTyped(false_, bool))
+        assertStructurallySame(nullishIs(nullishOrLocal, linked, null, null, false), okTyped(true_, bool))
+        assertStructurallySame(nullishIs(nullishOrLocal, linked, undefined, null, true), okTyped(not(false_), bool))
+        assertStructurallySame(nullishIs(nullishOrLocal, linked, ['ref', 3], undefined, false), okTyped(false_, bool))
+        assertEq(nullishIs(nullishOrLocal, linked, ['ref', 4], null, false)?.[0], 'error')
+        assertEq(nullishIs(nullishOrLocal, linked, ['ref', 9], null, false)?.[0], 'error')
     },
     constantChoice: () => {
         const one = () => ok(lit(f64c, 1))
