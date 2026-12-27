@@ -865,8 +865,18 @@ of one program differ by 9 s. Its peak is 1,503 MB and 1,199. On loads of
 one operation each in C, over Latin texts, the time is 0.6 to 1.1 of the
 stock's: long comparisons 0.7, `join` 1.1, building many short texts
 1.1. Over texts with a unit past a byte it is 0.9 to 1.3, `concat` of
-short texts the slowest. The narrow strings stay a choice
-(`--strings narrow`), and the stock ones the default.
+short texts the slowest. The build takes the narrow
+strings where its arguments do not say, and `--strings stock` asks for
+the stock ones, whose output is unchanged; a composition made without the
+build command (`compose({})`) stays stock. What a program holds after a
+host read it costs nothing more: a C program that wrote 3,000 texts of
+32k units and kept them peaked at 111 MB, and at 205 MB with the stock
+strings. What the default costs is about 6.5 KB more of runtime in a
+program, and in WebAssembly on V8 (medians of three runs, Latin texts)
+time where strings are short or joined: `join` 1.2 of the stock's, `+` of
+short texts 1.2, building many short texts that stay 1.4, against 0.7 for
+long comparisons and for a kept long text 0.6.
+
 
 ## Step 5, as built in part
 

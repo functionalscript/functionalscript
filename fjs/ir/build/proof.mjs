@@ -32,8 +32,11 @@ const succeeds = (command, args, cwd) => {
     assert.equal(ran.status, 0, `${command} ${args.join(' ')}\n${ran.stderr}`)
 }
 
-/** The builds of a program that the proofs run: of the stock strings, and of the narrow and wide ones, as built and with the runtime's tests kept. */
-const variants = /** @type {const} */ ([[], ['--strings', 'narrow'], ['--strings', 'narrow', '--checked']])
+/** The builds of a program that the proofs run: of the stock strings, and of the narrow and wide ones, which are the default, as built and with the runtime's tests kept. */
+const variants = /** @type {const} */ ([['--strings', 'stock'], [], ['--checked']])
+
+/** Whether a build of `options` is of the stock strings. @type {(options: readonly string[]) => boolean} */
+const isStock = options => options.join(' ').includes('--strings stock')
 
 const node = `
 const { run } = await import(${JSON.stringify(new URL('../../effects/node/module.mjs', import.meta.url).href)})
@@ -115,7 +118,7 @@ export const proof = {
                 const program = new WebAssembly.Module(readFileSync(output))
                 // a module with the narrow strings says so, for a host that knows units of two bytes alone to refuse
                 const [, asked] = fromSections(WebAssembly.Module.customSections(program, layoutName).map(b => [...new Uint8Array(b)]))
-                assert.equal(asked[3], options.length === 0 ? 2 : 1)
+                assert.equal(asked[3], isStock(options) ? 2 : 1)
                 const { exports: api, host } = loadProgram(contractFactory())(program)
                 const main = /** @type {(x: bigint) => bigint} */ (api.main)
                 for (const x of admitted) {
@@ -140,7 +143,7 @@ export const proof = {
                 succeeds(process.execPath, [at('./main.mjs'), 'build', input, output, '--target', 'wasm', ...options])
                 const bytes = readFileSync(output)
                 const program = new WebAssembly.Module(bytes)
-                const narrow = options.length > 0
+                const narrow = !isStock(options)
                 const section = [...new Uint8Array(WebAssembly.Module.customSections(program, layoutName)[0])]
                 assert.equal(layoutBefore(section), narrow ? 'fjs.layout: bytes after the third field' : null, options.join(' '))
                 const { exports: api, host } = loadProgram(contractFactory())(program)
