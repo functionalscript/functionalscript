@@ -59,7 +59,7 @@ import { lengthRead } from './reads/module.f.js'
 import { everyLoop, filterLoops, locals as callbackLocals, names as callbackNames } from './callbacks/module.f.js'
 import { arrayBuilderOf, arrayBuilt, objectBuilderOf, objectBuilt } from './spread/module.f.js'
 import { bindTerm, castCall, getOf, hasFunction, isPure, isSpread, l1Of, letIn, linking, lowerThen, pure, refuse, settled, settledDeep, settledParts, signatureOf, standIn, standsFor, typeHint, values, withoutType } from './scope/module.f.js'
-import { components, compose } from './composition/module.f.js'
+import { compose } from './composition/module.f.js'
 import { iface as arraysIface } from '../runtime/containers/module.f.js'
 import { linkedName, uses } from './link/module.f.js'
 import { aloneSteps, linkedBy, programSteps } from './link/chain/module.f.js'
@@ -1907,7 +1907,7 @@ const lowerLoops = (signatures, runtime) => ({ statements, exit }, imports) => {
         /** @type {Module} */
         const m = { imports: interfaces, constants: kept(everything).map(c => c.entry), functions, exports: lowered.map(([key]) => key) }
         if (runtime === null || l1 === null) { return ok({ module: literals(m), made: functions }) }
-        const linked = okThen(linkProgram(l1)(m))(compose(components(runtime)))
+        const linked = okThen(linkProgram(l1)(m))(compose(runtime))
         // linkBrackets moves export bodies to `bracket.body.*`; refuse under the export's own name.
         return linked[0] === 'ok' ? ok({ module: linked[1], made: functions, ...(represented === null ? {} : { d1: represented.stats }) }) : blamed(linked[1], reached)
     }
@@ -1951,6 +1951,6 @@ export const lower = (signatures, runtime = null) => (fast, imports = []) => map
 export const linkAlone = (options = {}) => m => {
     /** @type {(selected: Providers) => Result<Module, string>} */
     const linkModule = selected => linkedBy(aloneSteps(selected))(m)
-    const linked = okThen(linkModule)(compose(components(options)))
+    const linked = okThen(linkModule)(compose(options))
     return linked[0] === 'error' ? error(withoutBracketBody(linked[1])) : linked
 }

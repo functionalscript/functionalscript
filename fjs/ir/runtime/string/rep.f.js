@@ -91,6 +91,16 @@ const before = (p, q) => let_('la', length(p), la => let_('lb', length(q), lb =>
                     lt(la, lb)))))),
         assumed('not a value')), assumed('not a value'))))
 
+/**
+ * A new string of a block of `size` bytes, sealed from its first owner. The
+ * type that `alloc` takes is the one that String claims, here and nowhere
+ * else, so every block of a long string, of whatever representation, is of
+ * the claimed type.
+ *
+ * @type {(size: Term) => Term}
+ */
+export const allocated = size => seal(string, or(n(IR_STRING), call('Heap', 'alloc', [n(type), size])))
+
 /** The address of the block that the bits `b` name, for a read, which the Heap checks by `held`. @type {(b: Term, held?: Term) => Term} */
 const readable = (b, held = b) => if_(isStaticStringTerm(b), blockTerm(b), call('Heap', 'check', [held]))
 
@@ -107,7 +117,7 @@ export const rep = {
     isBlock: isIrStringTerm,
     isStatic: isStaticStringTerm,
     block: readable,
-    fresh: units => seal(string, or(n(IR_STRING), call('Heap', 'alloc', [n(type), add(bytes(units), n(header))]))),
+    fresh: units => allocated(add(bytes(units), n(header))),
     unitOf: (p, i) => load(i === undefined ? or(p, n(header)) : past(or(p, n(header)), bytes(i))),
     copies: isIrStringTerm,
     hostUnits: (b, held) => or(readable(b, held), n(header)),

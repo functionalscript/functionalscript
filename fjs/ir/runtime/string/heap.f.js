@@ -43,7 +43,7 @@ import {
     add, and, assumed, call, codeUnit, code_unit_of, eq, extractsCodeUnits, false_, fn, hint, if_, int, le, let_, loop, lt, make, misuse, n, next, or, seal, shl, shr, sub,
     trap, u, unit, unseal,
 } from '../../module.f.js'
-import { heapDefines, hookNames, withHeap as anyWithHeap } from '../any/module.f.js'
+import { definesOf, hookNames, withHeap as anyWithHeap } from '../any/module.f.js'
 import { EMPTY } from '../box/module.f.js'
 import { iface as heap } from '../heap/module.f.js'
 import { byTag, fields, isShortBits, shortUnits, stringImport, unitOfTag } from './ir.f.js'
@@ -226,7 +226,7 @@ export const withHeapOf = (rep, made = {}) => {
     // `unit`, `from_unit`, `concat` and `substring`.
     return {
         imports: [ref, ['Heap', heap], memory, stringImport],
-        defines: heapDefines,
+        defines: definesOf(rep.staticBlock),
         functions: [
             ...hooks,
             ...shortUnits,

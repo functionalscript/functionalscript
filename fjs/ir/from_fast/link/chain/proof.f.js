@@ -6,11 +6,11 @@
 import { assertEq, assertError, assertOk, assertStructurallySame } from '../../../../asserts/module.f.js'
 import { l0 } from '../../../l0/module.f.js'
 import { f64, fn } from '../../../module.f.js'
-import { components, compose } from '../../composition/module.f.js'
+import { compose } from '../../composition/module.f.js'
 import { linkAlone } from '../../module.f.js'
 import { aloneSteps, linkedBy, programSteps } from './module.f.js'
 
-const selected = assertOk(compose(components({})))
+const selected = assertOk(compose({}))
 
 /** An L1 of no function. @type {Module} */
 const l1 = { imports: l0, functions: [], exports: [] }
