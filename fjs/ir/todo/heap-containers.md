@@ -24,7 +24,7 @@ those options.
   through `push`, which answers a box of a larger block after growth, and
   `seal` answers it as it is (choice 7, revised 2026-12-05). The block
   holds the length and capacity at `+0`, the park handle plus one (0: none) of the NaNVM
-  copy at `+8`, and 64-bit slots from `+16`. `store_owned`, `load_dup` and
+  copy at `+8`, and 64-bit slots from `+16` (that word is gone since, and the slots start at `+8`). `store_owned`, `load_dup` and
   `release_slots` move, copy and drop an element's owner, as functions
   that the checker's `slot` mark (`store`, `load`, `drop`) names, each
   form with a refusal proof. Growth past
