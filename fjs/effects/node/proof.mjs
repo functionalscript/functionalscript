@@ -27,10 +27,10 @@ import http from 'node:http'
 import net from 'node:net'
 import { availableParallelism as hostAvailableParallelism, homedir as hostHomedir } from 'node:os'
 import { once } from 'node:events'
-import { constants as fsConstants } from 'node:fs'
+import { constants as fsConstants, existsSync } from 'node:fs'
 import process from 'node:process'
 import zlib from 'node:zlib'
-import { lstat, mkdir, readFile, readdir, realpath, symlink, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, readFile, readdir, realpath, stat, symlink, writeFile } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
@@ -41,7 +41,7 @@ import { byteLength, length, maxLengthBytes, u8ListToVecMsb, u8ArrayMsb } from '
 import { toArray } from '../../types/list/alt/module.f.js'
 import { asBase } from '../../types/nominal/module.f.js'
 import { error, ok, unwrap } from '../../types/result/module.f.js'
-import { toVec } from '../../types/uint8array/module.mjs'
+import { fromVec, toVec } from '../../types/uint8array/module.mjs'
 import { utf8 } from '../../text/module.f.js'
 import { utf8ToString } from '../../text/utf8/module.f.js'
 import { write as writeEnvelope } from '../../git/object/module.f.js'
@@ -50,7 +50,7 @@ import {
     availableParallelism, awaitIfPromise, both, capture, catch_, execFile, childWait, close, doubledLengthMessage, errorMessage,
     framingHeaderMessage, fstat, homedir, import_,
     inflate, inflateTrailingCode, open, pread, randomInt, readWhole, rename, requestBodyOffsetMessage,
-    resolveFileModule, maxOffset, readBytes, rmdir, spawn, unframedBodyMessage, writeBytes, writeExclusive,
+    resolveFileModule, maxOffset, readBytes, rmdir, spawn, unframedBodyMessage, utf8Chunks, writeBytes, writeExclusive, writeUtf8File,
     writeFile as writeFileEffect,
 } from './module.f.js'
 import { _wrapInlineTest, readFlags, runEffect } from './module.mjs'
@@ -770,6 +770,30 @@ export const proof = {
                     assertEq(result[1][1].code, code)
                 })
             }
+        }),
+    },
+    writeUtf8File: {
+        // The bytes are those of the encoder in FunctionalScript, a text past a `Vec` too.
+        bytes: () => withTemporary('fjs-node-write-utf8-', async root => {
+            const path = join(root, 'f')
+            for (const text of /** @type {const} */ (['', 'a\u0000\u00e4\u20ac\u{1F600}', '\ud800-\udc00', '\u20ac'.repeat(100_000)])) {
+                await hostCheck(writeUtf8File(path, text), result => assertEq(result[0], 'ok'))
+                const expected = Buffer.concat(utf8Chunks(text).map(v => Buffer.from(fromVec(v))))
+                assert(expected.equals(await readFile(path)))
+            }
+        }),
+        // An open that fails removes nothing.
+        directory: () => withTemporary('fjs-node-write-utf8-', async root => {
+            await hostCheck(writeUtf8File(root, 'x'), result => assertEq(result[0], 'error'))
+            assert((await stat(root)).isDirectory())
+        }),
+        // A write that fails is the answer, and what is no regular file stays.
+        full: () => withTemporary('fjs-node-write-utf8-', async root => {
+            if (!existsSync('/dev/full')) { return }
+            const path = join(root, 'full')
+            await symlink('/dev/full', path)
+            await hostCheck(writeUtf8File(path, 'x'), result => assertEq(result[0], 'error'))
+            assert((await lstat(path)).isSymbolicLink())
         }),
     },
     // The operation exists for one property the host holds and no runner here

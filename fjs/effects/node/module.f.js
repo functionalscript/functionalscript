@@ -21,14 +21,14 @@
  * @import { Commands, CommandSet, Effect, Func, NotImplemented, Operation } from '../types.ts'
  * @import { EffectList, Next } from '../list/types.ts'
  * @import { List } from '../../types/list/types.ts'
- * @import { Access, AvailableParallelism, Await, Capture, Catch, ChildWait, Close, Console, CreateExclusive, CreateServer, Dirent, Env, Exec, ExecFile, ExecResult, Fetch, FileModule, FileStat, Forever, Fstat, Fs, Handle, Headers, Homedir, Http, IncomingMessage, Inflate, IoChannel, IoError, IoErrorInfo, Listen, MakeDirectoryOptions, Mkdir, Now, NodeOp, NodeProgramOptions, Open, Overrun, Pread, RandomInt, Read, ReadBytes, ReadConsoles, ReadFile, ReadRequestBytes, RequestBody, ResolveFileModule, ReadWhole, Readdir, ReaddirOptions, RequestListener, Rename, Rm, Rmdir, Sandbox, SandboxResult, Server, ServerResponse, Spawn, Stat, Test, TestContext, TestFn, Underrun, Write, WriteBytes, WriteConsoles, WriteExclusive, WriteFile, _ChunkSource, _DoubledLength, _FramingHeader, _Gate, _NoBody, _PumpStep, _ReadChunks, _Unframed, _UtfList, _WriteLoop } from './types.ts'
+ * @import { Access, AvailableParallelism, Await, Capture, Catch, ChildWait, Close, Console, CreateExclusive, CreateServer, Dirent, Env, Exec, ExecFile, ExecResult, Fetch, FileModule, FileStat, Forever, Fstat, Fs, Handle, Headers, Homedir, Http, IncomingMessage, Inflate, IoChannel, IoError, IoErrorInfo, Listen, MakeDirectoryOptions, Mkdir, Now, NodeOp, NodeProgramOptions, Open, Overrun, Pread, RandomInt, Read, ReadBytes, ReadConsoles, ReadFile, ReadRequestBytes, RequestBody, ResolveFileModule, ReadWhole, Readdir, ReaddirOptions, RequestListener, Rename, Rm, Rmdir, Sandbox, SandboxResult, Server, ServerResponse, Spawn, Stat, Test, TestContext, TestFn, Underrun, Write, WriteBytes, WriteConsoles, WriteExclusive, WriteFile, WriteUtf8File, _ChunkSource, _DoubledLength, _FramingHeader, _Gate, _NoBody, _PumpStep, _ReadChunks, _Unframed, _UtfList, _WriteLoop } from './types.ts'
  * @import { Nullable } from '../../types/nullable/types.ts'
  */
 
 import { tryUtf8, utf8 } from '../../text/module.f.js'
 import { asciiLowercase, isDigits } from '../../text/ascii/module.f.js'
 import { utf8ToString } from '../../text/utf8/module.f.js'
-import { floorCodePointBoundary } from '../../text/utf16/module.f.js'
+import { floorCodePointBoundary, toWellFormed } from '../../text/utf16/module.f.js'
 import { concat } from '../../types/list/module.f.js'
 import { definedEntries } from '../../types/object/module.f.js'
 import { generate } from '../../types/array/generate/module.f.js'
@@ -306,7 +306,7 @@ const nodeCommandSet = {
     readWhole: null, readdir: null, rename: null, resolveFileModule: null,
     rm: null, rmdir: null, sandbox: null, spawn: null, stat: null,
     test: null, write: null, writeBytes: null, writeExclusive: null,
-    writeFile: null,
+    writeFile: null, writeUtf8File: null,
 }
 
 /**
@@ -683,20 +683,27 @@ export const writeChunks = (path, chunks) => {
 }
 
 /**
- * Writes a string to `path` as UTF-8 bytes, replacing what it held.
+ * The UTF-8 of `text` as the `Vec`s it takes: one where it fits a `Vec`,
+ * however close to the limit it comes, and else one for each piece of the text.
+ * A runner that has no encoder of its own writes {@link writeUtf8File} by it.
+ * An unpaired surrogate is the bytes of U+FFFD.
  *
- * A text whose UTF-8 fits one `Vec` is a single {@link writeFile}, however close
- * to the limit it comes. A larger one is encoded in pieces of at most one `Vec`
- * each and written by {@link writeChunks}, so it fails closed as that does.
- *
- * @type {(path: string, content: string) => Effect<WriteFile | WriteBytes | Rm, void, IoChannel>}
+ * @type {(text: string) => readonly Vec[]}
  */
-export const writeUtf8File = (path, content) => {
-    const whole = tryUtf8(content)
-    return whole !== null
-        ? writeFile(path, whole)
-        : writeChunks(path, _pieces(chunkUnits)(content).map(utf8))
+export const utf8Chunks = text => {
+    // A byte or more to a code unit, so a longer text fits no `Vec`.
+    const whole = text.length > Number(maxLengthBytes) ? null : tryUtf8(toWellFormed(text))
+    return whole !== null ? [whole] : _pieces(chunkUnits)(text).map(p => utf8(toWellFormed(p)))
 }
+
+/**
+ * Writes a string to `path` as UTF-8 bytes, replacing what it held: one
+ * operation for a text of any length, which leaves no truncated file where it
+ * fails.
+ *
+ * @type {Func<WriteUtf8File>}
+ */
+export const writeUtf8File = do_('writeUtf8File')
 
 /**
  * Writes each `[path, text]` of `files` as UTF-8 after creating the directory
@@ -708,10 +715,9 @@ export const writeUtf8File = (path, content) => {
  * one made — is no failure. That is one `mkdir` per file even where files
  * share a directory: simpler than grouping them, and a recursive `mkdir` of a
  * directory that exists changes nothing. Each write is a
- * {@link writeUtf8File}, so a long text is written in chunks and a failed
- * write leaves no partial file.
+ * {@link writeUtf8File}, so a failed write leaves no partial file.
  *
- * @type {(files: readonly (readonly [path: string, text: string])[]) => Effect<Mkdir | WriteFile | WriteBytes | Rm, void, IoChannel>}
+ * @type {(files: readonly (readonly [path: string, text: string])[]) => Effect<Mkdir | WriteUtf8File, void, IoChannel>}
  */
 export const writeFiles = files => forEachStep(
     pureOk(files),

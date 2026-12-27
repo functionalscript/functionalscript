@@ -81,8 +81,9 @@ export const proof = {
         }
         /** @type {readonly unknown[]} */
         let keys = [f]
-        // keys of different lengths, whose addresses differ on a JavaScript host, take both children of a node
-        for (let i = 0; i < 40; i = i + 1) { keys = [...keys, i % 2 === 0 ? [i, ...i % 4 === 0 ? [0, 0] : []] : { i, ...i % 3 === 0 ? { j: 0 } : {} }] }
+        // keys whose lengths, their addresses on a JavaScript host, are in different eights take each child of a node,
+        // and those of one length make a list
+        for (let i = 0; i < 40; i = i + 1) { keys = [...keys, i % 2 === 0 ? ' '.repeat(i * 2).split('') : { i, ...i % 3 === 0 ? { j: 0 } : {} }] }
         /** @type {readonly unknown[]} */
         const primitives = [undefined, null, true, 0, 'a', 1n]
         const first = mapOf(undefined)

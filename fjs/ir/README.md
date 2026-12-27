@@ -97,7 +97,7 @@ host.drop(input)
 |[`names`](./names/module.f.js)           |sets of names for the passes of ownership, the lifetime pass and the owned-stage check|
 |[`wasm`](./wasm/module.f.js)             |the emitter, to the AST of [`fjs/media/wasm`](../media/wasm/README.md) |
 |[`c`](./c/module.f.js)                   |the C emitter, to the text of one translation unit or of several that compile at once (slices c1 to c3 and c6: every construct of the checked IR, the memory with guard pages, traps to the host), and its C host in [`c/host`](./c/host/host.h) (c4), with the effect runner of a CLI program, [`effects.h`](./c/host/effects.h), and its `main` (c5), and [`build.mjs`](./c/host/build.mjs), which builds a program of several units (c6); [`c/known`](./c/known/module.f.js) and [`c/effects`](./c/effects/module.f.js) find what it tells the C compiler: constants whose value is known, and functions that only compute or only read|
-|[`build`](./build/module.f.js)           |the `build` command: a program and its imports to a directory of C with the C host and a `Makefile`, by effects alone; `node fjs/ir/build/main.mjs build app.f.js out`, then `make -C out`|
+|[`build`](./build/module.f.js)           |the `build` command: a program and its imports to a directory of C with the C host and a `Makefile`, or with `--target wasm` to a WebAssembly module, by effects alone; `node fjs/ir/build/main.mjs build app.f.js out`, then `make -C out`|
 |[`from_fast`](./from_fast/README.md)      |the lowering from normalized FAST, with the types from a table         |
 |[`l0`](./l0/module.f.js)                 |the interfaces of L0 as data, and `any`, the type that they seal       |
 |[`l0/host`](./l0/host/module.f.js)        |the `fjs:l0` imports as the L0 view's functions, over handles          |
@@ -419,9 +419,13 @@ A command-line program goes from its source to a native binary in two
 commands, from the root of the repository:
 
 ```sh
-node doc/sasha-gil/ir/compiler-wasm.mjs --target c --out DIR fjs/ir/c/host/cli.f.js
-node fjs/ir/c/host/build.mjs DIR --cc clang --out cli
+node fjs/ir/build/main.mjs build fjs/ir/c/host/cli.f.js DIR
+make -C DIR
 ```
+
+The first writes the C of the program, the C host and a `Makefile`, and the
+second makes `DIR/program`. With `--target wasm` the first writes a
+WebAssembly module in place of the directory.
 
 No part of this uses Rust. NaNVM, the Rust VM of this repository, was the
 runtime of programs until December 2026 and is a separate implementation

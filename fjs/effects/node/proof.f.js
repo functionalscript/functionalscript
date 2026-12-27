@@ -1,6 +1,6 @@
 /**
  * @import { Vec } from "../../types/bit_vec/types.ts"
- * @import { Access, IoChannel, IoError, IoResult, NodeOp, ReadBytes, CreateExclusive, ReadFile, Rm, Stat, WriteBytes, WriteFile, _ChunkSource, _Gate, _PumpStep } from "./types.ts"
+ * @import { Access, IoChannel, IoError, IoResult, NodeOp, ReadBytes, CreateExclusive, ReadFile, Rm, Stat, WriteBytes, WriteFile, WriteUtf8File, _ChunkSource, _Gate, _PumpStep } from "./types.ts"
  * @import { Result } from "../../types/result/types.ts"
  * @import { EffectList, Next } from "../list/types.ts"
  * @import { List } from "../../types/list/types.ts"
@@ -522,22 +522,27 @@ export const proof = {
             assert(chunks.length > 1, chunks.length)
             assertEq(chunks.map(utf8ToString).join(''), 'a'.repeat(Number(maxLengthBytes) + 1))
         },
-        // A text that fits one `Vec` never reaches `writeBytes`, which opens the
-        // file for update: 50,000 bytes, more than the 43,689 units of a piece,
-        // is one `writeFile` that no failing `writeBytes` or `rm` can touch.
-        underTheLimit: () => {
-            /** @type {OperationMap<WriteFile | WriteBytes | Rm, IoResult<void>>} */
-            const map = {
-                writeFile: () => ok(undefined),
-                writeBytes: () => error(ioError({ message: 'must not be called' })),
-                rm: () => error(ioError({ message: 'must not be called' })),
+        // An unpaired surrogate is U+FFFD in the file, in a text of one chunk and
+        // in one of several, and a null character is itself.
+        unpaired: () => {
+            const long = 'a'.repeat(Number(maxLengthBytes))
+            for (const pad of /** @type {const} */ (['', long])) {
+                const [state, [t, result]] = virtual(emptyState)(writeUtf8File('f', `${pad}\ud800-\udc00\u0000`))
+                assert(t === 'ok', result)
+                const file = state.root.f
+                assert(file instanceof Array, file)
+                assertEq(file.map(utf8ToString).join(''), `${pad}\ufffd-\ufffd\u0000`)
             }
-            const host = match(map)
-            let r = host(writeUtf8File('p', 'a'.repeat(50_000)))
-            while (r[0] === 'cont') {
-                r = host(r[2](r[1]))
+        },
+        // One operation, whatever the text's length.
+        oneOperation: () => {
+            /** @type {MemOperationMap<WriteUtf8File, readonly number[]>} */
+            const operations = {
+                writeUtf8File: (_, text) => lengths => [[...lengths, text.length], ok(undefined)],
             }
-            assertEq(r[1][0], 'ok')
+            const [lengths, result] = mockRun(operations)([])(writeUtf8File('big', 'a'.repeat(500_000)))
+            assertEq(result[0], 'ok')
+            assertStructurallySame(lengths, [500_000])
         },
         // Pieces are made by index: a text cut at one unit is as many pieces as
         // it has units, 200,000 of them, with no recursion to overflow, a pair
@@ -569,22 +574,6 @@ export const proof = {
             const [written, result] = mockRun(operations)(0)(writeFromStream('long', _vecList(vs, 0)))
             assertEq(result[0], 'ok')
             assertEq(written, 200_000)
-        },
-        // The first piece goes in through `writeFile`; if a later one fails the
-        // error is the write's and the file is removed.
-        failsClosed: () => {
-            // The paths removed are the state the mock runner threads.
-            /** @type {MemOperationMap<WriteFile | WriteBytes | Rm, readonly string[]>} */
-            const operations = {
-                writeFile: () => removed => [removed, ok(undefined)],
-                writeBytes: () => removed => [removed, error(ioError({ message: 'disk full' }))],
-                rm: path => removed => [[...removed, path], ok(undefined)],
-            }
-            const [removed, result] = mockRun(operations)([])(writeUtf8File('big', 'a'.repeat(Number(maxLengthBytes) + 7)))
-            const [tag, failure] = result
-            assert(tag === 'error', result)
-            assertIoMessage(failure, 'disk full')
-            assertStructurallySame(removed, ['big'])
         },
     },
     writeFiles: {

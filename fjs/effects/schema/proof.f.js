@@ -7,7 +7,7 @@ import { validate } from '../../rtti/validate/module.f.js'
 import {
     dirent, fileModule, ioChannel, ioError, makeDirectoryOptions, mkdir, notImplemented, nothing,
     operations, read, readdir, readdirOptions, readFile, resolveFileModule, rm, vec, write,
-    writeBytes, writeFile,
+    writeBytes, writeFile, writeUtf8File,
 } from './module.f.js'
 import { nameOf } from '../../types/object/name/module.f.js'
 
@@ -55,6 +55,7 @@ export const proof = /** @type {const} */ ({
         table(resolveFileModule.params, [['a', null], ['a', 'b']], [['a'], [1, null]])
         table(readdir.params, [['a', {}], ['a', { recursive: true }]], [['a']])
         table(writeFile.params, [['a', 3n]], [['a'], ['a', 3]])
+        table(writeUtf8File.params, [['a', 'b']], [['a'], ['a', 3n]])
         table(writeBytes.params, [['a', 0, 3n]], [['a', '0', 3n]])
         table(rm.params, [['a']], [[]])
         table(write.params, [['stdout', 1n], ['stderr', 1n]], [['stdin', 1n]])
@@ -75,6 +76,6 @@ export const proof = /** @type {const} */ ({
     /** An operation is found by its tag. */
     tags: () => {
         for (const [key, o] of Object.entries(operations)) { assertEq(nameOf(o), key) }
-        assertEq(Object.keys(operations).length, 9)
+        assertEq(Object.keys(operations).length, 10)
     },
 })

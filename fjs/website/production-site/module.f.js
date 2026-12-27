@@ -33,7 +33,7 @@
  * @module
  *
  * @import { Effect, IoChannel } from '../../effects/types.ts'
- * @import { Access, Catch, Env, Import, Mkdir, NodeProgramOptions, ReadFile, ReadWhole, Readdir, Rm, Write, WriteBytes, WriteFile } from '../../effects/node/types.ts'
+ * @import { Access, Catch, Env, Import, Mkdir, NodeProgramOptions, ReadFile, ReadWhole, Readdir, Rm, Write, WriteBytes, WriteFile, WriteUtf8File } from '../../effects/node/types.ts'
  * @import { Build, NavLink, PageDemo, Site, Walked } from '../page/types.ts'
  * @import { StringSet } from '../../types/string_set/types.ts'
  * @import { Element, Node } from '../../media/html/types.ts'
@@ -445,7 +445,7 @@ export const assets = ['favicon.ico', logoPath.slice(1)]
 /** @type {(path: string) => string} */
 const outputPath = path => pathConcat(outputDirectory)(path)
 
-/** @type {(page: readonly [string, string]) => Effect<Mkdir | Rm | WriteBytes | WriteFile, void, IoChannel>} */
+/** @type {(page: readonly [string, string]) => Effect<Mkdir | WriteUtf8File, void, IoChannel>} */
 const writePage = ([dir, html]) => {
     const made = mkdir(outputPath(dir), { recursive: true })
     return step(made, () => writeUtf8File(outputPath(pagePath(dir)), html))
@@ -465,7 +465,7 @@ const copyAsset = path => {
  * {@link cards} and their list, the stylesheet, then the {@link assets} and the `modules` the pages' scripts
  * load.
  *
- * @type {(pullRequest: string | null) => (build: Build) => (home: readonly Element[]) => (spec: readonly SpecPage[]) => (tools: readonly Element[]) => (demo: PageDemo) => (modules: readonly string[]) => Effect<Mkdir | ReadWhole | Rm | WriteBytes | WriteFile, void, IoChannel>}
+ * @type {(pullRequest: string | null) => (build: Build) => (home: readonly Element[]) => (spec: readonly SpecPage[]) => (tools: readonly Element[]) => (demo: PageDemo) => (modules: readonly string[]) => Effect<Mkdir | ReadWhole | Rm | WriteBytes | WriteFile | WriteUtf8File, void, IoChannel>}
  */
 export const writeSite = pullRequest => build => home => spec => tools => demo => modules => {
     const written = forEachStep(pureOk(pages(pullRequest)(build)(home)(spec)(tools)(demo)), writePage)
@@ -517,7 +517,7 @@ export const pullRequestOf = env => {
  * page, the Tools page or a page of the specification, and a note is not
  * one to publish.
  *
- * @type {(options: NodeProgramOptions) => Effect<Access | Catch | Import | Mkdir | ReadFile | ReadWhole | Readdir | Rm | Write | WriteBytes | WriteFile, 0, number>}
+ * @type {(options: NodeProgramOptions) => Effect<Access | Catch | Import | Mkdir | ReadFile | ReadWhole | Readdir | Rm | Write | WriteBytes | WriteFile | WriteUtf8File, 0, number>}
  */
 export const main = ({ env }) => {
     const build = history(_readBuild(env))
