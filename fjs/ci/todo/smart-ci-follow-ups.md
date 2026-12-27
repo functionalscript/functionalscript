@@ -19,7 +19,7 @@ manifest in 13 seconds.
 The [CI run 40016215099](https://github.com/functionalscript/functionalscript/actions/runs/40016215099)
 showed a concurrent push advancing `build-cache` before another job published,
 so that job's reports were lost. Publication now fetches and merges the remote
-tip in a temporary cache worktree and retries, with a limit of ten total push
+tip and retries, with a limit of ten total push
 attempts. Network operations use the source checkout's configured credentials;
 the source tree stays untouched.
 
@@ -37,7 +37,14 @@ the source tree stays untouched.
       these jobs took 58 to 119 seconds each. A shared lookup now skips
       test runners for jobs that passed on the same root tree.
 - [x] Use native Git for individual check lookups in `ci init`.
-- [ ] Measure cache addition cost at CI scale before changing the writer.
+- [x] Publish without checking out the cache branch.
+- [x] Measure cache addition cost at CI scale before changing the writer. In
+      66 successful runs of 2026-12-25 to 2026-12-27, with about 177,000
+      entries, `ci report` took a median of 44 to 50 seconds for the first
+      check of most Linux and ARM jobs and 14 for the job record. On macOS
+      Intel the job record took 136. The reader decodes the pack index in
+      JavaScript.
+- [ ] Add cache entries through native Git, as the coverage cache does.
 
 ### Related
 

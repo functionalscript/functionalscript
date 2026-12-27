@@ -24,8 +24,8 @@ export const openCoverageCache = (options, synchronize, commands) => {
     const local = history(open(options))
     const synchronized = historyStep(local, cache => {
         if (!synchronize) { return pureOk(() => pureOk(undefined)) }
-        const retry = () => step(openSync(options, cache.root), sync => sync())
-        return catchStep(openSync(options, cache.root), problem => mapStep(
+        const retry = () => step(openSync(cache.root), sync => sync())
+        return catchStep(openSync(cache.root), problem => mapStep(
             error(`CACHE ${cache.root}: initializing synchronization: ${errorMessage(problem)}`),
             () => retry))
     })
