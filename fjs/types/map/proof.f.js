@@ -115,4 +115,6 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(mapEntries(map).map(([key]) => key), mapEntries(original).map(([key]) => key).filter(key => key % 2 !== 0))
         for (let i = 0; i < 200; i += 1) { assertEq(mapGet(map, i), i % 2 === 0 ? undefined : i * 2) }
     },
+    // A node of no B-tree width is refused, not searched into `undefined`.
+    throw: { node: () => { mapGet(/** @type {any} */ ({ ...empty, numbers: [] }), 1) } },
 })

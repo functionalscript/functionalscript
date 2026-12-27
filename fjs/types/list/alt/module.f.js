@@ -3,32 +3,15 @@
  * first and joined once.
  *
  * Existing arrays are chunks of their own; cons items are singleton arrays.
- * The lazy chunk list leaves concatenations to the list driver's stack-safe
- * traversal.
+ * What follows the head of a concatenation waits in a list, so nested
+ * concatenations take no JavaScript calls.
  *
  * @module
  *
- * @import { List, NonEmpty, Thunk } from '../types.ts'
+ * @import { List, NonEmpty } from '../types.ts'
  */
 
-import { concat, next, trampoline } from '../module.f.js'
-
-/**
- * Preserve array leaves as individual values of the chunk list, including
- * empty arrays. Child chunks stay behind thunks, so nested concatenations
- * are walked by `next` rather than recursive JavaScript calls.
- *
- * @type {<T>(list: List<T>) => Thunk<readonly T[]>}
- */
-const chunks = list => () => {
-    const value = trampoline(list)
-    if (value === null) { return null }
-    if (value instanceof Array) { return [value] }
-    const tail = chunks(value.tail)
-    return 'head' in value
-        ? concat(chunks(value.head))(tail)
-        : { first: [value.first], tail }
-}
+import { trampoline } from '../module.f.js'
 
 /**
  * How many cells `list` has when it is a plain chain of cons cells, or `-1`
@@ -76,19 +59,39 @@ const halves = (list, n) => {
  */
 export const toArray = list => {
     // a plain chain of cons cells, the most common list built in a loop, is
-    // read without the chunk list's thunks
+    // read without its chunks
     const plain = plainLength(list)
     if (plain > 0) { return halves(/** @type {NonEmpty<any>} */ (list), plain)[0] }
     /** @typedef {typeof list extends List<infer T> ? T : never} T */
-    // the last first
-    /** @type {List<readonly T[]>} */
+    /** The chunks, the last first. @type {List<readonly T[]>} */
     let found = null
     let count = 0
-    let rest = next(chunks(list))
-    while (rest !== null) {
-        found = { first: rest.first, tail: found }
+    let rest = list
+    /** What follows `rest`, the nearest first. @type {List<List<T>>} */
+    let after = null
+    while (true) {
+        const value = trampoline(rest)
+        if (value === null) {
+            if (after === null) { break }
+            const n = /** @type {NonEmpty<List<T>>} */ (after)
+            rest = n.first
+            after = n.tail
+            continue
+        }
+        if (value instanceof Array) {
+            found = { first: value, tail: found }
+            count += 1
+            rest = null
+            continue
+        }
+        if ('head' in value) {
+            after = { first: value.tail, tail: after }
+            rest = value.head
+            continue
+        }
+        found = { first: [value.first], tail: found }
         count += 1
-        rest = next(rest.tail)
+        rest = value.tail
     }
     if (found === null) { return [] }
     return count === 1 ? found.first : halves(found, count)[0].toReversed().flat()

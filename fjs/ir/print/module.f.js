@@ -35,7 +35,9 @@
  * ([declared-shapes.md](../../../doc/sasha-gil/ir/declared-shapes.md))
  * lists them after that line, a line for each pattern as its mask and its
  * value: `owner: 0xffff000000000003/0x7ff9000000000002` for a word that
- * holds a count, and `free string: 0xffffffffffffffff/0x7ff0000000000008`
+ * holds a count, `made: 0xffff000000000003/0x7ff9000000000002` for an
+ * owner that a seal may make, `made: none` where it names none, which
+ * is not the same as no such line, where a seal may make every owner, and `free string: 0xffffffffffffffff/0x7ff0000000000008`
  * for a word of a variant that holds no address. A type with no tag names its
  * carrier alone, and a function that gives back a parameter says so after
  * its result: `-> builder, gives back b`. A function of an interface that
@@ -317,6 +319,7 @@ const showTypes = types => types.flatMap(([type, { variants, kind, carrier, dup,
     `        ${kind === undefined ? '' : `kind: ${kind}, `}carrier: ${carrier}${dup === undefined ? '' : `, dup: ${dup}`}${drop === undefined ? '' : `, drop: ${drop}`}${copy === undefined ? '' : `, copy: ${copy.join(' | ')}`}${literal === undefined ? '' : `, literal: ${literal.variant} by ${literal.module}.${literal.member}`}`,
     ...(shapes === undefined ? [] : [
         ...shapes.owners.map(p => `        owner: ${showPattern(p)}`),
+        ...(shapes.made === undefined ? [] : shapes.made.length === 0 ? ['        made: none'] : shapes.made.map(p => `        made: ${showPattern(p)}`)),
         ...shapes.free.map(([variant, mask, value]) => `        free ${variant}: ${showPattern([mask, value])}`),
     ]),
 ])

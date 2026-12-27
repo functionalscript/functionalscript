@@ -27,8 +27,11 @@
  */
 
 import { kinds, ref } from '../../l0/module.f.js'
+import { pairsOf, shapesOf } from '../claims/module.f.js'
+import { stock } from '../claims/stock.f.js'
+import { claim as stringClaim } from '../string/claim.f.js'
 import { patterns, v1EnabledTags } from '../string/short.f.js'
-import { REF_TAG, SHORT_BIGINT, STATIC_STRING, isStaticStringTerm, DYN_REF, FALSE, KIND, NULL, TRUE, UNDEFINED, blockTerm, isNumberTerm, isRefTerm } from '../box/module.f.js'
+import { REF_TAG, STATIC_STRING, isStaticStringTerm, DYN_REF, FALSE, KIND, NULL, TRUE, UNDEFINED, blockTerm, isNumberTerm, isRefTerm } from '../box/module.f.js'
 import { debugIface as debugHeap, iface as heap } from '../heap/module.f.js'
 import {
     and, assumed, bool, call, canon, constant, eq, f64, f64c, false_, float, fn, from_bits, hint, if_, int, let_,
@@ -73,19 +76,17 @@ const stringLiteral = { variant: 'string', module: 'String', member: 'make_strin
 /**
  * The words of `any` that the checker reads
  * ([declared-shapes.md](../../../../doc/sasha-gil/ir/declared-shapes.md)):
- * a word that holds a count is a dynamic reference, and the words of a
- * string and of a bigint that hold no address are the short strings, each
- * by its pattern, and the short bigint.
+ * what the components that every program links claim of it
+ * ([stock](../claims/stock.f.js)), and what this module counts. A word
+ * that holds a count is a dynamic reference of any nibble, the very test
+ * of `isRef` that `dup` and `drop` count by, so a reference that the host
+ * gives is an owner too. A seal makes an owner of a claimed nibble alone,
+ * and the words of a string and of a bigint that hold no address are the
+ * short strings, each by its pattern, and the short bigint.
  *
  * @type {Shapes}
  */
-const shapes = {
-    owners: [[REF_TAG, DYN_REF]],
-    free: [
-        ...patterns.map(([, mask, value]) => /** @type {const} */ (['string', mask, value])),
-        ['bigint', SHORT_BIGINT, SHORT_BIGINT],
-    ],
-}
+const shapes = { owners: [[REF_TAG, DYN_REF]], ...shapesOf(stock) }
 
 /**
  * The `any` that this module defines and its importers see: L0's Any with
@@ -195,7 +196,7 @@ const tagKind = nibbleKind(nanvmKinds)
  *
  * @type {readonly (readonly [bigint, bigint])[]}
  */
-export const stringNibbles = [[9n, 4n]]
+export const stringNibbles = pairsOf([stringClaim])
 
 /**
  * The kind of a reference's bits as NaNVM answers it: `Ref.kind_ref`, which

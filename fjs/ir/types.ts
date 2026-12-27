@@ -353,16 +353,22 @@ export type Free = readonly [variant: string, mask: bigint, value: bigint]
 /**
  * The words of a sealed type, as the module that defines it declares
  * them ([declared-shapes.md](../../doc/sasha-gil/ir/declared-shapes.md)):
- * `owners`, the patterns of the words that hold a count, and `free`, the
- * patterns of the words of a variant that hold no address. The checker
+ * `owners`, the patterns of the words that hold a count, every one that
+ * the type's `dup` and `drop` count, and `free`, the patterns of the words
+ * of a variant that hold no address. `made` are the owners that a `seal`
+ * may make of a new owner, each inside a pattern of `owners`; a type that
+ * names none may make every owner. So a word that the type counts and
+ * its module does not make, as a reference that a host gives, is an
+ * owner, which no pattern of `free` may hold, and is not in `made`. The checker
  * refuses a declaration that is not well formed, and a `seal` of the type
  * in the module that defines it whose word it cannot prove to be in one:
- * a new owner's in a pattern of `owners`, an address-free pack's in a
+ * a new owner's in a pattern of `made`, an address-free pack's in a
  * pattern of `free` of a variant that the target holds. A type that
  * declares none is checked as before.
  */
 export type Shapes = {
     readonly owners: readonly Pattern[]
+    readonly made?: readonly Pattern[]
     readonly free: readonly Free[]
 }
 

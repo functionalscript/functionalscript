@@ -10,7 +10,7 @@
  * @import { Entry, OrderedMap } from './types.ts'
  */
 
-import { set } from '../btree/set/module.f.js'
+import { insert } from '../btree/set/module.f.js'
 import { remove as btreeRemove } from '../btree/remove/module.f.js'
 import { values } from '../btree/module.f.js'
 import { fold } from '../list/module.f.js'
@@ -19,14 +19,15 @@ import { fold } from '../list/module.f.js'
 const keyCmp = a => ([b]) => a === b ? 0 : a < b ? -1 : 1
 
 /**
- * What `node` has for `name`, or `null`. It is `findValue` of
- * {@link keyCmp}, written for a string: it makes no function per lookup, and
+ * What `node` has for `name`, or `null`: {@link at} with both at once.
+ * It is `findValue` of {@link keyCmp}, written for a string: it makes no
+ * function per lookup, and
  * at each key asks first whether it is `name`, so two keys are ordered once
  * and not twice.
  *
  * @type {<T>(name: string, node: Tree<Entry<T>>) => T | null}
  */
-const valueAt = (name, node) => {
+export const lookup = (name, node) => {
     if (node === null) { return null }
     switch (node.length) {
         case 1: {
@@ -39,43 +40,47 @@ const valueAt = (name, node) => {
         }
         case 3: {
             const [left, [k, v], right] = node
-            return k === name ? v : valueAt(name, name < k ? left : right)
+            return k === name ? v : lookup(name, name < k ? left : right)
         }
         case 5: {
             const [left, [k0, v0], middle, [k1, v1], right] = node
             return k0 === name ? v0
-                : name < k0 ? valueAt(name, left)
+                : name < k0 ? lookup(name, left)
                 : k1 === name ? v1
-                : valueAt(name, name < k1 ? middle : right)
+                : lookup(name, name < k1 ? middle : right)
         }
         default: { throw ['not a B-tree node', node] }
     }
 }
 
 /** @type {(name: string) => <T>(map: OrderedMap<T>) => T | null} */
-export const at = name => map => valueAt(name, map)
-
-/** @type {<T>(reduce: Reduce<T>) => (entry: Entry<T>) => (map: OrderedMap<T>) => OrderedMap<T>} */
-const setReduceEntry = reduce => entry =>
-    set(keyCmp(entry[0]))(old => old === null ? entry : [old[0], reduce(old[1])(entry[1])])
+export const at = name => map => lookup(name, map)
 
 /** @type {<T>(reduce: Reduce<T>) => (name: string) => (value: T) => (map: OrderedMap<T>) => OrderedMap<T>} */
-export const setReduce =
-    reduce => name => value => setReduceEntry(reduce)([name, value])
+export const setReduce = reduce => name => value => map =>
+    insert(keyCmp(name), old => {
+        if (old === null) { return [name, value] }
+        const [k, v] = old
+        return [k, reduce(v)(value)]
+    }, map)
 
-/** @type {<T>(a: T) => (b: T) => T} */
-const replace = () => b => b
+/** `map` with `entry`, in place of the one of its name. @type {<T>(entry: Entry<T>, map: OrderedMap<T>) => OrderedMap<T>} */
+const put = (entry, map) => {
+    const [name] = entry
+    return insert(keyCmp(name), () => entry, map)
+}
+
+/** {@link setReplace} with all it takes at once. @type {<T>(name: string, value: T, map: OrderedMap<T>) => OrderedMap<T>} */
+export const replace = (name, value, map) => put([name, value], map)
 
 /** @type {(name: string) => <T>(value: T) => (map: OrderedMap<T>) => OrderedMap<T>} */
-export const setReplace =
-    name => value => setReduceEntry(replace)([name, value])
+export const setReplace = name => value => map => replace(name, value, map)
 
 /** @type {<T>(map: OrderedMap<T>) => List<Entry<T>>} */
 export const entries = values
 
 /** @type {<T>(entries: List<Entry<T>>) => OrderedMap<T>} */
-export const fromEntries =
-    fold(setReduceEntry(replace))(null)
+export const fromEntries = fold(entry => map => put(entry, map))(null)
 
 /** @type {(name: string) => <T>(map: OrderedMap<T>) => OrderedMap<T>} */
 export const remove =

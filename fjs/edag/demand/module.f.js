@@ -143,21 +143,16 @@ export const demandedAfter = (exp, required, available, selected = []) =>
 
 /**
  * Length of the shortest required prefix whose remaining suffix is demanded in
- * order by the result. Retained roots establish their eager dependencies once;
- * unsuccessful demand trials keep their newly matched values local. Primitive
- * occurrences remain in the prefix because they cannot name computations.
- * Previously completed roots supply the same eager-dependency guarantee as
- * the optional established values accepted by demandsInOrder.
+ * order by the result. `before` has, for each required value, what is
+ * established before it: the caller's own values, and the required ones ahead
+ * of it with their eager dependencies. Unsuccessful demand trials keep their
+ * newly matched values local. Primitive occurrences remain in the prefix
+ * because they cannot name computations.
  *
- * @type {(exp: Exp, required: readonly Exp[], established?: readonly Exp[], selected?: readonly (readonly [Exp, boolean])[]) => number}
+ * @type {(exp: Exp, required: readonly Exp[], before: readonly RefMap[], selected?: readonly (readonly [Exp, boolean])[]) => number}
  */
-export const requiredPrefixLength = (exp, required, established = [], selected = []) => {
+export const requiredPrefixLength = (exp, required, before, selected = []) => {
     let index = required.reduce((/** @type {number} */ start, value, at) => value instanceof Array ? start : at + 1, 0)
-    if (index === required.length) { return index }
-    let available = establish(establish(empty, [...established, ...selected.map(([test]) => test)]), required.slice(0, index))
-    while (!demandsFrom(exp, required, index, available, selected)) {
-        available = establish(available, [required[Number(index)]])
-        index += 1
-    }
+    while (index < required.length && !demandsFrom(exp, required, index, before[Number(index)], selected)) { index += 1 }
     return index
 }

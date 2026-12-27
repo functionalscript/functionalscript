@@ -53,6 +53,10 @@ export const proof = {
 
             m = setReduce((/** @type {number} */a) => (/** @type {number} */b) => a + b)('a')(43)(m)
             assertEq(at('a')(m), 44)
+
+            // a name that the map has not takes the value as it is
+            m = setReduce((/** @type {number} */a) => (/** @type {number} */b) => a + b)('new')(5)(m)
+            assertEq(at('new')(m), 5)
         },
         () => {
             let m = setReplace('x')(12)(null)

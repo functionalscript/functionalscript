@@ -141,6 +141,9 @@ export const matches = ([zero, one], [mask, value]) => ((zero | one) & mask) ===
 /** Whether no word is in both patterns: a bit that both masks read, which their values have differently. @type {(a: Pattern, b: Pattern) => boolean} */
 export const excludes = ([am, av], [bm, bv]) => (am & bm & (av ^ bv)) !== 0n
 
+/** Whether every word of the pattern `a` is in `b`: `a` reads each bit that `b` reads, and has it as `b` does. @type {(a: Pattern, b: Pattern) => boolean} */
+export const inside = ([am, av], [bm, bv]) => (bm & ~am) === 0n && (av & bm) === bv
+
 /** A pattern as a message shows it. @type {(p: Pattern) => string} */
 const shown = ([mask, value]) => `0x${mask.toString(16)}/0x${value.toString(16)}`
 
@@ -148,6 +151,8 @@ const shown = ([mask, value]) => `0x${mask.toString(16)}/0x${value.toString(16)}
  * Why a declaration of shapes is not well formed, or `null`: each mask and
  * value fits the carrier, a value sets no bit outside its mask, each
  * variant is one of the type's, a type that `owns` declares an owner,
+ * each pattern of `made` is inside one of `owners`, so that a seal makes
+ * no owner that the type does not count,
  * each pattern of `free` excludes each of `owners`, so that a word of
  * `free` is never an owner, and each pattern of `free` excludes each of
  * another variant, so that a word of `free` is of one variant. Two
@@ -157,7 +162,7 @@ const shown = ([mask, value]) => `0x${mask.toString(16)}/0x${value.toString(16)}
  *
  * @type {(shapes: Shapes, of: Of) => string | null}
  */
-export const malformed = ({ owners, free }, { variants, bits, owns }) => {
+export const malformed = ({ owners, made = [], free }, { variants, bits, owns }) => {
     const carrier = (1n << BigInt(bits)) - 1n
     /** @type {(p: Pattern) => string | null} */
     const bad = p => {
@@ -181,6 +186,7 @@ export const malformed = ({ owners, free }, { variants, bits, owns }) => {
     const found = [
         owns && owners.length === 0 ? 'a counted type with a variant that is not copy declares an owner' : null,
         ...owners.map(bad),
+        ...made.map(p => bad(p) ?? (owners.some(o => inside(p, o)) ? null : `the made owner ${shown(p)} is inside no owner's pattern`)),
         ...free.map(badFree),
     ]
     const first = found.find(x => x !== null)
@@ -199,7 +205,8 @@ export const isFree = ({ free }, held, x) => {
 }
 
 /**
- * Whether the word of a new owner is provably one of `owners`: the
+ * Whether the word of a new owner is provably one of `made`, or of
+ * `owners` where the type names no `made`: the
  * literal `tag` ORed with an 8-aligned address of `width` bits, whose
  * bits from 3 to `width - 1` the call gives and nothing here knows. A
  * width that is no 4 to 64, and a tag with a bit in the address's place,
@@ -210,13 +217,13 @@ export const isFree = ({ free }, held, x) => {
  *
  * @type {(shapes: Shapes, tag: bigint, width: bigint) => boolean}
  */
-export const isOwner = ({ owners }, tag, width) => {
+export const isOwner = ({ owners, made = owners }, tag, width) => {
     if (width < 4n || width > 64n) { return false }
     const address = (1n << width) - 8n
     if ((tag & address) !== 0n) { return false }
     /** @type {Known} */
     const k = [all ^ (tag | address), tag & (all ^ address)]
-    return owners.some(p => matches(k, p))
+    return made.some(p => matches(k, p))
 }
 
 /**
