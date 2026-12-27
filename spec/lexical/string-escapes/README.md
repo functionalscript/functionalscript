@@ -9,23 +9,23 @@ not part of the value, and every output writes the string between double quotes.
 
 ## Escape Sequences
 
-| Escape | Denotes | Quotes |
-|--------|---------|--------|
-| `\"` | `"` | both |
-| `\'` | `'` | single only |
-| `\\` | `\` | both |
-| `\/` | `/` | both |
-| `\b`, `\f`, `\n`, `\r`, `\t` | backspace, form feed, line feed, carriage return, tab | both |
-| `\v` | U+000B, vertical tab | single only |
-| `\xHH` | exactly two hexadecimal digits: a UTF-16 code unit from U+0000 through U+00FF | single only |
-| `\uXXXX` | the UTF-16 code unit `XXXX` | both |
-| `\u{…}` | a code point ([below](#braced-unicode-escapes)) | both |
+| Escape | Denotes | Double quotes | Single quotes |
+|--------|---------|:-------------:|:-------------:|
+| `\"` | `"` | ✓ | ✓ |
+| `\'` | `'` | — | ✓ |
+| `\\` | `\` | ✓ | ✓ |
+| `\/` | `/` | ✓ | ✓ |
+| `\b`, `\f`, `\n`, `\r`, `\t` | backspace, form feed, line feed, carriage return, tab | ✓ | ✓ |
+| `\v` | U+000B, vertical tab | — | ✓ |
+| `\xHH` | exactly two hexadecimal digits: a UTF-16 code unit from U+0000 through U+00FF | — | ✓ |
+| `\uXXXX` | the UTF-16 code unit `XXXX` | ✓ | ✓ |
+| `\u{…}` | a code point ([below](#braced-unicode-escapes)) | ✓ | ✓ |
 
 Hexadecimal digits may use either case. A single-quoted string comes out
 between double quotes:
 
-| Single quotes | Double quotes |
-|---------------|---------------|
+| Source | Output |
+|--------|--------|
 | `'it\'s'` | `"it's"` |
 | `'\x41'` | `"A"` |
 | `'\v'` | `"\u000b"` |
