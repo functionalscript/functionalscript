@@ -21,7 +21,7 @@ export const call = run => ({ kind: 'call', run })
  * @param {(value: T) => Task<U>} next
  * @returns {Task<U>}
  */
-export const bind = (first, next) => ({ kind: 'bind', first, next: value => next(/** @type {T} */ (value)) })
+export const bind = (first, next) => ({ kind: 'bind', first, next: /** @type {(value: unknown) => Task<U>} */ (next) })
 
 /**
  * Take the next `count` numbers of the run's supply: the result is the
