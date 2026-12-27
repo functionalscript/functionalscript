@@ -1346,7 +1346,7 @@ const outside = () => null
  *
  * @type {(context: _Context, capture: (b: BindingId) => Result<_Meaning, string>) => (entry: readonly [string, FastFunction, Signature]) => Result<readonly [string, Fn], string>}
  */
-const lowerFn = ({ functions, imports, constants, prepared, closureOf, functionOf, framed, outline, represent }, capture) => ([name, f, { params, result }]) => {
+const lowerFn = ({ functions, imports, constants, prepared, closureOf, functionOf, framed, outline, represent, trusted }, capture) => ([name, f, { params, result }]) => {
     /** @type {(message: string) => Result<never, string>} */
     const no = message => error(`${name}: ${message}`)
     if (f.rest !== null) { return no('a rest parameter is not in this slice') }
@@ -1365,7 +1365,7 @@ const lowerFn = ({ functions, imports, constants, prepared, closureOf, functionO
         ...(f.self === null ? [] : [/** @type {const} */ ([f.self, functionOf(name, f)])]),
         ...captured[1],
     ]
-    const body = block(value, { ir: { name, locals: params, result, functions, imports, constants, prepared }, bindings, outer: outside, imported: outside, depth: 0, loops: [], inlining: [], building: [], module, closureOf, framed, outline, represent }, f.body, ['return'])
+    const body = block(value, { ir: { name, locals: params, result, functions, imports, constants, prepared }, bindings, outer: outside, imported: outside, depth: 0, loops: [], inlining: [], building: [], module, closureOf, framed, outline, represent, trusted }, f.body, ['return'])
     return body[0] === 'error' ? body : ok([name, fn(params, result, body[1])])
 }
 
@@ -1404,7 +1404,7 @@ const restOf = (how, args, p) => {
  *
  * @type {(context: _Context, module: (v: Value) => Result<_Meaning, string>) => (entry: readonly [FastFunction, _Closure]) => Result<readonly [string, Fn], string>}
  */
-const lowerClosure = ({ functions, imports, constants, prepared, closureOf, framed, outline, represent }, module) => ([f, c]) => {
+const lowerClosure = ({ functions, imports, constants, prepared, closureOf, framed, outline, represent, trusted }, module) => ([f, c]) => {
     const self = get('#self')
     const args = get('#args')
     const g = c.group
@@ -1439,7 +1439,7 @@ const lowerClosure = ({ functions, imports, constants, prepared, closureOf, fram
     const locals = [...params, ...(g === undefined ? [] : [/** @type {const} */ (['#group', array])]), ...names.map(k => /** @type {const} */ ([k, any])), ...(f.rest === null ? [] : [/** @type {const} */ ([restName, array])])]
     const ir = { name: c.code, locals, result: any, functions, imports, constants, prepared }
     const depth = locals.length - params.length - (g === undefined ? 0 : 1)
-    const body = block(value, { ir, bindings, outer: outside, imported: outside, depth, loops: [], inlining: [], building: [], module, closureOf, framed, outline, represent }, f.body, ['return'])
+    const body = block(value, { ir, bindings, outer: outside, imported: outside, depth, loops: [], inlining: [], building: [], module, closureOf, framed, outline, represent, trusted }, f.body, ['return'])
     if (body[0] === 'error') { return body }
     const inner = f.rest === null ? body[1] : let_(restName, restOf(arrayBuilderOf(imports), args, f.parameters.length), body[1])
     const lets = items.reduceRight((x, t, k) => let_(names[Number(k)], t, x), inner)
@@ -1457,7 +1457,7 @@ const lowerClosure = ({ functions, imports, constants, prepared, closureOf, fram
  *
  * @type {(context: _Context, capture: (b: BindingId) => Result<_Meaning, string>, importOf: (v: Value) => _Import | null) => (name: string, v: Value) => Result<readonly [string, ConstantOf<Term>], string>}
  */
-const lowerConstant = ({ functions, imports, constants, prepared, closureOf }, capture, importOf) => (name, v) => {
+const lowerConstant = ({ functions, imports, constants, prepared, closureOf, trusted }, capture, importOf) => (name, v) => {
     /** @type {_Scope} */
     const scope = {
         ir: { name, locals: [], functions, imports, constants, prepared },
@@ -1473,6 +1473,7 @@ const lowerConstant = ({ functions, imports, constants, prepared, closureOf }, c
         building: [],
         module: ofModule(imports, capture),
         closureOf,
+        trusted,
     }
     const x = value(scope, v)
     if (x[0] === 'error') { return x }
@@ -1779,6 +1780,7 @@ const lowerLoops = (signatures, runtime) => ({ statements, exit }, imports) => {
         ],
         imports: interfaces,
         closureOf, functionOf,
+        trusted: runtime?.trusted === true,
         /** @type {(b: BindingId) => boolean} */
         framed: b => idHas(framedOnes, b),
         ...(represented === null ? {} : { represent: represented.of }),
