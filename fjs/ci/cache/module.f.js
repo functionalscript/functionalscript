@@ -281,15 +281,20 @@ const record = (env, text) => {
     })
 }
 
-/** A job success needs no per-check initialization. Only the event's tree and job ID identify it.
+/** A job success needs no per-check initialization. Only the event's tree and job ID identify it. @param {Env} env */
+const jobText = env => {
+    const id = env.GITHUB_JOB ?? ''
+    const prepared = step(configuredJob(id), () => sourceTree(env))
+    return mapStep(prepared, ({ tree }) => stringifySorted(jobManifest(tree, id)))
+}
+
+/** Record this run's job, or one check from the manifest that init saved.
  * @type {(options: NodeProgramOptions) => Effect<NodeOp, 0, number>}
  */
 export const report = ({ env, args: [check] }) => {
-    const id = env.GITHUB_JOB ?? ''
-    const text = check === 'job'
-        ? mapStep(step(configuredJob(id), () => sourceTree(env)), ({ tree }) => stringifySorted(jobManifest(tree, id)))
-        : readUtf8File(join(manifestDirectory(env), `${check}.json`))
-    return exitStep(step(text, content => record(env, content)))
+    const text = check === 'job' ? jobText(env) : readUtf8File(join(manifestDirectory(env), `${check}.json`))
+    const added = step(text, content => record(env, content))
+    return exitStep(added)
 }
 
 /** Cache subcommands, alongside the existing argument-free CI generator. @type {DocumentedCommands<NodeOp>} */

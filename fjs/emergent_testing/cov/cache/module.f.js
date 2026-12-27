@@ -177,8 +177,10 @@ export const open = options => {
         root,
         prepare,
         lookup: entries => entries.length === 0 ? pureOk([]) : step(inventory(dir), found => lookup(dir, entries.map(fileOf), found.objects)),
-        saveMany: entries => entries.length === 0
-            ? pureOk(undefined)
-            : save({ dir, message, ident: step(authorOf(dir, options), author => identity(dir, author)), present: inventory(dir) }, entries.map(fileOf)),
+        saveMany: entries => {
+            if (entries.length === 0) { return pureOk(undefined) }
+            const ident = step(authorOf(dir, options), author => identity(dir, author))
+            return save({ dir, message, ident, present: inventory(dir) }, entries.map(fileOf))
+        },
     }))
 }
