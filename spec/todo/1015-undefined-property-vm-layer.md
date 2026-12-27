@@ -12,7 +12,7 @@ direct `Object.hasOwn` proposal is withdrawn; its replacement is the
 [`entry` helper](../property-access/entries/README.md) and `hasEntry` beside it.
 
 A representation choice cannot answer that source pattern differently merely
-because the VM calls a property absent. The [compatibility principles](../principles/README.md)
+because the VM calls a property absent. The [compatibility principles](../principles/compatibility/README.md)
 fix successful observations; the representation is an implementation choice
 within that constraint, not a competing source semantics.
 

@@ -140,7 +140,7 @@ const b = a.x;
 export default (b, a.length);
 ```
 
-The [failure contract](../../principles/README.md#failure-is-one-outcome)
+The [failure contract](../../principles/failure/README.md)
 governs execution: each operand's success is established before the result is
 revealed, in no promised order beyond that.
 

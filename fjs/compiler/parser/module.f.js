@@ -196,7 +196,7 @@ const reservedWord = foldError('reserved word')
  * conversion is an operator, whose fixed set of operands the compiler
  * checks, and an extra or spread argument says more than the conversion
  * does — `Number(s, 16)` reads as a radix JavaScript ignores
- * ([spec: operators and functions](../../../spec/principles/README.md#operators-and-functions)).
+ * ([spec: operators and functions](../../../spec/principles/operators-and-functions/README.md)).
  * `Number()` is `0`, and is read as the literal, {@link conversion}, as
  * `String()` is the empty string. `Boolean()` converts `undefined` through
  * the runtime body. `BigInt` requires one operand.
@@ -446,7 +446,7 @@ const isConversionWord = name => name === 'Boolean' || name === 'Number' || name
 /**
  * Whether a call statement's value is a call: of any value but the word of
  * a conversion, `Number(x)` and `String(x)` being operators
- * ([spec: operators and functions](../../../spec/principles/README.md#operators-and-functions)),
+ * ([spec: operators and functions](../../../spec/principles/operators-and-functions/README.md)),
  * read here as the word alone, as {@link conversion} reads it; a guarded
  * call, `f?.(x)`; or a chain whose last step is a call, `a?.b(x)`,
  * {@link endsInCall}. A group is no node, so `(f(x))` is the call it holds.

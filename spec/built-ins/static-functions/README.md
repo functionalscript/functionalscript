@@ -26,7 +26,7 @@ Each static function is a value, as in JavaScript: passed, compared, read as
 
 - **A call takes any number of arguments,** as in JavaScript, since a value is a
   function, not an operator: `Number.isInteger(1, 2)` is `true`
-  ([operators and functions](../../principles/README.md#operators-and-functions)).
+  ([operators and functions](../../principles/operators-and-functions/README.md)).
 - **Both spellings of the read** are that value: `Object.is` and `Object["is"]`.
 - **A call of it, guarded or not,** `Object.is?.(a, b)`, is a call of that value.
 
@@ -99,7 +99,7 @@ FunctionalScript in the common runtime; no native URI encoder is needed.
 |------|--------|
 | `encodeURIComponent('a/雪 😀')` | `'a%2F%E9%9B%AA%20%F0%9F%98%80'` |
 | `encodeURIComponent()` | `'undefined'` |
-| an unpaired UTF-16 surrogate | fails; the payload follows the [failure equivalence](../../principles/README.md#failure-is-one-outcome) |
+| an unpaired UTF-16 surrogate | fails; the payload follows the [failure equivalence](../../principles/failure/README.md) |
 
 - Its `length` is 1; additional arguments are evaluated and ignored.
 - It can be saved in a binding, passed as a callback, or called through optional
@@ -363,7 +363,7 @@ Each read reaches the graph as the node of its name, `['Object.is']` or
   them, and the text `String(Object.entries)` is
   `function entries() { [native code] }`, the NativeFunction syntax ECMAScript
   requires of a built-in, there being no EDAG to render
-  ([function source](../../principles/README.md#function-source-representation-exception)).
+  ([function source](../../principles/function-text/README.md)).
 - **Bodies:** the others, `Object.keys`, `Object.values`, `Object.fromEntries`,
   `Math.log2`, `Math.fround` and `Math.round` among them.
 

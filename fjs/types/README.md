@@ -89,6 +89,7 @@ easier to read.
 |[`string_set`](./string_set/)      |A set of strings, traversed in order.                                                     |
 |[`set`](./set/)                    |A persistent SameValueZero set with stable first-insertion order and deduplication.       |
 |[`map`](./map/)                    |Persistent mixed-key lookup, updates, deletion and insertion-ordered entries.              |
+|[`index_map`](./index_map/)        |A map from small whole numbers, such as those given to names, which compares no keys.       |
 |[`ref_map`](./ref_map/)            |The empty reference map: a reference found in `O(log n)`, which `===` alone cannot do.    |
 |[`sorted_list`](./sorted_list/)    |Merging, intersecting and searching sorted lists.                                         |
 |[`sorted_set`](./sorted_set/)      |A set held as a sorted array: `union`, `intersect`, `has`.                                |

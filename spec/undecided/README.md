@@ -39,4 +39,4 @@ feature's page in the specification when it comes in.
 ## Reference
 
 - [Refused constructs](../todo/refused-constructs.md)
-- [Principles](../principles/README.md): the language is a whitelist
+- [Principles](../principles/compatibility/README.md): the language is a whitelist

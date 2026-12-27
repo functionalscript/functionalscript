@@ -208,6 +208,12 @@ impl<R: Read, O: Write, E: Write> Native<R, O, E> {
                 let data = decode_bytes(argument(payload, 1, "data")?)?;
                 Ok(answer(files::write_file(&path, &data), encode_nothing))
             }
+            "writeUtf8File" => {
+                arity(payload, 2)?;
+                let path = decode_string(argument(payload, 0, "path")?)?;
+                let text = decode_string(argument(payload, 1, "text")?)?;
+                Ok(answer(files::write_utf8_file(&path, &text), encode_nothing))
+            }
             "writeBytes" => {
                 arity(payload, 3)?;
                 let path = decode_string(argument(payload, 0, "path")?)?;
@@ -642,6 +648,7 @@ mod test {
             thrown("writeBytes", [path(), string_any("0"), hi()]),
             "not a number"
         );
+        assert_eq!(thrown("writeUtf8File", [path(), hi()]), "not a string");
         assert_eq!(thrown("rm", [Nullish::Null.to_any()]), "not a string");
     }
 
@@ -689,6 +696,11 @@ mod test {
             names(ok(perform("readdir", [root, recursive(true)]))),
             ["a", "b", "f", "c"]
         );
+        assert_eq!(
+            ok(perform("writeUtf8File", [at("f"), string_any("hi")])),
+            undefined()
+        );
+        assert_eq!(ok(perform("readFile", [at("f")])), hi());
         assert_eq!(ok(perform("rm", [at("f")])), undefined());
 
         let missing = perform("readFile", [at("f")]).unwrap();

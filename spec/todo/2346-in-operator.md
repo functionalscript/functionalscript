@@ -11,7 +11,7 @@ FunctionalScript has no `in`. `"a" in o` is a compilation error, and the
 previous version of this record made the refusal permanent, for two reasons:
 answering for own entries only gives `"toString" in {}` a different result
 than JavaScript's `true`, which breaks the first rule of the
-[principles](../principles/README.md); and a dynamic key, `k in o`, cannot be
+[principles](../principles/compatibility/README.md); and a dynamic key, `k in o`, cannot be
 refused at compile time the way the read `o.toString` is.
 
 Both reasons hold for the operator JavaScript has, and neither holds for the
@@ -66,7 +66,7 @@ inventory already. An index-like string, `"0"`, is an ordinary key.
 own: `true` for an enumerable own entry, one holding `undefined` included,
 `false` otherwise. For `null`, `undefined` and every
 primitive it throws, as JavaScript's `TypeError` does; the thrown value's
-text is free, since [failure is one outcome](../principles/README.md#failure-is-one-outcome).
+text is free, since [failure is one outcome](../principles/failure/README.md).
 This is JavaScript's answer for every value the language can build: a
 FunctionalScript value owns no non-enumerable string key outside the
 inventory, and the chain adds only inventory names, so for an admitted key

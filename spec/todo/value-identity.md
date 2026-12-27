@@ -24,7 +24,7 @@ separately written functions of equal content to share an identity. The
 wider proposal below includes alias splitting and canonicalization choices
 that remain open.
 
-The proposed exception to rule 2 concerns object and function references. On a non-CAVM, the result of `Object.is(a, b)` is *unspecified* subject to one bound. **A `true` result implies equal content.** Different content therefore always compares `false`. A `false` result is inconclusive, even for `Object.is(x, x)` on a single variable holding a reference. Neither result promises what a later comparison will return. Whether or where an alias splits stays open. On a CAVM, content determines the answer for a fixed semantics version. [Language principles](../principles/README.md) · [Decision on alias splitting](https://github.com/functionalscript/functionalscript/pull/4076#issuecomment-7078093043) · [Language-design proposal](https://github.com/functionalscript/functionalscript/pull/4080)
+The proposed exception to rule 2 concerns object and function references. On a non-CAVM, the result of `Object.is(a, b)` is *unspecified* subject to one bound. **A `true` result implies equal content.** Different content therefore always compares `false`. A `false` result is inconclusive, even for `Object.is(x, x)` on a single variable holding a reference. Neither result promises what a later comparison will return. Whether or where an alias splits stays open. On a CAVM, content determines the answer for a fixed semantics version. [Language principles](../principles/compatibility/README.md) · [Decision on alias splitting](https://github.com/functionalscript/functionalscript/pull/4076#issuecomment-7078093043) · [Language-design proposal](https://github.com/functionalscript/functionalscript/pull/4080)
 
 The practical example is running the serialized program on another VM. The compiler's `.edag.data.js` output retains the comparison and its operands. Executing that graph on a CAVM gives `true` because both records have the same ordered content. If the first execution writes its result to `.json` or `.data.js`, loading that value gives the original `false`. [Program and value outputs](../command-line/output/README.md#evaluation-and-projection)
 
@@ -44,7 +44,7 @@ For example, build two separate graphs by starting with a leaf and wrapping each
 
 Primitive comparisons keep their `Object.is` semantics on every executor, including `Object.is(NaN, NaN)` returning `true` and `Object.is(0, -0)` returning `false`.
 
-Identity-sensitive operations include reference-map lookup, reference comparisons with `===`, and array `includes`. If a branch depends on allocation identity, its result can vary across executors even in a program with no I/O or mutation. [Reference map](#reference-map) · [Language principles](../principles/README.md)
+Identity-sensitive operations include reference-map lookup, reference comparisons with `===`, and array `includes`. If a branch depends on allocation identity, its result can vary across executors even in a program with no I/O or mutation. [Reference map](#reference-map) · [Language principles](../principles/compatibility/README.md)
 
 ### Ordered structural equality and its pattern instruction
 
@@ -101,7 +101,7 @@ Test the properties the algorithm promises. For the grammar-rule map, run the ge
 
 - [x] **Allocation identity (language decision).** The language designer approved this proposal. [Approval](https://github.com/functionalscript/functionalscript/pull/4111#issuecomment-7135356529) · [Language-design approval](../../doc/DESIGN.md#new-language-features-start-with-a-todo)
 - [ ] **Reconcile the published contract after approval.**
-  - Record the rule 2 exception and its effects on branches and exported results in the [language principles](../principles/README.md) and [compatibility tracker](../../todo/fjs-javascript-compatibility.md#one-authoritative-contract).
+  - Record the rule 2 exception and its effects on branches and exported results in the [language principles](../principles/compatibility/README.md) and [compatibility tracker](../../todo/fjs-javascript-compatibility.md#one-authoritative-contract).
   - Update the [reference-map API](../built-ins/reference-map/README.md) and its [cross-run guarantee](../built-ins/reference-map/README.md#only-a-mapping). A lookup returns the newest write whose key comparison succeeds. A previously written key can miss, and answers can differ across executors or runs.
   - Update the [helper identity decision](../design/object-identity.md#decisions) and [function identity examples](../functions/names-and-identity/README.md) to reflect each approved change. The implemented function rule already permits separately written functions of equal content to compare equal. The earlier recognized-helper decision is recorded separately.
 - [ ] **Closure folding (language decision).** Decide the CAVM's versioned canonical code/frame rules and the separate [map identity question](#map-identity). Record which prior identity decisions this supersedes and publish examples of CAVM equality.

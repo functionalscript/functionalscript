@@ -42,7 +42,7 @@ Native execution has these limits:
   exhaust its resources sooner.
 - Compiled functions carry EDAG-derived text. A native function without
   associated text is refused when conversion requests it
-  ([function-source exception](../../principles/README.md#function-source-representation-exception)).
+  ([function-source exception](../../principles/function-text/README.md)).
 
 ## Examples
 

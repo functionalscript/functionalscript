@@ -18,7 +18,7 @@
  */
 
 import { exitValues, freeBindings, freeLoopBindings, someBlock } from '../../control/module.f.js'
-import { concat } from '../../../../types/list/module.f.js'
+import { concat, prepend } from '../../../../types/list/module.f.js'
 import { toArray } from '../../../../types/list/alt/module.f.js'
 import { mapOperator, operatorOperands } from '../../module.f.js'
 import { bind, call, done, run } from '../../task/module.f.js'
@@ -76,7 +76,7 @@ const loopTransfers = loop => {
         if (exit[0] === 'return' || exit[0] === 'break' || exit[0] === 'continue') { transfers = { first: exit, tail: transfers } }
         const children = block.statements.flatMap(statement => statement[0] === 'block' ? [statement[2]]
             : statement[0] === 'if' ? [statement[3], statement[4]] : [])
-        pending = children.reduceRight((tail, first) => ({ first, tail }), tail)
+        pending = prepend(children, tail)
     }
     return toArray(transfers).toReversed()
 }
@@ -276,8 +276,7 @@ const preparedLoops = owned => {
     const occurrences = toArray(owned.loops)
     const bySource = fromEntries(occurrences.map(info => /** @type {const} */ ([info.source, info.loop])))
     /** @type {(links: Link<Loop> | null) => Link<Loop> | null} */
-    const mapped = links => toArray(links).map(loop => assertNotNullish(mapGet(bySource, loop)))
-        .reduceRight((/** @type {Link<Loop> | null} */ tail, first) => ({ first, tail }), null)
+    const mapped = links => prepend(toArray(links).map(loop => assertNotNullish(mapGet(bySource, loop))), null)
     return occurrences.map(info => ({ ...info, ancestors: mapped(info.ancestors), owners: mapped(info.owners) }))
 }
 

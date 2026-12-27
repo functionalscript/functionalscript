@@ -48,7 +48,7 @@ const firstFailure = (graph, expected, runtime) => {
 /**
  * Every represented executor fails, before and after conversion. Which
  * failure is met first is no observation
- * ([spec](../../../../spec/principles/README.md#failure-is-one-outcome)).
+ * ([spec](../../../../spec/principles/failure/README.md)).
  *
  * @type {(graph: Exp, runtime?: Runtime) => void}
  */

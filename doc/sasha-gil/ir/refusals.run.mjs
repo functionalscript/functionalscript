@@ -26,9 +26,8 @@ import { lower, lowerMade } from '../../../fjs/ir/from_fast/module.f.js'
 import { l1Runtime, l1Whole, sourceOf } from '../../../fjs/ir/from_fast/testlib.f.js'
 import { errorTable } from '../../../fjs/ir/from_fast/link/module.f.js'
 import { readL1 } from '../../../fjs/ir/from_fast/bundle/module.mjs'
-import { lifetime } from '../../../fjs/ir/lifetime/module.f.js'
-import { check } from '../../../fjs/ir/check/module.f.js'
 import { valueExport } from '../../../fjs/ir/from_fast/values/module.f.js'
+import { chainOf, staged, wasmChecked } from '../../../fjs/ir/pipeline/module.f.js'
 import { emit } from '../../../fjs/ir/wasm/module.f.js'
 import { write } from '../../../fjs/media/wasm/binary/write/module.f.js'
 import { contractFactory } from '../../../fjs/ir/host/js/module.mjs'
@@ -164,7 +163,9 @@ const run = async (at, main, wrap, inputs) => {
     try {
         const graph = take('resolve', await runNodeEffect(resolve(wrapper)))
         const lowered = take('lower', lowerMade({}, runtime)(take('FAST', toFast(graph))))
-        const bytes = Uint8Array.from(write(emit(take('check', check(take('lifetime', lifetime(lowered.module)))), true, false)))
+        const ready = staged(chainOf(wasmChecked))(lowered.module)
+        if (ready[0] === 'error') { throw new Refused(...ready[1]) }
+        const bytes = Uint8Array.from(write(emit(ready[1], true, false)))
         wrappers = wrappers + 1
         /** @type {() => unknown} */
         const f = await import(`${pathToFileURL(wrapper).href}?${wrappers}`).then(m => () => m.main, e => () => { throw e })

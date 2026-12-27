@@ -31,7 +31,7 @@
  *
  * @module
  *
- * @import { NodeProgram, Mkdir, Readdir, ReadWhole, Rm, WriteBytes, WriteFile } from '../../../effects/node/types.ts'
+ * @import { NodeProgram, Mkdir, Readdir, ReadWhole, Rm, WriteBytes, WriteFile, WriteUtf8File } from '../../../effects/node/types.ts'
  * @import { Effect, IoChannel } from '../../../effects/types.ts'
  * @import { Write } from '../../../effects/common/types.ts'
  * @import { Module } from '../../../media/wasm/types.ts'
@@ -131,7 +131,7 @@ const check = (from, samples) => step(readWhole(from), chunks => {
  * sample's WAT to `watDirectory`, making each directory first, then removes
  * any other WAT there.
  *
- * @type {(to: string, watDirectory: string, samples: readonly string[]) => (checked: _Checked) => Effect<Mkdir | WriteFile | WriteBytes | Rm | Readdir, void, IoChannel>}
+ * @type {(to: string, watDirectory: string, samples: readonly string[]) => (checked: _Checked) => Effect<Mkdir | Rm | WriteBytes | WriteFile | WriteUtf8File | Readdir, void, IoChannel>}
  */
 const save = (to, watDirectory, samples) => ({ chunks, wats }) => {
     const madeTo = mkdir(parent(to), { recursive: true })
@@ -146,7 +146,7 @@ const save = (to, watDirectory, samples) => ({ chunks, wats }) => {
  * in `watDirectory`, making each directory first, then removes any other WAT
  * there.
  *
- * @type {(from: string, to: string, watDirectory: string, samples: readonly string[]) => Effect<ReadWhole | Mkdir | WriteFile | WriteBytes | Rm | Readdir, void, IoChannel>}
+ * @type {(from: string, to: string, watDirectory: string, samples: readonly string[]) => Effect<ReadWhole | Mkdir | Rm | WriteBytes | WriteFile | WriteUtf8File | Readdir, void, IoChannel>}
  */
 export const publish = (from, to, watDirectory, samples) =>
     step(check(from, samples), save(to, watDirectory, samples))

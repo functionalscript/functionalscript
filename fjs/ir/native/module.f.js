@@ -27,6 +27,9 @@
  * - **`stringBefore` takes two strings and answers whether the first sorts
  *   before the second**: `<` of two strings, unit by unit, a proper prefix
  *   first.
+ * - **`arrayIndexOf` takes an array, a value that is no bigint and no
+ *   function, and an index as a float**, and answers the first index from it
+ *   on whose item is the value by `===`, or -1, as a float.
  * - **`stringToNumber` takes a string and answers a float**, the number its
  *   text spells, and **`stringToBigInt`** the bigint, of which a program's
  *   bigint literal is made (which may fail past NaNVM's size limit). **`bigintToString` takes a bigint and answers an owned
@@ -50,6 +53,12 @@
 
 import { any, string } from '../l0/module.f.js'
 import { bool, f64, mayFail, only, signature } from '../module.f.js'
+
+/** An array. */
+const array = only(any, 'array')
+
+/** What `arrayIndexOf` looks for: any value but a bigint and a function. */
+const sought = only(any, 'undefined', 'null', 'boolean', 'number', 'string', 'array', 'object')
 
 /** A bigint. */
 const bigint = only(any, 'bigint')
@@ -75,6 +84,7 @@ export const native = {
         ['stringToNumber', signature([['s', string]], f64)],
         ['stringEqual', signature([['a', string], ['b', string]], bool)],
         ['stringBefore', signature([['a', string], ['b', string]], bool)],
+        ['arrayIndexOf', signature([['a', array], ['x', sought], ['from', f64]], f64)],
         ['stringToBigInt', mayFail(signature([['s', string]], bigint))],
         ['bigintToString', signature([['b', bigint]], string)],
         ['bigintAdd', mayFail(signature(big2, bigint))],

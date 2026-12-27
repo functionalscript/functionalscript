@@ -41,7 +41,9 @@
  *   with two slots per property, the key and then its value, in insertion
  *   order, so the recount, the release and the worklist walk its slots as
  *   an array's. `object_push` keeps a key's first place and takes its last
- *   value, as L0's builder does, and `find` walks the keys: the same bits
+ *   value, as L0's builder does; `object_append` pushes the properties of
+ *   an object, which it borrows, and copies its slots at once into an
+ *   empty builder, as `{ ...o, k: v }` needs, with no key looked up; and `find` walks the keys: the same bits
  *   first, and where either key is not a short box, its units through L0's
  *   String `length` and `unit`, which `linkString` sends to String's IR
  *   path. `length`, `item` and `key` read an object's properties. A host
@@ -70,14 +72,19 @@
 
 import { container, func, memory, object, string } from '../../l0/module.f.js'
 import {
-    add, and, assumed, bool, call, cast, code, eq, false_, fn, get, i, if_, int, le, lends, let_, loop, lt, make, mayFail, misuse, n, ne, next, only, or, own, seal, shl,
-    shr, signature, slot, sub, throw_, trap, true_, u, unit, unseal,
+    add, and, assumed, bool, call, cast, code, eq, f64, false_, float, fn, get, i, if_, int, le, lends, let_, lit, loop, lt, make, mayFail, misuse, n, ne, next, only, or, own, seal, shl,
+    shr, signature, slot, sub, throw_, trap, true_, trunc_sat, u, unit, unseal,
 } from '../../module.f.js'
-import { any, heapModules, stringNibbles } from '../any/module.f.js'
-import { EMPTY, IR_STRING, blockTerm, isIrStringTerm, isStaticStringTerm, isShortBigintTerm } from '../box/module.f.js'
+import { any, heapModules } from '../any/module.f.js'
+import { EMPTY, NAN, blockTerm, isRefTerm, isShortBigintTerm } from '../box/module.f.js'
 import { functions as bigintFunctions, imports as bigintImports, isIrBigintTerm, rows as bigintRows } from '../bigint/module.f.js'
 import { functions as numberFunctions, rows as numberRows } from '../number/module.f.js'
-import { checked as stringBlock, most as unitsMost } from '../string/heap.f.js'
+import { checked as stringBlock } from '../string/heap.f.js'
+import { claim as bigintClaim } from '../bigint/claim.f.js'
+import { boxOf, pairsOf } from '../claims/module.f.js'
+import { claim as stringClaim } from '../string/claim.f.js'
+import { rep } from '../string/rep.f.js'
+import { arrayBlock, arrayClaim, objectBlock, objectClaim } from './claim.f.js'
 import { isShortBits, stringImport } from '../string/ir.f.js'
 
 /**
@@ -85,22 +92,22 @@ import { isShortBits, stringImport } from '../string/ir.f.js'
  * reference whose kind nibble is 11
  * ([long-strings.md, choice 3](../../../../doc/sasha-gil/ir/long-strings.md#3-the-box-of-a-reference-into-the-ir-heap)).
  */
-export const IR_ARRAY = /** @type {const} */ (0x7FFB_0000_0000_0002n)
+export const IR_ARRAY = boxOf(arrayBlock.nibble)
 
 /**
  * The box of an object in the IR heap whose block is at address 0: a
  * reference whose kind nibble is 12.
  */
-export const IR_OBJECT = /** @type {const} */ (0x7FFC_0000_0000_0002n)
+export const IR_OBJECT = boxOf(objectBlock.nibble)
 
 /** The type of an object's block, which `alloc` takes: L0's kind 7 in the high nibble. */
-export const objectType = /** @type {const} */ (0x70n)
+export const objectType = objectBlock.type
 
 /** The kind nibble of a reference, in bits 48 to 51. */
 const KIND = 0x000F_0000_0000_0000n
 
 /** The type of an array's block, which `alloc` takes: L0's kind 6 in the high nibble. */
-export const arrayType = /** @type {const} */ (0x60n)
+export const arrayType = arrayBlock.type
 
 /**
  * The most items that a block holds: its 16 bytes of header and 8 bytes
@@ -111,14 +118,31 @@ export const most = /** @type {const} */ (0x1FFF_FFFDn)
 /** An array of `any`. */
 const array = only(any, 'array')
 
+/** What `arrayIndexOf` looks for: any value but a bigint and a function. */
+const sought = only(any, 'undefined', 'null', 'boolean', 'number', 'string', 'array', 'object')
+
+/** Whether the bits of a box are a string's: a short one's, or one's of module data or of the IR heap. @type {(b: Term) => Term} */
+const isStringBits = b => if_(isRefTerm(b), rep.isBlock(b), if_(isShortBits(b), true_, rep.isStatic(b)))
+
 /** L0's index. */
 const index = u(31)
 
 /** An address in the memory. */
 const address = u(32)
 
+/** The most units of a long string. */
+const unitsMost = rep.most
+
+/**
+ * The slots of an object that `find` looks for the box of a key in before
+ * its units: those of eight properties, since of 100 reads of a property by a
+ * literal that the compiler makes, 99 find it there, and a key that a
+ * program makes, whose box is in no slot, costs no more than those loads.
+ */
+const boxed = /** @type {const} */ (16n)
+
 /** An offset among the bytes of a long string's block, its length and its units, or one step past them. */
-const stringBytes = int(0n, 4n + 2n * unitsMost + 7n)
+const stringBytes = int(0n, rep.header + rep.unit * unitsMost + 7n)
 
 /** The arities of a function of fixed code, whose code takes its arguments one by one (M4): 0 to 3. */
 export const arities = /** @type {const} */ ([0, 1, 2, 3])
@@ -146,9 +170,6 @@ const digitsValue = int(0n, 0xFFFF_FFFEn)
 
 /** A string's length in units, which a block of the IR heap holds at most {@link unitsMost} of. */
 const textLength = int(0n, unitsMost)
-
-/** The type of a long string's block: L0's kind 4 in the high nibble. */
-const stringType = /** @type {const} */ (0x40n)
 
 /** L0's Memory's function `name` of `args`, which the emitter writes as an instruction. @type {(name: string, args: readonly Term[]) => Term} */
 export const memoryOf = (name, args) => call('Memory', name, args)
@@ -265,6 +286,7 @@ export const iface = {
         ...wholes.map(k => /** @type {const} */ ([`array_of_${k}`, signature(itemsOf(k), array)])),
         ['object_begin', signature([['n', index]], object)],
         ['object_push', mayFail(signature([own('b', object), own('k', string), own('v', any)], object))],
+        ['object_append', mayFail(signature([own('b', object), ['o', object]], object))],
         ['object_seal', signature([own('b', object)], object)],
         ...wholes.map(k => /** @type {const} */ ([`object_of_${k}`, signature(propertiesOf(k), object)])),
         ['function_begin', signature([['c', code([['borrow', func], ['borrow', array]], any)], ['n', index], ['length', index], own('text', only(any, 'string', 'undefined'))], func)],
@@ -350,14 +372,41 @@ const functionsOf = (block, holder) => [
         itemsOf(k).reduceRight((rest, [x], j) => let_(`stored${j}`, call('self', 'store_owned', [slotOf(q, n(BigInt(j))), get(x)]), rest), a)))])),
     // Whether the key in the slot at `a` has the units of `k`.
     ['same_key', fn([['a', address], ['k', string]], bool, (a, k) => let_('key', call('self', 'lend_key', [a]), key => call('self', 'same_units', [key, k])))],
+    // L1's native row `arrayIndexOf`: the first index from `from` on whose item of `a` is `x` by `===`, or -1. The box
+    // of any value that the row takes tells it from every other, but for a string, which `text_index` looks for, a zero,
+    // whose two boxes are one but for the sign, and `NaN`, which is equal to no item.
+    ['arrayIndexOf', fn([['a', array], ['x', sought], ['from', f64]], f64, (a, x, from) => if_(isIrArrayTerm(unseal(a)),
+        let_('p', call('Heap', 'check', [block(unseal(a))]), p => sizes(p, len => let_('sought', unseal(x), b =>
+            let_('start', trunc_sat(items, from), start =>
+                let_('found', if_(isStringBits(b), call('self', 'text_index', [p, len, cast(string, x, 'text', t => t), start]),
+                    if_(eq(b, n(NAN)), len,
+                        if_(eq(and(b, n(0x7FFF_FFFF_FFFF_FFFFn)), n(0n)), call('self', 'box_index', [p, len, n(0n), n(0x7FFF_FFFF_FFFF_FFFFn), start]),
+                            call('self', 'box_index', [p, len, b, n(0xFFFF_FFFF_FFFF_FFFFn), start])))), j =>
+                    if_(lt(j, len), float(j), lit(f64, -1))))))),
+        assumed('not a value')))],
+    // The first index from `start` on of an item of the block at `p`, of `len` items, whose bits under `mask` are
+    // `bits`, or `len` or more where none is.
+    ['box_index', fn([['p', address], ['len', items], ['bits', u(64)], ['mask', u(64)], ['start', items]], items, (p, len, bits_, mask, start) =>
+        loop('box', [['j', items, start]], j => if_(lt(j, len),
+            if_(eq(and(memoryOf('load64', [slotOf(p, j)]), mask), bits_), j, next('box', [['j', add(j, n(1n))]])),
+            j)))],
+    // The same of an item that is a string of the units of `t`: its box, or, where one of the two is a block, its units.
+    ['text_index', fn([['p', address], ['len', items], ['t', string], ['start', items]], items, (p, len, t, start) => let_('tb', unseal(t), b =>
+        loop('text', [['j', items, start]], j => if_(lt(j, len),
+            let_('at', memoryOf('load64', [slotOf(p, j)]), y => if_(eq(y, b), j,
+                if_(if_(isStringBits(y), if_(if_(isShortBits(y), isShortBits(b), false_), false_, call('self', 'same_key', [slotOf(p, j), t])), false_),
+                    j, next('text', [['j', add(j, n(1n))]])))),
+            j))))],
     // Whether two strings have the same units. The same bits are the same string, and two short boxes of other bits
-    // are not, since a short box is the one box of its units; two blocks are compared by `blocks_alike`, and a short
-    // box and a block, which may hold the same units, unit by unit.
+    // are not, since a short box is the one box of its units; the rest is `long_units`'s, so that these tests are
+    // small enough for a compiler of the emitted code to write them at each comparison.
     ['same_units', fn([['a', string], ['b', string]], bool, (a, b) => let_('x', unseal(a), x => let_('y', unseal(b), y =>
-        if_(eq(x, y), true_,
-            if_(isShortBits(x), if_(isShortBits(y), false_, call('self', 'units_alike', [a, b])),
-                if_(isShortBits(y), call('self', 'units_alike', [a, b]),
-                    call('self', 'blocks_alike', [stringBlock(x), stringBlock(y)])))))))],
+        if_(eq(x, y), true_, if_(if_(isShortBits(x), isShortBits(y), false_), false_, call('self', 'long_units', [a, b]))))))],
+    // The same of two strings of which one at least is a block: two blocks are compared by `blocks_alike`, and a short
+    // box and a block, which may hold the same units, unit by unit.
+    ['long_units', fn([['a', string], ['b', string]], bool, (a, b) => let_('x', unseal(a), x => let_('y', unseal(b), y =>
+        if_(if_(isShortBits(x), true_, isShortBits(y)), call('self', 'units_alike', [a, b]),
+            call('self', 'blocks_alike', [stringBlock(x), stringBlock(y)])))))],
     ['units_alike', fn([['a', string], ['b', string]], bool, (a, b) =>
         let_('size', call('String', 'length', [a]), size => if_(ne(size, call('String', 'length', [b])), false_,
             loop('unit', [['u', index, n(0n)]], u_ => if_(lt(u_, size),
@@ -366,13 +415,13 @@ const functionsOf = (block, holder) => [
     // Whether the blocks at `p` and `q` of two long strings hold the same units: the same length, then the bytes of
     // the length and the units eight at a time, of which the first eight hold the length, and the units that are
     // left, three at most, one at a time, so that no load reads past the units.
-    ['blocks_alike', fn([['p', address], ['q', address]], bool, (p, q) => let_('len', memoryOf('load32', [p]), len =>
-        if_(ne(len, memoryOf('load32', [q])), false_, if_(le(len, n(unitsMost)),
-            let_('total', add(n(4n), shl(len, n(1n))), total => let_('whole', and(total, n(0xFFFF_FFF8n)), whole =>
+    ['blocks_alike', fn([['p', address], ['q', address]], bool, (p, q) => let_('len', rep.length(p), len =>
+        if_(ne(len, rep.length(q)), false_, if_(le(len, n(unitsMost)),
+            let_('total', add(n(rep.header), rep.bytes(len)), total => let_('whole', and(total, n(0xFFFF_FFF8n)), whole =>
                 loop('word', [['o', stringBytes, n(0n)]], o => if_(lt(o, whole),
                     if_(eq(memoryOf('load64', [past(p, o)]), memoryOf('load64', [past(q, o)])), next('word', [['o', add(o, n(8n))]]), false_),
                     loop('rest', [['t', stringBytes, o]], t => if_(lt(t, total),
-                        if_(eq(memoryOf('load16', [past(p, t)]), memoryOf('load16', [past(q, t)])), next('rest', [['t', add(t, n(2n))]]), false_),
+                        if_(eq(rep.load(past(p, t)), rep.load(past(q, t))), next('rest', [['t', add(t, n(rep.unit))]]), false_),
                         true_)))))),
             assumed('not a value')))))],
     // Whether the units of `a` come before those of `b`, as `<` of two strings orders them: at the first unit that
@@ -393,13 +442,13 @@ const functionsOf = (block, holder) => [
     // while they are the same, then from the first eight that differ, or the last few, one unit at a time.
     ['blocks_before', fn([['p', address], ['q', address]], bool, (p, q) => let_('la', memoryOf('load32', [p]), la => let_('lb', memoryOf('load32', [q]), lb =>
         if_(le(la, n(unitsMost)), if_(le(lb, n(unitsMost)),
-            let_('both', shl(if_(lt(la, lb), la, lb), n(1n)), both => let_('whole', and(both, n(0xFFFF_FFF8n)), whole =>
+            let_('both', rep.bytes(if_(lt(la, lb), la, lb)), both => let_('whole', and(both, n(0xFFFF_FFF8n)), whole =>
                 let_('from', loop('word', [['o', stringBytes, n(0n)]], o => if_(lt(o, whole),
-                    if_(eq(memoryOf('load64', [past(p, add(o, n(4n)))]), memoryOf('load64', [past(q, add(o, n(4n)))])), next('word', [['o', add(o, n(8n))]]), o),
+                    if_(eq(memoryOf('load64', [past(p, add(o, n(rep.header)))]), memoryOf('load64', [past(q, add(o, n(rep.header)))])), next('word', [['o', add(o, n(8n))]]), o),
                     o)), from =>
                     loop('rest', [['t', stringBytes, from]], t => if_(lt(t, both),
-                        let_('ua', memoryOf('load16', [past(p, add(t, n(4n)))]), ua => let_('ub', memoryOf('load16', [past(q, add(t, n(4n)))]), ub =>
-                            if_(eq(ua, ub), next('rest', [['t', add(t, n(2n))]]), lt(ua, ub)))),
+                        let_('ua', rep.load(past(p, add(t, n(rep.header)))), ua => let_('ub', rep.load(past(q, add(t, n(rep.header)))), ub =>
+                            if_(eq(ua, ub), next('rest', [['t', add(t, n(rep.unit))]]), lt(ua, ub)))),
                         lt(la, lb)))))),
             assumed('not a value')), assumed('not a value')))))],
     // The slot of the key `k` among the first `len` slots of the object's block at `p`, or `len` where it has none:
@@ -456,10 +505,10 @@ const functionsOf = (block, holder) => [
     // keeps a key's first place and its last value, and a new key goes last, the block growing as an array's does,
     // except a key that is an array index, which goes after the smaller ones (`place_index`).
     ['object_push', fn([own('b', object), own('k', string), own('v', any)], object, (b, k, v) => let_('p', call('Heap', 'check', [block(unseal(b))]), p => sizes(p, (len, cap) =>
-        let_('kv', call('self', 'index_value', [k]), kv => let_('slot', call('self', 'find_slot', [p, len, k]), j => if_(lt(j, len),
+        let_('slot', call('self', 'find_slot', [p, len, k]), j => if_(lt(j, len),
             let_('dropped', call('self', 'drop_owned', [slotOf(p, add(j, n(1n)))]), () =>
                 let_('stored', call('self', 'store_owned', [slotOf(p, add(j, n(1n))), v]), () => b)),
-            let_('appended', let_('need', add(len, n(2n)), need => if_(le(need, cap),
+            let_('kv', call('self', 'index_value', [k]), kv => let_('appended', let_('need', add(len, n(2n)), need => if_(le(need, cap),
                 let_('keyed', call('self', 'store_owned', [slotOf(p, len), k]), () =>
                     let_('stored', call('self', 'store_owned', [slotOf(p, add(len, n(1n))), v]), () =>
                         let_('counted', memoryOf('store32', [p, need]), () => b))),
@@ -472,6 +521,26 @@ const functionsOf = (block, holder) => [
                                     let_('emptied', memoryOf('store32', [p, n(0n)]), () => c))))),
                     misuse('out of memory'))))),
                 o => if_(le(n(0n), kv), call('self', 'place_index', [o, len, kv]), o))))))))],
+    // Whether the block at `p`, a builder's, is empty and has room for the `count` slots of the object's block at `q`,
+    // which it then takes as they are, each owner copied: the keys of an object differ, and are in their order already.
+    ['copy_slots', fn([['p', address], ['q', address], ['count', items]], bool, (p, q, count) => sizes(p, (len, cap) =>
+        if_(if_(eq(len, n(0n)), le(count, cap), false_),
+            loop('slot', [['j', items, n(0n)]], j => if_(lt(j, count),
+                let_('stored', call('self', 'store_owned', [slotOf(p, j), call('self', 'load_dup', [slotOf(q, j)])]), () =>
+                    next('slot', [['j', add(j, n(1n))]])),
+                let_('counted', memoryOf('store32', [p, count]), () => true_))),
+            false_)))],
+    // The properties of `o`, an object of the IR heap, each pushed in its order, or all copied at once into an empty
+    // builder; any other value is misuse (S2).
+    ['object_append', fn([own('b', object), ['o', object]], object, (b, o) => if_(isIrObjectTerm(unseal(o)),
+        let_('po', call('Heap', 'check', [block(unseal(o))]), po => sizes(po, olen =>
+            if_(call('self', 'copy_slots', [call('Heap', 'check', [block(unseal(b))]), po, olen]), b,
+                loop('property', [['j', keySlot, n(0n)], ['acc', object, b]], (j, acc) => if_(lt(j, olen),
+                    let_('key', call('self', 'load_key', [slotOf(po, j)]), k =>
+                        let_('loaded', call('self', 'load_dup', [slotOf(po, add(j, n(1n)))]), x =>
+                            let_('pushed', call('self', 'object_push', [acc, k, x]), next_ => next('property', [['j', add(j, n(2n))], ['acc', next_]])))),
+                    acc))))),
+        assumed('not a value')))],
     ['object_seal', fn([own('b', object)], object, b => b)],
     // An object of `k` properties, made whole: a block of two slots per property, and each key and value stored in its
     // slot. Its caller answers for what `object_push` tests per property: the keys differ from one another, and none
@@ -482,10 +551,15 @@ const functionsOf = (block, holder) => [
     // and any other is misuse (S2). Linked programs export it as `any.ir_object`, which the host looks for.
     ['ir_object', fn([own('o', object)], object, o => if_(isIrObjectTerm(unseal(o)), o, misuse('not a value')))],
     // L0's Containers' `find` and `key`, over an object of the IR heap: since every value that a host hands in is
-    // copied into the IR (no-Rust 7e5), any other is misuse (S2).
+    // copied into the IR (no-Rust 7e5), any other is misuse (S2). The box of the key is looked for first, among the
+    // slots of the first `boxed` properties, with no load of a key's units: a program's key is most often the literal
+    // that the object was made with, so its box is there, and an object has one property of a key, so its slot is the
+    // one that `find_slot` answers, which looks for the units, from the first slot, where the box is in none of those.
     ['find', fn([['o', object], ['k', string]], i(32), (o, k) => if_(isIrObjectTerm(unseal(o)),
-        let_('p', call('Heap', 'check', [block(unseal(o))]), p => sizes(p, len =>
-            let_('slot', call('self', 'find_slot', [p, len, k]), j => if_(lt(j, len), shr(j, n(1n)), n(-1n))))),
+        let_('p', call('Heap', 'check', [block(unseal(o))]), p => sizes(p, len => let_('bits', unseal(k), kb => let_('near', if_(lt(len, n(boxed)), len, n(boxed)), near =>
+            loop('box', [['s', keySlot, n(0n)]], s => if_(lt(s, near),
+                if_(eq(memoryOf('load64', [slotOf(p, s)]), kb), shr(s, n(1n)), next('box', [['s', add(s, n(2n))]])),
+                let_('slot', call('self', 'find_slot', [p, len, k]), j => if_(lt(j, len), shr(j, n(1n)), n(-1n))))))))),
         assumed('not a value')))],
     ['key', fn([['o', object], ['i', index]], string, (o, i_) => if_(isIrObjectTerm(unseal(o)),
         let_('p', call('Heap', 'check', [block(unseal(o))]), p => sizes(p, len =>
@@ -494,9 +568,9 @@ const functionsOf = (block, holder) => [
     // The units of the string `t`, of `len` units, written at `to`: a block's by one `copy`, and a short box's or
     // NaNVM's string's one by one.
     ['put_text', fn([['to', address], ['t', string], ['len', index]], unit, (to, t, len) => let_('tb', unseal(t), tb =>
-        if_(if_(call('self', 'isRef', [tb]), isIrStringTerm(tb), false_), memoryOf('copy', [to, or(call('Heap', 'check', [tb]), n(4n)), shl(len, n(1n))]),
+        if_(if_(call('self', 'isRef', [tb]), rep.isBlock(tb), false_), memoryOf('copy', [to, rep.first(call('Heap', 'check', [tb])), rep.bytes(len)]),
             loop('put', [['u', index, n(0n)]], u_ => if_(lt(u_, len),
-                let_('put_unit', memoryOf('store16', [past(to, shl(u_, n(1n))), call('String', 'unit', [t, u_])]), () =>
+                let_('put_unit', rep.store(past(to, rep.bytes(u_)), call('String', 'unit', [t, u_])), () =>
                     next('put', [['u', add(u_, n(1n))]])),
                 make([]))))))],
     // The units that `join` makes of the `len` items of the array's block at `p` and a separator of `gap` units: each
@@ -523,14 +597,14 @@ const functionsOf = (block, holder) => [
             acc)))],
     // The same in a new block of `total` units, of 3 or more, that each item and separator is written into once.
     ['join_block', fn([['p', address], ['len', items], ['s', string], ['gap', index], ['total', textLength]], string, (p, len, s, gap, total) =>
-        let_('made', seal(string, or(n(IR_STRING), call('Heap', 'alloc', [n(stringType), add(shl(total, n(1n)), n(4n))]))), r =>
-            let_('q', blockTerm(unseal(r)), q => let_('sized', memoryOf('store32', [q, total]), () =>
-                let_('written', loop('write', [['j', items, n(0n)], ['at', address, or(q, n(4n))]], (j, at) => if_(lt(j, len),
-                    let_('gapped', if_(eq(j, n(0n)), at, let_('sep', call('self', 'put_text', [at, s, gap]), () => past(at, shl(gap, n(1n))))), g =>
+        let_('made', rep.fresh(total), r =>
+            let_('q', blockTerm(unseal(r)), q => let_('sized', rep.setLength(q, total), () =>
+                let_('written', loop('write', [['j', items, n(0n)], ['at', address, rep.first(q)]], (j, at) => if_(lt(j, len),
+                    let_('gapped', if_(eq(j, n(0n)), at, let_('sep', call('self', 'put_text', [at, s, gap]), () => past(at, rep.bytes(gap)))), g =>
                         let_('write_part', call('self', 'load_dup', [slotOf(p, j)]), x => cast(string, x, 'write_text', t =>
                             let_('plen', call('String', 'length', [t]), plen =>
                                 let_('wrote', call('self', 'put_text', [g, t, plen]), () =>
-                                    next('write', [['j', add(j, n(1n))], ['at', past(g, shl(plen, n(1n)))]])))))),
+                                    next('write', [['j', add(j, n(1n))], ['at', past(g, rep.bytes(plen))]])))))),
                     make([]))), () => r)))))],
     // L0's `join` over an array of the IR heap: a string of 2 units at most is `join_few`'s and a longer one
     // `join_block`'s; any other value is misuse (S2).
@@ -560,17 +634,17 @@ const functionsOf = (block, holder) => [
     // of the IR heap, a function, which the host reads itself through Any's `host_call` and frame readers. A short
     // bigint is the host's to read from its bits (S2).
     ['host_kind', fn([['v', any]], int(0n, 5n), v => let_('kb', unseal(v), b => if_(isShortBigintTerm(b), n(0n),
-        if_(isStaticStringTerm(b), n(1n),
+        if_(rep.isStatic(b), n(1n),
             if_(call('self', 'isRef', [b]),
-                if_(isIrStringTerm(b), n(1n), if_(isIrArrayTerm(b), n(2n), if_(isIrObjectTerm(b), n(3n), if_(isIrBigintTerm(b), n(5n), n(4n))))),
+                if_(rep.isBlock(b), n(1n), if_(isIrArrayTerm(b), n(2n), if_(isIrObjectTerm(b), n(3n), if_(isIrBigintTerm(b), n(5n), n(4n))))),
                 n(0n))))))],
     // The address of the first unit of a string of the IR's units, which the host reads from the memory, and their
     // count: a length past the most units is forged.
     ['host_units', fn([['s', any]], address, s => let_('ub', unseal(s), b =>
-        or(if_(isStaticStringTerm(b), blockTerm(b), call('Heap', 'check', [block(b)])), n(4n))))],
+        rep.first(if_(rep.isStatic(b), blockTerm(b), call('Heap', 'check', [block(b)])))))],
     ['host_units_length', fn([['s', any]], u(32), s => let_('lb', unseal(s), b =>
-        let_('lp', if_(isStaticStringTerm(b), blockTerm(b), call('Heap', 'check', [block(b)])), ps =>
-            let_('lu', memoryOf('load32', [ps]), len => if_(le(len, n(unitsMost)), len, misuse('not a value'))))))],
+        let_('lp', if_(rep.isStatic(b), blockTerm(b), call('Heap', 'check', [block(b)])), ps =>
+            let_('lu', rep.length(ps), len => if_(le(len, n(unitsMost)), len, misuse('not a value'))))))],
     // A new owner of the item `i` of an array of the IR heap, or of the value of the property `i` of an object of it,
     // as it is: the host reads it with these readers and forgets it.
     ['host_raw_item', fn([['c', container], ['i', index]], any, (c, i_) => if_(isIrArrayTerm(unseal(c)),
@@ -586,8 +660,8 @@ const functionsOf = (block, holder) => [
     // heap of `len` units, which the host writes at `host_units` before the string is read, and a new owner of `v`,
     // for a value that the host admits again in the same pass. A length past the most units is out of memory.
     ['host_string', fn([['len', u(32)]], string, len => if_(le(len, n(unitsMost)),
-        let_('hs', seal(string, or(n(IR_STRING), call('Heap', 'alloc', [n(stringType), add(shl(len, n(1n)), n(4n))]))), r =>
-            let_('hsized', memoryOf('store32', [blockTerm(unseal(r)), len]), () => r)),
+        let_('hs', rep.fresh(len), r =>
+            let_('hsized', rep.setLength(blockTerm(unseal(r)), len), () => r)),
         misuse('out of memory')))],
     ['host_dup', fn([['v', any]], any, v => call('self', 'keep', [v]))],
 ]
@@ -606,14 +680,14 @@ const functionsOf = (block, holder) => [
  */
 export const holdsOf = (holder, more, thrown = throw_) => ({
     ...(more.members === true ? { members: true } : {}),
-    pairs: [...stringNibbles, [10n, 5n], [11n, 6n], [12n, 7n], ...more.pairs],
+    pairs: [...pairsOf([stringClaim, bigintClaim, arrayClaim, objectClaim]), ...more.pairs],
     released: (b, p) => if_(holder(b), call('self', 'release_slots', [blockTerm(p)]), make([])),
     same: true,
     imports: [memory, stringImport, ...bigintImports, ...more.imports],
     functions: block => [...functionsOf(block, holder), ...bigintFunctions(block, thrown), ...numberFunctions(block), ...more.functions(block)],
     exports: [
         'root_constant', 'ir_object', 'array_begin', 'array_push', 'array_append', 'array_seal', ...wholes.map(k => `array_of_${k}`),
-        'object_begin', 'object_push', 'object_seal', ...wholes.map(k => `object_of_${k}`), 'length', 'item', 'host_kind', 'host_units', 'host_units_length', 'host_raw_item', 'host_raw_key', 'host_string', 'host_dup', 'find', 'key', 'join', ...bigintRows, 'bigint_length',
+        'object_begin', 'object_push', 'object_append', 'object_seal', ...wholes.map(k => `object_of_${k}`), 'length', 'item', 'host_kind', 'host_units', 'host_units_length', 'host_raw_item', 'host_raw_key', 'host_string', 'host_dup', 'find', 'key', 'join', 'arrayIndexOf', ...bigintRows, 'bigint_length',
         'big_alloc', 'big_finish', 'host_big_count', 'host_big_sign', 'host_big_limbs',
         ...numberRows,
         ...more.exports,

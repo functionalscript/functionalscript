@@ -34,7 +34,7 @@ neither `valueOf` nor `toString`, so an object with throwing conversion methods
 is still truthy.
 
 A failure while evaluating the operand propagates
-([failure is one outcome](../../principles/README.md#failure-is-one-outcome)).
+([failure is one outcome](../../principles/failure/README.md)).
 
 ## `Boolean` Is a Reserved Global
 
@@ -52,7 +52,7 @@ Ordinary property names remain ordinary: `{ Boolean: 1 }.Boolean` is `1`.
 ## Call Shapes
 
 The conversion is an operator, not a function
-([operators and functions](../../principles/README.md#operators-and-functions)).
+([operators and functions](../../principles/operators-and-functions/README.md)).
 It takes zero or one plain operand.
 
 | Source | Result |

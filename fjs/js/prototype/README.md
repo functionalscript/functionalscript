@@ -176,7 +176,7 @@ functions. Captures appear as slot names, without their values. The
 cover direct and indirect conversion. Ordinary JavaScript execution and
 callables produced by [runtime compilation](../../edag/values.md#runtime-compilation)
 retain their host's function text under the
-[function-source exception](../../../spec/principles/README.md#function-source-representation-exception).
+[function-source exception](../../../spec/principles/function-text/README.md).
 [Native semantic EDAG association](../../compiler/todo/associate-edag-with-functions.md)
 for hashing or retrieval remains separate work: stored text is not a
 retrievable code graph, and current text rendering does not wait for that

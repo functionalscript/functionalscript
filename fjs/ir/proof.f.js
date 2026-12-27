@@ -6,7 +6,7 @@ import { assert, assertEq } from '../asserts/module.f.js'
 import {
     abs, add, as, asInt, assumed, block, brandOfName, brandWidth, collect, bool, br, call, call_ref, cast, code, code_at, code_bits, codeOf, codeUnit, code_unit_of, compareIn, constant, div, eq, equal, exact, extractsCodeUnits, f64, f64c, false_, field, fits, float, fn,
     fieldName, freshName, get, hint, i, id6, id6_of, if_, inside, int, isCopy, isLocalName, isOwn, isWithin, le, leaves, lends, let_, lit, loop, lt, make, mayFail, match, misuse, mul, n, ne, neg, never, next, not, only, own, return_,
-    definedBy, interfacesOf, release, seal, rootMark, sealed, signature, slot, sqrt, sub, terms, throw_, trap, true_, trunc_sat, u, unit, unit7, unit7_of, unseal, variant,
+    definedBy, interfacesOf, release, seal, rootMark, sealed, signature, slot, sqrt, sub, terms, throw_, trap, true_, trunc_sat, u, unit, unit7, unit7_of, unseal, variant, someTerm,
 } from './module.f.js'
 
 export const proof = {
@@ -123,6 +123,26 @@ export const proof = {
         const unary = code([['borrow', f64]], f64)
         assert(equal(code_bits(codeOf('f')), ['op', 'code_bits', [codeOf('f')]]))
         assert(equal(code_at(unary, get('i')), ['op', 'code_at', [get('i')], unary]))
+    },
+    // A term that holds a term of a kind, at each place that a term holds one, and one that holds none.
+    someTerm: () => {
+        const reads = someTerm(t => t[0] === 'get' && t[1] === 'x')
+        const x = get('x')
+        const y = get('y')
+        assert(reads(x))
+        assert(!reads(y))
+        assert(reads(let_('a', x, y)) && reads(let_('a', y, x)) && !reads(let_('a', y, y)))
+        assert(reads(add(y, x)) && !reads(add(y, y)))
+        assert(reads(call('self', 'f', [y, x])) && !reads(call('self', 'f', [y])))
+        assert(reads(call_ref(x, [y])) && reads(call_ref(y, [x])) && !reads(call_ref(y, [y])))
+        assert(reads(make([['a', y], ['b', x]])) && !reads(make([['a', y]])))
+        assert(reads(field(x, 'a')) && !reads(field(y, 'a')))
+        assert(reads(variant(bool, 'true', x)) && !reads(true_))
+        assert(reads(block('l', f64, x)) && !reads(block('l', f64, y)))
+        assert(reads(match(x, [[null, null, y]])) && reads(match(y, [[null, null, x]])) && !reads(match(y, [[null, null, y]])))
+        assert(reads(loop('l', [['i', f64, x]], y)) && reads(loop('l', [['i', f64, y]], x)) && !reads(loop('l', [['i', f64, y]], y)))
+        assert(reads(br('l', x)) && !reads(br('l', y)))
+        assert(!reads(constant('Any', 'null')))
     },
     // Every answer of a term and of the terms inside it, depth first, and the first free name.
     collect: () => {

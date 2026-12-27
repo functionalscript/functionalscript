@@ -51,7 +51,7 @@ Containers are made primitive with the number hint before conversion:
 - an object tries its own `valueOf` before `toString`.
 
 Failures propagate from operand evaluation and from those methods
-([failure is one outcome](../../principles/README.md#failure-is-one-outcome)).
+([failure is one outcome](../../principles/failure/README.md)).
 
 ## `BigInt` Is Not a Value
 

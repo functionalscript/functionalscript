@@ -1,17 +1,20 @@
 /** @import { Module, Term } from '../types.ts' */
 import { assertEq, assertError, assertNotNullish, assertOk } from '../../asserts/module.f.js'
 import { call, eq, fn, get, if_, n, seal, sealed, u } from '../module.f.js'
-import { check, checkPlain } from '../check/module.f.js'
-import { lifetime } from '../lifetime/module.f.js'
+import { checkPlain } from '../check/module.f.js'
 import { inline } from '../inline/module.f.js'
 import { emit } from '../wasm/module.f.js'
 import { descriptor as a, provider as first } from './a.f.js'
 import { descriptor as b, provider as second } from './b.f.js'
 import { compose, packet, left, right } from './module.f.js'
+import { readyOf, wasmChecked } from '../pipeline/module.f.js'
+
+/** What the WASM emitter reads of a module. */
+const readyWasm = readyOf(wasmChecked)
 
 const wire = () => assertNotNullish(compose(a, b))
 /** @type {(m: Module) => ReturnType<typeof emit>} */
-const wasm = m => emit(assertOk(check(assertOk(lifetime(m)))))
+const wasm = m => emit(assertOk(readyWasm(m)))
 const typeA = sealed(a[0], 'Packet')
 const typeB = sealed(b[0], 'Packet')
 const word = n(0xa123_4567n)

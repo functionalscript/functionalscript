@@ -17,6 +17,7 @@
  * @import { PersistentMap } from '../../../types/map/types.ts'
  */
 
+import { prepend } from '../../../types/list/module.f.js'
 import { mapOperator, operatorOperands } from '../module.f.js'
 import { bind as taskBind, call, done as taskDone, run } from '../task/module.f.js'
 import { ok, unwrap } from '../../../types/result/module.f.js'
@@ -177,9 +178,6 @@ const pushed = (tasks, items) => {
     return result
 }
 
-/** @type {(tasks: readonly Task[], tail: Link<Task> | null) => Link<Task> | null} */
-const prepend = (tasks, tail) => tasks.reduceRight((tail, first) => ({ first, tail }), tail)
-
 /** @type {(values: readonly Value[], context: Context) => readonly Task[]} */
 const valueTasks = (values, context) => values.map(value => ({ kind: 'value', value, bound: context.bound }))
 
@@ -227,7 +225,7 @@ export const someBlock = found => root => {
     while (work !== null) {
         const { first: node, tail } = /** @type {Link<Value | Block>} */ (work)
         if (node !== null && typeof node === 'object' && !(node instanceof Array) && found(node)) { return true }
-        work = children(node).reduceRight((tail, first) => ({ first, tail }), tail)
+        work = prepend(children(node), tail)
     }
     return false
 }
@@ -249,7 +247,7 @@ export const foldNodes = (f, init) => root => {
     while (work !== null) {
         const { first: node, tail } = /** @type {Link<Value | Block>} */ (work)
         acc = f(acc, node)
-        work = children(node).reduceRight((tail, first) => ({ first, tail }), tail)
+        work = prepend(children(node), tail)
     }
     return acc
 }

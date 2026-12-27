@@ -93,7 +93,7 @@ and no call.
   JavaScript. In the graph it is anchored at the nearest position that opens a
   block, the scope's root or a lazy operand ([operators](../../operators/README.md)),
   where JavaScript's own semantics can tell no difference under the
-  [failure contract](../../principles/README.md#failure-is-one-outcome).
+  [failure contract](../../principles/failure/README.md).
 - **`(() => [1, 2])()` is `[1, 2]`,** and a module holding either hashes the same.
 - **An unused alias,** `const x = c;` and nothing more, is no slot of its frame,
   in a body or in a call inlined into one. The alias is dropped, and the scope's
@@ -124,7 +124,7 @@ written in the source is gone from both.
 
 `throw value;` ends a block as `return value;` does, and a function whose body
 ends in it fails at every call. It is the one failure outcome the language has
-([failure is one outcome](../../principles/README.md#failure-is-one-outcome)),
+([failure is one outcome](../../principles/failure/README.md)),
 reached on purpose: a panic on a broken invariant, not an expected error, which
 travels as a value.
 

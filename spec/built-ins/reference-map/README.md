@@ -89,7 +89,7 @@ keeps; the new map counts its own keys.
 
 Every answer depends only on which keys were set. A map exposes no number for
 a reference, so nothing a program computes differs between executors or runs,
-and the [principles](../../principles/README.md) hold as written.
+and the [principles](../../principles/compatibility/README.md) hold as written.
 
 ## The function
 

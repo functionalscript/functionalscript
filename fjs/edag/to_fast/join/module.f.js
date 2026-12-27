@@ -152,7 +152,7 @@ const instead = (ways, to) => ways.flatMap(way => way !== 'normal' ? [way] : to.
 /**
  * The ways a region ends without having read the binding declared outside
  * it. A failure is not one: a path that fails before the read fails either
- * way ([spec](../../../../spec/principles/README.md#failure-is-one-outcome)).
+ * way ([spec](../../../../spec/principles/failure/README.md)).
  *
  * A read leaves none. Parts evaluated in order add up until one cannot
  * complete unread; a selection is its test, then either arm; an operand that

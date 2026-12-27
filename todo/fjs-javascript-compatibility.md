@@ -20,7 +20,7 @@ unimplemented feature's incompatible design does not require completing it.
 
 [Language principles](../spec/principles/README.md) define source inclusion,
 successful-result agreement and purity. The same section defines
-[failure equivalence](../spec/principles/README.md#failure-is-one-outcome): throws and
+[failure equivalence](../spec/principles/failure/README.md): throws and
 memory/time failures are indistinguishable. This is an approved decision,
 not a refinement awaiting a later specification edit.
 
@@ -156,7 +156,7 @@ expansion, not a substitute for AST matching.
 their earlier open-question direction is superseded. Broader callable
 interchange and future execution profiles remain open.
 
-The owner adopted the [function-source representation exception](../spec/principles/README.md#function-source-representation-exception).
+The owner adopted the [function-source representation exception](../spec/principles/function-text/README.md).
 FJS VMs reconstruct default function text from associated EDAG instead of
 retaining authored spelling. Direct and indirect conversions, including
 function-derived keys and source-text observations through exports, are covered.

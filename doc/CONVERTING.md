@@ -40,7 +40,7 @@ Three things hold for every rule:
   which of two failures a JavaScript engine reports first: a conversion
   keeps every call that may fail in its place in the order ([rule 10](#10-a-call-made-for-its-failure)).
   A refactoring may reorder them, since the
-  [failure contract](../spec/principles/README.md#failure-is-one-outcome)
+  [failure contract](../spec/principles/failure/README.md)
   admits any order, but as a change of its own, never inside a conversion.
 - **The compiler is the check.** `fjs compile <input> <output>.f.js` compiles
   one module and stops at its first refusal, with a `line:column`; rename
@@ -509,7 +509,7 @@ opening with `(` made — moves into the statement directly after it, and never
 past one, `(0, o.check)(n); if (n === 0) { return 0 }` becoming
 `if (((0, o.check)(n), n === 0)) { return 0 }`. Moving the call past a `const`
 would establish the `const` first; the failure contract would admit it
-([failure is one outcome](../spec/principles/README.md#failure-is-one-outcome)),
+([failure is one outcome](../spec/principles/failure/README.md)),
 but a JavaScript caller would see the other error. A refactoring may reorder
 the assertions, as a change of its own, and the compiler's output may establish
 them in any order; a conversion does neither.

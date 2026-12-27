@@ -11,6 +11,9 @@ are identical line for line; only the JSDoc type differs.
 
 Around them, passes re-spell the child table for one node kind's sake:
 
+- `someTerm`, beside `terms` in [`module.f.js`](../module.f.js), reads the
+  children where they are, so that a walk makes no list of them. It is the
+  same table a second time, and a kind that it misses is silently `false`.
 - `bound` in [`lifetime`](../lifetime/module.f.js) is a switch over
   every kind that answers a node's binders and the `bound` of each child.
   Only `let`, `match` and `loop` have binders; the other cases restate
@@ -46,7 +49,7 @@ forgets `bound` hands the lifetime pass a fresh name that is not fresh.
 Beside `terms`:
 
 - one child table, generic over the child, so `terms` and `inside` are
-  one function;
+  one function, and `someTerm` reads it too, still with no list made;
 - its inverse, `withTerms(t, parts)`: the node rebuilt over new
   children. `renamed` is then the cases it changes and
   `withTerms(t, terms(t).map(go))`, and `named`'s pass-through

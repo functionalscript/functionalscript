@@ -132,7 +132,7 @@ operator, coercion and comparison treats each the same, `Object.is` included, an
 each is written as the word `NaN`.
 
 So a `NaN`'s bits are not serializable data, hence not an observation and not a
-compatibility question ([principles](../../principles/README.md)). Every `NaN` is
+compatibility question ([principles](../../principles/compatibility/README.md)). Every `NaN` is
 the one value, and a writer may spell them all as one: the Rust writer spells
 each as the quiet `NaN` with an empty payload.
 

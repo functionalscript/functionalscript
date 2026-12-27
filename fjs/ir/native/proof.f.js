@@ -22,6 +22,7 @@ export const proof = {
         'stringToNumber(s: any.only(string)) -> f64',
         'stringEqual(a: any.only(string), b: any.only(string)) -> bool',
         'stringBefore(a: any.only(string), b: any.only(string)) -> bool',
+        'arrayIndexOf(a: any.only(array), x: any.only(undefined, null, boolean, number, string, array, object), from: f64) -> f64',
         'stringToBigInt(s: any.only(string)) -> any.only(bigint)',
         'bigintToString(b: any.only(bigint)) -> any.only(string)',
         'bigintAdd(a: any.only(bigint), b: any.only(bigint)) -> any.only(bigint)',

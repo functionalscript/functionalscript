@@ -438,7 +438,7 @@ for each migrated operation, or a substitution is explicitly justified.
 A compiler refusal or "unsupported" exception does not count as implementing
 a supported construct. Compare successful observations under the declared
 identity, rendering and numerical profile; the
-[language principles](../../spec/principles/README.md#failure-is-one-outcome)
+[language principles](../../spec/principles/failure/README.md)
 already identify failures. Host payload, ownership and recovery contracts
 are independent obligations. The generic path must terminate in primitive
 capabilities, not recursively call itself via a lowering fallback.

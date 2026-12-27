@@ -28,7 +28,7 @@ Valid JavaScript, refused by design:
   always a mistake. A read made only for its failure is spelled as a `const` or a
   comma operand. A bare array, `[f];`, is refused the same way.
 - **The conversions,** `Number(x);` and `String(x);`: each is an operator, not a
-  call ([operators and functions](../../principles/README.md#operators-and-functions)).
+  call ([operators and functions](../../principles/operators-and-functions/README.md)).
 - **A statement opening with `(` or a backtick:** `(0, o.f)(x);`, `(f(x));`,
   `` `a`.trim(); ``. Each would continue the statement before it where no `;` ends
   it (JavaScript reads `f` on one line and `(g)(x)` on the next as `f(g)(x)`, and a

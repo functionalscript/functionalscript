@@ -54,7 +54,6 @@
 
 import { readFileSync } from 'node:fs'
 import { write } from '../../media/wasm/binary/write/module.f.js'
-import { check } from '../check/module.f.js'
 import { jsTestHost } from '../host/js/test/module.mjs'
 import { loadAdmitting } from '../l0/host/load.mjs'
 import { emitA } from '../runtime/string/short.f.js'
@@ -67,7 +66,7 @@ import {
     replaceMethod, replaceAllMethod, splitMethod, repeatMethod, padStartMethod, padEndMethod, trimMethod, trimStartMethod, trimEndMethod, isWellFormedMethod, toWellFormedMethod, toUpperCaseMethod, toLowerCaseMethod, toFixedMethod, toExponentialMethod, toPrecisionMethod, toStringMethod,
     inOperator, refMapRead, refMapWrite, requireObjectCoercible, structEq as l1StructEq,
     objectKeys, objectValues, objectEntries, objectFromEntries, objectIs, numberIsFinite, numberIsNaN, numberIsInteger,
-    numberIsSafeInteger, mathAbs, mathClz32, mathImul, mathLog2, mathSqrt, mathTrunc, mathFloor, mathCeil, mathRound, mathFround, mathMax, mathMin, encodeUriComponent, fromCharCode, tryFold, toIntegerOrInfinity, divide, functionText, get as l1GetFn, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual,
+    numberIsSafeInteger, mathAbs, mathClz32, mathImul, mathLog2, mathSqrt, mathTrunc, mathFloor, mathCeil, mathRound, mathFround, mathMax, mathMin, encodeUriComponent, fromCharCode, tryFold, toIntegerOrInfinity, divide, functionText, get as l1GetFn, getOther, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual,
     exponentiate, multiply, negate, number, objectSpread, remainder, shiftRight, strictEquals, stringEquals, stringIndex, stringLess, subtract, toBoolean,
     toIterable, toNumber, toNumeric, toPrimitive, toPropertyKey, toString as l1ToString, typeOf,
 } from '../../wasm/runtime/l1/module.f.js'
@@ -129,6 +128,10 @@ import {
 } from './testlib.f.js'
 import { l1, l1Arith, l1Builders, l1Coerce, l1Get, l1Iterable, l1Runtime, l1Throws, l1Whole } from './l1/module.f.js'
 import { runtime, sourceOf } from './l1/source/module.f.js'
+import { ownedReadyOf, wasmChecked } from '../pipeline/module.f.js'
+
+/** What the WASM emitter reads of a module that has its own `dup` and `drop`. */
+const ownedWasm = ownedReadyOf(wasmChecked)
 
 /** The module that the lowering makes of a module's text, read from `url`, for the functions that `table` names, over the runtime `r`. @type {(url: URL, table: Parameters<typeof lower>[0], r?: Parameters<typeof lower>[1]) => Module} */
 const fromText = (url, table, r = null) => {
@@ -505,8 +508,7 @@ const runPrograms = (m, originals, abandons) => {
  * @type {(m: Module, name: string, times: number) => number}
  */
 const grown = (m, name, times) => {
-    const checked = assertOk(check(m))
-    const compiled = new WebAssembly.Module(new Uint8Array(write(emit(checked))))
+    const compiled = new WebAssembly.Module(new Uint8Array(write(emit(assertOk(ownedWasm(m))))))
     const loaded = loadAdmitting((values, { data, scratch, entries }) => jsTestHost(values, data, entries, emitA, scratch))
     const { exports, host } = loaded(compiled, [])
     const f = /** @type {() => bigint} */ (exports[name])
@@ -698,6 +700,7 @@ export const proof = {
         "    fn stringToNumber(s: any.only(string)) -> f64",
         "    fn stringEqual(a: any.only(string), b: any.only(string)) -> bool",
         "    fn stringBefore(a: any.only(string), b: any.only(string)) -> bool",
+        "    fn arrayIndexOf(a: any.only(array), x: any.only(undefined, null, boolean, number, string, array, object), from: f64) -> f64",
         "    fn stringToBigInt(s: any.only(string)) -> any.only(bigint) may fail",
         "    fn bigintToString(b: any.only(bigint)) -> any.only(string)",
         "    fn bigintAdd(a: any.only(bigint), b: any.only(bigint)) -> any.only(bigint) may fail",
@@ -727,6 +730,7 @@ export const proof = {
         "    fn array_of_4(own v1: any, own v2: any, own v3: any, own v4: any) -> any.only(array)",
         "    fn object_begin(n: u(31)) -> any.only(object)",
         "    fn object_push(own b: any.only(object), own k: any.only(string), own v: any) -> any.only(object) may fail",
+        "    fn object_append(own b: any.only(object), o: any.only(object)) -> any.only(object) may fail",
         "    fn object_seal(own b: any.only(object)) -> any.only(object)",
         "    fn object_of_1(own k1: any.only(string), own v1: any) -> any.only(object)",
         "    fn object_of_2(own k1: any.only(string), own v1: any, own k2: any.only(string), own v2: any) -> any.only(object)",
@@ -752,31 +756,17 @@ export const proof = {
         "    then",
         "        false",
         "    else",
-        "        if eq(#0, 2.0)",
+        "        if eq(#0, 4.0)",
         "        then",
-        "            if",
-        "                match a",
-        "                  boolean as a.boolean =>",
-        "                    Any.to_bool(a.boolean)",
-        "                  else =>",
-        "                    trap('not boolean')",
-        "            then",
+        "            match a",
+        "              string as a.string =>",
         "                match b",
-        "                  boolean as b.boolean =>",
-        "                    Any.to_bool(b.boolean)",
+        "                  string as b.string =>",
+        "                    Native.stringEqual(a.string, b.string)",
         "                  else =>",
-        "                    trap('not boolean')",
-        "            else",
-        "                if",
-        "                    match b",
-        "                      boolean as b.boolean =>",
-        "                        Any.to_bool(b.boolean)",
-        "                      else =>",
-        "                        trap('not boolean')",
-        "                then",
-        "                    false",
-        "                else",
-        "                    true",
+        "                    trap('not string')",
+        "              else =>",
+        "                trap('not string')",
         "        else",
         "            if eq(#0, 3.0)",
         "            then",
@@ -793,17 +783,31 @@ export const proof = {
         "                        trap('not number')",
         "                )",
         "            else",
-        "                if eq(#0, 4.0)",
+        "                if eq(#0, 2.0)",
         "                then",
-        "                    match a",
-        "                      string as a.string =>",
-        "                        match b",
-        "                          string as b.string =>",
-        "                            Native.stringEqual(a.string, b.string)",
+        "                    if",
+        "                        match a",
+        "                          boolean as a.boolean =>",
+        "                            Any.to_bool(a.boolean)",
         "                          else =>",
-        "                            trap('not string')",
-        "                      else =>",
-        "                        trap('not string')",
+        "                            trap('not boolean')",
+        "                    then",
+        "                        match b",
+        "                          boolean as b.boolean =>",
+        "                            Any.to_bool(b.boolean)",
+        "                          else =>",
+        "                            trap('not boolean')",
+        "                    else",
+        "                        if",
+        "                            match b",
+        "                              boolean as b.boolean =>",
+        "                                Any.to_bool(b.boolean)",
+        "                              else =>",
+        "                                trap('not boolean')",
+        "                        then",
+        "                            false",
+        "                        else",
+        "                            true",
         "                else",
         "                    if eq(#0, 5.0)",
         "                    then",
@@ -1627,8 +1631,13 @@ export const proof = {
             stringEquals: ([a, b]) => stringEquals(held(a), held(b)),
             stringIndex: ([s]) => stringIndex(held(s)),
             get: ([a, k]) => ({ any: l1GetFn(held(a), held(k)) }),
+            getOther: ([a, k]) => ({ any: getOther(held(a), held(k)) }),
         }
         const f = /** @type {() => unknown} */ (() => {})
+        const reads = /** @type {const} */ ([
+            [{ a: 1 }, 'a'], [{ a: 1 }, 0], [[10, 20], 1], [[10, 20], '1'], [[10, 20], 'length'], ['ab', 1], ['ab', 'length'],
+            [f, 'length'], [f, 'name'], [1, 'x'], [true, 0], [undefined, 'a'], [null, 'a'],
+        ]).map(([a, k]) => [{ any: a }, { any: k }])
         return run(fromL1Get(true), twins, {
             stringEquals: [
                 [{ any: 'a' }, { any: 'a' }],
@@ -1639,21 +1648,8 @@ export const proof = {
                 [{ any: '01' }],
                 [{ any: 'a' }],
             ],
-            get: [
-                [{ any: { a: 1 } }, { any: 'a' }],
-                [{ any: { a: 1 } }, { any: 0 }],
-                [{ any: [10, 20] }, { any: 1 }],
-                [{ any: [10, 20] }, { any: '1' }],
-                [{ any: [10, 20] }, { any: 'length' }],
-                [{ any: 'ab' }, { any: 1 }],
-                [{ any: 'ab' }, { any: 'length' }],
-                [{ any: f }, { any: 'length' }],
-                [{ any: f }, { any: 'name' }],
-                [{ any: 1 }, { any: 'x' }],
-                [{ any: true }, { any: 0 }],
-                [{ any: undefined }, { any: 'a' }],
-                [{ any: null }, { any: 'a' }],
-            ],
+            get: reads,
+            getOther: reads,
         })
     },
     // L1's arithmetic and relations, lowered from L1's text: each answers what L1's own answers.
@@ -1864,6 +1860,7 @@ export const proof = {
             lessThanOrEqual: plain(lessThanOrEqual),
             greaterThanOrEqual: plain(greaterThanOrEqual),
             get: boxed(l1GetFn),
+            getOther: boxed(getOther),
             call: boxed(l1Call),
             toIterable: boxed(toIterable),
             objectSpread: boxed(objectSpread),
@@ -1966,6 +1963,7 @@ export const proof = {
             lessThanOrEqual: pairs,
             greaterThanOrEqual: pairs,
             get: two(values, keys),
+            getOther: two(values, keys),
             call: [
                 [{ any: f }, { any: [1] }],
                 [{ any: (/** @type {unknown} */ a, /** @type {unknown} */ b) => /** @type {number} */ (a) + /** @type {number} */ (b) }, { any: [2, 3] }],

@@ -19,14 +19,12 @@
  * Prefer `node --test` for this file
  * ([fjs/AGENTS.md §1.6](../../../AGENTS.md#16-a-host-proof-is-for-an-effect-and-for-nothing-else)).
  *
- * @import { Checked, Module } from '../../types.ts'
+ * @import { Module } from '../../types.ts'
+ * @import { Profile } from '../../pipeline/types.ts'
  */
 
 import { assert, assertEq, assertOk } from '../../../asserts/module.f.js'
 import { write } from '../../../media/wasm/binary/write/module.f.js'
-import { assume } from '../../assume/module.f.js'
-import { check } from '../../check/module.f.js'
-import { lifetime } from '../../lifetime/module.f.js'
 import { emit } from '../../wasm/module.f.js'
 import { hostOf, layoutOf } from '../../wasm/testlib.mjs'
 import { BLOCK, STATIC_STRING, isIrStringBits } from '../box/module.f.js'
@@ -35,25 +33,25 @@ import { checkedPaged, paged } from '../heap/module.f.js'
 import { withHeap as strings } from '../string/heap.f.js'
 import { pack } from '../string/short.f.js'
 import { IR_ARRAY, checkedWithArrays, withArrays } from './module.f.js'
+import { readyOf, wasmChecked, wasmRelease } from '../../pipeline/module.f.js'
 
-/** A module as the checker answers it, after the lifetime pass. @type {(m: Module) => Checked} */
-const checkedOf = m => assertOk(check(assertOk(lifetime(m))))
+/** A module's WebAssembly module, through the chain of a profile, compiled once. @type {(profile: Profile) => (m: Module) => WebAssembly.Module} */
+const compile = profile => {
+    const ready = readyOf(profile)
+    return m => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(ready(m))))))
+}
 
-/** A checked module's WebAssembly module, compiled once. @type {(m: Checked) => WebAssembly.Module} */
-const compile = m => new WebAssembly.Module(new Uint8Array(write(emit(m))))
+const checked = compile(wasmChecked)
+const release = compile(wasmRelease)
 
-const checkedHeap = checkedOf(paged)
-const checkedArrays = checkedOf(withArrays)
-const checkedStrings = checkedOf(strings)
-
-const debugHeap = compile(checkedOf(checkedPaged))
-const releaseHeap = compile(checkedHeap)
-const assumedHeap = compile(assume(checkedHeap))
-const debugArrays = compile(checkedOf(checkedWithArrays))
-const releaseArrays = compile(checkedArrays)
-const assumedArrays = compile(assume(checkedArrays))
-const stringModule = compile(checkedStrings)
-const assumedStrings = compile(assume(checkedStrings))
+const debugHeap = checked(checkedPaged)
+const releaseHeap = checked(paged)
+const assumedHeap = release(paged)
+const debugArrays = checked(checkedWithArrays)
+const releaseArrays = checked(withArrays)
+const assumedArrays = release(withArrays)
+const stringModule = checked(strings)
+const assumedStrings = release(strings)
 
 /** Whether `f` throws: a trap, or a failure of the host's. @type {(f: () => unknown) => boolean} */
 const fails = f => {
@@ -123,9 +121,11 @@ const load = (heapModule, arrayModule, stringModule) => {
         readonly forget: (v: bigint) => number
         readonly object_begin: (n: number) => bigint
         readonly object_push: (b: bigint, k: bigint, v: bigint) => bigint
+        readonly object_append: (b: bigint, o: bigint) => bigint
         readonly object_seal: (b: bigint) => bigint
         readonly find: (o: bigint, k: bigint) => number
         readonly key: (o: bigint, i: number) => bigint
+        readonly arrayIndexOf: (a: bigint, x: bigint, from: number) => number
         readonly ir_object: (b: bigint) => bigint
         readonly join: (parts: bigint, separator: bigint) => bigint
     }} */ (/** @type {unknown} */ (new WebAssembly.Instance(arrayModule, imports).exports))
@@ -329,6 +329,43 @@ const steps = (heapModule, arrayModule, stringModule, trusting) => {
         brackets.leave()
         brackets.enter()
     })
+    // `object_append`: an empty builder with room takes the properties as they are, each key and value held once more,
+    // and grows by a push after them; one too small, or with a property already, takes them one by one, so a repeated
+    // key keeps its first place and takes the last value, and an array index goes before the other keys
+    clean(() => {
+        /** Each key and value of an object, a short key by its text. @type {(o: bigint) => string} */
+        const shown = o => Array.from({ length: a.length(o) }, (_, k) => {
+            const key = a.key(o, k)
+            const text = `${textOf(key)}:${a.item(o, k) === num(k) ? 'own' : a.kind(a.item(o, k))}`
+            a.forget(key)
+            return text
+        }).join()
+        const src = objectOf(3, [['7', num(0)], ['a', num(1)], [long(), long()]])
+        const want = '7:own,a:own,abcdefg:4'
+        for (const n of [3, 4, 0, 1]) {
+            const copy = a.object_seal(a.object_append(a.object_begin(n), src))
+            assertEq(shown(copy), want)
+            assertEq(a.item(copy, 2), a.item(src, 2))
+            a.forget(copy)
+        }
+        const more = a.object_push(a.object_push(a.object_append(a.object_begin(3), src), short('a'), short('x')), short('2'), num(0))
+        assertEq(shown(more), '2:own,7:3,a:4,abcdefg:4')
+        a.forget(more)
+        const after = a.object_append(a.object_push(a.object_push(a.object_begin(5), short('b'), num(9)), short('a'), short('x')), src)
+        assertEq(shown(after), '7:own,b:3,a:3,abcdefg:4')
+        a.forget(after)
+        const none = objectOf(0, [])
+        const empty = a.object_append(a.object_begin(0), none)
+        assertEq(a.length(empty), 0)
+        a.forget(empty)
+        a.forget(none)
+        a.forget(src)
+        const array = arrayOf(0, [])
+        const b = a.object_begin(0)
+        refused(() => a.object_append(b, array))
+        a.forget(b)
+        a.forget(array)
+    })
     // objects: a key list in insertion order, a repeated key keeping its first place and taking its last value, and
     // `find`, `key`, `length` and `item` over it; a key past the end fails, as L0's does
     clean(() => {
@@ -344,8 +381,32 @@ const steps = (heapModule, arrayModule, stringModule, trusting) => {
         assert(fails(() => a.item(o, 2)))
         a.forget(o)
     })
+    // `arrayIndexOf` finds a value by its bits, a zero of either sign, and a string of another block by its units, from
+    // an index on; it finds no `NaN`, and no array of the same items
+    clean(() => {
+        const s = long()
+        const inner = arrayOf(1, [num(1)])
+        const same = arrayOf(1, [num(1)])
+        const o = arrayOf(8, [num(-0), num(NaN), short('ab'), long(), num(2.5), short('ab'), a.keep(inner), num(0)])
+        assertEq(a.arrayIndexOf(o, num(0), 0), 0)
+        assertEq(a.arrayIndexOf(o, num(-0), 1), 7)
+        assertEq(a.arrayIndexOf(o, num(NaN), 0), -1)
+        assertEq(a.arrayIndexOf(o, num(2.5), 0), 4)
+        assertEq(a.arrayIndexOf(o, short('ab'), 0), 2)
+        assertEq(a.arrayIndexOf(o, short('ab'), 3), 5)
+        assertEq(a.arrayIndexOf(o, short('ac'), 0), -1)
+        assertEq(a.arrayIndexOf(o, s, 0), 3)
+        assertEq(a.arrayIndexOf(o, s, 4), -1)
+        assertEq(a.arrayIndexOf(o, inner, 0), 6)
+        assertEq(a.arrayIndexOf(o, same, 0), -1)
+        assertEq(a.arrayIndexOf(o, num(2.5), 8), -1)
+        a.forget(s)
+        a.forget(inner)
+        a.forget(same)
+        a.forget(o)
+    })
     // a long key is found by its units: another block of the same units names the same property, and replaces its
-    // value; a short key is never the same as a long one of other units
+    // value; the key's own box is found with no units read; a short key is never the same as a long one of other units
     clean(() => {
         const o = a.object_seal(a.object_push(a.object_push(a.object_begin(2), long(), num(1)), short('ab'), num(5)))
         const k = long()
@@ -355,6 +416,8 @@ const steps = (heapModule, arrayModule, stringModule, trusting) => {
         assertEq(a.item(o2, 0), num(2))
         const named = a.key(o2, 0)
         assertEq(length(named), 7)
+        assertEq(a.find(o2, named), 0)
+        assertEq(a.find(o2, short('ab')), 1)
         a.forget(named)
         a.forget(o2)
     })

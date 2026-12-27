@@ -29,6 +29,14 @@ export const cmp = a => b =>
     /** @type {any} */(a) < b ? -1 : /** @type {any} */(a) > b ? 1 : 0
 
 /**
+ * The order of two strings: {@link cmp} with both at once. It asks first
+ * whether they are one string.
+ *
+ * @type {(a: string, b: string) => Sign}
+ */
+export const order = (a, b) => a === b ? 0 : a < b ? -1 : 1
+
+/**
  * Returns the smaller of two comparable values. The `Cmp2<A, B>` constraint
  * is the same one `cmp` uses: it rejects calls that mix incompatible primitive
  * types (e.g. `min(1)("a")`) at compile time.

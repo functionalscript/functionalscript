@@ -31,7 +31,7 @@ equates the two:
 ## Where It Throws
 
 Where JavaScript throws, so does the operation here
-([failure is one outcome](../../principles/README.md#failure-is-one-outcome)):
+([failure is one outcome](../../principles/failure/README.md)):
 
 | Expression | Why |
 |------------|-----|

@@ -34,7 +34,7 @@ export default [a && c, b && c];
 ```
 
 This throws at load in both languages, whatever `a` and `b` are. The
-[failure contract](../../principles/README.md#failure-is-one-outcome) says what
+[failure contract](../../principles/failure/README.md) says what
 an implementation may reorder around that. Being reached only through a lazy
 position is not what decides whether a `const` runs; the
 [anchoring rule](../anchoring/README.md) does.

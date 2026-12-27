@@ -10,7 +10,7 @@
  * @import { Stack } from '../../../types/stack_walk/types.ts'
  */
 
-import { foldNodes } from '../control/module.f.js'
+import { children, foldNodes } from '../control/module.f.js'
 import { fromBottom, pushAll } from '../../../types/stack_walk/module.f.js'
 
 /** What a loop declares: its parameters, in its body, and its results, after it. @type {(loop: Loop) => readonly BindingId[]} */
@@ -122,8 +122,22 @@ export const collisions = root => {
 /** The first number after `next` and every index of `ids`. @type {(next: number, ids: readonly BindingId[]) => number} */
 const past = (next, ids) => ids.reduce((most, id) => Math.max(most, id + 1), next)
 
-/** {@link past} the binding a node reads, if it is a read. @type {(next: number, node: Value | Block) => number} */
-const pastRead = (next, node) => node instanceof Array && node[0] === 'ref' ? past(next, [node[1]]) : next
+/**
+ * The first number after `next` and every binding that a node itself
+ * declares or reads: what a walk over a tree's nodes folds to number the
+ * bindings it is going to make.
+ *
+ * @type {(next: number, node: Value | Block) => number}
+ */
+export const pastNode = (next, node) => {
+    if (node === null || typeof node !== 'object') { return next }
+    if (!(node instanceof Array)) { return past(next, blockBindings(node)) }
+    switch (node[0]) {
+        case 'ref': { return Math.max(next, node[1] + 1) }
+        case 'function': { return past(next, functionBindings(node[1])) }
+        default: { return next }
+    }
+}
 
 /**
  * The first number after every binding a tree declares or reads, the
@@ -139,11 +153,12 @@ export const after = root => {
     let pending = { top: root, rest: null }
     let next = 0
     while (pending !== null) {
-        const node = pending.top
-        pending = pending.rest
-        const [own, nested] = found(node)
-        next = foldNodes(pastRead, past(past(next, own), nested.flatMap(functionBindings)))(node)
-        pending = nextBodies(nested, pending)
+        /** @type {NonNullable<Stack<Value | Block>>} */
+        const { top: node, rest } = pending
+        pending = rest
+        next = pastNode(next, node)
+        if (node instanceof Array && node[0] === 'function') { pending = { top: node[1].body, rest: pending } }
+        pending = pushAll(children(node), pending)
     }
     return next
 }

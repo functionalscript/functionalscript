@@ -23,12 +23,11 @@ import { tmpdir } from 'node:os'
 import { delimiter, dirname, join } from 'node:path'
 import { assertOk } from '../../../fjs/asserts/module.f.js'
 import { write } from '../../../fjs/media/wasm/binary/write/module.f.js'
-import { check } from '../../../fjs/ir/check/module.f.js'
 import { lower } from '../../../fjs/ir/from_fast/module.f.js'
 import { errorTable } from '../../../fjs/ir/from_fast/link/module.f.js'
 import { l1Runtime, l1Whole, sourceOf } from '../../../fjs/ir/from_fast/testlib.f.js'
 import { readL1 } from '../../../fjs/ir/from_fast/bundle/module.mjs'
-import { lifetime } from '../../../fjs/ir/lifetime/module.f.js'
+import { cRelease, readyOf, wasmRelease } from '../../../fjs/ir/pipeline/module.f.js'
 import { jsTestHost } from '../../../fjs/ir/host/js/test/module.mjs'
 import { loadAdmitting } from '../../../fjs/ir/l0/host/load.mjs'
 import { emit as emitWasm } from '../../../fjs/ir/wasm/module.f.js'
@@ -47,8 +46,10 @@ const fromText = (url, table, runtime) => {
 const l1 = assertOk(readL1())
 const errors = assertOk(errorTable(assertOk(sourceOf(readFileSync(here('../../../fjs/wasm/runtime/l1/error/module.f.js'), 'utf8'))).fast))
 const runtime = { ...l1Runtime(errors), l1: assertOk(lower(l1Whole, l1Runtime(errors))(l1.fast, l1.imports)), paged: true }
-const checked = assertOk(check(assertOk(lifetime(fromText(here('../../../fjs/ir/benchmark/programs.f.js'), {}, runtime)))))
-const wasmBytes = new Uint8Array(write(emitWasm(checked, true, false)))
+// Both are release builds, as the driver makes them (pass-pipeline.md, P5).
+const lowered = fromText(here('../../../fjs/ir/benchmark/programs.f.js'), {}, runtime)
+const checked = assertOk(readyOf(cRelease)(lowered))
+const wasmBytes = new Uint8Array(write(emitWasm(assertOk(readyOf(wasmRelease)(lowered)), true, false)))
 const wasm = new WebAssembly.Module(wasmBytes)
 
 /** Each program and its arguments, as benchmark.run.mjs times them, but `callMany`. */

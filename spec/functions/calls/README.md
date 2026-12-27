@@ -54,7 +54,7 @@ a member function the language admits is called by the receiver's type.
 The represented interpreters and the native VM implement the admitted
 [member functions](../../built-ins/member-functions/README.md), including the
 function text the
-[exception](../../principles/README.md#function-source-representation-exception)
+[exception](../../principles/function-text/README.md)
 adopts.
 
 ## Outputs

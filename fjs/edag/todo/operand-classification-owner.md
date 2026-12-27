@@ -38,7 +38,7 @@ checking whether the result is callable. Operational demand-trace proofs may
 pin that interpreter behavior.
 
 That order does not require an output serializer to preserve the first failing
-operation. Under [failure is one outcome](../../../spec/principles/README.md#failure-is-one-outcome),
+operation. Under [failure is one outcome](../../../spec/principles/failure/README.md),
 throw payloads, first failure, evaluation counts and work before failure are
 not language observations. For example:
 

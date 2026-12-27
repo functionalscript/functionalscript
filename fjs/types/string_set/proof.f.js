@@ -1,4 +1,7 @@
-import { contains, fromValues, remove, set } from './module.f.js'
+/** @import { StringSet } from './types.ts' */
+
+import { contains, fromValues, remove, set, values } from './module.f.js'
+import { toArray } from '../list/alt/module.f.js'
 import { assert, assertEq } from '../../asserts/module.f.js'
 
 export const proof = {
@@ -42,5 +45,20 @@ export const proof = {
         assert(contains('WORLD!')(r), r)
         r = remove('WORLD!')(r)
         assertEq(r, null)
-    }
+    },
+    // Trees of every size up to a few levels, so each kind of node is asked for a value before, at and after each of its own.
+    containsInEveryNode: () => {
+        /** @type {(i: number) => string} */
+        const name = i => String(100 + i)
+        /** @type {StringSet} */
+        let all = null
+        for (let n = 0; n < 40; n += 1) {
+            for (let i = 0; i <= n * 2; i += 1) { assertEq(contains(name(i))(all), i % 2 === 1) }
+            all = set(name(n * 2 + 1))(all)
+            // a value the set already holds leaves it as it was
+            assertEq(toArray(values(set(name(n * 2 + 1))(all))).length, n + 1)
+        }
+    },
+    // A node of no B-tree width is refused, not searched into `undefined`.
+    throw: { node: () => { contains('a')(/** @type {any} */ ([])) } },
 }

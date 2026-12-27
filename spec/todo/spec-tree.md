@@ -64,7 +64,7 @@ demo's sources, the register row, the approval records and every link into `todo
 appends and the production site never reads ([writing a page](../design/spec-pages.md)).
 
 **No page says "allowed unless forbidden".** FunctionalScript is a whitelist
-([principles](../principles/README.md)), so every JavaScript feature gets a
+([principles](../principles/compatibility/README.md)), so every JavaScript feature gets a
 page that says which side of the line it is on, and the tree's coverage is
 checked against the ECMAScript feature list: a feature with no page is a gap,
 not a default. A page is one of two kinds.
@@ -163,7 +163,7 @@ which is refused as a read but accepted as a call) is an included page with a
    - `●` `in`
    - `◌` `==` `!=` (refused by design); `●` unary `+`; `◌` comma
 7. **Conversions**
-   - `●` `Number(...)`; `○` `String(...)`; `◌` other call shapes ([refused by design](../principles/README.md#operators-and-functions))
+   - `●` `Number(...)`; `○` `String(...)`; `◌` other call shapes ([refused by design](../principles/operators-and-functions/README.md))
 8. **Property access**
    - `●` Own-property read; `●` [optional chaining](./2335-optional-chaining.md)
    - `●` Reading an entry at run time (the `entry` helper, presence included)

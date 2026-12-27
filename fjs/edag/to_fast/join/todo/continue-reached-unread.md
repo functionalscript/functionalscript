@@ -12,7 +12,7 @@ loop forever, and requiring the recipe would turn it into a failure where
 the recipe fails.
 
 The spec's
-[failure principle](../../../../../spec/principles/README.md#failure-is-one-outcome)
+[failure principle](../../../../../spec/principles/failure/README.md)
 speaks of paths that complete. A path that never ends does not complete, so
 the principle as written allows the stronger rule: drop a `continue` at its
 loop, and by induction over passes only the paths to a `break` count. A loop

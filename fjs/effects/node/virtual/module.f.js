@@ -25,13 +25,14 @@ import { error, ok, unwrap } from '../../../types/result/module.f.js'
 import {
     badPortCode, badPortMessage, carriesNoBody, emptyHost, emptyHostError, fileSizeRefusal, ioError, isPort, lexicalFileModule, nodeCommands,
     notAFileCode, notAFileMessage, pumpCell, refusalMessage, refusedStatus, requestBody, requestBodyOffsetMessage,
-    responseGate, runnerResponse, windowRefusal,
+    responseGate, runnerResponse, utf8Chunks, windowRefusal,
 } from '../module.f.js'
 import { partialRun } from '../../mock/module.f.js'
 import { memoryInitial, memoryOperationMap } from '../../memory/module.f.js'
 import { asBase, asNominal } from '../../../types/nominal/module.f.js'
 import { entry as ownEntry } from '../../../types/object/entry/module.f.js'
 import { fromEntries } from '../../../types/object/module.f.js'
+import { each, reached } from '../tasks/module.f.js'
 import { _compareNames } from './readdir/module.f.js'
 
 /** @type {State} */
@@ -514,17 +515,17 @@ const import_ = readOperation((dir, path) => {
 
 const writeFileError = fail('invalid file')
 
-/** @type {(payload: Vec) => (dir: Dir, path: readonly string[]) => readonly [Dir, IoResult<void>]} */
+/** @type {(payload: readonly Vec[]) => (dir: Dir, path: readonly string[]) => readonly [Dir, IoResult<void>]} */
 const writeFileOp = payload => (dir, path) => {
     if (path.length !== 1) { return [dir, writeFileError] }
     const [name] = path
     const file = entryOf(dir, name)
     if (file !== undefined && !isBinFile(file)) { return [dir, writeFileError] }
-    dir = { ...dir, [name]: [payload] }
+    dir = { ...dir, [name]: payload }
     return [dir, okVoid]
 }
 
-/** @type {(payload: Vec) => (path: string) => (state: State) => readonly [State, IoResult<void>]} */
+/** @type {(payload: readonly Vec[]) => (path: string) => (state: State) => readonly [State, IoResult<void>]} */
 const writeFile = payload => mirrorsToHandles(operation(writeFileOp(payload)))
 
 const invalidPath = fail('invalid path')
@@ -1462,7 +1463,10 @@ const baseOperationMap = /** @type {const} */ ({
     },
     readFile,
     readdir: (path, { recursive }) => readdir(path, recursive === true)(path),
-    writeFile: (path, payload) => writeFile(payload)(path),
+    writeFile: (path, payload) => writeFile([payload])(path),
+    writeUtf8File: (path, text) => writeFile(utf8Chunks(text))(path),
+    parallel: (f, n) => state => [state, ok(each(f, n))],
+    reach: (f, roots, n) => state => [state, ok(reached(f, roots, n))],
     access,
     import: import_,
     rm,

@@ -129,7 +129,7 @@ afterward consider desugaring implicit function returns into explicit exits.
 
 Correct lowering preserves successful values, required failure, conditional
 evaluation and the declared sharing/invocation contracts. The
-[failure policy](../../spec/principles/README.md#failure-is-one-outcome) does not
+[failure policy](../../spec/principles/failure/README.md) does not
 make the first failure, its payload or work performed before failure observable.
 Graph-identity preservation is a stronger, separately stated contract than
 equivalent execution; supported round trips must name their normalization
@@ -1127,7 +1127,7 @@ parts do not delay the epic's foundation gate:
 - [Operand classification ownership](../edag/todo/operand-classification-owner.md)
   — existing eager/lazy analysis work to reconcile with common placement.
 - [Marked text](../text/marked/README.md) — existing representation and demarking.
-- [Failure contract](../../spec/principles/README.md#failure-is-one-outcome) — permitted
+- [Failure contract](../../spec/principles/failure/README.md) — permitted
   reordering and preservation of successful paths.
 - [Group modules by concern](./group-fjs-subdirectories-by-concern.md) — related
   directory organization.

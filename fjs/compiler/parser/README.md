@@ -438,7 +438,7 @@ the fold's:
   runtime body; `BigInt()` is refused. Multiple arguments and spreads are refused at the
   callee with the conversion name and `takes one argument`,
   by design: a conversion is an operator, with a fixed set of operands
-  ([spec: operators and functions](../../../spec/principles/README.md#operators-and-functions)).
+  ([spec: operators and functions](../../../spec/principles/operators-and-functions/README.md)).
   Guarded calls, by design too, standalone references, and namespace
   members other than the static functions below are refused as
   reserved-word uses. A key or property name remains ordinary,

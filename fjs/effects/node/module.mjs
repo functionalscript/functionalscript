@@ -39,6 +39,7 @@ import { normalize, toPosix } from '../../path/module.f.js'
 import { decode as decodeImportPath } from '../../path/import/module.f.js'
 import { asyncRunAll, io } from '../module.mjs'
 import { asyncMemoryOperationMap } from './memory/module.mjs'
+import { taskOperationMap } from './tasks/module.mjs'
 import { commonOperationMap, randomIntOperationMap } from '../common/module.mjs'
 import {
     emptyHost, emptyHostCode, emptyHostMessage, exitCode, fileSizeRefusal, inflateTrailingCode, inflateTrailingMessage, invalidModuleSpecifier,
@@ -765,6 +766,23 @@ export const runNodeEffect = asyncRunAll({
     // `module.f.js` refuses it before the host is asked, since `fromVec` would
     // pad the last byte.
     writeFile: (path, data) => io(() => writeFile(path, fromVec(data))),
+    // `writeFile` of a string is Node's own encoder, which writes an unpaired
+    // surrogate as U+FFFD. The handle is this call's, so a failure past the open
+    // is known to be one, and what it opened is known to be a regular file.
+    writeUtf8File: (path, text) => io(async () => {
+        const fh = await open(path, 'w')
+        const written = await asyncTryCatch(async () => {
+            await fh.writeFile(text)
+        })
+        const stats = await asyncTryCatch(() => fh.stat())
+        const closed = await asyncTryCatch(() => fh.close())
+        const failed = written[0] === 'error' ? written : closed
+        if (failed[0] === 'error') {
+            // the write's own failure is the answer, whatever the removal's is
+            if (stats[0] === 'ok' && stats[1].isFile()) { await asyncTryCatch(() => rm(path)) }
+            throw failed[1]
+        }
+    }),
     rm: path => io(() => rm(path)),
     // A link is refused before `rmdir` is asked, because Windows would remove it:
     // a directory link there is a junction or a directory symlink, and
@@ -1115,6 +1133,7 @@ export const runNodeEffect = asyncRunAll({
     // `../common/module.mjs`.
     ...commonOperationMap,
     ...randomIntOperationMap,
+    ...taskOperationMap,
     await: async p => ok(await awaitPromise(p)),
     write: async (stream, data) => ok(await writeAll(streams[stream], fromVec(data))),
     read: async () => ok(await readStdinByte()),

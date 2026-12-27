@@ -20,9 +20,11 @@
  * @import { AstImport } from '../../compiler/ast/types.ts'
  * @import { BindingId, Block, Entry, Function as FastFunction, Item, Loop, Statement, Step, Value } from '../../js/ast/types.ts'
  * @import { Primitive } from '../../media/datajs/types.ts'
+ * @import { ById } from '../../js/ast/by_id/types.ts'
  * @import { List } from '../../types/list/types.ts'
  * @import { OrderedMap } from '../../types/ordered_map/types.ts'
  * @import { PersistentSet } from '../../types/set/types.ts'
+ * @import { RefMap } from '../../types/ref_map/types.ts'
  * @import { Providers } from './composition/types.ts'
  * @import { ConstantOf, Fn, LoopParamOf, Module, OpName, Param, Prepared, Signature, Term, Type } from '../types.ts'
  * @import { ArrayBuilder } from './spread/module.f.js'
@@ -49,6 +51,7 @@ import { add as addName, empty as noNames, fromValues, has, values as setValues 
 import { records } from '../records/module.f.js'
 import { inline as inlineHinted } from '../inline/module.f.js'
 import { contains, fromValues as stringSet } from '../../types/string_set/module.f.js'
+import { empty as noRefs } from '../../types/ref_map/module.f.js'
 import { literals } from './literals/module.f.js'
 import { valueExports } from './values/module.f.js'
 import { forOfLoops } from '../../edag/to_fast/source/for_of/module.f.js'
@@ -66,10 +69,11 @@ import { show } from '../print/module.f.js'
 import { fromUnitTerm, localOf, paramsOf, tags, viewFunctions, viewTerm } from './view/module.f.js'
 import { lengthOf, logicalChoice } from '../../js/ast/module.f.js'
 import { freeBindings } from '../../js/ast/control/module.f.js'
+import { idEntry, idFrom, idGet, idHas, idSet, idsWith } from '../../js/ast/by_id/module.f.js'
 import { closuresOf, groupFrame, member } from './group/module.f.js'
 import { answered, calledOnce } from './fresh/module.f.js'
 import { guarded, guardedMethod, unstep } from './guard/module.f.js'
-import { anyOf, globals, binary, bind, bindAll, boxedFor, boxedParts, boxes, breaks, calleeOf, calling, choiceOf, builtOf, codeParams, fixedCall, fixedOf, madeOf, comparable, completes, condition, conditional, count, exceeds, exitTerm, firstCast, framedRecord, holding, indexed, leftOf, local, loopTerm, loose, meaning, nameOf, narrow, objectOfRecord, outlinedCall, calledOf, memberOf, ofConstant, pickedOf, readsLocal, recordsIn, same, sameTerm, sequence, spreadBy, spreadObject, spreadRecords, stringIs, unary, unwrapped, viaL1, yieldsNone } from './flow/module.f.js'
+import { anyOf, globals, binary, bind, bindAll, boxedFor, boxedParts, boxes, breaks, calleeOf, calling, choiceOf, builtOf, codeParams, fixedCall, fixedOf, madeOf, comparable, completes, condition, conditional, count, exceeds, exitTerm, firstCast, framedRecord, holding, indexed, leftOf, local, loopTerm, loose, meaning, nameOf, narrow, nullishIs, objectOfRecord, outlinedCall, calledOf, memberOf, ofConstant, pickedOf, readsLocal, recordsIn, same, sameTerm, sequence, spreadBy, spreadObject, spreadRecords, stringIs, unary, unwrapped, viaL1, yieldsNone } from './flow/module.f.js'
 import { boundHelpers, boundStatics, helperBodies, helperLength } from './bind/module.f.js'
 import { helperCode, helperCodeOf, helperFrame, helperValueOf } from './bound/module.f.js'
 
@@ -1307,8 +1311,8 @@ const value = (scope, v) => {
         case '<=': { return viaL1(value, scope, 'lessThanOrEqual', numeric, [v[1], v[2]], inOrder(le)) ?? binary(value, scope, le, v[1], v[2]) }
         case '>': { return viaL1(value, scope, 'greaterThan', numeric, [v[1], v[2]], flipped(lt)) ?? swapped(value, scope, lt, v[1], v[2]) }
         case '>=': { return viaL1(value, scope, 'greaterThanOrEqual', numeric, [v[1], v[2]], flipped(le)) ?? swapped(value, scope, le, v[1], v[2]) }
-        case '===': { return stringIs(value, scope, v[1], v[2], false) ?? viaL1(value, scope, 'strictEquals', comparable, [v[1], v[2]], (xs, ts) => ok(sameTerm(xs[0], xs[1], ts, false))) ?? same(value, scope, v[1], v[2], false) }
-        case '!==': { return stringIs(value, scope, v[1], v[2], true) ?? viaL1(value, scope, 'strictEquals', comparable, [v[1], v[2]], (xs, ts) => ok(sameTerm(xs[0], xs[1], ts, true)), not) ?? same(value, scope, v[1], v[2], true) }
+        case '===': { return stringIs(value, scope, v[1], v[2], false) ?? nullishIs(value, scope, v[1], v[2], false) ?? viaL1(value, scope, 'strictEquals', comparable, [v[1], v[2]], (xs, ts) => ok(sameTerm(xs[0], xs[1], ts, false))) ?? same(value, scope, v[1], v[2], false) }
+        case '!==': { return stringIs(value, scope, v[1], v[2], true) ?? nullishIs(value, scope, v[1], v[2], true) ?? viaL1(value, scope, 'strictEquals', comparable, [v[1], v[2]], (xs, ts) => ok(sameTerm(xs[0], xs[1], ts, true)), not) ?? same(value, scope, v[1], v[2], true) }
         case 'in': {
             // The common runtime's `in` of a key the parser admits: a call of L1's body of the key and the operand.
             const f = l1Of(scope, 'inOperator')
@@ -1342,7 +1346,7 @@ const outside = () => null
  *
  * @type {(context: _Context, capture: (b: BindingId) => Result<_Meaning, string>) => (entry: readonly [string, FastFunction, Signature]) => Result<readonly [string, Fn], string>}
  */
-const lowerFn = ({ functions, imports, constants, prepared, closureOf, functionOf, framed, outline, represent }, capture) => ([name, f, { params, result }]) => {
+const lowerFn = ({ functions, imports, constants, prepared, closureOf, functionOf, framed, outline, represent, trusted }, capture) => ([name, f, { params, result }]) => {
     /** @type {(message: string) => Result<never, string>} */
     const no = message => error(`${name}: ${message}`)
     if (f.rest !== null) { return no('a rest parameter is not in this slice') }
@@ -1361,7 +1365,7 @@ const lowerFn = ({ functions, imports, constants, prepared, closureOf, functionO
         ...(f.self === null ? [] : [/** @type {const} */ ([f.self, functionOf(name, f)])]),
         ...captured[1],
     ]
-    const body = block(value, { ir: { name, locals: params, result, functions, imports, constants, prepared }, bindings, outer: outside, imported: outside, depth: 0, loops: [], inlining: [], building: [], module, closureOf, framed, outline, represent }, f.body, ['return'])
+    const body = block(value, { ir: { name, locals: params, result, functions, imports, constants, prepared }, bindings, outer: outside, imported: outside, depth: 0, loops: [], inlining: [], building: [], module, closureOf, framed, outline, represent, trusted }, f.body, ['return'])
     return body[0] === 'error' ? body : ok([name, fn(params, result, body[1])])
 }
 
@@ -1400,7 +1404,7 @@ const restOf = (how, args, p) => {
  *
  * @type {(context: _Context, module: (v: Value) => Result<_Meaning, string>) => (entry: readonly [FastFunction, _Closure]) => Result<readonly [string, Fn], string>}
  */
-const lowerClosure = ({ functions, imports, constants, prepared, closureOf, framed, outline, represent }, module) => ([f, c]) => {
+const lowerClosure = ({ functions, imports, constants, prepared, closureOf, framed, outline, represent, trusted }, module) => ([f, c]) => {
     const self = get('#self')
     const args = get('#args')
     const g = c.group
@@ -1435,7 +1439,7 @@ const lowerClosure = ({ functions, imports, constants, prepared, closureOf, fram
     const locals = [...params, ...(g === undefined ? [] : [/** @type {const} */ (['#group', array])]), ...names.map(k => /** @type {const} */ ([k, any])), ...(f.rest === null ? [] : [/** @type {const} */ ([restName, array])])]
     const ir = { name: c.code, locals, result: any, functions, imports, constants, prepared }
     const depth = locals.length - params.length - (g === undefined ? 0 : 1)
-    const body = block(value, { ir, bindings, outer: outside, imported: outside, depth, loops: [], inlining: [], building: [], module, closureOf, framed, outline, represent }, f.body, ['return'])
+    const body = block(value, { ir, bindings, outer: outside, imported: outside, depth, loops: [], inlining: [], building: [], module, closureOf, framed, outline, represent, trusted }, f.body, ['return'])
     if (body[0] === 'error') { return body }
     const inner = f.rest === null ? body[1] : let_(restName, restOf(arrayBuilderOf(imports), args, f.parameters.length), body[1])
     const lets = items.reduceRight((x, t, k) => let_(names[Number(k)], t, x), inner)
@@ -1453,7 +1457,7 @@ const lowerClosure = ({ functions, imports, constants, prepared, closureOf, fram
  *
  * @type {(context: _Context, capture: (b: BindingId) => Result<_Meaning, string>, importOf: (v: Value) => _Import | null) => (name: string, v: Value) => Result<readonly [string, ConstantOf<Term>], string>}
  */
-const lowerConstant = ({ functions, imports, constants, prepared, closureOf }, capture, importOf) => (name, v) => {
+const lowerConstant = ({ functions, imports, constants, prepared, closureOf, trusted }, capture, importOf) => (name, v) => {
     /** @type {_Scope} */
     const scope = {
         ir: { name, locals: [], functions, imports, constants, prepared },
@@ -1469,6 +1473,7 @@ const lowerConstant = ({ functions, imports, constants, prepared, closureOf }, c
         building: [],
         module: ofModule(imports, capture),
         closureOf,
+        trusted,
     }
     const x = value(scope, v)
     if (x[0] === 'error') { return x }
@@ -1561,6 +1566,18 @@ const madeClosures = (lowerClosure, closures, todo, prior) => {
     return [toArray(made).toReversed(), null]
 }
 
+/** What each binding has, the first of its entries where it repeats. @type {<T>(entries: readonly (readonly [BindingId, T])[]) => ById<T>} */
+const firstBy = entries => idFrom(entries.toReversed())
+
+/** What each function has, the first of its entries where it repeats, found as a reference is. @type {(entries: readonly (readonly [FastFunction, unknown])[]) => RefMap} */
+const refsOf = entries => entries.toReversed().reduce((/** @type {RefMap} */ m, [f, x]) => m(f, x)[1], noRefs)
+
+/** Each function to lower that a binding defines, by the binding. @type {<T extends readonly [string, FastFunction, Signature, BindingId | null]>(functions: readonly T[]) => readonly (readonly [BindingId, T])[]} */
+const bindingsOf = functions => functions.flatMap(x => {
+    const [, , , binding] = x
+    return binding === null ? [] : [/** @type {const} */ ([binding, x])]
+})
+
 /**
  * Drop every `bracket.body.` prefix so a refusal names the user's export,
  * not the body that {@link linkBrackets} moved aside for the entry that
@@ -1642,8 +1659,9 @@ const lowerLoops = (signatures, runtime) => ({ statements, exit }, imports) => {
             : ['refused', `${x} exports error, and no ${name} that is in this slice`]
     }
     const [defined, importOf] = globals(source, imports, [...statements, ...entries[1].flatMap(([, ss]) => ss)], freeBindings({ statements, exit }), specialOf)
+    const definedBy = firstBy(defined)
     /** @type {(b: BindingId) => _Global | undefined} */
-    const globalOf = b => defined.find(([x]) => x === b)?.[1]
+    const globalOf = b => idGet(definedBy, b)
     const l1 = runtime === null ? null : runtime.l1 ?? null
     /**
      * An export that the table names, or in a program any export, as the
@@ -1667,30 +1685,39 @@ const lowerLoops = (signatures, runtime) => ({ statements, exit }, imports) => {
     }))
     if (chosen[0] === 'error') { return chosen }
     const lowered = chosen[1]
-    const shared = lowered.find(([, , , b], k) => b !== null && lowered.findIndex(([, , , x]) => x === b) !== k)
-    if (shared !== undefined) {
-        return error(`${shared[0]} exports the same function as ${lowered.find(([, , , b]) => b === shared[3])?.[0]}`)
+    const exportedBy = firstBy(bindingsOf(lowered))
+    // an export of a function that another export before it names, and that one
+    const [again] = lowered.flatMap(x => {
+        const [name, , , binding] = x
+        const first = binding === null ? x : assertNotNullish(idGet(exportedBy, binding))
+        return first === x ? [] : [/** @type {const} */ ([name, first[0]])]
+    })
+    if (again !== undefined) {
+        const [name, first] = again
+        return error(`${name} exports the same function as ${first}`)
     }
     // In a program, a function of the module that calls itself and that it does not export is a function of the IR, `#h0` first, of `any` alone: its copies would never end.
     /** @type {readonly (readonly [string, FastFunction, Signature, BindingId | null])[]} */
     const helpers = l1 === null ? [] : defined
-        .flatMap(([b, g]) => g[0] === 'function' && g[1].self !== null && !lowered.some(([, , , x]) => x === b) ? [/** @type {const} */ ([b, g[1]])] : [])
+        .flatMap(([b, g]) => g[0] === 'function' && g[1].self !== null && !idHas(exportedBy, b) ? [/** @type {const} */ ([b, g[1]])] : [])
         .map(([b, f], k) => /** @type {const} */ ([`#h${k}`, f, untyped(f), b]))
     const own = [...lowered, ...helpers]
+    const ownBy = firstBy(bindingsOf(own))
     const unexported = defined.flatMap(([, g]) => g[0] === 'function' ? [g[1]] : [])
     // In a program with a bound on inlining, each other function of the module that it does not export may be a function of the IR, `#o0` first, of `any` alone, called where its body inlined would pass the bound.
     const limit = l1 === null ? undefined : runtime?.inlineLimit
     /** @type {readonly (readonly [string, FastFunction, Signature, BindingId | null])[]} */
     const outlines = limit === undefined ? [] : defined
-        .flatMap(([b, g]) => g[0] === 'function' && g[1].self === null && g[1].rest === null && g[1].group === undefined && !own.some(([, , , x]) => x === b) ? [/** @type {const} */ ([b, g[1]])] : [])
+        .flatMap(([b, g]) => g[0] === 'function' && g[1].self === null && g[1].rest === null && g[1].group === undefined && !idHas(ownBy, b) ? [/** @type {const} */ ([b, g[1]])] : [])
         .map(([b, f], k) => /** @type {const} */ ([`#o${k}`, f, untyped(f), b]))
     const limitOf = typeof limit === 'number' ? () => limit : limit
     const tops = [...lowered.map(([, f]) => f), ...unexported]
     // A program makes its functions of FAST as values, each of its lifted code.
     const closures = l1 === null ? [] : closuresOf(tops, unexported, [statements, entries[1]])
-    const framedOnes = closures.flatMap(([, { frame }]) => frame.map(({ value: v }) => /** @type {readonly ['ref', BindingId]} */ (v)[1]))
+    const framedOnes = idsWith(null, closures.flatMap(([, { frame }]) => frame.map(({ value: v }) => /** @type {readonly ['ref', BindingId]} */ (v)[1])))
+    const closureBy = refsOf(closures)
     /** @type {(f: FastFunction) => _Closure | null} */
-    const closureOf = f => closures.find(([g]) => g === f)?.[1] ?? null
+    const closureOf = f => /** @type {_Closure | undefined} */ (closureBy(f)[0]) ?? null
     const interfaces = runtime === null ? [] : [...l0, /** @type {const} */ (['Native', native]), /** @type {const} */ (['Arrays', arraysIface])]
     // The helpers that L1 has a body for, each with its lifted code and one value that `init` makes.
     /** @type {readonly (readonly [string, Fn])[]} */
@@ -1699,34 +1726,39 @@ const lowerLoops = (signatures, runtime) => ({ statements, exit }, imports) => {
         const body = bodies[0]
         return body === undefined || bodies.some(f => f === undefined) ? [] : [/** @type {const} */ ([id, helperCode(id, body, arrayBuilderOf(interfaces))])]
     })
+    const helperFunctions = fromEntries(helpers.map(([k, f]) => /** @type {const} */ ([k, f])))
     // A recursive module helper has both a direct call target and a single
     // shared function value. Export signatures and recursive groups do not.
     /** @type {_Context['functionOf']} */
     const functionOf = (name, f) => {
-        const helper = f.group === undefined && helpers.some(([k, g]) => k === name && g === f)
+        const helper = f.group === undefined && at(name)(helperFunctions) === f
         return ['function', name, helper ? assertNotNullish(closureOf(f)).shared : null]
     }
+    // The functions of the module that have one value, by the constant that holds it: a term asks at each constant that it reads.
+    const sharedClosures = fromEntries(closures.flatMap(c => c[1].shared === null ? [] : [/** @type {const} */ ([c[1].shared, c])]))
     /** What the constant `name` stands for where it is the one value of a function of the module. @type {(name: string) => _Meaning | null} */
-    const sharedOf = name => { const c = closures.find(([, x]) => x.shared === name); return c === undefined ? null : memberOf(fixedOf(interfaces, c[0], c[1].group), c[1].code, name) }
+    const sharedOf = name => { const c = at(name)(sharedClosures); return c === null ? null : memberOf(fixedOf(interfaces, c[0], c[1].group), c[1].code, name) }
     /** A member of a group of the module: its code, where that is fixed, and the constant that holds its one value. @type {(f: FastFunction) => Result<_Meaning, string>} */
     const groupMember = f => { const c = assertNotNullish(closureOf(f)); return ok(memberOf(fixedOf(interfaces, f, c.group), c.code, assertNotNullish(c.shared))) }
+    /** The first export that names each binding. */
+    const exportNames = firstBy(all.flatMap(([key, v]) => v instanceof Array && v[0] === 'ref' ? [/** @type {const} */ ([v[1], key])] : []))
     /**
      * What a term that the lowering makes reads where it reads `b`, once it
      * has made the constants in `done`: a function, which it calls or
      * inlines, a name of an import, or a constant.
      *
-     * @type {(done: readonly _Lowered[]) => (b: BindingId) => Result<_Meaning, string>}
+     * @type {(done: ById<_Lowered>) => (b: BindingId) => Result<_Meaning, string>}
      */
     const captureIn = done => b => {
-        const mine = own.find(([, , , x]) => x === b)
+        const mine = idGet(ownBy, b)
         const g = globalOf(b)
-        const exported = all.find(([, v]) => v instanceof Array && v[0] === 'ref' && v[1] === b)
+        const exported = idEntry(exportNames, b)
         return mine !== undefined ? ok(functionOf(mine[0], mine[1]))
             : g === undefined || g[0] === 'args' ? error("a capture of the module's imports is not in this slice")
             : g[0] === 'refused' ? error(g[1])
-            : g[0] === 'constant' ? ofConstant(done.find(([x]) => x === b)?.[1], sharedOf)
+            : g[0] === 'constant' ? ofConstant(idGet(done, b), sharedOf)
             : g[0] !== 'function' ? ok(g)
-            : exported !== undefined ? error(`${exported[0]} has no signature`)
+            : exported !== null ? error(`${exported[1]} has no signature`)
             // A member of a group of the module is called through its constant, never inlined: its copies would never end.
             : g[1].group !== undefined ? groupMember(g[1])
             : ok(['module', g[1]])
@@ -1737,7 +1769,7 @@ const lowerLoops = (signatures, runtime) => ({ statements, exit }, imports) => {
     // D1 over the same FAST, before any function is lowered: which literals of a program must be objects.
     const d1 = runtime?.d1 ?? {}
     const represented = l1 === null || d1 === false ? null : represent({ statements, exit }, d1.depth, d1.budget)
-    /** @type {(done: readonly _Lowered[]) => (v: Value) => Result<_Meaning, string>} */
+    /** @type {(done: ById<_Lowered>) => (v: Value) => Result<_Meaning, string>} */
     const moduleIn = done => ofModule(interfaces, captureIn(done))
     const ir = {
         functions: [
@@ -1748,8 +1780,9 @@ const lowerLoops = (signatures, runtime) => ({ statements, exit }, imports) => {
         ],
         imports: interfaces,
         closureOf, functionOf,
+        trusted: runtime?.trusted === true,
         /** @type {(b: BindingId) => boolean} */
-        framed: b => framedOnes.includes(b),
+        framed: b => idHas(framedOnes, b),
         ...(represented === null ? {} : { represent: represented.of }),
     }
     // The empty frame of each such value below is the IR heap's where function values are (no-Rust 7b2,
@@ -1772,16 +1805,20 @@ const lowerLoops = (signatures, runtime) => ({ statements, exit }, imports) => {
      * The constants that the lowering made, and the next, which reads those; the checker's view of the functions and
      * the imports is made once, and each constant adds its type to it.
      *
-     * @type {(state: readonly [readonly _Lowered[], Prepared], definition: readonly [BindingId, Value], k: number) => readonly [readonly _Lowered[], Prepared]}
+     * @type {(state: readonly [ById<_Lowered>, Prepared], definition: readonly [BindingId, Value], k: number) => readonly [ById<_Lowered>, Prepared]}
      */
     const addConstant = ([before, view], [b, v], k) => {
         const made = lowerConstant(viewing(view), captureIn(before), importOf)(`#c${k}`, v)
-        return [[...before, [b, made]], made[0] === 'error' ? view : extend(view, [[made[1][0], made[1][1].type]])]
+        return [idSet(before, b, made), made[0] === 'error' ? view : extend(view, [[made[1][0], made[1][1].type]])]
     }
-    const [done, view] = defined.flatMap(([b, g]) => g[0] === 'constant' ? [/** @type {const} */ ([b, g[1]])] : [])
-        .reduce(addConstant, [[], extend(prepare(ir.functions, ir.imports, null), sharedTypes)])
+    const constantsOf = defined.flatMap(([b, g]) => g[0] === 'constant' ? [/** @type {const} */ ([b, g[1]])] : [])
+    const [done, view] = constantsOf.reduce(addConstant, [null, extend(prepare(ir.functions, ir.imports, null), sharedTypes)])
     const capture = captureIn(done)
-    const candidates = [...sharedConstants, ...helperConstants, ...done.flatMap(([, r]) => r[0] === 'ok' ? [r[1]] : [])].map(c => readingOf(c, c[1].value))
+    const made = constantsOf.flatMap(([b]) => {
+        const r = assertNotNullish(idGet(done, b))
+        return r[0] === 'ok' ? [r[1]] : []
+    })
+    const candidates = [...sharedConstants, ...helperConstants, ...made].map(c => readingOf(c, c[1].value))
     const closureEntries = fromEntries(closures.map(c => /** @type {const} */ ([c[1].code, c])))
     // a program: L1's bodies linked in, then the objects that it only reads back split, then its boxed numbers made once (still as Any.from_f64), then each constant that may hold a long IR string rooted at init (H4e), then Any's module that holds function values so scalar ops and the IR heap's values are local, then String's heap path (length/unit/concat/substring), then the Heap (paged, or the arenas under `paged: false`; the debug variant under debug / checkedKind), then each entry that a host calls bracketed with the Heap's enter and leave (L3), then the calls that a hint asks for inlined
     // `debug` links every debug variant; `checkedKind` is the Any part's name and also
@@ -1791,7 +1828,8 @@ const lowerLoops = (signatures, runtime) => ({ statements, exit }, imports) => {
     const linkProgram = l1 => m => selected => nameHostOk(okThen(inlineHinted)(okThen(guardLate)(okThen(linkBrackets)(okThen(linkHeap(selected.heap))(okThen(linkString(selected.string))(okThen(linkAny(selected.any))(okThen(p => rootConstants(p, irArrays))(mapOk(x => whole(literals(records('l1.get')(x))))(link(l1)(m))))))))))
     /** The functions, lowered with none of what `avoided` names, keeping those of `prior`. @type {(avoided: readonly string[], prior: OrderedMap<_Reading<Fn>>) => Result<_Made, string>} */
     const round = (avoided, prior) => {
-        const outline = limitOf === undefined ? {} : { outline: { limitOf, nameOf: /** @type {(f: FastFunction) => string | null} */ (f => outlines.find(([k, g]) => g === f && !avoided.includes(k))?.[0] ?? null) } }
+        const outlineNames = refsOf(outlines.flatMap(([k, f]) => avoided.includes(k) ? [] : [/** @type {const} */ ([f, k])]))
+        const outline = limitOf === undefined ? {} : { outline: { limitOf, nameOf: /** @type {(f: FastFunction) => string | null} */ (f => /** @type {string | undefined} */ (outlineNames(f)[0]) ?? null) } }
         // The checker's view for every term that the functions' lowering types.
         /** @type {typeof ir & Pick<_Context, 'constants' | 'prepared' | 'outline'>} */
         const context = { ...viewing(view), ...outline }

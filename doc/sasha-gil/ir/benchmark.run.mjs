@@ -25,12 +25,11 @@
 import { readFileSync } from 'node:fs'
 import { assertOk } from '../../../fjs/asserts/module.f.js'
 import { write } from '../../../fjs/media/wasm/binary/write/module.f.js'
-import { check } from '../../../fjs/ir/check/module.f.js'
 import { lower } from '../../../fjs/ir/from_fast/module.f.js'
 import { errorTable } from '../../../fjs/ir/from_fast/link/module.f.js'
 import { l1Runtime, l1Whole, sourceOf } from '../../../fjs/ir/from_fast/testlib.f.js'
 import { readL1 } from '../../../fjs/ir/from_fast/bundle/module.mjs'
-import { lifetime } from '../../../fjs/ir/lifetime/module.f.js'
+import { ownedReadyOf, readyOf, wasmChecked, wasmRelease } from '../../../fjs/ir/pipeline/module.f.js'
 import { jsTestHost } from '../../../fjs/ir/host/js/test/module.mjs'
 import { loadAdmitting } from '../../../fjs/ir/l0/host/load.mjs'
 import { f64, signature } from '../../../fjs/ir/module.f.js'
@@ -49,19 +48,18 @@ const fromText = (url, table, runtime) => {
 
 const reasons = process.argv.includes('--trap-reasons')
 
-/** Checked, emitted (a debug build with `--trap-reasons`) and compiled, or a throw of the checker's reason. */
-const compile = m => {
-    const [tag, checked] = check(m)
-    if (tag !== 'ok') { throw new Error(checked) }
-    return new WebAssembly.Module(new Uint8Array(write(emit(checked, true, reasons))))
-}
+// A release build, as the driver makes one (pass-pipeline.md, P5); a debug build with `--trap-reasons` keeps every test.
+const chainProfile = reasons ? wasmChecked : wasmRelease
+
+/** Through the pass pipeline `ready`, emitted and compiled, or a throw of the reason of the stage that refuses. */
+const compile = (ready, m) => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(ready(chainProfile)(m)), true, reasons))))
 
 const l1 = assertOk(readL1())
 const errors = assertOk(errorTable(assertOk(sourceOf(readFileSync(here('../../../fjs/wasm/runtime/l1/error/module.f.js'), 'utf8'))).fast))
 // The paged heap is the default (H4e); `arena` anywhere in the arguments links the release arena instead
 const runtime = /** @type {const} */ ({ ...l1Runtime(errors), l1: assertOk(lower(l1Whole, l1Runtime(errors))(l1.fast, l1.imports)), paged: !process.argv.includes('arena') })
-const untyped = compile(assertOk(lifetime(fromText(here('../../../fjs/ir/benchmark/programs.f.js'), {}, runtime))))
-const plain = compile(fromText(here('./benchmark.typed.mjs'), { sumTo: signature([['n', f64]], f64), fib: signature([['n', f64]], f64) }, null))
+const untyped = compile(readyOf, fromText(here('../../../fjs/ir/benchmark/programs.f.js'), {}, runtime))
+const plain = compile(ownedReadyOf, fromText(here('./benchmark.typed.mjs'), { sumTo: signature([['n', f64]], f64), fib: signature([['n', f64]], f64) }, null))
 
 /** Emit A: always dyn-ref (control). Emit B: shortWhenEnabled + v1 tags (NaNVM default). */
 

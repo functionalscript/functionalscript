@@ -12,19 +12,17 @@
 
 import { isSpread } from '../../js/ast/module.f.js'
 import { eagerOperandsOf } from '../sharing/module.f.js'
+import { prepend } from '../../types/list/module.f.js'
 import { empty } from '../../types/ref_map/module.f.js'
 
 /** Only graph-node references can name established computations. @type {(value: unknown) => (available: RefMap) => boolean} */
 const known = value => available => value instanceof Array && available(value)[0] === true
 
-/** @type {<T>(steps: readonly T[], tail: _Work<T> | null) => _Work<T> | null} */
-const prepend = (steps, tail) => steps.reduceRight((tail, first) => ({ first, tail }), tail)
-
 /**
  * The items in order, a spread as its operand. Expansion is no barrier: once
  * it completes, the items after it are evaluated, so establishing one of them
  * first changes only which failure is met first
- * ([spec: failure is one outcome](../../../spec/principles/README.md#failure-is-one-outcome)).
+ * ([spec: failure is one outcome](../../../spec/principles/failure/README.md)).
  *
  * @type {(items: readonly Items[]) => readonly _Step[]}
  */
@@ -143,21 +141,16 @@ export const demandedAfter = (exp, required, available, selected = []) =>
 
 /**
  * Length of the shortest required prefix whose remaining suffix is demanded in
- * order by the result. Retained roots establish their eager dependencies once;
- * unsuccessful demand trials keep their newly matched values local. Primitive
- * occurrences remain in the prefix because they cannot name computations.
- * Previously completed roots supply the same eager-dependency guarantee as
- * the optional established values accepted by demandsInOrder.
+ * order by the result. `before` has, for each required value, what is
+ * established before it: the caller's own values, and the required ones ahead
+ * of it with their eager dependencies. Unsuccessful demand trials keep their
+ * newly matched values local. Primitive occurrences remain in the prefix
+ * because they cannot name computations.
  *
- * @type {(exp: Exp, required: readonly Exp[], established?: readonly Exp[], selected?: readonly (readonly [Exp, boolean])[]) => number}
+ * @type {(exp: Exp, required: readonly Exp[], before: readonly RefMap[], selected?: readonly (readonly [Exp, boolean])[]) => number}
  */
-export const requiredPrefixLength = (exp, required, established = [], selected = []) => {
+export const requiredPrefixLength = (exp, required, before, selected = []) => {
     let index = required.reduce((/** @type {number} */ start, value, at) => value instanceof Array ? start : at + 1, 0)
-    if (index === required.length) { return index }
-    let available = establish(establish(empty, [...established, ...selected.map(([test]) => test)]), required.slice(0, index))
-    while (!demandsFrom(exp, required, index, available, selected)) {
-        available = establish(available, [required[Number(index)]])
-        index += 1
-    }
+    while (index < required.length && !demandsFrom(exp, required, index, before[Number(index)], selected)) { index += 1 }
     return index
 }

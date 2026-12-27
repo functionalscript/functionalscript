@@ -106,7 +106,7 @@ const c = null.x;
 export default 1; // throws at load
 ```
 
-- The [failure contract](../../principles/README.md#failure-is-one-outcome) says
+- The [failure contract](../../principles/failure/README.md) says
   what an implementation may reorder around it.
 - The FunctionalScript and EDAG outputs keep what such a `const` computes.
 - The value outputs, which write only the value, still evaluate it and fail the

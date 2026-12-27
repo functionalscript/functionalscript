@@ -5,7 +5,7 @@ import { structurallySame } from '../../../../types/object/structurally_same/mod
 import { error } from '../error/module.f.js'
 import {
     add, at, bigInt, bitwiseAnd, bitwiseNot, bitwiseOr, bitwiseXor, call, charCodeAt, divide, encodeUriComponent, every, exponentiate, filter, fromCharCode,
-    functionText, get, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual, mathAbs, mathCeil, mathClz32, mathFloor, mathFround, mathImul,
+    functionText, get, getOther, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual, mathAbs, mathCeil, mathClz32, mathFloor, mathFround, mathImul,
     mathLog2, mathMax, mathMin, mathRound, mathSqrt, mathTrunc, multiply, negate, number, numberIsFinite, numberIsInteger, numberIsNaN,
     numberIsSafeInteger, objectEntries, objectFromEntries, objectIs, objectKeys, objectSpread, objectValues, remainder,
     requireObjectCoercible, shiftLeft, shiftRight, strictEquals, stringEquals, stringLess, subtract, toBoolean, toIntegerOrInfinity,
@@ -265,6 +265,8 @@ export const proof = {
     // and an object's property, a number key by its string.
     get: () => {
         for (const r of receivers) { for (const k of keys) { assertEq(get(r, k), own(r, k), `${String(r)}[${String(k)}]`) } }
+        // what `get` leaves to `getOther` it reads as well, and an object's property by a string too
+        for (const r of receivers) { for (const k of keys) { assertEq(getOther(r, k), own(r, k), `${String(r)}[${String(k)}]`) } }
         assertEq(get('ab', 1), 'b')
         assertEq(get('\u{1F600}', 1), '\ude00')
         assertEq(get([10, 20], '1'), 20)

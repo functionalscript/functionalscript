@@ -351,6 +351,27 @@ pub fn write_file(path: &str, data: &[u8]) -> Result<(), IoError> {
     sync(&file).map_err(|e| failure(&e, "close", path))
 }
 
+/// Creates the file or truncates it, and writes the text as UTF-8. A failure
+/// once a regular file is open removes it, so no part of the text is left for a
+/// reader to take for the whole; an open that fails removes nothing.
+pub fn write_utf8_file(path: &str, text: &str) -> Result<(), IoError> {
+    // The block closes the file before the removal.
+    let (regular, written) = {
+        let mut file = File::create(path).map_err(|e| failure(&e, "open", path))?;
+        let regular = file.metadata().is_ok_and(|m| m.is_file());
+        let written = file
+            .write_all(text.as_bytes())
+            .map_err(|e| failure(&e, "write", path))
+            .and_then(|()| sync(&file).map_err(|e| failure(&e, "close", path)));
+        (regular, written)
+    };
+    if written.is_err() && regular {
+        // The write's own failure is the answer, whatever the removal's is.
+        let _ = fs::remove_file(path);
+    }
+    written
+}
+
 /// Writes into a file that exists, at `at`, leaving the rest as it is. An
 /// offset outside the safe non-negative integer range is `ERR_OUT_OF_RANGE`,
 /// refused before the file is opened. Empty data still opens the path, but
@@ -1083,6 +1104,15 @@ mod test {
             assert_eq!(rm(&file), Ok(()));
             assert_eq!(code_of(read_file(&file)), Some("ENOENT".into()));
             assert_eq!(code_of(rm(&file)), Some("ENOENT".into()));
+        }
+
+        /// A directory refuses a text, by a code that is the system's, and stays.
+        #[test]
+        fn write_utf8_file_over_a_directory() {
+            let dir = Scratch::new("files");
+            assert!(write_utf8_file(&dir.at(""), "x").is_err());
+            assert_eq!(write_utf8_file(&dir.at("f"), "x"), Ok(()));
+            assert_eq!(read_file(&dir.at("f")), Ok(b"x".to_vec()));
         }
 
         #[test]

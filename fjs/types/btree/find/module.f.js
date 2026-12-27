@@ -4,7 +4,7 @@
  * @module
  *
  * @import { TNode, Tree } from '../types/types.ts'
- * @import { Compare, Sign } from '../../function/compare/types.ts'
+ * @import { Compare, KeyCompare, Sign } from '../../function/compare/types.ts'
  * @import { First, Path, PathItem, Result } from './types.ts'
  */
 
@@ -140,3 +140,38 @@ export const findValue = c => tree => lookup(identity, null, c, tree)
  * @type {<T>(c: Compare<T>) => (tree: Tree<T>) => boolean}
  */
 export const contains = c => tree => lookup(yes, false, c, tree)
+
+/**
+ * The stored value that `c` places `key` at, or `null`: {@link findValue}
+ * with the key beside the comparison, so no function is made for a lookup.
+ *
+ * @type {<K, T>(c: KeyCompare<K, T>, key: K, tree: Tree<T>) => T | null}
+ */
+export const search = (c, key, node) => {
+    if (node === null) { return null }
+    switch (node.length) {
+        case 1: {
+            const [x] = node
+            return sign(c(key, x)) === 0 ? x : null
+        }
+        case 2: {
+            const [x, y] = node
+            const s = sign(c(key, x))
+            return s === 0 ? x : s > 0 && sign(c(key, y)) === 0 ? y : null
+        }
+        case 3: {
+            const [left, x, right] = node
+            const s = sign(c(key, x))
+            return s === 0 ? x : search(c, key, s < 0 ? left : right)
+        }
+        case 5: {
+            const [left, x, middle, y, right] = node
+            const s = sign(c(key, x))
+            if (s === 0) { return x }
+            if (s < 0) { return search(c, key, left) }
+            const r = sign(c(key, y))
+            return r === 0 ? y : search(c, key, r < 0 ? middle : right)
+        }
+        default: { throw ['not a B-tree node', node] }
+    }
+}

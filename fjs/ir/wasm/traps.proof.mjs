@@ -10,7 +10,6 @@
 
 import { assert, assertEq, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import { write } from '../../media/wasm/binary/write/module.f.js'
-import { check } from '../check/module.f.js'
 import { eq, f64, fn, if_, lit, trap } from '../module.f.js'
 import { loadCounting } from '../host/js/test/module.mjs'
 import { reasonsOf } from './traps.mjs'
@@ -18,9 +17,13 @@ import { guarded, trapSites as sites } from '../testlib.f.js'
 import { fromSections, name, textOf } from './traps/module.f.js'
 import { emit } from './module.f.js'
 import { compiledOf, thrown } from './proof.mjs'
+import { ownedReadyOf, wasmChecked } from '../pipeline/module.f.js'
+
+/** What the WASM emitter reads of a module that has its own `dup` and `drop`. */
+const ownedWasm = ownedReadyOf(wasmChecked)
 
 /** A debug build of `m`: each trap stores its site's code. @type {(m: Module) => WebAssembly.Module} */
-const debugOf = m => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(m)), true, true))))
+const debugOf = m => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(ownedWasm(m)), true, true))))
 
 /**
  * The module of `m`, made, and what the text of its trap is after `f`

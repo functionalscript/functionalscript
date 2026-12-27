@@ -28,8 +28,10 @@ pub const COMMANDS: &[&str] = &[
     "mkdir",
     "now",
     "open",
+    "parallel",
     "pread",
     "randomInt",
+    "reach",
     "read",
     "readBytes",
     "readFile",
@@ -48,4 +50,5 @@ pub const COMMANDS: &[&str] = &[
     "writeBytes",
     "writeExclusive",
     "writeFile",
+    "writeUtf8File",
 ];

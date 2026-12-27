@@ -4,7 +4,7 @@ FunctionalScript is a purely functional subset of JavaScript. Every
 FunctionalScript module is a valid JavaScript ES module, and runs as one: `node`,
 `deno`, `bun` or a browser parses a `.f.js` file with no preprocessing. Code the
 compiler accepts has no side effects, and a successful run gives the same result
-as JavaScript ([principles](./principles/README.md)).
+as JavaScript ([compatibility](./principles/compatibility/README.md)).
 
 Its values are JSON's, extended with shared values, `undefined`, `bigint`, `NaN`,
 the infinities, and functions.
