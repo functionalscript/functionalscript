@@ -15,7 +15,6 @@
  * @import { Vec } from '../../types/bit_vec/types.ts'
  * @import { RequiredMap } from '../../types/object/types.ts'
  * @import { Check, Platform } from '../smart/types.ts'
- * @import { Found } from '../../emergent_testing/cov/cache/types.ts'
  * @import { File, Manifest, Rung, Tree } from './types.ts'
  */
 
@@ -275,7 +274,7 @@ const record = (env, text) => {
         if (width === null) { return refuse('ERR_CI_REPOSITORY')('unsupported object format') }
         const pinned = history(cacheTip(branchRef(repo), width))
         const hit = historyStep(pinned, tip => cached(tip, key))
-        const present = mapStep(hit, ([found, tip]) => /** @type {Found} */ ({ tip: tip === null ? null : hexText(tip), paths: found ? [path] : [] }))
+        const present = mapStep(hit, ([found, tip]) => ({ tip: tip === null ? null : hexText(tip), paths: found ? [path] : [] }))
         const { dir } = repo
         return save({ dir, message: recordMessage, ident: reporter(dir, env), present }, [{ path, payload: text, byteLength: bytes.length }])
     })
