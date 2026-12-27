@@ -19,25 +19,20 @@ const length = x => float(call('Containers', 'length', [x]))
 /** The count of an item `a` that stands alone and a spread `s`, and the builder that `module.begin` begins. @type {(begin: string, k: (b: Term) => Term, module?: string) => Term} */
 const counted = (begin, k, module = 'Containers') => exact(u(31), add(lit(f64c, 1), length(get('s'))), 'S.n', n => k(call(module, begin, [n])))
 
-/**
- * The object of a named value `a` and a spread `s`, built by the builder
- * `module` of the type `type`, with `begin`, `put` and its narrowing `seal`.
- *
- * @type {(module: string, type: import('../../types.ts').Type, begin: string, put: string, seal: (b: Term) => Term) => Term}
- */
-const want = (module, type, begin, put, seal) => counted(begin, b =>
-    let_('S.b0', call(module, put, [b, lit(string, 'x'), get('a')]),
+/** NaNVM's object of a named value `a` and a spread `s`, pushed property by property. @type {Term} */
+const nanvmObject = counted('begin_object', b =>
+    let_('S.b0', call('Containers', 'push_property', [b, lit(string, 'x'), get('a')]),
         let_('S.b1', loop(
             'S.1',
-            [['S.1.b', type, get('S.b0')], ['S.1.i', f64, lit(f64c, 0)]],
+            [['S.1.b', builder, get('S.b0')], ['S.1.i', f64, lit(f64c, 0)]],
             if_(
                 lt(get('S.1.i'), length(get('s'))),
                 exact(u(31), get('S.1.i'), 'S.1.k', k => let_('S.1.pushed',
-                    call(module, put, [get('S.1.b'), call('Containers', 'key', [get('s'), k]), call('Containers', 'item', [get('s'), k])]),
+                    call('Containers', 'push_property', [get('S.1.b'), call('Containers', 'key', [get('s'), k]), call('Containers', 'item', [get('s'), k])]),
                     next('S.1', [['S.1.b', get('S.1.pushed')], ['S.1.i', add(get('S.1.i'), lit(f64c, 1))]]))),
                 get('S.1.b'),
             ),
-        ), seal(get('S.b1')))), module)
+        ), cast(object, call('Containers', 'seal', [get('S.b1')]), 'object', x => x))))
 
 /** Whether the term `t` holds `x` at any depth. @type {(t: unknown, x: unknown) => boolean} */
 const holds = (t, x) => structurallySame(t, x) || (t instanceof Array && t.some(y => holds(y, x)))
@@ -65,11 +60,13 @@ export const proof = {
     object: () => {
         const parts = /** @type {const} */ ([[false, get('a')], [true, get('s')]])
         // A named value as its property, a spread object key by key, sealed as an object.
-        assertStructurallySame(objectBuilt(objectBuilderOf([]), 'S', parts, ['x', '']),
-            want('Containers', builder, 'begin_object', 'push_property', b => cast(object, call('Containers', 'seal', [b]), 'object', x => x)))
-        // Where the module imports `Arrays`, onto an object of the IR heap, whose builder is the object, unnarrowed.
+        assertStructurallySame(objectBuilt(objectBuilderOf([]), 'S', parts, ['x', '']), nanvmObject)
+        // Where the module imports `Arrays`, onto an object of the IR heap, by one `object_append`, unnarrowed.
         assertStructurallySame(objectBuilt(objectBuilderOf([['Arrays', arraysIface]]), 'S', parts, ['x', '']),
-            want('Arrays', object, 'object_begin', 'object_push', b => call('Arrays', 'object_seal', [b])))
+            counted('object_begin', b =>
+                let_('S.b0', call('Arrays', 'object_push', [b, lit(string, 'x'), get('a')]),
+                    let_('S.b1', call('Arrays', 'object_append', [get('S.b0'), get('s')]),
+                        call('Arrays', 'object_seal', [get('S.b1')]))), 'Arrays'))
         // A computed key: the term that holds it, where a name would be its literal.
         const keyed = objectBuilt(objectBuilderOf([['Arrays', arraysIface]]), 'S', [[false, get('a')]], [get('k')])
         assert(holds(keyed, ['get', 'k']) && !holds(keyed, lit(string, 'k')), 'the key is its term')

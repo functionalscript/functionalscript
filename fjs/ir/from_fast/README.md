@@ -629,10 +629,9 @@ size is capped by the website build (128 KiB a file).
   `begin_object` / `push_property` / `seal`; arrow callbacks of
   `buildObject` inline as `buildArray`'s do; `asObject` is a cast.
   Float records stay products. A `{ ...v }` literal of a program copies
-  what `objectSpread` makes, key by key, with Containers' `key`. By
-  they build an object of the IR heap through
-  `Arrays`' `object_begin`, `object_push` and `object_seal`, as arrays
-  are built there.
+  what `objectSpread` makes. A program builds an object of the IR heap
+  through `Arrays`' `object_begin`, `object_push`, `object_append`, which
+  takes a spread whole, and `object_seal`, as arrays are built there.
 - **A read of an array at a number key is L1's `get` for that case**:
   the item where the key is an index of the array, an integer from `0`
   up to its length, and `undefined` where it is anything else. A member

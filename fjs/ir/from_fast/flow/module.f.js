@@ -781,6 +781,38 @@ export const stringIs = (lowerValue, scope, a, b, negated) => {
     })
 }
 
+/**
+ * `===`, or `!==` where `negated`, of a value and the literal `null` or
+ * `undefined`, in a program that links L1: a value of `any` is matched
+ * once, and it is the literal where its kind is the literal's, since that
+ * kind has one value. A value that holds no such kind is not the literal,
+ * and one that holds no other is. A float, a boolean or a bigint literal
+ * is never the literal, and a value of any other type is refused, as
+ * `===` of it is. `null` where neither operand is such a literal or the
+ * module links no L1.
+ *
+ * @type {(lowerValue: _LowerValue, scope: _Scope, a: Value, b: Value, negated: boolean) => _LoweredTerm | null}
+ */
+export const nullishIs = (lowerValue, scope, a, b, negated) => {
+    const k = b === null || b === undefined ? 1 : a === null || a === undefined ? 0 : -1
+    if (k < 0 || l1Of(scope, 'strictEquals') === null) { return null }
+    const kind = [a, b][Number(k)] === null ? 'null' : 'undefined'
+    return settled(lowerValue, scope, [a, b], (s, xs) => {
+        const x = assertNotNullish(xs[Number(1 - k)])
+        const typed = typeOf(s.ir)(x)
+        if (typed[0] === 'error') { return typed }
+        const t = typed[1]
+        /** The answer, negated where `!==`. @type {(y: Term) => Term} */
+        const answer = y => negated ? not(y) : y
+        if (t[0] === 'sealed' && isAny(t)) {
+            const held = t[3] ?? kinds
+            // Each arm is a `bool`, and so is what negates the match.
+            return okTyped(answer(!held.includes(kind) ? false_ : held.length === 1 ? true_ : match(x, [[[kind], null, true_], [null, null, false_]])), bool)
+        }
+        return asAny(t, x) === null ? refuse(s)(`strictEquals of ${show(t)} and ${kind} is not in this slice`) : okTyped(answer(false_), bool)
+    })
+}
+
 /** A record of pure fields as a Containers object, which a term may build at each of its uses. */
 export const objectOfRecord = recordObject(true)
 

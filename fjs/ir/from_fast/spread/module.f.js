@@ -27,20 +27,19 @@ import { add, call, cast, exact, f64, f64c, float, get, if_, let_, lit, loop, lt
 const spreadLength = x => float(call('Containers', 'length', [x]))
 
 /**
- * A spread array or object pushed item by item, to the builder `b` of the
- * type `type`: a loop, labelled `at`, which pushes each of its items by
- * `each`.
+ * A spread object pushed property by property to NaNVM's builder `b`: a
+ * loop, labelled `at`.
  *
- * @type {(type: Type, each: (b: Term, x: Term, k: Term) => Term) => (b: Term, x: Term, at: string) => Term}
+ * @type {(b: Term, x: Term, at: string) => Term}
  */
-const itemByItem = (type, each) => (b, x, at) => {
+const propertyByProperty = (b, x, at) => {
     const [lb, li, pushed] = ['b', 'i', 'pushed'].map(k => `${at}.${k}`)
     return loop(
         at,
-        [[lb, type, b], [li, f64, lit(f64c, 0)]],
+        [[lb, builder, b], [li, f64, lit(f64c, 0)]],
         if_(
             lt(get(li), spreadLength(x)),
-            exact(u(31), get(li), `${at}.k`, k => let_(pushed, each(get(lb), x, k), next(at, [[lb, get(pushed)], [li, add(get(li), lit(f64c, 1))]]))),
+            exact(u(31), get(li), `${at}.k`, k => let_(pushed, call('Containers', 'push_property', [get(lb), call('Containers', 'key', [x, k]), call('Containers', 'item', [x, k])]), next(at, [[lb, get(pushed)], [li, add(get(li), lit(f64c, 1))]]))),
             get(lb),
         ),
     )
@@ -137,15 +136,18 @@ export const arrayBuilt = (how, label, parts) => builtOf(label, parts, how.begin
 
 /**
  * How a module builds an object: the type of its builder, `begin` of a
- * count of properties, `put` of a key and its value, and `seal` of the
+ * count of properties, `put` of a key and its value, `putAll` of an
+ * object's properties, given a label for a loop, and `seal` of the
  * builder, given a label for a narrowing. `put` is `push_property` or
- * `object_push`; a repeated key keeps its first place and its last value
- * either way, at `seal` or at the push.
+ * `object_push`, and `putAll` a loop of the one or `object_append`; a
+ * repeated key keeps its first place and its last value either way, at
+ * `seal` or at the push.
  *
  * @typedef {{
  *     readonly type: Type
  *     readonly begin: (k: Term) => Term
  *     readonly put: (b: Term, key: Term, x: Term) => Term
+ *     readonly putAll: (b: Term, x: Term, at: string) => Term
  *     readonly seal: (b: Term, label: string) => Term
  * }} ObjectBuilder
  */
@@ -160,6 +162,7 @@ export const nanvmObjects = {
     type: builder,
     begin: k => call('Containers', 'begin_object', [k]),
     put: (b, key, x) => call('Containers', 'push_property', [b, key, x]),
+    putAll: propertyByProperty,
     // `seal` answers array|object; `begin_object` makes an object alone, so narrow.
     seal: (b, label) => cast(object, call('Containers', 'seal', [b]), label, o => o),
 }
@@ -175,6 +178,7 @@ const irObjects = {
     type: object,
     begin: k => call('Arrays', 'object_begin', [k]),
     put: (b, key, x) => call('Arrays', 'object_push', [b, key, x]),
+    putAll: (b, x) => call('Arrays', 'object_append', [b, x]),
     seal: b => call('Arrays', 'object_seal', [b]),
 }
 
@@ -188,9 +192,9 @@ export const objectBuilderOf = imports => imports.some(([k]) => k === 'Arrays') 
 
 /**
  * An object of parts, labelled `label`, built as `how` says: a value that
- * stands alone pushed as the property that `names` names at its place, and
- * each key and value of a spread object pushed one by one. A repeated key
- * keeps its first place and its last value. A name is a string literal, or
+ * stands alone by `put`, as the property that `names` names at its place,
+ * and a spread object by one `putAll`. A repeated key keeps its first
+ * place and its last value. A name is a string literal, or
  * the term of a computed key, bound where it was read.
  *
  * @type {(how: ObjectBuilder, label: string, parts: readonly Part[], names: readonly (string | Term)[]) => Term}
@@ -203,6 +207,6 @@ export const objectBuilt = (how, label, parts, names) => builtOf(
         const k = names[Number(j)]
         return how.put(b, typeof k === 'string' ? lit(string, k) : k, x)
     },
-    itemByItem(how.type, (b, x, k) => how.put(b, call('Containers', 'key', [x, k]), call('Containers', 'item', [x, k]))),
+    how.putAll,
     b => how.seal(b, 'object'),
 )

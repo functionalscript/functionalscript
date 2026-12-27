@@ -121,6 +121,7 @@ const load = (heapModule, arrayModule, stringModule) => {
         readonly forget: (v: bigint) => number
         readonly object_begin: (n: number) => bigint
         readonly object_push: (b: bigint, k: bigint, v: bigint) => bigint
+        readonly object_append: (b: bigint, o: bigint) => bigint
         readonly object_seal: (b: bigint) => bigint
         readonly find: (o: bigint, k: bigint) => number
         readonly key: (o: bigint, i: number) => bigint
@@ -327,6 +328,43 @@ const steps = (heapModule, arrayModule, stringModule, trusting) => {
         brackets.recover()
         brackets.leave()
         brackets.enter()
+    })
+    // `object_append`: an empty builder with room takes the properties as they are, each key and value held once more,
+    // and grows by a push after them; one too small, or with a property already, takes them one by one, so a repeated
+    // key keeps its first place and takes the last value, and an array index goes before the other keys
+    clean(() => {
+        /** Each key and value of an object, a short key by its text. @type {(o: bigint) => string} */
+        const shown = o => Array.from({ length: a.length(o) }, (_, k) => {
+            const key = a.key(o, k)
+            const text = `${textOf(key)}:${a.item(o, k) === num(k) ? 'own' : a.kind(a.item(o, k))}`
+            a.forget(key)
+            return text
+        }).join()
+        const src = objectOf(3, [['7', num(0)], ['a', num(1)], [long(), long()]])
+        const want = '7:own,a:own,abcdefg:4'
+        for (const n of [3, 4, 0, 1]) {
+            const copy = a.object_seal(a.object_append(a.object_begin(n), src))
+            assertEq(shown(copy), want)
+            assertEq(a.item(copy, 2), a.item(src, 2))
+            a.forget(copy)
+        }
+        const more = a.object_push(a.object_push(a.object_append(a.object_begin(3), src), short('a'), short('x')), short('2'), num(0))
+        assertEq(shown(more), '2:own,7:3,a:4,abcdefg:4')
+        a.forget(more)
+        const after = a.object_append(a.object_push(a.object_push(a.object_begin(5), short('b'), num(9)), short('a'), short('x')), src)
+        assertEq(shown(after), '7:own,b:3,a:3,abcdefg:4')
+        a.forget(after)
+        const none = objectOf(0, [])
+        const empty = a.object_append(a.object_begin(0), none)
+        assertEq(a.length(empty), 0)
+        a.forget(empty)
+        a.forget(none)
+        a.forget(src)
+        const array = arrayOf(0, [])
+        const b = a.object_begin(0)
+        refused(() => a.object_append(b, array))
+        a.forget(b)
+        a.forget(array)
     })
     // objects: a key list in insertion order, a repeated key keeping its first place and taking its last value, and
     // `find`, `key`, `length` and `item` over it; a key past the end fails, as L0's does
