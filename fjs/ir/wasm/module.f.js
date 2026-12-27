@@ -864,6 +864,9 @@ const layout = (data, scratch, entries) => ({ after: 'data', content: ['raw', la
 /** The value that a global of a constant holds until `init` sets it. @type {(t: ValType) => Instruction} */
 const zero = t => t === 'f64' ? ['f64.const', 0n] : t === 'i64' ? ['i64.const', 0n] : ['i32.const', 0]
 
+/** A literal maker's key: its ABI and its member. @type {(x: MakerOf) => string} */
+const makerKey = ({ abi, member }) => `${abi}\u0000${member}`
+
 /**
  * What the [pass pipeline](../pipeline/module.f.js) answers for a module, as a WASM module: an import for each function of each
  * interface that it imports from a host, then for each function that makes
@@ -912,8 +915,6 @@ export const emitWith = each => ({ profile, module: m, literals: prepared }, reu
     const literals = prepared.list
     /** Each literal's maker with its WASM type: an address and a count of units to the carrier of the literal's type. */
     const made = literals.map(({ type, maker }) => ({ ...maker, type: /** @type {FuncType} */ ({ params: ['i32', 'i32'], results: [definition(interfaces, type).carrier] }) }))
-    /** @type {(x: MakerOf) => string} */
-    const makerKey = ({ abi, member }) => `${abi}\u0000${member}`
     // The makers that start-up calls, each once, in the order of their first literals, and the place of each by its ABI and member.
     const { list: makers, places: makerIndex } = distinct(makerKey, made.filter((_, j) => literals[Number(j)].bits === null))
     // `data_base` comes from the ABI of the first function that makes a literal: L0's, `fjs:l0`, for a string.

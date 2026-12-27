@@ -28,7 +28,7 @@
  *
  * @import { List } from '../../../types/list/types.ts'
  * @import { Checked, Sealed, Type, Typed } from '../../types.ts'
- * @import { Literal, Literals } from './types.ts'
+ * @import { Literal, Literals, MakerOf } from './types.ts'
  */
 
 import { assert, assertNotNullish } from '../../../asserts/module.f.js'
@@ -85,6 +85,7 @@ export const literalsIn = m => {
         const bits = encoding === undefined ? null
             : tag === undefined ? encoding.staticTag
             : units.reduce((box, x, k) => box | (BigInt(x) << (encoding.unitShift + BigInt(16 * k))), tag)
+        /** @type {MakerOf} */
         const maker = { abi: assertNotNullish(at(makerModule)(interfaces)).abi, module: makerModule, member }
         return { type, spelling, units: units.length, maker, bits, block, payload }
     })
@@ -92,6 +93,7 @@ export const literalsIn = m => {
     const placed = shapes.reduce(({ end, offsets, bytes }, { block, payload }) => {
         const offset = block ? Math.ceil(end / 8) * 8 : end
         // A block is eight-aligned, so fewer than 8 bytes pad it.
+        /** @type {readonly number[]} */
         const padded = [.../** @type {const} */ ([0, 0, 0, 0, 0, 0, 0]).slice(0, offset - end), ...payload]
         return { end: offset + payload.length, offsets: { first: offset, tail: offsets }, bytes: concat(bytes)(padded) }
     }, { end: 0, offsets: /** @type {List<number>} */ (null), bytes: /** @type {List<number>} */ (null) })
