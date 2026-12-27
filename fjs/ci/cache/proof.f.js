@@ -6,17 +6,18 @@
  * @import { Oid, OidBytes } from '../../git/types.ts'
  * @import { File, Rung, Tree } from './types.ts'
  * @import { Effect, IoChannel } from '../../effects/types.ts'
+ * @import { Vec } from '../../types/bit_vec/types.ts'
  * @import { Result } from '../../types/result/types.ts'
  * @import { RequiredMap } from '../../types/object/types.ts'
  */
 
 import { assert, assertEq, assertError, assertNotNullish, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import { cBase32ToVec, vecToCBase32 } from '../../basen/cbase32/module.f.js'
-import { collectRead, toPath } from '../../cas/module.f.js'
+import { collectRead, toPath, unshard } from '../../cas/module.f.js'
 import { computeSync, sha256 } from '../../crypto/sha2/module.f.js'
 import { fromList } from '../../effects/list/module.f.js'
-import { maxLength, vec, vec8 } from '../../types/bit_vec/module.f.js'
-import { snapshot } from '../../cas/git/module.f.js'
+import { maxLength, maxVecBytes, u8ListMsb, u8ListToMaxVecChunksMsb, vec, vec8 } from '../../types/bit_vec/module.f.js'
+import { branchCas, snapshot } from '../../cas/git/module.f.js'
 import { write as writeLoose } from '../../git/loose/module.f.js'
 import { history, historyStep, ioError, runPure, step } from '../../effects/module.f.js'
 import { partialRun } from '../../effects/mock/module.f.js'
@@ -28,7 +29,7 @@ import { objectsDir, tryRead as readObject } from '../../git/store/module.f.js'
 import { write as writeTree } from '../../git/tree/module.f.js'
 import { stringifySorted } from '../../media/json/module.f.js'
 import { utf8 } from '../../text/module.f.js'
-import { u8ListToString } from '../../text/utf8/module.f.js'
+import { stringToU8List, u8ListToString } from '../../text/utf8/module.f.js'
 import { definedEntries } from '../../types/object/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
 import { error, ok } from '../../types/result/module.f.js'
@@ -70,6 +71,8 @@ const sourceListing = `100644 blob ${hexText(sourceId)}\tpackage.json\u0000`
 
 const cacheRef = /** @type {const} */ ('refs/heads/build-cache')
 const cacheRefPath = /** @type {const} */ (`.git/${cacheRef}`)
+/** The branch every read and write of these proofs names. */
+const cacheBranch = /** @type {const} */ ({ dir: '.git', branch: 'build-cache' })
 const cacheIds = Object.keys(jobs(true))
 
 /** @param {string} job @param {string} tree */
@@ -78,12 +81,49 @@ const jobKey = (job, tree) => assertNotNullish(cBase32ToVec(keyOf({ version: 1, 
 /** @type {(s: State, path: string) => string} */
 const textAt = (s, path) => assertOk(virtual(s)(readUtf8File(path))[1])
 
+/** One entry of the virtual cache branch. @param {Vec} key */
+const readEntry = key => step(snapshot(cacheBranch), cas => collectRead(cas.read(key)))
+
+/** The part of the one-entry `fast-import` stream before its path. @type {(ident: string, from: string) => string} */
+const importHead = (ident, from) => `commit ${cacheRef}\nauthor ${ident}\ncommitter ${ident}\ndata 30\nci: record a successful check\n\n${from}M 100644 inline `
+
+/**
+ * The two native writer commands: Git's own ident, and an import of one entry
+ * at the current tip, applied to the virtual repository by its JS writer.
+ *
+ * @type {(args: readonly string[], stdin: string) => (state: State) => readonly [State, IoResult<ExecResult>]}
+ */
+const native = (args, stdin) => state => {
+    if (args[0] === '-c') {
+        const [, name, , email, ...rest] = args
+        assertStructurallySame(rest, ['var', 'GIT_COMMITTER_IDENT'])
+        return [state, ok({ stdout: `${name.slice('user.name='.length)} <${email.slice('user.email='.length)}> 1 +0000\n`, stderr: '' })]
+    }
+    assertStructurallySame(args, ['fast-import', '--quiet', '--date-format=raw', '--done'])
+    const [, author] = stdin.split('\n')
+    const ident = author.slice('author '.length)
+    const [name, tail] = ident.split(' <')
+    const [, [tag, tip]] = virtual(state)(readUtf8File(cacheRefPath))
+    const head = importHead(ident, tag === 'ok' ? `from ${tip.trim()}\n` : '')
+    assert(stdin.startsWith(head), stdin)
+    const [path, size, payload, ...end] = stdin.slice(head.length).split('\n')
+    const bytes = toArray(stringToU8List(payload))
+    const content = u8ListToMaxVecChunksMsb(bytes)
+    assertEq(path, toPath(digest(content)))
+    assertEq(size, `data ${bytes.length}`)
+    assertStructurallySame(end, ['', 'done', ''])
+    const cache = branchCas(sha256, cacheBranch, { name, email: tail.split('>')[0] })
+    const [next, written] = virtual(state)(step(cache, cas => cas.write(fromList(content))))
+    assertOk(written)
+    return [next, ok({ stdout: '', stderr: '' })]
+}
+
 /** Script Git's captured output while preserving the virtual filesystem. @type {(outcome: IoResult<ExecResult>, target?: Oid, rootId?: string, mode?: string) => RunInstance<NodeOp, State>} */
 const withGitResult = (outcome, target = commitId, rootId = hexText(treeId), mode = '100644') => {
     /** @type {PartialMemOperationMap<NodeOp, State>} */
     const operations = {
         ...virtualOperationMap,
-        execFile: (command, args) => state => {
+        execFile: (command, args, options) => state => {
             assertEq(command, 'git')
             if (args[0] === 'for-each-ref') {
                 assertStructurallySame(args, ['for-each-ref', '--format=%(refname) %(objectname)', cacheRef])
@@ -93,19 +133,19 @@ const withGitResult = (outcome, target = commitId, rootId = hexText(treeId), mod
             }
             if (args[0] === 'cat-file' || (args[0] === 'ls-tree' && args[4] !== cacheRef && args.length > 6)) {
                 const tip = textAt(state, cacheRefPath).trim()
-                const manifest = textAt(state, 'tmp/fjs-ci-deno/suite.json')
-                const key = digest([utf8(manifest)])
-                const path = toPath(key)
-                if (args[0] === 'ls-tree') {
-                    assertStructurallySame(args, ['ls-tree', '-r', '-z', '--full-tree', tip, '--', path])
-                    const stdout = mode === '' ? '' : `${mode} blob ${hexText(idOf('blob', ascii(manifest)))}\t${path}\u0000`
-                    return [state, ok({ stdout, stderr: '' })]
-                }
-                assertStructurallySame(args, ['cat-file', 'blob', `${tip}:${path}`])
-                const read = step(snapshot({ dir: '.git', branch: 'build-cache' }), cas => collectRead(cas.read(key)))
-                assertEq(assertOk(virtual(state)(read)[1]), utf8(manifest))
-                return [state, ok({ stdout: manifest, stderr: '' })]
+                const listing = args[0] === 'ls-tree'
+                const path = listing ? args[6] : args[2].slice(tip.length + 1)
+                assertStructurallySame(args, listing
+                    ? ['ls-tree', '-r', '-z', '--full-tree', tip, '--', path]
+                    : ['cat-file', 'blob', `${tip}:${path}`])
+                const key = assertNotNullish(unshard(path.slice('.cas/'.length)))
+                const [, [tag, manifest]] = virtual(state)(readEntry(key))
+                const stdout = tag === 'error' || (listing && mode === '') ? ''
+                    : listing ? `${mode} blob ${hexText(idOf('blob', u8ListMsb(manifest)))}\t${path}\u0000`
+                    : u8ListToString(u8ListMsb(manifest))
+                return [state, ok({ stdout, stderr: '' })]
             }
+            if (args[0] === '--git-dir') { return native(args.slice(2), options?.stdin ?? '')(state) }
             if (args[0] === 'rev-parse') {
                 assertStructurallySame(args, ['rev-parse', '--verify', `${hexText(target)}^{tree}`])
                 return [state, ok({ stdout: `${rootId}\n`, stderr: '' })]
@@ -263,8 +303,8 @@ export const proof = /** @type {const} */ ({
         const tree = hexText(treeId)
         assertError(virtual(state)(readUtf8File('tmp/fjs-ci-deno/job.json'))[1])
         /** @param {string} job */
-        const readJob = job => step(snapshot({ dir: '.git', branch: 'build-cache' }), cas => collectRead(cas.read(jobKey(job, tree))))
-        const [partial, checked] = virtual(state)(report({ ...options, args: ['suite'] }))
+        const readJob = job => readEntry(jobKey(job, tree))
+        const [partial, checked] = withGit()(state)(report({ ...options, args: ['suite'] }))
         assertOk(checked)
         assertError(virtual(partial)(readJob('deno'))[1])
         // The package and coverage jobs have no per-check initialization.
@@ -314,9 +354,9 @@ export const proof = /** @type {const} */ ({
         assertEq(textAt(miss, 'tmp/output'), 'hit-suite=false\n')
         const manifest = textAt(miss, 'tmp/fjs-ci-deno/suite.json')
         assert(manifest.includes(vecToCBase32(sourceId)))
-        const [added, reported] = virtual(miss)(report({ ...options, args: ['suite'] }))
+        const [added, reported] = withGit()(miss)(report({ ...options, args: ['suite'] }))
         assertOk(reported)
-        const [again, rereported] = virtual(added)(report({ ...options, args: ['suite'] }))
+        const [again, rereported] = withGit()(added)(report({ ...options, args: ['suite'] }))
         assertOk(rereported)
         assertStructurallySame(again.root, added.root)
         for (const mode of ['', '120000']) {
@@ -337,6 +377,17 @@ export const proof = /** @type {const} */ ({
         const key = digest(chunks)
         assertEq(assertOk(pureResult(matchesManifest(key, fromList(chunks)))), true)
         assertEq(assertOk(pureResult(matchesManifest(key, fromList([first, vec8(2n)])))), false)
+    },
+    reportLargeManifest: () => {
+        // CI's manifests list every input, so they do not fit one vector.
+        const text = stringifySorted('é'.repeat(maxVecBytes / 2))
+        const [ready, written] = virtual(seeded())(writeFiles([['tmp/fjs-ci-deno/suite.json', text]]))
+        assertOk(written)
+        const [added, reported] = withGit()(ready)(report({ ...options, args: ['suite'] }))
+        assertOk(reported)
+        const key = digest(u8ListToMaxVecChunksMsb(stringToU8List(text)))
+        const stored = step(snapshot(cacheBranch), cas => matchesManifest(key, cas.read(key)))
+        assertEq(assertOk(virtual(added)(stored)[1]), true)
     },
     configuredJobs: () => {
         const inputTree = treesOf([['package.json', vecToCBase32(sourceId)]])
@@ -380,14 +431,26 @@ export const proof = /** @type {const} */ ({
         assertError(withGit()(corrupt)(init(options))[1])
     },
     reportRefusal: () => {
+        const [ready, initialized] = withGit()(seeded())(init(options))
+        assertOk(initialized)
         for (const name of ['GIT_AUTHOR_NAME', 'GIT_AUTHOR_EMAIL', 'GITHUB_JOB']) {
             const env = Object.fromEntries(Object.entries(options.env).filter(([key]) => key !== name))
-            assertError(virtual(seeded())(report({ ...options, env, args: ['suite'] }))[1])
+            assertError(withGit()(ready)(report({ ...options, env, args: ['suite'] }))[1])
             assertError(withGit()(seeded())(report({ ...options, env, args: ['job'] }))[1])
         }
         for (const env of [{ ...options.env, GITHUB_JOB: 'unknown' }, { ...options.env, GITHUB_SHA: '' }]) {
             assertError(withGit()(seeded())(report({ ...options, env, args: ['job'] }))[1])
         }
+    },
+    reportOutsideRepository: () => {
+        const [ready, initialized] = withGit()(seeded())(init(options))
+        assertOk(initialized)
+        const [unsupported, written] = virtual(ready)(writeFiles([['.git/config', '[core]\nrepositoryformatversion = 99\n']]))
+        assertOk(written)
+        const refused = assertError(withGit()(unsupported)(report({ ...options, args: ['suite'] }))[1])
+        assertEq(refused, 1)
+        // A check that was not initialized has no manifest to record.
+        assertError(withGit()(ready)(report({ ...options, args: ['unknown'] }))[1])
     },
     reportWithCheckoutIncludes: () => {
         const included = `${config}[includeIf "gitdir:/runner/_work/functionalscript/functionalscript/.git"]\npath = /runner/_temp/checkout-auth.config\n`
@@ -395,7 +458,7 @@ export const proof = /** @type {const} */ ({
         assertOk(configured)
         const [miss, initialized] = withGit()(checkout)(init(options))
         assertOk(initialized)
-        const [added, reported] = virtual(miss)(report({ ...options, args: ['suite'] }))
+        const [added, reported] = withGit()(miss)(report({ ...options, args: ['suite'] }))
         assertOk(reported)
         const id = assertNotNullish(tryFromHexOf(20)(ascii(textAt(added, cacheRefPath).trim())))
         const commit = assertNotNullish(assertOk(virtual(added)(readObject('.git', 20)(id))[1]))

@@ -16,7 +16,7 @@ import { createPlan, runPlanned } from './module.f.js'
 import { entry as valueAt } from '../../../types/object/entry/module.f.js'
 
 /** @type {(key: string) => Entry} */
-const entry = key => ({ manifest: { target: key }, key, path: `.cas/${key}`, payload: key, byteLength: key.length })
+const entry = key => ({ manifest: { target: key }, key, file: { path: `.cas/${key}`, payload: key, byteLength: key.length } })
 const first = entry('first')
 const second = entry('second')
 const third = entry('third')

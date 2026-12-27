@@ -1,7 +1,8 @@
 /**
  * Lookup checks the root tree and each job ID before runners start. Init
  * looks up the individual checks of a job that runs and saves its manifests
- * outside the checkout. Report adds each success to the local cache branch.
+ * outside the checkout. Report adds each success to the local cache branch
+ * in one native Git commit.
  *
  * @module
  *
@@ -20,21 +21,23 @@
 import { assertNotNullish } from '../../asserts/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 import { vecToCBase32 } from '../../basen/cbase32/module.f.js'
-import { contentKey, casAddFile, toPath } from '../../cas/module.f.js'
-import { branchCas, branchRef } from '../../cas/git/module.f.js'
+import { contentKey, toPath } from '../../cas/module.f.js'
+import { branchRef } from '../../cas/git/module.f.js'
 import { exactArgs } from '../../cli/module.f.js'
 import { computeSync, sha256 } from '../../crypto/sha2/module.f.js'
 import { foldStep, history, historyStep, mapStep, pureOk, refuse, resultStep, step } from '../../effects/module.f.js'
 import { fromList } from '../../effects/list/module.f.js'
-import { access, execFile, exitStep, mkdir, writeUtf8File } from '../../effects/node/module.f.js'
+import { access, execFile, exitStep, mkdir, readWholeBytes, writeUtf8File } from '../../effects/node/module.f.js'
 import { ascii } from '../../ebnf/byte/module.f.js'
+import { identity, save } from '../../emergent_testing/cov/cache/module.f.js'
 import { oidBytes } from '../../git/format/module.f.js'
 import { hexText, of, tryFromHexOf } from '../../git/oid/module.f.js'
 import { tryCommonDir } from '../../git/repo/module.f.js'
 import { stringifySorted } from '../../media/json/module.f.js'
 import { join } from '../../path/module.f.js'
-import { stringToU8List } from '../../text/utf8/module.f.js'
+import { stringToU8List, u8ListToString } from '../../text/utf8/module.f.js'
 import { u8ListToMaxVecChunksMsb } from '../../types/bit_vec/module.f.js'
+import { toArray } from '../../types/list/alt/module.f.js'
 import { actions, bun, deno, images, jobTimeout, node, rust, selfCompileTimeout, spidermonkey, typescript, wasmer, wasmPlatformTimeout, wasmtime } from '../config/module.f.js'
 import { checks as jobChecks, platform as jobPlatform } from '../smart/module.f.js'
 import { jobs } from '../self/module.f.js'
@@ -47,11 +50,10 @@ const streamDigest = contentKey(sha256)
 /** All version pins contribute to the cache contract. @type {typeof import('../config/module.f.js')} */
 const pins = { actions, bun, deno, images, jobTimeout, node, rust, selfCompileTimeout, spidermonkey, typescript, wasmer, wasmPlatformTimeout, wasmtime }
 
-/** @param {Unknown} value */
-const content = value => u8ListToMaxVecChunksMsb(stringToU8List(stringifySorted(value)))
+const recordMessage = /** @type {const} */ ('ci: record a successful check\n')
 
 /** @type {(value: Unknown) => Vec} */
-const contentHash = value => digest(content(value))
+const contentHash = value => digest(u8ListToMaxVecChunksMsb(stringToU8List(stringifySorted(value))))
 
 /** Canonical JSON's existing SHA-256 CAS identity, with no publication. @type {(value: Unknown) => string} */
 export const keyOf = value => vecToCBase32(contentHash(value))
@@ -250,20 +252,51 @@ export const init = ({ env }) => {
     return exitStep(written)
 }
 
-/** A job success needs no per-check initialization. Only the event's tree and job ID identify it.
+/** The workflow names the author. Git config stays unread: its credential includes belong to checkout.
+ * @type {(dir: string, env: Env) => Effect<NodeOp, string, IoChannel>} */
+const reporter = (dir, { GIT_AUTHOR_NAME: name, GIT_AUTHOR_EMAIL: email }) => name === undefined || email === undefined
+    ? refuse('ERR_CI_AUTHOR')('set both GIT_AUTHOR_NAME and GIT_AUTHOR_EMAIL')
+    : identity(dir, { name, email })
+
+/**
+ * Add one manifest's text through native Git. Only its own path is looked up,
+ * so the cost does not grow with the branch. An entry whose content does not
+ * match its key counts as missing and is written again.
+ *
+ * @type {(env: Env, text: string) => Effect<NodeOp, void, IoChannel>}
+ */
+const record = (env, text) => {
+    const bytes = toArray(stringToU8List(text))
+    const key = digest(u8ListToMaxVecChunksMsb(bytes))
+    const path = toPath(key)
+    const format = historyStep(history(repository()), repo => oidBytes(repo.dir))
+    return step(format, ([width, repo]) => {
+        if (width === null) { return refuse('ERR_CI_REPOSITORY')('unsupported object format') }
+        const pinned = history(cacheTip(branchRef(repo), width))
+        const hit = historyStep(pinned, tip => cached(tip, key))
+        const present = mapStep(hit, ([found, tip]) => ({ tip: tip === null ? null : hexText(tip), paths: found ? [path] : [] }))
+        const { dir } = repo
+        return save({ dir, message: recordMessage, ident: reporter(dir, env), present }, [{ path, payload: text, byteLength: bytes.length }])
+    })
+}
+
+/** A job success needs no per-check initialization. Only the event's tree and job ID identify it. @param {Env} env */
+const jobText = env => {
+    const id = env.GITHUB_JOB ?? ''
+    const prepared = step(configuredJob(id), () => sourceTree(env))
+    return mapStep(prepared, ({ tree }) => stringifySorted(jobManifest(tree, id)))
+}
+
+/** The manifest that init saved. It lists every input, so it can exceed one vector. @type {(env: Env, check: string) => Effect<NodeOp, string, IoChannel>} */
+const checkText = (env, check) =>
+    mapStep(readWholeBytes(join(manifestDirectory(env), `${check}.json`)), u8ListToString)
+
+/** Record this run's job, or one check from the manifest that init saved.
  * @type {(options: NodeProgramOptions) => Effect<NodeOp, 0, number>}
  */
 export const report = ({ env, args: [check] }) => {
-    const author = /** @type {const} */ ({ name: env.GIT_AUTHOR_NAME ?? '', email: env.GIT_AUTHOR_EMAIL ?? '' })
-    if (check === 'job') {
-        const id = env.GITHUB_JOB ?? ''
-        const prepared = step(configuredJob(id), () => sourceTree(env))
-        const cache = historyStep(history(prepared), ({ repo }) => branchCas(sha256, repo, author))
-        const added = step(cache, ([cas, { tree }]) => cas.write(fromList(content(jobManifest(tree, id)))))
-        return exitStep(added)
-    }
-    const cache = step(repository(), b => branchCas(sha256, b, author))
-    const added = step(cache, cas => casAddFile(cas)(join(manifestDirectory(env), `${check}.json`)))
+    const text = check === 'job' ? jobText(env) : checkText(env, check)
+    const added = step(text, content => record(env, content))
     return exitStep(added)
 }
 

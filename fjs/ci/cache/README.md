@@ -168,6 +168,11 @@ rather than a shared successful-check gate.
 `npm start ci report <check>` stores a check's manifest after it succeeds.
 For example, `node` records its `npm start t` result as `suite`. The command
 participates in the key, so an earlier combined-coverage success cannot skip it.
+The reporter looks up only the entry's own path and adds a missing one through
+one native `git fast-import` commit, with the same writer as isolated coverage.
+Its cost does not grow with the number of entries. An entry that is already
+there needs no commit, and one whose content does not match its key is
+written again.
 
 At the end of each eligible job, `npm start ci report job` resolves the root
 tree of `GITHUB_SHA` and records it with `GITHUB_JOB` after all required steps
@@ -180,8 +185,9 @@ so another job's failure leaves its success available for a retry. Fork and
 Dependabot pull requests do not publish.
 
 The workflow supplies the bot's name and email through `GIT_AUTHOR_NAME`
-and `GIT_AUTHOR_EMAIL`. The reporter does not resolve identity through
-Git config, whose credential includes belong to checkout.
+and `GIT_AUTHOR_EMAIL`, and the reporter refuses to write without them. It
+does not resolve identity through Git config, whose credential includes
+belong to checkout.
 The workflow also supplies `GIT_COMMITTER_NAME` and `GIT_COMMITTER_EMAIL` to
 the publisher for cache publication commits.
 
