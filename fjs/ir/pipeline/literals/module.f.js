@@ -54,8 +54,11 @@ export const literalKey = (t, s) => {
 /** The place of a literal of a type and a spelling among a module's, or `null`. @type {(literals: Literals, t: Type, s: string) => number | null} */
 export const placeOf = ({ places }, t, s) => at(literalKey(t, s))(places)
 
+/** The `width` bytes of the number `x`, low first. @type {(width: number) => (x: number) => readonly number[]} */
+const lowFirst = width => x => [0, 1, 2, 3, 4, 5, 6, 7].slice(0, width).map(k => Math.floor(x / 2 ** (8 * k)) % 0x100)
+
 /** The bytes of UTF-16 units, two each, low first. @type {(units: readonly number[]) => readonly number[]} */
-const bytesOf = units => units.flatMap(x => [x % 0x100, Math.floor(x / 0x100)])
+const bytesOf = units => units.flatMap(lowFirst(2))
 
 /** The string literals of a typed term, each with its type, as a list. @type {(x: Typed) => List<readonly [Type, string]>} */
 const written = ([type, t]) => t[0] === 'lit' && typeof t[2] === 'string'
@@ -77,22 +80,27 @@ export const literalsIn = m => {
         const { encoding, module: makerModule, member } = assertNotNullish(literal)
         const units = toArray(stringToList(spelling))
         const tag = encoding?.shortTags[Number(units.length)]
-        const block = encoding !== undefined && tag === undefined
+        // a block of the encoding holds the literal where each unit is one that a unit's bytes hold: any other
+        // literal is the maker's, as every literal of a type with no encoding is
+        const width = Number(encoding?.block.unit ?? 2n)
+        const made = encoding === undefined || (tag === undefined && units.some(x => x >= 2 ** (8 * width)))
+        const block = !made && tag === undefined
         /** @type {readonly number[]} */
-        const payload = encoding === undefined ? bytesOf(units)
-            : tag === undefined ? [...[0, 8, 16, 24].map(shift => (units.length >>> shift) & 0xff), ...bytesOf(units)]
+        const payload = made ? bytesOf(units)
+            : tag === undefined ? [...lowFirst(Number(encoding.block.length))(units.length), ...units.flatMap(lowFirst(width))]
             : []
-        const bits = encoding === undefined ? null
+        const bits = made ? null
             : tag === undefined ? encoding.staticTag
             : units.reduce((box, x, k) => box | (BigInt(x) << (encoding.unitShift + BigInt(16 * k))), tag)
         /** @type {MakerOf} */
         const maker = { abi: assertNotNullish(at(makerModule)(interfaces)).abi, module: makerModule, member }
         return { type, spelling, units: units.length, maker, bits, block, payload }
     })
-    // Each literal's offset in the segment: past the one before, and eight-aligned where it is a block.
-    const placed = shapes.reduce(({ end, offsets, bytes }, { block, payload }) => {
-        const offset = block ? Math.ceil(end / 8) * 8 : end
-        // A block is eight-aligned, so fewer than 8 bytes pad it.
+    // Each literal's offset in the segment: past the one before, eight-aligned where it is a block, and at an
+    // even byte where it is the maker's, whose units a host may read as units of two bytes.
+    const placed = shapes.reduce(({ end, offsets, bytes }, { block, bits, payload }) => {
+        const offset = block ? Math.ceil(end / 8) * 8 : bits === null ? Math.ceil(end / 2) * 2 : end
+        // A block is eight-aligned, so fewer than 8 bytes pad it, and one pads the maker's units.
         /** @type {readonly number[]} */
         const padded = [.../** @type {const} */ ([0, 0, 0, 0, 0, 0, 0]).slice(0, offset - end), ...payload]
         return { end: offset + payload.length, offsets: { first: offset, tail: offsets }, bytes: concat(bytes)(padded) }

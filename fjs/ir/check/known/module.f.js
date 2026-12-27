@@ -23,6 +23,7 @@
 import { at, empty, setReplace } from '../../../types/ordered_map/module.f.js'
 import { asInt, equal, never } from '../../module.f.js'
 import { ones } from '../operators/module.f.js'
+import { contains, fromValues } from '../../../types/string_set/module.f.js'
 
 /** All 64 bits. @type {bigint} */
 const all = 0xFFFF_FFFF_FFFF_FFFFn
@@ -146,6 +147,25 @@ export const inside = ([am, av], [bm, bv]) => (bm & ~am) === 0n && (av & bm) ===
 
 /** A pattern as a message shows it. @type {(p: Pattern) => string} */
 const shown = ([mask, value]) => `0x${mask.toString(16)}/0x${value.toString(16)}`
+
+/** Whether each of the names is one of the others, and each of the others one of the names. @type {(a: readonly string[], b: readonly string[]) => boolean} */
+const sameNames = (a, b) => {
+    const [inA, inB] = [fromValues(a), fromValues(b)]
+    return a.every(x => contains(x)(inB)) && b.every(x => contains(x)(inA))
+}
+
+/**
+ * Whether two declarations of shapes say one thing: the same owners, the
+ * same owners that a seal may make, where a declaration that names none
+ * says every owner, and the same words with no address of the same
+ * variants. The order of the patterns says nothing, and neither does a
+ * pattern that is written twice.
+ *
+ * @type {(a: Shapes, b: Shapes) => boolean}
+ */
+export const sameShapes = (a, b) => sameNames(a.owners.map(shown), b.owners.map(shown))
+    && sameNames((a.made ?? a.owners).map(shown), (b.made ?? b.owners).map(shown))
+    && sameNames(a.free.map(([variant, mask, value]) => `${variant} ${shown([mask, value])}`), b.free.map(([variant, mask, value]) => `${variant} ${shown([mask, value])}`))
 
 /**
  * Why a declaration of shapes is not well formed, or `null`: each mask and

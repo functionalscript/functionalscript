@@ -80,6 +80,12 @@ export type StringRep = {
     readonly most: bigint
     /** The bytes of a block before its units. */
     readonly header: bigint
+    /**
+     * The bytes of the count of units, which are the first of the block. A record may keep more in its
+     * header than the count; a static literal's encoding, as it is today, lays out a block only where
+     * they are the whole of `header`, and the checker asks that of the encoding and not of a record.
+     */
+    readonly lengthBytes: bigint
     /** The bytes of one unit. */
     readonly unit: bigint
     /** Whether the bits `b` of a reference are a long string of the IR heap. */

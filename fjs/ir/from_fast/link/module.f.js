@@ -24,7 +24,7 @@
  *
  * @import { Block } from '../../../js/ast/types.ts'
  * @import { Result } from '../../../types/result/types.ts'
- * @import { ConstantOf, Fn, Module, Param, Term, Type } from '../../types.ts'
+ * @import { ConstantOf, Fn, Module, Param, SealedDef, Term, Type } from '../../types.ts'
  * @import { StringSet } from '../../../types/string_set/types.ts'
  * @import { _Pending } from './private.ts'
  */
@@ -32,6 +32,7 @@
 import { hostRename } from '../../l0/module.f.js'
 import { toArray } from '../../../types/list/alt/module.f.js'
 import { stateScan } from '../../../types/list/module.f.js'
+import { sameShapes } from '../../check/known/module.f.js'
 import { at, fromEntries } from '../../../types/ordered_map/module.f.js'
 import { error, ok } from '../../../types/result/module.f.js'
 import { contains, empty as emptySet, fromValues, set } from '../../../types/string_set/module.f.js'
@@ -264,6 +265,22 @@ export const linkedAnyHostNames = [linkedAnyName('ir_object'), linkedAnyName('fo
 export const linkedAnyEntryNames = [linkedAnyName('host_call')]
 
 /**
+ * Whether two encodings of a type's literals are one: the same tags and shift, and the same layout of a static
+ * block, its header, the bytes of its length and those of a unit.
+ *
+ * @typedef {NonNullable<NonNullable<SealedDef['literal']>['encoding']>} Encoding
+ * @type {(a: Encoding, b: Encoding | undefined) => boolean}
+ */
+const sameEncoding = (a, b) => {
+    if (b === undefined) { return false }
+    const { block: p } = a
+    const { block: q } = b
+    return a.staticTag === b.staticTag && a.unitShift === b.unitShift
+        && a.shortTags.length === b.shortTags.length && a.shortTags.every((tag, k) => tag === b.shortTags[Number(k)])
+        && p.header === q.header && p.length === q.length && p.unit === q.unit
+}
+
+/**
  * A program that links Any's IR module
  * ([checkpoint 4e](../../../../doc/sasha-gil/ir/runtime-in-ir.md)): drops the `Any`
  * import, keeps `Ref` (and the rest of L0), defines `any`, rewrites every
@@ -289,7 +306,20 @@ export const linkAny = any => program => {
     const own = definedBy(program)
     if (own !== null) { return error(`the program already defines ${own}`) }
     if (any.defines === undefined) { return error('Any has no defines') }
-    if (program.imports.find(([k]) => k === 'Any') === undefined) { return error('the program imports no Any') }
+    const anyImport = program.imports.find(([k]) => k === 'Any')
+    if (anyImport === undefined) { return error('the program imports no Any') }
+    // The linked module's literals are laid out as Any's own definition says. A program whose view of Any says
+    // another encoding of them was written for another layout, so it is refused and not relaid.
+    const relaid = anyImport[1].types.find(([type, { literal }]) => literal?.encoding !== undefined
+        && !sameEncoding(literal.encoding, any.defines?.types.find(([k]) => k === type)?.[1].literal?.encoding))
+    if (relaid !== undefined) { return error(`the program's Any encodes the literals of ${relaid[0]} otherwise than the Any that it is linked with`) }
+    // So with the shapes of its words: a program that declares none is of any Any, and one that declares them is of
+    // an Any that declares the same, in whatever order.
+    const reshaped = anyImport[1].types.find(([type, { shapes }]) => {
+        const theirs = any.defines?.types.find(([k]) => k === type)?.[1].shapes
+        return shapes !== undefined && (theirs === undefined || !sameShapes(shapes, theirs))
+    })
+    if (reshaped !== undefined) { return error(`the program's Any declares other shapes of ${reshaped[0]} than the Any that it is linked with`) }
     // A program that builds arrays of the IR heap calls them through `Arrays`, which only an Any that holds them has.
     const holdsArrays = any.exports.includes('array_begin')
     if (!holdsArrays && program.imports.find(([k]) => k === 'Arrays') !== undefined) { return error('the program imports Arrays, and Any holds no arrays') }
@@ -489,6 +519,9 @@ const heapKeptNames = /** @type {const} */ (['enter', 'leave', 'note_throw', 're
 /** Heap exports the host contract lets a host call. The brackets and `park` stay linked and unexported (C4). */
 const heapHostNames = /** @type {const} */ (['depth', 'recover_to', 'root', 'hold', 'unroot', 'has_thrown', 'take_thrown'])
 
+/** What an arena for a host that works in copies of the process has beside these: such a host calls each. */
+const heapCopyNames = /** @type {const} */ (['copy_start', 'copy_size', 'copy_place'])
+
 /** Heap exports supplied by the linker for host coordination. */
 export const linkedHeapHostNames = heapHostNames.map(linkedHeapName)
 
@@ -511,7 +544,9 @@ const isFirst = ([use, name], seen) => {
  * calls/reads the arena does not define as the same kind of member
  * (checked Any needs a `type_of` function; a constant named `alloc` does
  * not satisfy a `Heap.alloc` call), or whose arena lacks a function that
- * every link keeps (the host names and `check`), is refused.
+ * every link keeps (the host names and `check`), is refused. An arena for
+ * a host that works in copies of the process has those functions kept and
+ * exported too.
  *
  * @type {(heapModule: Module) => (program: Module) => Result<Module, string>}
  */
@@ -544,6 +579,7 @@ export const linkHeap = heapModule => program => {
             ? `the Heap arena has no constant ${name}`
             : `the Heap arena has no ${name}`)
     }
+    const copying = heapCopyNames.filter(name => heapModule.exports.includes(name))
     // The host brackets and every crossing's copy rely on these, whether or not the program names them: an arena
     // without one would link with no error, and its crossings would copy unchecked.
     const absent = [...heapKeptNames, 'check'].find(name => !arenaFns.includes(name))
@@ -561,7 +597,7 @@ export const linkHeap = heapModule => program => {
         // Host brackets call these beside NaNVM enter/leave/recover; keep
         // them even when the program body never names Heap.root/enter, and
         // `check`, which a crossing's copy of an IR string reads through.
-        roots: [...heapKeptNames, 'check'],
+        roots: [...heapKeptNames, 'check', ...copying],
     })(heapModule, program)
     if (m[0] === 'error') { return m }
     // The Heap interface's alloc counts new; the arena bodies do not carry that
@@ -578,7 +614,8 @@ export const linkHeap = heapModule => program => {
             : /** @type {const} */ ([k, f]))
     // The host calls depth, recover_to, and the root ops. enter, leave,
     // note_throw, recover, and park stay linked and unexported (C4).
-    const hostHeap = linkedHeapHostNames
+    /** @type {readonly string[]} */
+    const hostHeap = [...linkedHeapHostNames, ...copying.map(linkedHeapName)]
         .filter(name => functions.find(([k]) => k === name) !== undefined
             && !program.exports.includes(name))
     return ok({
@@ -652,7 +689,8 @@ const bracketed = (params, result, target) =>
 export const linkBrackets = program => {
     const has = (/** @type {string} */ name) => program.functions.some(([k]) => k === name)
     if (!has(linkedHeapName('enter')) || !has(linkedHeapName('leave'))) { return ok(program) }
-    const hostOnly = [...linkedAnyHostNames, ...linkedHeapHostNames]
+    /** @type {readonly string[]} */
+    const hostOnly = [...linkedAnyHostNames, ...linkedHeapHostNames, ...heapCopyNames.map(linkedHeapName)]
     const entries = program.exports.filter(k => !hostOnly.includes(k) && has(k))
     const constantsOf = program.constants ?? []
     const toBody = renamed((module, name, use) =>

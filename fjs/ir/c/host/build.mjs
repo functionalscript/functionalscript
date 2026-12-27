@@ -33,7 +33,7 @@ import { isUnitName } from '../module.f.js'
 const host = fileURLToPath(new URL('.', import.meta.url))
 
 /** The files of the host of a CLI program. */
-const parts = ['host.c', 'effects.c', 'main.c'].map(x => join(host, x))
+const parts = ['host.c', 'effects.c', 'copies.c', 'main.c'].map(x => join(host, x))
 
 /** Runs the compiler, to what it writes on `stderr`, or throws that where it fails. @type {(cc: string, args: readonly string[]) => Promise<string>} */
 const run = (cc, args) => new Promise((done, fail) => {
@@ -104,7 +104,8 @@ export const build = async (dir, { cc = 'clang', out = join(dir, 'program'), job
     try {
         const trained = join(counts, 'trained')
         await make(trained, [`-fprofile-generate=${counts}`])
-        const ran = spawnSync(trained, pgo, { encoding: 'utf8' })
+        // a copy of the process ends without writing what it counted
+        const ran = spawnSync(trained, pgo, { encoding: 'utf8', env: { ...process.env, FJS_JOBS: '1' } })
         if (ran.status !== 0) { throw new Error(`the run that --pgo counts failed, ${ran.signal ?? ran.status}:\n${ran.stderr}`) }
         if (merge === null) { return await make(out, [`-fprofile-use=${counts}`]) }
         const merged = join(counts, 'merged.profdata')

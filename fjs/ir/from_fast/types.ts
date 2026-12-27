@@ -132,6 +132,8 @@ export type _LowerRuntime = {
     readonly checkedKind?: boolean
     readonly debug?: boolean
     readonly paged?: boolean
+    /** Whether the heap has what a host takes that works in copies of the process, as the C host's effect runner does. */
+    readonly copies?: boolean
     readonly inlineLimit?: number | ((name: string) => number)
     readonly reuse?: _Reuse
     /**

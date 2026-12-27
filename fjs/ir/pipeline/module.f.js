@@ -28,8 +28,8 @@
  *    call.
  * 5. `ready` answers what an emitter reads: the module, and what every
  *    emitter prepares in the same way, which is the
- *    [string literals and their data segment](./literals/module.f.js). It
- *    is last: `assume` takes literals away, and `hooks` copies them.
+ *    [string literals and their data segment](./literals/module.f.js) and
+ *    the [table of codes](./codes/module.f.js). It is last: `assume` takes literals away, and `hooks` copies them.
  *
  * @module
  *
@@ -43,6 +43,7 @@ import { assume } from '../assume/module.f.js'
 import { check } from '../check/module.f.js'
 import { inlineHooks } from '../inline/module.f.js'
 import { lifetime } from '../lifetime/module.f.js'
+import { codesIn } from './codes/module.f.js'
 import { literalsIn } from './literals/module.f.js'
 
 // ── the profiles ──────────────────────────────────────────────────────────────
@@ -80,7 +81,7 @@ const named = (plain, typed) => [...plain.map(([stage]) => stage), 'check', ...t
 const chain = plain => profile => {
     const typed = typedOf(profile)
     const stages = named(plain, typed)
-    return { plain, check: ['check', check], typed, ready: ['ready', module => ok({ profile, stages, module, literals: literalsIn(module) })] }
+    return { plain, check: ['check', check], typed, ready: ['ready', module => ok({ profile, stages, module, literals: literalsIn(module), codes: codesIn(module) })] }
 }
 
 /** The chain of a profile for a module with no `dup` and no `drop` written, as the lowering makes one. @type {(profile: Profile) => Chain} */

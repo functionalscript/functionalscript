@@ -4,13 +4,14 @@ import { assert, assertEq, assertNotNullish, assertStructurallySame } from '../.
 import { malformed, undeclared, unowned } from '../../check/known/module.f.js'
 import { kinds } from '../../l0/module.f.js'
 import { and, bool, call, eq, equal, fn, get, if_, let_, make, misuse, n, or, shr, u, unit } from '../../module.f.js'
-import { checkedBlockOf, defines, hostKinds, irRefOf, nibbleKind, stringNibbles } from '../any/module.f.js'
+import { checkedBlockOf, defines, hostKinds, hostUnit, irRefOf, nibbleKind, stringNibbles } from '../any/module.f.js'
 import { iface as heapIface } from '../heap/module.f.js'
 import { IR_BIGINT } from '../bigint/module.f.js'
-import { DYN_REF, IR_STRING, REF_TAG, STATIC_STRING, blockTerm, isRefBits, isRefTerm } from '../box/module.f.js'
+import { DYN_REF, IR_STRING, REF_TAG, STATIC_STRING, blockTerm, isRefBits, isRefTerm, isStaticStringTerm } from '../box/module.f.js'
 import { IR_ARRAY, IR_OBJECT, arrayType, objectType } from '../containers/module.f.js'
 import { IR_FUNCTION, functionType } from '../functions/module.f.js'
 import { checkedWithFunctions, withFunctions } from '../functions/stock.f.js'
+import { rep } from '../string/rep.f.js'
 import { boxOf, clash, invalid, pairsOf, shapesOf, unfit } from './module.f.js'
 import { stock } from './stock.f.js'
 
@@ -168,6 +169,22 @@ export const proof = {
         assertEq(isRefBits(boxOf(8n) | 0x1000n), true)
         assertEq(isRefBits(STATIC_STRING | 0x1000n), false)
         assertEq(isRefBits(0x7FF0_0000_0000_0001n), false)
+    },
+    // a static string is laid out as one of the heap is, and as the hosts read both: the encoding of Any's literals
+    // takes the bytes of the length and of a unit from String's representation, whose unit is the hosts', and its
+    // tag is the one that the representation tells a static string by
+    literals: () => {
+        const encoding = assertNotNullish(assertNotNullish(withFunctions.defines).types[0][1].literal?.encoding)
+        assertEq(encoding.block.header, rep.header)
+        assertEq(encoding.block.length, rep.lengthBytes)
+        // the length that the record reads is the four bytes that the encoding writes, and they are its whole header
+        assert(equal(rep.length(get('b')), call('Memory', 'load32', [get('b')])))
+        assertEq(rep.lengthBytes, 4n)
+        assertEq(rep.header, rep.lengthBytes)
+        assertEq(encoding.block.unit, rep.unit)
+        assertEq(rep.unit, hostUnit)
+        assertEq(encoding.staticTag, STATIC_STRING)
+        assert(equal(rep.isStatic(get('b')), isStaticStringTerm(get('b'))))
     },
     // the nibbles with the kinds that the host reads, in the claims' order
     pairs: () => {

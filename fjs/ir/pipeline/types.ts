@@ -6,6 +6,7 @@
 
 import type { Result } from '../../types/result/types.ts'
 import type { Checked, Module } from '../types.ts'
+import type { Codes } from './codes/types.ts'
 import type { Literals } from './literals/types.ts'
 
 /** The build that a caller asks for. It has no defaults: a caller names a whole profile. */
@@ -34,6 +35,8 @@ export type Ready = {
     readonly module: Checked
     /** The module's string literals and the data segment that holds them, which every emitter reads here. */
     readonly literals: Literals
+    /** The module's table of codes: the functions whose code a term takes, each with its slot. */
+    readonly codes: Codes
 }
 
 /** The chain of a profile: the stages in their order, each with its name. */

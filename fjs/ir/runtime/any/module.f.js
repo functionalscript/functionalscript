@@ -30,6 +30,7 @@ import { kinds, ref } from '../../l0/module.f.js'
 import { pairsOf, shapesOf } from '../claims/module.f.js'
 import { stock } from '../claims/stock.f.js'
 import { claim as stringClaim } from '../string/claim.f.js'
+import { rep } from '../string/rep.f.js'
 import { patterns, v1EnabledTags } from '../string/short.f.js'
 import { REF_TAG, STATIC_STRING, isStaticStringTerm, DYN_REF, FALSE, KIND, NULL, TRUE, UNDEFINED, blockTerm, isNumberTerm, isRefTerm } from '../box/module.f.js'
 import { debugIface as debugHeap, iface as heap } from '../heap/module.f.js'
@@ -143,12 +144,28 @@ export const iface = {
  */
 export const defines = { name: 'Any', types }
 
+/**
+ * The bytes of a unit of a string as a host reads it in the memory at
+ * `host_units`, and writes it there for `host_string`: a UTF-16 unit, low
+ * byte first. It is the hosts' contract, fixed for every provider (the
+ * owner's decision of 2026-12-26), and it is not what a provider keeps in
+ * its blocks: a provider of strings whose blocks have units of another
+ * width adapts both ways, the units that a host reads and the units that
+ * a host writes for the string that it admits
+ * ([declared-shapes.md](../../../../doc/sasha-gil/ir/declared-shapes.md),
+ * step 7). No such adapter exists yet, so the composition root refuses
+ * such a provider for now.
+ */
+export const hostUnit = /** @type {const} */ (2n)
+
 /** Any with module-data string literals. @type {NonNullable<Module['defines']>} */
 export const heapDefines = {
     ...defines,
     types: [['any', { ...types[0][1], literal: { ...stringLiteral, encoding: {
         carrier: 'i64', staticTag: STATIC_STRING, unitShift: 8n,
         shortTags: v1EnabledTags.map(tag => patterns.filter(([name]) => name === tag)[0][2]),
+        // a static block is laid out as a block of the heap is: String's representation reads both
+        block: { header: rep.header, length: rep.lengthBytes, unit: rep.unit },
     } } }]],
 }
 
@@ -445,12 +462,14 @@ const moduleOf = (refKind, heap, block, holds, check = null) => {
             // Each is tests of the bits and one call, so that a call with a number, a boolean or a short string, which is
             // most calls, saves no register and enters no frame. A block of the IR heap goes on to `dup_block` or
             // `drop_block`, which count it, and its last owner from there to `drop_last`, which gives up what it holds.
+            // `drop_last` is written into no caller, in C neither: its body saves registers that the other drops, most
+            // of them, would save and restore for nothing.
             ['dup', fn([['b', u(64)]], u(64), dupOf(block, irRef))],
             ['drop', hint({ inline: 'always' }, fn([['b', u(64)]], unit, dropOf(block, irRef)))],
             ...(block === null ? [] : /** @type {const} */ ([
                 ['dup_block', fn([['b', u(64)]], u(64), b => let_('counted', call('Heap', 'dup', [block(b)]), () => b))],
                 ['drop_block', fn([['b', u(64)]], unit, b => boxOf(block, b, p => if_(call('Heap', 'drop', [p]), call('self', 'drop_last', [b, p]), make([]))))],
-                ['drop_last', fn([['b', u(64)], ['p', u(64)]], unit, lastOf(holds.released))],
+                ['drop_last', hint({ inline: 'never' }, fn([['b', u(64)], ['p', u(64)]], unit, lastOf(holds.released)))],
             ])),
             // L0's kind from the box: references (by `refKind`), which one mask tells and most values that a program
             // asks about are, then numbers, short bigints, short strings, and scalar tags.

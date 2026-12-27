@@ -323,10 +323,10 @@ merging, where the driver builds WASM too. There each target of the
 driver names its two profiles, so a WASM build runs and prints `hooks`
 as a stage. Steps 3 and 4 were done on that tree.
 
-## Status of steps 3 and 4 (2026-12-23)
+## Status of steps 3 and 4 (2026-12-27)
 
-Done as a third and a fourth local commit, on the tree that gathers the
-pending work.
+Step 3 lands in the pull request after step 2's. Step 4 is a commit on a
+local branch, not on main yet.
 
 - Step 3: `fjs/ir/pipeline/codes` answers the table of codes of a
   checked module: the functions whose code a term takes, in the order

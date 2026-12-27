@@ -381,12 +381,19 @@ export type Shapes = {
  */
 export type Maker = {
     /** UTF-16 units packed consecutively above unitShift, with a tag by unit count.
-     * Longer literals use staticTag and the aligned address of a length-prefixed block. */
+     * Longer literals use staticTag and the aligned address of a length-prefixed block,
+     * which `block` lays out as the type's provider of strings reads it: `header` bytes
+     * before the units, of which the first `length` are the count of units, low first,
+     * and then `unit` bytes for each unit. The header is the length alone: a provider
+     * that keeps anything else there has no static block that this says. A literal
+     * with a unit that a unit's bytes do not hold is made by the maker at the start,
+     * as one of a type with no encoding is. */
     readonly encoding?: {
         readonly carrier: 'i64'
         readonly staticTag: bigint
         readonly unitShift: bigint
         readonly shortTags: readonly bigint[]
+        readonly block: { readonly header: bigint, readonly length: bigint, readonly unit: bigint }
     }
     readonly variant: string
     readonly module: string

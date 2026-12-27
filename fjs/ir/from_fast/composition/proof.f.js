@@ -3,7 +3,7 @@
 import { assert, assertEq, assertError, assertNotNullish, assertOk } from '../../../asserts/module.f.js'
 import { components, compose } from './module.f.js'
 import { checkedWithFunctions, withFunctions } from '../../runtime/functions/stock.f.js'
-import { checkedPaged, counted as countedHeap, module as releaseHeap, paged } from '../../runtime/heap/module.f.js'
+import { checkedPaged, copied, counted as countedHeap, module as releaseHeap, paged } from '../../runtime/heap/module.f.js'
 import { withHeap as stringWithHeap } from '../../runtime/string/heap.f.js'
 
 /** @type {(...args: Parameters<typeof components>) => import('./types.ts').Providers} */
@@ -68,6 +68,14 @@ export const proof = {
         const { shapes: _shapes, ...unshaped } = def
         assertEq(defined(unshaped), other)
         assertEq(defined({ ...unshaped, shapes: { owners: shapes.owners, free: shapes.free } }), other)
+        // the hosts read the units of a string two bytes each, a static one's too: an Any whose static blocks have
+        // units of another width is no Any of theirs, and one with no encoding has no static block
+        const literal = assertNotNullish(def.literal)
+        const encoding = assertNotNullish(literal.encoding)
+        assertEq(defined({ ...def, literal: { ...literal, encoding: { ...encoding, block: { ...encoding.block, unit: 1n } } } }),
+            "Any's static strings have units of 1 bytes, and the hosts read units of 2")
+        const { encoding: _encoding, ...hosted } = literal
+        assertOk(compose({ ...selected, any: { ...selected.any, component: { ...component, module: { ...component.module, defines: { ...defines, types: [[defines.types[0][0], { ...def, literal: hosted }]] } } } } }))
         // and one that declares the claims and counts other words than they are made of is refused as its declaration is
         assertEq(defined({ ...def, shapes: { ...shapes, owners: [[0xFFF0_0000_0000_0003n, 0xFFF0_0000_0000_0002n]] } }),
             "the claims of Any's word: the made owner 0xffff000000000003/0x7ff9000000000002 is inside no owner's pattern")
@@ -83,6 +91,12 @@ export const proof = {
         assert(counted.heap === countedHeap)
         assert(counted.any === checkedWithFunctions)
         assert(providers({ paged: false }).heap === releaseHeap)
+        // the heap for a host that works in copies of the process, but where the heap is a debug one or no paged one
+        const copies = providers({ copies: true })
+        assert(copies.heap === copied)
+        assert(copies.any === withFunctions)
+        assert(providers({ copies: true, debug: true }).heap === checkedPaged)
+        assert(providers({ copies: true, paged: false }).heap === releaseHeap)
         const debug = providers({ debug: true })
         assert(debug.heap === checkedPaged)
         assert(debug.any === checkedWithFunctions)

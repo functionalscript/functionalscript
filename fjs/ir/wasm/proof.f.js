@@ -2294,7 +2294,7 @@ export const proof = {
         const imports = l0.map(([name, iface]) => [name, name !== 'Any' ? iface : {
             ...iface,
             types: iface.types.map(([t, d]) => [t, d.literal === undefined ? d : {
-                ...d, literal: { ...d.literal, encoding: { carrier: 'i64', staticTag: 0x1_0000_0007n, shortTags: [1n, 2n, 3n], unitShift: 4n } },
+                ...d, literal: { ...d.literal, encoding: { carrier: 'i64', staticTag: 0x1_0000_0007n, shortTags: [1n, 2n, 3n], unitShift: 4n, block: { header: 4n, length: 4n, unit: 2n } } },
             }]),
         }])
         const result = emitted({
