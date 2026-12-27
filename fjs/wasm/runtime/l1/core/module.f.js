@@ -298,6 +298,7 @@ const strings = (a, b) => kind(a) === STRING && kind(b) === STRING
  */
 export const add = (a, b) => {
     if (numbers(a, b)) { return asNumber(a) + asNumber(b) }
+    if (strings(a, b)) { return concat(a, b) }
     const pa = toPrimitive(a, false)
     const pb = toPrimitive(b, false)
     if (kind(pa) === STRING || kind(pb) === STRING) { return concat(toString(pa), toString(pb)) }

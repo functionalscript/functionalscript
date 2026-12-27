@@ -65,6 +65,9 @@
  *   does for WASM. A host function fails by `fjs_fail`, which traps the
  *   same way. With no catch point set, a trap prints its text and aborts.
  *
+ * - **A function hinted `never` is `noinline`**: the hint says that its body
+ *   makes a caller slower, and a C compiler would weigh its size alone.
+ *
  * A function of the module is `static` unless the module exports it, and an
  * export keeps its name after `fjs_`, so a host calls `fjs_max`. The C
  * functions keep the module's order, after a prototype of each.
@@ -1265,9 +1268,10 @@ const piecesOf = (ready, debug, linkage) => {
     const knownLiterals = fromEntries(literals.literals.flatMap(({ key, bits }) => bits === null ? [] : [/** @type {const} */ ([key, true])]))
     const effects = effectsOf(m, debug, name => at(name)(known) !== null, ([type, t]) => t[0] === 'lit' && at(literalKey(type, `${t[2]}`))(knownLiterals) !== null)
     const heads = m.functions.map(([name, f]) => `${at(name)(exported) !== null ? '' : linkage}${headOf(sealed, assertNotNullish(at(name)(own)).symbol, f)}`)
-    const prototypes = m.functions.map(([name], k) => {
+    const prototypes = m.functions.map(([name, { inline }], k) => {
         const effect = at(name)(effects)
-        return `${effect === null ? '' : `__attribute__((${effect})) `}${heads[Number(k)]};`
+        const attributes = [...(effect === null ? [] : [effect]), ...(inline === 'never' ? ['noinline'] : [])]
+        return `${attributes.length === 0 ? '' : `__attribute__((${attributes.join(', ')})) `}${heads[Number(k)]};`
     })
     const { literals: made, bytes } = literals
     const memory = made.length > 0 || m.imports.some(([, x]) => x.instructions === true)

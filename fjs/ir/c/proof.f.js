@@ -10,7 +10,7 @@
  */
 
 import { assert, assertEq, assertError, assertOk } from '../../asserts/module.f.js'
-import { add, call, f64, fn, lit, own, sealed, signature, u, unit } from '../module.f.js'
+import { add, call, f64, fn, hint, lit, own, sealed, signature, u, unit } from '../module.f.js'
 import { hosted, made, modules } from './testlib.f.js'
 import { cChecked, ownedReadyOf, wasmChecked } from '../pipeline/module.f.js'
 import { emit, emitUnits, header, isUnitName, memoryPrelude, prelude } from './module.f.js'
@@ -1459,6 +1459,11 @@ export const proof = {
         '    memcpy(fjsm_memory + 256, fjsd_data, 48);',
         '}',
     ])),
+    // A function hinted `never` is no C compiler's to copy into a caller, beside what its prototype says of its effect.
+    never: () => {
+        const [first] = body({ imports: [], constants: [], functions: [['same', hint({ inline: 'never' }, same)]], exports: ['same'] }).split('\n')
+        assertEq(first, '__attribute__((const, noinline)) double fjs_same(double p0_x);')
+    },
     hinted: () => assertEq(body(modules.hinted), lines([
         '__attribute__((unused)) static const uint64_t fjsc_0_word = UINT64_C(0x7ffc000000000002);',
         '__attribute__((unused)) static const double fjsc_1_half = 0.5;',
