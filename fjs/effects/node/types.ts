@@ -167,7 +167,8 @@ export type Parallel = readonly['parallel', <T>(f: (k: number) => T, n: number) 
  * What {@link Parallel} does, for tasks that lead to one another: `f(k)` is
  * the answer of the task `k` and the tasks, numbers below `n`, that it
  * leads to. The answers are of the tasks that `roots` reach, each in its
- * place, and `undefined` in the place of any other.
+ * place, and `undefined` in the place of any other. A root, or a task that
+ * another leads to, that is no number of a task makes the operation throw.
  */
 export type Reach = readonly['reach', <T>(f: (k: number) => _Task<T>, roots: readonly number[], n: number) => IoResult<readonly (T | undefined)[]>]
 

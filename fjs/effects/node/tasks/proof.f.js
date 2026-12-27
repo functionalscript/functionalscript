@@ -23,4 +23,17 @@ export const proof = {
     empty: () => assertStructurallySame(reached(k => [k === 0 ? null : undefined, [1]], [0], 2), [null, undefined]),
     // a chain as long as this takes one step for each task
     chain: () => assertEq(reached(k => [k, k === 0 ? [] : [k - 1]], [9_999], 10_000).length, 10_000),
+    // what is no task is refused, and not taken for another one
+    throw: {
+        rootNegative: () => reached(task, [-1], 6),
+        rootFraction: () => reached(task, [1.5], 6),
+        rootNaN: () => reached(task, [NaN], 6),
+        rootPast: () => reached(task, [6], 6),
+        rootOfNone: () => reached(task, [0], 0),
+        nextNegative: () => reached(k => [k, k === 0 ? [-1] : []], [0], 4),
+        nextFraction: () => reached(k => [k, k === 0 ? [1.5] : []], [0], 4),
+        // one that a task already answered would hide
+        nextFractionMet: () => reached(k => [k, k === 0 ? [1, 1.5] : []], [0], 4),
+        nextPast: () => reached(k => [k, k === 0 ? [4] : []], [0], 4),
+    },
 }

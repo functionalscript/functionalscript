@@ -22,7 +22,9 @@ const before = (tasks, rest) => tasks.reduceRight((/** @type {List<number>} */ t
 
 /**
  * The answers of the tasks below `n` that `roots` reach, each in its place,
- * and `undefined` in the place of any other.
+ * and `undefined` in the place of any other. A root, or a task that another
+ * leads to, that is not a whole number below `n` is refused by a throw: the
+ * map of the answers would take it for another task.
  *
  * @type {<T>(f: (k: number) => _Task<T>, roots: readonly number[], n: number) => readonly (T | undefined)[]}
  */
@@ -33,6 +35,7 @@ export const reached = (f, roots, n) => {
     let left = before(roots, null)
     while (left !== null) {
         const { first, tail } = /** @type {{ readonly first: number, readonly tail: List<number> }} */ (left)
+        if (!Number.isInteger(first) || first < 0 || first >= n) { throw 'not a task' }
         if (at(first, done) !== null) {
             left = tail
             continue
