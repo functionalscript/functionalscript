@@ -10,7 +10,7 @@
  * @import { Effect, IoChannel } from '../../../effects/types.ts'
  * @import { Unknown } from '../../../media/json/types.ts'
  * @import { Author } from '../../../cas/git/types.ts'
- * @import { Cache, Entry } from './types.ts'
+ * @import { Cache, Entry, Found, Payload, Store } from './types.ts'
  */
 
 import { vecToCBase32 } from '../../../basen/cbase32/module.f.js'
@@ -103,19 +103,19 @@ const inventory = dir => {
     })
 }
 
-/** Native Git supplies a valid raw ident; explicit invalid names are refused before it runs. @type {(dir: string, options: NodeProgramOptions) => Effect<NodeOp, string, IoChannel>} */
-const identity = (dir, options) => step(authorOf(dir, options), author => {
+/** Native Git supplies a valid raw ident; explicit invalid names are refused before it runs. @type {(dir: string, author: Author) => Effect<NodeOp, string, IoChannel>} */
+export const identity = (dir, author) => {
     if ([requiredName(author), author.email].some(value => value.trim() === '' || ['<', '>', '\n', '\r', '\u0000'].some(c => value.includes(c)))) {
-        return refuse('ERR_COV_AUTHOR')('invalid coverage cache identity')
+        return refuse('ERR_COV_AUTHOR')('invalid cache identity')
     }
     const found = execFile('git', ['--git-dir', dir, '-c', `user.name=${requiredName(author)}`, '-c', `user.email=${author.email}`, 'var', 'GIT_COMMITTER_IDENT'])
     return step(found, ({ stdout }) => stdout.endsWith('\n') && stdout.length > 1 && !stdout.slice(0, -1).includes('\n')
         ? pureOk(stdout.slice(0, -1))
         : refuse('ERR_COV_AUTHOR')('git returned an invalid committer identity'))
-})
+}
 
-/** No payload is rehashed or rebuilt after the plan has prepared it. @type {(entries: readonly Entry[], tip: string | null, ident: string) => string} */
-const batch = (entries, tip, ident) => `commit ${branch}\nauthor ${ident}\ncommitter ${ident}\ndata ${message.length}\n${message}\n${tip === null ? '' : `from ${tip}\n`}${entries.map(entry => `M 100644 inline ${entry.path}\ndata ${entry.byteLength}\n${entry.payload}\n`).join('')}\ndone\n`
+/** No payload is rehashed or rebuilt after the plan has prepared it. @type {(message: string, entries: readonly Payload[], tip: string | null, ident: string) => string} */
+const batch = (message, entries, tip, ident) => `commit ${branch}\nauthor ${ident}\ncommitter ${ident}\ndata ${message.length}\n${message}\n${tip === null ? '' : `from ${tip}\n`}${entries.map(entry => `M 100644 inline ${entry.path}\ndata ${entry.byteLength}\n${entry.payload}\n`).join('')}\ndone\n`
 
 /** A path map avoids a scan of the inventory for every target. @type {(paths: readonly string[]) => Readonly<Record<string, true>>} */
 const pathMap = paths => Object.fromEntries(paths.map(file => [file, true]))
@@ -136,17 +136,34 @@ const lookup = (dir, entries, objects) => {
         : invalid('build-cache holds a missing or invalid manifest blob'))
 }
 
-/** Publish only successes; a concurrent local writer is reread and unioned after rejection. @type {(dir: string, entries: readonly Entry[], found: {readonly tip: string | null, readonly paths: readonly string[]}, ident: string, remaining: number) => Effect<NodeOp, void, IoChannel>} */
-const commit = (dir, entries, found, ident, remaining) => {
+/** Publish only successes; a concurrent local writer is reread and unioned after rejection. @type {(store: Store, entries: readonly Payload[], found: Found, ident: string, remaining: number) => Effect<NodeOp, void, IoChannel>} */
+const commit = (store, entries, found, ident, remaining) => {
+    const { dir, message, present } = store
     const paths = pathMap(found.paths)
     const pending = entries.filter(entry => !hasEntry(paths, entry.path))
     if (pending.length === 0) { return pureOk(undefined) }
-    const imported = execFile('git', ['--git-dir', dir, 'fast-import', '--quiet', '--date-format=raw', '--done'], { stdin: batch(pending, found.tip, ident), maxBuffer: captureBytes })
+    const imported = execFile('git', ['--git-dir', dir, 'fast-import', '--quiet', '--date-format=raw', '--done'], { stdin: batch(message, pending, found.tip, ident), maxBuffer: captureBytes })
     return catchStep(mapStep(imported, () => undefined), failure => remaining === 1
         ? pureError(failure)
-        : step(inventory(dir), latest => latest.tip === found.tip
+        : step(present, latest => latest.tip === found.tip
             ? pureError(failure)
-            : commit(dir, entries, latest, ident, remaining - 1)))
+            : commit(store, entries, latest, ident, remaining - 1)))
+}
+
+/**
+ * Add the entries that `present` does not report, in one native commit. An
+ * author is needed only when there is something to write.
+ *
+ * @type {(store: Store, entries: readonly Payload[]) => Effect<NodeOp, void, IoChannel>}
+ */
+export const save = (store, entries) => {
+    const distinct = Object.values(Object.fromEntries(entries.map(entry => [entry.path, entry])))
+    return step(store.present, found => {
+        const paths = pathMap(found.paths)
+        return distinct.every(entry => hasEntry(paths, entry.path))
+            ? pureOk(undefined)
+            : step(store.ident, ident => commit(store, distinct, found, ident, attempts))
+    })
 }
 
 /** Open the caller's repository, including direct subtree and linked-worktree invocation. @type {(options: NodeProgramOptions) => Effect<NodeOp, Cache, IoChannel>} */
@@ -157,15 +174,8 @@ export const open = options => {
         root,
         prepare,
         lookup: entries => entries.length === 0 ? pureOk([]) : step(inventory(dir), found => lookup(dir, entries, found.objects)),
-        saveMany: entries => {
-            if (entries.length === 0) { return pureOk(undefined) }
-            const distinct = Object.values(Object.fromEntries(entries.map(entry => [entry.path, entry])))
-            return step(inventory(dir), found => {
-                const paths = pathMap(found.paths)
-                return distinct.every(entry => hasEntry(paths, entry.path))
-                    ? pureOk(undefined)
-                    : step(identity(dir, options), ident => commit(dir, distinct, found, ident, attempts))
-            })
-        },
+        saveMany: entries => entries.length === 0
+            ? pureOk(undefined)
+            : save({ dir, message, ident: step(authorOf(dir, options), author => identity(dir, author)), present: inventory(dir) }, entries),
     }))
 }
