@@ -26,7 +26,7 @@ import { write } from '../../../media/wasm/binary/write/module.f.js'
 import { emit } from '../../wasm/module.f.js'
 import { alloc, block, classOf, drop, dup, free, other, recount, record, start } from './model/paged/module.f.js'
 import { round } from './model/module.f.js'
-import { checkedPaged, paged } from './module.f.js'
+import { checkedPaged, copied, paged } from './module.f.js'
 import { byAddress } from './testlib.mjs'
 import { DYN_REF } from '../box/module.f.js'
 import { ownedReadyOf, wasmChecked } from '../../pipeline/module.f.js'
@@ -43,18 +43,19 @@ const ownedWasm = ownedReadyOf(wasmChecked)
  */
 const ir = t => DYN_REF | 11n << 48n | t
 
-/** The paged heap's WebAssembly module and the debug paged heap's, which tags, each compiled once. */
-const [compiled, tagging] = [paged, checkedPaged].map(m => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(ownedWasm(m)))))))
+/** The WebAssembly modules of the paged heap, of the debug one, which tags, and of the one for copies of the process, each compiled once. */
+const [compiled, tagging, copying] = [paged, checkedPaged, copied].map(m => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(ownedWasm(m)))))))
 
 /**
  * A paged heap on a memory of one page that may grow to `most`, after
- * `init`, the debug one where `tagged`: the heap's functions that the
+ * `init`, the debug one where `tagged`, or the one of `code`: the heap's functions that the
  * proofs call by address, the same by box, and the memory.
  *
  * @param {number} most
  * @param {boolean} [tagged]
+ * @param {WebAssembly.Module} [code]
  */
-const load = (most, tagged = false) => {
+const load = (most, tagged = false, code = tagged ? tagging : compiled) => {
     /**
      * The heap's functions that the proofs call.
      *
@@ -70,6 +71,9 @@ const load = (most, tagged = false) => {
      *     readonly leave: () => unknown
      *     readonly note_throw: () => unknown
      *     readonly recover: () => unknown
+     *     readonly copy_start: () => number
+     *     readonly copy_size: (p: number) => number
+     *     readonly copy_place: (t: number, n: number) => number
      * }} Heap
      */
     /**
@@ -91,7 +95,7 @@ const load = (most, tagged = false) => {
      * }} Boxed
      */
     const memory = new WebAssembly.Memory({ initial: 1, maximum: most })
-    const { exports } = new WebAssembly.Instance(tagged ? tagging : compiled, { 'fjs:l0': { memory } })
+    const { exports } = new WebAssembly.Instance(code, { 'fjs:l0': { memory } })
     const init = /** @type {() => void} */ (exports.init)
     init()
     return {
@@ -275,6 +279,53 @@ export const proof = {
         for (let seed = 1; seed <= 6; seed += 1) {
             assertEq(run(seed, 1_500, 0x1_0000, true, true)[0], 1_500)
         }
+    },
+    // A copy of the process places no block among those that were there, though the heap had free ones of every kind; the
+    // size of a block that a copy made is that of its slot; and the process itself places such a block as any other.
+    copies: () => {
+        const next = random(7)
+        const { heap, memory } = load(0x1_0000, false, copying)
+        const sizes = [0, 1, 8, 9, 40, 500, 0x2000, 0x2009, 0xFFC8, 0xFFC9, 0x3_0000]
+        /** @type {(j: number, n: number) => readonly [j: number, p: number, n: number]} */
+        const made = (j, n) => {
+            const p = heap.alloc(1, n) >>> 0
+            fill(memory, j, p, n)
+            return [j, p, n]
+        }
+        const before = Array.from({ length: 3_000 }, (_, j) => made(j, j < 200 ? sizes[j % sizes.length] : sizeOf(next)))
+        const dropped = before.filter(([j]) => j % 3 === 0)
+        for (const [, p] of dropped) {
+            assertEq(heap.drop(p), 1)
+            heap.free(p)
+        }
+        const kept = before.filter(([j]) => j % 3 !== 0)
+        /** Whether each block of `blocks` has the bytes that it was given. @type {(blocks: typeof before) => boolean} */
+        const whole = blocks => {
+            const bytes = new Uint8Array(memory.buffer)
+            return blocks.every(([j, p, n]) => bytes.subarray(p, p + n).every((x, i) => x === byte(j, i)))
+        }
+        assert(whole(kept))
+        // the process: a freed block is taken again, so without `copy_start` a copy's could be too
+        const again = heap.copy_place(1, 40) >>> 0
+        assert(dropped.some(([, p]) => p === again), again)
+        assertEq(new DataView(memory.buffer).getBigUint64(again - 8, true) & 0xFFFF_FFFFn, 1n)
+        const low = heap.copy_start() >>> 0
+        assert(kept.every(([, p, n]) => p + n <= low))
+        const after = Array.from({ length: 1_000 }, (_, j) => made(j, j < 200 ? sizes[j % sizes.length] : sizeOf(next)))
+        for (const [, p, n] of after) {
+            assert(p >= low, [p, low])
+            assert(heap.copy_size(p) >= n, [p, n])
+        }
+        // a slot's bytes are the block's own: no two overlap, and a block of the slot's size takes one as large
+        const sorted = after.toSorted(([, a], [, b]) => a - b)
+        sorted.forEach(([, p], k) => assert(k === 0 || sorted[k - 1][1] + heap.copy_size(sorted[k - 1][1]) <= p - 8, k))
+        for (const [, p] of after) {
+            const n = heap.copy_size(p)
+            assertEq(heap.copy_size(heap.copy_place(1, n) >>> 0), n)
+        }
+        assert(whole(kept) && whole(after))
+        // an address that is no block's
+        assert(traps(() => heap.copy_size(4)))
     },
     // A small memory, with no throw to free its blocks, runs out where the model does, after the host refused a chunk and the heap grew by the request.
     outOfMemory: () => {

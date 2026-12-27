@@ -162,10 +162,10 @@ const through = (steps, first) => steps.reduce((before, [name, run]) => step(bef
  * terms as they are (`trusted`): the proofs of the lowering hold them to the checker's, and the `check` stage reads the
  * whole module that the build made.
  *
- * @type {() => Result<NonNullable<_LowerRuntime>, string>}
+ * @type {(copies: boolean) => Result<NonNullable<_LowerRuntime>, string>}
  */
-const runtimeOf = () => {
-    const base = /** @type {const} */ ({ ...l1Runtime(l1.errors), trusted: true })
+const runtimeOf = copies => {
+    const base = /** @type {const} */ ({ ...l1Runtime(l1.errors), trusted: true, copies })
     return mapOk(module => ({ ...base, l1: module, d1: {} }))(lower(l1Whole, base)(l1.fast, l1.imports))
 }
 
@@ -252,6 +252,7 @@ const cTarget = units => ({
     most: 10_000_000,
     release: cRelease,
     checked: cChecked,
+    copies: true,
     emitted: m => m.module.exports.includes(valueExport('main')) ? error(valueMain) : okThen(/** @type {(head: string) => Result<_Emitted<readonly (readonly [string, string])[]>, string>} */ (head =>
         mapOk(/** @type {(x: { readonly files: readonly (readonly [string, string])[], readonly sizes: _Emitted<unknown>['sizes'] }) => _Emitted<readonly (readonly [string, string])[]>} */ (({ files, sizes }) =>
             ({ output: [...files, ['program.h', head]], sizes })))(emitUnits(m, false, units))))(header(m)),
@@ -268,6 +269,7 @@ const wasmTarget = {
     most: Math.floor(7_654_321 * 0.9),
     release: wasmRelease,
     checked: wasmChecked,
+    copies: false,
     emitted: ready => {
         const m = emitWith(coded)(ready)
         const names = functionNames(m.customs)
@@ -290,10 +292,10 @@ export const build = ({ args }) => {
     const [tag, options] = optionsOf(args)
     if (tag === 'error') { return errorExit(options) }
     const { output, target, units } = options
-    const runtime = stage('L1', runtimeOf)
-    const read = historyStep(history(runtime), () => fastOf(options))
     /** What the target makes of the program, with the line that says that it is written. @type {<T>(of: _Target<T>) => Effect<Write | ReadWhole | ResolveFileModule, T, IoChannel>} */
     const madeBy = of => {
+        const runtime = stage('L1', () => runtimeOf(of.copies))
+        const read = historyStep(history(runtime), () => fastOf(options))
         const made = step(read, ([fast, l1Lowered]) => rounds(of, options, l1Lowered, fast)(firstRound))
         const said = historyStep(history(made), () => errorLine('build: write'))
         return mapStep(said, ([, x]) => x)

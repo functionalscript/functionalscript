@@ -15,7 +15,7 @@ import { hostKinds } from '../../runtime/any/module.f.js'
 import { unfit } from '../../runtime/claims/module.f.js'
 import { stock } from '../../runtime/claims/stock.f.js'
 import { checkedWithFunctions, withFunctions } from '../../runtime/functions/module.f.js'
-import { debugIface, checkedPaged, counted as countedHeap, module as releaseHeap, paged } from '../../runtime/heap/module.f.js'
+import { debugIface, checkedPaged, copied, counted as countedHeap, module as releaseHeap, paged } from '../../runtime/heap/module.f.js'
 import { withHeap as stringWithHeap } from '../../runtime/string/heap.f.js'
 
 const typeOf = assertNotNullish(debugIface.functions.find(([name]) => name === 'type_of'))[1]
@@ -26,6 +26,8 @@ const releaseArena = { label: 'release arena', module: releaseHeap }
 const countedArena = { label: 'counted arena', module: countedHeap }
 /** @type {Component} */
 const pagedHeap = { label: 'paged heap', module: paged }
+/** @type {Component} */
+const copiedHeap = { label: 'paged heap of copies', module: copied }
 /** @type {Component} */
 const checkedPagedHeap = { label: 'checked paged heap', module: checkedPaged }
 
@@ -62,16 +64,18 @@ export const compose = ({ any, heap, claims }) => {
 /**
  * Checked Any needs Heap.type_of. Every program links Any's module that holds
  * arrays, objects and function values in the IR heap: the strings-only Any
- * that `containers: false` linked went with it (S2 step 3).
+ * that `containers: false` linked went with it (S2 step 3). `copies` is
+ * the paged heap for a host that works in copies of the process, which the
+ * C host's effect runner is; no debug heap serves one.
  *
- * @param {{ readonly debug?: boolean, readonly checkedKind?: boolean, readonly paged?: boolean }} options
+ * @param {{ readonly debug?: boolean, readonly checkedKind?: boolean, readonly paged?: boolean, readonly copies?: boolean }} options
  * @returns {Components}
  */
 export const components = options => {
     const checked = options.debug === true || options.checkedKind === true
     const heap = options.paged === false
         ? (checked ? countedArena : releaseArena)
-        : (checked ? checkedPagedHeap : pagedHeap)
+        : (checked ? checkedPagedHeap : options.copies === true ? copiedHeap : pagedHeap)
     const any = checked ? checkedWithFunctions : withFunctions
     return { any: { component: { label: checked ? 'checked Any' : 'Any', module: any }, requiresTypeOf: checked ? typeOf : null }, heap, claims: stock }
 }

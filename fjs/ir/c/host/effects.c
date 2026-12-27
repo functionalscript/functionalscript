@@ -9,6 +9,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include "copies.h"
 #include "effects.h"
 
 /* The boxes of `undefined`, `true` and `false`, as fjs/ir/runtime/box's. */
@@ -143,7 +144,7 @@ static uint64_t fjshost_field(uint64_t o, const char *key) {
 }
 
 /* The item `k` of the array `a`, a new owner, or `undefined` past its end. */
-static uint64_t fjshost_item(uint64_t a, uint32_t k) {
+uint64_t fjshost_item(uint64_t a, uint32_t k) {
     return fjs_kind(a) == 2 && k < fjsx_any_2e_length(a) ? fjsx_any_2e_host_5f_raw_5f_item(a, k) : FJS_UNDEFINED;
 }
 
@@ -867,7 +868,7 @@ static uint64_t fjshost_command_resolve(uint64_t payload) {
 }
 
 /* Calls the function `f` of the IR with the arguments `args`, an array that the call borrows: its answer, a new owner. */
-static uint64_t fjshost_call(uint64_t f, uint64_t args) {
+uint64_t fjshost_call(uint64_t f, uint64_t args) {
     uint32_t held = fjs_root(args);
     uint64_t r = fjsx_any_2e_host_5f_call(f, args);
     fjsx_any_2e_forget(fjsx_heap_2e_unroot(held));
@@ -910,6 +911,35 @@ static uint64_t fjshost_command_all(uint64_t payload) {
     return r;
 }
 
+/* The count of tasks that the item `k` of `payload` is. */
+static uint32_t fjshost_item_count(uint64_t payload, uint32_t k) {
+    static const char what[] = "effects: a count of tasks that is no whole number";
+    double n = fjshost_item_number(payload, k, what);
+    if (!(n >= 0 && n <= UINT32_MAX) || n != (double)(uint32_t)n) { fjs_fail(what); }
+    return (uint32_t)n;
+}
+
+/* `parallel(f, n)`: what `f` answers to each number below `n`, computed in copies of the process (copies.h). */
+static uint64_t fjshost_command_parallel(uint64_t payload) {
+    uint32_t n = fjshost_item_count(payload, 1);
+    uint64_t f = fjshost_item(payload, 0);
+    if (!fjs_is_function(f)) { fjs_fail("effects: parallel takes a function"); }
+    uint64_t r = fjshost_tasks(f, n, FJS_UNDEFINED);
+    fjsx_any_2e_forget(f);
+    return fjshost_ok(r);
+}
+
+/* `reach(f, roots, n)`: what `f` answers to each number below `n` that `roots` lead to, computed so too. */
+static uint64_t fjshost_command_reach(uint64_t payload) {
+    uint32_t n = fjshost_item_count(payload, 2);
+    uint64_t f = fjshost_item(payload, 0), roots = fjshost_item(payload, 1);
+    if (!fjs_is_function(f) || fjs_kind(roots) != 2) { fjs_fail("effects: reach takes a function and an array"); }
+    uint64_t r = fjshost_tasks(f, n, roots);
+    fjsx_any_2e_forget(roots);
+    fjsx_any_2e_forget(f);
+    return fjshost_ok(r);
+}
+
 static uint64_t fjshost_perform(uint64_t command, uint64_t payload) {
     if (fjs_kind(payload) != 2) { fjs_fail("effects: a payload that is no array"); }
     if (fjshost_is(command, "write")) { return fjshost_command_write(payload); }
@@ -922,6 +952,8 @@ static uint64_t fjshost_perform(uint64_t command, uint64_t payload) {
     if (fjshost_is(command, "rm")) { return fjshost_command_rm(payload); }
     if (fjshost_is(command, "mkdir")) { return fjshost_command_mkdir(payload); }
     if (fjshost_is(command, "resolveFileModule")) { return fjshost_command_resolve(payload); }
+    if (fjshost_is(command, "reach")) { return fjshost_command_reach(payload); }
+    if (fjshost_is(command, "parallel")) { return fjshost_command_parallel(payload); }
     if (fjshost_is(command, "all")) { return fjshost_command_all(payload); }
     char *name = fjshost_utf8(command);
     fprintf(stderr, "effects: the command %s is not in the C host\n", name == NULL ? "(no string)" : name);

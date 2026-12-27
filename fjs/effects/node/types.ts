@@ -153,7 +153,8 @@ export type WriteUtf8File = readonly['writeUtf8File', (path: string, text: strin
 /**
  * The answers of `f` to each number below `n`, in their order. `f` is pure,
  * so a host may compute them in any order, at the same time, or one more
- * than once. The hosts here compute one after another. What `f` throws, the
+ * than once: the C host of [`fjs/ir`](../../ir/README.md) does it in copies
+ * of its process, and the hosts here one after another. What `f` throws, the
  * operation throws.
  *
  * An answer is plain data. A map keyed by references is none: its keys'

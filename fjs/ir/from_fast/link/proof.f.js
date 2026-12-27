@@ -18,7 +18,7 @@ import { any, func, l0, memory, ref, string, units } from '../../l0/module.f.js'
 import { checkedWithHeap, withHeap as anyWithHeap } from '../../runtime/any/module.f.js'
 import { iface as arraysIface } from '../../runtime/containers/module.f.js'
 import { withFunctions } from '../../runtime/functions/module.f.js'
-import { counted as countedHeap, iface as heapIface, module as releaseHeap } from '../../runtime/heap/module.f.js'
+import { copied, counted as countedHeap, iface as heapIface, module as releaseHeap } from '../../runtime/heap/module.f.js'
 import { withHeap as stringWithHeap } from '../../runtime/string/heap.f.js'
 import { module as stringModule } from '../../runtime/string/ir.f.js'
 import { sourceOf } from '../testlib.f.js'
@@ -666,6 +666,11 @@ export const proof = {
             exports: ['f'],
         }))))
         assertEq(ownAlloc.functions.find(([k]) => k === 'heap.alloc')?.[1].counts, undefined)
+        // An arena for a host that works in copies of the process has what the host calls exported, and no entry's brackets.
+        const copying = assertOk(linkHeap(copied)(withString))
+        const copies = ['copy_start', 'copy_size', 'copy_place'].map(linkedHeapName)
+        assertStructurallySame(copying.exports.slice(withString.exports.length), [...linkedHeapHostNames, ...copies])
+        assertStructurallySame(assertOk(linkBrackets(copying)).functions.filter(([k]) => copies.some(x => k === bracketBodyName(x))), [])
         // Without Memory yet, linkHeap adds the arena's Memory import.
         const needsMemory = assertOk(linkHeap(releaseHeap)(withHeapAny))
         assert(needsMemory.imports.find(([k]) => k === 'Memory') !== undefined)

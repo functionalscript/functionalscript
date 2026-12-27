@@ -11,7 +11,8 @@
  * what Node's runner writes of it, in files and on its streams, and exits
  * with the same code (milestone M2), and so does
  * [`failures.f.js`](./failures.f.js), whose file commands fail in each way
- * that a path can; a program that recurses past its stack says so. A
+ * that a path can, and [`tasks.f.js`](./tasks.f.js), whose work copies of
+ * the process share; a program that recurses past its stack says so. A
  * machine with neither compiler, or Windows, runs nothing here.
  *
  * @module
@@ -131,12 +132,15 @@ const shorts = ['', 'a', '\u00e9\u4e2d', 'abc', 'abcd', 'abcde', 'abcdef', 'abcd
     return /** @type {const} */ ([v, packed])
 })
 
+/** The host's files beside `host.c` of a CLI program. @type {readonly string[]} */
+const cli = ['effects.c', 'copies.c', 'main.c']
+
 /** The runtime that a program lowers over, L1 lowered in it, as the benchmark's programs are. */
 const runtimeOf = () => {
     const l1 = assertOk(readL1())
     const errorsText = readFileSync(new URL('../../../wasm/runtime/l1/error/module.f.js', import.meta.url), 'utf8')
     const errors = assertOk(errorTable(assertOk(sourceOf(errorsText)).fast))
-    return { ...l1Runtime(errors), l1: assertOk(lower(l1Whole, l1Runtime(errors))(l1.fast, l1.imports)), paged: true }
+    return { ...l1Runtime(errors), l1: assertOk(lower(l1Whole, l1Runtime(errors))(l1.fast, l1.imports)), paged: true, copies: true }
 }
 
 /** The module of the text `text`, lowered over the runtime as the benchmark's programs are. @type {(text: string) => import('../../pipeline/types.ts').Ready} */
@@ -425,7 +429,7 @@ export const proof = {
         if (compilers.length === 0) { return }
         const path = new URL('./failures.f.js', import.meta.url).href
         const checked = await programOf(fileURLToPath(path))
-        builds(checked, [], ['effects.c', 'main.c'], (exe, dir, cc) => {
+        builds(checked, [], cli, (exe, dir, cc) => {
             const work = join(dir, 'work')
             const links = () => {
                 tree(dir)
@@ -465,7 +469,7 @@ export const proof = {
             '',
         ].join('\n')
         const names = /** @type {const} */ (['readdir', 'writeFile', 'writeBytes', 'readFile', 'readWhole', 'writeUtf8File'])
-        builds(checked, [['faults.c', faults]], ['effects.c', 'main.c'], (exe, dir, cc) => {
+        builds(checked, [['faults.c', faults]], cli, (exe, dir, cc) => {
             for (const name of names) {
                 const ran = spawnSync(exe, [name, name === 'readdir' ? '.' : 'out'], { encoding: 'utf8', cwd: dir })
                 const call = name === 'readdir' ? "scandir '.'" : 'close'
@@ -475,11 +479,72 @@ export const proof = {
             }
         })
     },
+    // `parallel` and `reach` answer in copies of the process what Node's runner does, and where a copy fails, is ended or cannot be made.
+    copies: async () => {
+        if (compilers.length === 0) { return }
+        const path = new URL('./tasks.f.js', import.meta.url).href
+        const checked = await programOf(fileURLToPath(path))
+        // a `fork` of the program's own, which makes no copy past the first `FORKS`, and has an alarm end each copy after `ALARM` microseconds, and the program's own process `OWN` after its sixth: the last of those that `reach` works in, three for each command
+        const forks = [
+            '#define _GNU_SOURCE',
+            '#include <dlfcn.h>',
+            '#include <errno.h>',
+            '#include <signal.h>',
+            '#include <stdlib.h>',
+            '#include <sys/time.h>',
+            '#include <unistd.h>',
+            'static void ends(const char *after) {',
+            '    if (after == NULL) { return; }',
+            '    if (atoi(after) == 0) { raise(SIGKILL); }',
+            '    setitimer(ITIMER_REAL, &(struct itimerval){ { 0, 0 }, { 0, atoi(after) } }, NULL);',
+            '}',
+            'pid_t fork(void) {',
+            '    static int made;',
+            '    const char *forks = getenv("FORKS");',
+            '    if (forks != NULL && made >= atoi(forks)) { errno = EAGAIN; return -1; }',
+            '    made++;',
+            '    pid_t pid = ((pid_t (*)(void))dlsym(RTLD_NEXT, "fork"))();',
+            '    if (pid == 0) { ends(getenv("ALARM")); } else if (made == 6) { ends(getenv("OWN")); }',
+            '    return pid;',
+            '}',
+            '',
+        ].join('\n')
+        const count = '120'
+        builds(checked, [['forks.c', forks]], cli, (exe, dir, cc) => {
+            const [made, out] = ['node.txt', 'out.txt'].map(x => join(dir, x))
+            assert.deepEqual(onNode(path, [made, count], dir), [0, '', ''])
+            const expected = readFileSync(made, 'utf8')
+            /** @type {(env: Readonly<Record<string, string>>, ...args: readonly string[]) => readonly [number | null, string, string]} */
+            const ran = (env, ...args) => {
+                const { status, stdout, stderr } = spawnSync(exe, [out, ...args], { encoding: 'utf8', env: { ...process.env, ...env } })
+                return [status, stdout, stderr]
+            }
+            const alarms = ['0', '1', '300', '1000', '3000', '10000', '30000']
+            for (const env of [{ FJS_JOBS: '1' }, { FJS_JOBS: '2' }, { FJS_JOBS: '4' }, { FJS_JOBS: '7' }, {},
+                { FJS_JOBS: '4', FORKS: '0' }, { FJS_JOBS: '4', FORKS: '1' }, ...alarms.map(ALARM => ({ FJS_JOBS: '4', ALARM }))]) {
+                rmSync(out, { force: true })
+                assert.deepEqual(ran(env, count), [0, '', ''], `${cc} ${JSON.stringify(env)}`)
+                // not `equal`, whose words for two texts as long as these take a while
+                assert.ok(readFileSync(out, 'utf8') === expected, `${cc} ${JSON.stringify(env)}: another text`)
+            }
+            // copies whose process is gone end too, and with the last one the stream that they share, which `spawnSync` reads to its end
+            for (const OWN of alarms) {
+                const { status, signal, error } = spawnSync(exe, [out, count], { env: { ...process.env, FJS_JOBS: '4', OWN }, timeout: 20_000 })
+                assert.deepEqual([status, signal, error], [null, OWN === '0' ? 'SIGKILL' : 'SIGALRM', undefined], `${cc} ${OWN}`)
+            }
+            // what a task throws is thrown, whichever process had the task
+            for (const broken of ['0', '1', '50', '119']) {
+                for (const FJS_JOBS of ['1', '4']) {
+                    assert.deepEqual(ran({ FJS_JOBS }, count, broken), [1, '', `fjs: uncaught ${written(`the task ${broken}`)}\n`], `${cc} ${FJS_JOBS} ${broken}`)
+                }
+            }
+        })
+    },
     // A pipe has no size to refuse before the read, so `readFile` refuses the bytes past its bound, as Node's runner does.
     pipe: async () => {
         if (compilers.length === 0) { return }
         const checked = await programOf(fileURLToPath(new URL('./failures.f.js', import.meta.url).href))
-        builds(checked, [], ['effects.c', 'main.c'], (exe, dir, cc) => {
+        builds(checked, [], cli, (exe, dir, cc) => {
             assert.equal(spawnSync('mkfifo', [`${cc}.pipe`], { cwd: dir }).status, 0)
             for (const [size, out] of /** @type {const} */ ([[131_072, 'readFile ok\n'], [131_073, 'readFile undefined: the array is too big\n']])) {
                 const ran = spawnSync('sh', ['-c', 'head -c "$1" /dev/zero > "$2" & exec "$0" readFile "$2"', exe, `${size}`, `${cc}.pipe`], { encoding: 'utf8', cwd: dir })
@@ -495,7 +560,7 @@ export const proof = {
             "export const main = o => () => ['ok', o.args.length === 0 ? ['a value of the heap'] : o.args.length === 1 ? Number(o.args[0]) : o.args[0]]",
             '',
         ].join('\n'))
-        builds(one, [], ['effects.c', 'main.c'], (exe, _, cc) => {
+        builds(one, [], cli, (exe, _, cc) => {
             for (const [text, code] of /** @type {const} */ ([['0', 0], ['7', 7], ['255', 255]])) {
                 assert.equal(spawnSync(exe, [text]).status, code, `${cc} ${text}`)
             }
@@ -513,7 +578,7 @@ export const proof = {
             "export const main = o => ({ command: o.args[0], payload: o.args.slice(1).map(x => x.split('@').join('\\u0000')), continuation: r => () => r })",
             '',
         ].join('\n'))
-        builds(one, [], ['effects.c', 'main.c'], (exe, dir, cc) => {
+        builds(one, [], cli, (exe, dir, cc) => {
             tree(dir)
             const cwd = join(dir, 'work')
             const commands = /** @type {const} */ (['readFile', 'readWhole', 'readdir', 'writeFile', 'writeUtf8File', 'writeBytes', 'mkdir', 'resolveFileModule']).map(x => [x, x === 'readdir' ? 'd@x' : 'in.txt@x'])
@@ -533,7 +598,7 @@ export const proof = {
             'export const main = o => down(1e9)',
             '',
         ].join('\n'))
-        builds(deep, [], ['effects.c', 'main.c'], (exe, _, cc) => {
+        builds(deep, [], cli, (exe, _, cc) => {
             const ran = spawnSync(exe, [], { encoding: 'utf8', env: { ...process.env, FJS_STACK_MIB: '16' } })
             assert.deepEqual([ran.status, ran.stderr], [134, 'fjs: stack overflow; FJS_STACK_MIB sets the stack\'s size\n'], cc)
         })

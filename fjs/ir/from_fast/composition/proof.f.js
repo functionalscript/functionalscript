@@ -3,7 +3,7 @@
 import { assert, assertEq, assertError, assertNotNullish, assertOk } from '../../../asserts/module.f.js'
 import { components, compose } from './module.f.js'
 import { checkedWithFunctions, withFunctions } from '../../runtime/functions/module.f.js'
-import { checkedPaged, counted as countedHeap, module as releaseHeap, paged } from '../../runtime/heap/module.f.js'
+import { checkedPaged, copied, counted as countedHeap, module as releaseHeap, paged } from '../../runtime/heap/module.f.js'
 import { withHeap as stringWithHeap } from '../../runtime/string/heap.f.js'
 
 /** @type {(...args: Parameters<typeof components>) => import('./types.ts').Providers} */
@@ -83,6 +83,12 @@ export const proof = {
         assert(counted.heap === countedHeap)
         assert(counted.any === checkedWithFunctions)
         assert(providers({ paged: false }).heap === releaseHeap)
+        // the heap for a host that works in copies of the process, but where the heap is a debug one or no paged one
+        const copies = providers({ copies: true })
+        assert(copies.heap === copied)
+        assert(copies.any === withFunctions)
+        assert(providers({ copies: true, debug: true }).heap === checkedPaged)
+        assert(providers({ copies: true, paged: false }).heap === releaseHeap)
         const debug = providers({ debug: true })
         assert(debug.heap === checkedPaged)
         assert(debug.any === checkedWithFunctions)

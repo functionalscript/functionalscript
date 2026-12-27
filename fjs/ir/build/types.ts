@@ -53,5 +53,7 @@ export type _Target<T> = {
     /** The profile of a release build, and that of a build that keeps the runtime's tests. */
     readonly release: Profile
     readonly checked: Profile
+    /** Whether the target's host works in copies of the process, and so takes the heap that serves one. */
+    readonly copies: boolean
     readonly emitted: (ready: Ready) => Result<_Emitted<T>, string>
 }
