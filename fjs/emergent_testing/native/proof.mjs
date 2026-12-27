@@ -103,7 +103,7 @@ export const proof = /** @type {const} */ ({
         if (runtime !== 'node') return
         withFixture(root => {
             const names = Array.from({ length: 9 }, (_, i) => `CASE_${i}_`)
-            const cases = names.map(name => `${name}: () => console.log(${JSON.stringify(name)})`)
+            const cases = names.map(name => `${name}: () => console.log("${name}")`)
             writeFixture(root, {
                 'a/proof.mjs': `export const proof = { ${cases.slice(0, 5).join(', ')} }`,
                 'b/proof.mjs': `export const proof = { ${cases.slice(5).join(', ')} }`,
