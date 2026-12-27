@@ -19,8 +19,8 @@ import { assertEq, assertStructurallySame } from '../../../asserts/module.f.js'
 import { error, ok } from '../../../types/result/module.f.js'
 import { any, l0, string } from '../../l0/module.f.js'
 import { native } from '../../native/module.f.js'
-import { block, bool, br, call, f64, f64c, false_, get, if_, let_, lit, loop, make, match, not, only, product, signature, true_, u } from '../../module.f.js'
-import { aligned, calledOf, choiceOf, condition, conditional, count, completes, framedRecord, holding, left, leftOf, loose, meaning, nameOf, recordsIn, stringIs, typeIn, unwrapped } from './module.f.js'
+import { block, bool, br, call, f64, f64c, false_, get, if_, let_, lit, loop, make, match, next, not, only, product, signature, true_, u } from '../../module.f.js'
+import { aligned, calledOf, choiceOf, condition, conditional, count, completes, exitTerm, framedRecord, holding, left, leftOf, loopTerm, loose, meaning, nameOf, outOf, recordsIn, stringIs, typeIn, unwrapped } from './module.f.js'
 import { okTyped, typeHint } from '../scope/module.f.js'
 import { proof as lowering } from '../proof.f.js'
 import { proof as programs } from '../program.proof.f.js'
@@ -58,6 +58,9 @@ const linked = {
     },
 }
 
+/** That scope as a build has it: the type that came with a term is taken as it is. @type {_Scope} */
+const trusted = { ...linked, trusted: true }
+
 /** A string literal as itself, and `['ref', k]` as local `#k`. @type {_LowerValue} */
 const literalOrLocal = (_, v) => typeof v === 'string' ? ok(lit(string, v)) : ok(get(`#${/** @type {readonly unknown[]} */ (v)[1]}`))
 
@@ -81,10 +84,10 @@ export const proof = {
         assertEq(stringIs(literalOrLocal, linked, ['ref', 1], ['ref', 2], false), null)
         assertEq(stringIs(literalOrLocal, scope, ['ref', 1], 'a', false), null)
         assertEq(stringIs(literalOrLocal, { ...linked, ir: { ...linked.ir, imports: l0 } }, ['ref', 1], 'a', false), null)
-        assertStructurallySame(stringIs(literalOrLocal, linked, ['ref', 1], 'a', false), ok(isA))
-        assertStructurallySame(stringIs(literalOrLocal, linked, 'a', ['ref', 1], true), ok(not(isA)))
-        assertStructurallySame(stringIs(literalOrLocal, linked, ['ref', 2], 'a', false), ok(false_))
-        assertStructurallySame(stringIs(literalOrLocal, linked, 'b', 'a', false), ok(call('Native', 'stringEqual', [lit(string, 'b'), lit(string, 'a')])))
+        assertStructurallySame(stringIs(literalOrLocal, linked, ['ref', 1], 'a', false), okTyped(isA, bool))
+        assertStructurallySame(stringIs(literalOrLocal, linked, 'a', ['ref', 1], true), okTyped(not(isA), bool))
+        assertStructurallySame(stringIs(literalOrLocal, linked, ['ref', 2], 'a', false), okTyped(false_, bool))
+        assertStructurallySame(stringIs(literalOrLocal, linked, 'b', 'a', false), okTyped(call('Native', 'stringEqual', [lit(string, 'b'), lit(string, 'a')]), bool))
         const three = stringIs(literalOrLocal, linked, ['ref', 3], 'a', false)
         assertEq(three?.[0], 'ok')
         assertEq(stringIs(literalOrLocal, linked, ['ref', 4], 'a', false)?.[0], 'error')
@@ -103,15 +106,19 @@ export const proof = {
     // Arms boxed in a scope that does not import what boxes them have no type, and the `if` of them has none.
     unboxed: () => {
         /** @type {_Scope} */
-        const bare = { ...linked, ir: { ...linked.ir, imports: [] } }
+        const bare = { ...trusted, ir: { ...trusted.ir, imports: [] } }
         assertStructurallySame(conditional(bare, true_, get('#3'), true_, f64, bool), ok(if_(true_, call('Any', 'from_f64', [get('#3')]), call('Any', 'from_bool', [true_]))))
     },
-    // A term that no `br` leaves to the label stays as it is.
-    left: () => assertStructurallySame(left(scope, 'out', 'returns')(get('#1')), ok(get('#1'))),
     // The type of a lowered term is the one that came with it, or the checker's; a refusal stays one.
+    // Outside a build the checker is asked too, and a type that is not its own is a defect of the lowering.
+    throw: {
+        typeIn: () => typeIn(linked, okTyped(get('#3'), bool)),
+    },
     typeIn: () => {
         assertStructurallySame(typeIn(linked, ok(get('#3'))), ok(f64))
-        assertStructurallySame(typeIn(linked, okTyped(get('nope'), bool)), ok(bool))
+        // a build takes the type that came with the term: `nope` is no local
+        assertStructurallySame(typeIn(trusted, okTyped(get('nope'), bool)), ok(bool))
+        assertStructurallySame(typeIn(linked, okTyped(get('#3'), f64)), ok(f64))
         assertEq(typeIn(linked, ok(get('nope')))[0], 'error')
         assertStructurallySame(typeIn(linked, error('no')), error('no'))
     },
@@ -121,9 +128,9 @@ export const proof = {
         // arms of one type: as they are, and the `if` is of it
         assertStructurallySame(conditional(linked, flag, get('#3'), get('#3')), okTyped(if_(flag, get('#3'), get('#3')), f64))
         // a float that meets `any` is boxed, and the box's type is read with none of the arm: `nope` is no local
-        const boxed = conditional(linked, flag, get('nope'), get('#1'), f64, any)
+        const boxed = conditional(trusted, flag, get('nope'), get('#1'), f64, any)
         assertStructurallySame(boxed, okTyped(if_(flag, call('Any', 'from_f64', [get('nope')]), get('#1')), any))
-        assertStructurallySame(conditional(linked, flag, get('#1'), get('nope'), any, f64), okTyped(if_(flag, get('#1'), call('Any', 'from_f64', [get('nope')])), any))
+        assertStructurallySame(conditional(trusted, flag, get('#1'), get('nope'), any, f64), okTyped(if_(flag, get('#1'), call('Any', 'from_f64', [get('nope')])), any))
         // a record that meets `any` is its object, whose type the checker reads
         const object = conditional(linked, flag, make([]), get('#1'))
         assertEq(object[0], 'ok')
@@ -135,11 +142,11 @@ export const proof = {
         assertStructurallySame(conditional(scope, true_, lit(f64c, 1), true_), ok(if_(true_, lit(f64c, 1), true_)))
         // the condition's known type is not asked for again
         /** @type {_Scope} */
-        const truthy = { ...linked, ir: { ...linked.ir, functions: [...linked.ir.functions, ['l1.toBoolean', signature([['a', any]], bool)]] } }
+        const truthy = { ...trusted, ir: { ...linked.ir, functions: [...linked.ir.functions, ['l1.toBoolean', signature([['a', any]], bool)]] } }
         assertStructurallySame(condition(truthy, get('nope'), bool), get('nope'))
         assertStructurallySame(condition(truthy, get('nope'), f64), call('self', 'l1.toBoolean', [call('Any', 'from_f64', [get('nope')])]))
         // the arms of a choice bring their types
-        const chosen = choiceOf(lowersTo(flag), linked, 0, () => okTyped(get('nope'), f64), () => okTyped(get('#1'), any))
+        const chosen = choiceOf(lowersTo(flag), trusted, 0, () => okTyped(get('nope'), f64), () => okTyped(get('#1'), any))
         assertStructurallySame(chosen, boxed)
     },
     // A term that no `br` leaves keeps the type that came with it; one that a `br` leaves is in the block of the label.
@@ -149,6 +156,40 @@ export const proof = {
         assertStructurallySame(leftOf(scope, 'out', 'returns')(error('no')), error('no'))
         assertStructurallySame(leftOf(scope, 'out', 'returns')(ok(if_(true_, br('out', lit(f64c, 1)), lit(f64c, 2)))),
             okTyped(block('out', f64c, if_(true_, br('out', lit(f64c, 1)), lit(f64c, 2))), f64c))
+    },
+    // A term that no `br` leaves to the label stays as it is.
+    left: () => {
+        assertStructurallySame(left(scope, 'out', 'returns')(get('#1')), ok(get('#1')))
+    },
+    // Exits and arms whose values the checker does not find are left as they are, with no type, for the checker to refuse.
+    untyped: () => {
+        /** @type {import('../../../js/ast/types.ts').LoopTarget} */
+        const target = { kind: 'loop', index: 0 }
+        /** @type {_Scope} */
+        const inLoop = { ...linked, loops: [[target, 'L0', ['#1']]] }
+        const nope = lowersTo(get('nope'))
+        const unboxed = () => null
+        // a continue of a loop whose label the scope does not hold
+        assertStructurallySame(exitTerm(nope, unboxed, inLoop, ['continue', target, [0]], ['loop', target]), ok(next('L0', [['#1', get('nope')]])))
+        // a parameter of any takes a record as the box that is made of it, whose type the checker does not find
+        assertStructurallySame(exitTerm(lowersTo(get('#4')), () => get('nope'), inLoop, ['continue', target, [0]], ['loop', target]), ok(next('L0', [['#1', get('nope')]])))
+        // a break before the end of its loop's body
+        assertStructurallySame(exitTerm(nope, unboxed, inLoop, ['break', target, [0]], ['return']), ok(br(outOf('L0'), get('nope'))))
+        assertStructurallySame(exitTerm(() => error('no'), unboxed, inLoop, ['break', target, [0]], ['return']), error('no'))
+        // an arm that transfers beside one of no type
+        assertStructurallySame(choiceOf(lowersTo(get('#5')), { ...linked, ir: { ...linked.ir, locals: [...linked.ir.locals, ['#5', bool]] } }, 0, () => ok(br('out', true_)), () => ok(get('nope'))),
+            ok(if_(get('#5'), br('out', true_), get('nope'))))
+        // a loop whose body the checker refuses
+        const looped = loopTerm(nope, () => ok(get('nope')), linked, { target, parameters: [], initial: [], results: [], body: yields(0) }, unboxed)
+        assertStructurallySame(looped, ok(loop('L0', [], get('nope'))))
+        // a float parameter of such a loop is tried as it is and boxed, and the loop that the checker takes neither way is left boxed
+        const floated = loopTerm(lowersTo(get('#3')), () => ok(get('nope')), linked, { target, parameters: [7], initial: [0], results: [], body: yields(0) }, unboxed)
+        assertEq(floated[0], 'ok')
+        assertEq(typeHint(floated), undefined)
+        assertStructurallySame(floated[0] === 'ok' && floated[1][0] === 'loop' ? floated[1][2].map(([k, t]) => [k, t]) : null, [['#0', any]])
+        // an argument of a fixed code that is no value
+        assertStructurallySame(calledOf({ ...linked, ir: { ...linked.ir, functions: [...linked.ir.functions, ['#f0', signature([['#self', any], ['#a0', any]], any)]] } },
+            ['code', '#f0', '#v0'], [get('nope')], () => ok(true_)), ok(true_))
     },
     // A record literal that a `continue` gives, under a `let` whose value the checker does not find (as one that reads
     // a binder of an arm), stays as it is, for the checker to refuse.

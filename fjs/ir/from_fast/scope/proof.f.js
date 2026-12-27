@@ -15,7 +15,7 @@ import { any, builder, l0 } from '../../l0/module.f.js'
 import { call, cast, constant, f64, false_, field, get, let_, lit, make, n, only, product, signature, true_ } from '../../module.f.js'
 import {
     bindTerm, castCall, getOf, hasFunction, isPure, isSpread, l1Of, letIn, linking, okTyped, pure, refuse, settled, settledDeep, settledParts, signatureOf, standIn, standsFor,
-    lowerThen, typeHint, values, withoutType,
+    lowerThen, typeAt, typeHint, values, withoutType,
 } from './module.f.js'
 import { prepare } from '../../check/module.f.js'
 
@@ -50,6 +50,9 @@ const lowerValue = (_, v) => typeof v === 'number' ? ok(n(BigInt(v)))
     : ok(get('missing'))
 
 const empty = scopeOf([], [])
+
+/** That scope as a build has it: the type that came with a term is taken as it is. @type {_Scope} */
+const trusted = { ...empty, trusted: true }
 
 /** What `rest` reads, as a product: the terms in order. @type {(s: _Scope, xs: readonly Term[]) => Result<Term, string>} */
 const made = (_, xs) => ok(make(xs.map((x, k) => [`f${k}`, x])))
@@ -94,11 +97,21 @@ export const proof = {
         for (const t of [begun, make([['a', begun]]), field(begun, 'x')]) { assert(!isPure(t)) }
     },
     // A term that does something is bound to `#0`, unless the rest is only it.
+    // Outside a build the checker is asked too, and a type that is not its own is a defect of the lowering.
+    throw: {
+        typeAt: () => typeAt(empty, begun, f64),
+        refused: () => typeAt(empty, get('missing'), f64),
+    },
+    typeAt: () => {
+        assertStructurallySame(typeAt(empty, begun, undefined), ok(builder))
+        assertStructurallySame(typeAt(empty, begun, builder), ok(builder))
+        assertStructurallySame(typeAt(trusted, begun, f64), ok(f64))
+    },
     bindTerm: () => {
         assertStructurallySame(bindTerm(empty, begun, (_, name) => ok(make([['a', get(name)]]))), okTyped(let_('#0', begun, make([['a', get('#0')]])), product([['a', builder]])))
         // The rest that is only the local is the term, of the type that the local would be of.
         assertStructurallySame(bindTerm(empty, begun, (_, name) => ok(get(name))), okTyped(begun, builder))
-        assertEq(typeHint(bindTerm(empty, begun, (_, name) => ok(get(name)), f64)), f64)
+        assertEq(typeHint(bindTerm(trusted, begun, (_, name) => ok(get(name)), f64)), f64)
         assertStructurallySame(bindTerm(empty, begun, () => error('later')), error('later'))
         assertEq(bindTerm(empty, get('missing'), () => ok(n(0n)))[0], 'error')
     },
@@ -116,17 +129,17 @@ export const proof = {
         const [tag, x] = okTyped(begun, f64)
         assertEq(tag, 'ok')
         assertEq(x, begun)
-        const bound = bindTerm(empty, begun, (_, name) => okTyped(make([['a', get(name)]]), f64))
+        const bound = bindTerm(trusted, begun, (_, name) => okTyped(make([['a', get(name)]]), f64))
         assertStructurallySame(bound, okTyped(let_('#0', begun, make([['a', get('#0')]])), f64))
         // not where the checker refuses the `let` whatever its body is: its local is bound already
-        assertEq(typeHint(bindTerm(scopeOf([['#0', f64]], []), begun, () => okTyped(n(0n), f64))), undefined)
+        assertEq(typeHint(bindTerm({ ...scopeOf([['#0', f64]], []), trusted: true }, begun, () => okTyped(n(0n), f64))), undefined)
         // a known type of the term is the local's, and the checker is not asked: `missing` is no local
-        assertStructurallySame(withoutType(bindTerm(empty, get('missing'), (s, name) => ok(make([['a', get(name)], ['b', n(BigInt(s.ir.locals.length))]])), f64)),
+        assertStructurallySame(withoutType(bindTerm(trusted, get('missing'), (s, name) => ok(make([['a', get(name)], ['b', n(BigInt(s.ir.locals.length))]])), f64)),
             ok(let_('#0', get('missing'), make([['a', get('#0')], ['b', n(1n)]]))))
-        assertStructurallySame(pure(empty, begun, (s, y) => okTyped(y, assertNotNullish(s.ir.locals[0])[1]), f64), okTyped(begun, f64))
-        assertStructurallySame(settled(() => okTyped(begun, f64), empty, [0], (s, xs) => okTyped(xs[0], assertNotNullish(s.ir.locals[0])[1])), okTyped(begun, f64))
-        assertStructurallySame(settled(() => okTyped(begun, f64), empty, [0], (s, xs) => okTyped(xs[0], assertNotNullish(s.ir.locals[0])[1]), settledDeep), okTyped(begun, f64))
-        assertStructurallySame(settledParts(() => okTyped(begun, f64), empty, [0], (_, x) => ok(x), (s, parts) => okTyped(parts[0][1], assertNotNullish(s.ir.locals[0])[1])), okTyped(begun, f64))
+        assertStructurallySame(pure(trusted, begun, (s, y) => okTyped(y, assertNotNullish(s.ir.locals[0])[1]), f64), okTyped(begun, f64))
+        assertStructurallySame(settled(() => okTyped(begun, f64), trusted, [0], (s, xs) => okTyped(xs[0], assertNotNullish(s.ir.locals[0])[1])), okTyped(begun, f64))
+        assertStructurallySame(settled(() => okTyped(begun, f64), trusted, [0], (s, xs) => okTyped(xs[0], assertNotNullish(s.ir.locals[0])[1]), settledDeep), okTyped(begun, f64))
+        assertStructurallySame(settledParts(() => okTyped(begun, f64), trusted, [0], (_, x) => ok(x), (s, parts) => okTyped(parts[0][1], assertNotNullish(s.ir.locals[0])[1])), okTyped(begun, f64))
     },
     // The last body of `let`s is asked for its type once, and each `let` around it has it; a `let` around a body that the checker refuses has none.
     lastBody: () => {

@@ -15,7 +15,7 @@
  * @module
  *
  * @import { Effect, IoChannel } from '../../effects/types.ts'
- * @import { Mkdir, NodeProgram, Rm, WriteBytes, WriteFile } from '../../effects/node/types.ts'
+ * @import { Mkdir, NodeProgram, WriteUtf8File } from '../../effects/node/types.ts'
  */
 
 import { buildScriptPath, wasmTarget } from '../../nanvm/demos/module.f.js'
@@ -109,7 +109,7 @@ npm run website
 /**
  * Writes the script. No mode is set: Cloudflare runs it through `sh`.
  *
- * @type {Effect<Mkdir | Rm | WriteBytes | WriteFile, void, IoChannel>}
+ * @type {Effect<Mkdir | WriteUtf8File, void, IoChannel>}
  */
 export const cloudflare = writeFiles([[buildPath, buildText()]])
 
