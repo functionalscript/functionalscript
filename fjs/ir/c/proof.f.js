@@ -10,7 +10,7 @@
  */
 
 import { assert, assertEq, assertError, assertOk } from '../../asserts/module.f.js'
-import { add, call, f64, fn, hint, lit, own, sealed, signature, u, unit } from '../module.f.js'
+import { add, call, f64, fn, hint, signature, u } from '../module.f.js'
 import { hosted, made, modules } from './testlib.f.js'
 import { cChecked, ownedReadyOf, wasmChecked } from '../pipeline/module.f.js'
 import { emit, emitUnits, header, isUnitName, memoryPrelude, prelude } from './module.f.js'
