@@ -12,7 +12,7 @@
  * @import { BindingId, Block, Entry, Exit, Item, Loop, Statement, Value } from '../../../js/ast/types.ts'
  * @import { ArmOf, ConstantOf, Interface, LoopParamOf, Term, Type } from '../../types.ts'
  * @import { AstImport } from '../../../compiler/ast/types.ts'
- * @import { _FirstCast, _Global, _Import, _Sourced, _LowerBlock, _LowerStatement, _LoweredTerm, _LowerValue, _Meaning, _Part, _Scope, _Tail } from '../types.ts'
+ * @import { _FirstCast, _Global, _Import, _Sourced, _LowerBlock, _LowerStatement, _LoweredTerm, _LowerValue, _Meaning, _Part, _Scope, _Started, _Tail } from '../types.ts'
  */
 
 import { assertNotNullish } from '../../../asserts/module.f.js'
@@ -423,6 +423,16 @@ const givenTo = (target, places) => x => {
     return [...inner, ...places.flatMap(j => { const v = vs[Number(j)]; return v instanceof Array && v[0] === 'ref' ? [v[1]] : [] })]
 }
 
+/** Whether two lists of one length have the same items. @type {(a: readonly unknown[], b: readonly unknown[]) => boolean} */
+const sameItems = (a, b) => a.every((x, j) => x === b[Number(j)])
+
+/** Parameters of a loop, those of `places` that are a float or a boolean boxed, as `asAny` boxes one. @type {(places: readonly boolean[]) => (ps: readonly _Started[]) => readonly _Started[]} */
+const boxedAt = places => ps => ps.map((p, j) => {
+    const [t, x] = p
+    const y = !places[Number(j)] || isAny(t) ? null : asAny(t, x)
+    return y === null ? p : [any, y]
+})
+
 /**
  * A loop: its parameters are locals named by their depth, of the types of
  * their first values, loosened. The body ends where the loop's `break` is
@@ -509,33 +519,32 @@ export const loopTerm = (lowerValue, lowerBlock, scope, { target, parameters, in
     const second = same || firstType !== null ? first : lowered(widened, firsts)
     // In a program, a float or boolean parameter that a `continue` gives a value of `any` is a value of `any` too,
     // its first value boxed, as a parameter that no bound loosens is, and no other: a refused `continue` names its own.
-    const floats = widened.flatMap((t, j) => !isAny(t) && asAny(t, firsts[Number(j)]) !== null ? [j] : [])
-    if (!linking(scope) || floats.length === 0) { return leaveTyped(second, firstType) }
+    /** @type {readonly _Started[]} */
+    const started = widened.map((t, j) => [t, firsts[Number(j)]])
+    const boxes = boxedAt(started.map(() => true))(started)
+    if (!linking(scope) || sameItems(boxes, started)) { return leaveTyped(second, firstType) }
     const secondType = firstType ?? taken(second)
     if (secondType !== null) { return leaveTyped(second, secondType) }
-    /** The loop with the parameters `js` boxed, as `asAny` boxes a float or a boolean. @type {(js: readonly number[]) => _LoweredTerm} */
-    const boxing = js => lowered(
-        widened.map((t, j) => js.includes(j) ? any : t),
-        firsts.map((x, j) => js.includes(j) ? assertNotNullish(asAny(widened[Number(j)], x)) : x))
+    /** The loop of the parameters `ps`. @type {(ps: readonly _Started[]) => _LoweredTerm} */
+    const loweredOf = ps => lowered(ps.map(([t]) => t), ps.map(([, x]) => x))
     /**
-     * The loop, `r` with the parameters `js` boxed, lowered again with those that its refusal names boxed too, until the
+     * The loop, `r` of the parameters `ps`, lowered again with those that its refusal names boxed too, until the
      * checker takes it or its refusal names none: each is given a value of `any` whatever the ones after it are, so none
-     * is boxed that need not be.
+     * is boxed that need not be. Each lowering but the last boxes one parameter or more, and reads the whole body.
      *
-     * @type {(js: readonly number[], r: _LoweredTerm) => readonly [_LoweredTerm, Type | null]}
+     * @type {(ps: readonly _Started[], r: _LoweredTerm) => readonly [_LoweredTerm, Type | null]}
      */
-    const asWanted = (js, r) => {
+    const asWanted = (ps, r) => {
         const t = taken(r)
         const wanted = wantedOf(r)
-        const more = t !== null || wanted === undefined || wanted[0] !== target ? []
-            : wanted[1].filter(j => floats.includes(j) && !js.includes(j))
-        const wider = [...js, ...more]
-        return more.length === 0 ? [r, t] : asWanted(wider, boxing(wider))
+        if (t !== null || wanted === undefined || wanted[0] !== target) { return [r, t] }
+        const wider = boxedAt(wanted[1])(ps)
+        return sameItems(wider, ps) ? [r, t] : asWanted(wider, loweredOf(wider))
     }
-    const [enough, enoughType] = asWanted([], second)
+    const [enough, enoughType] = asWanted(started, second)
     if (enoughType !== null) { return leaveTyped(enough, enoughType) }
     // Another refusal names no parameter: each is boxed.
-    const all = boxing(floats)
+    const all = loweredOf(boxes)
     return leaveTyped(all, taken(all))
 }
 
@@ -946,11 +955,12 @@ export const exitTerm = (lowerValue, box, scope, exit, tail) => {
             const fit = fits(scope.ir)
             const types = given[1].map(([, t]) => t)
             const fields = to === undefined || to[0] !== 'loop' ? [] : to[1]
-            const wrong = fields.flatMap(([k, p], j) => {
+            const wrong = fields.map(([k, p], j) => {
                 const t = types[Number(j)]
-                return t === undefined || t === null || fit(t, p) ? [] : [/** @type {const} */ ([j, `${k} of loop ${label} is ${show(p)}, not ${show(t)}`])]
+                return t === undefined || t === null || fit(t, p) ? null : `${k} of loop ${label} is ${show(p)}, not ${show(t)}`
             })
-            if (wrong.length > 0) { return ['error', no(wrong[0][1])[1], [target, wrong.map(([j]) => j)]] }
+            const first = wrong.find(w => w !== null)
+            if (typeof first === 'string') { return ['error', no(first)[1], [target, wrong.map(w => w !== null)]] }
             return okTyped(next(label, params.map((k, j) => /** @type {const} */ ([k, given[1][Number(j)][0]]))), to !== undefined && types.every(t => t !== null) ? never : null)
         }
         case 'break': {

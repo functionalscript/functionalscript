@@ -125,7 +125,7 @@ export const proof = {
         assertStructurallySame(withoutType(error('no')), error('no'))
         // a refused `continue` names the parameters to widen, and what is lowered around it, or in its place, keeps them
         /** @type {_Wanted} */
-        const wanted = [{ kind: 'loop', index: 2 }, [0, 3]]
+        const wanted = [{ kind: 'loop', index: 2 }, [true, false]]
         /** @type {_LoweredTerm} */
         const refused = ['error', 'no', wanted]
         assertEq(wantedOf(refused), wanted)

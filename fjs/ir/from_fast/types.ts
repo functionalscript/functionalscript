@@ -257,8 +257,11 @@ export type _LoweredTerm =
     | ErrorResult<string>
     | readonly ['error', string, _Wanted]
 
-/** The loop whose parameters a `continue` gives values that they do not hold, by its FAST target, and the places of those parameters. */
-export type _Wanted = readonly [target: LoopTarget, places: readonly number[]]
+/** The loop some of whose parameters a `continue` gives values that they do not hold, by its FAST target, and for each parameter whether it is one. */
+export type _Wanted = readonly [target: LoopTarget, places: readonly boolean[]]
+
+/** A parameter of a loop: its type and its first value. */
+export type _Started = readonly [type: Type, first: Term]
 
 /** Lower a value in the scope where it stands. */
 export type _LowerValue = (scope: _Scope, v: Value) => _LoweredTerm
