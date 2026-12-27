@@ -35,7 +35,7 @@ import { assertNotNullish } from '../../asserts/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 import { isAllowedCall } from '../../js/prototype/module.f.js'
 import { error, mapOk, ok, okList, okThen } from '../../types/result/module.f.js'
-import { extend, guardLate, prepare, typeOf } from '../check/module.f.js'
+import { extend, prepare, typeOf } from '../check/module.f.js'
 import { withLabels, withLocals } from '../check/scope/module.f.js'
 import { any, array, builder, func, kinds, l0, object, string } from '../l0/module.f.js'
 import {
@@ -48,8 +48,6 @@ import { concat } from '../../types/list/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
 import { at, fromEntries } from '../../types/ordered_map/module.f.js'
 import { add as addName, empty as noNames, fromValues, has, values as setValues } from '../../types/set/module.f.js'
-import { records } from '../records/module.f.js'
-import { inline as inlineHinted } from '../inline/module.f.js'
 import { contains, fromValues as stringSet } from '../../types/string_set/module.f.js'
 import { empty as noRefs } from '../../types/ref_map/module.f.js'
 import { literals } from './literals/module.f.js'
@@ -63,8 +61,8 @@ import { arrayBuilderOf, arrayBuilt, objectBuilderOf, objectBuilt } from './spre
 import { bindTerm, castCall, getOf, hasFunction, isPure, isSpread, l1Of, letIn, linking, lowerThen, pure, refuse, settled, settledDeep, settledParts, signatureOf, standIn, standsFor, typeHint, values, withoutType } from './scope/module.f.js'
 import { components, compose } from './composition/module.f.js'
 import { iface as arraysIface } from '../runtime/containers/module.f.js'
-import { whole } from './whole/module.f.js'
-import { link, linkAny, linkBrackets, linkHeap, linkString, linkedName, nameHost, rootConstants, uses } from './link/module.f.js'
+import { linkedName, uses } from './link/module.f.js'
+import { aloneSteps, linkedBy, programSteps } from './link/chain/module.f.js'
 import { show } from '../print/module.f.js'
 import { fromUnitTerm, localOf, paramsOf, tags, viewFunctions, viewTerm } from './view/module.f.js'
 import { lengthOf, logicalChoice } from '../../js/ast/module.f.js'
@@ -1586,8 +1584,6 @@ const bindingsOf = functions => functions.flatMap(x => {
  */
 const withoutBracketBody = s => s.split('bracket.body.').join('')
 
-/** Rename a linked program's host imports in the successful result. */
-const nameHostOk = okThen(/** @type {(p: Module) => Result<Module, string>} */ (p => ok(nameHost(p))))
 
 /**
  * The lowering of a module: the signatures of the exported functions to
@@ -1823,12 +1819,12 @@ const lowerLoops = (signatures, runtime) => ({ statements, exit }, imports) => {
     const required = throwing[0] === 'ok' ? fromValues(throwing[1].map(([name]) => name)) : noNames
     const kept = keep([...sharedConstants, ...helperConstants, ...made].map(c => readingOf(c, c[1].value)), required)
     const closureEntries = fromEntries(closures.map(c => /** @type {const} */ ([c[1].code, c])))
-    // a program: L1's bodies linked in, then the objects that it only reads back split, then its boxed numbers made once (still as Any.from_f64), then each constant that may hold a long IR string rooted at init (H4e), then Any's module that holds function values so scalar ops and the IR heap's values are local, then String's heap path (length/unit/concat/substring), then the Heap (paged, or the arenas under `paged: false`; the debug variant under debug / checkedKind), then each entry that a host calls bracketed with the Heap's enter and leave (L3), then the calls that a hint asks for inlined
+    // A program is linked by the steps of the linking chain, in its order (./link/chain).
     // `debug` links every debug variant; `checkedKind` is the Any part's name and also
     // selects the debug heap (checkedPaged, or the counted arena under `paged: false`),
     // since checkedWithFunctions asks Heap.type_of.
     /** @type {(l1: Module) => (m: Module) => (selected: Providers) => Result<Module, string>} */
-    const linkProgram = l1 => m => selected => nameHostOk(okThen(inlineHinted)(okThen(guardLate)(okThen(linkBrackets)(okThen(linkHeap(selected.heap))(okThen(linkString(selected.string))(okThen(linkAny(selected.any))(okThen(p => rootConstants(p, irArrays))(mapOk(x => whole(literals(records('l1.get')(x))))(link(l1)(m))))))))))
+    const linkProgram = l1 => m => selected => linkedBy(programSteps(l1, selected, irArrays))(m)
     /** The functions, lowered with none of what `avoided` names, keeping those of `prior`. @type {(avoided: readonly string[], prior: OrderedMap<_Reading<Fn>>) => Result<_Made, string>} */
     const round = (avoided, prior) => {
         const outlineNames = refsOf(outlines.flatMap(([k, f]) => avoided.includes(k) ? [] : [/** @type {const} */ ([f, k])]))
@@ -1954,7 +1950,7 @@ export const lower = (signatures, runtime = null) => (fast, imports = []) => map
  */
 export const linkAlone = (options = {}) => m => {
     /** @type {(selected: Providers) => Result<Module, string>} */
-    const linkModule = selected => nameHostOk(okThen(inlineHinted)(okThen(linkBrackets)(okThen(linkHeap(selected.heap))(okThen(linkString(selected.string))(okThen(linkAny(selected.any))(rootConstants(m, true)))))))
+    const linkModule = selected => linkedBy(aloneSteps(selected))(m)
     const linked = okThen(linkModule)(compose(components(options)))
     return linked[0] === 'error' ? error(withoutBracketBody(linked[1])) : linked
 }
