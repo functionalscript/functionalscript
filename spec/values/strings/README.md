@@ -9,7 +9,7 @@ export default ["hello!", 'hello!'];
 ```
 
 The escapes, the quotes and where a string may stand are specified in
-[string escapes and quotes](../../lexical/string-escapes/README.md).
+[string literals and escape sequences](../../lexical/string-escapes/README.md).
 
 ## Examples
 

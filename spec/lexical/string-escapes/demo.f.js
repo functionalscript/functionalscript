@@ -1,5 +1,5 @@
 /**
- * The example of [`README.md`](./README.md) (String Escapes and Quotes) with every output
+ * The example of [`README.md`](./README.md) (String Literals and Escape Sequences) with every output
  * `fjs compile` makes of it, called as JavaScript and as WebAssembly with
  * `0`, `1` and `2`.
  *

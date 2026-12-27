@@ -13,7 +13,7 @@ word.
 - [Whitespace and line terminators](./whitespace/README.md)
 - [Comments](./comments/README.md)
 - [Identifiers](./identifiers/README.md)
-- [String escapes and quotes](./string-escapes/README.md)
+- [String literals and escape sequences](./string-escapes/README.md)
 - [Numbers](../values/numbers/README.md) and [bigints](../values/bigints/README.md), by value
 
 ## Reference

@@ -1,4 +1,4 @@
-# String Escapes and Quotes
+# String Literals and Escape Sequences
 
 ```js
 export default ["hello!", 'hello!'];
