@@ -6,7 +6,7 @@
  * others: `sandbox` and `catch` from `commonOperationMap`, `all` from the
  * runner itself, which answers it because `nodeCommands` name it, and
  * `readdir`, `import`, `resolveFileModule`, `readWhole`, `mkdir`, `rm`,
- * `writeFile`, `writeBytes`, and `write` here. Every other Node operation
+ * `writeFile`, `writeUtf8File`, `writeBytes`, and `write` here. Every other Node operation
  * answers `NotImplemented`, so another `fjs` command fails naming what this
  * host lacks. The program sees `engine: 'spidermonkey'`, which is how `fjs t`
  * knows to load authored proofs only. `npm run sm <command>` runs an `fjs`
@@ -32,7 +32,7 @@
 
 import { asyncPartialRun, io } from '../module.mjs'
 import { commonOperationMap } from '../common/module.mjs'
-import { exitCode, lexicalFileModule, nodeCommands } from '../node/module.f.js'
+import { exitCode, lexicalFileModule, nodeCommands, utf8Chunks } from '../node/module.f.js'
 import { _orderDirents } from '../node/virtual/readdir/module.f.js'
 import { concat, normalize } from '../../path/module.f.js'
 import { fromVec, toVec } from '../../types/uint8array/module.mjs'
@@ -160,6 +160,15 @@ const runShellEffect = asyncPartialRun(nodeCommands)({
     mkdir: (path, options) => io(async () => { onPath(options?.recursive === true ? 'mkdir -p' : 'mkdir', path) }),
     rm: path => io(async () => { onPath('rm', path) }),
     writeFile: (path, data) => io(async () => { shell.os.file.writeTypedArrayToFile(path, fromVec(data)) }),
+    // The shell has no `TextEncoder`, so the text is encoded here. Its one call
+    // opens and writes, and says of a failure not which of them it was, so
+    // nothing is removed: a file that did not open must stay.
+    writeUtf8File: (path, text) => io(async () => {
+        const chunks = utf8Chunks(text).map(fromVec)
+        const bytes = new Uint8Array(chunks.reduce((n, c) => n + c.length, 0))
+        chunks.reduce((n, c) => { bytes.set(c, n); return n + c.length }, 0)
+        shell.os.file.writeTypedArrayToFile(path, bytes)
+    }),
     // The shell replaces a file whole and has no positional write, so the file
     // is read, the bytes laid over it at `offset`, and the result written
     // back. It costs the file's size per call, which `writeChunks` pays once

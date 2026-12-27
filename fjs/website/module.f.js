@@ -41,7 +41,7 @@
  *
  * @module
  *
- * @import { Access, All, Catch, Env, Import, Mkdir, Module, NodeProgramOptions, ReadFile, ReadWhole, Readdir, Rm, Write, WriteBytes, WriteFile } from '../effects/node/types.ts'
+ * @import { Access, All, Catch, Env, Import, Mkdir, Module, NodeProgramOptions, ReadFile, ReadWhole, Readdir, Rm, Write, WriteBytes, WriteFile, WriteUtf8File } from '../effects/node/types.ts'
  * @import { Effect, IoChannel, IoResult } from '../effects/types.ts'
  * @import { Result } from '../types/result/types.ts'
  * @import { StringSet } from '../types/string_set/types.ts'
@@ -749,7 +749,7 @@ const versionOf = name => {
  * it, which is how a build over one gets no release pages rather than no
  * build. The generator's own proofs run it over exactly such a tree.
  *
- * @type {(build: Build) => (tree: readonly Walked[]) => Effect<ReadFile | Rm | WriteBytes | WriteFile | Write, void, IoChannel>}
+ * @type {(build: Build) => (tree: readonly Walked[]) => Effect<ReadFile | WriteUtf8File | Write, void, IoChannel>}
  */
 const writeChangelog = build => tree => {
     const dir = tree.find(walked => walked.path === changelogDir)
@@ -836,7 +836,7 @@ const copyRustdoc = base => step(exists(rustdocDir), found =>
 /**
  * The index page over the documented crates, answering them.
  *
- * @type {(build: Build) => (crates: readonly string[]) => Effect<Rm | WriteBytes | WriteFile | Write, readonly string[], IoChannel>}
+ * @type {(build: Build) => (crates: readonly string[]) => Effect<WriteUtf8File | Write, readonly string[], IoChannel>}
  */
 const writeCargoDocIndex = build => crates => {
     const written = writeUtf8File(pagePath(cargoDocDir), cargoDocPage(build)(crates))
@@ -848,7 +848,7 @@ const writeCargoDocIndex = build => crates => {
  * The Rust API reference, when there is one: rustdoc's output and the index
  * page over it. Answers the documented crates, none when there is none.
  *
- * @type {(build: Build) => Effect<Access | Readdir | Mkdir | ReadWhole | Rm | WriteBytes | WriteFile | Write, readonly string[], IoChannel>}
+ * @type {(build: Build) => Effect<Access | Readdir | Mkdir | ReadWhole | Rm | WriteBytes | WriteFile | WriteUtf8File | Write, readonly string[], IoChannel>}
  */
 const writeCargoDoc = build => step(copyRustdoc(origin(build.branch)), crates =>
     crates === null ? pureOk([]) : writeCargoDocIndex(build)(crates))
@@ -926,14 +926,14 @@ export const _isPage = tree => crates => {
  * `_cards.json`, which the screenshot step ([`./cards.mjs`](./cards.mjs))
  * turns into the images the pages name.
  *
- * @type {(build: Build) => (tree: readonly Walked[]) => (crates: readonly string[]) => (proofs: readonly Proof[]) => (demos: _Demos) => Effect<ReadFile | Rm | WriteBytes | WriteFile | Write, void, IoChannel>}
+ * @type {(build: Build) => (tree: readonly Walked[]) => (crates: readonly string[]) => (proofs: readonly Proof[]) => (demos: _Demos) => Effect<ReadFile | WriteUtf8File | Write, void, IoChannel>}
  */
 const writePages = build => tree => crates => proofs => demos => step(readIssues(tree), issues => {
     const dirs = tree
         .filter(hasDirPage)
         .map(toDir(issues)(crateDirs(tree)(crates))(proofs)(demos))
     const isPage = _isPage(tree)(crates)
-    /** @type {(dir: Dir) => (cards: readonly string[]) => Effect<ReadFile | Rm | WriteBytes | WriteFile, readonly string[], IoChannel>} */
+    /** @type {(dir: Dir) => (cards: readonly string[]) => Effect<ReadFile | WriteUtf8File, readonly string[], IoChannel>} */
     const writeDir = dir => cards => step(readReadme(build.commit)(isPage)(dir), readme => {
         const written = writeUtf8File(
             pagePath(dir.path),
@@ -1043,7 +1043,7 @@ export const _readBuild = env => mapStep(readFunding, funding => ({ commit: comm
  * The {@link Build} is read once the tree has been walked
  * ({@link _readBuild}), so every page builder receives one whole record.
  *
- * @type {(env: Env) => (note: string) => Effect<Access | Readdir | ReadFile | ReadWhole | Rm | WriteBytes | WriteFile | Write | All | Mkdir | Import | Catch, 0, number>}
+ * @type {(env: Env) => (note: string) => Effect<Access | Readdir | ReadFile | ReadWhole | Rm | WriteBytes | WriteFile | WriteUtf8File | Write | All | Mkdir | Import | Catch, 0, number>}
  */
 const program = env => note => exitStep(mapStep(
     step(log(note), () => step(_walk('.'), tree => step(_readBuild(env), build => {
@@ -1070,5 +1070,5 @@ const program = env => note => exitStep(mapStep(
     }))),
     () => undefined))
 
-/** @type {(options: NodeProgramOptions) => Effect<Access | Readdir | ReadFile | ReadWhole | Rm | WriteBytes | WriteFile | Write | All | Mkdir | Import | Catch, 0, number>} */
+/** @type {(options: NodeProgramOptions) => Effect<Access | Readdir | ReadFile | ReadWhole | Rm | WriteBytes | WriteFile | WriteUtf8File | Write | All | Mkdir | Import | Catch, 0, number>} */
 export const main = ({ env }) => program(env)(linksNote(env)(commitOf(env)))

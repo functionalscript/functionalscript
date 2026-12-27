@@ -35,27 +35,44 @@ static void fjshost_put(fjshost_bytes *b, const void *p, size_t n) {
 
 static void fjshost_put_byte(fjshost_bytes *b, uint8_t x) { fjshost_put(b, &x, 1); }
 
+/* The room that `fjshost_encode` takes for a code point, the most that one has bytes. */
+#define FJSHOST_UTF8_MOST 4
+
+/* Writes the UTF-8 of the units `u`, `n` of them, from `*at` on to `out`, a lone surrogate as U+FFFD, while `most` bytes have the room for a code point: the count of the bytes, with the unit after the last one written in `*at`. */
+static size_t fjshost_encode(const uint16_t *u, uint32_t n, uint32_t *at, uint8_t *out, size_t most) {
+    size_t o = 0;
+    uint32_t k = *at;
+    while (k < n && o + FJSHOST_UTF8_MOST <= most) {
+        uint32_t c = u[k++];
+        if (c < 0x80) { out[o++] = (uint8_t)c; continue; }
+        if (c < 0x800) { out[o++] = (uint8_t)(0xc0 | c >> 6); out[o++] = (uint8_t)(0x80 | (c & 0x3f)); continue; }
+        if (c >= 0xd800 && c < 0xdc00 && k < n && u[k] >= 0xdc00 && u[k] < 0xe000) {
+            c = 0x10000 + ((c - 0xd800) << 10) + (u[k++] - 0xdc00);
+            out[o++] = (uint8_t)(0xf0 | c >> 18);
+            out[o++] = (uint8_t)(0x80 | (c >> 12 & 0x3f));
+        } else {
+            if (c >= 0xd800 && c < 0xe000) { c = 0xfffd; }
+            out[o++] = (uint8_t)(0xe0 | c >> 12);
+        }
+        out[o++] = (uint8_t)(0x80 | (c >> 6 & 0x3f));
+        out[o++] = (uint8_t)(0x80 | (c & 0x3f));
+    }
+    *at = k;
+    return o;
+}
+
 /* The UTF-8 of a string, NUL-terminated, a lone surrogate as U+FFFD, as Node names a file; or NULL where `v` is no string. Free it. A string with a null character, where a path would end, fails. */
 static char *fjshost_utf8(uint64_t v) {
     uint16_t buffer[8];
     uint32_t n;
     const uint16_t *u = fjs_units(v, buffer, &n);
     if (u == NULL) { return NULL; }
-    fjshost_bytes b = { 0 };
     for (uint32_t k = 0; k < n; k++) {
-        uint32_t c = u[k];
-        if (c >= 0xd800 && c < 0xdc00 && k + 1 < n && u[k + 1] >= 0xdc00 && u[k + 1] < 0xe000) {
-            c = 0x10000 + ((c - 0xd800) << 10) + (u[k + 1] - 0xdc00);
-            k++;
-        } else if (c >= 0xd800 && c < 0xe000) {
-            c = 0xfffd;
-        }
-        if (c == 0) { fjs_fail("effects: a string with a null character, which the C host does not take"); }
-        if (c < 0x80) { fjshost_put_byte(&b, (uint8_t)c); }
-        else if (c < 0x800) { fjshost_put_byte(&b, (uint8_t)(0xc0 | c >> 6)); fjshost_put_byte(&b, (uint8_t)(0x80 | (c & 0x3f))); }
-        else if (c < 0x10000) { fjshost_put_byte(&b, (uint8_t)(0xe0 | c >> 12)); fjshost_put_byte(&b, (uint8_t)(0x80 | (c >> 6 & 0x3f))); fjshost_put_byte(&b, (uint8_t)(0x80 | (c & 0x3f))); }
-        else { fjshost_put_byte(&b, (uint8_t)(0xf0 | c >> 18)); fjshost_put_byte(&b, (uint8_t)(0x80 | (c >> 12 & 0x3f))); fjshost_put_byte(&b, (uint8_t)(0x80 | (c >> 6 & 0x3f))); fjshost_put_byte(&b, (uint8_t)(0x80 | (c & 0x3f))); }
+        if (u[k] == 0) { fjs_fail("effects: a string with a null character, which the C host does not take"); }
     }
+    fjshost_bytes b = { 0 };
+    uint8_t chunk[256];
+    for (uint32_t k = 0; k < n;) { fjshost_put(&b, chunk, fjshost_encode(u, n, &k, chunk, sizeof chunk)); }
     fjshost_put_byte(&b, 0);
     return (char *)b.p;
 }
@@ -299,13 +316,16 @@ static int fjshost_close(int fd) {
 }
 
 /* Ends what wrote to the open file `fd`, `written` being 0 where it took every byte: the command's result. */
-static uint64_t fjshost_written(int fd, int written) {
+static uint64_t fjshost_written(int fd, int written, int *ok) {
+    *ok = 0;
     if (written != 0) {
         uint64_t r = fjshost_errno_error(errno, "write", NULL);
         close(fd);
         return r;
     }
-    return fjshost_close(fd) != 0 ? fjshost_errno_error(errno, "close", NULL) : fjshost_ok(FJS_UNDEFINED);
+    if (fjshost_close(fd) != 0) { return fjshost_errno_error(errno, "close", NULL); }
+    *ok = 1;
+    return fjshost_ok(FJS_UNDEFINED);
 }
 
 /* The bytes of the file at `path`, all of them or, past `most`, some more than `most`; or -1 with errno set and `syscall` the call that failed: `open` of the path, or `read` or `close` of the open file. */
@@ -418,9 +438,40 @@ static uint64_t fjshost_command_write_file(uint64_t payload) {
     uint64_t data = fjshost_item(payload, 1);
     fjshost_bytes b = fjshost_vec_bytes(data);
     fjsx_any_2e_forget(data);
+    int ok;
     int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0666);
-    uint64_t r = fd < 0 ? fjshost_errno_error(errno, "open", path) : fjshost_written(fd, fjshost_write_all(fd, b.p, b.n, -1));
+    uint64_t r = fd < 0 ? fjshost_errno_error(errno, "open", path) : fjshost_written(fd, fjshost_write_all(fd, b.p, b.n, -1), &ok);
     free(b.p);
+    free(path);
+    return r;
+}
+
+/* `writeUtf8File(path, text)`: the file replaced by the text's UTF-8, encoded a buffer at a time. A failure once a regular file is open removes it, so that none is left with a part of the text. */
+static uint64_t fjshost_command_write_utf8_file(uint64_t payload) {
+    char *path = fjshost_item_utf8(payload, 0, "effects: writeUtf8File takes a path");
+    uint64_t text = fjshost_item(payload, 1);
+    uint16_t units[8];
+    uint32_t n;
+    const uint16_t *u = fjs_units(text, units, &n);
+    if (u == NULL) { fjs_fail("effects: writeUtf8File takes a string"); }
+    int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+    uint64_t r;
+    if (fd < 0) {
+        r = fjshost_errno_error(errno, "open", path);
+    } else {
+        struct stat st;
+        int regular = fstat(fd, &st) == 0 && S_ISREG(st.st_mode);
+        uint8_t chunk[65536];
+        int failed = 0;
+        for (uint32_t k = 0; k < n && failed == 0;) {
+            size_t len = fjshost_encode(u, n, &k, chunk, sizeof chunk);
+            failed = fjshost_write_all(fd, chunk, len, -1);
+        }
+        int ok;
+        r = fjshost_written(fd, failed, &ok);
+        if (!ok && regular) { unlink(path); }
+    }
+    fjsx_any_2e_forget(text);
     free(path);
     return r;
 }
@@ -433,8 +484,9 @@ static uint64_t fjshost_command_write_bytes(uint64_t payload) {
     fjshost_bytes b = fjshost_vec_bytes(data);
     fjsx_any_2e_forget(data);
     if (!(offset >= 0) || offset != (double)(off_t)offset) { fjs_fail("effects: writeBytes takes an offset of a whole count of bytes"); }
+    int ok;
     int fd = open(path, O_RDWR);
-    uint64_t r = fd < 0 ? fjshost_errno_error(errno, "open", path) : fjshost_written(fd, fjshost_write_all(fd, b.p, b.n, (off_t)offset));
+    uint64_t r = fd < 0 ? fjshost_errno_error(errno, "open", path) : fjshost_written(fd, fjshost_write_all(fd, b.p, b.n, (off_t)offset), &ok);
     free(b.p);
     free(path);
     return r;
@@ -865,6 +917,7 @@ static uint64_t fjshost_perform(uint64_t command, uint64_t payload) {
     if (fjshost_is(command, "readWhole")) { return fjshost_command_read_whole(payload); }
     if (fjshost_is(command, "readdir")) { return fjshost_command_readdir(payload); }
     if (fjshost_is(command, "writeFile")) { return fjshost_command_write_file(payload); }
+    if (fjshost_is(command, "writeUtf8File")) { return fjshost_command_write_utf8_file(payload); }
     if (fjshost_is(command, "writeBytes")) { return fjshost_command_write_bytes(payload); }
     if (fjshost_is(command, "rm")) { return fjshost_command_rm(payload); }
     if (fjshost_is(command, "mkdir")) { return fjshost_command_mkdir(payload); }

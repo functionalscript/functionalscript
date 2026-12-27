@@ -231,7 +231,7 @@ export const proof = /** @type {const} */ ({
     fileWriteFailure: () => {
         const run = partialRun(nodeCommands)({
             ...virtualOperationMap,
-            writeFile: () => state => [state, error(ioError({ code: 'EACCES', message: 'access denied' }))],
+            writeUtf8File: () => state => [state, error(ioError({ code: 'EACCES', message: 'access denied' }))],
         })
         const [state, result] = run(emptyState)(main(defaultNodeProgramOptions))
         assertEq(exitCode(result), 1)
