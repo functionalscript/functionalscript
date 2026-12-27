@@ -12,7 +12,7 @@
  * @import { Block, Value } from '../../../js/ast/types.ts'
  * @import { Result } from '../../../types/result/types.ts'
  * @import { Term } from '../../types.ts'
- * @import { _LowerValue, _Scope } from '../types.ts'
+ * @import { _LoweredTerm, _LowerValue, _Scope } from '../types.ts'
  */
 
 import { assertEq, assertStructurallySame } from '../../../asserts/module.f.js'
@@ -217,6 +217,10 @@ export const proof = {
         assertEq(floated[0], 'ok')
         assertEq(typeHint(floated), undefined)
         assertStructurallySame(floated[0] === 'ok' && floated[1][0] === 'loop' ? floated[1][2].map(([k, t]) => [k, t]) : null, [['#0', any]])
+        // one whose `continue` names a parameter that is boxed already is refused as it was
+        /** @type {_LoweredTerm} */
+        const named = ['error', 'no', [target, [true]]]
+        assertStructurallySame(loopTerm(lowersTo(get('#3')), () => named, linked, { target, parameters: [7], initial: [0], results: [], body: yields(0) }, unboxed), named)
         // an argument of a fixed code that is no value
         assertStructurallySame(calledOf({ ...linked, ir: { ...linked.ir, functions: [...linked.ir.functions, ['#f0', signature([['#self', any], ['#a0', any]], any)]] } },
             ['code', '#f0', '#v0'], [get('nope')], () => ok(true_)), ok(true_))

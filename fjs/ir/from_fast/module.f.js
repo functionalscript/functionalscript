@@ -112,8 +112,8 @@ const defineGroup = (lowerValue, scope, f, members, rest) => {
     const inner = { ...scope, ir: withLocals(ir, names.map((x, k) => /** @type {const} */ ([x, k === 0 ? array : func]))), depth: depth + names.length }
     const peers = assertNotNullish(f.group)
     /** The group's frame, then each member made of it, around what follows them. @type {(frame: Term) => _LoweredTerm} */
-    const around = frame => mapOk(/** @type {(body: Term) => Term} */ (body => let_(names[0], frame, cs.reduceRight((x, c, k) => let_(names[Number(k + 1)], member(members, k, c.code, get(names[0])), x), body))))(
-        withoutType(rest(peers.reduce((s, b, k) => standsFor(s, b, ['local', names[Number(k + 1)]]), inner))))
+    const around = frame => lowerThen(/** @type {(body: Term) => _LoweredTerm} */ (body => ok(let_(names[0], frame, cs.reduceRight((x, c, k) => let_(names[Number(k + 1)], member(members, k, c.code, get(names[0])), x), body)))))(
+        rest(peers.reduce((s, b, k) => standsFor(s, b, ['local', names[Number(k + 1)]]), inner)))
     return lowerThen(around)(lowerValue(scope, ['array', groupFrame(cs)]))
 }
 
@@ -579,7 +579,7 @@ const record = (lowerValue, scope, entries) => {
     const fields = okList(entries.map(e => {
         const k = nameOf(e)
         if (k === null) { return refuse(scope)('an entry of an object that is not a name and its value is not in this slice') }
-        const x = lowerValue(scope, /** @type {Value} */ (e[2]))
+        const x = withoutType(lowerValue(scope, /** @type {Value} */ (e[2])))
         return x[0] === 'error' ? x : ok(/** @type {const} */ ([k, x[1]]))
     }))
     return fields[0] === 'error' ? fields : ok(make(fields[1]))
@@ -1363,7 +1363,7 @@ const lowerFn = ({ functions, imports, constants, prepared, closureOf, functionO
         ...(f.self === null ? [] : [/** @type {const} */ ([f.self, functionOf(name, f)])]),
         ...captured[1],
     ]
-    const body = block(value, { ir: { name, locals: params, result, functions, imports, constants, prepared }, bindings, outer: outside, imported: outside, depth: 0, loops: [], inlining: [], building: [], module, closureOf, framed, outline, represent, trusted }, f.body, ['return'])
+    const body = withoutType(block(value, { ir: { name, locals: params, result, functions, imports, constants, prepared }, bindings, outer: outside, imported: outside, depth: 0, loops: [], inlining: [], building: [], module, closureOf, framed, outline, represent, trusted }, f.body, ['return']))
     return body[0] === 'error' ? body : ok([name, fn(params, result, body[1])])
 }
 
@@ -1437,7 +1437,7 @@ const lowerClosure = ({ functions, imports, constants, prepared, closureOf, fram
     const locals = [...params, ...(g === undefined ? [] : [/** @type {const} */ (['#group', array])]), ...names.map(k => /** @type {const} */ ([k, any])), ...(f.rest === null ? [] : [/** @type {const} */ ([restName, array])])]
     const ir = { name: c.code, locals, result: any, functions, imports, constants, prepared }
     const depth = locals.length - params.length - (g === undefined ? 0 : 1)
-    const body = block(value, { ir, bindings, outer: outside, imported: outside, depth, loops: [], inlining: [], building: [], module, closureOf, framed, outline, represent, trusted }, f.body, ['return'])
+    const body = withoutType(block(value, { ir, bindings, outer: outside, imported: outside, depth, loops: [], inlining: [], building: [], module, closureOf, framed, outline, represent, trusted }, f.body, ['return']))
     if (body[0] === 'error') { return body }
     const inner = f.rest === null ? body[1] : let_(restName, restOf(arrayBuilderOf(imports), args, f.parameters.length), body[1])
     const lets = items.reduceRight((x, t, k) => let_(names[Number(k)], t, x), inner)
@@ -1473,7 +1473,7 @@ const lowerConstant = ({ functions, imports, constants, prepared, closureOf, tru
         closureOf,
         trusted,
     }
-    const x = value(scope, v)
+    const x = withoutType(value(scope, v))
     if (x[0] === 'error') { return x }
     const t = typeOf(scope.ir)(x[1])
     if (t[0] === 'error') { return t }

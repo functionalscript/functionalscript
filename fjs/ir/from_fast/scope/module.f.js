@@ -13,7 +13,7 @@
  * @import { OrderedMap } from '../../../types/ordered_map/types.ts'
  * @import { Param, Signature, Term, Type } from '../../types.ts'
  * @import { Scope as IrScope } from '../../types.ts'
- * @import { _LoweredTerm } from '../types.ts'
+ * @import { _LoweredTerm, _Wanted } from '../types.ts'
  */
 
 /**
@@ -149,16 +149,25 @@ export const okTyped = (x, t) => t === null ? ok(x) : ['ok', x, t]
 /** The type that {@link okTyped} gave with a lowered term, or `undefined`. @type {(r: _LoweredTerm) => Type | undefined} */
 export const typeHint = r => r[0] === 'ok' && r.length === 3 ? r[2] : undefined
 
+/**
+ * The parameters to widen that a refused `continue` names, or `undefined`:
+ * their loop is lowered again with those wider, and with no other tried.
+ *
+ * @type {(r: _LoweredTerm) => _Wanted | undefined}
+ */
+export const wantedOf = r => r[0] === 'error' && r.length === 3 ? r[2] : undefined
+
 /** A lowered term without the type that came with it, for what makes another term of it. @type {(r: _LoweredTerm) => Result<Term, string>} */
 export const withoutType = ([tag, x]) => tag === 'ok' ? ok(x) : error(x)
 
 /**
- * What `f` lowers around the value of a result, or why there is none: the
- * term that `f` gives keeps its type, and that of the first is dropped.
+ * What `f` lowers around the value of a result, or why there is none, with
+ * the parameters that a refused `continue` names: the term that `f` gives
+ * keeps its type, and that of the first is dropped.
  *
- * @type {<T>(f: (x: T) => _LoweredTerm) => (r: Result<T, string> | readonly ['ok', T, Type]) => _LoweredTerm}
+ * @type {<T>(f: (x: T) => _LoweredTerm) => (r: Result<T, string> | readonly ['ok', T, Type] | readonly ['error', string, _Wanted]) => _LoweredTerm}
  */
-export const lowerThen = f => ([tag, x]) => tag === 'error' ? error(x) : f(x)
+export const lowerThen = f => r => r[0] === 'error' ? r : f(r[1])
 
 /**
  * The type of the term `x` in the scope: the checker's answer where none

@@ -1307,6 +1307,10 @@ export const proof = {
         assertEq(program('export const f = (a, b) => {\n    let s = a\n    let i = 0\n    while (i < 2) {\n        s = b\n        i = i + 1\n    }\n    return s\n}').includes('loop L0 (#1: any = p0, #2: f64 = 0.0)'), true)
         // Only the float parameter that a `continue` gives a value of any is boxed: the counter stays a float.
         assertEq(program('export const f = a => {\n    let s = 0\n    let i = 0\n    while (i < 3) {\n        s = s + a\n        i = i + 1\n    }\n    return [s, i]\n}').includes('loop L0 (#1: any = self.#n0, #2: f64 = 0.0)'), true)
+        // So it is where the `continue` stands in an arm of an `if` too.
+        assertEq(program('export const f = a => {\n    let s = 0\n    let i = 0\n    while (i < 3) {\n        i = i + 1\n        if (a === i) { continue }\n        s = s + a\n    }\n    return [s, i]\n}').includes('loop L0 (#1: any = self.#n0, #2: f64 = 0.0)'), true)
+        // One that names a parameter only once another is boxed is boxed after it.
+        assertEq(program('export const f = a => {\n    let s = 0\n    let t = 0\n    let i = 0\n    while (i < 3) {\n        t = s\n        s = a\n        i = i + 1\n    }\n    return [s, t, i]\n}').includes('loop L0 (#1: any = self.#n0, #2: any = self.#n0, #3: f64 = 0.0)'), true)
     },
     // The originals of slice 11c, which the host proof runs against what the lowering makes of them.
     // The records pass: a loop's state that is only read back by its keys is
