@@ -22,7 +22,7 @@ import { fits, ifType, loopType, withLabels, withLocals } from '../../check/scop
 import { any, func, kinds, object, string } from '../../l0/module.f.js'
 import { block, bool, br, call, cast, constant, eq, equal, exact, f64, false_, get, if_, let_, lit, loop, lt, make, match, n, ne, never, next, not, only, product, return_, someTerm, terms, throw_, true_, u } from '../../module.f.js'
 import { asAny, boolean, isAny, isFloat, numbered, numberPath, numeric } from '../numbers/module.f.js'
-import { bindTerm, casts, getOf, isPure, l1Of, linking, lowerThen, okTyped, pure, refuse, settled, signatureOf, standsFor, typeAt, typeHint, values, withoutType } from '../scope/module.f.js'
+import { bindTerm, casts, getOf, isPure, isSpread, l1Of, linking, lowerThen, okTyped, pure, refuse, settled, signatureOf, standsFor, typeAt, typeHint, values, withoutType } from '../scope/module.f.js'
 import { objectBuilderOf, objectBuilt } from '../spread/module.f.js'
 import { arities } from '../../runtime/containers/module.f.js'
 import { show } from '../../print/module.f.js'
@@ -1299,6 +1299,23 @@ const tabled = i => i !== null && i[0] === 'table' ? ['constant', i[1]] : i
  * @type {(i: _Sourced | null) => _Import | null}
  */
 const direct = i => i !== null && i[0] === 'table' ? ['refused', "a read of one of L1's tables in the value of a module constant is not in this slice: a function reads it"] : i
+
+/**
+ * Whether evaluating a value of a module constant may throw: `false` only
+ * for a primitive, a reading, a function, an operation without operands,
+ * and an array or an object of such, without a spread or a computed key.
+ *
+ * @type {(v: Value) => boolean}
+ */
+export const mayThrow = v => {
+    if (!(v instanceof Array) || v.length === 1) { return false }
+    switch (v[0]) {
+        case 'ref': case 'function': { return false }
+        case 'array': { return v[1].some(x => isSpread(x) || mayThrow(x)) }
+        case 'object': { return v[1].some(e => e[0] === '...' || e[1] instanceof Array || mayThrow(e[2])) }
+        default: { return true }
+    }
+}
 
 /**
  * What each binding that the module's statements define stands for, those

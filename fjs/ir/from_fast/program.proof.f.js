@@ -518,6 +518,24 @@ export const proof = {
             'export f',
             '',
         ].join('\n'))
+        // A program keeps a constant that no function reads where its value may throw, and is refused where the
+        // lowering refuses it. A list of values throws nothing, so it is left out.
+        assertEq(program('const u = [1]\nconst k = null.a\nexport const f = a => a'), [
+            'const #c1: any =',
+            '    let root.#c1 = l1.get(Any.null, "a")',
+            '    let rooted.#c1 = Any.root_constant(root.#c1)',
+            '    root.#c1',
+            '',
+            'fn f(p0: any) -> any =',
+            '    p0',
+            '',
+            'fn l1.get(a: any, b: any) -> any =',
+            '    a',
+            '',
+            'export f',
+            '',
+        ].join('\n'))
+        assertEq(assertError(over({}, 'const k = 2n ** 2n\nexport const f = a => a', programRuntime)), '#c0: ** is not in this slice')
         // A function that only a call reads stays inlined.
         assertEq(program('export const f = a => {\n    const g = x => x\n    return g(a)\n}'), 'fn f(p0: any) -> any =\n    p0\n\nexport f\n')
         // A function of the module that calls itself, not last, and that it does not export is a function of the IR, of

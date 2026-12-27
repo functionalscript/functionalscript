@@ -116,6 +116,9 @@ export const proof = {
         assertEq(`${o.e} ${o.l.join()}`, 'boom 1,two')
         const f = /** @type {(y: unknown) => readonly unknown[]} */ (loadThrows(program(`const g = x => { if (x === 'boom') { throw y => [x, y] } return x }\nconst c = g('boom')\nexport default a => [a, c]\n`)))
         assertEq(f(2).join(), 'boom,2')
+        // one that no function reads throws too, itself or in one that it reads
+        assertEq(loadThrows(program('const c = null.length\nexport default a => a\n')), 'TypeError: Cannot convert undefined or null to object')
+        assertEq(loadThrows(program(`${thrower}const c = [g('boom')]\nconst d = [c]\nexport default a => a\n`)), 'boom')
         // a module whose constants make no throw loads
         assertEq(loadThrows(program(`${thrower}const c = g('fine')\nexport default a => [a, c]\n`)), undefined)
     },
