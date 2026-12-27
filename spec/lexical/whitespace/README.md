@@ -20,10 +20,10 @@ CR followed by LF is one line break. Nothing else is trivia.
 
 ## Where Trivia Stands
 
-Trivia may stand between any two tokens, before the first and after the last, and
-it is insignificant there, newlines included, with one exception: a statement
-written without its `;` ends at the newline before the next statement
-([module structure](../../modules/README.md)).
+Trivia may appear between tokens, before the first token, and after the last
+token. It generally does not affect program behavior, except where line
+terminators are syntactically significant
+([where a line break matters](#where-a-line-break-matters)).
 
 ## A Line Break Reads as a Space
 
@@ -60,6 +60,9 @@ FunctionalScript ([functions](../../functions/README.md)):
 
 There the trivia is a line break if a newline of any of the three forms stands
 in it, inside a block comment or not ([comments](../comments/README.md)).
+
+A line break also ends a statement written without its `;`, before the next
+statement ([semicolons and spacing](../../modules/semicolons/README.md)).
 
 ## Line Terminators in Strings
 
