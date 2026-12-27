@@ -6,6 +6,7 @@
 #include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/ioctl.h>
 #include <sys/mman.h>
 #include <sys/wait.h>
 #include <time.h>
@@ -64,7 +65,11 @@ static void fjshost_meet(fjshost_queue *q, uint64_t tasks) {
 static int fjshost_left_alone(fjshost_worker *w) {
     if (w->maker != 0) { return getppid() != w->maker; }
     if (poll(w->ends, w->made, 0) <= 0) { return 0; }
-    for (nfds_t c = 0; c < w->made; c++) { if ((w->ends[c].revents & POLLIN) == 0 && w->ends[c].revents != 0) { return 1; } }
+    // macOS says of a closed end that it can be read too, so a copy's word is told by its byte
+    for (nfds_t c = 0; c < w->made; c++) {
+        int said;
+        if (w->ends[c].revents != 0 && ioctl(w->ends[c].fd, FIONREAD, &said) == 0 && said == 0) { return 1; }
+    }
     return 0;
 }
 

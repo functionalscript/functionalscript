@@ -484,11 +484,12 @@ export const proof = {
         if (compilers.length === 0) { return }
         const path = new URL('./tasks.f.js', import.meta.url).href
         const checked = await programOf(fileURLToPath(path))
-        // a `fork` of the program's own, which makes no copy past the first `FORKS`, and has an alarm end each copy after `ALARM` microseconds, and the program's own process `OWN` after its sixth: the last of those that `reach` works in, three for each command
+        // a `fork` of the program's own, which makes no copy past the first `FORKS`, and has an alarm end each copy after `ALARM` microseconds, and the program's own process `OWN` after its sixth: the last of those that `reach` works in, three for each command; and a `poll` that with `READABLE` says of a closed pipe that it can be read too, as macOS's does
         const forks = [
             '#define _GNU_SOURCE',
             '#include <dlfcn.h>',
             '#include <errno.h>',
+            '#include <poll.h>',
             '#include <signal.h>',
             '#include <stdlib.h>',
             '#include <sys/time.h>',
@@ -507,6 +508,11 @@ export const proof = {
             '    if (pid == 0) { ends(getenv("ALARM")); } else if (made == 6) { ends(getenv("OWN")); }',
             '    return pid;',
             '}',
+            'int poll(struct pollfd *ends, nfds_t n, int wait) {',
+            '    int r = ((int (*)(struct pollfd *, nfds_t, int))dlsym(RTLD_NEXT, "poll"))(ends, n, wait);',
+            '    for (nfds_t k = 0; getenv("READABLE") != NULL && k < n; k++) { if ((ends[k].revents & POLLHUP) != 0) { ends[k].revents |= POLLIN; } }',
+            '    return r;',
+            '}',
             '',
         ].join('\n')
         const count = '120'
@@ -516,12 +522,12 @@ export const proof = {
             const expected = readFileSync(made, 'utf8')
             /** @type {(env: Readonly<Record<string, string>>, ...args: readonly string[]) => readonly [number | null, string, string]} */
             const ran = (env, ...args) => {
-                const { status, stdout, stderr } = spawnSync(exe, [out, ...args], { encoding: 'utf8', env: { ...process.env, ...env } })
+                const { status, stdout, stderr } = spawnSync(exe, [out, ...args], { encoding: 'utf8', env: { ...process.env, ...env }, timeout: 60_000 })
                 return [status, stdout, stderr]
             }
             const alarms = ['0', '1', '300', '1000', '3000', '10000', '30000']
             for (const env of [{ FJS_JOBS: '1' }, { FJS_JOBS: '2' }, { FJS_JOBS: '4' }, { FJS_JOBS: '7' }, {},
-                { FJS_JOBS: '4', FORKS: '0' }, { FJS_JOBS: '4', FORKS: '1' }, ...alarms.map(ALARM => ({ FJS_JOBS: '4', ALARM }))]) {
+                { FJS_JOBS: '4', FORKS: '0' }, { FJS_JOBS: '4', FORKS: '1' }, ...alarms.flatMap(ALARM => [{ FJS_JOBS: '4', ALARM }, { FJS_JOBS: '4', ALARM, READABLE: '1' }])]) {
                 rmSync(out, { force: true })
                 assert.deepEqual(ran(env, count), [0, '', ''], `${cc} ${JSON.stringify(env)}`)
                 // not `equal`, whose words for two texts as long as these take a while
