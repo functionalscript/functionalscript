@@ -4,8 +4,9 @@
 export default ["hello!", 'hello!'];
 ```
 
-A string is written between double or single quotes. The quote is a spelling,
-not part of the value, and every output writes the string between double quotes.
+String literals can use either single or double quotes. The choice of delimiter
+does not affect the string value. When writing strings to FunctionalScript,
+DataJS or JSON output, the compiler uses double quotes.
 
 ## Escape Sequences
 
