@@ -51,6 +51,53 @@ export const proof = {
             rmSync(root, { recursive: true, force: true })
         }
     },
+    // A string of the program's data and one that the host admits into the heap are the same string where their
+    // units are: `===` and `<` of the two, a property of a host's object by a key of the program's data, and the
+    // host's reading of both, each against JavaScript's own.
+    static: () => {
+        const root = mkdtempSync(join(tmpdir(), 'fjs-ir-build-'))
+        try {
+            const input = join(root, 'text.f.js')
+            const output = join(root, 'text.wasm')
+            // long literals, which are static blocks: plain, not ASCII, around the last unit of one byte and the
+            // first of two, a lone surrogate of each half and a pair
+            const texts = /** @type {const} */ ([
+                'a long literal of the program',
+                'caf\u00e9 \u0434\u043b\u0438\u043d\u043d\u0430\u044f \u0441\u0442\u0440\u043e\u043a\u0430',
+                'the edge \u00fe\u00ff\u00ff of a byte',
+                'the edge \u00ff\u0100\u0101 of a byte',
+                'a lone \ud800 high half',
+                'a lone \udc00 low half',
+                'a pair \ud83d\ude00 of halves',
+            ])
+            /** A literal of the source with each unit that is not plain ASCII escaped. @type {(text: string) => string} */
+            const quoted = text => `'${[...Array(text.length).keys()].map(k => text.charCodeAt(k))
+                .map(u => u >= 0x20 && u < 0x7f ? String.fromCharCode(u) : `\\u${u.toString(16).padStart(4, '0')}`).join('')}'`
+            writeFileSync(input, [
+                ...texts.map((text, k) => `const t${k} = ${quoted(text)}`),
+                `export const main = p => [p.o.aLongLiteralKeyOfIt, p.o.anotherLongKeyOfIt, p.x, ${texts.map((_, k) => `[p.x === t${k}, p.x < t${k}, t${k} < p.x, t${k}]`).join(', ')}]`,
+                '',
+            ].join('\n'))
+            succeeds(process.execPath, [at('./main.mjs'), 'build', input, output, '--target', 'wasm'])
+            const { exports: api, host } = loadProgram(contractFactory())(new WebAssembly.Module(readFileSync(output)))
+            const main = /** @type {(x: bigint) => bigint} */ (api.main)
+            const o = /** @type {const} */ ({ anotherLongKeyOfIx: 1, aLongLiteralKeyOfIt: 7, aLongLiteralKeyOfIs: 2 })
+            /** A text with its last unit moved by `d`. @type {(text: string, d: number) => string} */
+            const moved = (text, d) => text.slice(0, -1) + String.fromCharCode(text.charCodeAt(text.length - 1) + d)
+            /** @type {readonly string[]} */
+            const admitted = [
+                ...texts.flatMap(text => [text, moved(text, 1), moved(text, -1), `${text}s`, text.slice(0, -1)]),
+                // what differs from a literal in the unit at the edge or in the half alone
+                'the edge \u00fe\u00ff\u0100 of a byte', 'the edge \u00ff\u00ff\u0101 of a byte', 'a lone \ud801 high half', 'a lone \udbff high half',
+                'a lone \udfff low half', 'a pair \ud83d\ude01 of halves', 'a pair \ud83d of halves', 'a long literal of the progra\u0100', 'b', '',
+            ]
+            for (const x of admitted) {
+                assert.deepEqual(host.take(main(host.own({ x, o }))), [7, undefined, x, ...texts.map(text => [x === text, x < text, text < x, text])])
+            }
+        } finally {
+            rmSync(root, { recursive: true, force: true })
+        }
+    },
     make: () => {
         if (compilers.length === 0) { return }
         const root = mkdtempSync(join(tmpdir(), 'fjs-ir-build-'))

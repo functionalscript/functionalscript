@@ -30,6 +30,7 @@ import { kinds, ref } from '../../l0/module.f.js'
 import { pairsOf, shapesOf } from '../claims/module.f.js'
 import { stock } from '../claims/stock.f.js'
 import { claim as stringClaim } from '../string/claim.f.js'
+import { rep } from '../string/rep.f.js'
 import { patterns, v1EnabledTags } from '../string/short.f.js'
 import { REF_TAG, STATIC_STRING, isStaticStringTerm, DYN_REF, FALSE, KIND, NULL, TRUE, UNDEFINED, blockTerm, isNumberTerm, isRefTerm } from '../box/module.f.js'
 import { debugIface as debugHeap, iface as heap } from '../heap/module.f.js'
@@ -143,12 +144,28 @@ export const iface = {
  */
 export const defines = { name: 'Any', types }
 
+/**
+ * The bytes of a unit of a string as a host reads it in the memory at
+ * `host_units`, and writes it there for `host_string`: a UTF-16 unit, low
+ * byte first. It is the hosts' contract, fixed for every provider (the
+ * owner's decision of 2026-12-26), and it is not what a provider keeps in
+ * its blocks: a provider of strings whose blocks have units of another
+ * width adapts both ways, the units that a host reads and the units that
+ * a host writes for the string that it admits
+ * ([declared-shapes.md](../../../../doc/sasha-gil/ir/declared-shapes.md),
+ * step 7). No such adapter exists yet, so the composition root refuses
+ * such a provider for now.
+ */
+export const hostUnit = /** @type {const} */ (2n)
+
 /** Any with module-data string literals. @type {NonNullable<Module['defines']>} */
 export const heapDefines = {
     ...defines,
     types: [['any', { ...types[0][1], literal: { ...stringLiteral, encoding: {
         carrier: 'i64', staticTag: STATIC_STRING, unitShift: 8n,
         shortTags: v1EnabledTags.map(tag => patterns.filter(([name]) => name === tag)[0][2]),
+        // a static block is laid out as a block of the heap is: String's representation reads both
+        block: { header: rep.header, length: rep.lengthBytes, unit: rep.unit },
     } } }]],
 }
 

@@ -180,6 +180,53 @@ export const proof = {
             exports: ['kind', 'from_f64', 'keep'],
         }
         assertEq(assertError(linkAny(any)({ imports: [], functions: [], exports: [] })), 'the program imports no Any')
+        // A program whose view of Any encodes its literals is linked only with an Any that encodes them so: the
+        // linked module is laid out by Any's own definition, and a program written for another layout is refused.
+        const stock = assertNotNullish(assertNotNullish(anyWithHeap.defines).types[0][1].literal?.encoding)
+        /** @type {(encoding: typeof stock) => Module} */
+        const viewing = encoding => ({
+            imports: l0.map(([k, x]) => k !== 'Any' ? [k, x] : [k, { ...x, types: x.types.map(([type, d]) => [type, { ...d, literal: { ...assertNotNullish(d.literal), encoding } }]) }]),
+            functions: [],
+            exports: [],
+        })
+        assertOk(linkAny(anyWithHeap)(viewing(stock)))
+        assertOk(linkAny(anyWithHeap)(viewing({ ...stock, shortTags: [...stock.shortTags], block: { ...stock.block } })))
+        const relaid = "the program's Any encodes the literals of any otherwise than the Any that it is linked with"
+        for (const other of [
+            { ...stock, block: { ...stock.block, unit: 1n } },
+            { ...stock, block: { ...stock.block, length: 8n } },
+            { ...stock, block: { ...stock.block, header: 8n } },
+            { ...stock, staticTag: stock.staticTag + 8n },
+            { ...stock, unitShift: stock.unitShift + 1n },
+            { ...stock, shortTags: stock.shortTags.slice(0, 2) },
+            { ...stock, shortTags: stock.shortTags.map((tag, k) => k === 1 ? tag + 1n : tag) },
+        ]) {
+            assertEq(assertError(linkAny(anyWithHeap)(viewing(other))), relaid)
+        }
+        // A program that declares the shapes of Any's words is linked with an Any that declares the same, in
+        // whatever order and with `made` spelled or not where it is every owner; one that declares none is of any Any.
+        const shapes = assertNotNullish(assertNotNullish(anyWithHeap.defines).types[0][1].shapes)
+        /** @type {(declared: typeof shapes) => Module} */
+        const shaped = declared => ({ imports: l0.map(([k, x]) => k !== 'Any' ? [k, x] : [k, { ...x, types: x.types.map(([type, d]) => [type, { ...d, shapes: declared }]) }]), functions: [], exports: [] })
+        assertOk(linkAny(anyWithHeap)(shaped(shapes)))
+        assertOk(linkAny(anyWithHeap)(shaped({ owners: shapes.owners, made: [...assertNotNullish(shapes.made).slice(1), assertNotNullish(shapes.made)[0]], free: [...shapes.free.slice(2), shapes.free[1], shapes.free[0]] })))
+        assertOk(linkAny(anyWithHeap)(shaped({ ...shapes, free: [...shapes.free, shapes.free[0]] })))
+        const reshaped = "the program's Any declares other shapes of any than the Any that it is linked with"
+        const [[variant, mask, value]] = shapes.free
+        for (const other of [
+            { ...shapes, free: shapes.free.slice(1) },
+            { ...shapes, free: [...shapes.free, /** @type {const} */ ([variant, mask | 1n, value | 1n])] },
+            { ...shapes, free: [/** @type {const} */ (['number', mask, value]), ...shapes.free.slice(1)] },
+            { ...shapes, made: assertNotNullish(shapes.made).slice(1) },
+            { owners: shapes.owners, free: shapes.free },
+            { ...shapes, owners: [...shapes.owners, assertNotNullish(shapes.made)[0]] },
+        ]) {
+            assertEq(assertError(linkAny(anyWithHeap)(shaped(other))), reshaped)
+        }
+        // an Any that declares none is no Any of a program that declares them
+        assertEq(assertError(linkAny(any)(shaped(shapes))), reshaped)
+        // an Any that encodes none is no Any of a program that reads an encoding
+        assertEq(assertError(linkAny(any)(viewing(stock))), relaid)
         assertEq(assertError(linkAny(any)({
             imports: l0,
             defines: { name: 'T', types: [['cell', { variants: ['a'], carrier: 'i64' }]] },

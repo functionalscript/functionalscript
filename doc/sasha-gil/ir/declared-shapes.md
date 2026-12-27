@@ -479,6 +479,131 @@ not made for that record. A record of one-byte units is refused at
 once, by `put_text`, whose unit from `String.unit` is a `u(16)`. Step 8
 owes a provider that runs.
 
+## Step 7, as built
+
+The layout of a static string's block is declared, and no longer
+spelled in the code that writes the data segment. A literal encoding
+says `block: { header, length, unit }`: the bytes before the units, the
+bytes of the count of units, which are the first of them, and the bytes
+of one unit.
+[`pipeline/literals`](../../../fjs/ir/pipeline/literals/module.f.js)
+writes a block by them, low byte first. Any's encoding takes them from
+String's record, `rep.header`, `rep.lengthBytes` and `rep.unit`, so a
+static block and a block of the heap are one layout, read by the same
+builders.
+
+The header is the length alone (*review*). The checker refuses an
+encoding whose `header` is not its `length`, whose length is not 4 or 8
+bytes or whose unit is not 1 or 2: nothing says what other bytes of a
+header would hold, so the emitters lay out none. That is a limit of the
+static literal encoding as it is today, and none of a record: a record
+of strings may keep more in its header than the count, and then it has
+no static block until the encoding can say those bytes. A proof pins the stock record to it: `rep.length` reads the four
+bytes that `lengthBytes` says, and they are the whole header. An
+encoding that reaches the checker with no `block`, as a declaration that
+no type checked may, is refused there with the same words, and not where
+the block is read.
+
+A string is of UTF-16 units whatever a block's unit is. A literal with a
+unit that the encoding's unit does not hold is no block: the type's
+maker makes it at the start from its UTF-16 units, as every literal of a
+type with no encoding is made. No stock literal goes that way, since the
+stock unit is two bytes. The maker's units stand at an even byte of the
+segment (*review*), also after a block of an odd count of bytes, so a
+host may read them as units of two bytes where they lie; the segment
+itself starts at an aligned address in both targets. The readers of
+today need not that: the JavaScript host reads through a `DataView`, the
+emitted C through `memcpy`, and the C host copies units with `memcpy`.
+The stock segment is the same bytes, since a block is eight-aligned and
+the maker's units were two bytes each.
+
+### The hosts' format and a provider's units
+
+The hosts read and write units two bytes each, low first, at
+`host_units`, and write them so for `host_string`. That is the contract
+of every host, named once as Any's `hostUnit`, and it is fixed (the
+owner's decision of 2026-12-26; the other way was a width that the
+program declares to each host). The JavaScript host takes the width from
+there. The C host's reader and writer are its own C, with `uint16_t`;
+they are not derived, the emitted C asserts nothing of it, and their
+agreement is what the C host's proofs run.
+
+The contract is the hosts', and it is not what a provider keeps in its
+blocks. A provider with blocks of one-byte units and a sound adapter to
+the contract is one that composition is to admit. No adapter exists, so
+the composition root refuses an Any whose static blocks have units of
+another width than the hosts'. That refusal is a gate for the time
+being, and no rule of composition.
+
+What an adapter owes, both ways:
+
+- **Out.** `host_units` answers an address at which the host reads
+  `host_units_length` units of two bytes. A narrow block has no such
+  bytes, so the provider widens it into storage of its own. It says
+  whose that storage is and how long the address stays good, by the
+  calls that a host really makes: the JavaScript reader calls
+  `host_units` and then `host_units_length`, and reads the units after
+  both, so an address that the next call into the program may undo is
+  not enough. Either the address holds across the length's query and
+  every other call that reads and changes nothing, or the reader asks
+  the length first. It also says what a second read before the first is
+  done finds, since a host that walks an object reads keys and values in
+  turn and a function of the host may call the program again.
+- **In.** `host_string` answers a fresh string of so many units, and the
+  host then writes units of two bytes at its `host_units`, which is how
+  the hosts admit every string (`deepAdmitOf` in JavaScript,
+  `fjs_string` in C). A narrow block cannot take those writes, and the
+  provider cannot choose a width before it has seen the units. So
+  admission becomes a protocol with an end: the host writes into wide
+  storage and then says that it is done, and the provider makes the
+  string then, narrow where every unit fits and wide where one does not.
+  Until that end the value is no string that the program may see.
+- **Both targets.** The storage, its ownership and the end of a write
+  are the same contract for the C host and the WebAssembly hosts; the C
+  host holds a pointer into the memory where a JavaScript host holds a
+  view, and neither may outlive a call that can move or reuse the
+  storage.
+
+Step 8 builds this with its provider and shows it in execution: narrow
+storage, the wide fallback, admission from a host and the reading back.
+
+### Where the layout is compared
+
+An importer and the definition cannot differ in a linked program: the
+program's own view of Any is L0's, which says no encoding, and
+`linkAny` replaces it with the selected Any's definition, from which the
+literals are then laid out. So there is one source. A program whose
+view of Any does say an encoding is linked only where it is the selected
+Any's, field for field, the three of `block` among them; otherwise the
+linker refuses it (*review*). `shapes` go the same way: a program that
+declares none is of any Any, and one that declares them is linked only
+with an Any that declares the same owners, the same owners that a seal
+makes and the same words with no address, in whatever order
+(`sameShapes`; *review*). Interface binding compares signatures and the
+makers' carriers, and no field of an encoding or of shapes.
+
+The linker and the composition root run before the checker, so both
+take an encoding that came with no `block`, past its type, without
+reading it: the linker holds it for the same as no other, and the root
+refuses the Any that declares it.
+
+Witnesses: a block of one-byte units and an 8-byte length, with a wide
+literal that goes to the maker at an even byte; the border of a byte,
+`0xff` in a block and `0x100` with the maker; a lone surrogate of each
+half; the checker's refusals, a header that is not the length and an
+encoding with no block among them; the linker's refusals of each field
+that differs; the root's refusal; the stock agreement of the encoding,
+the record and the hosts' unit; and a program on WebAssembly
+([`build/proof.mjs`](../../../fjs/ir/build/proof.mjs)) with seven long
+literals, plain, not ASCII, at each side of the border of a byte, with a
+lone high half, a lone low half and a pair, each compared by `===` and
+`<` with strings that the host admits into the heap, the same text and
+its neighbours, and read back by the host, with a key of the data read
+from an object of the host's, each against JavaScript's own.
+
+The nine short layouts are as they were: nothing of the short tags or
+of `unitShift` changed. The emitted bytes are the same.
+
 ## Step 5, as built in part
 
 Each component states its claim once, in a module of its own that

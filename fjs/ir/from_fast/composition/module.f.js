@@ -11,7 +11,7 @@ import { error, ok } from '../../../types/result/module.f.js'
 import { sameShape } from '../../check/module.f.js'
 import { undeclared } from '../../check/known/module.f.js'
 import { equal } from '../../module.f.js'
-import { hostKinds } from '../../runtime/any/module.f.js'
+import { hostKinds, hostUnit } from '../../runtime/any/module.f.js'
 import { unfit } from '../../runtime/claims/module.f.js'
 import { stock } from '../../runtime/claims/stock.f.js'
 import { checkedWithFunctions, withFunctions } from '../../runtime/functions/stock.f.js'
@@ -47,6 +47,11 @@ export const compose = ({ any, heap, claims }) => {
     // the claims are the selected Any's own, and what it declares for them is well formed
     const unshaped = unfit(claims, def, hostKinds.map(([nibble]) => nibble)) ?? undeclared(def)
     if (unshaped !== null) { return error(`the claims of ${any.component.label}'s word: ${unshaped}`) }
+    // The hosts read and write the units of a string in the memory, a static one's as a heap's, as UTF-16 units of
+    // two bytes. A provider with units of another width is sound with an adapter of both ways and none is built,
+    // so this refusal is a gate for the time being and no rule of composition: it goes when the adapter comes.
+    const unit = def.literal?.encoding?.block.unit ?? hostUnit
+    if (unit !== hostUnit) { return error(`${any.component.label}'s static strings have units of ${unit} bytes, and the hosts read units of ${hostUnit}`) }
     const required = any.requiresTypeOf
     if (required !== null) {
         const fn = heap.module.functions.find(([name]) => name === 'type_of')
