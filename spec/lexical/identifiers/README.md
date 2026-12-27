@@ -31,8 +31,8 @@ a key or a property name, `{ if: 1 }` and `a.default` included.
 
 ## Non-ASCII Keys
 
-A name is written in ASCII. Non-ASCII text stands inside a string, so a
-non-ASCII key is written as one:
+Identifiers use ASCII characters. Property keys containing non-ASCII characters
+can be written as [string literals](../string-escapes/README.md):
 
 ```js
 { "é": 1 }
