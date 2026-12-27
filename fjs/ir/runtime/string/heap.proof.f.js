@@ -9,9 +9,10 @@
 import { assertEq, assertNotNullish, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
 import { check, checkPlain } from '../../check/module.f.js'
 import { lifetime } from '../../lifetime/module.f.js'
-import { codeUnit, definedBy } from '../../module.f.js'
+import { codeUnit, definedBy, equal } from '../../module.f.js'
 import { hookNames, withHeap as anyWithHeap } from '../any/module.f.js'
-import { most, withHeap } from './heap.f.js'
+import { most, withHeap, withHeapOf } from './heap.f.js'
+import { rep } from './rep.f.js'
 
 export const proof = {
     // It imports NaNVM's references, the Heap, the memory and L0's String, defines Any, and exports String's five
@@ -26,6 +27,20 @@ export const proof = {
         assertStructurallySame(withHeap.defines, anyWithHeap.defines)
         const hooks = hookNames
         assertStructurallySame(withHeap.functions.filter(([k]) => hooks.includes(k)), anyWithHeap.functions.filter(([k]) => hooks.includes(k)))
+    },
+    // The stock module is the factory's of the stock record. A representation with blocks of its own makes the
+    // block of a `concat` and of a `substring` itself, with functions of its own, and nothing else differs.
+    made: () => {
+        assertStructurallySame(withHeapOf(rep).functions, withHeap.functions)
+        const own = withHeapOf(rep, {
+            whole: total => rep.fresh(total),
+            part: k => rep.fresh(k),
+            functions: [['own', assertNotNullish(withHeap.functions.find(([k]) => k === 'put'))[1]]],
+        })
+        assertEq(own.functions.map(([k]) => k).join(), [...withHeap.functions.map(([k]) => k), 'own'].join())
+        const differing = own.functions.filter(([k, f], j) => k === 'own' || !equal(f.body, withHeap.functions[Number(j)][1].body)).map(([k]) => k)
+        assertEq(differing.join(), 'concat,substring,own')
+        assertOk(checkPlain(own))
     },
     // Both stages type every function. `length` and `concat` do not fail, since a forged box and a sum past what a
     // block holds are misuses; `unit` and `substring` fail outside the string, as L0's do.

@@ -87,7 +87,8 @@ export const literalsIn = m => {
         const block = !made && tag === undefined
         /** @type {readonly number[]} */
         const payload = made ? bytesOf(units)
-            : tag === undefined ? [...lowFirst(Number(encoding.block.length))(units.length), ...units.flatMap(lowFirst(width))]
+            // the bytes of the header past its length are zero: the checker takes a header of the length's bytes or of 8
+            : tag === undefined ? [...lowFirst(Number(encoding.block.length))(units.length), ...lowFirst(Number(encoding.block.header - encoding.block.length))(0), ...units.flatMap(lowFirst(width))]
             : []
         const bits = made ? null
             : tag === undefined ? encoding.staticTag
