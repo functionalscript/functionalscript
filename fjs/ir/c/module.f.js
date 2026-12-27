@@ -1188,8 +1188,8 @@ const initSize = 500
  * `init`, which evaluates each constant of the module that is not `known`, in its order, into
  * its statics, its trap sites named for the constant, and sets a guarded
  * constant's `ready` flag after it. Past {@link initSize} statements, it
- * calls functions that do so, `fjs_init_0` first, each for the constants
- * after the one before it.
+ * calls functions that do so, `fjsp_0` first, each for the constants after
+ * the one before it. An export starts with `fjs_`, so none has such a name.
  *
  * @type {(env: _Env, constants: Checked['constants'], known: OrderedMap<Known>) => string}
  */
@@ -1209,8 +1209,8 @@ const initText = (env, constants, known) => {
     const parts = toArray(concat(full)([last]))
     if (parts.length === 1) { return blockText('void fjs_init(void)', last, []) }
     return [
-        ...parts.map((code, k) => blockText(`static __attribute__((noinline)) void fjs_init_${k}(void)`, code, [])),
-        blockText('void fjs_init(void)', none, parts.map((_, k) => `fjs_init_${k}();`)),
+        ...parts.map((code, k) => blockText(`static __attribute__((noinline)) void fjsp_${k}(void)`, code, [])),
+        blockText('void fjs_init(void)', none, parts.map((_, k) => `fjsp_${k}();`)),
     ].join('\n\n')
 }
 

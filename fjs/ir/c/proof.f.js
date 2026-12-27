@@ -1765,7 +1765,7 @@ export const proof = {
     // Past a size, `init` calls functions that evaluate the constants in their order, each with locals of its own.
     sums: () => {
         const text = body(modules.sums)
-        const parts = text.split('\nstatic __attribute__((noinline)) void fjs_init_').slice(1)
+        const parts = text.split('\nstatic __attribute__((noinline)) void fjsp_').slice(1)
         assertEq(parts.length, 3)
         const [first, second, third] = parts
         assert(first.startsWith('0(void) {\n    double v0_B;\n') && !second.includes('    double '), text)
@@ -1774,7 +1774,7 @@ export const proof = {
         assertEq(at.flatMap(x => x).length, 1_100)
         assert(at[0][at[0].length - 1].startsWith('    fjsc_496_s496 = ') && at[2][0].startsWith('    fjsc_997_s997 = '), text)
         assertEq(at[1][0], `    fjsc_${at[0].length}_s${at[0].length} = (fjsc_${at[0].length - 1}_s${at[0].length - 1} + 1.0);`)
-        assert(third.endsWith('\n}\n\nvoid fjs_init(void) {\n    fjs_init_0();\n    fjs_init_1();\n    fjs_init_2();\n}\n'), third)
+        assert(third.endsWith('\n}\n\nvoid fjs_init(void) {\n    fjsp_0();\n    fjsp_1();\n    fjsp_2();\n}\n'), third)
     },
     refusals: {
         units: () => {

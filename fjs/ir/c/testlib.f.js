@@ -340,12 +340,12 @@ export const hinted = {
 /** The constants of {@link sums}: as many statements of `init` as make it three functions of C. */
 const sumsLength = 1_100
 
-/** Constants that each read the one before them, so many that `init` is several functions of C, and functions that read the ones at the ends of these. @type {Module} */
+/** Constants that each read the one before them, so many that `init` is several functions of C, and functions that read the ones at the ends of these, one with a name like that of a part of `init`. @type {Module} */
 export const sums = {
     imports: [],
     constants: generate(sumsLength, k => /** @type {const} */ ([`s${k}`, { type: f64, value: k === 0 ? block('B', f64, br('B', lit(f64, 1))) : add(own_(`s${k - 1}`), lit(f64, 1)) }])),
-    functions: ['s0', 's496', 's497', 's996', 's997', `s${sumsLength - 1}`].map(x => /** @type {const} */ ([`read_${x}`, fn([], f64, () => own_(x))])),
-    exports: ['read_s0', 'read_s496', 'read_s497', 'read_s996', 'read_s997', `read_s${sumsLength - 1}`],
+    functions: ['s0', 's496', 's497', 's996', 's997', `s${sumsLength - 1}`].map(x => /** @type {const} */ ([x === 's0' ? 'init_0' : `read_${x}`, fn([], f64, () => own_(x))])),
+    exports: ['init_0', 'read_s496', 'read_s497', 'read_s996', 'read_s997', `read_s${sumsLength - 1}`],
 }
 
 /** Each module that the C emitter takes and its proofs run, by its name. */
