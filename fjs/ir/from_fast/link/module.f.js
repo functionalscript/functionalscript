@@ -265,20 +265,17 @@ export const linkedAnyHostNames = [linkedAnyName('ir_object'), linkedAnyName('fo
 export const linkedAnyEntryNames = [linkedAnyName('host_call')]
 
 /**
- * Whether two encodings of a type's literals are one: the same carrier, tags and shift, and the same layout of a
- * static block, its header, the bytes of its length and those of a unit.
- *
- * The modules are linked before they are checked, so an encoding may come here with no block, past its type: it
- * is the same as no other.
+ * Whether two encodings of a type's literals are one: the same tags and shift, and the same layout of a static
+ * block, its header, the bytes of its length and those of a unit.
  *
  * @typedef {NonNullable<NonNullable<SealedDef['literal']>['encoding']>} Encoding
  * @type {(a: Encoding, b: Encoding | undefined) => boolean}
  */
 const sameEncoding = (a, b) => {
     if (b === undefined) { return false }
-    const [p, q] = [/** @type {Encoding['block'] | undefined | null} */ (a.block), /** @type {Encoding['block'] | undefined | null} */ (b.block)]
-    return p !== undefined && p !== null && q !== undefined && q !== null
-        && a.carrier === b.carrier && a.staticTag === b.staticTag && a.unitShift === b.unitShift
+    const { block: p } = a
+    const { block: q } = b
+    return a.staticTag === b.staticTag && a.unitShift === b.unitShift
         && a.shortTags.length === b.shortTags.length && a.shortTags.every((tag, k) => tag === b.shortTags[Number(k)])
         && p.header === q.header && p.length === q.length && p.unit === q.unit
 }

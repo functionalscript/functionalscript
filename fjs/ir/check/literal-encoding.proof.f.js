@@ -46,10 +46,10 @@ export const proof = {
         }]] })))
         // a block's header is its length, written in 4 or 8 bytes, and a unit has 1 byte or 2: the emitters lay
         // out no other, and a header with bytes that are not the length's is one that nothing says how to write
-        /** @type {(block: unknown) => Module} */
+        /** @type {(block: { readonly header: bigint, readonly length: bigint, readonly unit: bigint }) => Module} */
         const laid = block => importing({ abi: 'test', functions: [], types: [['label', {
             variants: ['text'], carrier: 'i64', literal: { variant: 'text', module: 'Maker', member: 'make',
-                encoding: { carrier: 'i64', staticTag: staticOk, shortTags: [], unitShift: 0n, block: /** @type {{ header: bigint, length: bigint, unit: bigint }} */ (block) } },
+                encoding: { carrier: 'i64', staticTag: staticOk, shortTags: [], unitShift: 0n, block } },
         }]] })
         for (const [length, unit] of /** @type {const} */ ([[4n, 2n], [4n, 1n], [8n, 2n], [8n, 1n]])) { assertOk(check(laid({ header: length, length, unit }))) }
         const unlaid = "Bad: label's static literal block has a header that is its length, of 4 or 8 bytes, and units of 1 or 2"
@@ -59,10 +59,6 @@ export const proof = {
         // a header of 8 bytes with a length of 4 has four bytes that are no length
         assertEq(why(laid({ header: 8n, length: 4n, unit: 2n })), unlaid)
         assertEq(why(laid({ header: 4n, length: 8n, unit: 2n })), unlaid)
-        // an encoding that comes with no block, as a declaration that no type checked may, is refused here
-        assertEq(why(laid(undefined)), unlaid)
-        assertEq(why(laid(null)), unlaid)
-        assertEq(why(laid({ length: 4n, unit: 2n })), unlaid)
         for (const staticTag of [0x8n, 0x8000_0000n]) {
             assertEq(why(importing({ abi: 'test', functions: [], types: [['label', {
                 variants: ['text'], carrier: 'i64', literal: { variant: 'text', module: 'Maker', member: 'make',

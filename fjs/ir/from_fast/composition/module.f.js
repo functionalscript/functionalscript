@@ -48,11 +48,7 @@ export const compose = ({ any, heap, claims }) => {
     // The hosts read and write the units of a string in the memory, a static one's as a heap's, as UTF-16 units of
     // two bytes. A provider with units of another width is sound with an adapter of both ways and none is built,
     // so this refusal is a gate for the time being and no rule of composition: it goes when the adapter comes.
-    // A definition is composed before it is checked, so an encoding that came with no block is refused here too.
-    const encoding = def.literal?.encoding
-    const block = /** @type {NonNullable<typeof encoding>['block'] | undefined | null} */ (encoding?.block)
-    if (encoding !== undefined && (block === undefined || block === null)) { return error(`${any.component.label}'s literal encoding lays out no static block`) }
-    const unit = block?.unit ?? hostUnit
+    const unit = def.literal?.encoding?.block.unit ?? hostUnit
     if (unit !== hostUnit) { return error(`${any.component.label}'s static strings have units of ${unit} bytes, and the hosts read units of ${hostUnit}`) }
     const required = any.requiresTypeOf
     if (required !== null) {

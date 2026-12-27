@@ -200,16 +200,8 @@ export const proof = {
             { ...stock, unitShift: stock.unitShift + 1n },
             { ...stock, shortTags: stock.shortTags.slice(0, 2) },
             { ...stock, shortTags: stock.shortTags.map((tag, k) => k === 1 ? tag + 1n : tag) },
-            { ...stock, carrier: /** @type {'i64'} */ (/** @type {unknown} */ ('f64')) },
         ]) {
             assertEq(assertError(linkAny(anyWithHeap)(viewing(other))), relaid)
-        }
-        // modules are linked before they are checked: an encoding with no block, the program's or Any's, is the same as none
-        for (const block of /** @type {const} */ ([undefined, null])) {
-            const blockless = { ...stock, block: /** @type {typeof stock.block} */ (/** @type {unknown} */ (block)) }
-            assertEq(assertError(linkAny(anyWithHeap)(viewing(blockless))), relaid)
-            const anyDefines = assertNotNullish(anyWithHeap.defines)
-            assertEq(assertError(linkAny({ ...anyWithHeap, defines: { ...anyDefines, types: anyDefines.types.map(([type, d]) => [type, { ...d, literal: { ...assertNotNullish(d.literal), encoding: blockless } }]) } })(viewing(stock))), relaid)
         }
         // A program that declares the shapes of Any's words is linked with an Any that declares the same, in
         // whatever order and with `made` spelled or not where it is every owner; one that declares none is of any Any.

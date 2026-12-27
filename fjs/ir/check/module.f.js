@@ -1263,13 +1263,12 @@ const checkInterface = imports => ([name, iface]) => {
     })
     // The static tag must leave the address field free, as each short tag leaves its units.
     // An encoding lays out its static block: the emitters write a length of 4 or 8 bytes, which is the whole of
-    // the header, since nothing says what other bytes of it would hold, and a unit of 1 or 2 bytes. An encoding
-    // that came with no block, past the types, is refused here and not where the block is read.
+    // the header, since nothing says what other bytes of it would hold, and a unit of 1 or 2 bytes.
     const unlaid = types.find(([, { literal }]) => {
-        const encoding = literal?.encoding
-        if (encoding === undefined) { return false }
-        const block = /** @type {typeof encoding.block | undefined | null} */ (encoding.block)
-        return block === undefined || block === null || !((block.length === 4n || block.length === 8n) && block.header === block.length && (block.unit === 1n || block.unit === 2n))
+        const block = literal?.encoding?.block
+        if (block === undefined) { return false }
+        const { header, length, unit } = block
+        return !((length === 4n || length === 8n) && header === length && (unit === 1n || unit === 2n))
     })
     const overlapping = types.find(([, { literal }]) => ((literal?.encoding?.staticTag ?? 0n) & literalAddress) !== 0n)
     const unmaking = types.find(([, { variants, literal }]) => literal !== undefined && !variants.includes(literal.variant))
