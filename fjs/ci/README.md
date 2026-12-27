@@ -27,8 +27,9 @@ Only after it passes can the job check out the repository to publish its own
 success. A `package` hit skips both `pack` and the consumer; a miss runs both,
 whatever `node` does. The two no longer wait for the source checks.
 
-The three ARM platform jobs run Node's JS-only entry
-(`node --test ./fjs/emergent_testing/js-only.mjs`). The Deno and Bun jobs run
+The three ARM platform jobs run the host proofs in four processes at once
+(`node --test --test-concurrency=4 ./fjs/emergent_testing/js-only-parts/*.mjs`).
+The four entries split one list of proofs, so each proof runs once. The Deno and Bun jobs run
 `fjs-only.mjs` through their native runners without coverage. Bun allows 30 seconds per
 test because parser stress proofs can exceed its default five seconds. `node`
 runs the full authored FJS suite via `npm start t`, using the built-in reporter

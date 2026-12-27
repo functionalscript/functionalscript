@@ -86,7 +86,7 @@ export const proof = {
             [
                 `actions/setup-node@${actions['actions/setup-node']}`,
                 `actions/checkout@${actions['actions/checkout']}`,
-                'node --test ./fjs/emergent_testing/js-only.mjs',
+                'node --test --test-concurrency=4 ./fjs/emergent_testing/js-only-parts/*.mjs',
             ])
         assertEq(entry(assertNotNullish(steps[0]), 'with')?.['node-version'], node)
     },

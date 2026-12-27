@@ -8,7 +8,7 @@
 
 import { strict as assert } from 'node:assert'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -97,6 +97,28 @@ export const proof = /** @type {const} */ ({
         } finally {
             rmSync(root, { recursive: true, force: true })
         }
+    },
+    // Every proof belongs to exactly one of the entries that run together.
+    hostParts: () => {
+        if (runtime !== 'node') return
+        withFixture(root => {
+            const names = Array.from({ length: 9 }, (_, i) => `CASE_${i}_`)
+            const cases = names.map(name => `${name}: () => console.log("${name}")`)
+            writeFixture(root, {
+                'a/proof.mjs': `export const proof = { ${cases.slice(0, 5).join(', ')} }`,
+                'b/proof.mjs': `export const proof = { ${cases.slice(5).join(', ')} }`,
+            })
+            const parts = new URL('../js-only-parts/', import.meta.url)
+            const entries = readdirSync(parts).map(name => fileURLToPath(new URL(name, parts)))
+            const passed = invoke(root, [...flags, ...entries])
+            assert.equal(passed.status, 0, passed.output)
+            for (const name of names) {
+                assert.equal(passed.output.split(`${name}\n`).length - 1, 1, passed.output)
+            }
+            writeFixture(root, { 'c/proof.mjs': 'throw Error("IMPORT_FAILURE")' })
+            const failed = invoke(root, [...flags, ...entries])
+            assert.notEqual(failed.status, 0, failed.output)
+        })
     },
     oneDirectory: () => withFixture(root => {
         writeFixture(root, {

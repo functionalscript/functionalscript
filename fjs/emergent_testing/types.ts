@@ -389,3 +389,12 @@ export type Reporter<O extends Operation> = LeafReporter<O> & {
 
 /** @internal */
 export type _TestAndPath = readonly [Path, TestEntry]
+
+/** One of `count` disjoint shares of a suite's leaves, `index` from zero. */
+export type Part = {
+    readonly index: number
+    readonly count: number
+}
+
+/** A leaf and the path of the module it is in. */
+export type _ModuleLeaf = readonly [string, _TestAndPath]

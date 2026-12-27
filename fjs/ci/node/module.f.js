@@ -44,6 +44,12 @@ const tscVersionStep = environmentVersionStep(
     'tsc --version', `Version ${typescript.version}`)
 
 /**
+ * The host proofs in four processes at once. Each entry holds a fourth of the
+ * proofs. Node's default runs fewer files at once than the machine has cores.
+ */
+export const hostProofs = /** @type {const} */ ('node --test --test-concurrency=4 ./fjs/emergent_testing/js-only-parts/*.mjs')
+
+/**
  * The Windows platform jobs run host-JS proofs from the checked-out source.
  * No global CLI or runtime dependencies are needed; Node supplies the host.
  *
@@ -51,7 +57,7 @@ const tscVersionStep = environmentVersionStep(
  */
 export const platformNodeSteps = () => [
     install(installNode()),
-    test({ run: 'node --test ./fjs/emergent_testing/js-only.mjs' }),
+    test({ run: hostProofs }),
 ]
 
 /** Only the repository's permitted CI runs publish module successes. @type {string} */

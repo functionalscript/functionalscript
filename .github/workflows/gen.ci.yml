@@ -403,7 +403,7 @@
           "continue-on-error": true
         },
         {
-          "run": "mise exec -- node --test ./fjs/emergent_testing/js-only.mjs",
+          "run": "mise exec -- node --test --test-concurrency=4 ./fjs/emergent_testing/js-only-parts/*.mjs",
           "shell": "bash",
           "if": "steps.init.outputs.hit-suite != 'true'"
         },
@@ -632,7 +632,7 @@
           "continue-on-error": true
         },
         {
-          "run": "mise exec -- node --test ./fjs/emergent_testing/js-only.mjs",
+          "run": "mise exec -- node --test --test-concurrency=4 ./fjs/emergent_testing/js-only-parts/*.mjs",
           "shell": "bash",
           "if": "steps.init.outputs.hit-suite != 'true'"
         },
@@ -873,7 +873,7 @@
           "continue-on-error": true
         },
         {
-          "run": "mise exec -- node --test ./fjs/emergent_testing/js-only.mjs",
+          "run": "mise exec -- node --test --test-concurrency=4 ./fjs/emergent_testing/js-only-parts/*.mjs",
           "shell": "bash",
           "if": "steps.init.outputs.hit-suite != 'true'"
         },

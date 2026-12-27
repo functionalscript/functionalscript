@@ -117,6 +117,17 @@ bun test ./fjs/emergent_testing/fjs-only.mjs
 bun test ./fjs/emergent_testing/js-only.mjs
 ```
 
+The host proofs take minutes, most of them in a few modules. The entries in
+`js-only-parts/` split them, leaf by leaf, into four parts that Node runs in
+processes of their own:
+
+```sh
+node --test --test-concurrency=4 ./fjs/emergent_testing/js-only-parts/*.mjs
+```
+
+Each proof is in exactly one part, so run the four together. Every process
+imports all host proof modules, so for a small subtree `js-only.mjs` is faster.
+
 Pass the explicit file path (including `./` for Bun). These filenames avoid
 native default test discovery, so `node --test`, `deno test` and `bun test`
 continue to discover only the combined `all.test.mjs` entry. Do not pass the

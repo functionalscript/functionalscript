@@ -38,7 +38,7 @@ const fetchCache = /** @type {const} */ ('git fetch --depth 1 origin build-cache
 const nodeVersion = /** @type {const} */ ({ run: 'test "$(mise exec -- node --version)" = "v26.13.0"' })
 const tscVersion = /** @type {const} */ ({ run: 'test "$(mise exec -- tsc --version)" = "Version 7.0.2"' })
 const install = /** @type {const} */ ({ run: 'mise exec -- npm ci' })
-const suite = /** @type {const} */ ({ run: 'mise exec -- node --test ./fjs/emergent_testing/js-only.mjs' })
+const suite = /** @type {const} */ ({ run: 'mise exec -- node --test --test-concurrency=4 ./fjs/emergent_testing/js-only-parts/*.mjs' })
 const compile = /** @type {const} */ ({ run: 'mise exec -- npm start compile' })
 const deps = /** @type {const} */ ({ run: 'mise exec -- npm start deps', shell: 'bash', 'continue-on-error': true })
 const tsc = /** @type {const} */ ({ run: 'mise exec -- tsc' })
@@ -280,7 +280,7 @@ export const proof = /** @type {const} */ ({
             { run: 'test "$(mise exec -- wasmer --version)" = "wasmer 7.5.0"' },
             { run: 'test "$(mise -E spidermonkey exec -- js --version)" = "JavaScript-C153.8.0"' },
             install, { run: 'cargo test' }, { run: 'cargo clippy -- -D warnings' },
-            suite, { run: 'node --test ./fjs/emergent_testing/js-only.mjs' },
+            suite, { run: 'node --test --test-concurrency=4 ./fjs/emergent_testing/js-only-parts/*.mjs' },
             { run: 'mise -E spidermonkey exec -- npm run sm c' }, { run: 'mise -E spidermonkey exec -- npm run sm t' },
         ], 'ubuntu-arm')
         assertEq(stepWith(source, rustVersion.run).if, "steps.init.outputs.hit-rust != 'true'")
@@ -292,7 +292,7 @@ export const proof = /** @type {const} */ ({
         assertEq(stepWith(source, 'mise -E spidermonkey exec -- npm run sm c').if, "steps.init.outputs.hit-spidermonkey-compile != 'true'")
         assertEq(stepWith(source, 'mise -E spidermonkey exec -- npm run sm t').if, "steps.init.outputs.hit-spidermonkey-suite != 'true'")
         assertEq(stepWith(source, install.run).if, "steps.init.outputs.hit-suite != 'true'")
-        assertEq(stepWith(source, 'node --test ./fjs/emergent_testing/js-only.mjs').if, "steps.init.outputs.hit-suite != 'true'")
+        assertEq(stepWith(source, 'node --test --test-concurrency=4 ./fjs/emergent_testing/js-only-parts/*.mjs').if, "steps.init.outputs.hit-suite != 'true'")
         assertEq(source.steps.filter(step => step.run === 'mise exec -- npm start ci report suite').length, 1)
     },
     // The self-compile check is its own check, named by its terminal
