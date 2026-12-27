@@ -90,13 +90,14 @@ export const l1Coerce = {
 
 /**
  * The signatures of L1's `get`, which slice 10a lowers over `l1Runtime`.
- * `stringEquals` and `stringIndex` are among them so `get` can call them.
+ * `stringEquals` and `stringIndex` are among them so `getOther` can call them, and it so `get` can.
  *
  * @type {Readonly<Record<string, Signature>>}
  */
 export const l1Get = {
     stringEquals: signature(any2, bool),
     stringIndex: signature([['s', any]], f64),
+    getOther: signature([['a', any], ['k', any]], any),
     get: signature([['a', any], ['k', any]], any),
 }
 

@@ -35,7 +35,7 @@ import {
     bitwiseOr as bitwiseOrBody, bitwiseXor as bitwiseXorBody, call as callBody, charCodeAt as charCodeAtBody,
     divide as divideBody, encodeUriComponent as encodeUriComponentBody, every as everyBody,
     exponentiate as exponentiateBody, filter as filterBody, fromCharCode as fromCharCodeBody,
-    functionText as functionTextBody, get as getBody, greaterThan as greaterThanBody,
+    functionText as functionTextBody, get as getBody, getOther as getOtherBody, greaterThan as greaterThanBody,
     greaterThanOrEqual as greaterThanOrEqualBody, lessThan as lessThanBody, lessThanOrEqual as lessThanOrEqualBody,
     mathAbs as mathAbsBody, mathCeil as mathCeilBody, mathClz32 as mathClz32Body, mathFloor as mathFloorBody,
     mathFround as mathFroundBody, mathImul as mathImulBody, mathLog2 as mathLog2Body, mathMax as mathMaxBody,
@@ -107,6 +107,7 @@ export const flatMethod = flatMethodBody
 export const fromCharCode = fromCharCodeBody
 export const functionText = functionTextBody
 export const get = getBody
+export const getOther = getOtherBody
 export const greaterThan = greaterThanBody
 export const greaterThanOrEqual = greaterThanOrEqualBody
 export const hasEntry = hasEntryBody
