@@ -62,7 +62,7 @@ import { bindTerm, castCall, getOf, hasFunction, isPure, isSpread, l1Of, letIn, 
 import { components, compose } from './composition/module.f.js'
 import { iface as arraysIface } from '../runtime/containers/module.f.js'
 import { linkedName, uses } from './link/module.f.js'
-import { aloneSteps, programSteps, through } from './link/chain/module.f.js'
+import { aloneSteps, linkedBy, programSteps } from './link/chain/module.f.js'
 import { show } from '../print/module.f.js'
 import { fromUnitTerm, localOf, paramsOf, tags, viewFunctions, viewTerm } from './view/module.f.js'
 import { lengthOf, logicalChoice } from '../../js/ast/module.f.js'
@@ -1821,7 +1821,7 @@ const lowerLoops = (signatures, runtime) => ({ statements, exit }, imports) => {
     // selects the debug heap (checkedPaged, or the counted arena under `paged: false`),
     // since checkedWithFunctions asks Heap.type_of.
     /** @type {(l1: Module) => (m: Module) => (selected: Providers) => Result<Module, string>} */
-    const linkProgram = l1 => m => selected => through(programSteps(l1, selected, irArrays))(m)
+    const linkProgram = l1 => m => selected => linkedBy(programSteps(l1, selected, irArrays))(m)
     /** The functions, lowered with none of what `avoided` names, keeping those of `prior`. @type {(avoided: readonly string[], prior: OrderedMap<_Reading<Fn>>) => Result<_Made, string>} */
     const round = (avoided, prior) => {
         const outlineNames = refsOf(outlines.flatMap(([k, f]) => avoided.includes(k) ? [] : [/** @type {const} */ ([f, k])]))
@@ -1945,7 +1945,7 @@ export const lower = (signatures, runtime = null) => (fast, imports = []) => map
  */
 export const linkAlone = (options = {}) => m => {
     /** @type {(selected: Providers) => Result<Module, string>} */
-    const linkModule = selected => through(aloneSteps(selected))(m)
+    const linkModule = selected => linkedBy(aloneSteps(selected))(m)
     const linked = okThen(linkModule)(compose(components(options)))
     return linked[0] === 'error' ? error(withoutBracketBody(linked[1])) : linked
 }

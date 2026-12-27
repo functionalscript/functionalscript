@@ -98,7 +98,7 @@ const under = (stage, r) => {
 }
 
 /** The steps `steps` in their order over `first`, up to the first that refuses. @type {<T>(steps: readonly Step<T>[], first: Result<T, Refusal>) => Result<T, Refusal>} */
-const through = (steps, first) => steps.reduce((r, [stage, step]) => {
+export const through = (steps, first) => steps.reduce((r, [stage, step]) => {
     const [tag, value] = r
     return tag === 'error' ? r : under(stage, step(value))
 }, first)

@@ -8,7 +8,7 @@ import { l0 } from '../../../l0/module.f.js'
 import { f64, fn } from '../../../module.f.js'
 import { components, compose } from '../../composition/module.f.js'
 import { linkAlone } from '../../module.f.js'
-import { aloneSteps, programSteps, through } from './module.f.js'
+import { aloneSteps, linkedBy, programSteps } from './module.f.js'
 
 const selected = assertOk(compose(components({})))
 
@@ -31,19 +31,19 @@ export const proof = {
     },
     // A program goes through every step: its export is there, in its bracket, with what the runtime gives a host.
     program: () => {
-        const linked = assertOk(through(programSteps(l1, selected, false))(program))
+        const linked = assertOk(linkedBy(programSteps(l1, selected, false))(program))
         assertEq(linked.exports[0], 'f')
         assertEq(linked.exports.includes('heap.root'), true)
         assertEq(linked.functions.some(([k]) => k === 'bracket.body.f'), true)
     },
     // A module alone goes through its steps, as `linkAlone` runs them.
-    alone: () => assertStructurallySame(assertOk(through(aloneSteps(selected))(program)), assertOk(linkAlone({})(program))),
+    alone: () => assertStructurallySame(assertOk(linkedBy(aloneSteps(selected))(program)), assertOk(linkAlone({})(program))),
     // The steps run in their order, each on what the one before made, and none runs after a refusal, whose text is the step's own.
-    through: () => {
+    linkedBy: () => {
         /** @type {(k: string) => Step<Module>} */
         const adds = k => [k, m => ['ok', { ...m, exports: [...m.exports, k]}]]
-        assertStructurallySame(assertOk(through([adds('a'), adds('b')])(program)).exports, ['f', 'a', 'b'])
-        assertEq(assertError(through([adds('a'), ['no', () => ['error', 'refused']], ['never', () => ['error', 'late']]])(program)), 'refused')
-        assertEq(assertOk(through([])(program)), program)
+        assertStructurallySame(assertOk(linkedBy([adds('a'), adds('b')])(program)).exports, ['f', 'a', 'b'])
+        assertEq(assertError(linkedBy([adds('a'), ['no', () => ['error', 'refused']], ['never', () => ['error', 'late']]])(program)), 'refused')
+        assertEq(assertOk(linkedBy([])(program)), program)
     },
 }

@@ -46,9 +46,10 @@
  * @import { Providers } from '../../composition/types.ts'
  */
 
-import { ok, okThen } from '../../../../types/result/module.f.js'
+import { error, ok } from '../../../../types/result/module.f.js'
 import { guardLate } from '../../../check/module.f.js'
 import { inline } from '../../../inline/module.f.js'
+import { through } from '../../../pipeline/module.f.js'
 import { records } from '../../../records/module.f.js'
 import { literals } from '../../literals/module.f.js'
 import { whole } from '../../whole/module.f.js'
@@ -99,5 +100,10 @@ export const aloneSteps = selected => {
     ]
 }
 
-/** A module through every step, or the refusal of the first step that refuses it. @type {(steps: readonly Step<Module>[]) => (m: Module) => Result<Module, string>} */
-export const through = steps => m => steps.reduce((r, [, run]) => okThen(run)(r), /** @type {Result<Module, string>} */ (ok(m)))
+/** A module through every step, or the refusal of the first step that refuses it, as that step's own text. @type {(steps: readonly Step<Module>[]) => (m: Module) => Result<Module, string>} */
+export const linkedBy = steps => m => {
+    const [tag, value] = through(steps, ok(m))
+    if (tag === 'ok') { return ok(value) }
+    const [, reason] = value
+    return error(reason)
+}
