@@ -344,8 +344,16 @@ const convert = (sealed, vals, from, to) => {
 /** The env of the terms after `taken` more names. @type {(env: _Env, taken: number) => _Env} */
 const after = (env, taken) => taken === 0 ? env : { ...env, next: env.next + taken }
 
-/** The env of the statements one level in, as an arm's are. @type {(env: _Env) => _Env} */
-const deeper = env => ({ ...env, indent: `${env.indent}    ` })
+/**
+ * The most spaces before a line. Were every level indented, a chain of
+ * arms, as a long `switch` and early `return`s are, would have more spaces
+ * than C: as the square of its length, all of it counted by the budgets of
+ * the text.
+ */
+const widest = /** @type {const} */ (32)
+
+/** The env of the statements one level in, as an arm's are: indented by four more spaces, up to {@link widest}. @type {(env: _Env) => _Env} */
+const deeper = env => env.indent.length < widest ? { ...env, indent: `${env.indent}    ` } : env
 
 /**
  * The first number of each group of `sizes`, numbered in order from `start`
