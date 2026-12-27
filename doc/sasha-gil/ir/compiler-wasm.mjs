@@ -41,7 +41,9 @@ function take(stage, result) {
 const source = name => take(name, sourceOf(readFileSync(name, 'utf8')))
 const errors = take('errors', errorTable(source('fjs/wasm/runtime/l1/error/module.f.js').fast))
 const l1 = take('L1 source', readL1())
-const base = l1Runtime(errors)
+// The types that the lowering carries are taken as they are, as `fjs/ir/build` takes them: the
+// `check` stage reads the whole module after.
+const base = /** @type {const} */ ({ ...l1Runtime(errors), trusted: true })
 // Inlining is bounded: a call of a helper of the module whose body inlined has more nodes
 // than the function's limit is a call of the helper's own IR function. Each function starts
 // at `startLimit`, or at `--inline-limit N` given anywhere among the arguments; a function
