@@ -79,6 +79,20 @@ const memoryOf = (name, args) => call('Memory', name, args)
 /** The address `offset` bytes past `base`, which the mask keeps a `u(32)`. @type {(base: Term, offset: Term) => Term} */
 const past = (base, offset) => and(add(base, offset), n(0xFFFF_FFFFn))
 
+/**
+ * The stores at `to` of the units of a short box of `tag`, from its
+ * {@link fields}, in their order: `store` writes one of them, and each
+ * takes `size` bytes. `fields` lists the tags in the order of `allTags`.
+ *
+ * @type {(size: bigint, store: StringRep['store']) => (to: Term, b: Term, tag: ShortTag) => Term}
+ */
+export const storesOf = (size, store) => (to, b, tag) => {
+    const [, shifts, mask, of] = fields[Number(allTags.indexOf(tag))]
+    return shifts.reduceRight(
+        (rest, shift, k) => let_(`unit${k}`, store(k === 0 ? to : past(to, n(size * BigInt(k))), of(and(shr(b, n(shift)), n(mask)))), () => rest),
+        make([]))
+}
+
 /** The string whose box is the bits `b`. @type {(b: Term) => Term} */
 const boxed = b => seal(string, b)
 
@@ -167,20 +181,6 @@ export const withHeapOf = (rep, made = {}) => {
                 let_('units', write(unitsOf(q)), () => s))))
 
     /**
-     * The stores at `to` of the units of a short box of `tag`, from its
-     * {@link fields}, in their order. `fields` lists the tags in the order of
-     * `allTags`.
-     *
-     * @type {(to: Term, b: Term, tag: ShortTag) => Term}
-     */
-    const stores = (to, b, tag) => {
-        const [, shifts, mask, of] = fields[Number(allTags.indexOf(tag))]
-        return shifts.reduceRight(
-            (rest, shift, k) => let_(`unit${k}`, rep.store(k === 0 ? to : past(to, n(rep.unit * BigInt(k))), of(and(shr(b, n(shift)), n(mask)))), () => rest),
-            make([]))
-    }
-
-    /**
      * `concat` of two strings of the IR: an empty one answers the other,
      * two of one unit each a short box, and any other two a new block of both
      * strings' units, where a block holds them.
@@ -252,7 +252,7 @@ export const withHeapOf = (rep, made = {}) => {
                     code_unit_of(rep.unitOf(checked(b), i)))))],
             // The stores of a short box's units at `to`, each tag's own.
             ['short_store', fn([['to', address], ['b', u(64)]], unit, (to, b) =>
-                byTag(b, tag => stores(to, b, tag), assumed('not a value')))],
+                byTag(b, tag => storesOf(rep.unit, rep.store)(to, b, tag), assumed('not a value')))],
             // The units of a string of form 0 or 1 at `to`: a block's by one `copy`, a short box's by their stores.
             ['put', fn([['to', address], ['b', u(64)], ['f', form], ['len', blockLength]], unit, (to, b, f, len) =>
                 if_(eq(f, n(1n)), memoryOf('copy', [to, unitsOf(checked(b)), rep.bytes(len)]), call('self', 'short_store', [to, b])))],

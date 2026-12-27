@@ -8,7 +8,7 @@
  * ones, those of the debug builds, which count their live blocks, among
  * them, and with the assume pass too: a string that the host admits is wide; a `concat` and a
  * `substring` whose units all fit a byte are narrow, whatever forms they
- * read, and wide with one unit that does not; and the length, each unit,
+ * read, as is a `join`, and wide with one unit that does not; and the length, each unit,
  * `===`, `<` and an object's key are those of the units, across the forms,
  * as JavaScript's are of the same texts. A host reads the units of either
  * form where they lie.
@@ -217,6 +217,29 @@ const steps = (heapModule, arrayModule, stringModule, trusting, reuses) => {
         formed(own(s.concat(byConcat[i], wide[3])), text + texts[3])
         formed(own(s.concat(byConcat[11], bySubstring[i])), texts[11] + text)
     })
+    // `join` is narrow where every unit of the items and of the separator fits a byte, whatever forms they are of,
+    // and wide with one unit that does not, in an item, first or last, or in the separator
+    {
+        const [nine, tenth] = [own(admitted('separator')), own(admitted('separato\u0100'))]
+        /** @type {readonly (readonly [string, bigint])[]} */
+        const separators = [['', short('')], [', ', short(', ')], ['\u0100', short('\u0100')], ['separator', nine], ['separator', own(s.concat(nine, short('')))], ['separato\u0100', tenth]]
+        const boxes = ['', 'a', '\u0100', 'ab'].map(t => /** @type {const} */ ([t, short(t)]))
+        texts.forEach((text, i) => {
+            const j = (i + 1) % texts.length
+            /** @type {readonly (readonly (readonly [string, bigint])[])[]} */
+            const lists = [
+                [[text, wide[i]], [text, byConcat[i]], [text, bySubstring[i]]],
+                [[text, byConcat[i]], boxes[1], [texts[j], bySubstring[j]], boxes[0]],
+                [boxes[3], [text, wide[i]], boxes[2]],
+                [[text, bySubstring[i]]],
+            ]
+            for (const list of lists) {
+                const parts = a.array_seal(list.reduce((b, [, v]) => a.array_push(b, isIrStringBits(v) ? a.keep(v) : v), a.array_begin(list.length)))
+                for (const [text_, separator] of separators) { formed(own(a.join(parts, separator)), list.map(([t]) => t).join(text_)) }
+                a.forget(parts)
+            }
+        })
+    }
     // a block that lies where a longer one was, whose bytes past its units are so not its own: a wide one after a
     // wide one of the highest units, and a narrow one after a narrow one of the highest bytes
     const dirtyWide = texts.map(text => { a.forget(admitted('\uffff'.repeat(text.length + 4))); return own(admitted(text)) })

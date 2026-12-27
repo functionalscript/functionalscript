@@ -2,9 +2,10 @@
  * A program of strings for the builds of the two representations of a long
  * string (declared-shapes.md, step 8): literals whose units all fit a byte
  * and literals with a unit that does not, of a letter past Latin-1 and of
- * a lone surrogate of each half; strings that the program makes of them
- * and of its arguments, which the host admits; each one's units, read one
- * by one; `===` and `<` of strings of the same units in two forms; a
+ * a lone surrogate of each half; strings that the program makes of them,
+ * by `+`, `slice` and `join`, and of its arguments, which the host admits;
+ * each one's units, read one by one; `===` and `<` of strings of the same
+ * units in two forms; a
  * property by a key of one form in an object whose key is of another; and
  * each text written, which the host reads as UTF-16 units, twice, with
  * other strings made and written between. Its first argument is
@@ -53,6 +54,7 @@ export const main = ({ args }) => {
     const lines = [
         line('narrow', narrow), line('wide', wide), line('latin', latin), line('high', high), line('low', low),
         line('admitted', first), line('joined', joined), line('made', made), line('cut', cut),
+        line('narrow join', [narrow, made, latin, first].join(', ')), line('wide join', [narrow, wide, cut].join(latin)), line('wide separator', [first, narrow].join(wide)),
         line('high and low', high + low), line('latin and wide', latin + wide),
         `same: ${first === narrow} ${made === narrow} ${cut === narrow} ${joined === wide} ${cut === first} ${narrow === wide} ${high === low}`,
         `before: ${narrow < wide} ${first < joined} ${wide < narrow} ${cut < first} ${high < low} ${low < high} ${latin < wide}`,
