@@ -20,7 +20,7 @@ import { error, ok } from '../../../types/result/module.f.js'
 import { any, l0, string } from '../../l0/module.f.js'
 import { native } from '../../native/module.f.js'
 import { block, bool, br, call, f64, f64c, false_, get, if_, let_, lit, loop, make, match, next, not, only, product, signature, true_, u } from '../../module.f.js'
-import { aligned, calledOf, choiceOf, condition, conditional, count, completes, exitTerm, framedRecord, holding, left, leftOf, loopTerm, loose, meaning, nameOf, outOf, recordsIn, stringIs, typeIn, unwrapped } from './module.f.js'
+import { aligned, calledOf, choiceOf, condition, conditional, count, completes, exitTerm, framedRecord, holding, left, leftOf, loopTerm, loose, mayThrow, meaning, nameOf, outOf, recordsIn, stringIs, typeIn, unwrapped } from './module.f.js'
 import { okTyped, typeHint } from '../scope/module.f.js'
 import { proof as lowering } from '../proof.f.js'
 import { proof as programs } from '../program.proof.f.js'
@@ -92,6 +92,19 @@ export const proof = {
         assertEq(three?.[0], 'ok')
         assertEq(stringIs(literalOrLocal, linked, ['ref', 4], 'a', false)?.[0], 'error')
         assertEq(stringIs(literalOrLocal, linked, ['ref', 9], 'a', false)?.[0], 'error')
+    },
+    // What a module constant evaluates and cannot throw is made of primitives, readings, functions and operations of no operand.
+    mayThrow: () => {
+        /** @type {readonly Value[]} */
+        const calm = ['a', null, undefined, ['ref', 1], ['structEq'], ['array', [1, ['ref', 1]]], ['object', [[':', 'a', ['array', []]]]]]
+        /** @type {readonly Value[]} */
+        const other = [
+            ['+', 'a'], ['.', ['ref', 1], 'a'], ['()', ['ref', 1], []],
+            ['array', [['...', ['ref', 1]]]], ['array', [1, ['+', 1]]],
+            ['object', [['...', ['ref', 1]]]], ['object', [[':', ['ref', 1], 1]]], ['object', [[':', 'a', ['+', 1]]]],
+        ]
+        assertEq(calm.some(mayThrow), false)
+        assertEq(other.every(mayThrow), true)
     },
     constantChoice: () => {
         const one = () => ok(lit(f64c, 1))
