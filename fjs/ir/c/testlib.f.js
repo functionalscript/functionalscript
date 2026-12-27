@@ -337,7 +337,7 @@ export const hinted = {
     ],
 }
 
-/** The constants of {@link sums}: as many statements of `init` as make it three functions of C. */
+/** The constants of {@link sums}: as many statements of `init` as make it three functions of C. @type {number} */
 const sumsLength = 1_100
 
 /** Constants that each read the one before them, so many that `init` is several functions of C, and functions that read the ones at the ends of these, one with a name like that of a part of `init`. @type {Module} */

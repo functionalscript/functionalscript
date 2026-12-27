@@ -1181,7 +1181,7 @@ const constantNames = (prefix, name, t) => scalars(name, t).map(([x]) => `${pref
 /** The codes that a typed term takes, as a list. @type {(x: Typed) => List<string>} */
 const codesOf = ([, t]) => t[0] === 'code' ? [t[1]] : inside(t).reduce((list, x) => concat(list)(codesOf(x)), /** @type {List<string>} */ (null))
 
-/** The most statements of a function that evaluates constants, unless one constant has more: a C compiler's time grows faster than a function does. */
+/** The most statements of a function that evaluates constants, unless one constant has more: a C compiler's time grows faster than a function does. @type {number} */
 const initSize = 500
 
 /**
