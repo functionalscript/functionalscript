@@ -38,7 +38,8 @@
  * @import { _LowerRuntime, _Made } from '../from_fast/types.ts'
  * @import { Module } from '../types.ts'
  * @import { Step } from '../pipeline/types.ts'
- * @import { Options, _Emitted, _Round, _Target } from './types.ts'
+ * @import { Round } from '../pipeline/rounds/types.ts'
+ * @import { Options, _Emitted, _Target } from './types.ts'
  */
 
 import { resolve } from '../../compiler/edag/module.f.js'
@@ -48,7 +49,6 @@ import { history, historyStep, ioError, mapStep, pureError, pureOk, resultStep, 
 import { error as errorLine, errorExit, exitStep, mkdir, writeChunks, writeFiles } from '../../effects/node/module.f.js'
 import { coded, writeChunked } from '../../media/wasm/binary/write/module.f.js'
 import { parent } from '../../path/module.f.js'
-import { empty, fromEntries, mapGet, mapHas, mapSet } from '../../types/map/module.f.js'
 import { error, mapOk, ok, okThen } from '../../types/result/module.f.js'
 import { hostFiles } from '../c/host/embedded/module.f.js'
 import { makefile } from '../c/host/makefile/module.f.js'
@@ -58,6 +58,7 @@ import { l1Runtime, l1Whole } from '../from_fast/l1/module.f.js'
 import { lower, lowerMade } from '../from_fast/module.f.js'
 import { valueExport } from '../from_fast/values/module.f.js'
 import { cChecked, cRelease, chainOf, wasmChecked, wasmRelease } from '../pipeline/module.f.js'
+import { firstRound, loweringOf, verdict } from '../pipeline/rounds/module.f.js'
 import { emitWith } from '../wasm/module.f.js'
 
 // ── the arguments ─────────────────────────────────────────────────────────────
@@ -182,18 +183,9 @@ const fastOf = ({ input, cli }) => {
         : toFast(graph)))
 }
 
-/** The first round, which lowers everything. @type {_Round} */
-const firstRound = { limits: empty, made: empty, again: empty }
-
-/** An export's body is in its bracket, which the Heap's enter and leave wrap. */
-const bracket = /** @type {const} */ ('bracket.body.')
-
-/** The function that the lowering made of which `name` is the linked one. @type {(name: string) => string} */
-const madeName = name => name.startsWith(bracket) ? name.slice(bracket.length) : name
-
 /**
  * What `target` makes of the program: `round` lowers again the functions that
- * {@link _Round} names, keeps the others as they were made, and where a
+ * {@link Round} names, keeps the others as they were made, and where a
  * function's output passes the budget, the next round halves its limit.
  *
  * @template T
@@ -201,7 +193,7 @@ const madeName = name => name.startsWith(bracket) ? name.slice(bracket.length) :
  * @param {Options} options
  * @param {NonNullable<_LowerRuntime>} runtime
  * @param {Block} fast
- * @returns {(round: _Round) => Effect<Write, T, IoChannel>}
+ * @returns {(round: Round) => Effect<Write, T, IoChannel>}
  */
 const rounds = ({ title, unit, most, release, checked, emitted: emittedOf }, { inlineLimit, budget: asked, checked: keeps }, runtime, fast) => {
     const budget = asked ?? most
@@ -215,26 +207,20 @@ const rounds = ({ title, unit, most, release, checked, emitted: emittedOf }, { i
         const ready = step(after, m => stage(last, () => finish(m)))
         return step(ready, m => stage(title, () => emittedOf(m)))
     }
-    /** @type {(round: _Round) => Effect<Write, T, IoChannel>} */
-    const round = ({ limits, made: before, again }) => {
-        /** @type {(name: string) => number} */
-        const limitOf = name => mapGet(limits, name) ?? inlineLimit
-        const lowered = stage('lower', () => lowerMade({}, {
-            ...runtime, inlineLimit: limitOf, reuse: name => mapHas(again, name) ? undefined : mapGet(before, name),
-        })(fast))
+    /** @type {(round: Round) => Effect<Write, T, IoChannel>} */
+    const round = now => {
+        const lowered = stage('lower', () => lowerMade({}, { ...runtime, ...loweringOf(inlineLimit, now) })(fast))
         const emitted = step(lowered, ({ module, made }) => mapStep(emittedFrom(module), out => ({ ...out, made })))
-        /** The output, or the round after this one. @type {(x: _Emitted<T> & Pick<_Made, 'made'>) => Effect<Write, readonly ['done', T] | readonly ['again', _Round], IoChannel>} */
+        /** The output, or the round after this one. @type {(x: _Emitted<T> & Pick<_Made, 'made'>) => Effect<Write, readonly ['done', T] | readonly ['again', Round], IoChannel>} */
         const judge = ({ output, sizes, made }) => {
-            const over = sizes.filter(([, n]) => n > budget).map(([name]) => madeName(name))
-            if (over.length === 0) { return pureOk(['done', output]) }
-            const all = made.reduce((map, [name, f]) => mapSet(map, name, f), before)
-            const stuck = over.find(name => !mapHas(all, name) || limitOf(name) === 0)
-            if (stuck !== undefined) { return refused(`${stuck}: its ${title} passes ${budget} ${unit} with nothing more to outline`) }
-            return mapStep(errorLine(`build: over the budget: ${over.join(', ')}`), () => ['again', {
-                limits: over.reduce((map, name) => mapSet(map, name, Math.floor(limitOf(name) / 2)), limits),
-                made: all,
-                again: fromEntries(over.map(name => /** @type {const} */ ([name, true]))),
-            }])
+            const next = verdict(inlineLimit, budget, now, made, sizes)
+            if (next[0] === 'done') { return pureOk(['done', output]) }
+            if (next[0] === 'stuck') {
+                const [, name] = next
+                return refused(`${name}: its ${title} passes ${budget} ${unit} with nothing more to outline`)
+            }
+            const [, over, after] = next
+            return mapStep(errorLine(`build: over the budget: ${over.map(([name]) => name).join(', ')}`), () => ['again', after])
         }
         const judged = step(emitted, judge)
         return step(judged, x => x[0] === 'done' ? pureOk(x[1]) : round(x[1]))

@@ -325,8 +325,7 @@ as a stage. Steps 3 and 4 were done on that tree.
 
 ## Status of steps 3 and 4 (2026-12-27)
 
-Step 3 lands in the pull request after step 2's. Step 4 is a commit on a
-local branch, not on main yet.
+Each lands in a pull request of its own, after step 2's.
 
 - Step 3: `fjs/ir/pipeline/codes` answers the table of codes of a
   checked module: the functions whose code a term takes, in the order

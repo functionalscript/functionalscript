@@ -4,10 +4,8 @@
  * @module
  */
 
-import type { PersistentMap } from '../../types/map/types.ts'
 import type { Result } from '../../types/result/types.ts'
 import type { Profile, Ready } from '../pipeline/types.ts'
-import type { Fn } from '../types.ts'
 
 /** What the arguments of the command ask for. */
 export type Options = {
@@ -27,16 +25,6 @@ export type Options = {
     readonly budget: number | null
     /** How many translation units of C the functions go to, at most, or `null` where the arguments do not say. */
     readonly units: number | null
-}
-
-/** A round of the lowering: what the rounds before it leave to it. */
-export type _Round = {
-    /** The inline limit of each function that is not at the first one. */
-    readonly limits: PersistentMap<string, number>
-    /** The functions that the rounds before made. */
-    readonly made: PersistentMap<string, Fn>
-    /** The functions to lower again. */
-    readonly again: PersistentMap<string, true>
 }
 
 /** What a target made of a checked module, and the size of each function of it, by its name. */
