@@ -16,14 +16,14 @@ An identifier is ASCII:
 | `a`, `_x`, `$0`, `a_$1` | yes |
 | `1a` | no |
 
-## Every Word
+## Identifiers and Keywords
 
-Every word is spelled this way:
+Every word in a module is spelled this way:
 
-- a `const`, `import` or parameter name;
+- a [binding name](../../bindings/README.md);
 - an identifier key;
 - the name after `.`;
-- the keywords.
+- a keyword.
 
 Which words may name a binding is the reserved-word rule of
 [shared values](../../bindings/constants/README.md). A reserved word may still be
