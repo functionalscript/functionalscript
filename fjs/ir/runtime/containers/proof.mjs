@@ -32,7 +32,8 @@ import { irHeapSlot, withIrHeap } from '../heap/bracket.mjs'
 import { checkedPaged, paged } from '../heap/module.f.js'
 import { withHeap as strings } from '../string/heap.f.js'
 import { pack } from '../string/short.f.js'
-import { IR_ARRAY, checkedWithArrays, withArrays } from './module.f.js'
+import { IR_ARRAY } from './module.f.js'
+import { checkedWithArrays, withArrays } from './stock.f.js'
 import { readyOf, wasmChecked, wasmRelease } from '../../pipeline/module.f.js'
 
 /** A module's WebAssembly module, through the chain of a profile, compiled once. @type {(profile: Profile) => (m: Module) => WebAssembly.Module} */
@@ -382,6 +383,58 @@ const steps = (heapModule, arrayModule, stringModule, trusting) => {
         assertEq(a.find(o2, short('ab')), 1)
         a.forget(named)
         a.forget(o2)
+    })
+    // the representation's own comparisons of two blocks, on blocks that the host makes of every short length too,
+    // which only it makes: `===` is the same units and `<` is the order of the units, as JavaScript's are of the
+    // same texts, where the texts differ in the length alone, in the first eight bytes, at a border of eight, in the
+    // last units, and by a unit whose bytes order otherwise than it does; and a block that was a longer string's
+    // before, whose bytes past its units are not its own, is the same as a new one of its units
+    clean(() => {
+        const rows = /** @type {{
+            readonly host_string: (len: number) => bigint
+            readonly host_units: (s: bigint) => number
+            readonly stringEqual: (a: bigint, b: bigint) => number
+            readonly stringBefore: (a: bigint, b: bigint) => number
+        }} */ (/** @type {unknown} */ (a))
+        /** A block of the IR heap of the units of `text`, of any length, which the caller owns. @type {(text: string) => bigint} */
+        const made = text => {
+            const s = rows.host_string(text.length)
+            const units = new Uint16Array(memory.buffer, rows.host_units(s), text.length)
+            for (let k = 0; k < text.length; k = k + 1) { units[k] = text.charCodeAt(k) }
+            return s
+        }
+        /** @type {readonly string[]} */
+        const texts = [
+            '', 'a', 'b', '\u0100', '\u00ff', '\uffff', 'ab', 'ac', 'bb', 'abc', 'abd', 'abcd', 'abcde', 'abcdef', 'abcdeg', 'abcdefg',
+            'abcdefghi', 'abcdefghj', 'xbcdefghi', 'abxdefghi', 'abcdefxhi', 'abcdefghij', 'abcdefghijk', 'abcdefghijl', 'abcdefghijkl',
+            'abcdefghijklm', 'abcdefghijkl\u0100', 'abcdefghijkl\u00ff', 'abcdefghijklmnopqrst', 'abcdefghijklmnopqrsu', 'abcdefghijklmnopqrstu',
+        ]
+        // each block of a short text lies where a longer one was, so what is past its units is not zero
+        const dirty = texts.map(text => { a.forget(made('\uffff'.repeat(text.length + 4))); return made(text) })
+        const fresh = texts.map(made)
+        texts.forEach((x, i) => texts.forEach((y, j) => {
+            assertEq(rows.stringEqual(dirty[i], fresh[j]), x === y ? 1 : 0)
+            assertEq(rows.stringEqual(fresh[j], dirty[i]), x === y ? 1 : 0)
+            assertEq(rows.stringBefore(dirty[i], fresh[j]), x < y ? 1 : 0)
+            assertEq(rows.stringBefore(fresh[j], dirty[i]), y < x ? 1 : 0)
+        }))
+        // a long key is found by another block of its units and by no other: one of another length, one of the same
+        // head and other units after it, and one that differs under the head; the keys are blocks of every short
+        // length too, and a short box of the same units finds the block's property
+        /** @type {readonly string[]} */
+        const keys = ['', 'a', 'ab', 'abc', 'abcdefghi', 'abcdefghj', 'abxdefghi', 'abcdefghij']
+        const o = a.object_seal(keys.reduce((b, text, k) => a.object_push(b, made(text), num(k)), a.object_begin(keys.length)))
+        assertEq(a.length(o), keys.length)
+        texts.forEach((text, i) => {
+            const want = keys.indexOf(text)
+            assertEq(a.find(o, dirty[i]), want)
+            assertEq(a.find(o, fresh[i]), want)
+        })
+        assertEq(a.find(o, short('ab')), 2)
+        assertEq(a.find(o, short('ac')), -1)
+        dirty.forEach(a.forget)
+        fresh.forEach(a.forget)
+        a.forget(o)
     })
     // an object holds arrays and objects, and an array holds an object: every block goes with the last drop, and
     // nesting deeper than the host's stack goes through the worklist

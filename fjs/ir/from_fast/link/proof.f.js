@@ -17,7 +17,7 @@ import {
 import { any, func, l0, memory, ref, string, units } from '../../l0/module.f.js'
 import { checkedWithHeap, withHeap as anyWithHeap } from '../../runtime/any/module.f.js'
 import { iface as arraysIface } from '../../runtime/containers/module.f.js'
-import { withFunctions } from '../../runtime/functions/module.f.js'
+import { withFunctions } from '../../runtime/functions/stock.f.js'
 import { counted as countedHeap, iface as heapIface, module as releaseHeap } from '../../runtime/heap/module.f.js'
 import { withHeap as stringWithHeap } from '../../runtime/string/heap.f.js'
 import { module as stringModule } from '../../runtime/string/ir.f.js'

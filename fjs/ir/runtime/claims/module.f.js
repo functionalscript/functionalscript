@@ -64,10 +64,13 @@ export const pairsOf = claims => claims.flatMap(({ block }) => block === null ? 
  * Why one claim is no claim of a type of `variants`, or `null`: its
  * variant is one of the type's, and where it has blocks, their nibble is
  * one of the sixteen, their kind is the place of the variant among the
- * type's, which is the kind that the host reads, and their type is a
- * byte with that kind in its high nibble, as the Heap's debug build
- * tests it. A claim with no word and no block is checked by its variant
- * all the same, since nothing of it reaches the type's shapes.
+ * type's, which is the kind that the host reads and is 15 at most where
+ * a block has it, and their type is a byte with that kind in its high
+ * nibble: the Heap takes a type of 8 bits, and a checked Any tests that
+ * the high nibble of the type that the debug Heap answers is the kind of
+ * the reference's nibble (`checkedBlockOf`). No host reads a block's
+ * type. A claim with no word and no block is checked by its variant all
+ * the same, since nothing of it reaches the type's shapes.
  *
  * @type {(variants: readonly string[]) => (claim: Claim) => string | null}
  */
@@ -77,6 +80,7 @@ export const invalid = variants => ({ component, variant, block }) => {
     if (block === null) { return null }
     return block.nibble < 0n || block.nibble > 15n ? `${component} claims the nibble ${block.nibble}, and a nibble is 0 to 15`
         : block.kind !== kind ? `${component} claims the kind ${block.kind} for ${variant}, whose kind is ${kind}`
+        : kind > 15n ? `${component} claims blocks of ${variant}, whose kind ${kind} is past 15, the most that the type of a block holds`
         : block.type >> 4n !== kind ? `${component} claims the block type 0x${block.type.toString(16)}, and a block of the kind ${kind} has a type of 0x${kind.toString(16)}0 to 0x${kind.toString(16)}f`
         : null
 }
