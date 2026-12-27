@@ -71,7 +71,8 @@
  * @import { Arg, Exp, ExpOp, Frame, Index, Items, ItemsOver, Logical, Op0, Op1, Op2, Op3, Op12, Primitive, Properties, StepOver, TagMap } from '../types.ts'
  * @import { OptionLambda, OptionPropertyLambda, PropertyLambda } from '../types.ts'
  * @import { Analysis, IndexOperand, ItemOperand, Node, Operand, PropertyOperand, Ref, Step } from './types.ts'
- * @import { _Entry, _Exps, _Handler, _Handlers, _Scope, _State } from './private.ts'
+ * @import { _Entry, _Exps, _Handler, _Handlers, _Scope, _State, _Walk } from './private.ts'
+ * @import { ById } from '../../js/ast/by_id/types.ts'
  * @import { List } from '../../types/list/types.ts'
  * @import { PersistentMap } from '../../types/map/types.ts'
  * @import { Result } from '../../types/result/types.ts'
@@ -79,7 +80,8 @@
 
 import { assert, assertNotNullish } from '../../asserts/module.f.js'
 import { isIndex, maxLength } from '../../types/function/length/module.f.js'
-import { empty as noVisited, fromEntries, mapEntries, mapGet, mapHas, mapSet } from '../../types/map/module.f.js'
+import { empty as noVisited, mapEntries, mapGet, mapHas, mapSet } from '../../types/map/module.f.js'
+import { empty as noNodes } from '../../types/ref_map/module.f.js'
 import { reverse } from '../../types/list/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
 import { isNegativeZero } from '../../types/number/is_negative_zero/module.f.js'
@@ -87,13 +89,13 @@ import { fromValues, has } from '../../types/set/module.f.js'
 import { entry as ownEntry } from '../../types/object/entry/module.f.js'
 import { error, ok } from '../../types/result/module.f.js'
 import { arrow, fixed, isIntrinsic, isStatic, mapItems, mapSteps, member, stepOperands as edagStepOperands } from '../module.f.js'
-import { sharedNodesOf } from '../sharing/module.f.js'
+import { idGet, idHas, idSet, idsOf, idsWith } from '../../js/ast/by_id/module.f.js'
 
 /** The empty answer of a walk: one array, since most of what it asks gives none. @type {readonly never[]} */
 const nothing = []
 
 /** A walk that has added nothing, and merges twins where `merges` says. @type {(merges: boolean) => _State} */
-const start = merges => ({ visited: noVisited, added: null, count: 0, twins: noVisited, problem: null, merges })
+const start = merges => ({ visited: noNodes, again: null, owners: noNodes, added: null, count: 0, twins: noVisited, problem: null, merges })
 
 /** @type {(i: number) => Ref} */
 const ref = i => ['#', i]
@@ -137,20 +139,30 @@ const spelling = x => x instanceof Array ? `${x.reduce((/** @type {string} */ te
  * @type {(state: _State, scope: _Scope, e: ExpOp, node: Node) => readonly [_State, number]}
  */
 const entry = (state, scope, e, node) => {
-    const key = state.merges && mergeable(node) ? spelling(node) : null
-    const twins = mapGet(state.twins, scope) ?? noVisited
-    const found = key === null ? undefined : mapGet(twins, key)
-    const seen = mapGet(state.visited, e) ?? noVisited
-    if (found !== undefined) { return [{ ...state, visited: mapSet(state.visited, e, mapSet(seen, scope, found)) }, found] }
     const i = state.count
-    return [{
-        ...state,
-        added: { first: { scope, node, exp: e }, tail: state.added },
-        count: i + 1,
-        visited: mapSet(state.visited, e, mapSet(seen, scope, i)),
-        twins: key === null ? state.twins : mapSet(state.twins, scope, mapSet(twins, key, i)),
-    }, i]
+    /** @type {_State} */
+    const added = { ...state, added: { first: { scope, node, exp: e }, tail: state.added }, count: i + 1, visited: state.visited(e, i)[1] }
+    if (!state.merges || !mergeable(node)) { return [added, i] }
+    const key = spelling(node)
+    const twins = mapGet(state.twins, scope) ?? noVisited
+    const found = mapGet(twins, key)
+    return found !== undefined ? [{ ...state, visited: state.visited(e, found)[1] }, found]
+        : [{ ...added, twins: mapSet(state.twins, scope, mapSet(twins, key, i)) }, i]
 }
+
+/**
+ * A body walked as the scope that it opens, where nothing is met yet: the
+ * nodes met around it are met again after it.
+ *
+ * @type {(walk: _Walk<Exp, Operand>, scope: _Scope, state: _State, body: Exp) => readonly [_State, Operand]}
+ */
+const opened = (walk, scope, state, body) => {
+    const [after, root] = walk(scope)({ ...state, visited: noNodes }, body)
+    return [{ ...after, visited: state.visited }, root]
+}
+
+/** The scopes that the entry about to be added opens, by that entry. @type {(state: _State, scopes: readonly NonNullable<_Scope>[]) => _State} */
+const owned = (state, scopes) => ({ ...state, owners: scopes.reduce((owners, scope) => owners(scope, state.count)[1], state.owners) })
 
 /**
  * The operands in order, the state threaded through each.
@@ -377,8 +389,9 @@ const handlers = {
     '=>': walk => scope => (state, e) => {
         const [, length, slots, body, option] = e
         const [t, f] = each(walk(scope))(metadataChecked(state, length, option), slots)
-        const [u, b] = walk({ node: e, parent: scope, index: -1, root: body })(t, body)
-        return [u, arrow(length, f, b, option)]
+        const own = { index: -1 }
+        const [u, b] = opened(walk, own, t, body)
+        return [owned(u, [own]), arrow(length, f, b, option)]
     },
     group: walk => scope => (state, group) => {
         const [, slots, members] = group
@@ -386,13 +399,17 @@ const handlers = {
         let current = captured
         /** @type {readonly (readonly [number, Operand] | readonly [number, Operand, number])[]} */
         let bodies = []
+        /** @type {readonly NonNullable<_Scope>[]} */
+        let scopes = []
         for (let index = 0; index < members.length; index += 1) {
             const [length, body, option] = members[Number(index)]
-            const [next, root] = walk({ node: group, parent: scope, index, root: body })(current, body)
+            const own = { index }
+            scopes = [...scopes, own]
+            const [next, root] = opened(walk, own, current, body)
             current = metadataChecked(next, length, option)
             bodies = [...bodies, member(length, root, option)]
         }
-        return [current, ['group', frame, bodies]]
+        return [owned(current, scopes), ['group', frame, bodies]]
     },
     fn: walk => scope => (state, [, group, index]) => {
         const [next, owner] = walk(scope)(state, group)
@@ -456,8 +473,7 @@ const handlers = {
  */
 const walk = scope => (state, e) => {
     if (!(e instanceof Array)) { return [state, e] }
-    const seen = mapGet(state.visited, e)
-    const known = seen === undefined ? undefined : mapGet(seen, scope)
+    const known = /** @type {number | undefined} */ (state.visited(e)[0])
     if (known === undefined) {
         // The own key is this node's K; entry's conditional return type loses
         // that indexed correlation, which the exhaustive handler table keeps.
@@ -467,7 +483,7 @@ const walk = scope => (state, e) => {
         const [added, i] = entry(walked, scope, e, n)
         return [added, ref(i)]
     }
-    return [state, ref(known)]
+    return [idHas(state.again, known) ? state : { ...state, again: idSet(state.again, known, true) }, ref(known)]
 }
 
 /** The entries an operand names: one, or none for a primitive. @type {(x: Operand) => readonly number[]} */
@@ -560,31 +576,6 @@ const places = (root, nodes) => {
     return nodes.map((_, i) => assertNotNullish(mapGet(counts, i)))
 }
 
-/**
- * The entries reached from more than one place, by node identity: every
- * node `sharedNodesOf` lists in a scope — the module's, and each function
- * body's, since a walk over one scope stops at a body — by the entry it is
- * in that scope, in index order, which is the order the walk added them in.
- * Only a walk that merges nothing has an entry per node to give.
- *
- * @type {(e: Exp, entries: readonly _Entry[]) => readonly number[]}
- */
-const sharedByIdentity = (e, entries) => {
-    /** @type {PersistentMap<_Scope, PersistentMap<Exp, true>>} */
-    let scopes = noVisited
-    // the last first
-    /** @type {List<number>} */
-    let shared = null
-    for (let i = 0; i < entries.length; i += 1) {
-        const { scope, exp } = entries[Number(i)]
-        if (!mapHas(scopes, scope)) {
-            scopes = mapSet(scopes, scope, fromEntries(sharedNodesOf(scope === null ? e : scope.root).map(n => /** @type {const} */ ([n, true]))))
-        }
-        if (mapHas(assertNotNullish(mapGet(scopes, scope)), exp)) { shared = { first: i, tail: shared } }
-    }
-    return toArray(shared).toReversed()
-}
-
 /** One operand as an expression, from the expressions of the entries before it. @type {(exps: PersistentMap<number, Exp>, operand: Operand) => Exp} */
 const restore = (exps, operand) => {
     if (!(operand instanceof Array)) { return operand }
@@ -656,18 +647,18 @@ const expsOf = (merges, entries) => merges
  */
 const table = merges => e => {
     const [walked, root] = walk(null)(start(merges), e)
-    const { visited, problem } = walked
+    const { owners, problem } = walked
     const entries = toArray(reverse(walked.added))
     if (problem !== null) { return error(problem) }
     const nodes = entries.map(x => x.node)
     return ok({
         root,
         nodes,
-        scope: entries.map(({ scope }) => scope === null ? -1 : assertNotNullish(mapGet(assertNotNullish(mapGet(visited, scope.node)), scope.parent))),
+        scope: entries.map(({ scope }) => scope === null ? -1 : /** @type {number} */ (owners(scope)[0])),
         ...(nodes.some(n => n[0] === 'group') ? {
             member: entries.map(({ scope }) => scope === null ? -1 : scope.index),
         } : {}),
-        shared: merges ? places(root, nodes).flatMap((n, i) => n > 1 ? [i] : []) : sharedByIdentity(e, entries),
+        shared: merges ? places(root, nodes).flatMap((n, i) => n > 1 ? [i] : []) : idsOf(walked.again),
         exps: expsOf(merges, entries),
     })
 }
@@ -711,9 +702,9 @@ const memberKey = (scope, member) => `${scope}:${member}`
  */
 export const scopeHolds = ({ nodes, scope, member }, kind) => {
     const held = nodes.flatMap((n, j) => n[0] === kind ? [j] : nothing)
-    const scopes = fromValues(held.map(j => scope[Number(j)]))
+    const scopes = idsWith(null, held.map(j => scope[Number(j)]))
     const members = fromValues(held.map(j => memberKey(scope[Number(j)], member?.[Number(j)])))
-    return (i, index) => index === undefined ? has(i)(scopes) : has(memberKey(i, index))(members)
+    return (i, index) => index === undefined ? idHas(scopes, i) : has(memberKey(i, index))(members)
 }
 
 /**
@@ -728,12 +719,14 @@ export const scopeHolds = ({ nodes, scope, member }, kind) => {
  */
 export const argumentsRead = ({ nodes, scope, member }) => {
     const read = nodes.flatMap((node, j) => node[0] === 'arg' ? [/** @type {const} */ ([j, node[1]])] : [])
-    /** @type {(keyOf: (j: number) => number | string) => PersistentMap<number | string, number>} */
-    const countsBy = keyOf => read.reduce((/** @type {PersistentMap<number | string, number>} */ counts, [j, n]) =>
-        n >= (mapGet(counts, keyOf(j)) ?? 0) ? mapSet(counts, keyOf(j), n + 1) : counts, noVisited)
-    const counts = countsBy(j => scope[Number(j)])
-    const members = countsBy(j => memberKey(scope[Number(j)], member?.[Number(j)]))
-    return (i, index) => (index === undefined ? mapGet(counts, i) : mapGet(members, memberKey(i, index))) ?? 0
+    const counts = read.reduce((/** @type {ById<number>} */ counts, [j, n]) =>
+        n >= (idGet(counts, scope[Number(j)]) ?? 0) ? idSet(counts, scope[Number(j)], n + 1) : counts, null)
+    const ofGroups = member === undefined ? [] : read.filter(([j]) => member[Number(j)] !== -1)
+    const members = ofGroups.reduce((/** @type {PersistentMap<string, number>} */ counts, [j, n]) => {
+        const key = memberKey(scope[Number(j)], member?.[Number(j)])
+        return n >= (mapGet(counts, key) ?? 0) ? mapSet(counts, key, n + 1) : counts
+    }, noVisited)
+    return (i, index) => (index === undefined ? idGet(counts, i) : mapGet(members, memberKey(i, index))) ?? 0
 }
 
 /** Whether an entry belongs to a function or a nested body it creates. @type {(scope: readonly number[], root: number, i: number) => boolean} */

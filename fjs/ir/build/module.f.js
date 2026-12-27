@@ -45,7 +45,7 @@
 
 import { resolveTogether } from '../../compiler/edag/together/module.f.js'
 import { errorLocation } from '../../compiler/parser/module.f.js'
-import { toFast } from '../../edag/to_fast/module.f.js'
+import { toFastParts } from '../../edag/to_fast/module.f.js'
 import { history, historyStep, ioError, mapStep, pureError, pureOk, resultStep, step } from '../../effects/module.f.js'
 import { error as errorLine, errorExit, exitStep, mkdir, parallel, writeChunks, writeFiles } from '../../effects/node/module.f.js'
 import { coded, writeChunked } from '../../media/wasm/binary/write/module.f.js'
@@ -193,9 +193,9 @@ const graphOf = input => resultStep(resolveTogether(input), r =>
 const fastOf = ({ input, cli }) => {
     const said = errorLine('build: read')
     const read = step(said, () => graphOf(input))
-    return step(read, graph => stage('FAST', () => cli
-        ? okThen(entryOnly)(okThen(toFast)(withEntry(graph)))
-        : toFast(graph)))
+    const opened = step(read, graph => stage('FAST', () => okThen(toFastParts)(cli ? withEntry(graph) : ok(graph))))
+    const made = step(opened, ({ count, part, last }) => mapStep(parallel(part, count), last))
+    return cli ? step(made, fast => answerOf('FAST')(entryOnly(fast))) : made
 }
 
 /**

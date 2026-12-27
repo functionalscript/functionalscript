@@ -30,13 +30,47 @@
  * @module
  *
  * @import { Analysis, ItemOperand, Node, Operand } from '../analysis/types.ts'
+ * @import { Ids } from '../../js/ast/by_id/types.ts'
  * @import { Loop } from './types.ts'
  */
 
-import { mergeable, ownOperandsOf, scopeHolds } from '../analysis/module.f.js'
+import { mergeable, ownOperandsOf } from '../analysis/module.f.js'
+import { idHas, idSet } from '../../js/ast/by_id/module.f.js'
 
-/** The empty answer of a walk: one array, since most of what it asks gives none. @type {readonly never[]} */
+/** The empty answer of a walk: one array, since most of what it asks gives none. @type {readonly number[]} */
 const nothing = []
+
+/** Whether an entry is among the shared ones, which the table has in index order. @type {(shared: readonly number[], i: number) => boolean} */
+const isShared = (shared, i) => {
+    let from = 0
+    let to = shared.length
+    while (from < to) {
+        const middle = (from + to) >> 1
+        if (shared[Number(middle)] < i) { from = middle + 1 } else { to = middle }
+    }
+    return from < shared.length && shared[Number(from)] === i
+}
+
+/** Whether an entry is of function `i`'s body, or of a function's in it. @type {(scope: readonly number[], i: number, j: number) => boolean} */
+const isWithin = (scope, i, j) => {
+    let at = scope[Number(j)]
+    while (at !== i && at !== -1) { at = scope[Number(at)] }
+    return at === i
+}
+
+/**
+ * The entries of function `i`'s own scope. The table has a function's body
+ * just before the function, with the bodies of the functions in it, so
+ * nothing before that is read.
+ *
+ * @type {(a: Analysis, i: number) => readonly number[]}
+ */
+const bodyOf = ({ scope }, i) => {
+    let from = i
+    while (from > 0 && isWithin(scope, i, from - 1)) { from -= 1 }
+    const start = from
+    return scope.slice(start, i).flatMap((owner, k) => owner === i ? [start + k] : nothing)
+}
 
 /**
  * The node an operand names where it is reached by one edge, and `null`
@@ -44,7 +78,7 @@ const nothing = []
  *
  * @type {(a: Analysis, v: Operand) => Node | null}
  */
-const unshared = (a, v) => v instanceof Array && !a.shared.includes(v[1]) ? a.nodes[Number(v[1])] : null
+const unshared = (a, v) => v instanceof Array && !isShared(a.shared, v[1]) ? a.nodes[Number(v[1])] : null
 
 /**
  * An operand as a comma's operands: the asserts before its last and the
@@ -78,7 +112,7 @@ const selfReads = (a, i) => {
     const { nodes, scope } = a
     /** @type {(v: Operand) => boolean} */
     const isSelf = v => v instanceof Array && nodes[Number(v[1])][0] === 'self' && scope[Number(v[1])] === i
-    return nodes.flatMap((node, j) => scope[Number(j)] === i ? ownOperandsOf(node).filter(isSelf) : nothing).length
+    return bodyOf(a, i).flatMap(j => ownOperandsOf(nodes[Number(j)]).filter(isSelf)).length
 }
 
 /**
@@ -112,12 +146,12 @@ export const loopOf = (a, i) => {
  * body is that function's own, its slots this scope's — each walked once,
  * so a heavily shared graph costs its entries and not its paths.
  *
- * @type {(a: Analysis) => (v: Operand) => readonly number[]}
+ * @type {(a: Analysis) => (v: Operand) => Ids}
  */
 const reached = a => v => {
-    /** @type {(seen: readonly number[], v: Operand) => readonly number[]} */
-    const go = (seen, v) => !(v instanceof Array) || seen.includes(v[1]) ? seen : ownOperandsOf(a.nodes[Number(v[1])]).reduce(go, [...seen, v[1]])
-    return go([], v)
+    /** @type {(seen: Ids, v: Operand) => Ids} */
+    const go = (seen, v) => !(v instanceof Array) || idHas(seen, v[1]) ? seen : ownOperandsOf(a.nodes[Number(v[1])]).reduce(go, idSet(seen, v[1], true))
+    return go(null, v)
 }
 
 /**
@@ -126,7 +160,10 @@ const reached = a => v => {
  *
  * @type {(a: Analysis, shared: readonly number[]) => (v: Operand) => boolean}
  */
-export const reaches = (a, shared) => v => reached(a)(v).some(i => shared.includes(i))
+export const reaches = (a, shared) => v => {
+    const met = reached(a)(v)
+    return shared.some(i => idHas(met, i))
+}
 
 /**
  * Whether the established scalar shortcut keeps recursion for function `i`,
@@ -155,8 +192,12 @@ export const reaches = (a, shared) => v => reached(a)(v).some(i => shared.includ
  * @type {(a: Analysis, i: number, loop: Loop) => boolean}
  */
 export const keepsRecursion = (a, i, { before, condition, arm }) => {
+    if (before.length !== 0) { return true }
     const fromCondition = reached(a)(condition)
     const fromArm = reached(a)(arm)
-    return before.length !== 0 || scopeHolds(a, 'rest')(i) || a.nodes.some((n, j) => n[0] === 'arg' && n[1] !== 0 && a.scope[Number(j)] === i)
-        || a.nodes.some((n, j) => a.scope[Number(j)] === i && !mergeable(n) && fromCondition.includes(j) && fromArm.includes(j))
+    return bodyOf(a, i).some(j => {
+        const node = a.nodes[Number(j)]
+        return node[0] === 'rest' || node[0] === 'arg' && node[1] !== 0
+            || !mergeable(node) && idHas(fromCondition, j) && idHas(fromArm, j)
+    })
 }

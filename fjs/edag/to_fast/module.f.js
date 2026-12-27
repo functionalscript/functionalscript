@@ -6,9 +6,10 @@
  * @module
  * @import { Analysis, Node, Operand, Step as GraphStep } from '../analysis/types.ts'
  * @import { Exp } from '../types.ts'
- * @import { Context, Done, Work, _FunctionBody } from './private.ts'
- * @import { Invocation } from './types.ts'
+ * @import { Context, Done, Work, _Ordered, _Plan } from './private.ts'
+ * @import { FastParts, Invocation, _FunctionBody } from './types.ts'
  * @import { RefMap } from '../../types/ref_map/types.ts'
+ * @import { Stack } from '../../types/stack_walk/types.ts'
  * @import { Ids } from '../../js/ast/by_id/types.ts'
  * @import { BindingId, Block, Function as FastFunction, FunctionTarget, Key, LoopTarget, Operator, Statement, Step, Value } from '../../js/ast/types.ts'
  */
@@ -20,14 +21,14 @@ import { fixed } from '../module.f.js'
 import { isSpread, mapOperator, operatorOperands } from '../../js/ast/module.f.js'
 import { mapOk, okThen } from '../../types/result/module.f.js'
 import { idFrom, idGet, idHas, idRemove, idSet, idsOf, idsWith } from '../../js/ast/by_id/module.f.js'
-import { lookup, replace } from '../../types/ordered_map/module.f.js'
 import { freeBindings } from '../../js/ast/control/module.f.js'
-import { demandedAfter, establish } from '../demand/module.f.js'
+import { demandWalk, demandedIn, establish, passed } from '../demand/module.f.js'
 import { empty as noNodes } from '../../types/ref_map/module.f.js'
 import { _tailCalls } from './tail/module.f.js'
 import { _joinResults } from './join/module.f.js'
 import { eagerOperands, heavyOf, isRead, nodeRef, noPlaces, partsOf, placesOf, reachable, reachedFrom } from './parts/module.f.js'
 import { generate } from '../../types/array/generate/module.f.js'
+import { fromBottom } from '../../types/stack_walk/module.f.js'
 
 /** What a node names where it stands: a function's captures, a call's callee. @type {(node: Node) => readonly Operand[]} */
 const namedOperands = node => node[0] === '=>' ? node[2] : node[0] === '()' || node[0] === '?.()' ? [node[1]] : []
@@ -106,20 +107,34 @@ const deliver = (done, value) => () => done(value)
 /** The count a function names: its `length`, where that is not all its parameters. @type {(length: number, parameters: readonly BindingId[]) => { readonly length?: number }} */
 const counted = (length, parameters) => length === parameters.length ? {} : { length }
 
-/** @type {<T, U>(items: readonly T[], visit: (item: T, index: number, done: Done<U>) => Work, done: Done<readonly U[]>, index?: number, values?: readonly U[]) => Work} */
-const gather = (items, visit, done, index = 0, values = []) => () => index === items.length
-    ? done(values)
-    : visit(items[Number(index)], index, value => gather(items, visit, done, index + 1, [...values, value]))
+/** @type {<T, U>(items: readonly T[], visit: (item: T, index: number, done: Done<U>) => Work, done: Done<readonly U[]>, index?: number, values?: Stack<U>) => Work} */
+const gather = (items, visit, done, index = 0, values = null) => () => index === items.length
+    ? done(fromBottom(values))
+    : visit(items[Number(index)], index, value => gather(items, visit, done, index + 1, { top: value, rest: values }))
+
+/** What a worklist ends with. @type {(work: Work) => any} */
+const finish = work => {
+    /** @type {ReturnType<Work>} */
+    let current = work
+    while (typeof current === 'function') { current = current() }
+    return current
+}
 
 /**
- * Convert a trusted identity table. A binding is its number, and every
+ * The conversion of a trusted identity table, in parts. A function's body
+ * reads nothing of the scope around it but its captures, so the functions
+ * that no other holds are converted each alone, with the ones inside it:
+ * `part(k)` answers for the `k`th of `count`, and `last` places them all in
+ * the root's region.
+ *
+ * A binding is its number, and every
  * binding made here has one no other has. Required definitions remain in
  * their execution region. A value shared between lazy regions has one lazy
  * definition in their common region, including its shared dependencies.
  *
- * @type {(a: Analysis, external?: readonly (readonly [number, BindingId])[], invocation?: Invocation) => Block}
+ * @type {(a: Analysis, external?: readonly (readonly [number, BindingId])[], invocation?: Invocation) => FastParts}
  */
-export const fromAnalysis = (a, external = [], invocation = {}) => {
+const partsFromAnalysis = (a, external = [], invocation = {}) => {
     const count = a.nodes.length
     const holdsRest = scopeHolds(a, 'rest')
     const holdsSelf = scopeHolds(a, 'self')
@@ -194,7 +209,8 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
         entryRest: extra + length,
         anchors: extra + length + 1,
     })
-    const contexts = a.nodes.map((node, i) => contextOf(range(i), extra(i), i, node[0] === '=>' ? positional(node[1], node[4], i) : 0, node[0] === '=>' ? node[2].length : 0, []))
+    /** The context of the function at `i`. @type {(i: number, node: Extract<Node, readonly ['=>', ...readonly unknown[]]>) => ReturnType<typeof contextOf>} */
+    const contextAt = (i, node) => contextOf(range(i), extra(i), i, positional(node[1], node[4], i), node[2].length, [])
     // All projections in this region refer to the same declarations.
     const groups = a.nodes.map((node, i) => {
         if (node[0] !== 'group') { return null }
@@ -284,10 +300,10 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
                     /** @type {(outer: Context, bound: Ids, i: number, done: Done<FastFunction>) => Work} */
                     const functionOf = (outer, bound, i, done) => () => {
                         const node = /** @type {Extract<Node, readonly ['=>', number, readonly Operand[], Operand]>} */ (a.nodes[Number(i)])
-                        const context = contexts[Number(i)]
-                        const body = assertNotNullish(lookup(String(i), outer.functions))
+                        const context = contextAt(i, node)
+                        const body = assertNotNullish(idGet(outer.functions, i))
                         return gather(node[2], (value, k, next) => valueOf(outer, bound, value, value => deliver(next, { binding: context.captures[Number(k)], value })), captures =>
-                            deliver(done, { parameters: body.parameters, ...counted(node[1], body.parameters), rest: body.rest, self: body.self, body: body.body, target: context.target, captures }))
+                            deliver(done, { parameters: body.parameters, ...counted(node[1], body.parameters), rest: body.rest, self: body.self, body: body.body, target: body.target, captures }))
                     }
                     const captures = node[2].flatMap(value => value instanceof Array && !idHas(bound, value[1]) && !isRead(a.nodes[Number(value[1])]) ? [value[1]] : [])
                     return gather(captures, (capture, _, next) => valueOf(context, bound, ['#', capture], value => deliver(next, /** @type {Statement} */ (['define', ids[Number(capture)], value, 'required']))), statements =>
@@ -342,7 +358,7 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
         // capture would be written with a copy of it. So is a callee or a
         // capture the root names through its operand: it is named here, not
         // in that operand's region, and what it holds with it.
-        const recursive = eager.filter(i => a.nodes[Number(i)][0] === '=>' && assertNotNullish(lookup(String(i), context.functions)).named)
+        const recursive = eager.filter(i => a.nodes[Number(i)][0] === '=>' && assertNotNullish(idGet(context.functions, i)).named)
         const below = idsOf(reachable(named, bound)(roots)).filter(i => i !== single && !operands.some(operand => operand instanceof Array && operand[1] === i))
         const held = reachable(own, bound)([...recursive.flatMap(i =>
             /** @type {Extract<Node, readonly ['=>', number, readonly Operand[], Operand]>} */ (a.nodes[Number(i)])[2]), ...below.map(nodeRef)])
@@ -370,26 +386,36 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
                 : (node[0] === '()' || node[0] === '?.()') && node[1] instanceof Array && !isRead(a.nodes[Number(node[1][1])])
                     ? [node[1][1]] : []
         })
-        const movable = (/** @type {number} */ i, /** @type {readonly number[]} */ established = owners) => {
+        const movable = (/** @type {number} */ i, /** @type {Ids} */ established) => {
             const node = a.nodes[Number(i)]
-            const stable = (/** @type {Operand} */ value) => !(value instanceof Array) || idHas(bound, value[1]) || established.includes(value[1]) || isRead(a.nodes[Number(value[1])])
+            const stable = (/** @type {Operand} */ value) => !(value instanceof Array) || idHas(bound, value[1]) || idHas(established, value[1]) || isRead(a.nodes[Number(value[1])])
             if (node[0] === '[]') { return node[1].every(item => !isSpread(item) && stable(item)) }
             if (node[0] === '{}') { return node[1].every(entry => entry[0] === ':' && !(entry[1] instanceof Array) && stable(entry[2])) }
             return node.length === 1 || node[0] === 'group' && node[1].every(stable) || node[0] === '=>' && node[2].every(stable)
         }
-        const candidates = idsOf(idsWith(null, [...owners, ...namedHere.filter(i => idHas(prefix, i) || movable(i))])).filter(i => !idHas(bound, i))
-        let owned = idsOf(idsWith(null, [...candidates, ...shared.filter(i => idHas(promoted, i))]))
-        /** @type {readonly number[]} */
-        let required = []
+        const ownersHere = idsWith(null, owners)
+        const candidates = idsOf(idsWith(null, [...owners, ...namedHere.filter(i => idHas(prefix, i) || movable(i, ownersHere))])).filter(i => !idHas(bound, i))
+        let ownedHere = idsWith(null, [...candidates, ...shared.filter(i => idHas(promoted, i))])
+        const ownedFirst = idsOf(ownedHere)
+        /** The owners found on the way. @type {Stack<number>} */
+        let ownedLater = null
+        /** @type {Ids} */
+        let requiredHere = null
         /** @type {Ids} */
         let reached = null
-        /** @type {readonly { binding: BindingId, value: Operand, own: number | null }[]} */
-        let ordered = []
+        /** @type {Stack<_Ordered>} */
+        let ordered = null
         // What the bindings and this region's required owners establish, but
-        // for the owners from `unproved` on: they are added only where an
-        // owner's placement has to be proved.
+        // for the `unproved` owners: they are added only where an owner's
+        // placement has to be proved.
         let established = context.established
-        let unproved = 0
+        /** @type {Stack<Exp>} */
+        let unproved = null
+        // what the ordered plans reach, but for the `latest` ones
+        /** @type {Ids} */
+        let prior = null
+        /** @type {Stack<Operand>} */
+        let latest = null
         for (const [position, root] of roots.map((root, position) => /** @type {const} */ ([position, root]))) {
             const exp = root instanceof Array ? a.exps[Number(root[1])] : root
             // without a candidate nothing asks what a root reaches
@@ -397,54 +423,71 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
             const eagerHere = reachable(i => eagerOperands(a.nodes[Number(i)]), bound)(asked)
             const allHere = reachable(own, bound)(asked)
             for (const i of candidates) {
-                if (required.includes(i) || idHas(reached, i) || !idHas(allHere, i)) { continue }
-                const stable = movable(i, required)
+                if (idHas(requiredHere, i) || idHas(reached, i) || !idHas(allHere, i)) { continue }
+                const stable = movable(i, requiredHere)
                 if (!stable && !idHas(eagerHere, i)) { continue }
                 if (!stable) {
-                    established = establish(established, required.slice(unproved).map(i => a.exps[Number(i)]))
-                    unproved = required.length
-                    if (!demandedAfter(exp, a.exps[Number(i)], established)) {
+                    established = establish(established, fromBottom(unproved))
+                    unproved = null
+                    // one walk answers for all asked over the same established nodes
+                    let walk = demandWalk(exp, established)
+                    const [atOnce, first] = demandedIn(walk, a.exps[Number(i)])
+                    walk = first
+                    let demanded = atOnce
+                    if (!demanded) {
                         // Establish complete earlier computations before this owner.
                         // Implicit lookup, key conversion and spread barriers have
                         // no separate graph node and retain first-demand storage.
                         // Earlier initializers may already have demanded these
                         // dependencies. A new snapshot must not rebind them to a
                         // declaration that follows their first demand.
-                        const prior = reachable(own, bound)(ordered.map(plan => plan.value))
-                        const priorOwned = owned
-                        for (const j of idsOf(eagerHere).filter(j => j < i && !priorOwned.includes(j) && !idHas(bound, j) && !idHas(prior, j) && !isRead(a.nodes[Number(j)]))) {
-                            if (!demandedAfter(exp, a.exps[Number(j)], established)) { continue }
-                            owned = [...owned, j]
-                            required = [...required, j]
-                            ordered = [...ordered, { binding: ids[Number(j)], value: ['#', j], own: j }]
-                            established = establish(established, [a.exps[Number(j)]])
-                            unproved = required.length
-                            if (demandedAfter(exp, a.exps[Number(i)], established)) { break }
+                        prior = reachable(own, bound, prior)(fromBottom(latest))
+                        latest = null
+                        const before = prior
+                        const priorOwned = ownedHere
+                        for (const j of idsOf(eagerHere).filter(j => j < i && !idHas(priorOwned, j) && !idHas(bound, j) && !idHas(before, j) && !isRead(a.nodes[Number(j)]))) {
+                            const [next, after] = demandedIn(walk, a.exps[Number(j)])
+                            walk = after
+                            if (!next) { continue }
+                            ownedHere = idSet(ownedHere, j, true)
+                            ownedLater = { top: j, rest: ownedLater }
+                            requiredHere = idSet(requiredHere, j, true)
+                            ordered = { top: { binding: ids[Number(j)], value: ['#', j], own: j }, rest: ordered }
+                            latest = { top: ['#', j], rest: latest }
+                            walk = passed(walk, a.exps[Number(j)])
+                            established = walk.available
+                            const [now, onward] = demandedIn(walk, a.exps[Number(i)])
+                            walk = onward
+                            demanded = now
+                            if (demanded) { break }
                         }
-                        if (!demandedAfter(exp, a.exps[Number(i)], established)) { continue }
+                        if (!demanded) { continue }
                     }
                 }
-                required = [...required, i]
-                ordered = [...ordered, { binding: ids[Number(i)], value: ['#', i], own: i }]
+                unproved = { top: a.exps[Number(i)], rest: unproved }
+                requiredHere = idSet(requiredHere, i, true)
+                ordered = { top: { binding: ids[Number(i)], value: ['#', i], own: i }, rest: ordered }
+                latest = { top: ['#', i], rest: latest }
             }
-            if (position < roots.length - 1 && !(root instanceof Array && required.includes(root[1]))) {
-                ordered = [...ordered, { binding: anchors + position, value: root, own: null }]
+            if (position < roots.length - 1 && !(root instanceof Array && idHas(requiredHere, root[1]))) {
+                ordered = { top: { binding: anchors + position, value: root, own: null }, rest: ordered }
+                latest = { top: root, rest: latest }
             }
             reached = idsWith(reached, idsOf(allHere))
         }
-        const regionOwned = owned
-        const regionRequired = required
-        const lazy = idsWith(null, regionOwned.filter(i => !regionRequired.includes(i)))
+        const regionOwned = [...ownedFirst, ...fromBottom(ownedLater)]
+        const regionRequired = requiredHere
+        const lazy = idsWith(null, regionOwned.filter(i => !idHas(regionRequired, i)))
         const available = idsWith(bound, regionOwned)
         // Declarations precede their first use and follow their dependencies.
         // Initializers stay deferred; required work follows the actual roots.
-        /** @type {readonly { binding: BindingId, value: Operand, own: number | null, mode: 'lazy' | 'required' }[]} */
-        let plans = []
+        /** @type {Stack<_Plan>} */
+        let planned = null
         let placed = bound
-        for (const plan of [...ordered, { binding: null, value: roots[Number(roots.length - 1)], own: null }]) {
+        for (const plan of [...fromBottom(ordered), { binding: null, value: roots[Number(roots.length - 1)], own: null }]) {
             const needed = lazy === null ? [] : idsOf(reachable(own, placed)([plan.value])).filter(i => idHas(lazy, i))
-            plans = [...plans, ...needed.map(i => ({ binding: ids[Number(i)], value: /** @type {Operand} */ (['#', i]), own: i, mode: /** @type {const} */ ('lazy') })),
-                ...plan.binding === null ? [] : [{ ...plan, binding: plan.binding, mode: /** @type {const} */ ('required') }]]
+            for (const i of needed) { planned = { top: { binding: ids[Number(i)], value: ['#', i], own: i, mode: 'lazy' }, rest: planned } }
+            if (plan.binding !== null) { planned = { top: { ...plan, binding: plan.binding, mode: 'required' }, rest: planned } }
             placed = idsWith(placed, [...needed, ...plan.own === null ? [] : [plan.own]])
         }
         /** @type {Context} */
@@ -453,8 +496,15 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
             established: establish(context.established, regionOwned.map(i => a.exps[Number(i)])),
             heavy: places.repeats === 0 ? undefined : heavyOf(a, bound, places, roots, parts, available),
         }
-        const withoutOwn = idFrom(establishedWithout(context.established, regionOwned.map(i => a.exps[Number(i)])).map((established, k) => [regionOwned[Number(k)], established]))
-        return gather(plans, (plan, _, next) => valueOf(plan.own === null ? inner : { ...inner, established: assertNotNullish(idGet(withoutOwn, plan.own)) }, plan.own === null ? available : idRemove(available, plan.own), plan.value, value => {
+        /** Whether an owner is a function of names alone, which proves no placement in it. @type {(i: number) => boolean} */
+        const isPlain = i => {
+            const node = a.nodes[Number(i)]
+            return node[0] === '=>' && !idHas(regions, i) && node[2].every(value => !(value instanceof Array) || idHas(available, value[1]) || isRead(a.nodes[Number(value[1])]))
+        }
+        const proving = regionOwned.filter(i => !isPlain(i))
+        const plain = proving.length === 0 ? context.established : establish(context.established, regionOwned.filter(isPlain).map(i => a.exps[Number(i)]))
+        const withoutOwn = idFrom(establishedWithout(plain, proving.map(i => a.exps[Number(i)])).map((established, k) => [proving[Number(k)], established]))
+        return gather(fromBottom(planned), (plan, _, next) => valueOf(plan.own === null ? inner : { ...inner, established: idGet(withoutOwn, plan.own) ?? inner.established }, plan.own === null ? available : idRemove(available, plan.own), plan.value, value => {
             // The group itself is never a language value. A required group is
             // established by declaring its members; its projections name them.
             if (plan.mode === 'required' && plan.own !== null && groups[Number(plan.own)] !== null) {
@@ -471,7 +521,7 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
     /** Placement and terminal eligibility are shared by naming and emission. @type {(i: number, functions: Context['functions'], done: Done<_FunctionBody>) => Work} */
     const functionBody = (i, functions, done) => () => {
         const node = /** @type {Extract<Node, readonly ['=>', number, readonly Operand[], Operand]>} */ (a.nodes[Number(i)])
-        const context = /** @type {Context} */ ({ ...contexts[Number(i)], functions, ...outermost })
+        const context = /** @type {Context} */ ({ ...contextAt(i, node), functions, ...outermost })
         const parts = loops[Number(i)]
         const loop = parts !== null && !keepsRecursion(a, i, parts) ? parts : null
         if (loop !== null) {
@@ -484,7 +534,7 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
                     exit: ['continue', target, [['ref', context.loop]]],
                 }
                 return deliver(done, {
-                    parameters: context.parameters, rest: null, self: null, named: false,
+                    target: context.target, parameters: context.parameters, rest: null, self: null, named: false,
                     body: { statements: [['loop', { target, parameters: [context.loop], initial: [['ref', context.parameters[0]]], results: [context.result], body }]], exit: ['return', context.target, ['ref', context.result]] },
                 })
             }))
@@ -503,7 +553,7 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
                 const iteration = /** @type {readonly BindingId[]} */ ([...context.parameters, ...(rest === null ? [] : [rest])])
                 const inputs = /** @type {readonly BindingId[]} */ ([...parameters, ...(entryRest === null ? [] : [entryRest])])
                 return deliver(done, {
-                    parameters, rest: entryRest, named: true,
+                    target: context.target, parameters, rest: entryRest, named: true,
                     self: freeBindings(tail, iteration).includes(context.self) ? context.self : null,
                     body: {
                         statements: [['loop', { target, parameters: iteration, initial: inputs.map(binding => /** @type {const} */ (['ref', binding])), results: [context.result], body: tail }]],
@@ -516,26 +566,51 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
             const placedBody = _joinResults(body, freshOf(i, 1))
             const exit = /** @type {Extract<Block['exit'], readonly ['yield', readonly Value[]]>} */ (placedBody.exit)
             return deliver(done, {
-                parameters: context.parameters, rest, named: holdsSelf(i),
+                target: context.target, parameters: context.parameters, rest, named: holdsSelf(i),
                 self: holdsSelf(i) ? context.self : null,
                 body: placedBody.exit[0] === 'throw' ? placedBody : { statements: placedBody.statements, exit: ['return', context.target, exit[1][0]] },
             })
         })
     }
-    /** Graph entries are in operand postorder, including nested function bodies. @type {(index: number, functions: Context['functions']) => Work} */
-    const prepareFunctions = (index, functions) => () => {
-        if (index === count) {
-            return region({ ...rootContext, functions, ...outermost, established: establish(noNodes, external.map(([index]) => a.exps[Number(index)])) }, idsWith(null, external.map(([index]) => index)), [a.root], terminal)
-        }
-        return a.nodes[Number(index)][0] === '=>'
-            ? functionBody(index, functions, body => prepareFunctions(index + 1, replace(String(index), body, functions)))
-            : prepareFunctions(index + 1, functions)
+    const rootScope = a.root instanceof Array ? a.scope[Number(a.root[1])] : -1
+    /** Whether no function in the root's scope holds this one of it: only groups may be between. @type {(index: number) => boolean} */
+    const isOutermost = index => {
+        let owner = a.scope[Number(index)]
+        while (owner !== rootScope && owner !== -1 && a.nodes[Number(owner)][0] === 'group') { owner = a.scope[Number(owner)] }
+        return owner === rootScope
     }
-    /** @type {Work | Block} */
-    let work = prepareFunctions(0, null)
-    while (typeof work === 'function') { work = work() }
-    return work
+    const outer = a.nodes.flatMap((node, i) => node[0] === '=>' && isOutermost(i) ? [i] : [])
+    /**
+     * The functions from `index` to `end`, which holds all of them. Graph
+     * entries are in operand postorder, including nested function bodies.
+     *
+     * @type {(index: number, end: number, functions: Context['functions']) => Work}
+     */
+    const nestedFunctions = (index, end, functions) => () =>
+        index === end ? functionBody(end, functions, body => body)
+        : a.nodes[Number(index)][0] === '=>' ? functionBody(index, functions, body => nestedFunctions(index + 1, end, idSet(functions, index, body)))
+        : nestedFunctions(index + 1, end, functions)
+    return {
+        count: outer.length,
+        part: k => finish(nestedFunctions(k === 0 ? 0 : outer[Number(k - 1)] + 1, outer[Number(k)], null)),
+        last: bodies => finish(region(
+            { ...rootContext, functions: idFrom(bodies.map((body, k) => [outer[Number(k)], body])), ...outermost, established: establish(noNodes, external.map(([index]) => a.exps[Number(index)])) },
+            idsWith(null, external.map(([index]) => index)), [a.root], terminal)),
+    }
 }
+
+/**
+ * {@link partsFromAnalysis}, one part after another.
+ *
+ * @type {(a: Analysis, external?: readonly (readonly [number, BindingId])[], invocation?: Invocation) => Block}
+ */
+export const fromAnalysis = (a, external = [], invocation = {}) => {
+    const { count, part, last } = partsFromAnalysis(a, external, invocation)
+    return last(generate(count, part))
+}
+
+/** {@link toFast} in parts that depend on nothing of each other: `last` of the answers of `part(0)` to `part(count - 1)` is the FAST. @type {(root: Exp) => import('../../types/result/types.ts').Result<FastParts, string>} */
+export const toFastParts = root => mapOk(partsFromAnalysis)(okThen(checked)(identityAnalysis(root)))
 
 /** Validate separately supplied graph data once, then construct normalized FAST. @type {(root: Exp) => import('../../types/result/types.ts').Result<Block, string>} */
 export const toFast = root => mapOk(fromAnalysis)(okThen(checked)(identityAnalysis(root)))
