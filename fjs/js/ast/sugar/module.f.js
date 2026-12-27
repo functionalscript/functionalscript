@@ -33,7 +33,7 @@ import { bsearch, cmp } from '../../../types/function/compare/module.f.js'
 import { fromValues, has } from '../../../types/set/module.f.js'
 import { toArray } from '../../../types/list/alt/module.f.js'
 import { fromBottom, fromTop, pushAll } from '../../../types/stack_walk/module.f.js'
-import { concat } from '../../../types/list/module.f.js'
+import { append } from '../../../types/list/module.f.js'
 import { generate } from '../../../types/array/generate/module.f.js'
 import { entry } from '../../../types/object/entry/module.f.js'
 
@@ -473,12 +473,12 @@ const expandedWith = stateTask => (plan, value, environment, alias, context, nex
         if (fallback !== undefined) {
             const raw = count
             const retained = reference(raw)
-            statements = concat(statements)([['define', raw, read, 'required']])
+            statements = append(statements, [['define', raw, read, 'required']])
             const supplied = normalizedStateWith(stateTask)(inner, context, count + 1)(fallback.value)
             const chosen = conditionalValue(unchangedValue(['===', retained, undefined], inner, supplied.next), supplied, unchangedValue(retained, inner, supplied.next), context, supplied.next)
             selected = chosen.value
             inner = chosen.environment
-            statements = concat(statements)(chosen.statements)
+            statements = append(statements, chosen.statements)
             count = chosen.next
         }
         // An array pattern reads what it is given as an iterable: a copy
@@ -489,13 +489,13 @@ const expandedWith = stateTask => (plan, value, environment, alias, context, nex
         if (spread) {
             const held = count
             const given = reference(held)
-            statements = concat(statements)([['define', held, selected, 'required']])
+            statements = append(statements, [['define', held, selected, 'required']])
             selected = ['?:', ['instanceof', given, 'Array'], given, ['array', [['...', given]]]]
             count = count + 1
         }
         const made = establish(inner, plan.ids[Number(index)], selected, fallback === undefined && !spread && source === null && alias, count)
         inner = made.environment
-        statements = concat(statements)(made.statements)
+        statements = append(statements, made.statements)
         count = made.next
     }
     return { environment: inner, statements: toArray(statements), next: count }
@@ -567,16 +567,16 @@ const functionValueWith = (normalizedBlock, stateTask) => (source, environment, 
         const selected = supplied === null ? unchangedValue(raw, current.environment, current.next)
             : conditionalValue(unchangedValue(['===', raw, undefined], current.environment, supplied.next), supplied, unchangedValue(raw, current.environment, supplied.next), context, supplied.next)
         const made = expandedWith(stateTask)(parameter.plan, selected.value, selected.environment, supplied === null, context, selected.next)
-        current = { environment: made.environment, statements: concat(concat(current.statements)(selected.statements))(made.statements), next: made.next }
+        current = { environment: made.environment, statements: append(append(current.statements, selected.statements), made.statements), next: made.next }
     }
     if (source.rest !== null) {
         const made = expandedWith(stateTask)(source.rest, reference(rest), current.environment, true, context, current.next)
-        current = { environment: made.environment, statements: concat(current.statements)(made.statements), next: made.next }
+        current = { environment: made.environment, statements: append(current.statements, made.statements), next: made.next }
     }
     const completion = normalizedBlock(returnedBlock(source.body), current.environment, context, current.next)
     const normalized = completion.block
     /** @type {Block} */
-    const body = { statements: toArray(concat(current.statements)(normalized.statements)), exit: normalized.exit }
+    const body = { statements: toArray(append(current.statements, normalized.statements)), exit: normalized.exit }
     const used = references(body)
     return [{
         target: source.target, parameters, ...count === source.length ? {} : { length: source.length },
@@ -677,12 +677,12 @@ const evaluatedValues = (inputs, environment, next, evaluate) => {
         /** @type {Stack<Value>} */
         let values = null
         for (const part of parts) {
-            statements = concat(statements)(part.statements)
+            statements = append(statements, part.statements)
             if (!part.normal) { break }
             if (lifted) {
                 const id = count
                 count = count + 1
-                statements = concat(statements)([['define', id, part.value, 'required']])
+                statements = append(statements, [['define', id, part.value, 'required']])
                 values = { top: reference(id), rest: values }
             } else { values = { top: part.value, rest: values } }
         }
@@ -731,8 +731,8 @@ const skeletonBlockWith = stateTask => (source, environment, context, recipes, n
         }
         const statement = source.statements[Number(index)]
         if (statement[0] === 'define') {
-            return bind(skeletonValueWith(stateTask)(statement[2], inner, context, recipes, count), made => !made.normal ? abrupt(concat(statements)(made.statements), made.environment, made.next)
-                : each(index + 1, made.environment, concat(concat(statements)(made.statements))([['define', statement[1], made.value, statement[3]]]), made.next))
+            return bind(skeletonValueWith(stateTask)(statement[2], inner, context, recipes, count), made => !made.normal ? abrupt(append(statements, made.statements), made.environment, made.next)
+                : each(index + 1, made.environment, append(append(statements, made.statements), [['define', statement[1], made.value, statement[3]]]), made.next))
         }
         assert(statement[0] !== 'loop', 'the operand sequencer introduced a loop')
         if (statement[0] === 'block') {
@@ -740,7 +740,7 @@ const skeletonBlockWith = stateTask => (source, environment, context, recipes, n
                 const sources = made.normal ? changedSources(inner, made.environment, context) : []
                 const results = bindings(made.next, sources.length)
                 /** @type {List<Statement>} */
-                const following = concat(statements)([['block', [...statement[1], ...results], skeletonResults(made, sources)]])
+                const following = append(statements, [['block', [...statement[1], ...results], skeletonResults(made, sources)]])
                 return !made.normal ? abrupt(following, inner, made.next) : each(index + 1,
                     _extended(inner, sources.map((source, index) => /** @type {const} */ ([source, reference(results[Number(index)])]))), following, made.next + sources.length)
             })
@@ -754,7 +754,7 @@ const skeletonBlockWith = stateTask => (source, environment, context, recipes, n
                     const sources = changedIn(current, [...(branch.normal ? writtenSince(branch.environment, current) : []), ...writtenSince(otherwise.environment, current)], context)
                     const results = bindings(otherwise.next, sources.length)
                     /** @type {List<Statement>} */
-                    const following = concat(concat(statements)(test.statements))([['if', [...statement[1], ...results], test.value, skeletonResults(branch, sources), skeletonResults(otherwise, sources)]])
+                    const following = append(append(statements, test.statements), [['if', [...statement[1], ...results], test.value, skeletonResults(branch, sources), skeletonResults(otherwise, sources)]])
                     return each(index + 1,
                         _extended(current, sources.map((source, index) => /** @type {const} */ ([source, reference(results[Number(index)])]))), following, otherwise.next + sources.length)
                 }))
@@ -1159,7 +1159,7 @@ const normalizedBlock = (source, environment, context, next, retained = []) => {
         if (statement[0] === 'return' || statement[0] === 'throw') {
             const made = normalizedStateWith(stateTask)(inner, context, count)(statement[0] === 'return' ? statement[2] : statement[1])
             const exit = statement[0] === 'return' ? /** @type {const} */ (['return', statement[1], made.value]) : /** @type {const} */ (['throw', made.value])
-            return { block: pruneAliases({ statements: toArray(concat(statements)(made.statements)), exit }, []), environment: made.environment, normal: false, hasLoopExit: true, hasFunctionExit: true, next: made.next }
+            return { block: pruneAliases({ statements: toArray(append(statements, made.statements)), exit }, []), environment: made.environment, normal: false, hasLoopExit: true, hasFunctionExit: true, next: made.next }
         }
         if (statement[0] === 'break' || statement[0] === 'continue') {
             const loop = assertNotNullish(statement[0] === 'break' && context.breakRegion?.target === statement[1] ? context.breakRegion : context.loop, 'a source transfer has no target')
@@ -1180,28 +1180,28 @@ const normalizedBlock = (source, environment, context, next, retained = []) => {
                     assert(member[0] === 'initialize' && member[2] instanceof Array && member[2][0] === 'function')
                     const [fn, made] = functionValueWith(normalizedBlock, stateTask)(member[2][1], inner, context, count)
                     count = made
-                    statements = concat(statements)([['define', group[Number(i)], ['function', { ...fn, group }], 'required']])
+                    statements = append(statements, [['define', group[Number(i)], ['function', { ...fn, group }], 'required']])
                 }
                 index += group.length - 1
                 continue
             }
             const value = normalizedStateWith(stateTask)(inner, context, count)(statement[2])
-            statements = concat(statements)(value.statements)
+            statements = append(statements, value.statements)
             if (!value.normal) { return { block: pruneAliases({ statements: toArray(statements), exit: ['yield', []] }, []), environment: value.environment, normal: false, hasLoopExit, hasFunctionExit, next: value.next } }
             const made = expandedWith(stateTask)(statement[1], value.value, value.environment, false, context, value.next)
             inner = made.environment
-            statements = concat(statements)(made.statements)
+            statements = append(statements, made.statements)
             count = made.next
             continue
         }
         if (statement[0] === 'write') {
             assert(factOf(context, statement[1])?.isMutable === true, 'write without complete source analysis')
             const value = normalizedStateWith(stateTask)(inner, context, count)(statement[2])
-            statements = concat(statements)(value.statements)
+            statements = append(statements, value.statements)
             if (!value.normal) { return { block: pruneAliases({ statements: toArray(statements), exit: ['yield', []] }, []), environment: value.environment, normal: false, hasLoopExit, hasFunctionExit, next: value.next } }
             const made = establish(value.environment, statement[1], value.value, false, value.next)
             inner = made.environment
-            statements = concat(statements)(made.statements)
+            statements = append(statements, made.statements)
             count = made.next
             continue
         }
@@ -1212,11 +1212,11 @@ const normalizedBlock = (source, environment, context, next, retained = []) => {
             const right = normalizedStateWith(stateTask)(inner, context, count)(operand)
             const lazy = tag === '&&' || tag === '||' || tag === '??'
             if (!lazy || right.normal && right.statements.length === 0 && changedSources(inner, right.environment, context).length === 0) {
-                statements = concat(statements)(right.statements)
+                statements = append(statements, right.statements)
                 if (!right.normal) { return { block: pruneAliases({ statements: toArray(statements), exit: ['yield', []] }, []), environment: right.environment, normal: false, hasLoopExit, hasFunctionExit, next: right.next } }
                 const made = establish(right.environment, id, /** @type {Value} */ ([tag, current, right.value]), false, right.next)
                 inner = made.environment
-                statements = concat(statements)(made.statements)
+                statements = append(statements, made.statements)
                 count = made.next
                 continue
             }
@@ -1226,14 +1226,14 @@ const normalizedBlock = (source, environment, context, next, retained = []) => {
             const skipped = unchangedValue(current, inner, selected.next)
             const test = unchangedValue(tag === '??' ? nullishTest(current) : current, inner, selected.next)
             const joined = conditionalValue(test, tag === '||' ? skipped : selected, tag === '||' ? selected : skipped, context, selected.next)
-            statements = concat(statements)(joined.statements)
+            statements = append(statements, joined.statements)
             inner = joined.environment
             count = joined.next
             continue
         }
         if (statement[0] === 'if') {
             const test = normalizedStateWith(stateTask)(inner, context, count)(statement[1])
-            statements = concat(statements)(test.statements)
+            statements = append(statements, test.statements)
             inner = test.environment
             if (!test.normal) { return { block: pruneAliases({ statements: toArray(statements), exit: ['yield', []] }, []), environment: inner, normal: false, hasLoopExit, hasFunctionExit, next: test.next } }
             // Both arms' final versions must survive alias pruning before
@@ -1248,7 +1248,7 @@ const normalizedBlock = (source, environment, context, next, retained = []) => {
             const sources = outer.filter(id => sortedGet(writes, id) !== null)
             const results = bindings(otherwise.next, sources.length)
             count = otherwise.next + sources.length
-            statements = concat(statements)([['if', results, test.value,
+            statements = append(statements, [['if', results, test.value,
                 branch.normal ? { ...branch.block, exit: ['yield', sources.map(source => lookup(branch.environment, source))] } : branch.block,
                 otherwise.normal ? { ...otherwise.block, exit: ['yield', sources.map(source => lookup(otherwise.environment, source))] } : otherwise.block,
             ]])
@@ -1258,7 +1258,7 @@ const normalizedBlock = (source, environment, context, next, retained = []) => {
         }
         if (statement[0] === 'switch') {
             const made = normalizedSwitchWith(normalizedBlock, stateTask)(statement[1], inner, context, count)
-            statements = concat(statements)(made.block.statements)
+            statements = append(statements, made.block.statements)
             hasLoopExit = hasLoopExit || made.hasLoopExit
             hasFunctionExit = hasFunctionExit || made.hasFunctionExit
             if (!made.normal) { return { block: pruneAliases({ statements: toArray(statements), exit: made.block.exit }, []), environment: inner, normal: false, hasLoopExit, hasFunctionExit, next: made.next } }
@@ -1267,7 +1267,7 @@ const normalizedBlock = (source, environment, context, next, retained = []) => {
             continue
         }
         const made = statement[0] === 'for-of' ? normalizedForOfWith(normalizedBlock, stateTask)(statement[1], inner, context, count) : normalizedLoopWith(normalizedBlock, stateTask)(statement[1], inner, context, false, count)
-        statements = concat(statements)(made.block.statements)
+        statements = append(statements, made.block.statements)
         hasLoopExit = hasLoopExit || made.hasLoopExit
         hasFunctionExit = hasFunctionExit || made.hasFunctionExit
         if (!made.normal) { return { block: pruneAliases({ statements: toArray(statements), exit: made.block.exit }, []), environment: made.environment, normal: false, hasLoopExit, hasFunctionExit, next: made.next } }
@@ -1277,7 +1277,7 @@ const normalizedBlock = (source, environment, context, next, retained = []) => {
     if (source.exit[0] === 'terminal-loop') {
         const terminal = normalizedLoopWith(normalizedBlock, stateTask)(source.exit[1], inner, context, true, count)
         return {
-            block: pruneAliases({ statements: toArray(concat(statements)(terminal.block.statements)), exit: terminal.block.exit }, []),
+            block: pruneAliases({ statements: toArray(append(statements, terminal.block.statements)), exit: terminal.block.exit }, []),
             environment: inner,
             normal: false,
             hasLoopExit: hasLoopExit || terminal.hasLoopExit,
@@ -1286,7 +1286,7 @@ const normalizedBlock = (source, environment, context, next, retained = []) => {
         }
     }
     const terminal = normalizedExitWith(normalizedBlock, stateTask)(source.exit, inner, context, retained, count)
-    return { block: pruneAliases({ statements: toArray(concat(statements)(terminal.block.statements)), exit: terminal.block.exit }, retained.map(id => lookup(terminal.environment, id))),
+    return { block: pruneAliases({ statements: toArray(append(statements, terminal.block.statements)), exit: terminal.block.exit }, retained.map(id => lookup(terminal.environment, id))),
         environment: terminal.environment, normal: terminal.normal, hasLoopExit: hasLoopExit || terminal.hasLoopExit, hasFunctionExit: hasFunctionExit || terminal.hasFunctionExit,
         next: terminal.next }
 }

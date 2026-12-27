@@ -292,10 +292,11 @@ const flattened = groups => fromBottom(groups).flatMap(ids => ids)
 /** @type {(ids: readonly BindingId[], value: Value) => number} */
 const peerIndex = (ids, value) => value instanceof Array && value[0] === 'ref' ? ids.indexOf(value[1]) : -1
 
+/** Of a value that reads nothing. @type {Summary} */
+const empty = { references: [], required: null, reached: null, entry: null, returns: false, normal: true, prefix: [], demand: [], fails: false, diverges: false }
+
 /** @type {(node: Node, parts: readonly Summary[], external: Ids) => Summary} */
 const summary = (node, parts, external) => {
-    /** @type {Summary} */
-    const empty = { references: [], required: null, reached: null, entry: null, returns: false, normal: true, prefix: [], demand: [], fails: false, diverges: false }
     if (node[0] === 'value') {
         const value = node[1]
         if (!(value instanceof Array)) { return empty }

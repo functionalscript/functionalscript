@@ -11,7 +11,7 @@
  * @import { PersistentMap } from '../../types/map/types.ts'
  */
 
-import { concat, next, reverse } from '../../types/list/module.f.js'
+import { append, next, reverse } from '../../types/list/module.f.js'
 import { identity } from '../../types/function/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
 import { empty as noPositions, mapGet, mapSet } from '../../types/map/module.f.js'
@@ -41,16 +41,17 @@ export const analyzeBindings = root => {
         /** @type {BindingEvent} */
         const event = item.first.event
         const scope = item.first.scope
+        /** @type {List<{ scope: FunctionTarget, event: BindingEvent }>} */
         const rest = item.tail
         if (event[0] === 'function') {
             /** @type {BindingScope} */
             const child = event[1]
-            declarations = concat(declarations)(child.bindings.map(id => ({ id, owner: child.target })))
-            pending = concat(child.events.map(event => ({ scope: child.target, event })))(rest)
+            declarations = append(declarations, child.bindings.map(id => ({ id, owner: child.target })))
+            pending = append(child.events.map(event => ({ scope: child.target, event })), rest)
             continue
         }
         if (event[0] === 'region') {
-            pending = concat(event[1].map(event => ({ scope, event })))(rest)
+            pending = append(event[1].map(event => ({ scope, event })), rest)
             continue
         }
         if (event[0] !== 'initialize') {

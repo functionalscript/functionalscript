@@ -35,6 +35,9 @@
 
 import { mergeable, ownOperandsOf, scopeHolds } from '../analysis/module.f.js'
 
+/** The empty answer of a walk: one array, since most of what it asks gives none. @type {readonly never[]} */
+const nothing = []
+
 /**
  * The node an operand names where it is reached by one edge, and `null`
  * for a primitive or a shared entry.
@@ -75,7 +78,7 @@ const selfReads = (a, i) => {
     const { nodes, scope } = a
     /** @type {(v: Operand) => boolean} */
     const isSelf = v => v instanceof Array && nodes[Number(v[1])][0] === 'self' && scope[Number(v[1])] === i
-    return nodes.flatMap((node, j) => scope[Number(j)] === i ? ownOperandsOf(node).filter(isSelf) : []).length
+    return nodes.flatMap((node, j) => scope[Number(j)] === i ? ownOperandsOf(node).filter(isSelf) : nothing).length
 }
 
 /**

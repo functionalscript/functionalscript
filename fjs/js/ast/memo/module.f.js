@@ -15,7 +15,7 @@
  * @import { Task } from '../task/types.ts'
  */
 
-import { concat, next } from '../../../types/list/module.f.js'
+import { append, next } from '../../../types/list/module.f.js'
 import { toArray } from '../../../types/list/alt/module.f.js'
 import { entry } from '../../../types/object/entry/module.f.js'
 import { logicalChoice, mapOperator, operatorOperands } from '../module.f.js'
@@ -77,10 +77,10 @@ const valuesTask = (valueTask, input, context) => {
             let stable = null
             for (let i = 0; i < parts.length; i += 1) {
                 const part = parts[Number(i)]
-                statements = concat(statements)(part.statements)
+                statements = append(statements, part.statements)
                 if (lifted) {
                     const id = ids[Number(i)]
-                    statements = concat(statements)([['define', id, part.value, 'required']])
+                    statements = append(statements, [['define', id, part.value, 'required']])
                     stable = { first: ref(id), tail: stable }
                 } else { stable = { first: part.value, tail: stable } }
             }
@@ -127,7 +127,7 @@ const recipeBody = (blockTask, valueTask, index, context, initializer, initializ
             return bind(blockTask(owned.value[1], local), recipe => finish(recipe.block.statements, recipe.memo))
         }
         return bind(valueTask(owned.value, local), recipe => finish(
-            [...toArray(concat(recipe.statements)([['define', initialized, recipe.value, 'required']]))], recipe.memo))
+            [...toArray(append(recipe.statements, [['define', initialized, recipe.value, 'required']]))], recipe.memo))
     })
 }
 
@@ -217,14 +217,14 @@ const ownsMemo = (source, plan) => {
                 : statement[0] === 'loop' ? [...statement[1].initial, statement[1].body]
                     : statement[0] === 'block' ? [statement[2]] : [statement[2], statement[3], statement[4]]), ...exitValues(value.exit),
                 ...value.exit[0] === 'loop' ? [value.exit[1].body] : []]
-            pending = concat(children)(pending)
+            pending = append(children, pending)
             continue
         }
         /** @type {readonly (Value | Block)[]} */
         const children = value[0] === 'function' ? value[1].captures.map(capture => capture.value)
             : value[0] === 'block' ? [value[1]] : value[0] === 'if' ? [value[1], value[2], value[3]]
                 : value[0] === 'ref' ? [] : operatorOperands(value)
-        pending = concat(children)(pending)
+        pending = append(children, pending)
     }
 }
 
@@ -233,7 +233,7 @@ const conditionalValue = (test, then, otherwise, source) => {
     const usesMemo = test.usesMemo || then.usesMemo || otherwise.usesMemo
     if (then.normal && then.memo !== test.memo || otherwise.normal && otherwise.memo !== test.memo) {
         return bindings(2, ([value, memo]) => done(/** @type {_Value} */ ({
-            statements: concat(test.statements)([['if', [value, memo], test.value, valueMemoResult(then), valueMemoResult(otherwise)]]), value: ref(value), memo, usesMemo })))
+            statements: append(test.statements, [['if', [value, memo], test.value, valueMemoResult(then), valueMemoResult(otherwise)]]), value: ref(value), memo, usesMemo })))
     }
     return done({ statements: test.statements, value: source, memo: test.memo, usesMemo })
 }
@@ -329,7 +329,7 @@ const returnedValueTask = (blockTask, valueTask, source, context) => {
         if (region.kind === 'if') {
             return bind(valueTask(region.test, context), test => bind(returnedBlockTask(blockTask, region.then, { ...context, memo: test.memo }), then =>
                 bind(returnedBlockTask(blockTask, region.otherwise, { ...context, memo: test.memo }), otherwise => done({
-                    statements: concat(test.statements)([['if', [], test.value, then.block, otherwise.block]]), exit: ['yield', []], memo: test.memo,
+                    statements: append(test.statements, [['if', [], test.value, then.block, otherwise.block]]), exit: ['yield', []], memo: test.memo,
                     normal: false, usesMemo: test.usesMemo || then.usesMemo || otherwise.usesMemo,
                 }))))
         }
@@ -355,7 +355,7 @@ const loopTask = (blockTask, valueTask, loop, context, terminal = false) => call
                 const mapped = body === loop.body && items.every((value, i) => value === loop.initial[Number(i)])
                     ? loop : { ...loop, initial: items, body }
                 return done({
-                    statements: terminal ? initial.statements : concat(initial.statements)([['loop', mapped]]),
+                    statements: terminal ? initial.statements : append(initial.statements, [['loop', mapped]]),
                     exit: terminal ? ['loop', mapped] : null,
                     memo: initial.memo, usesMemo: initial.usesMemo, changed: mapped !== loop || initial.usesMemo,
                 })
@@ -378,7 +378,7 @@ const loopTask = (blockTask, valueTask, loop, context, terminal = false) => call
                     ...body.block.statements,
                 ], exit: body.block.exit },
             })
-            return done({ statements: terminal ? initial.statements : concat(initial.statements)([
+            return done({ statements: terminal ? initial.statements : append(initial.statements, [
                 ['loop', internal],
                 ...loop.results.map((id, i) => /** @type {Statement} */ (['define', id, ['.', ref(result), i], 'required'])),
             ]), exit: terminal ? ['loop', internal] : null, memo: terminal ? initial.memo : outputMemo, usesMemo: true, changed: true })
@@ -422,13 +422,13 @@ const blockTask = (block, context) => {
         const current = /** @type {_Context} */ ({ ...context, memo, aliases, selfAliases })
         /** @type {(pieces: List<Statement>, nextMemo: BindingId, different: boolean, used: boolean, normal?: boolean, nextAliases?: PersistentMap<BindingId, number>, nextSelfAliases?: readonly BindingId[]) => Task<_Block>} */
         const resume = (pieces, nextMemo, different, used, normal = true, nextAliases = aliases, nextSelfAliases = selfAliases) => {
-            const next = concat(statements)(pieces)
+            const next = append(statements, pieces)
             return normal || context.lexicalOnly ? each(index + 1, next, nextMemo, nextAliases, nextSelfAliases, changed || different, usesMemo || used)
                 : done({ block: { statements: toArray(next), exit: block.exit }, memo: nextMemo, normal: false, usesMemo: usesMemo || used })
         }
         if (index === block.statements.length) {
             return bind(exitTask(blockTask, valueTask, block.exit, current), exit => done({
-                block: changed || exit.exit !== block.exit || exit.statements !== null ? { statements: toArray(concat(statements)(exit.statements)), exit: exit.exit } : block,
+                block: changed || exit.exit !== block.exit || exit.statements !== null ? { statements: toArray(append(statements, exit.statements)), exit: exit.exit } : block,
                 memo: exit.memo, normal: exit.normal, usesMemo: usesMemo || exit.usesMemo,
             }))
         }
@@ -466,7 +466,7 @@ const blockTask = (block, context) => {
                         false, true, shadowed, shadowedSelf)
                 })
             }
-            return bind(valueTask(statement[2], current), value => resume(concat(value.statements)([
+            return bind(valueTask(statement[2], current), value => resume(append(value.statements, [
                 value.value === statement[2] ? statement : ['define', statement[1], value.value, statement[3]],
             ]), value.memo, value.value !== statement[2] || value.statements !== null, value.usesMemo, true, shadowed, shadowedSelf))
         }
@@ -493,7 +493,7 @@ const blockTask = (block, context) => {
                             ? ['if', [...statement[1], nextMemo], test.value, memoResult(then), memoResult(otherwise)]
                             : test.value === statement[2] && then.block === statement[3] && otherwise.block === statement[4] ? statement
                                 : ['if', statement[1], test.value, then.block, otherwise.block])
-                        return resume(concat(test.statements)([mapped]), nextMemo, mapped !== statement || test.statements !== null,
+                        return resume(append(test.statements, [mapped]), nextMemo, mapped !== statement || test.statements !== null,
                             test.usesMemo || then.usesMemo || otherwise.usesMemo, then.normal || otherwise.normal, withoutAliases(aliases, statement[1]), withoutSelfAliases(selfAliases, statement[1]))
                     })
                 })))

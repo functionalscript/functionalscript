@@ -24,7 +24,7 @@ import { irHeapSlot, withIrHeap } from '../heap/bracket.mjs'
 import { checkedPaged, paged } from '../heap/module.f.js'
 import { withHeap as strings } from '../string/heap.f.js'
 import { pack } from '../string/short.f.js'
-import { checkedWithFunctions, withFunctions } from './module.f.js'
+import { checkedWithFunctions, withFunctions } from './stock.f.js'
 import { readyOf, wasmChecked } from '../../pipeline/module.f.js'
 
 /** What the WASM emitter reads of a module. */

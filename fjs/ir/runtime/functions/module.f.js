@@ -43,7 +43,8 @@
  *
  * @module
  *
- * @import { Fn, Interface, Term } from '../../types.ts'
+ * @import { Fn, Interface, Module, Term } from '../../types.ts'
+ * @import { StringRep } from '../string/types.ts'
  */
 
 import { array, func } from '../../l0/module.f.js'
@@ -295,9 +296,11 @@ const functionsOf = block => [
 /**
  * What the IR heap holds where it holds function values: what it holds
  * where it holds arrays, and functions of nibble 13, whose blocks hold
- * slots as arrays' do.
+ * slots as arrays' do, of the representation `rep` of a long string.
+ *
+ * @type {(rep: StringRep) => import('../any/module.f.js').HeapHolds}
  */
-const holds = holdsOf(isHolder, {
+const holdsWith = rep => holdsOf(rep)(isHolder, {
     pairs: pairsOf([claim]),
     // Functions is already imported for bigint's throws where Any holds no throws; do not add it twice.
     imports: [],
@@ -306,19 +309,14 @@ const holds = holdsOf(isHolder, {
     exports: ['make_function', 'function_begin', ...arities.map(p => `fixed_begin_${p}`), 'function_push', ...arities.map(k => `call_${k}`), 'make_member', 'frame', 'text', 'function_length', 'call', 'throw', 'host_call', 'host_frame_length', 'host_frame_item'],
 }, v => call('self', 'throw', [v]))
 
-/** Any's modules where the IR heap holds function values: release and debug. */
-const modules = heapModules(holds)
-
 /**
- * Any's IR module where the IR heap holds long strings, arrays, objects
- * and function values, which a program links whenever it holds containers in
- * the IR heap.
+ * Any's modules where the IR heap holds long strings, in the
+ * representation `rep`, arrays, objects and function values: the one that
+ * a program links whenever it holds containers in the IR heap, and the
+ * one for a debug build, whose heap's `type_of` checks the block of each
+ * reference into the IR heap before the hooks count it. The stock ones
+ * are in [stock.f.js](./stock.f.js).
+ *
+ * @type {(rep: StringRep) => { readonly plain: Module, readonly checked: Module }}
  */
-export const withFunctions = modules.plain
-
-/**
- * {@link withFunctions} for a debug build: the debug heap's `type_of`
- * checks the block of each reference into the IR heap before the hooks
- * count it.
- */
-export const checkedWithFunctions = modules.checked
+export const modulesOf = rep => heapModules(holdsWith(rep))

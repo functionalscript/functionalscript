@@ -337,8 +337,14 @@ and a function borrows each one that it reads. A constant's term is
 lowered as a function's body is: it may call a function of the module or
 inline one that the module does not export, and reads an import itself
 where the normalization writes the read there, as it does `-NUMBER`. The
-module keeps the constants that its functions read, themselves or through
-the constants that they read, in their order.
+module keeps the constants that its functions read, and a program those
+whose value may throw as `init` evaluates it, themselves or through the
+constants that they read, in their order. Only a primitive, a reading,
+a function, an operation without operands, and an array or an object of
+such, with no spread and no computed key, is taken not to throw: a
+program evaluates any other constant though no function reads it, as
+JavaScript does, and is refused where the lowering refuses the
+constant.
 
 ```js
 const half = 1 / 2
@@ -532,10 +538,11 @@ size is capped by the website build (128 KiB a file).
   ([L0 design §20](../../../doc/sasha-gil/wasm/l0-design.md#20-a-program-is-one-module-with-an-init-export)).
   Its term is lowered as a function's body is, and reads an import itself
   where the normalization writes the read there. The module keeps the
-  constants that the functions read, themselves or through the constants
-  that they read. A constant of a record is refused, since no global
-  holds one, and so is a read of a constant before its definition. A
-  definition of `Math.abs` or `Math.sqrt` is that operator.
+  constants that the functions read, and a program those whose value
+  may throw, themselves or through the constants that they read. A
+  constant of a record is refused, since no global holds one, and so is
+  a read of a constant before its definition. A definition of
+  `Math.abs` or `Math.sqrt` is that operator.
 - **FAST has no types, so the table gives them**: each function's
   parameters and result, as a TypeScript signature names and types them.
   A `number` is an `f64`, a `boolean` a `bool`, a `bigint` the range that

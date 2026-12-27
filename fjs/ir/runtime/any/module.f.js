@@ -247,7 +247,7 @@ export const irRefOf = pairs => {
  *
  * @type {(pairs: readonly (readonly [bigint, bigint])[]) => (b: Term) => Term}
  */
-const checkedBlockOf = pairs => {
+export const checkedBlockOf = pairs => {
     // one nibble: the box's own bits name it, and its kind is a literal
     const [[nibble, kind]] = pairs
     return pairs.length === 1
