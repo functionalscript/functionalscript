@@ -1124,22 +1124,25 @@ export const registerSelectsProofClass = () => {
     }
 }
 
+/** Nine leaves in three files, one of them the failure of a file that does not load. @type {(path: string) => IoResult<Module>} */
+const loadParts = path => path.endsWith('b.f.js') ? loadFails() : ok({ proof: { x: ok0, y: ok0, z: [ok0, ok0] } })
+
+/** The leaves that one part of a small suite registers. @type {(part?: Part) => readonly string[]} */
+const partNames = part =>
+    runRegister(registerNoopCtx, ['a.f.js', 'b.f.js', 'c.f.js'], loadParts, false, undefined, false, part).map(([, name]) => name)
+
+/** @type {(a: string, b: string) => number} */
+const nameOrder = (a, b) => cmp(a)(b)
+
 /** The parts of a suite hold each leaf once, a module that did not load included. */
 export const registerParts = () => {
-    /** @type {(part?: Part) => readonly string[]} */
-    const names = part => runRegister(registerNoopCtx, ['a.f.js', 'b.f.js', 'c.f.js'], path => path.endsWith('b.f.js')
-        ? loadFails()
-        : ok({ proof: { x: ok0, y: ok0, z: [ok0, ok0] } }), false, undefined, false, part).map(([, name]) => name)
-    const all = names()
+    const all = partNames()
     assertEq(all.length, 9)
-    const count = 4
-    /** @type {(a: string, b: string) => number} */
-    const order = (a, b) => cmp(a)(b)
-    const parts = [0, 1, 2, 3].map(index => names({ index, count }))
+    const parts = [0, 1, 2, 3].map(index => partNames({ index, count: 4 }))
     assertStructurallySame(parts.map(part => part.length), [3, 2, 2, 2])
-    assertStructurallySame(parts.flat().toSorted(order), all.toSorted(order))
+    assertStructurallySame(parts.flat().toSorted(nameOrder), all.toSorted(nameOrder))
     // More parts than leaves: the last ones are empty.
-    assertStructurallySame(names({ index: 9, count: 10 }), [])
+    assertStructurallySame(partNames({ index: 9, count: 10 }), [])
 }
 
 /** An unreadable returned tree fails its producing leaf without aborting the run. */
