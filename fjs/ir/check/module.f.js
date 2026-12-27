@@ -99,12 +99,12 @@
  *
  * @module
  *
- * @import { LabelsView, LocalsView, ScopeLabel } from '../types.ts'
+ * @import { LabelsView, LocalsView } from '../types.ts'
  * @import { Result } from '../../types/result/types.ts'
  * @import { OrderedMap } from '../../types/ordered_map/types.ts'
  * @import { Stack } from '../../types/stack_walk/types.ts'
  * @import { StringSet } from '../../types/string_set/types.ts'
- * @import { ArmOf, Brand, BrandName, Call, Checked, CheckedFn, Code, ConstantOf, FunctionOf, Int, Interface, Module, OpName, Param, Prepared, Product, Scope, Sealed, SealedDef, Signature, Term, Type, Typed, TypedTerm } from '../types.ts'
+ * @import { ArmOf, Brand, Call, Checked, CheckedFn, Code, ConstantOf, FunctionOf, Int, Interface, Module, Param, Prepared, Product, Scope, Sealed, SealedDef, Signature, Term, Type, Typed } from '../types.ts'
  * @import { _CheckTerm, _Env, _Join, _Label } from './types.ts'
  */
 
@@ -120,7 +120,7 @@ import { at, empty, fromEntries, setReplace } from '../../types/ordered_map/modu
 import { contains, empty as noNames, fromValues, set } from '../../types/string_set/module.f.js'
 import { concat } from '../../types/list/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
-import { asInt, bool, brandOfName, brandWidth, collect, collectTyped, compareIn, definedBy, equal, f64, f64c, fits, inside, int, interfacesOf, isCopy, isOwn, never, product, u, unit } from '../module.f.js'
+import { bool, brandOfName, brandWidth, collect, collectTyped, definedBy, equal, fits, inside, int, interfacesOf, isCopy, isOwn, never, product, u, unit } from '../module.f.js'
 import { quote, show } from '../print/module.f.js'
 import { checkOwned } from './owned/module.f.js'
 import { count, isFloat, opType } from './operators/module.f.js'

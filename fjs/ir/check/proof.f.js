@@ -6,7 +6,7 @@ import { assert, assertEq, assertError, assertNotNullish, assertOk, assertStruct
 import { any, builder, l0, memory, ref, string } from '../l0/module.f.js'
 import {
     add, and, as, block, bool, br, call, call_ref, canon, cast, code, codeOf, codeUnit, code_unit_of, constant, countsBits, definedBy, rootMark, div, eq, rem, extractsCodeUnits, f64, f64c, field, float, fn, from_bits, get, hint, i, id6, id6_of, if_, int,
-    le, let_, lit, loop, lt, make, match, mayFail, misuse, mul, n, ne, neg, never, next, not, only, or, own, product, release, return_, seal, sealed, shl, shr, signature, slot, sub,
+    le, let_, lit, loop, lt, make, match, mayFail, misuse, mul, n, ne, neg, never, next, not, only, or, own, product, release, return_, seal, sealed, shl, shr, signature, slot,
     throw_, to_bits, trap, true_, trunc_sat, u, unit, unit7, unit7_of, unseal, variant, xor,
 } from '../module.f.js'
 import { show } from '../print/module.f.js'
