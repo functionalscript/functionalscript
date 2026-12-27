@@ -16,7 +16,7 @@ import { cBase32ToVec, vecToCBase32 } from '../../basen/cbase32/module.f.js'
 import { collectRead, toPath, unshard } from '../../cas/module.f.js'
 import { computeSync, sha256 } from '../../crypto/sha2/module.f.js'
 import { fromList } from '../../effects/list/module.f.js'
-import { byteLength, maxLength, u8ListMsb, vec, vec8 } from '../../types/bit_vec/module.f.js'
+import { maxLength, maxVecBytes, u8ListMsb, u8ListToMaxVecChunksMsb, vec, vec8 } from '../../types/bit_vec/module.f.js'
 import { branchCas, snapshot } from '../../cas/git/module.f.js'
 import { write as writeLoose } from '../../git/loose/module.f.js'
 import { history, historyStep, ioError, runPure, step } from '../../effects/module.f.js'
@@ -29,7 +29,7 @@ import { objectsDir, tryRead as readObject } from '../../git/store/module.f.js'
 import { write as writeTree } from '../../git/tree/module.f.js'
 import { stringifySorted } from '../../media/json/module.f.js'
 import { utf8 } from '../../text/module.f.js'
-import { u8ListToString } from '../../text/utf8/module.f.js'
+import { stringToU8List, u8ListToString } from '../../text/utf8/module.f.js'
 import { definedEntries } from '../../types/object/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
 import { error, ok } from '../../types/result/module.f.js'
@@ -107,12 +107,13 @@ const native = (args, stdin) => state => {
     const head = importHead(ident, tag === 'ok' ? `from ${tip.trim()}\n` : '')
     assert(stdin.startsWith(head), stdin)
     const [path, size, payload, ...end] = stdin.slice(head.length).split('\n')
-    const content = utf8(payload)
-    assertEq(path, toPath(digest([content])))
-    assertEq(size, `data ${byteLength(content)}`)
+    const bytes = toArray(stringToU8List(payload))
+    const content = u8ListToMaxVecChunksMsb(bytes)
+    assertEq(path, toPath(digest(content)))
+    assertEq(size, `data ${bytes.length}`)
     assertStructurallySame(end, ['', 'done', ''])
     const cache = branchCas(sha256, cacheBranch, { name, email: tail.split('>')[0] })
-    const [next, written] = virtual(state)(step(cache, cas => cas.write(fromList([content]))))
+    const [next, written] = virtual(state)(step(cache, cas => cas.write(fromList(content))))
     assertOk(written)
     return [next, ok({ stdout: '', stderr: '' })]
 }
@@ -376,6 +377,17 @@ export const proof = /** @type {const} */ ({
         const key = digest(chunks)
         assertEq(assertOk(pureResult(matchesManifest(key, fromList(chunks)))), true)
         assertEq(assertOk(pureResult(matchesManifest(key, fromList([first, vec8(2n)])))), false)
+    },
+    reportLargeManifest: () => {
+        // CI's manifests list every input, so they do not fit one vector.
+        const text = stringifySorted('é'.repeat(maxVecBytes / 2))
+        const [ready, written] = virtual(seeded())(writeFiles([['tmp/fjs-ci-deno/suite.json', text]]))
+        assertOk(written)
+        const [added, reported] = withGit()(ready)(report({ ...options, args: ['suite'] }))
+        assertOk(reported)
+        const key = digest(u8ListToMaxVecChunksMsb(stringToU8List(text)))
+        const stored = step(snapshot(cacheBranch), cas => matchesManifest(key, cas.read(key)))
+        assertEq(assertOk(virtual(added)(stored)[1]), true)
     },
     configuredJobs: () => {
         const inputTree = treesOf([['package.json', vecToCBase32(sourceId)]])

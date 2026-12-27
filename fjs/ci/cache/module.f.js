@@ -28,7 +28,7 @@ import { exactArgs } from '../../cli/module.f.js'
 import { computeSync, sha256 } from '../../crypto/sha2/module.f.js'
 import { foldStep, history, historyStep, mapStep, pureOk, refuse, resultStep, step } from '../../effects/module.f.js'
 import { fromList } from '../../effects/list/module.f.js'
-import { access, execFile, exitStep, mkdir, readUtf8File, writeUtf8File } from '../../effects/node/module.f.js'
+import { access, execFile, exitStep, mkdir, readWholeBytes, writeUtf8File } from '../../effects/node/module.f.js'
 import { ascii } from '../../ebnf/byte/module.f.js'
 import { identity, save } from '../../emergent_testing/cov/cache/module.f.js'
 import { oidBytes } from '../../git/format/module.f.js'
@@ -36,7 +36,7 @@ import { hexText, of, tryFromHexOf } from '../../git/oid/module.f.js'
 import { tryCommonDir } from '../../git/repo/module.f.js'
 import { stringifySorted } from '../../media/json/module.f.js'
 import { join } from '../../path/module.f.js'
-import { stringToU8List } from '../../text/utf8/module.f.js'
+import { stringToU8List, u8ListToString } from '../../text/utf8/module.f.js'
 import { u8ListToMaxVecChunksMsb } from '../../types/bit_vec/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
 import { actions, bun, deno, images, jobTimeout, node, rust, selfCompileTimeout, spidermonkey, typescript, wasmer, wasmPlatformTimeout, wasmtime } from '../config/module.f.js'
@@ -288,11 +288,15 @@ const jobText = env => {
     return mapStep(prepared, ({ tree }) => stringifySorted(jobManifest(tree, id)))
 }
 
+/** The manifest that init saved. It lists every input, so it can exceed one vector. @type {(env: Env, check: string) => Effect<NodeOp, string, IoChannel>} */
+const checkText = (env, check) =>
+    mapStep(readWholeBytes(join(manifestDirectory(env), `${check}.json`)), u8ListToString)
+
 /** Record this run's job, or one check from the manifest that init saved.
  * @type {(options: NodeProgramOptions) => Effect<NodeOp, 0, number>}
  */
 export const report = ({ env, args: [check] }) => {
-    const text = check === 'job' ? jobText(env) : readUtf8File(join(manifestDirectory(env), `${check}.json`))
+    const text = check === 'job' ? jobText(env) : checkText(env, check)
     const added = step(text, content => record(env, content))
     return exitStep(added)
 }
