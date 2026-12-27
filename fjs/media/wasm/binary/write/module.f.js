@@ -12,14 +12,22 @@
  * section has no items, it is written empty rather than left out, so `parse`
  * records the custom section after it again.
  *
+ * **A large module is written in chunks.** {@link write} answers one array of
+ * numbers. {@link writeChunked} answers `Vec`s, which take a byte a byte, and
+ * takes functions that {@link coded} has written, so that a producer holds
+ * the instructions and the bytes of one function at a time. A section's size
+ * comes before it, so the chunks are all made before the first is written.
+ *
  * @module
  *
- * @import { BlockType, Bytes, Custom, Data, Element, Export, Expr, FuncType, Global, GlobalType, Import, IndirectNameMap, Instruction, Limits, Module, NameMap, NameSubsection, RefType, SectionName, TableType, ValType } from '../../types.ts'
+ * @import { Vec } from '../../../../types/bit_vec/types.ts'
+ * @import { BlockType, Bytes, Coded, Custom, Data, Element, Export, Expr, Func, FuncType, Global, GlobalType, Import, IndirectNameMap, Instruction, Limits, Module, ModuleOf, NameMap, NameSubsection, Packed, RefType, SectionName, TableType, ValType } from '../../types.ts'
  */
 
 import { assertNotNullish } from '../../../../asserts/module.f.js'
 import { stringToU8List } from '../../../../text/utf8/module.f.js'
 import { generate } from '../../../../types/array/generate/module.f.js'
+import { u8ListToMaxVecChunksMsb } from '../../../../types/bit_vec/module.f.js'
 import { toArray } from '../../../../types/list/alt/module.f.js'
 import { entry } from '../../../../types/object/entry/module.f.js'
 import { encoding } from '../../instruction/module.f.js'
@@ -213,9 +221,6 @@ export const code = ({ locals, body }) => {
 /** @type {(m: NameMap) => Bytes} */
 const nameMap = m => vec(m.map(([index, n]) => [...u32(index), ...name(n)]))
 
-/** @type {(m: IndirectNameMap) => Bytes} */
-const indirectNameMap = m => vec(m.map(([index, names]) => [...u32(index), ...nameMap(names)]))
-
 /** The id of each name subsection. */
 const nameIds = {
     module: 0, function: 1, local: 2, label: 3, type: 4, table: 5,
@@ -225,34 +230,15 @@ const nameIds = {
 /** @type {(kind: Exclude<NameSubsection[0], 'unknown'>) => number} */
 const nameId = kind => /** @type {number} */ (entry(nameIds, kind))
 
-/** @type {(s: NameSubsection) => Bytes} */
-const nameSubsection = s => {
-    /** @type {(id: number, content: Bytes) => Bytes} */
-    const sub = (id, content) => [id, ...u32(content.length), ...content]
-    return s[0] === 'unknown' ? sub(s[1], s[2])
-        : s[0] === 'module' ? sub(nameIds.module, name(s[1]))
-        : s[0] === 'local' || s[0] === 'label' || s[0] === 'field' ? sub(nameId(s[0]), indirectNameMap(s[1]))
-        // What is left is a name map: TypeScript does not narrow the tuple
-        // union by the three mnemonics above.
-        : sub(nameId(s[0]), nameMap(/** @type {NameMap} */ (s[1])))
-}
-
-/** @type {(c: Custom['content']) => Bytes} */
-const custom = c => c[0] === 'name'
-    ? [...name('name'), ...c[1].flatMap(nameSubsection)]
-    : [...name(c[1]), ...c[2]]
-
 // the module
 
-/** @type {(id: number, content: Bytes) => Bytes} */
-const section = (id, content) => [id, ...u32(content.length), ...content]
-
 /**
- * Each known section in the order the format fixes: its id, its text name,
- * and its content: `null` where the module has none, and `'empty'` where it
- * is a vector of no items, written only where a custom section follows it.
+ * Each known section but the code, in the order the format fixes: its id, its
+ * text name, and its content: `null` where the module has none, and `'empty'`
+ * where it is a vector of no items, written only where a custom section
+ * follows it. The code's content is `'code'`.
  *
- * @type {(m: Module) => readonly (readonly [number, SectionName, Bytes | null | 'empty'])[]}
+ * @type {(m: ModuleOf<{ readonly type: number }>) => readonly (readonly [number, SectionName, Bytes | null | 'empty' | 'code'])[]}
  */
 const known = m => {
     /** @type {<T>(items: readonly T[], f: (x: T) => Bytes) => Bytes | 'empty'} */
@@ -268,31 +254,87 @@ const known = m => {
         [8, 'start', m.start === null ? null : u32(m.start)],
         [9, 'elem', some(m.elements, element)],
         [12, 'datacount', m.dataCount === null ? null : u32(m.dataCount)],
-        [10, 'code', some(m.functions, code)],
+        [10, 'code', m.functions.length === 0 ? 'empty' : 'code'],
         [11, 'data', some(m.data, data)],
     ]
 }
+
+/**
+ * The writer whose chunks `chunksOf` makes: how it writes a function, and a
+ * module of functions so written. Code and the names of locals are chunks of
+ * each function's own; the rest of a section is written whole.
+ *
+ * @type {<C>(chunksOf: (bytes: Bytes) => readonly C[]) => {
+ *     readonly coded: (f: Func) => Coded<C>,
+ *     readonly module: (m: ModuleOf<Coded<C>>) => readonly C[],
+ * }}
+ */
+const writer = chunksOf => {
+    /** @typedef {ReturnType<typeof chunksOf>[number]} C */
+    /** @type {(bytes: Bytes) => Packed<C>} */
+    const packed = bytes => ({ size: bytes.length, chunks: chunksOf(bytes) })
+    /** @type {(parts: readonly Packed<C>[]) => Packed<C>} */
+    const joined = parts => ({
+        size: parts.reduce((/** @type {number} */ n, { size }) => n + size, 0),
+        chunks: parts.flatMap(({ chunks }) => chunks),
+    })
+    /** Content under an id and its size, as a section and a name subsection are. @type {(id: number, content: Packed<C>) => Packed<C>} */
+    const sized = (id, content) => joined([packed([id, ...u32(content.size)]), content])
+    /** @type {(items: readonly Packed<C>[]) => Packed<C>} */
+    const vecOf = items => joined([packed(u32(items.length)), ...items])
+    /** @type {(m: IndirectNameMap) => Packed<C>} */
+    const indirectNameMap = m => vecOf(m.map(([index, names]) => packed([...u32(index), ...nameMap(names)])))
+    /** @type {(s: NameSubsection) => Packed<C>} */
+    const nameSubsection = s =>
+        s[0] === 'unknown' ? sized(s[1], packed(s[2]))
+        : s[0] === 'module' ? sized(nameIds.module, packed(name(s[1])))
+        : s[0] === 'local' || s[0] === 'label' || s[0] === 'field' ? sized(nameId(s[0]), indirectNameMap(s[1]))
+        // What is left is a name map: TypeScript does not narrow the tuple
+        // union by the three mnemonics above.
+        : sized(nameId(s[0]), packed(nameMap(/** @type {NameMap} */ (s[1]))))
+    /** @type {(c: Custom['content']) => Packed<C>} */
+    const custom = c => c[0] === 'name'
+        ? joined([packed(name('name')), ...c[1].map(nameSubsection)])
+        : packed([...name(c[1]), ...c[2]])
+    return {
+        coded: f => ({ type: f.type, code: packed(code(f)) }),
+        module: m => {
+            /** @type {(after: SectionName | null) => readonly Packed<C>[]} */
+            const customs = after => m.customs.filter(c => c.after === after).map(c => sized(0, custom(c.content)))
+            /** @type {(id: number, text: SectionName, content: Bytes | null | 'empty' | 'code') => readonly Packed<C>[]} */
+            const known_ = (id, text, content) =>
+                content === null ? []
+                : content === 'code' ? [sized(id, vecOf(m.functions.map(f => f.code)))]
+                : content !== 'empty' ? [sized(id, packed(content))]
+                : m.customs.some(c => c.after === text) ? [sized(id, packed(vec([])))]
+                : []
+            return joined([
+                packed([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]),
+                ...customs(null),
+                ...known(m).flatMap(([id, text, content]) => [
+                    ...known_(id, text, content),
+                    ...customs(text),
+                ]),
+            ]).chunks
+        },
+    }
+}
+
+/** The writer whose chunks are arrays of numbers. */
+const numbers = writer((/** @type {Bytes} */ bytes) => [bytes])
+
+/** The writer whose chunks are `Vec`s, the most significant byte first. */
+const vecs = writer((/** @type {Bytes} */ bytes) => toArray(u8ListToMaxVecChunksMsb(bytes)))
 
 /**
  * The binary of `module`.
  *
  * @type {(module: Module) => Bytes}
  */
-export const write = m => {
-    /** @type {(after: SectionName | null) => Bytes} */
-    const customs = after => m.customs.filter(c => c.after === after).flatMap(c => section(0, custom(c.content)))
-    /** @type {(id: number, text: SectionName, content: Bytes | null | 'empty') => Bytes} */
-    const known_ = (id, text, content) =>
-        content === null ? []
-        : content !== 'empty' ? section(id, content)
-        : m.customs.some(c => c.after === text) ? section(id, vec([]))
-        : []
-    return [
-        0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00,
-        ...customs(null),
-        ...known(m).flatMap(([id, text, content]) => [
-            ...known_(id, text, content),
-            ...customs(text),
-        ]),
-    ]
-}
+export const write = m => numbers.module({ ...m, functions: m.functions.map(numbers.coded) }).flat()
+
+/** A function written as {@link writeChunked} takes it. @type {(f: Func) => Coded<Vec>} */
+export const coded = vecs.coded
+
+/** The binary of a module whose functions {@link coded} wrote, in chunks: {@link write}'s bytes. @type {(m: ModuleOf<Coded<Vec>>) => readonly Vec[]} */
+export const writeChunked = vecs.module

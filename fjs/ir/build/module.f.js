@@ -1,14 +1,19 @@
 /**
  * The `build` command: a FunctionalScript program and its imports read,
- * linked, lowered to Code IR over L1, checked, and written as a directory of
- * C with the C host and a `Makefile`, which `make` builds with no file of
- * this repository and no JavaScript engine. It is a program of effects, so
- * that Node runs it ([`main.mjs`](./main.mjs)) and so does a C build of
- * itself ([`main.f.js`](./main.f.js)).
+ * linked, lowered to Code IR over L1, checked, and written for a target:
+ *
+ * - `c`: a directory of C with the C host and a `Makefile`, which `make`
+ *   builds with no file of this repository and no JavaScript engine.
+ * - `wasm`: a WebAssembly module, which a host of
+ *   [the contract](../../../doc/sasha-gil/ir/host-contract.md) loads.
+ *
+ * It is a program of effects, so that Node runs it
+ * ([`main.mjs`](./main.mjs)) and so does a C build of itself
+ * ([`main.f.js`](./main.f.js)).
  *
  * Inlining is bounded: a call of a helper of the module whose body inlined
  * has more nodes than the function's limit is a call of the helper's own
- * function. Each function starts at the same limit, and one whose C passes
+ * function. Each function starts at the same limit, and one whose output passes
  * the budget is lowered again with half its limit, alone, round after round.
  *
  * A build is a release build, without the runtime's tests of its own data
@@ -20,22 +25,26 @@
  *
  * @module
  *
+ * @import { Vec } from '../../types/bit_vec/types.ts'
  * @import { Effect, IoChannel } from '../../effects/types.ts'
  * @import { NodeOp, NodeProgram, ReadWhole, ResolveFileModule, Write } from '../../effects/node/types.ts'
  * @import { DocumentedCommands } from '../../cli/types.ts'
+ * @import { Custom, NameMap } from '../../media/wasm/types.ts'
  * @import { Exp } from '../../edag/types.ts'
  * @import { Block } from '../../js/ast/types.ts'
  * @import { Result } from '../../types/result/types.ts'
  * @import { _LowerRuntime, _Made } from '../from_fast/types.ts'
  * @import { Checked, Module } from '../types.ts'
- * @import { Options, _Emitted, _Round } from './types.ts'
+ * @import { Options, _Emitted, _Round, _Target } from './types.ts'
  */
 
 import { resolve } from '../../compiler/edag/module.f.js'
 import { errorLocation } from '../../compiler/parser/module.f.js'
 import { toFast } from '../../edag/to_fast/module.f.js'
 import { history, historyStep, ioError, mapStep, pureError, pureOk, resultStep, step } from '../../effects/module.f.js'
-import { error as errorLine, errorExit, exitStep, writeFiles } from '../../effects/node/module.f.js'
+import { error as errorLine, errorExit, exitStep, mkdir, writeChunks, writeFiles } from '../../effects/node/module.f.js'
+import { coded, writeChunked } from '../../media/wasm/binary/write/module.f.js'
+import { parent } from '../../path/module.f.js'
 import { empty, fromEntries, mapGet, mapHas, mapSet } from '../../types/map/module.f.js'
 import { error, mapOk, ok, okThen } from '../../types/result/module.f.js'
 import { assume } from '../assume/module.f.js'
@@ -48,14 +57,18 @@ import { l1Runtime, l1Whole } from '../from_fast/l1/module.f.js'
 import { lower, lowerMade } from '../from_fast/module.f.js'
 import { valueExport } from '../from_fast/values/module.f.js'
 import { lifetime } from '../lifetime/module.f.js'
+import { emitWith } from '../wasm/module.f.js'
 
 // ── the arguments ─────────────────────────────────────────────────────────────
 
 /** How the command is called. */
-export const usage = /** @type {const} */ ('build <input.f.js> <directory> [--cli] [--checked] [--inline-limit N] [--budget N] [--units N]')
+export const usage = /** @type {const} */ ('build <input.f.js> <output> [--target c|wasm] [--cli] [--checked] [--inline-limit N] [--budget N] [--units N]')
+
+/** The translation units of C where the arguments do not say. */
+const defaultUnits = /** @type {const} */ (64)
 
 /** What the options are where the arguments do not say. */
-const defaults = /** @type {const} */ ({ cli: false, checked: false, inlineLimit: 5_000, budget: 5_000_000, units: 64 })
+const defaults = /** @type {const} */ ({ target: 'c', cli: false, checked: false, inlineLimit: 5_000, budget: null, units: null })
 
 /** The options that take a number: the name of each, and the least it takes. @type {(name: string) => readonly ['inlineLimit' | 'budget' | 'units', number] | null} */
 const numeric = name => name === '--inline-limit' ? ['inlineLimit', 0]
@@ -69,11 +82,17 @@ export const optionsOf = args => {
     const from = (k, options, paths) => {
         if (k >= args.length) {
             const [input, output] = paths
-            return paths.length === 2 ? ok({ ...options, input, output }) : error(`usage: ${usage}`)
+            return paths.length !== 2 ? error(`usage: ${usage}`)
+                : options.target === 'wasm' && options.units !== null ? error('--units is of --target c')
+                : ok({ ...options, input, output })
         }
         const arg = args[Number(k)]
         if (arg === '--cli') { return from(k + 1, { ...options, cli: true }, paths) }
         if (arg === '--checked') { return from(k + 1, { ...options, checked: true }, paths) }
+        if (arg === '--target') {
+            const target = args[Number(k + 1)]
+            return target === 'c' || target === 'wasm' ? from(k + 2, { ...options, target }, paths) : error('--target takes c or wasm')
+        }
         const option = numeric(arg)
         if (option === null) {
             return arg.startsWith('--') ? error(`unknown option ${arg}: ${usage}`)
@@ -162,30 +181,29 @@ const bracket = /** @type {const} */ ('bracket.body.')
 /** The function that the lowering made of which `name` is the linked one. @type {(name: string) => string} */
 const madeName = name => name.startsWith(bracket) ? name.slice(bracket.length) : name
 
-/** Why the C host has no `main` to call, where the program exports it as a value. */
-const valueMain = /** @type {const} */ ('main: a value, where the C host calls a function of the options; --cli takes a main that dispatch(commands) makes')
-
-/** The C of a checked module: its files, in at most `units` files of functions, with its header, and its functions' sizes. @type {(units: number, m: Checked) => Result<_Emitted, string>} */
-const emittedOf = (units, m) => m.exports.includes(valueExport('main')) ? error(valueMain) : okThen(/** @type {(head: string) => Result<_Emitted, string>} */ (head =>
-    mapOk(/** @type {(x: _Emitted) => _Emitted} */ (({ files, sizes }) => ({ files: [...files, ['program.h', head]], sizes })))(emitUnits(m, false, units))))(header(m))
-
 /**
- * The files of the program's C: `round` lowers again the functions that
+ * What `target` makes of the program: `round` lowers again the functions that
  * {@link _Round} names, keeps the others as they were made, and where a
- * function's C passes the budget, the next round halves its limit.
+ * function's output passes the budget, the next round halves its limit.
  *
- * @type {(options: Options, runtime: NonNullable<_LowerRuntime>, fast: Block) => (round: _Round) => Effect<Write, readonly (readonly [string, string])[], IoChannel>}
+ * @template T
+ * @param {_Target<T>} target
+ * @param {Options} options
+ * @param {NonNullable<_LowerRuntime>} runtime
+ * @param {Block} fast
+ * @returns {(round: _Round) => Effect<Write, T, IoChannel>}
  */
-const rounds = ({ inlineLimit, budget, units, checked: keeps }, runtime, fast) => {
+const rounds = ({ title, unit, most, emitted: emittedOf }, { inlineLimit, budget: asked, checked: keeps }, runtime, fast) => {
+    const budget = asked ?? most
     /** @type {(m: Checked) => Checked} */
     const released = m => keeps ? m : assume(m)
-    /** The files of a lowered module, with their functions' sizes, each step a stage of its own. @type {(module: Module) => Effect<Write, _Emitted, IoChannel>} */
+    /** What the target makes of a lowered module, each step a stage of its own. @type {(module: Module) => Effect<Write, _Emitted<T>, IoChannel>} */
     const emittedFrom = module => {
         const live = stage('lifetime', () => lifetime(module))
         const checked = step(live, m => stage('check', () => mapOk(released)(check(m))))
-        return step(checked, m => stage('C', () => emittedOf(units, m)))
+        return step(checked, m => stage(title, () => emittedOf(m)))
     }
-    /** @type {(round: _Round) => Effect<Write, readonly (readonly [string, string])[], IoChannel>} */
+    /** @type {(round: _Round) => Effect<Write, T, IoChannel>} */
     const round = ({ limits, made: before, again }) => {
         /** @type {(name: string) => number} */
         const limitOf = name => mapGet(limits, name) ?? inlineLimit
@@ -193,13 +211,13 @@ const rounds = ({ inlineLimit, budget, units, checked: keeps }, runtime, fast) =
             ...runtime, inlineLimit: limitOf, reuse: name => mapHas(again, name) ? undefined : mapGet(before, name),
         })(fast))
         const emitted = step(lowered, ({ module, made }) => mapStep(emittedFrom(module), out => ({ ...out, made })))
-        /** The files, or the round after this one. @type {(x: _Emitted & Pick<_Made, 'made'>) => Effect<Write, readonly ['done', _Emitted['files']] | readonly ['again', _Round], IoChannel>} */
-        const judge = ({ files, sizes, made }) => {
+        /** The output, or the round after this one. @type {(x: _Emitted<T> & Pick<_Made, 'made'>) => Effect<Write, readonly ['done', T] | readonly ['again', _Round], IoChannel>} */
+        const judge = ({ output, sizes, made }) => {
             const over = sizes.filter(([, n]) => n > budget).map(([name]) => madeName(name))
-            if (over.length === 0) { return pureOk(['done', files]) }
+            if (over.length === 0) { return pureOk(['done', output]) }
             const all = made.reduce((map, [name, f]) => mapSet(map, name, f), before)
             const stuck = over.find(name => !mapHas(all, name) || limitOf(name) === 0)
-            if (stuck !== undefined) { return refused(`${stuck}: its C passes ${budget} characters with nothing more to outline`) }
+            if (stuck !== undefined) { return refused(`${stuck}: its ${title} passes ${budget} ${unit} with nothing more to outline`) }
             return mapStep(errorLine(`build: over the budget: ${over.join(', ')}`), () => ['again', {
                 limits: over.reduce((map, name) => mapSet(map, name, Math.floor(limitOf(name) / 2)), limits),
                 made: all,
@@ -212,6 +230,39 @@ const rounds = ({ inlineLimit, budget, units, checked: keeps }, runtime, fast) =
     return round
 }
 
+/** Why the C host has no `main` to call, where the program exports it as a value. */
+const valueMain = /** @type {const} */ ('main: a value, where the C host calls a function of the options; --cli takes a main that dispatch(commands) makes')
+
+/** A program's C, in at most `units` files of functions. A C compiler has no limit, but its time grows faster than a function does, and none past 7,531,015 characters was measured. @type {(units: number) => _Target<readonly (readonly [string, string])[]>} */
+const cTarget = units => ({
+    title: 'C',
+    unit: 'characters',
+    most: 10_000_000,
+    emitted: m => m.exports.includes(valueExport('main')) ? error(valueMain) : okThen(/** @type {(head: string) => Result<_Emitted<readonly (readonly [string, string])[]>, string>} */ (head =>
+        mapOk(/** @type {(x: { readonly files: readonly (readonly [string, string])[], readonly sizes: _Emitted<unknown>['sizes'] }) => _Emitted<readonly (readonly [string, string])[]>} */ (({ files, sizes }) =>
+            ({ output: [...files, ['program.h', head]], sizes })))(emitUnits(m, false, units))))(header(m)),
+})
+
+/** The names of a WASM module's functions, its imports' first, as its name section has them. @type {(customs: readonly Custom[]) => NameMap} */
+const functionNames = customs => customs.flatMap(({ content }) =>
+    content[0] === 'name' ? content[1].flatMap(s => s[0] === 'function' ? s[1] : []) : [])
+
+/** A program's WebAssembly module, in chunks. V8 compiles no function body over 7,654,321 bytes. @type {_Target<readonly Vec[]>} */
+const wasmTarget = {
+    title: 'WASM',
+    unit: 'bytes',
+    most: Math.floor(7_654_321 * 0.9),
+    emitted: checked => {
+        const m = emitWith(coded)(checked)
+        const names = functionNames(m.customs)
+        const imported = names.length - m.functions.length
+        return ok({
+            output: writeChunked(m),
+            sizes: m.functions.map(({ code }, k) => /** @type {const} */ ([names[Number(imported + k)][1], code.size])),
+        })
+    },
+}
+
 /** The files of a program's directory: its C, the host's and the `Makefile`. @type {(c: readonly (readonly [string, string])[]) => readonly (readonly [string, string])[]} */
 const directoryOf = c => {
     const files = /** @type {const} */ ([...c, ...hostFiles])
@@ -222,23 +273,31 @@ const directoryOf = c => {
 export const build = ({ args }) => {
     const [tag, options] = optionsOf(args)
     if (tag === 'error') { return errorExit(options) }
-    const { output } = options
+    const { output, target, units } = options
     const runtime = stage('L1', runtimeOf)
     const read = historyStep(history(runtime), () => fastOf(options))
-    const made = step(read, ([fast, l1Lowered]) => rounds(options, l1Lowered, fast)(firstRound))
-    const said = historyStep(history(made), () => errorLine('build: write'))
-    return exitStep(step(said, ([, c]) =>
-        writeFiles(directoryOf(c).map(([name, text]) => /** @type {const} */ ([`${output}/${name}`, text])))))
+    /** What the target makes of the program, with the line that says that it is written. @type {<T>(of: _Target<T>) => Effect<Write | ReadWhole | ResolveFileModule, T, IoChannel>} */
+    const madeBy = of => {
+        const made = step(read, ([fast, l1Lowered]) => rounds(of, options, l1Lowered, fast)(firstRound))
+        const said = historyStep(history(made), () => errorLine('build: write'))
+        return mapStep(said, ([, x]) => x)
+    }
+    if (target === 'c') {
+        return exitStep(step(madeBy(cTarget(units ?? defaultUnits)), c =>
+            writeFiles(directoryOf(c).map(([name, text]) => /** @type {const} */ ([`${output}/${name}`, text])))))
+    }
+    const made = historyStep(history(madeBy(wasmTarget)), () => mkdir(parent(output), { recursive: true }))
+    return exitStep(step(made, ([, chunks]) => writeChunks(output, chunks)))
 }
 
 /** The commands of the IR's CLI. @type {DocumentedCommands<NodeOp>} */
 export const commands = [
     {
         names: ['build', 'b'],
-        description: 'Build a FunctionalScript CLI program as a directory of C',
+        description: 'Build a FunctionalScript CLI program as a directory of C, or as WebAssembly',
         usage: `fjs-ir ${usage}`,
-        examples: ['fjs-ir build app.f.js out && make -C out'],
-        note: 'The program exports main, which takes the options of a CLI and answers an effect. make builds out/program.',
+        examples: ['fjs-ir build app.f.js out && make -C out', 'fjs-ir build app.f.js app.wasm --target wasm'],
+        note: 'The program exports main, which takes the options of a CLI and answers an effect. make builds out/program. A WebAssembly module takes a host.',
         docs: 'fjs/ir/README.md',
         handler: build,
     },
