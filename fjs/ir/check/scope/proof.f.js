@@ -2,12 +2,12 @@
  * @import { Scope } from '../../types.ts'
  */
 
-import { assertEq, assertError, assertNotNullish, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
+import { assert, assertEq, assertError, assertNotNullish, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
 import { l0 } from '../../l0/module.f.js'
-import { bool, br, f64, f64c, get, if_, let_, lit, lt, n, never, product, return_, true_, u } from '../../module.f.js'
+import { bool, br, f64, f64c, get, if_, let_, lit, loop, lt, n, never, next, product, return_, true_, u } from '../../module.f.js'
 import { show } from '../../print/module.f.js'
 import { typeOf } from '../module.f.js'
-import { ifType, letType, withLabels, withLocals } from './module.f.js'
+import { fits, ifType, letType, loopType, withLabels, withLocals } from './module.f.js'
 
 const one_ = lit(f64c, 1)
 
@@ -72,5 +72,23 @@ export const proof = {
         assertEq(ifType(scope)(lt(get('a'), n(3n)), f64, f64), null)
         assertEq(ifType(scope)(lt(n(3n), get('a')), f64, f64), null)
         assertEq(show(assertOk(typeOf(scope)(if_(lt(get('a'), n(3n)), get('a'), n(0n))))), 'int(0, 2)')
+    },
+    // A loop is of its body's type where the checker's rule for its label, its parameters and their first values holds.
+    loopType: () => {
+        /** @type {Scope} */
+        const scope = { name: 'f', locals: [['a', u(8)]], result: f64, functions: [], imports: l0 }
+        assert(fits(scope)(u(8), u(16)))
+        assert(!fits(scope)(u(16), u(8)))
+        assertEq(loopType(scope)('L', [['i', f64, f64]], never), never)
+        assertEq(show(assertOk(typeOf(scope)(loop('L', [['i', f64, one_]], next('L', [['i', get('i')]]))))), 'never')
+        // a first value that the parameter does not hold, a parameter that is bound, of `never`, or named twice, a label in scope
+        assertEq(loopType(scope)('L', [['i', u(8), u(16)]], never), null)
+        assertEq(loopType(scope)('L', [['a', f64, f64]], never), null)
+        assertEq(loopType(scope)('L', [['i', never, never]], never), null)
+        assertEq(loopType(scope)('L', [['i', f64, f64], ['i', f64, f64]], never), null)
+        assertEq(loopType(scope)('L', [['i', product([['p', never]]), f64]], never), null)
+        assertEq(loopType(withLabels(scope, [['L', ['open']]]))('L', [['i', f64, f64]], never), null)
+        // a scope that refuses every term
+        assertEq(loopType({ ...scope, locals: [['e', product([['p', never]])]] })('L', [['i', f64, f64]], never), null)
     },
 }

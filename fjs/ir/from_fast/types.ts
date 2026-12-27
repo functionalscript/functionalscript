@@ -99,6 +99,8 @@ export type _Context = {
     readonly outline?: _Outline | undefined
     /** D1's representation of a program's object literal, by its entries array of FAST: `'object'` makes it the object it is where it stands. */
     readonly represent?: Represented['of'] | undefined
+    /** Whether the type that came with a lowered term is taken as it is (`_LowerRuntime['trusted']`). */
+    readonly trusted: boolean
 }
 
 /**
@@ -137,6 +139,12 @@ export type _LowerRuntime = {
      * `{}`, the default), or `false` for none: each literal then is what the lowering's own rules make of it, as before D1.
      */
     readonly d1?: false | { readonly depth?: number, readonly budget?: number }
+    /**
+     * Whether the type that the lowering carries with a term is taken as it is, as a build takes it. Absent, the
+     * lowering asks the checker for the type of each such term too and throws where the two differ, which holds the
+     * lowering's rules for types to the checker's at the price of the checker's reading.
+     */
+    readonly trusted?: boolean
 } | null
 
 /** A module that a lowering made, and the functions that it lowered, before it linked anything in. */
@@ -229,6 +237,8 @@ export type _Scope = {
     readonly represent?: Represented['of'] | undefined
     /** Whether a `continue` gives the binding to a loop's parameter of `any`: its value is boxed where it is defined, once. */
     readonly continued?: ((b: BindingId) => boolean) | undefined
+    /** Whether the type that came with a lowered term is taken as it is (`_LowerRuntime['trusted']`). */
+    readonly trusted?: boolean | undefined
 }
 
 /** The cast that a value does before anything else. */
