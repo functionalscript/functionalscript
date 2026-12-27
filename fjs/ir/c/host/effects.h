@@ -15,7 +15,8 @@
  *   `write`, `readFile`, `readWhole`, `readdir` (not recursive),
  *   `writeFile`, `writeUtf8File`, `writeBytes`, `rm`, `mkdir` and
  *   `resolveFileModule`, POSIX calls each, failing as Node's runner fails: an `IoError` with Node's
- *   code and message. Any other command fails the run.
+ *   code and message; and `parallel` and `reach`, which copies of the
+ *   process perform (copies.h). Any other command fails the run.
  * - `fjs_exit_code` reads the exit code of a program's `Result`.
  *
  * Each function calls into the program, so call it with a catch point set.

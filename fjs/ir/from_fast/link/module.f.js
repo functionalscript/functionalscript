@@ -489,6 +489,9 @@ const heapKeptNames = /** @type {const} */ (['enter', 'leave', 'note_throw', 're
 /** Heap exports the host contract lets a host call. The brackets and `park` stay linked and unexported (C4). */
 const heapHostNames = /** @type {const} */ (['depth', 'recover_to', 'root', 'hold', 'unroot', 'has_thrown', 'take_thrown'])
 
+/** What an arena for a host that works in copies of the process has beside these: such a host calls each. */
+const heapCopyNames = /** @type {const} */ (['copy_start', 'copy_size', 'copy_place'])
+
 /** Heap exports supplied by the linker for host coordination. */
 export const linkedHeapHostNames = heapHostNames.map(linkedHeapName)
 
@@ -511,7 +514,9 @@ const isFirst = ([use, name], seen) => {
  * calls/reads the arena does not define as the same kind of member
  * (checked Any needs a `type_of` function; a constant named `alloc` does
  * not satisfy a `Heap.alloc` call), or whose arena lacks a function that
- * every link keeps (the host names and `check`), is refused.
+ * every link keeps (the host names and `check`), is refused. An arena for
+ * a host that works in copies of the process has those functions kept and
+ * exported too.
  *
  * @type {(heapModule: Module) => (program: Module) => Result<Module, string>}
  */
@@ -544,6 +549,7 @@ export const linkHeap = heapModule => program => {
             ? `the Heap arena has no constant ${name}`
             : `the Heap arena has no ${name}`)
     }
+    const copying = heapCopyNames.filter(name => heapModule.exports.includes(name))
     // The host brackets and every crossing's copy rely on these, whether or not the program names them: an arena
     // without one would link with no error, and its crossings would copy unchecked.
     const absent = [...heapKeptNames, 'check'].find(name => !arenaFns.includes(name))
@@ -561,7 +567,7 @@ export const linkHeap = heapModule => program => {
         // Host brackets call these beside NaNVM enter/leave/recover; keep
         // them even when the program body never names Heap.root/enter, and
         // `check`, which a crossing's copy of an IR string reads through.
-        roots: [...heapKeptNames, 'check'],
+        roots: [...heapKeptNames, 'check', ...copying],
     })(heapModule, program)
     if (m[0] === 'error') { return m }
     // The Heap interface's alloc counts new; the arena bodies do not carry that
@@ -578,7 +584,8 @@ export const linkHeap = heapModule => program => {
             : /** @type {const} */ ([k, f]))
     // The host calls depth, recover_to, and the root ops. enter, leave,
     // note_throw, recover, and park stay linked and unexported (C4).
-    const hostHeap = linkedHeapHostNames
+    /** @type {readonly string[]} */
+    const hostHeap = [...linkedHeapHostNames, ...copying.map(linkedHeapName)]
         .filter(name => functions.find(([k]) => k === name) !== undefined
             && !program.exports.includes(name))
     return ok({
@@ -652,7 +659,8 @@ const bracketed = (params, result, target) =>
 export const linkBrackets = program => {
     const has = (/** @type {string} */ name) => program.functions.some(([k]) => k === name)
     if (!has(linkedHeapName('enter')) || !has(linkedHeapName('leave'))) { return ok(program) }
-    const hostOnly = [...linkedAnyHostNames, ...linkedHeapHostNames]
+    /** @type {readonly string[]} */
+    const hostOnly = [...linkedAnyHostNames, ...linkedHeapHostNames, ...heapCopyNames.map(linkedHeapName)]
     const entries = program.exports.filter(k => !hostOnly.includes(k) && has(k))
     const constantsOf = program.constants ?? []
     const toBody = renamed((module, name, use) =>

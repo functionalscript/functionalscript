@@ -19,7 +19,7 @@ import { functions } from '../../../media/wasm/wat/module.f.js'
 import { check } from '../../check/module.f.js'
 import { equal, u } from '../../module.f.js'
 import { emit } from '../../wasm/module.f.js'
-import { checkedPaged, counted, debugIface, iface, module, paged } from './module.f.js'
+import { checkedPaged, copied, counted, debugIface, iface, module, paged } from './module.f.js'
 import { ownedReadyOf, wasmChecked } from '../../pipeline/module.f.js'
 
 /** What the WASM emitter reads of a module that has its own `dup` and `drop`. */
@@ -42,12 +42,13 @@ export const proof = {
     // Each arena imports Memory alone, keeps its state in one constant, and exports the interface's functions, and
     // debug those of the debug interface, which are the interface's, `live` and `type_of`.
     shape: () => {
-        for (const m of [module, counted, paged]) {
+        for (const m of [module, counted, paged, copied]) {
             assertEq(m.imports.map(([k]) => k).join(), 'Memory')
             assertEq(m.constants?.map(([k]) => k).join(), 'state')
         }
         assertEq(module.exports.join(), names.join())
         assertEq(paged.exports.join(), names.join())
+        assertEq(copied.exports.join(), [...names, 'copy_start', 'copy_size', 'copy_place'].join())
         assertEq(counted.exports.join(), debugNames.join())
         assertEq(debugNames.join(), [...names, 'live', 'type_of'].join())
         assertEq(debugIface.abi, iface.abi)
@@ -77,6 +78,7 @@ export const proof = {
         const fails = m => assertOk(check(m)).functions.map(([k, { fails }]) => `${k}: ${fails}`).join(', ')
         assertEq(fails(module), 'place: false, alloc: false, grown: false, taken: false, dup: false, drop: false, free: false, unique: false, check: false, root: false, hold: false, park: false, unroot: false, parked: false, enter: false, leave: false, note_throw: false, recover: false, depth: false, recover_to: false, throw_value: false, has_thrown: false, take_thrown: false')
         assertEq(fails(paged), 'place: false, alloc: false, class_of: false, class_size: false, small: false, fresh: false, take: false, large: false, pages: false, grown: false, region: false, insert_run: false, linked_run: false, take_run: false, dup: false, drop: false, unique: false, check: false, free: false, free_small: false, free_run: false, free_paged: false, recount: false, mark_items: false, release_block: false, release_copy: false, walk: false, walk_pages: false, walk_slots: false, visit: false, mark_roots: false, mark: false, root: false, hold: false, park: false, unroot: false, parked: false, enter: false, leave: false, note_throw: false, recover: false, depth: false, recover_to: false, throw_value: false, has_thrown: false, take_thrown: false')
+        assertEq(fails(copied), `${fails(paged)}, copy_start: false, copy_size: false, copy_place: false`)
         assertEq(fails(checkedPaged).includes('true'), false)
         assertEq(checkedPaged.exports.join(), counted.exports.join())
         assertEq(fails(counted), 'place: false, alloc: false, grown: false, taken: false, paged: false, dup: false, drop: false, unique: false, check: false, free: false, root: false, hold: false, park: false, unroot: false, parked: false, enter: false, leave: false, note_throw: false, recover: false, depth: false, recover_to: false, throw_value: false, has_thrown: false, take_thrown: false, live: false, type_of: false')

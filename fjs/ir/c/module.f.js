@@ -145,7 +145,7 @@ import { at, empty, fromEntries, setReplace } from '../../types/ordered_map/modu
 import { error, ok } from '../../types/result/module.f.js'
 import { concat } from '../../types/list/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
-import { asInt, compareIn, definedBy, equal, fits, i, inside, interfacesOf, never, u } from '../module.f.js'
+import { asInt, compareIn, definedBy, equal, fits, i, interfacesOf, never, u } from '../module.f.js'
 import { effectsOf } from './effects/module.f.js'
 import { knownOf } from './known/module.f.js'
 import { literalKey } from '../pipeline/literals/module.f.js'
@@ -1124,9 +1124,6 @@ const headOf = (sealed, symbol, f) => {
 /** The names of the scalars of a constant, after `prefix`: one for each. @type {(prefix: string, name: string, t: Type) => readonly string[]} */
 const constantNames = (prefix, name, t) => scalars(name, t).map(([x]) => `${prefix}${sanitize(x)}`)
 
-/** The codes that a typed term takes, as a list. @type {(x: Typed) => List<string>} */
-const codesOf = ([, t]) => t[0] === 'code' ? [t[1]] : inside(t).reduce((list, x) => concat(list)(codesOf(x)), /** @type {List<string>} */ (null))
-
 /** The most statements of a function that evaluates constants, unless one constant has more: a C compiler's time grows faster than a function does. @type {number} */
 const initSize = 500
 
@@ -1253,10 +1250,8 @@ const piecesOf = (ready, debug, linkage) => {
         }),
         ...literals.literals.flatMap(({ type, symbol, bits }) => bits === null ? [`${ctype(sealed, type)} ${symbol}`] : []),
     ]
-    // The functions whose code a term takes, in the module's order, each once.
-    const taken = fromEntries(toArray([...m.functions.map(([, f]) => f.body), ...m.constants.map(([, c]) => c.value)].reduce(
-        (list, x) => concat(list)(codesOf(x)), /** @type {List<string>} */ (null))).map(x => /** @type {const} */ ([x, true])))
-    const referenced = m.functions.filter(([name]) => at(name)(taken) !== null)
+    // The functions whose code a term takes, in the module's order, each once, as the pipeline's table of codes names them.
+    const referenced = m.functions.filter(([name]) => at(name)(ready.codes.slots) !== null)
     const pointers = referenced.map(([, f]) => pointerType(sealed, f.params.map(([, x]) => x), f.result))
     // Each pointer type of the table's functions, numbered from 0 in the order that it first stands.
     const { numbered: signatures } = pointers.reduce(
@@ -1286,7 +1281,7 @@ const piecesOf = (ready, debug, linkage) => {
         locals: noLocals, labels: noLabels, next: 0, indent: '    ',
         module: {
             modules, sealed, constants, where: '', signatures, tableSize: referenced.length,
-            codes: fromEntries(referenced.map(([name], k) => /** @type {const} */ ([name, k]))),
+            codes: ready.codes.slots,
             literals: fromEntries(made.map(x => /** @type {const} */ ([x.key, x.symbol]))),
         },
     }
