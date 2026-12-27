@@ -31,12 +31,6 @@ between double quotes:
 | `'\x41'` | `"A"` |
 | `'\v'` | `"\u000b"` |
 
-## Quotes
-
-Between double quotes, an unescaped `"`, `\` or C0 control character (U+0000
-through U+001F) does not stand. Between single quotes the delimiters are
-swapped: a `"` stands for itself, and the apostrophe is written `\'`.
-
 ## Braced Unicode Escapes
 
 A braced Unicode escape has one or more hexadecimal digits between braces, with a
@@ -55,7 +49,8 @@ JavaScript.
 
 ## Raw Characters
 
-Every other code point may stand raw in either quote, as in JSON:
+Any code point may appear directly in a string literal, except the enclosing
+quote, backslash and C0 control characters (U+0000–U+001F). This includes:
 
 - DEL (U+007F);
 - the C1 controls (U+0080 through U+009F);
