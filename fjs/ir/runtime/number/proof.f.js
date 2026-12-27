@@ -12,19 +12,20 @@ import { check, checkPlain } from '../../check/module.f.js'
 import { lifetime } from '../../lifetime/module.f.js'
 import { f64, fn, lit } from '../../module.f.js'
 import { native } from '../../native/module.f.js'
-import { aloneRows, functions, heapNames, imports, rows } from './module.f.js'
+import { rep } from '../string/rep.f.js'
+import { aloneRows, functionsOf, heapNames, imports, rows } from './module.f.js'
 
 /** A module that holds the heap-free number rows, for typing. */
 const alone = {
     imports: [],
-    functions: functions().filter(([k]) => !heapNames.includes(k)),
+    functions: functionsOf(rep)().filter(([k]) => !heapNames.includes(k)),
     exports: aloneRows,
 }
 
 export const proof = {
     // Every row is defined, and is a row of L1's natives.
     rows: () => {
-        const names = functions().map(([k]) => k)
+        const names = functionsOf(rep)().map(([k]) => k)
         assertEq(rows.filter(k => !names.includes(k)).join(), '')
         assertEq(rows.filter(k => native.functions.find(([j]) => j === k) === undefined).join(), '')
         assertEq(imports.length, 0)

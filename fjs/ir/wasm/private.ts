@@ -6,7 +6,8 @@
 
 import type { OrderedMap } from '../../types/ordered_map/types.ts'
 import type { Expr, FuncType, Instruction, ValType } from '../../media/wasm/types.ts'
-import type { Interface, Sealed, Type, Typed } from '../types.ts'
+import type { Interface, Type, Typed } from '../types.ts'
+import type { Literals } from '../pipeline/literals/types.ts'
 
 /**
  * A function that a module calls, its own or an imported one: its index,
@@ -61,7 +62,8 @@ export type _Env = {
     readonly globals: OrderedMap<OrderedMap<number>>
     readonly codes: OrderedMap<number>
     readonly tableBase: number | null
-    readonly literals: OrderedMap<number>
+    readonly literals: Literals
+    /** The index of the global of the first literal. */
     readonly literalBase: number
     /** The `ready` flag of each guarded constant of the module's own, by its name. */
     readonly ready: OrderedMap<number>

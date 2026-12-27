@@ -140,23 +140,24 @@
  *
  * @module
  *
- * @import { BlockType, Bytes, Custom, Export, Expr, Func, FuncType, Import, IndirectNameMap, Instruction, Locals, Module as WasmModule, ModuleOf, NameMap, ValType } from '../../media/wasm/types.ts'
+ * @import { BlockType, Custom, Export, Expr, Func, FuncType, Import, IndirectNameMap, Instruction, Locals, Module as WasmModule, ModuleOf, NameMap, ValType } from '../../media/wasm/types.ts'
  * @import { Code, ConstantOf, Int, Interface, OpName, Sealed, SealedDef, Signature, Type, Typed, TypedArm } from '../types.ts'
  * @import { List } from '../../types/list/types.ts'
  * @import { OrderedMap } from '../../types/ordered_map/types.ts'
  * @import { _Bound, _Callee, _Code, _EmitTerm, _Env, _Target, _ValueOf } from './private.ts'
  * @import { Ready } from '../pipeline/types.ts'
+ * @import { MakerOf } from '../pipeline/literals/types.ts'
  * @import { Site } from './traps/types.ts'
  */
 
 import { assert, assertNotNullish } from '../../asserts/module.f.js'
 import { bitsOf } from '../../types/number/module.f.js'
-import { stringToList } from '../../text/utf16/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
 import { at, empty, fromEntries, setReplace } from '../../types/ordered_map/module.f.js'
 import { encode as encodeLayout, name as layoutName } from './layout/module.f.js'
 import { encode as encodeTraps, name as trapsName } from './traps/module.f.js'
 import { reuseLocals } from './reuse/module.f.js'
+import { placeOf } from '../pipeline/literals/module.f.js'
 import { asInt, brandWidth, compareIn, definedBy, equal, fits, i, inside, interfacesOf, never, u } from '../module.f.js'
 
 // values
@@ -166,15 +167,6 @@ const definition = (interfaces, [, module, name]) =>
     assertNotNullish(assertNotNullish(at(module)(interfaces)).types.find(([k]) => k === name))[1]
 
 /**
- * A string literal's key: its spelling, and the one sealed type that it is
- * of, since the checker takes a literal of the variant its type's literals
- * hold alone, which `t.only(v)` and, where `v` is its one variant, `t` both
- * write.
- *
- * @type {(t: Sealed, spelling: string) => string}
- */
-const literalKey = ([, module, name], spelling) => `${module}\n${name}\n${spelling}`
-
 /** A function type's key. @type {(t: FuncType) => string} */
 const typeKey = ({ params, results }) => `${params.join()}>${results.join()}`
 
@@ -638,8 +630,7 @@ const term = (env, [type, t]) => {
         case 'lit': {
             const v = t[2]
             if (typeof v !== 'string') { return just([literal(type, v)]) }
-            // The checker types a string literal as a sealed type.
-            return just([['global.get', env.literalBase + assertNotNullish(at(literalKey(/** @type {Sealed} */ (type), v))(env.literals))]])
+            return just([['global.get', env.literalBase + assertNotNullish(placeOf(env.literals, type, v))]])
         }
         case 'get': {
             const holds = carrier(env.interfaces, type)
@@ -818,9 +809,6 @@ const tableImport = (abi, entries) => ({ module: abi, name: 'table', desc: ['tab
 /** An export of a function, by its index. @type {(name: string, index: number) => Export} */
 const funcExport = (name, index) => ({ name, kind: 'func', index })
 
-/** The string literals that a typed term holds, with their types, in their order. @type {(x: Typed) => readonly (readonly [Sealed, string])[]} */
-const literalsOf = ([type, t]) => t[0] === 'lit' && type[0] === 'sealed' && typeof t[2] === 'string' ? [[type, t[2]]] : inside(t).flatMap(literalsOf)
-
 /**
  * The trap sites of a typed term in `where`, in their order: each `trap`'s
  * reason, and each read of a constant of `guarded` before `init` sets it.
@@ -862,9 +850,6 @@ const callRefTypes = (interfaces, [, t]) => t[0] === 'call_ref' && t[1][0][0] ==
     ? [codeType(interfaces, t[1][0]), ...inside(t).flatMap(x => callRefTypes(interfaces, x))]
     : inside(t).flatMap(x => callRefTypes(interfaces, x))
 
-/** A string's UTF-16 units as memory holds them, two bytes each, the low byte first. @type {(s: string) => Bytes} */
-const unitsOf = s => toArray(stringToList(s)).flatMap(u => [u % 0x100, Math.floor(u / 0x100)])
-
 /**
  * The `fjs.layout` section: the sizes that the loader reserves before it
  * makes the module
@@ -878,6 +863,9 @@ const layout = (data, scratch, entries) => ({ after: 'data', content: ['raw', la
 
 /** The value that a global of a constant holds until `init` sets it. @type {(t: ValType) => Instruction} */
 const zero = t => t === 'f64' ? ['f64.const', 0n] : t === 'i64' ? ['i64.const', 0n] : ['i32.const', 0]
+
+/** A literal maker's key: its ABI and its member. @type {(x: MakerOf) => string} */
+const makerKey = ({ abi, member }) => `${abi}\u0000${member}`
 
 /**
  * What the [pass pipeline](../pipeline/module.f.js) answers for a module, as a WASM module: an import for each function of each
@@ -907,7 +895,7 @@ const zero = t => t === 'f64' ? ['f64.const', 0n] : t === 'i64' ? ['i64.const', 
  *
  * @type {<F>(each: (f: Func) => F) => (ready: Ready, reuse?: boolean, reasons?: boolean) => ModuleOf<F>}
  */
-export const emitWith = each => ({ profile, module: m }, reuse = true, reasons = false) => {
+export const emitWith = each => ({ profile, module: m, literals: prepared }, reuse = true, reasons = false) => {
     assert(profile.target === 'wasm', profile)
     const interfaces = fromEntries(interfacesOf(m))
     // An interface that says instructions is the target's, so it imports no function and no constant.
@@ -923,27 +911,12 @@ export const emitWith = each => ({ profile, module: m }, reuse = true, reasons =
         at(`${module}\n${member}`)(reached) !== null ? [{ module, abi, member, s }] : []))
     const importedConstants = hosted.flatMap(([module, { abi, constants = [] }]) => constants.map(([member, t]) => ({ module, abi, member, t })))
     const { constants } = m
-    const written = [...m.functions.flatMap(([, f]) => literalsOf(f.body)), ...constants.flatMap(([, c]) => literalsOf(c.value))]
-    // A literal is made once for its type and its spelling.
-    const { list: literals, places: literalPlaces } = distinct(([t, s]) => literalKey(t, s), written)
-    /** The function that makes a literal of a sealed type. @type {(t: Sealed) => { readonly abi: string, readonly module: string, readonly member: string, readonly type: FuncType }} */
-    const makerOf = t => {
-        const { carrier: c, literal } = definition(interfaces, t)
-        const { module, member } = assertNotNullish(literal)
-        return { abi: assertNotNullish(at(module)(interfaces)).abi, module, member, type: { params: ['i32', 'i32'], results: [c] } }
-    }
-    const made = literals.map(([t]) => makerOf(t))
-    const forms = literals.map(([t, s]) => {
-        const encoding = definition(interfaces, t).literal?.encoding
-        if (encoding === undefined) { return null }
-        const tag = encoding.shortTags[Number(s.length)]
-        if (tag === undefined) { return { block: true, bits: encoding.staticTag } }
-        const bits = toArray(stringToList(s)).reduce((box, unit, i) =>
-            box | (BigInt(unit) << (encoding.unitShift + BigInt(16 * i))), tag)
-        return { block: false, bits }
-    })
-    const hostedMakers = made.filter((_, j) => forms[Number(j)] === null)
-    const makers = hostedMakers.filter((x, k) => hostedMakers.findIndex(y => y.abi === x.abi && y.member === x.member) === k)
+    // The literals, each once for its type and its spelling, and their segment, as the pipeline prepared them.
+    const literals = prepared.list
+    /** Each literal's maker with its WASM type: an address and a count of units to the carrier of the literal's type. */
+    const made = literals.map(({ type, maker }) => ({ ...maker, type: /** @type {FuncType} */ ({ params: ['i32', 'i32'], results: [definition(interfaces, type).carrier] }) }))
+    // The makers that start-up calls, each once, in the order of their first literals, and the place of each by its ABI and member.
+    const { list: makers, places: makerIndex } = distinct(makerKey, made.filter((_, j) => literals[Number(j)].bits === null))
     // `data_base` comes from the ABI of the first function that makes a literal: L0's, `fjs:l0`, for a string.
     const dataAbi = made.length === 0 ? null : made[0].abi
     // The memory comes from there, or from the ABI of the instructions, which the checker takes as one: a module imports one memory.
@@ -1021,7 +994,7 @@ export const emitWith = each => ({ profile, module: m }, reuse = true, reasons =
         locals: empty, labels: empty, depth: 0, next: 0, functions, imports, bound, interfaces, types: typePlaces, globals, codes: codeIndex, tableBase: tableAbi === null ? null : tableBase,
         ready: fromEntries(guarded.map((name, k) => /** @type {const} */ ([name, readyBase + k]))),
         where: '', sites: { codes: sites.codes, global: trapGlobal },
-        literals: literalPlaces, literalBase,
+        literals: prepared, literalBase,
     }
     /** A function's code after its `params` parameters, its locals reused unless `reuse` is `false`. @type {(params: number, c: _Code) => _Code} */
     const finished = (params, c) => reuse ? reuseLocals(params, c) : c
@@ -1051,30 +1024,18 @@ export const emitWith = each => ({ profile, module: m }, reuse = true, reasons =
     const parts = toArray(evaluated.parts).toReversed()
     const initCode = finished(0, { code: parts.flatMap(({ code }) => code), locals: parts.flatMap(({ locals }) => locals) })
     const startIndex = initIndex + init.length
-    const payloads = literals.map(([, s], j) => {
-        const form = forms[Number(j)]
-        if (form === null) { return unitsOf(s) }
-        if (!form.block) { return [] }
-        return [...[0, 8, 16, 24].map(shift => (s.length >>> shift) & 0xff), ...unitsOf(s)]
-    })
-    // Where each payload starts, and where the last one ends.
-    const offsets = toArray(payloads.reduce(/** @type {(done: { readonly first: number, readonly tail: List<number> }, bytes: Bytes, j: number) => { readonly first: number, readonly tail: List<number> }} */ ((done, bytes, j) => {
-        const end = done.first + bytes.length
-        return { first: forms[Number(j + 1)]?.block === true ? Math.ceil(end / 8) * 8 : end, tail: done }
-    }), { first: 0, tail: null })).toReversed()
     /** @type {Expr} */
-    const startCode = literals.flatMap(([, s], j) => {
-        const form = forms[Number(j)]
+    const startCode = literals.flatMap(({ units, maker, bits, block, offset }, j) => {
         /** @type {Expr} */
-        const address = [['global.get', dataBase], ['i32.const', offsets[Number(j)]], ['i32.add']]
+        const address = [['global.get', dataBase], ['i32.const', offset], ['i32.add']]
         /** @type {Expr} */
-        const value = form === null
-            ? [...address, ['i32.const', s.length], ['call', imported.length + makers.findIndex(x => x.abi === made[Number(j)].abi && x.member === made[Number(j)].member)]]
-            : !form.block ? [['i64.const', immediate(64)(form.bits)]]
-            : [...address, ['i64.extend_i32_u'], ['i64.const', immediate(64)(form.bits)], ['i64.or']]
+        const value = bits === null
+            ? [...address, ['i32.const', units], ['call', imported.length + assertNotNullish(at(makerKey(maker))(makerIndex))]]
+            : !block ? [['i64.const', immediate(64)(bits)]]
+            : [...address, ['i64.extend_i32_u'], ['i64.const', immediate(64)(bits)], ['i64.or']]
         return [...value, ['global.set', literalBase + j]]
     })
-    const bytes = payloads.flatMap((payload, j) => [...payload, ...[0, 0, 0, 0, 0, 0, 0].slice(0, offsets[Number(j + 1)] - offsets[Number(j)] - payload.length)])
+    const { bytes } = prepared
     // The writer emits `data` for a segment, and empty where a custom records that it follows `data`.
     /** @type {'data' | 'code'} */
     const afterCustoms = dataAbi !== null || trapGlobal !== null || memoryAbi !== null || tableAbi !== null ? 'data' : 'code'
@@ -1090,7 +1051,7 @@ export const emitWith = each => ({ profile, module: m }, reuse = true, reasons =
         ...importedConstants.map(({ module, member }, k) => /** @type {const} */ ([k, `${module}.${member}`])),
         ...(dataAbi === null ? [] : [/** @type {const} */ ([dataBase, 'data_base'])]),
         ...(tableAbi === null ? [] : [/** @type {const} */ ([tableBase, 'table_base'])]),
-        ...literals.map(([, s], j) => /** @type {const} */ ([literalBase + j, `'${s}'`])),
+        ...literals.map(({ spelling }, j) => /** @type {const} */ ([literalBase + j, `'${spelling}'`])),
         ...constants.map(([name], k) => /** @type {const} */ ([constantBase + k, name])),
         ...guarded.map((name, k) => /** @type {const} */ ([readyBase + k, `ready.${name}`])),
         ...(trapGlobal === null ? [] : [/** @type {const} */ ([trapGlobal, 'trap_reason'])]),
@@ -1114,7 +1075,7 @@ export const emitWith = each => ({ profile, module: m }, reuse = true, reasons =
         tables: needsTable && tableAbi === null ? [{ element: 'funcref', limits: { min: referenced.length, max: referenced.length } }] : [],
         memories: [],
         globals: [
-            ...literals.map(([t]) => definition(interfaces, t).carrier),
+            ...literals.map(({ type }) => definition(interfaces, type).carrier),
             ...constants.map(([, { type }]) => carrier(interfaces, type)[0]),
             ...guarded.map(() => /** @type {const} */ ('i32')),
             ...(trapGlobal === null ? [] : [/** @type {const} */ ('i32')]),

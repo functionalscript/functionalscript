@@ -2,7 +2,7 @@
 
 import { assert, assertEq, assertError, assertNotNullish, assertOk } from '../../../asserts/module.f.js'
 import { components, compose } from './module.f.js'
-import { checkedWithFunctions, withFunctions } from '../../runtime/functions/module.f.js'
+import { checkedWithFunctions, withFunctions } from '../../runtime/functions/stock.f.js'
 import { checkedPaged, copied, counted as countedHeap, module as releaseHeap, paged } from '../../runtime/heap/module.f.js'
 import { withHeap as stringWithHeap } from '../../runtime/string/heap.f.js'
 

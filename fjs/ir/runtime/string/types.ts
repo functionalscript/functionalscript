@@ -86,6 +86,12 @@ export type StringRep = {
     readonly isBlock: (b: Term) => Term
     /** Whether the bits `b` are a static string, whose block is the program's data. */
     readonly isStatic: (b: Term) => Term
+    /**
+     * The address of the block that the bits `b` of a long string name, for a read: a static one's is in
+     * the bits, and the Heap checks one of its own, by `held`, the same bits as the caller's own check of
+     * a box answers them, or by `b` with none.
+     */
+    readonly block: (b: Term, held?: Term) => Term
     /** A new string of `units` units, sealed from its first owner: its length and its units are not written yet. */
     readonly fresh: (units: Term) => Term
     /** The length in units of the block at `p`. */
@@ -98,6 +104,29 @@ export type StringRep = {
     readonly bytes: (units: Term) => Term
     /** The address of the unit `i` of the block at `p`. */
     readonly unitAt: (p: Term, i: Term) => Term
+    /**
+     * The address at which the length and the units of the string `s` are written: of a string that `fresh`
+     * made, in the function that made it or that it was handed to for its writing, before anyone reads it.
+     * It is the term that the function's own check takes for it, and opens no other value.
+     */
+    readonly writable: (s: Term) => Term
+    /**
+     * What tells the block at `p` from most others with no walk of its units: `found` of a mask and of a
+     * head. `begins` of another string's bits with them answers true for every string of the same units,
+     * so a string that it refuses is another one; one that it takes may be another one too, and its units
+     * decide.
+     */
+    readonly head: (p: Term, found: (mask: Term, head: Term) => Term) => Term
+    /**
+     * Whether the block of a long string of the bits `b`, static or of the heap, begins with `head` under
+     * `mask`, as `head` of another block gave them. Its reads are inside the block of every string that
+     * the representation admits, the shortest one too.
+     */
+    readonly begins: (b: Term, mask: Term, head: Term) => Term
+    /** Whether the blocks at `p` and `q` hold the same units. */
+    readonly alike: (p: Term, q: Term) => Term
+    /** Whether the units of the block at `p` come before those of the block at `q`, as `<` of two strings orders them. */
+    readonly before: (p: Term, q: Term) => Term
     /** The unit at the address `at`. */
     readonly load: (at: Term) => Term
     /** The store of `unit` at the address `at`. */

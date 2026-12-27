@@ -291,9 +291,9 @@ the driver's build of itself (72 files). `Ready` holds the profile, the
 stage names and the module; the literals and the data segment are step
 2, below, and the table is step 3.
 
-## Status of step 2 (2026-12-23)
+## Status of step 2 (2026-12-27)
 
-Done as a commit on a local branch, not on main yet.
+Lands in the pull request after #5033.
 
 - `fjs/ir/pipeline/literals` collects a checked module's string
   literals, each once for its type and its spelling, in the order that

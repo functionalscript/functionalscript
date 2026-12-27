@@ -44,7 +44,7 @@ import {
     trap, u, unit, unseal,
 } from '../../module.f.js'
 import { heapDefines, hookNames, withHeap as anyWithHeap } from '../any/module.f.js'
-import { EMPTY, blockTerm } from '../box/module.f.js'
+import { EMPTY } from '../box/module.f.js'
 import { iface as heap } from '../heap/module.f.js'
 import { byTag, fields, isShortBits, shortUnits, stringImport, unitOfTag } from './ir.f.js'
 import { rep } from './rep.f.js'
@@ -115,7 +115,7 @@ const formOf = b => if_(isShortBits(b), n(0n), if_(rep.isBlock(b), n(1n), assume
  *
  * @type {(b: Term) => Term}
  */
-export const checked = b => if_(rep.isStatic(b), blockTerm(b), call('Heap', 'check', [b]))
+const checked = rep.block
 
 /** The length of a string of form 0 or 1 by its bits. @type {(b: Term, f: Term) => Term} */
 const lengthOf = (b, f) => if_(eq(f, n(0n)), call('self', 'short_length', [b]), call('self', 'block_length', [checked(b)]))
@@ -141,7 +141,7 @@ const unitFrom = (b, f, i) => call('self', 'unit_at', [b, n(f), i])
  * @type {(k: Term, write: (to: Term) => Term) => Term}
  */
 const block = (k, write) => let_('made', rep.fresh(k), s =>
-    let_('q', blockTerm(unseal(s)), q =>
+    let_('q', rep.writable(s), q =>
         let_('length', rep.setLength(q, k), () =>
             let_('units', write(unitsOf(q)), () => s))))
 

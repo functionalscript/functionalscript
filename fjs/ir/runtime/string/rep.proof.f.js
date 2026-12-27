@@ -5,11 +5,12 @@
  * of a unit.
  */
 
-import { assertEq, assertStructurallySame } from '../../../asserts/module.f.js'
+import { assert, assertEq, assertStructurallySame } from '../../../asserts/module.f.js'
 import { string } from '../../l0/module.f.js'
-import { add, and, call, get, n, or, seal, shl } from '../../module.f.js'
-import { IR_STRING, isIrStringTerm, isStaticStringTerm } from '../box/module.f.js'
+import { add, and, call, eq, get, if_, lt, n, or, seal, shl, unseal } from '../../module.f.js'
+import { IR_STRING, blockTerm, isIrStringTerm, isStaticStringTerm } from '../box/module.f.js'
 import { rep } from './rep.f.js'
+import { pack } from './short.f.js'
 
 const p = get('p')
 const k = get('k')
@@ -39,5 +40,32 @@ export const proof = {
     kinds: () => {
         assertStructurallySame(rep.isBlock(p), isIrStringTerm(p))
         assertStructurallySame(rep.isStatic(p), isStaticStringTerm(p))
+    },
+    // a read takes a static string's block from its bits, and a block of the heap's from the Heap's check, of the
+    // bits or of what the caller's own check of the box answered for them
+    read: () => {
+        assertStructurallySame(rep.block(p), if_(isStaticStringTerm(p), blockTerm(p), call('Heap', 'check', [p])))
+        assertStructurallySame(rep.block(p, k), if_(isStaticStringTerm(p), blockTerm(p), call('Heap', 'check', [k])))
+    },
+    // the units of a new string are written at the address in its bits, which the function that writes them opens
+    // as it opens any string that it defines: the builder is that term and no conversion of its own
+    writable: () => {
+        assertStructurallySame(rep.writable(p), blockTerm(unseal(p)))
+    },
+    // a candidate begins with a head where the first eight bytes of its block are the head under the mask. They are
+    // the block's own in every string that the representation admits: the Heap gives a block in eights and never
+    // none, and a static block is a literal's that no short box holds, and every string of two units or fewer has
+    // a short box, so a static block has three units at least, ten bytes
+    begins: () => {
+        assertStructurallySame(rep.begins(p, k, k), eq(and(call('Memory', 'load64', [rep.block(p)]), k), k))
+        assertEq([[], [0], [0xFFFF], [0, 0], [0xFFFF, 0xFFFF], [0xFFFF, 0], [0, 0xFFFF]].map(units => pack(units)[0]).join(), 'ok,ok,ok,ok,ok,ok,ok')
+        assert(rep.header + 3n * rep.unit >= 8n)
+    },
+    // the head of a block is its first eight bytes, the length and two units, and of a block of fewer than two
+    // units the length alone, whose other four bytes are none of its own
+    head: () => {
+        assertStructurallySame(rep.head(p, (mask, head) => and(mask, head)), if_(lt(call('Memory', 'load32', [p]), n(2n)),
+            and(n(0xFFFF_FFFFn), call('Memory', 'load32', [p])),
+            and(n(0xFFFF_FFFF_FFFF_FFFFn), call('Memory', 'load64', [p]))))
     },
 }

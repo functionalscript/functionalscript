@@ -423,12 +423,61 @@ Every exported term of the runtime's nine modules is the same term as
 before (75 exports compared), so the emitted bytes are the same by
 construction.
 
-One part of decision 4 is not built: the components do not take the
-record as a factory parameter, `containers(stringRep)`. Each imports the
-one record. A parameter means wrapping each module's body in a function,
-a change of every line of Containers, BigInt and Number for no second
-representation to pass; it goes with the witness of step 8, which brings
-one.
+The record is a factory parameter. BigInt's and
+Number's functions are `functionsOf(rep)`, Containers' holds are
+`holdsOf(rep)`, and Any's modules that hold arrays or function values
+are `modulesOf(rep)` of
+[Containers](../../../fjs/ir/runtime/containers/module.f.js) and of
+[Functions](../../../fjs/ir/runtime/functions/module.f.js). None of the
+four imports the record: the stock modules are made in `stock.f.js` of
+Containers and of Functions, the two places that pass String's own
+record. No body was wrapped: a builder that needs the record takes it as
+its first argument.
+
+What Containers still knew of the layout is the record's now
+(*review*, S1 to S3), and every stock term is the one it was:
+
+- `block(b, held)`: the block that a read takes, a static string's from
+  its bits and the heap's from the Heap's check.
+- `writable(s)`: the address at which a string that `fresh` made is
+  written. It is the term that the writing function's own check takes,
+  the open of a string that the function's module defines, and no
+  conversion of the record's own.
+- `head(p, found)` and `begins(b, mask, head)`: the prefilter of a long
+  key in `find_slot`. The contract: `begins` answers true for every
+  string of the same units as the block that gave the head, so a string
+  that it refuses is another one, and one that it takes may be another
+  one too; its reads are inside the block of every string that the
+  record admits. For the stock record the read is the first eight
+  bytes, which are the block's own: the Heap gives a block in eights and
+  never none, and a static block is a literal's that no short box holds,
+  of three units at least.
+- `alike(p, q)` and `before(p, q)`: equality and order of two blocks.
+  What they rely on is the stock record's own business: the bytes before
+  the units are the length's alone, the units are contiguous, and the
+  loads of the last units stay inside them.
+
+Typing says nothing of these, so they have a witness that runs
+([`runtime/containers/proof.mjs`](../../../fjs/ir/runtime/containers/proof.mjs)):
+31 texts, each as a new block and as a block that lies where a longer
+string was, compared each with each by `===` and `<` against
+JavaScript's own, and looked up as keys of an object whose keys are
+blocks of 0, 1, 2, 3, 9 and 10 units. Blocks of fewer than three units
+are ones that only the host makes. A head that always takes eight
+bytes, an equality that skips the last unit and an order that puts the
+longer of a prefix first each fail it.
+
+The witness of the parameter: a second record, whose block has 8 bytes
+before its units, another type, and its length alone for a head, gives
+Any's modules that both stages type, with no change to a component, and
+that differ from the stock ones in the 19 functions that make or read a
+string's block by a builder that it changes, and in no other. It is a
+witness of the parameter and of no more. It is no second provider: no
+program runs on those modules, and String's own module, the claims'
+block types, the hosts' readers of units and the emitters' literals are
+not made for that record. A record of one-byte units is refused at
+once, by `put_text`, whose unit from `String.unit` is a `u(16)`. Step 8
+owes a provider that runs.
 
 ## Step 5, as built in part
 
@@ -473,6 +522,21 @@ not the very ones that the selected Any declares. So a list that is
 sound among its own claims and is not Any's is refused, and there is one
 source: the list that Any was written from. Until a component is chosen
 at the root, that is the stock list.
+
+A kind that has blocks is 15 at most, since it is a nibble of the
+block's type. That rule of the type is read from its two owners, and a
+proof pins both: the Heap's `alloc` takes a type of 8 bits, and a
+checked Any takes a reference where the high nibble of the type that
+the debug Heap answers is the kind of the reference's nibble. No host
+reads a block's type.
+
+Open, and owed before the root may choose a provider (R1a): the same
+`made` and `free` do not make the same claims, since a block type of
+`0x51` for `0x50` changes neither. Today each component hands `alloc`
+the type of its own claim, and Any's dispatch is written from the same
+list, so they agree by construction; a root that chooses has to
+establish that of the whole claims, the chosen implementation, its
+dispatch and its block types.
 
 What Any counts is its own provider's to keep: `owners` is the mask and
 the value of `isRef`, and the bodies of `isRef`, `dup` and `drop` of
@@ -521,7 +585,7 @@ local branch, with no pull request and no CI run.
 | 3 | not started | gated | the classified table of the eleven relaxations; BigInt's one constructor and its proof; every path that makes a short bigint; evidence after lifetime and linker inlining |
 | 4 | not started | gated | the audit of brands on the tree that it starts from; the nine short-string layouts byte for byte |
 | 5 | in part, as described above | pass | `box` split; `kind` and the literal encoding from claims |
-| 6 | local but for `StringRep` itself, which came with step 5 | pass | its pull request |
+| 6 | done | pass | String's own module, the hosts and the literals by the record: with step 8 |
 | 7 | local | pass | its pull request |
 | 8 | not started | | |
 

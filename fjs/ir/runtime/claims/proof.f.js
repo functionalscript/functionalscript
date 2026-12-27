@@ -1,14 +1,16 @@
 /** Proof of the claims of the runtime's components: when they clash, and the shapes and the nibbles that they give. */
 
-import { assert, assertEq, assertNotNullish } from '../../../asserts/module.f.js'
+import { assert, assertEq, assertNotNullish, assertStructurallySame } from '../../../asserts/module.f.js'
 import { malformed, undeclared, unowned } from '../../check/known/module.f.js'
 import { kinds } from '../../l0/module.f.js'
-import { bool, call, equal, fn, if_, make, u, unit } from '../../module.f.js'
-import { defines, hostKinds, irRefOf, stringNibbles } from '../any/module.f.js'
+import { and, bool, call, eq, equal, fn, get, if_, let_, make, misuse, n, or, shr, u, unit } from '../../module.f.js'
+import { checkedBlockOf, defines, hostKinds, irRefOf, nibbleKind, stringNibbles } from '../any/module.f.js'
+import { iface as heapIface } from '../heap/module.f.js'
 import { IR_BIGINT } from '../bigint/module.f.js'
-import { DYN_REF, IR_STRING, REF_TAG, STATIC_STRING, isRefBits, isRefTerm } from '../box/module.f.js'
+import { DYN_REF, IR_STRING, REF_TAG, STATIC_STRING, blockTerm, isRefBits, isRefTerm } from '../box/module.f.js'
 import { IR_ARRAY, IR_OBJECT, arrayType, objectType } from '../containers/module.f.js'
-import { IR_FUNCTION, checkedWithFunctions, functionType, withFunctions } from '../functions/module.f.js'
+import { IR_FUNCTION, functionType } from '../functions/module.f.js'
+import { checkedWithFunctions, withFunctions } from '../functions/stock.f.js'
 import { boxOf, clash, invalid, pairsOf, shapesOf, unfit } from './module.f.js'
 import { stock } from './stock.f.js'
 
@@ -95,6 +97,29 @@ export const proof = {
         assertEq(of({ ...bigint, block: { nibble: 10n, kind: 5n, type: 0x60n } }), 'BigInt claims the block type 0x60, and a block of the kind 5 has a type of 0x50 to 0x5f')
         assertEq(of({ ...bigint, block: { nibble: 10n, kind: 5n, type: 0x150n } }), 'BigInt claims the block type 0x150, and a block of the kind 5 has a type of 0x50 to 0x5f')
         assertEq(of({ ...bigint, block: { nibble: 10n, kind: 5n, type: 0x5n } }), 'BigInt claims the block type 0x5, and a block of the kind 5 has a type of 0x50 to 0x5f')
+        assertEq(of({ ...bigint, block: { nibble: 10n, kind: 5n, type: -0x50n } }), 'BigInt claims the block type 0x-50, and a block of the kind 5 has a type of 0x50 to 0x5f')
+        // a kind is a nibble of a block's type, so a variant past the sixteenth has no blocks: with a kind of 15 the
+        // type is a byte still, and with one of 16 it would be none
+        const many = /** @type {const} */ ([...kinds, 'v9', 'v10', 'v11', 'v12', 'v13', 'v14', 'v15', 'v16'])
+        assertEq(invalid(many)({ component: 'X', variant: 'v15', free: [], block: { nibble: 14n, kind: 15n, type: 0xFFn } }), null)
+        assertEq(invalid(many)({ component: 'X', variant: 'v16', free: [], block: { nibble: 14n, kind: 16n, type: 0x100n } }),
+            'X claims blocks of v16, whose kind 16 is past 15, the most that the type of a block holds')
+        assertEq(invalid(many)({ component: 'X', variant: 'v16', free: [], block: null }), null)
+    },
+    // the rule of a block's type is the Heap's and Any's own, and no example's: the Heap's `alloc` takes a type of 8
+    // bits, and a checked Any takes a reference into the IR heap where the high nibble of the type that the debug
+    // Heap answers for its block is the kind of its nibble
+    types: () => {
+        const alloc = assertNotNullish(heapIface.functions.find(([k]) => k === 'alloc'))[1]
+        assertStructurallySame(alloc.params[0][1], u(8))
+        const b = get('b')
+        const pairs = pairsOf(stock)
+        assertStructurallySame(checkedBlockOf(pairs)(b), if_(eq(and(b, n(0xFFF0_0000_FFFF_FFFFn)), or(n(DYN_REF), blockTerm(b))),
+            let_('type', call('Heap', 'type_of', [b]), t => if_(eq(shr(t, n(4n)), nibbleKind(pairs)(b)), b, misuse('not a value'))),
+            misuse('not a value')))
+        // and each stock claim's type is the one that its component hands to `alloc`: the claim is the one place
+        // that names it
+        assertEq(stock.flatMap(c => c.block === null ? [] : [`${c.variant} 0x${c.block.type.toString(16)}`]).join(', '), 'string 0x40, bigint 0x50, array 0x60, object 0x70, function 0x80')
     },
     // the claims against the type that declares them: the stock ones are the production Any's, and a list that the
     // type does not declare is refused, sound as it may be among its own claims

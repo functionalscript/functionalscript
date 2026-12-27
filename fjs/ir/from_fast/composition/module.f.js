@@ -14,7 +14,7 @@ import { equal } from '../../module.f.js'
 import { hostKinds } from '../../runtime/any/module.f.js'
 import { unfit } from '../../runtime/claims/module.f.js'
 import { stock } from '../../runtime/claims/stock.f.js'
-import { checkedWithFunctions, withFunctions } from '../../runtime/functions/module.f.js'
+import { checkedWithFunctions, withFunctions } from '../../runtime/functions/stock.f.js'
 import { debugIface, checkedPaged, copied, counted as countedHeap, module as releaseHeap, paged } from '../../runtime/heap/module.f.js'
 import { withHeap as stringWithHeap } from '../../runtime/string/heap.f.js'
 
