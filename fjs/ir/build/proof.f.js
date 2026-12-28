@@ -83,7 +83,8 @@ export const proof = {
             const bits = ({ root: { out } }) => typeof out === 'object' && !(out instanceof Array)
                 ? Object.values(out).flatMap(x => x instanceof Array ? x : []).reduce((n, x) => n + Number(length(x)), 0) : out instanceof Array ? out.reduce((n, x) => n + Number(length(x)), 0) : 0
             assert(bits(narrow) !== bits(stock))
-            assertEq(bits(built(identity, target)[0]), bits(narrow))
+            // the same files, each of the same bytes
+            assertStructurallySame(built(identity, target)[0].root, narrow.root)
         }
     },
     // The bytes of a module, whose functions the budget bounds as it does C's.
