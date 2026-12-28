@@ -207,8 +207,8 @@ export const proof = {
         assertStructurallySame(left(linked, 'out', 'returns')(both),
             okTyped(block('out', any, if_(true_, br('out', call('Any', 'from_bool', [true_])), br('out', call('Any', 'from_f64', [get('#3')])))), any))
         // A record boxes in no way here, and a module that links no L1 boxes nothing.
-        assertEq(assertError(left(linked, 'out', 'returns')(if_(true_, br('out', get('#4')), get('#1')))), 'f: returns give unit, any, which no one type holds')
-        assertEq(assertError(left(scope, 'out', 'returns')(if_(true_, br('out', true_), lit(f64c, 1)))), 'f: returns give bool, f64c, which no one type holds')
+        assertStructurallySame(left(linked, 'out', 'returns')(if_(true_, br('out', get('#4')), get('#1'))), error('f: returns give unit, any, which no one type holds'))
+        assertStructurallySame(left(scope, 'out', 'returns')(if_(true_, br('out', true_), lit(f64c, 1))), error('f: returns give bool, f64c, which no one type holds'))
     },
     // Exits and arms whose values the checker does not find are left as they are, with no type, for the checker to refuse.
     untyped: () => {
