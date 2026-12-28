@@ -102,7 +102,8 @@ export type StringRep = {
      * A new string of `units` units, sealed from its first owner: its length and its units are not written yet.
      * `setLength`, `first`, `bytes`, `unitAt`, `load`, `store` and `unit` are of such a block, in the function
      * that made it or that it was handed to for its writing. A string that came from elsewhere may lie
-     * otherwise, and is read by `length`, `unitOf`, `copies`, `alike`, `before`, `head`, `begins` and `hostUnits`.
+     * otherwise, and is read by `length`, `unitOf`, `copies`, `staticCopies`, `alike`, `before`, `head`, `begins` and
+     * `hostUnits`.
      */
     readonly fresh: (units: Term) => Term
     /** The unit `i` of the block at `p` of any long string, or its first unit with no `i`. */
@@ -112,6 +113,8 @@ export type StringRep = {
      * that one copy of the memory from `first` of its block writes them into a block that `fresh` made.
      */
     readonly copies: (b: Term) => Term
+    /** The same of the bits `b` of a static string, which {@link isStatic} takes: whether its units lie as `fresh`'s do. */
+    readonly staticCopies: (b: Term) => Term
     /**
      * The address at which a host reads the units of the long string of the bits `b`, two bytes each, low
      * first, for as long as the string is: the Heap checks a block of its own by `held`, as `block` does.

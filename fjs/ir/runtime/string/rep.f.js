@@ -110,6 +110,8 @@ export const rep = {
     fresh: units => seal(string, or(n(IR_STRING), call('Heap', 'alloc', [n(type), add(bytes(units), n(header))]))),
     unitOf: (p, i) => load(i === undefined ? or(p, n(header)) : past(or(p, n(header)), bytes(i))),
     copies: isIrStringTerm,
+    // the compiler lays a literal out as a block of the heap
+    staticCopies: () => true_,
     hostUnits: (b, held) => or(readable(b, held), n(header)),
     length,
     setLength: (p, units) => memoryOf('store32', [p, units]),
