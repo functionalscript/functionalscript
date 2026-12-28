@@ -370,7 +370,7 @@ const selection = (firsts, otherwise) => {
 }
 
 /** How many code points ASCII has, each less than that. */
-const asciiSize = 0x80
+const asciiSize = /** @type {const} */ (0x80)
 
 /**
  * `f` of a symbol, its answers read from a table for the ASCII code points,

@@ -507,8 +507,8 @@ export const proof = {
         },
         // The tag is the first variant's, whatever variants the match enters after it.
         variant: () => {
-            const inner = { a: 'a', b: ['b', { c: 'c', none: '' }] }
-            const outer = { digit, inner, none: '' }
+            const inner = /** @type {const} */ ({ a: 'a', b: ['b', { c: 'c', none: '' }] })
+            const outer = /** @type {const} */ ({ digit, inner, none: '' })
             scansAsParsed(outer, node => node instanceof Array ? node[0] : null, ['', '1', 'a', 'b', 'bc', 'x'])
             scansAsParsed(inner, node => node instanceof Array ? node[0] : null, ['', '1', 'a', 'b', 'bc', 'x'])
             assertStructurallySame(scanner(['(', outer, ')'])([c('('), c('b'), c(')')]), ['ok', ['inner', 3]])
@@ -522,16 +522,16 @@ export const proof = {
             const tagOf = (/** @type {unknown} */ node) => node instanceof Array ? node[0] : null
             scansAsParsed(right, tagOf, ['.', 'xxx.', 'xx', 'x(.'])
             scansAsParsed(nested, tagOf, ['x', '((x))', '((x)', '(('])
-            const n = 20_000
+            const n = /** @type {const} */ (20_000)
             assertStructurallySame(scanner(right)([...generate(n, () => c('x')), c('.')]), ['ok', ['more', n + 1]])
         },
         // Token symbols, those a table holds and one past them.
         tokens: () => {
-            const [first, last, past] = [start, start + 127, start + 128]
+            const [first, last, past] = /** @type {const} */ ([start, start + 127, start + 128])
             const only = (/** @type {number} */ symbol) => rangeEncode(symbol, symbol)
             const parse = parser({ first: only(first), last: only(last), past: only(past) })
             for (const [tag, symbol] of /** @type {const} */ ([['first', first], ['last', last], ['past', past]])) {
-                const node = { symbol, meta: cp }
+                const node = /** @type {const} */ ({ symbol, meta: cp })
                 assertStructurallySame(parse([node]), ['ok', [[tag, node], 1]])
             }
             assertStructurallySame(parse([{ symbol: start + 1, meta: cp }]), ['error', 0])
@@ -545,13 +545,13 @@ export const proof = {
             const content = () => ['const', { end: '.', plain: [range('az'), content], other: [other, content], pair: ['(', digit, ')', content], star: ['*', afterStar] }]
             /** @type {() => readonly ['const', { readonly star: readonly ['*', Rule], readonly plain: readonly [Rule, Rule] }]} */
             const afterStar = () => ['const', { star: ['*', afterStar], plain: [range('az'), content] }]
-            const rule = {
+            const rule = /** @type {const} */ ({
                 text: ["'", repeatFrom0({ c: range('az'), other, escape: ['\\', 'n'] }), "'"],
                 word: [range('AZ'), repeatFrom0(range('az'))],
                 few: ['#', repeat(1, 3)(digit), option('!')],
                 some: ['%', repeat(2, 3)({ digit, pair: ['(', ')'] })],
                 content: ['/', content],
-            }
+            })
             scansAsParsed(rule, tagOf, [
                 "''", "'abc'", "'ab\\ncd'", "'\u0410b\u0411'", "'ab", "'a1'", "'a\\x'",
                 'A', 'Abc', 'Ab1', '#', '#1', '#123', '#1234', '#12!', '%', '%1', '%12', '%123', '%1234', '%1()2', '%()', '%()(',
