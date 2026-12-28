@@ -1,12 +1,8 @@
 # Supported Value Types
 
-An expression is a data expression, a property access, a function, a call, an
-operator ([operators](../operators/README.md)) — a prefix `-` (negation), `~` (bitwise
-not), `!` (logical not) or `typeof`, a binary operator, `instanceof Array`
-or the conditional `?:` — the conversions `Number(exp)`
-([number conversion](../conversions/number/README.md)) and `String(exp)`
-([string conversion](../conversions/string/README.md)), or any of those in parentheses
-([grouping](../operators/grouping/README.md)).
+FunctionalScript supports primitive values, arrays, objects and functions. These
+values can be produced by expressions and referenced through
+[bindings](../bindings/README.md).
 
 |Value|Example|In JSON|
 |-----|-------|:-----:|
