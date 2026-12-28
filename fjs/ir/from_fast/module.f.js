@@ -1508,9 +1508,16 @@ const withoutBracketBody = s => s.split('bracket.body.').join('')
  * lowered again without D1, by the lowering's own rules. A round keeps what
  * the one before it made that does not call what it refused.
  *
- * @type {(signatures: Readonly<Record<string, Signature>>, runtime: _LowerRuntime) => (fast: Block, imports: readonly AstImport[]) => Result<_Made, string>}
+ * A constant takes D1's decisions, and the rules without D1 where those
+ * refuse it. Where D1 makes a constant `any`, such as a field of a literal
+ * that another function makes an object, and the module is refused, it is
+ * lowered once more with the constants the other way round, `plain`: each
+ * by the rules without D1, which keep the field's type, and by D1's
+ * decisions where those refuse it.
+ *
+ * @type {(signatures: Readonly<Record<string, Signature>>, runtime: _LowerRuntime, plain: boolean) => (fast: Block, imports: readonly AstImport[]) => Result<_Made, string>}
  */
-const lowerLoops = (signatures, runtime) => ({ statements, exit }, imports) => {
+const lowerLoops = (signatures, runtime, plain) => ({ statements, exit }, imports) => {
     const table = Object.entries(signatures)
     const exports = exit[0] === 'yield' && exit[1].length === 1 ? exit[1][0] : null
     if (!(exports instanceof Array) || exports[0] !== 'object') { return error('a module that yields no object of exports is not in this slice') }
@@ -1684,11 +1691,12 @@ const lowerLoops = (signatures, runtime) => ({ statements, exit }, imports) => {
      */
     const addConstant = ([before, view], [b, v], k) => {
         const context = viewing(view)
+        const withoutD1 = { ...context, represent: noObjects }
         /** @type {(c: _Context) => Result<readonly [string, ConstantOf<Term>], string>} */
         const lowering = c => lowerConstant(c, captureIn(before), importOf)(`#c${k}`, v)
-        const first = lowering(context)
-        // One that D1's decisions refuse takes the rules without D1, as a function does.
-        const second = first[0] === 'ok' || represented === null ? first : lowering({ ...context, represent: noObjects })
+        const [preferred, other] = plain ? [withoutD1, context] : [context, withoutD1]
+        const first = lowering(preferred)
+        const second = first[0] === 'ok' || represented === null ? first : lowering(other)
         const made = first[0] === 'ok' || second[0] === 'ok' ? second : error(refusedTwice(first[1], second[1]))
         return [idSet(before, b, made), made[0] === 'error' ? view : extend(view, [[made[1][0], made[1][1].type]])]
     }
@@ -1796,7 +1804,10 @@ const lowerLoops = (signatures, runtime) => ({ statements, exit }, imports) => {
         // linkBrackets moves export bodies to `bracket.body.*`; refuse under the export's own name.
         return linked[0] === 'ok' ? ok({ module: linked[1], made: functions, ...(represented === null ? {} : { d1: represented.stats }) }) : blamed(linked[1], reached)
     }
-    return round([], null)
+    const result = round([], null)
+    if (result[0] === 'ok' || plain || represented === null || !made.some(([, { type }]) => isAny(type) && type[3] === null)) { return result }
+    const other = lowerLoops(signatures, runtime, true)({ statements, exit }, imports)
+    return other[0] === 'ok' ? other : result
 }
 
 /**
@@ -1815,7 +1826,7 @@ export const lowerMade = (signatures, runtime = null) => (fast, imports = []) =>
     const typed = stringSet(Object.keys(signatures))
     // Only a program exports what the table does not name, and so a value.
     const module = runtime?.l1 === undefined ? fast : valueExports(k => contains(k)(typed))(fast)
-    return lowerLoops(signatures, runtime)(apart(forOfLoops(module)), imports)
+    return lowerLoops(signatures, runtime, false)(apart(forOfLoops(module)), imports)
 }
 
 /**

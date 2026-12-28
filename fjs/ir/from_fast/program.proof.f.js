@@ -1178,6 +1178,16 @@ export const proof = {
             assertEq(assertError(over({}, sharedField('[Math.sqrt(t().x), { [{ a: 1n }]: 1 }]'), programRuntime)),
                 'f: #c0: sqrt of any: an operator takes integers or floats; without D1: #c0: a computed key of { a: int(1, 1) } is not in this slice')
         }
+        // The field itself is a constant, which D1's decisions make `any`: where a function needs its f64, the module
+        // is lowered with the constants by the rules without D1 first, and one that those refuse, `d`, still takes
+        // D1's. A module refused so too keeps its first refusal.
+        {
+            const reads = /** @type {const} */ ("const t = () => ({ x: 1 })\nconst c = t().x\nconst made = e => { const r = { k: 'a', n: 0 }\n return { r, l: [r, e] } }\nconst d = made(1)\nexport const f = () => Math.sqrt(c)\nexport const g = () => [t(), d]")
+            assertOk(over({}, reads, programRuntime))
+            assertEq(assertError(over({}, reads, withoutD1)),
+                'g: #c1: an item of an array is a value of any, and item 0 is { k: any.only(string), n: f64c }')
+            assertEq(assertError(over({}, `${reads}\nexport const h = () => Math.sqrt(t())`, programRuntime)), 'f: sqrt of any: an operator takes integers or floats')
+        }
         // A unit that D1's decisions refuse (`f`'s typed field read, as above) and the rules without D1 refuse too
         // (its computed key): the refusal names D1's first, and the one without D1 after it. `framed` above, the
         // same refusal both ways, names it once.
