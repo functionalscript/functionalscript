@@ -79,8 +79,8 @@ export const proof = {
         assertEq(defined({ ...def, literal: { ...literal, encoding: { ...encoding, block: { ...encoding.block, unit: 1n } } } }),
             "Any's static strings have units of 1 bytes, and the hosts read units of 2")
         const { encoding: _encoding, ...hosted } = literal
-        const hostedDefines = { ...defines, types: /** @type {typeof defines.types} */ ([[defines.types[0][0], { ...def, literal: hosted }]]) }
-        const hostedAny = { ...selected.any, component: { ...component, module: { ...component.module, defines: hostedDefines } } }
+        const hostedDefines = /** @type {const} */ ({ ...defines, types: [[defines.types[0][0], { ...def, literal: hosted }]] })
+        const hostedAny = /** @type {const} */ ({ ...selected.any, component: { ...component, module: { ...component.module, defines: hostedDefines } } })
         // with a String that defines the same, it fits, and with the stock String, which encodes its literals, it does not
         assertEq(fitting({ ...selected, any: hostedAny, string: { ...selected.string, defines: hostedDefines } }), null)
         assertEq(unfitting({ ...selected, any: hostedAny }), 'String defines another type any than Any does')

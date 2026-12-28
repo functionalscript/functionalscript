@@ -220,7 +220,7 @@ const steps = (heapModule, arrayModule, stringModule, trusting) => {
     // a static literal is narrow, with a byte for each unit, so `join` writes its units one by one into its wide block
     {
         const p = memory.grow(1) * 0x1_0000
-        const text = 'literal'
+        const text = /** @type {const} */ ('literal')
         view().setUint32(p, text.length, true)
         unitsOf(text).forEach((u, k) => view().setUint8(p + 8 + k, u))
         const literal = BigInt.asIntN(64, STATIC_STRING | BigInt(p))
