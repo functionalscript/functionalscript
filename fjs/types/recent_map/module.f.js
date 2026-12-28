@@ -14,7 +14,7 @@
 
 import { empty, lookup, replace } from '../ordered_map/module.f.js'
 
-/** The most names that the list holds. */
+/** The most names that the list holds. @type {number} */
 export const most = 16
 
 /** `rest` with the names of a list, the last of them put last. @type {<T>(list: RecentMap<T>, rest: OrderedMap<T>) => OrderedMap<T>} */

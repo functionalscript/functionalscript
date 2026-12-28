@@ -1,13 +1,17 @@
+/**
+ * Proofs of the map of names that finds the last ones bound first.
+ *
+ * @import { RecentMap } from './types.ts'
+ */
+
 import { assertEq } from '../../asserts/module.f.js'
 import { generate } from '../array/generate/module.f.js'
 import { bind, find, most } from './module.f.js'
 
-/** @import { RecentMap } from './types.ts' */
-
 /** The names `n0` on, `count` of them, each bound to its number. @type {(count: number) => RecentMap<number>} */
 const bound = count => generate(count, k => k).reduce((/** @type {RecentMap<number>} */ map, k) => bind(`n${k}`, k, map), null)
 
-export const proof = {
+export const proof = /** @type {const} */ ({
     none: () => { assertEq(find('n0', null), null) },
     // every name is found, in the list or past it, and no other
     all: () => {
@@ -36,4 +40,4 @@ export const proof = {
         assertEq(find('n0', a), 0)
         assertEq(find('n0', b), 0)
     },
-}
+})
