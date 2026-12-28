@@ -280,6 +280,27 @@ pub unsafe fn references(data: *const u8) -> usize {
     unsafe { count(data) }.get()
 }
 
+/// Notes `position` in the header of a block nothing keeps: its count is
+/// over, and the block is being emptied from that position down.
+///
+/// # Safety
+///
+/// `data` is the data of a counted block that nothing keeps.
+pub unsafe fn set_position(data: *const u8, position: usize) {
+    // SAFETY: by the caller's contract.
+    unsafe { count(data) }.set(position);
+}
+
+/// The position [`set_position`] noted.
+///
+/// # Safety
+///
+/// As [`set_position`], which noted a position in this block.
+pub unsafe fn position(data: *const u8) -> usize {
+    // SAFETY: by the caller's contract.
+    unsafe { count(data) }.get()
+}
+
 /// # Safety
 ///
 /// `data` is the data of a counted block of `bytes` that nothing keeps.

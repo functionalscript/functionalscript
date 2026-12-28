@@ -29,7 +29,9 @@
  * @import { _Pending } from './private.ts'
  */
 
-import { hostRename } from '../../l0/module.f.js'
+import { array, hostRename } from '../../l0/module.f.js'
+import { wholes } from '../../runtime/containers/module.f.js'
+import { generate } from '../../../types/array/module.f.js'
 import { toArray } from '../../../types/list/alt/module.f.js'
 import { stateScan } from '../../../types/list/module.f.js'
 import { sameShapes } from '../../check/known/module.f.js'
@@ -37,7 +39,7 @@ import { at, fromEntries } from '../../../types/ordered_map/module.f.js'
 import { error, ok } from '../../../types/result/module.f.js'
 import { contains, empty as emptySet, fromValues, set } from '../../../types/string_set/module.f.js'
 import {
-    and, as, call, collect, definedBy, fn, get, let_, misuse, n, or, u, unseal,
+    and, as, call, collect, constant, definedBy, fn, get, let_, misuse, n, or, u, unseal,
 } from '../../module.f.js'
 
 /**
@@ -271,7 +273,7 @@ export const linkedAnyEntryNames = [linkedAnyName('host_call')]
  * @typedef {NonNullable<NonNullable<SealedDef['literal']>['encoding']>} Encoding
  * @type {(a: Encoding, b: Encoding | undefined) => boolean}
  */
-const sameEncoding = (a, b) => {
+export const sameEncoding = (a, b) => {
     if (b === undefined) { return false }
     const { block: p } = a
     const { block: q } = b
@@ -398,12 +400,50 @@ const mayHoldBlock = (arrays, functions) => t => t[0] === 'sealed' && t[1] === '
         || functions && t[3].includes('function'))
 
 /**
+ * The most constants of a program that take a root of the Heap's table
+ * each: about half of its 4,029 entries, so that the rest stay for what the
+ * host holds.
+ */
+export const ownRoots = /** @type {const} */ (2048)
+
+/** The constant `k` of value `value`, handed to `Any.root_constant` as `init` makes it. @type {(k: string, c: ConstantOf<Term>) => readonly [string, ConstantOf<Term>]} */
+const rootedConstant = (k, { type, value }) => [k, {
+    type,
+    value: let_(`root.${k}`, value, v => let_(`rooted.${k}`, call('Any', 'root_constant', [v]), () => v)),
+}]
+
+/** The constants that one array of {@link holders} holds: the longest array made whole holds them and the array before it. */
+const heldByOne = wholes.length - 1
+
+/** The name of the array `j` of {@link holders}. @type {(j: number) => string} */
+const holderName = j => `#held${j}`
+
+/**
+ * Constants of the IR heap's arrays that hold the constants `names`, at
+ * least one: each array holds the next few and the array before it, so the
+ * last holds them all, and it alone takes a root.
+ *
+ * @type {(names: readonly string[]) => readonly (readonly [string, ConstantOf<Term>])[]}
+ */
+const holders = names => {
+    const last = Math.ceil(names.length / heldByOne) - 1
+    return generate(last + 1, j => {
+        /** @type {readonly string[]} */
+        const held = [...names.slice(j * heldByOne, (j + 1) * heldByOne), ...(j === 0 ? [] : [holderName(j - 1)])]
+        const k = holderName(j)
+        /** @type {ConstantOf<Term>} */
+        const c = { type: array, value: call('Arrays', `array_of_${held.length}`, held.map(x => constant('self', x))) }
+        return j === last ? rootedConstant(k, c) : [k, c]
+    })
+}
+
+/**
  * A program whose constants that may hold a block of the IR heap, a long
  * string or bigint, an array or an object where the program imports `Arrays`, or
  * a function where `functions` says the program makes its functions in the
  * IR heap (`functions`, `false` unless given; the lowering passes whether
- * it makes them there: wherever it holds containers in the IR heap), each take a
- * root of the Heap's table as `init` makes them (H4e,
+ * it makes them there: wherever it holds containers in the IR heap), are each
+ * held by a root of the Heap's table once `init` has made them (H4e,
  * [h4.md, choice 3](../../../../doc/sasha-gil/ir/h4.md#3-root-table)):
  * the value of each such constant that a function reads, other than a read
  * of one of Any's own constants, is bound, handed to `Any.root_constant`,
@@ -411,9 +451,17 @@ const mayHoldBlock = (arrays, functions) => t => t[0] === 'sealed' && t[1] === '
  * after a caught throw frees each block that no root holds, and a global
  * is not one, so a constant that `concat` makes at `init` would otherwise
  * be freed under it. A constant that only other constants read takes no
- * root, of which the table has 4,029: nothing reads its global after
- * `init`, and what `init` made of it is held by the constants that hold
- * it. Runs before {@link linkAny}, which merges
+ * root: nothing reads its global after `init`, and what `init` made of it
+ * is held by the constants that hold it.
+ *
+ * The table has 4,029 entries, so a program of more than {@link ownRoots}
+ * such constants keeps them in arrays of the IR heap instead, which
+ * `init` makes last and which take one root together ({@link holders}): the
+ * recount counts an array's items as it counts a root. A program that
+ * imports no `Arrays` has no such array, and each constant takes a root,
+ * however many there are.
+ *
+ * Runs before {@link linkAny}, which merges
  * `root_constant` from a withHeap Any; a program that imports no `Any` is
  * refused.
  *
@@ -422,17 +470,15 @@ const mayHoldBlock = (arrays, functions) => t => t[0] === 'sealed' && t[1] === '
 export const rootConstants = (program, functions = false) => {
     if (program.imports.find(([k]) => k === 'Any') === undefined) { return error('the program imports no Any') }
     // A program that imports `Arrays` builds its arrays in the IR heap.
-    const mayHold = mayHoldBlock(program.imports.some(([k]) => k === 'Arrays'), functions)
+    const arrays = program.imports.some(([k]) => k === 'Arrays')
+    const mayHold = mayHoldBlock(arrays, functions)
     const read = fromValues(program.functions.flatMap(([, f]) => uses(f.body)))
-    /** @type {readonly (readonly [string, ConstantOf<Term>])[]} */
+    const constants = program.constants ?? []
     // A read of one of Any's own constants (`undefined`, `null`, `true`, `false`) holds no block, whatever its type.
-    const constants = (program.constants ?? []).map(([k, c]) => mayHold(c.type) && contains(k)(read) && !(c.value[0] === 'constant' && c.value[1] === 'Any')
-        ? /** @type {const} */ ([k, {
-            type: c.type,
-            value: let_(`root.${k}`, c.value, v => let_(`rooted.${k}`, call('Any', 'root_constant', [v]), () => v)),
-        }])
-        : /** @type {const} */ ([k, c]))
-    return ok({ ...program, constants })
+    const names = constants.flatMap(([k, c]) => mayHold(c.type) && contains(k)(read) && !(c.value[0] === 'constant' && c.value[1] === 'Any') ? [k] : [])
+    if (arrays && names.length > ownRoots) { return ok({ ...program, constants: [...constants, ...holders(names)] }) }
+    const rooted = fromValues(names)
+    return ok({ ...program, constants: constants.map(([k, c]) => contains(k)(rooted) ? rootedConstant(k, c) : [k, c]) })
 }
 
 /** The name of a String short-path function in a program that links it: `string.length`. @type {(name: string) => string} */

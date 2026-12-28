@@ -26,6 +26,7 @@
  * @import { Fn, Interface, Module, Shapes, Term } from '../../types.ts'
  */
 
+import { assertNotNullish } from '../../../asserts/module.f.js'
 import { kinds, ref } from '../../l0/module.f.js'
 import { pairsOf, shapesOf } from '../claims/module.f.js'
 import { stock } from '../claims/stock.f.js'
@@ -167,6 +168,20 @@ export const heapDefines = {
         // a static block is laid out as a block of the heap is: String's representation reads both
         block: { header: rep.header, length: rep.lengthBytes, unit: rep.unit },
     } } }]],
+}
+
+/**
+ * Any's definition for a representation of strings whose static block is
+ * laid out as `block`, or as the stock one where it says none: the one
+ * definition, the same object, so that the stock modules are as they were.
+ *
+ * @type {(block?: { readonly header: bigint, readonly length: bigint, readonly unit: bigint }) => NonNullable<Module['defines']>}
+ */
+export const definesOf = block => {
+    if (block === undefined) { return heapDefines }
+    const [[name, def]] = heapDefines.types
+    const literal = assertNotNullish(def.literal)
+    return { ...heapDefines, types: [[name, { ...def, literal: { ...literal, encoding: { ...assertNotNullish(literal.encoding), block } } }]] }
 }
 
 /**
@@ -317,6 +332,7 @@ const boxOf = (block, b, body) => block === plainBlock ? body(b) : let_('p', blo
  * @typedef {{
  *     readonly pairs: readonly (readonly [bigint, bigint])[]
  *     readonly released: ((b: Term, p: Term) => Term) | null
+ *     readonly staticBlock?: { readonly header: bigint, readonly length: bigint, readonly unit: bigint }
  *     readonly same: boolean
  *     readonly members?: boolean
  *     readonly imports: Module['imports']
@@ -451,7 +467,7 @@ const moduleOf = (refKind, heap, block, holds, check = null) => {
     const irRef = irRefOf(holds.pairs)
     return {
         imports: heap === null ? [ref] : [ref, ['Heap', heap], ...holds.imports],
-        defines: heap === null ? defines : heapDefines,
+        defines: heap === null ? defines : definesOf(holds.staticBlock),
         constants: [
             ['undefined', { type: only(any, 'undefined'), value: seal(only(any, 'undefined'), n(UNDEFINED)) }],
             ['null', { type: only(any, 'null'), value: seal(only(any, 'null'), n(NULL)) }],
