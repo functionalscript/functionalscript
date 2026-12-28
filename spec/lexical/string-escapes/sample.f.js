@@ -1,5 +1,5 @@
 /**
- * The example of [`README.md`](./README.md) (String Escapes and Quotes) as a
+ * The example of [`README.md`](./README.md) (String Literals and Escape Sequences) as a
  * function of one number, for the page's WASM demo: a JSON escape, `\\'` in
  * single quotes, and a `\\u` escape, each string's length.
  *
