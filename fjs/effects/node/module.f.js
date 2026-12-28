@@ -705,8 +705,11 @@ export const utf8Chunks = text => {
  */
 export const writeUtf8File = do_('writeUtf8File')
 
-/** The operation that asks the host for the answers of tasks, whatever their type. @type {(command: 'parallel' | 'reach') => any} */
-const asked = do_
+/** The operation that asks the host for the answers of tasks, whatever their type. @type {any} */
+const askParallel = do_('parallel')
+
+/** The same of the tasks that some lead to. @type {any} */
+const askReach = do_('reach')
 
 /**
  * The answers of a pure `f` to each number below `n`, computed at the same
@@ -714,7 +717,7 @@ const asked = do_
  *
  * @type {<T>(f: (k: number) => T, n: number) => Effect<Parallel, readonly T[], IoChannel>}
  */
-export const parallel = (f, n) => ioMapStep(asked('parallel')(f, n), answers => answers ?? each(f, n))
+export const parallel = (f, n) => ioMapStep(askParallel(f, n), answers => answers ?? each(f, n))
 
 /**
  * The answers of the tasks below `n` that `roots` reach, computed at the
@@ -722,7 +725,7 @@ export const parallel = (f, n) => ioMapStep(asked('parallel')(f, n), answers => 
  *
  * @type {<T>(f: (k: number) => _Task<T>, roots: readonly number[], n: number) => Effect<Reach, readonly (T | undefined)[], IoChannel>}
  */
-export const reach = (f, roots, n) => ioMapStep(asked('reach')(f, roots, n), answers => answers ?? reached(f, roots, n))
+export const reach = (f, roots, n) => ioMapStep(askReach(f, roots, n), answers => answers ?? reached(f, roots, n))
 
 /**
  * Writes each `[path, text]` of `files` as UTF-8 after creating the directory
