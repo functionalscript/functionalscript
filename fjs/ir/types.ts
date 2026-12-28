@@ -331,7 +331,9 @@ export type FunctionOf<T> = {
  * a value that holds only those needs no `dup` and no `drop`, so a subset
  * of the type that holds only them is copy, and the `dup` and the `drop`
  * of the whole type do nothing to such a value. A type may declare the
- * shapes of its words ({@link Shapes}).
+ * shapes of its words ({@link Shapes}), and tests that tell one variant by
+ * its word ({@link WordTest}), which a `match` that asks for that variant
+ * alone reads in place of `kind`.
  */
 export type SealedDef = {
     readonly variants: readonly string[]
@@ -342,7 +344,18 @@ export type SealedDef = {
     readonly copy?: readonly string[]
     readonly literal?: Maker
     readonly shapes?: Shapes
+    readonly tests?: readonly WordTest[]
 }
+
+/**
+ * A test of the word `w` of a value of an `i64` carrier for a variant: where
+ * `equal`, `w & mask === value`, and else `w & mask !== value`. A value holds the
+ * variant where one of the variant's tests holds, so a type names all of a
+ * variant's tests or none. That they answer as the type's `kind` does on
+ * every word that a value may have is the defining module's to prove, as
+ * it is of its `kind`: the checker takes `kind`'s word for a tag too.
+ */
+export type WordTest = readonly [variant: string, mask: bigint, value: bigint, equal: boolean]
 
 /** The words `w` of a carrier with `w & mask === value`. */
 export type Pattern = readonly [mask: bigint, value: bigint]

@@ -9,6 +9,7 @@
  */
 
 import { assert, assertEq, assertError, assertOk } from '../../asserts/module.f.js'
+import { generate } from '../../types/array/generate/module.f.js'
 import { any } from '../l0/module.f.js'
 import { fn, get } from '../module.f.js'
 import { print } from '../print/module.f.js'
@@ -59,6 +60,14 @@ export const proof = /** @type {const} */ ({
         // A function that calls itself, one with a rest parameter, and a module with no runtime have no such IR function.
         assert(!bounded('const r = (...xs) => xs\nexport const f = a => r(a)', 0).includes('#o'))
         assert(!print(assertOk(over({}, `${twice}export const f = a => twice(a)`, { l0: programRuntime.l0, native: programRuntime.native, inlineLimit: 0 }))).includes('#o'))
+    },
+    // The arguments of a call past the bound are lowered once for the call inlined and for the one of its IR function.
+    arguments: () => {
+        // A function literal that the body calls once is not among them: its body is inlined at that call.
+        assert(bounded(`${twice}const called = (x, g) => [twice(x), g(x)]\nexport const f = a => called(a, x => [x])`, 0).includes('#o0(p0)'))
+        // Calls in the first arguments of one another: were each lowered twice, 40 would never end.
+        const deep = generate(40, i => i).reduce(s => `twice(${s})`, 'a')
+        assertEq(bounded(`${twice}export const f = a => ${deep}`, 0).split('#o0(').length, 42)
     },
     // A limit for each function, by its name, and functions that an earlier lowering made, kept.
     adaptive: () => {

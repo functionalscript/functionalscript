@@ -844,6 +844,15 @@ export const proof = {
         'void fjs_start(void) {',
         '}',
     ])),
+    // A match that asks for one variant reads the type's tests of the word for it, and calls no `kind`.
+    wordTests: () => {
+        const { defines } = modules.tagging
+        assert(defines !== undefined, modules.tagging)
+        const [name, cell] = defines.types[0]
+        const c = body({ ...modules.tagging, defines: { ...defines, types: [[name, { ...cell, tests: [['small', 1n, 0n, true], ['small', 6n, 6n, false]] }]] } })
+        assert(c.includes('if ((p0_v & UINT64_C(1)) == UINT64_C(0) || (p0_v & UINT64_C(6)) != UINT64_C(6)) {'), c)
+        assert(!c.includes('_kind'), c)
+    },
     kinds: () => assertEq(body(modules.kinds), lines([
         '__attribute__((const)) static uint32_t f0_kindOf(uint32_t p0_v);',
         '__attribute__((const)) uint32_t fjs_made(uint32_t p0_x);',

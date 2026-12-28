@@ -167,6 +167,20 @@ export const sameShapes = (a, b) => sameNames(a.owners.map(shown), b.owners.map(
     && sameNames((a.made ?? a.owners).map(shown), (b.made ?? b.owners).map(shown))
     && sameNames(a.free.map(([variant, mask, value]) => `${variant} ${shown([mask, value])}`), b.free.map(([variant, mask, value]) => `${variant} ${shown([mask, value])}`))
 
+/** Why a pattern is none of the words of `bits`, or `null`: its mask fits them, and its value sets no bit outside its mask. @type {(bits: number) => (p: Pattern) => string | null} */
+const unfitting = bits => {
+    const end = 1n << BigInt(bits)
+    return p => {
+        const [mask, value] = p
+        return mask < 0n || mask >= end ? `the mask of ${shown(p)} does not fit ${bits} bits`
+            : (value & mask) !== value ? `the value of ${shown(p)} sets a bit outside its mask`
+            : null
+    }
+}
+
+/** Why a pattern is none of the words of 64 bits, or `null`. */
+const unfitting64 = unfitting(64)
+
 /**
  * Why a declaration of shapes is not well formed, or `null`: each mask and
  * value fits the carrier, a value sets no bit outside its mask, each
@@ -183,14 +197,7 @@ export const sameShapes = (a, b) => sameNames(a.owners.map(shown), b.owners.map(
  * @type {(shapes: Shapes, of: Of) => string | null}
  */
 export const malformed = ({ owners, made = [], free }, { variants, bits, owns }) => {
-    const carrier = (1n << BigInt(bits)) - 1n
-    /** @type {(p: Pattern) => string | null} */
-    const bad = p => {
-        const [mask, value] = p
-        return mask < 0n || mask > carrier ? `the mask of ${shown(p)} does not fit ${bits} bits`
-            : (value & mask) !== value ? `the value of ${shown(p)} sets a bit outside its mask`
-            : null
-    }
+    const bad = unfitting(bits)
     /** @type {(f: Free) => string | null} */
     const badFree = ([variant, mask, value]) => {
         /** @type {Pattern} */
@@ -264,6 +271,18 @@ export const isOwner = ({ owners, made = owners }, tag, width) => {
 export const undeclared = ({ shapes, variants, carrier, dup, drop, copy = [] }) => shapes === undefined ? null
     : dup === undefined && drop === undefined ? 'the type is linear, and only the seal of a counted type reads shapes'
     : malformed(shapes, { variants, bits: carrier === 'i64' ? 64 : 32, owns: dup !== undefined && drop !== undefined && variants.some(v => !copy.includes(v)) })
+
+/**
+ * Why the tests that a sealed type declares are not well formed for it, or
+ * `null`, also for a type that declares none: its carrier is an `i64`, each
+ * test is of one of its variants, its mask fits the carrier, and its value
+ * sets no bit outside its mask, which no word would match.
+ *
+ * @type {(def: SealedDef) => string | null}
+ */
+export const untestable = ({ tests = [], variants, carrier }) => tests.length > 0 && carrier !== 'i64' ? 'a test reads a word of 64 bits'
+    : tests.map(([variant, mask, value]) => variants.includes(variant) ? unfitting64([mask, value]) : `${variant} is no variant of the type`)
+        .find(x => x !== null) ?? null
 
 /**
  * Why a type's shapes do not take the bits of an address-free seal that
