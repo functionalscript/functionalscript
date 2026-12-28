@@ -4,7 +4,7 @@
  * depth of a record literal too.
  *
  * @import { Result } from '../../../types/result/types.ts'
- * @import { BindingId, Value } from '../../../js/ast/types.ts'
+ * @import { Value } from '../../../js/ast/types.ts'
  * @import { Param, Term } from '../../types.ts'
  * @import { _LoweredTerm, _Scope, _Wanted } from '../types.ts'
  */
@@ -14,7 +14,7 @@ import { error, ok } from '../../../types/result/module.f.js'
 import { any, builder, l0 } from '../../l0/module.f.js'
 import { call, cast, constant, f64, false_, field, get, let_, lit, make, n, only, product, signature, true_ } from '../../module.f.js'
 import {
-    bindTerm, castCall, getOf, hasFunction, isPure, isSpread, l1Of, letIn, linking, okTyped, pure, refuse, settled, settledDeep, settledParts, signatureOf, standIn, standsFor,
+    bindTerm, castCall, depthHint, getOf, hasFunction, isPure, isSpread, l1Of, letIn, linking, okDeep, okTyped, pure, refuse, settled, settledDeep, settledParts, signatureOf, standIn, standsFor,
     lowerThen, typeAt, typeHint, values, wantedOf, withoutType,
 } from './module.f.js'
 import { prepare } from '../../check/module.f.js'
@@ -137,6 +137,13 @@ export const proof = {
         // what is lowered around a term keeps its own type
         assertStructurallySame(lowerThen(/** @type {(x: Term) => _LoweredTerm} */ (x => okTyped(x, builder)))(okTyped(begun, f64)), okTyped(begun, builder))
         assertStructurallySame(lowerThen(/** @type {(x: Term) => _LoweredTerm} */ (x => ok(x)))(error('no')), error('no'))
+        // A depth beside the type, or with none; a refusal stays as it is.
+        assertEq(typeHint(okDeep(okTyped(begun, f64), 3)), f64)
+        assertEq(typeHint(okDeep(ok(begun), 3)), undefined)
+        assertEq(depthHint(okDeep(ok(begun), 3)), 3)
+        assertEq(depthHint(okTyped(begun, f64)), undefined)
+        assertEq(depthHint(error('no')), undefined)
+        assertStructurallySame(okDeep(error('no'), 3), error('no'))
         const [tag, x] = okTyped(begun, f64)
         assertEq(tag, 'ok')
         assertEq(x, begun)

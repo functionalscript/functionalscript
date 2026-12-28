@@ -46,7 +46,7 @@ what is accepted and cites the ECMAScript section it narrows. Pages that have ex
 output.
 
 - [Principles](./principles/README.md): compatibility, purity, failure
-- [Lexical grammar](./lexical/README.md): [Whitespace and line terminators](./lexical/whitespace/README.md), [Comments](./lexical/comments/README.md), [Identifiers](./lexical/identifiers/README.md), [String escapes and quotes](./lexical/string-escapes/README.md)
+- [Lexical grammar](./lexical/README.md): [Whitespace and line terminators](./lexical/whitespace/README.md), [Comments](./lexical/comments/README.md), [Identifiers](./lexical/identifiers/README.md), [String literals and escape sequences](./lexical/string-escapes/README.md)
 - [Values](./values/README.md): [Numbers](./values/numbers/README.md), [Bigints](./values/bigints/README.md), [Strings](./values/strings/README.md), [Template Literals](./values/template-literals/README.md), [Arrays](./values/arrays/README.md), [Objects](./values/objects/README.md)
 - [Modules](./modules/README.md): [Module Statements](./modules/statements/README.md), [Semicolons and Spacing](./modules/semicolons/README.md), [Exporting a Value](./modules/exports/README.md), [Importing Other Modules](./modules/imports/README.md), [Module-Level Loops](./modules/loops/README.md), [A Module Is a Function](./modules/module-function/README.md)
 - [Bindings](./bindings/README.md): [Shared Values, Constants](./bindings/constants/README.md), [Variables](./bindings/variables/README.md), [Destructuring](./bindings/destructuring/README.md)

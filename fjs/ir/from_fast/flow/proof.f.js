@@ -15,15 +15,17 @@
  * @import { _LoweredTerm, _LowerValue, _Scope } from '../types.ts'
  */
 
-import { assertEq, assertStructurallySame } from '../../../asserts/module.f.js'
+import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
 import { error, ok } from '../../../types/result/module.f.js'
 import { any, l0, string } from '../../l0/module.f.js'
 import { native } from '../../native/module.f.js'
 import { block, bool, br, call, constant, f64, f64c, false_, get, if_, let_, lit, loop, make, match, next, not, only, product, signature, true_, u } from '../../module.f.js'
-import { aligned, calledOf, choiceOf, condition, conditional, count, completes, exitTerm, framedRecord, holding, left, leftOf, loopTerm, loose, mayThrow, meaning, nameOf, nullishIs, outOf, recordsIn, stringIs, typeIn, unwrapped } from './module.f.js'
-import { okTyped, typeHint } from '../scope/module.f.js'
+import { aligned, calledOf, choiceOf, condition, conditional, count, completes, depthAt, exitTerm, framedRecord, holding, left, leftOf, loopTerm, loose, mayThrow, meaning, nameOf, nullishIs, outOf, recordsIn, stringIs, typeIn, unwrapped } from './module.f.js'
+import { okDeep, okTyped, typeHint } from '../scope/module.f.js'
 import { proof as lowering } from '../proof.f.js'
-import { proof as programs } from '../program.proof.f.js'
+import { over, proof as programs } from '../program.proof.f.js'
+import { print } from '../../print/module.f.js'
+import { programRuntime } from '../stand_in.f.js'
 import { proof as lowered } from '../lowered.proof.f.js'
 import { proof as outlines } from '../outlines.proof.f.js'
 
@@ -143,6 +145,14 @@ export const proof = {
     // Outside a build the checker is asked too, and a type that is not its own is a defect of the lowering.
     throw: {
         typeIn: () => typeIn(linked, okTyped(get('#3'), bool)),
+        depthAt: () => depthAt(linked, okDeep(ok(get('#3')), 4), get('#3')),
+    },
+    // The depth after a term's locals is the one that came with it, which a build takes as it is, or the term's own.
+    depthAt: () => {
+        const x = let_('#4', get('#3'), get('#4'))
+        assertEq(depthAt(linked, ok(x), x), 5)
+        assertEq(depthAt(linked, okDeep(ok(x), 5), x), 5)
+        assertEq(depthAt(trusted, okDeep(ok(x), 7), x), 7)
     },
     typeIn: () => {
         assertStructurallySame(typeIn(linked, ok(get('#3'))), ok(f64))
@@ -301,5 +311,12 @@ export const proof = {
         assertStructurallySame(meaning(scope, 1), ['local', '#1'])
         assertStructurallySame(meaning(scope, 2), ['local', '#outer'])
         assertEq(meaning(scope, 3), null)
+    },
+    // An operand that binds locals goes with their depth into the call of L1 that no number answers, and an operator of the
+    // IR that the checker's rule refuses is refused in its words.
+    operands: () => {
+        const p = print(assertOk(over({}, "export const f = a => [(a.b - a) + 'q', 'q' + (a.b - a)]", programRuntime)))
+        assert(p.includes('l1.add(') && p.includes('l1.subtract(#0, p0)'))
+        assert(assertError(over({}, 'export const f = a => 9223372036854775807n * 9223372036854775807n', programRuntime)).includes('needs more than one word'))
     },
 }
