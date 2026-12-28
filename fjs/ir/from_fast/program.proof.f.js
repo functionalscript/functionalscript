@@ -574,9 +574,9 @@ export const proof = {
         // Two groups, each of its own frame and its own places.
         const two = program('export const f = n => { const a = k => k ? b(n) : 0; const b = k => a(k); const c = k => k ? d(n) : 1; const d = k => c(k); return [a, c]; }')
         assert(two.includes('make_member(code(#f2), #0, 1, 1)') && two.includes('make_member(code(#f4), #1, 1, 1)'))
-        // The address of a member is the byte of its group's block at its place, and the block's first 16 bytes hold
-        // no item: the frame of a group of up to 16 holds its captures alone, and one of 17 an `undefined` more.
-        assertEq([2, 16, 17, 24, 25].map(framed).join(), '0,0,1,1,2')
+        // The address of a member is the byte of its group's block at its place, and the block's first 8 bytes hold
+        // no item: the frame of a group of up to 8 holds its captures alone, and one of 9 an `undefined` more.
+        assertEq([2, 8, 9, 16, 17].map(framed).join(), '0,0,1,1,2')
         // A frame still needs boxable captures.
         assertEq(assertError(over(only([['a', u(32)]], any), 'export const f = a => () => a', programRuntime)),
             'f: an item of an array is a value of any, and item 0 is u(32)')
