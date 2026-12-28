@@ -11,6 +11,7 @@ import { installNode } from '../node/module.f.js'
 import { images, jobTimeout, rust } from '../config/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 import { compare as irCompare, prepare as irPrepare, writes as irWrites } from '../ir_self_compile/module.f.js'
+import { check as miriCheck, flags as miriFlags, install as miriInstall } from '../miri/module.f.js'
 import { compare as irWasmCompare, prepare as irWasmPrepare, writes as irWasmWrites } from '../ir_wasm_self_compile/module.f.js'
 import { compare as selfCompare, prepare as selfPrepare, writes as selfWrites } from '../self_compile/module.f.js'
 
@@ -339,6 +340,20 @@ export const proof = /** @type {const} */ ({
             assertStructurallySame(checks(name, job([mise, nodeVersion, ...steps.map(run => ({ run }))])).map(({ id, rung, steps: needed }) => [id, rung, needed.length]),
                 [[name, 'js', 2 + steps.length]])
         }
+    },
+    // The Miri check is a Rust check in a job of its own: the nightly it
+    // installs runs for it alone, and so does everything else of the job.
+    miri: () => {
+        const install = /** @type {const} */ ({ run: `mise exec -- ${miriInstall}`, shell: 'bash' })
+        const test = /** @type {const} */ ({ run: `mise exec -- ${miriCheck}`, shell: 'bash', env: { MIRIFLAGS: miriFlags } })
+        const source = cached([mise, nodeVersion, install, test], 'miri')
+        for (const run of [nodeVersion.run, install.run, test.run]) {
+            assertEq(stepWith(source, run).if, "steps.init.outputs.hit-rust != 'true'")
+        }
+        assertStructurallySame(stepWith(source, test.run).env, test.env)
+        assertEq(source.steps.filter(step => step.run === 'mise exec -- npm start ci report rust').length, 1)
+        assertStructurallySame(checks('miri', job([mise, nodeVersion, install, test])).map(({ id, rung, steps: needed }) => [id, rung, needed.length]),
+            [['rust', 'rust', 4]])
     },
     /** Each alternative engine groups its install, pin verification and tests. */
     engines: () => {

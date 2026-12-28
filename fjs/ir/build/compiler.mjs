@@ -24,6 +24,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
+
 import { build } from '../c/host/build.mjs'
 
 const { values: { cc, jobs, 'no-pgo': noPgo }, positionals: [dir, ...rest] } = parseArgs({
