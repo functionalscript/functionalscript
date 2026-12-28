@@ -126,6 +126,7 @@ import { error } from '../../../wasm/runtime/l1/error/module.f.js'
 import { DYN_REF, FALSE, KIND, NAN, NULL, STATIC_STRING, TRUE, UNDEFINED, isNumberBits, isRefBits, isShortBigintBits, shortBigintBits, shortBigintOf } from '../../runtime/box/module.f.js'
 import { IR_ARRAY, IR_OBJECT } from '../../runtime/containers/module.f.js'
 import { hostUnit } from '../../runtime/any/module.f.js'
+import { size } from '../../../types/map/module.f.js'
 import { begin, builders, cellOf, dropCell, dropOwned, dupCell, empty, hold, keep, live, newCell, ownKept, pin, recover, take } from './state/module.f.js'
 
 export { emitA, emitB }
@@ -338,11 +339,13 @@ const irFunctionOwnerIn = (exports, v) => {
  * in it is borrowed in the scope given, no-Rust 7e5), `caught` the value
  * that a trapped call threw, and `pin` raises or lowers the count at which
  * the host keeps each of its values that a kept function reaches (Codex
- * P1 on #4515).
+ * P1 on #4515). `holds` answers whether the host has a value of its own
+ * that the program could reach: where it has none, `reached` answers so
+ * with no walk, which would read every block that the value holds.
  *
- * @type {(exports: WebAssembly.Exports, readers: ArgsReaders, own: (v: unknown) => bigint, drop: (b: bigint) => void, memory: WebAssembly.Memory, read: IrFunctions['read'], caught: (e: unknown) => unknown, pin?: IrFunctions['pin'], short?: ShortBits | null) => IrFunctions | null}
+ * @type {(exports: WebAssembly.Exports, readers: ArgsReaders, own: (v: unknown) => bigint, drop: (b: bigint) => void, memory: WebAssembly.Memory, read: IrFunctions['read'], caught: (e: unknown) => unknown, pin?: IrFunctions['pin'], short?: ShortBits | null, holds?: () => boolean) => IrFunctions | null}
  */
-export const irFunctionsOf = (exports, readers, own, drop, memory, read, caught, pin = () => {}, short = null) => {
+export const irFunctionsOf = (exports, readers, own, drop, memory, read, caught, pin = () => {}, short = null, holds = () => true) => {
     const call = exportOf(exports, 'any', 'host_call')
     const root = exportOf(exports, 'heap', 'root')
     const unroot = exportOf(exports, 'heap', 'unroot')
@@ -361,6 +364,7 @@ export const irFunctionsOf = (exports, readers, own, drop, memory, read, caught,
     const admit = deepAdmitOf(exports, own, drop, memory, v => irFunctionOwner(fns, v) ?? borrowedNow(v), short)
     if (admit === null) { return null }
     const rooted = /** @type {(b: bigint) => number} */ (root)
+    const walked = reachedOf(readers, /** @type {(f: bigint) => number} */ (frameLength), /** @type {(f: bigint, i: number) => bigint} */ (frameItem))
     fns = {
         exports,
         readers,
@@ -389,7 +393,7 @@ export const irFunctionsOf = (exports, readers, own, drop, memory, read, caught,
         },
         read,
         caught,
-        reached: b => reachedOf(readers, /** @type {(f: bigint) => number} */ (frameLength), /** @type {(f: bigint, i: number) => bigint} */ (frameItem))(b),
+        reached: b => holds() ? walked(b) : [],
         pin,
     }
     return fns
@@ -1494,7 +1498,7 @@ export const countingHost = (contract, values, data, entries, stringEmit, scratc
                     for (const { holder, at, cell } of references) {
                         state = pin(state, `${holder}:${at}`, handleOf(cell), by === 1 ? 1 : -1)
                     }
-                }, shortBits)
+                }, shortBits, () => size(state.cells) > 0)
             bracket = bracketOf(exports)
             strings = fns !== null ? null : deepAdmitOf(exports, value => make(value, true), drop, memory, undefined, shortBits)
             return readers !== null
