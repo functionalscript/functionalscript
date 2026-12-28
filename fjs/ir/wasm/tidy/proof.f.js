@@ -69,6 +69,7 @@ export const proof = {
     // The float of a constant word is read as the conversion reads it. Two floats that are not the same bits stay, and so does NaN.
     floats: () => {
         assertEq(text(appended([['i32.const', -1]], ['f64.convert_i32_u'])), text([f(4294967295)]))
+        assertEq(text(appended([['i32.const', 7]], ['f64.convert_i32_u'])), text([f(7)]))
         assertEq(text(appended([['i32.const', -1]], ['f64.convert_i32_s'])), text([f(-1)]))
         assertEq(text(appended([x], ['f64.convert_i32_u'])), 'local.get 0, f64.convert_i32_u')
         assertEq(text(appended([x], ['f64.convert_i32_s'])), 'local.get 0, f64.convert_i32_s')

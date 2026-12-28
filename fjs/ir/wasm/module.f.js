@@ -435,7 +435,8 @@ const sequence = (emitTerm, env, parts, after) => sequenceBy(valueOf, emitTerm, 
 
 /** The integer of `t` that `trunc_sat` makes of a number. @type {(t: Int, v: number) => bigint} */
 const saturated = ([, lo, hi], v) => {
-    const whole = Number.isNaN(v) ? 0n : v >= 2 ** 64 ? 1n << 64n : v <= -(2 ** 64) ? -(1n << 64n) : BigInt(Math.trunc(v))
+    // No range of the IR's words reaches 2^64, which stands for all past it, the infinities too.
+    const whole = Number.isNaN(v) ? 0n : BigInt(Math.trunc(Math.max(-(2 ** 64), Math.min(2 ** 64, v))))
     return whole < lo ? lo : whole > hi ? hi : whole
 }
 

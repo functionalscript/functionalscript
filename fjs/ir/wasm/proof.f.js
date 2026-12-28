@@ -6,13 +6,13 @@
  * compute what their twins compute is [`proof.mjs`](./proof.mjs)'s, since
  * FunctionalScript runs no WebAssembly.
  *
- * @import { Interface, Module, OpName, Param, Term, Type } from '../types.ts'
+ * @import { Int, Interface, Module, OpName, Param, Term, Type } from '../types.ts'
  */
 
 import { assertEq, assertOk } from '../../asserts/module.f.js'
 import { functions, wat } from '../../media/wasm/wat/module.f.js'
 import { assert } from '../../asserts/module.f.js'
-import { add, as, bool, call, call_ref, code, code_at, code_bits, codeOf, codeUnit, code_unit_of, extractsCodeUnits, field, f64, f64c, float, fn, get, hint, i, if_, int, let_, lit, make, n, never, only, own, seal, sealed, signature, throw_, trap, true_, u, unseal } from '../module.f.js'
+import { add, as, bool, call, call_ref, code, code_at, code_bits, codeOf, codeUnit, code_unit_of, eq, extractsCodeUnits, field, f64, f64c, float, fn, get, hint, i, if_, int, let_, lit, make, n, never, only, own, seal, sealed, signature, throw_, trap, true_, trunc_sat, u, unseal } from '../module.f.js'
 import { any, l0, memory, string, words } from '../l0/module.f.js'
 import { addressing, arrays, bits, constants, corners, counting, guarded, literals, loops, narrowing, records, samples, sealing, tagging, trapSites, unknown } from '../testlib.f.js'
 import { inline } from '../inline/module.f.js'
@@ -143,6 +143,32 @@ export const proof = {
             '  )',
             '',
         ].join('\n'))
+    },
+    // `trunc_sat` of a literal is the integer that it saturates to.
+    truncated: () => {
+        /** @type {(t: Int, v: number) => string} */
+        const of = (t, v) => body({ imports: [], functions: [['f', fn([], t, trunc_sat(t, lit(f64, v)))]], exports: [] })
+        assertEq(of(u(8), 3.9), 'i32.const 3')
+        assertEq(of(i(8), -3.9), 'i32.const -3')
+        assertEq(of(u(8), 300), 'i32.const 255')
+        assertEq(of(u(8), -1), 'i32.const 0')
+        assertEq(of(u(8), NaN), 'i32.const 0')
+        assertEq(of(int(5n, 9n), NaN), 'i32.const 5')
+        assertEq(of(i(64), Infinity), 'i64.const 9223372036854775807')
+        assertEq(of(i(64), -Infinity), 'i64.const -9223372036854775808')
+    },
+    // A bit is `1` where it is itself; one compared with a value that no literal gives is compared.
+    bit: () => {
+        const bit = int(0n, 1n)
+        assertEq(body({ imports: [], functions: [['f', fn([['x', bit]], bool, x => eq(x, n(1n)))]], exports: [] }), 'local.get 0')
+        assertEq(op('eq', bit, int(1n, 1n), bool), 'local.get 0, local.get 1, i32.eq')
+    },
+    // A `match` of a constant is the arm that it takes.
+    known: () => {
+        /** @type {(c: Term) => string} */
+        const of = c => body({ imports: [], functions: [['f', fn([['x', u(8)], ['y', u(8)]], u(8), (x, y) => if_(c, x, y))]], exports: [] })
+        assertEq(of(true_), 'local.get 0')
+        assertEq(of(eq(n(1n), n(2n))), 'local.get 1')
     },
     // A product of one constant keeps its local, which `field` reads.
     constantField: () => assertEq(body({
