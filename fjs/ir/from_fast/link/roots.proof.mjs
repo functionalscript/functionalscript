@@ -53,12 +53,12 @@ const heldText = [
     'const made = x => () => x',
     'const closure = made(inner)',
     "const dropped = 'mn' + 'op' + 'qr'",
-    'const count = dropped.length',
+    'const count = [dropped.length, dropped.length]',
     'export const inArray = () => second[0][0]',
     'export const inObject = () => first[1].inner',
     'export const inClosure = () => closure()',
     'export const same = () => first[0] === second[0]',
-    'export const counted = () => count',
+    'export const counted = () => count[0] + count[1]',
     'export const long = (a, b) => a + b',
     'export const fail = x => x.y',
 ].join('\n')
@@ -138,7 +138,7 @@ export const proof = {
         const check = () => {
             for (const name of ['inArray', 'inObject', 'inClosure']) { assertEq(answer(name), 'ghijkl') }
             assertEq(answer('same'), true)
-            assertEq(answer('counted'), 6)
+            assertEq(answer('counted'), 12)
         }
         check()
         for (const _ of [0, 1, 2]) {
