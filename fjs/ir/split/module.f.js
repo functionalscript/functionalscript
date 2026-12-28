@@ -20,7 +20,7 @@ import { error } from '../../types/result/module.f.js'
 export const done = value => ['done', value]
 
 /** The most items of one part: few enough that no part is long beside the others, and enough that the call of a part is nothing beside its work. */
-const partSize = 32
+const partSize = /** @type {const} */ (32)
 
 /**
  * `f` of each item, with its place, in parts, then `next` of the answers in
