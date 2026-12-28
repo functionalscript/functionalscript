@@ -670,9 +670,9 @@ const term = (env, [type, t]) => {
             const alias = value[1][0] === 'get' && holds.length > 0 ? assertNotNullish(at(value[1][1])(env.locals)) : null
             if (alias !== null && narrowed(alias[1], value[0]).length === 0) { return without(alias) }
             const v = term(env, value)
-            // A constant is written where it is read.
+            // A constant is written where it is read, but for a value that a `field` or a `match` reads from its local.
             const known = constantOf(v.code)
-            if (known !== null && value[0][0] !== 'sealed') { return without([0, value[0], known]) }
+            if (known !== null && value[0][0] !== 'sealed' && value[0][0] !== 'product') { return without([0, value[0], known]) }
             const index = env.next + v.locals.length
             /** @type {Expr} */
             const set = holds.map((_, k) => /** @type {Instruction} */ (['local.set', index + k])).toReversed()

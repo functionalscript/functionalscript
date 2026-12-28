@@ -75,6 +75,8 @@ export const appended = (code, x) => {
                 case 'i64.ne': { return instead(1, ['i64.eq']) }
                 case 'f64.eq': { return instead(1, ['f64.ne']) }
                 case 'f64.ne': { return instead(1, ['f64.eq']) }
+                // the opposite of a truth's opposite is the truth, so no code ends with more than two
+                case 'i32.eqz': { return before !== undefined && (before[0] === 'i32.eqz' || before[0] === 'i64.eqz') ? code.slice(0, -1) : [...code, x] }
                 default: { return [...code, x] }
             }
         }

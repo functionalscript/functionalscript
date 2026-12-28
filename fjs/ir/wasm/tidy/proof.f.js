@@ -61,6 +61,10 @@ export const proof = {
         folds([x, y, ['i64.eq'], ['i32.eqz'], ['i32.eqz']], 'local.get 0, local.get 1, i64.eq')
         folds([x, y, ['f64.eq'], ['i32.eqz'], ['i32.eqz']], 'local.get 0, local.get 1, f64.eq')
         folds([x, y, ['f64.lt'], ['i32.eqz']], 'local.get 0, local.get 1, f64.lt, i32.eqz')
+        // Of a word, the second makes a truth; a third is the first again.
+        folds([x, ['i32.eqz'], ['i32.eqz']], 'local.get 0, i32.eqz, i32.eqz')
+        folds([x, ['i32.eqz'], ['i32.eqz'], ['i32.eqz'], ['i32.eqz'], ['i32.eqz']], 'local.get 0, i32.eqz')
+        folds([x, ['i64.eqz'], ['i32.eqz'], ['i32.eqz']], 'local.get 0, i64.eqz')
     },
     // The float of a constant word is read as the conversion reads it. Two floats that are not the same bits stay, and so does NaN.
     floats: () => {

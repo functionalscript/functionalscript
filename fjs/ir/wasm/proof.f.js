@@ -12,7 +12,7 @@
 import { assertEq, assertOk } from '../../asserts/module.f.js'
 import { functions, wat } from '../../media/wasm/wat/module.f.js'
 import { assert } from '../../asserts/module.f.js'
-import { add, as, bool, call, call_ref, code, code_at, code_bits, codeOf, codeUnit, code_unit_of, extractsCodeUnits, f64, f64c, float, fn, get, hint, i, if_, int, let_, lit, n, never, only, own, seal, sealed, signature, throw_, trap, true_, u, unseal } from '../module.f.js'
+import { add, as, bool, call, call_ref, code, code_at, code_bits, codeOf, codeUnit, code_unit_of, extractsCodeUnits, field, f64, f64c, float, fn, get, hint, i, if_, int, let_, lit, make, n, never, only, own, seal, sealed, signature, throw_, trap, true_, u, unseal } from '../module.f.js'
 import { any, l0, memory, string, words } from '../l0/module.f.js'
 import { addressing, arrays, bits, constants, corners, counting, guarded, literals, loops, narrowing, records, samples, sealing, tagging, trapSites, unknown } from '../testlib.f.js'
 import { inline } from '../inline/module.f.js'
@@ -144,6 +144,12 @@ export const proof = {
             '',
         ].join('\n'))
     },
+    // A product of one constant keeps its local, which `field` reads.
+    constantField: () => assertEq(body({
+        imports: [],
+        functions: [['f', fn([['x', u(8)]], u(8), () => let_('p', make([['k', n(7n)]]), p => field(p, 'k')))]],
+        exports: [],
+    }), 'i32.const 7, local.set 1, local.get 1'),
     samples: () => assertEq(wat(emitted(samples)), [
     "(module",
     "  (type (;0;) (func (param f64 f64) (result f64)))",
