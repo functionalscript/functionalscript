@@ -30,6 +30,19 @@ or its ownership.
       specialization should remain. Obtain a design decision before
       implementing a new contract.
 
+### Declared-shapes step 3 (2026-12-28)
+
+The owner-approved [declared shapes](../../../doc/sasha-gil/ir/declared-shapes.md)
+plan now supplies the direction. Its [evidence checkpoint](../../../doc/sasha-gil/ir/declared-shapes-gates.md)
+keeps the old pack rule and the brands in place until the gates pass.
+
+- [ ] Witness canonical short BigInt result words and admission, including
+      JS, native C, long-to-short finish and the signed-zero cases. Keep
+      the old checker and the implementation unchanged in this slice.
+- [ ] Re-run the differential pack audit before the checker switch;
+      classify the relaxations and keep the provider proof separate from
+      the no-owner proof. Step 4 remains gated.
+
 ### Design checkpoints
 
 See [representation algebra](../../../doc/sasha-gil/ir/representation-algebra.md).
