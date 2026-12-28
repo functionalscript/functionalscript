@@ -6,7 +6,7 @@
  * @module
  *
  * @import { Block } from '../../../js/ast/types.ts'
- * @import { Module, Term } from '../../types.ts'
+ * @import { Fn, Module, Term } from '../../types.ts'
  */
 
 import { assert, assertEq, assertError, assertNotNullish, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
@@ -43,6 +43,9 @@ const everyKind = name => block('B', f64, let_('x', trunc_sat(u(8), lit(f64c, 1)
 
 /** The normalized FAST of a module's text, which imports nothing. @type {(text: string) => Block} */
 const fast = text => assertOk(sourceOf(text)).fast
+
+/** A function that reads each constant of `names`, as rooting looks for. @type {(...names: readonly string[]) => readonly (readonly [string, Fn])[]} */
+const reader = (...names) => [['read', fn([], any, call('self', 'read', names.map(k => constant('self', k))))]]
 
 export const proof = {
     linkedName: () => assertEq(linkedName('add'), 'l1.add'),
@@ -118,7 +121,7 @@ export const proof = {
                 ['#c4', { type: f64, value: lit(f64c, 3) }],
                 ['#c5', { type: only(any, 'bigint'), value: get('b') }],
             ],
-            functions: [],
+            functions: reader('#c0', '#c1', '#c2', '#c3', '#c4', '#c5'),
             exports: [],
         }
         const rooted = assertOk(rootConstants(program))
@@ -133,12 +136,16 @@ export const proof = {
             // a long bigint is a block of the IR heap too
             ['#c5', wrapped('#c5', get('b'))],
         ])
+        // a constant that only another constant reads takes none: the constant that holds it does. Its value stays, as
+        // it is and in its place, so `init` evaluates each constant in the order it did
+        assertStructurallySame(assertOk(rootConstants({ ...program, functions: reader('#c1') })).constants,
+            program.constants?.map(([k, c]) => [k, k === '#c1' ? { ...c, value: wrapped(k, c.value) } : c]))
         assertEq(assertError(rootConstants({ ...program, imports: [] })), 'the program imports no Any')
         // a program with no constants gets none
         assertStructurallySame(assertOk(rootConstants({ imports: program.imports, functions: [], exports: [] })).constants, [])
         // an array constant takes a root only where the program builds its arrays in the IR heap
         const arrayConstant = /** @type {const} */ (['#a', { type: only(any, 'array'), value: get('a') }])
-        const arrays = { imports: program.imports, constants: [arrayConstant], functions: [], exports: [] }
+        const arrays = { imports: program.imports, constants: [arrayConstant], functions: reader('#a', '#o', '#f'), exports: [] }
         assertStructurallySame(assertOk(rootConstants(arrays)).constants?.map(([, c]) => c.value), [get('a')])
         assertStructurallySame(assertOk(rootConstants({ ...arrays, imports: [...program.imports, ['Arrays', arraysIface]] })).constants?.map(([, c]) => c.value),
             [wrapped('#a', get('a'))])

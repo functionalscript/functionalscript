@@ -1,31 +1,41 @@
-## Optional `map` and `concat` answer `undefined` on WASM
+## Optional calls of `map`, `concat` and most other methods are refused
 
-**Priority:** P2
+**Priority:** P3
 **Status:** open
 
 ### Problem
 
-Lowering sends a guarded method call `o.name?.(…)` to `guardedMethod`
+Lowering takes a guarded method call `o.name?.(…)` of a built-in member
 only when `name` is in the four-name table `methods`: `charCodeAt`,
-`at`, `every` and `filter`. Every other name, including `map` and
-`concat`, goes through `guarded`, which reads the member with L1's
-`get`. `get` reads an own property. An array does not own `map` or
-`concat`, so the guarded call skips.
+`at`, `every` and `filter`. It refuses every other built-in member name,
+`map` and `concat` among them, with `the guarded call of map is not in
+this slice`. The interpreter runs these programs, so this is valid FJS
+that the path does not compile. It gives no wrong answer.
 
-The failing inputs, recorded by the
-[runtime.dot reuse witnesses](../../../../doc/sasha-gil/ir/runtime-dot-reuse.md):
+The witnesses, recorded in
+[runtime.dot reuse](../../../../doc/sasha-gil/ir/runtime-dot-reuse.md):
 
 - `[1,2].map?.(id)` — [`opt-map.f.js`](../../../../doc/sasha-gil/ir/runtime-dot-reuse/opt-map.f.js).
-  The interpreter answers `[1,2]`. WASM answers `undefined`.
+  The interpreter answers `[1,2]`.
 - `[1,2].concat?.([7])` — [`opt-concat.f.js`](../../../../doc/sasha-gil/ir/runtime-dot-reuse/opt-concat.f.js).
-  The interpreter answers `[1,2,7]`. WASM answers `undefined`.
+  The interpreter answers `[1,2,7]`.
+- [`skip-map.f.js`](../../../../doc/sasha-gil/ir/runtime-dot-reuse/skip-map.f.js):
+  an array has `map`, so the interpreter evaluates the argument, which
+  throws `skipped`.
 
-The same skip drops the argument: [`skip-map.f.js`](../../../../doc/sasha-gil/ir/runtime-dot-reuse/skip-map.f.js)
-throws `skipped` on the interpreter and answers `undefined` on WASM.
+Until [#4812](https://github.com/functionalscript/functionalscript/pull/4812)
+these calls went through L1's `get`, which reads own properties only, and
+answered `undefined` on an array. The refusal replaced that silent wrong
+answer and is kept by choice
+(R10 of [refusals.md](../../../../doc/sasha-gil/ir/refusals.md)).
+[`optguard.proof.f.js`](../optguard.proof.f.js) pins it.
 
-This is silence: an unsupported optional call is answered with a
-plausible wrong value. Track it until lowering refuses the call or
-gives the interpreter's answer.
+### Proposal
+
+Lower every optional member call through one two-stage presence check, as
+`runtime.dot` resolves it: first whether the receiver has the member, its
+own or a built-in, and only then the arguments. Do not add names to the
+table one by one.
 
 ### Related
 

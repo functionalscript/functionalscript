@@ -33,6 +33,8 @@ operation. The second declares only the number variant and needs none.
 The rewrite uses the declared possibilities, with special cases such
 as the imported undefined constant. A long string or bigint can occupy
 a heap block even though a short value of the same kind may fit inline.
+A constant that only other constants read gets no root: once `init` has
+run, the constants that hold it keep it.
 
 For a selected initializer, the rewrite has this shape in pseudocode.
 

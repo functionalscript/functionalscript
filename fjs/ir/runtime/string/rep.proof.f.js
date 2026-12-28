@@ -7,7 +7,7 @@
 
 import { assert, assertEq, assertStructurallySame } from '../../../asserts/module.f.js'
 import { string } from '../../l0/module.f.js'
-import { add, and, call, eq, get, if_, lt, n, or, seal, shl, unseal } from '../../module.f.js'
+import { add, and, call, eq, get, if_, lt, n, or, seal, shl, true_, unseal } from '../../module.f.js'
 import { IR_STRING, blockTerm, isIrStringTerm, isStaticStringTerm } from '../box/module.f.js'
 import { rep } from './rep.f.js'
 import { pack } from './short.f.js'
@@ -42,6 +42,7 @@ export const proof = {
         assertStructurallySame(rep.unitOf(p), call('Memory', 'load16', [or(p, n(4n))]))
         assertStructurallySame(rep.unitOf(p, k), call('Memory', 'load16', [and(add(or(p, n(4n)), shl(k, n(1n))), n(0xFFFF_FFFFn))]))
         assertStructurallySame(rep.copies(p), isIrStringTerm(p))
+        assertStructurallySame(rep.staticCopies(p), true_)
         assertStructurallySame(rep.hostUnits(p, k), or(rep.block(p, k), n(4n)))
     },
     // which bits are a string's block is the box's to say

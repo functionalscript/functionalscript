@@ -522,9 +522,7 @@ export const proof = {
         // lowering refuses it. A list of values throws nothing, so it is left out.
         assertEq(program('const u = [1]\nconst k = null.a\nexport const f = a => a'), [
             'const #c1: any =',
-            '    let root.#c1 = l1.get(Any.null, "a")',
-            '    let rooted.#c1 = Any.root_constant(root.#c1)',
-            '    root.#c1',
+            '    l1.get(Any.null, "a")',
             '',
             'fn f(p0: any) -> any =',
             '    p0',

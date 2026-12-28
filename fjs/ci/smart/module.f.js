@@ -17,6 +17,7 @@ import { images, jobTimeout } from '../config/module.f.js'
 import { miseDevelop, miseInstall } from '../mise/module.f.js'
 import { hostProofs, packageJobId } from '../node/module.f.js'
 import { fromValues, values } from '../../types/set/module.f.js'
+import { compare as irCompare, prepare as irPrepare, writes as irWrites } from '../ir_self_compile/module.f.js'
 import { compare as selfCompare, prepare as selfPrepare, writes as selfWrites } from '../self_compile/module.f.js'
 
 export const checkSchema = /** @type {const} */ ({
@@ -125,6 +126,7 @@ const checkId = (jobId, step) => {
         : run === 'npm run sm c' ? 'spidermonkey-compile'
         : run === 'npm run sm t' ? 'spidermonkey-suite'
         : run === selfCompare ? 'self-compile'
+        : run === irCompare ? 'ir-self-compile'
         : undefined
 }
 
@@ -152,6 +154,7 @@ const dependencies = (jobId, ids, step) => {
             ? ids.filter(id => id.startsWith('spidermonkey-'))
         : run.includes('tsc --version') ? ids.filter(id => id === 'tsc')
         : run === selfPrepare || selfWrites.some(write => write === run) ? ids.filter(id => id === 'self-compile')
+        : run === irPrepare || irWrites.some(write => write === run) ? ids.filter(id => id === 'ir-self-compile')
         : isEnvironmentSetup(step) || run.includes('node --version') ? ids
         : []
 }

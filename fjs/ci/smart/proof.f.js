@@ -10,6 +10,7 @@ import { miseInstall } from '../mise/module.f.js'
 import { installNode } from '../node/module.f.js'
 import { images, jobTimeout, rust } from '../config/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
+import { compare as irCompare, prepare as irPrepare, writes as irWrites } from '../ir_self_compile/module.f.js'
 import { compare as selfCompare, prepare as selfPrepare, writes as selfWrites } from '../self_compile/module.f.js'
 
 /** @type {(steps: readonly Step[], image?: string) => Job} */
@@ -318,6 +319,20 @@ export const proof = /** @type {const} */ ({
         assertEq(alone.steps.filter(step => step.run === 'mise exec -- npm start ci report self-compile').length, 1)
         assertStructurallySame(checks('self-compile', job([mise, nodeVersion, install, ...steps.map(run => ({ run }))])).map(({ id, rung, steps: needed }) => [id, rung, needed.length]),
             [['self-compile', 'fjs', 7]])
+    },
+    // The IR's self-compile check, named the same way. It reads the command
+    // that runs the IR's compiler on Node, a host module, so its inputs are
+    // those of the JavaScript rung.
+    irSelfCompile: () => {
+        /** @type {readonly string[]} */
+        const steps = [irPrepare, ...irWrites.map(write => `mise exec -- ${write}`), irCompare]
+        const source = cached([mise, nodeVersion, ...steps.map(run => ({ run }))], 'ir-self-compile')
+        for (const run of [nodeVersion.run, ...steps]) {
+            assertEq(stepWith(source, run).if, "steps.init.outputs.hit-ir-self-compile != 'true'")
+        }
+        assertEq(source.steps.filter(step => step.run === 'mise exec -- npm start ci report ir-self-compile').length, 1)
+        assertStructurallySame(checks('ir-self-compile', job([mise, nodeVersion, ...steps.map(run => ({ run }))])).map(({ id, rung, steps: needed }) => [id, rung, needed.length]),
+            [['ir-self-compile', 'js', 8]])
     },
     /** Each alternative engine groups its install, pin verification and tests. */
     engines: () => {

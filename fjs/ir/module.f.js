@@ -126,7 +126,10 @@ export const equal = (a, b) => a instanceof Array && b instanceof Array
  *
  * @type {(n: number) => (t: Int) => boolean}
  */
-const twos = n => ([, lo, hi]) => -(1n << BigInt(n - 1)) <= lo && hi < 1n << BigInt(n - 1)
+const twos = n => ([, lo, hi]) => {
+    const half = n === 32 ? 0x8000_0000n : n === 64 ? 0x8000_0000_0000_0000n : 1n << BigInt(n - 1)
+    return -half <= lo && hi < half
+}
 
 /**
  * Whether a range fits a word of `n` bits: read as unsigned when it holds no
@@ -135,7 +138,8 @@ const twos = n => ([, lo, hi]) => -(1n << BigInt(n - 1)) <= lo && hi < 1n << Big
  *
  * @type {(n: number) => (t: Int) => boolean}
  */
-export const fits = n => t => t[1] >= 0n ? t[2] < 1n << BigInt(n) : twos(n)(t)
+export const fits = n => t => t[1] < 0n ? twos(n)(t)
+    : t[2] < (n === 32 ? 0x1_0000_0000n : n === 64 ? 0x1_0000_0000_0000_0000n : 1n << BigInt(n))
 
 /**
  * The word in which two ranges compare exactly: unsigned when neither holds

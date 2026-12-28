@@ -2,9 +2,12 @@
 
 Investigation of whether Sergey's common member dispatcher
 [`runtime.dot`](../../../fjs/js/runtime/module.f.js) can replace duplicated
-member-dispatch logic on the Code IR / WASM path. No production lowering,
-IR core, linker, or runtime change. Baseline: `main`
-`852a6536b3c2e0df10439e379ff82b4048b7110e`, Node 26.15.0.
+member-dispatch logic on the Code IR / WASM path. Recorded on 2026-12-20
+from `main` `852a6536b3c2e0df10439e379ff82b4048b7110e`, and brought up to
+date on 2026-12-28 with a run of every witness on `main`
+`eb6adfe6479d1da778ffcda2c5e56511b564b070`, Node 26.15.1.
+[What changed](#what-changed-since-the-first-record) lists the answers
+that differ between the two.
 
 Witnesses live in [`runtime-dot-reuse/`](./runtime-dot-reuse/). Each
 program imports the real common body or calls a language member; none
@@ -12,9 +15,7 @@ copies a semantic implementation. [Reproduction](#reproduction) runs
 every witness on the interpreter and on WASM. Related planning remains
 [`fjs/todo/reuse-common-runtime-in-ir.md`](../../../fjs/todo/reuse-common-runtime-in-ir.md)
 and [`fjs/js/todo/runtime-members.md`](../../../fjs/js/todo/runtime-members.md).
-This PR does not take that `todo/` file; W6 is
-[#4791](https://github.com/functionalscript/functionalscript/pull/4791).
-The silent optional `map` and `concat` answers are tracked in
+The guarded calls of `map` and `concat` that lowering refuses are tracked in
 [`optional-map-concat.md`](../../../fjs/ir/from_fast/todo/optional-map-concat.md).
 
 ## Dispatch today
@@ -29,14 +30,15 @@ NaNVM ask it before their native tables. Common bodies exist for
 L1 answers the same calls with per-name bodies (`mapMethod`,
 `concatMethod`, `at`, `filter`) whose fallback is `call(get(o, name), …)`.
 Lowering sends unguarded `map`/`concat` to those L1 bodies. Optional
-`at`/`filter`/`every`/`charCodeAt` use `guardedMethod`. Optional `map` and
-`concat` use `guarded`, which reads `l1.get`. Arrays do not own `map`, so
-`[1,2].map?.(id)` lowers to a skip.
+`at`/`filter`/`every`/`charCodeAt` use `guardedMethod`. An optional call
+of any other built-in member name, `map` and `concat` among them, is
+refused: `l1.get` reads own properties only, so the general guarded call
+would skip a method that the array has.
 
 The duplicated logic is own-property shadowing, kind dispatch, optional
 first-stage presence, and the nullish throw: once in `runtime.dot` plus
 the executor, again in L1 per-name bodies, and a third time in lowering's
-four-name optional table plus own-`get` fallback.
+four-name optional table.
 
 ## Executed results
 
@@ -54,72 +56,75 @@ release and debug heaps. Debug matched release on every compiled case.
 | [`at.f.js`](./runtime-dot-reuse/at.f.js) | `{a:1}` | throw | throw |
 | [`filter.f.js`](./runtime-dot-reuse/filter.f.js) | `[0,1]` | `[1]` | `[1]` |
 | [`filter.f.js`](./runtime-dot-reuse/filter.f.js) | `'ab'` | throw | throw |
-| [`opt-map.f.js`](./runtime-dot-reuse/opt-map.f.js) | `[1,2]` | `[1,2]` | `undefined` |
-| [`opt-concat.f.js`](./runtime-dot-reuse/opt-concat.f.js) | `[1,2]` | `[1,2,7]` | `undefined` |
+| [`opt-map.f.js`](./runtime-dot-reuse/opt-map.f.js) | `[1,2]` | `[1,2]` | refused: `the guarded call of map is not in this slice` |
+| [`opt-concat.f.js`](./runtime-dot-reuse/opt-concat.f.js) | `[1,2]` | `[1,2,7]` | refused: `the guarded call of concat is not in this slice` |
 | [`opt-at.f.js`](./runtime-dot-reuse/opt-at.f.js) | `[1,2]` | `1` | `1` |
 | [`opt-filter.f.js`](./runtime-dot-reuse/opt-filter.f.js) | `[0,1]` | `[1]` | `[1]` |
 | [`own-map.f.js`](./runtime-dot-reuse/own-map.f.js) | `0` | `7` | `7` |
 | [`own-undefined.f.js`](./runtime-dot-reuse/own-undefined.f.js) | `0` | throw | throw |
-| [`own-undefined-opt.f.js`](./runtime-dot-reuse/own-undefined-opt.f.js) | `0` | `undefined` | `undefined` |
+| [`own-undefined-opt.f.js`](./runtime-dot-reuse/own-undefined-opt.f.js) | `0` | `undefined` | refused: `the guarded call of map is not in this slice` |
 | [`noncallable.f.js`](./runtime-dot-reuse/noncallable.f.js) | `0` | throw | throw |
-| [`noncallable-opt.f.js`](./runtime-dot-reuse/noncallable-opt.f.js) | `0` | throw | throw |
-| [`opt-map.f.js`](./runtime-dot-reuse/opt-map.f.js) | `null` | throw | throw |
-| [`recv-opt-map.f.js`](./runtime-dot-reuse/recv-opt-map.f.js) | `null` | `undefined` | `undefined` |
-| [`recv-opt-map.f.js`](./runtime-dot-reuse/recv-opt-map.f.js) | `[1,2]` | `[1,2]` | `undefined` |
+| [`noncallable-opt.f.js`](./runtime-dot-reuse/noncallable-opt.f.js) | `0` | throw | refused: `the guarded call of map is not in this slice` |
+| [`opt-map.f.js`](./runtime-dot-reuse/opt-map.f.js) | `null` | throw | refused: `the guarded call of map is not in this slice` |
+| [`recv-opt-map.f.js`](./runtime-dot-reuse/recv-opt-map.f.js) | `null` | `undefined` | refused: `the guarded call of map is not in this slice` |
+| [`recv-opt-map.f.js`](./runtime-dot-reuse/recv-opt-map.f.js) | `[1,2]` | `[1,2]` | refused: `the guarded call of map is not in this slice` |
 | [`order-map.f.js`](./runtime-dot-reuse/order-map.f.js) | `[1]` | throw `arg` | throw `arg` |
 | [`order-map.f.js`](./runtime-dot-reuse/order-map.f.js) | `null` | throw, argument unevaluated | throw, argument unevaluated |
-| [`skip-map.f.js`](./runtime-dot-reuse/skip-map.f.js) | `[1]` | throw `skipped` | `undefined` (arguments skipped) |
-| [`skip-undefined.f.js`](./runtime-dot-reuse/skip-undefined.f.js) | `0` | `undefined` | `undefined` |
-| [`recv-opt-skip.f.js`](./runtime-dot-reuse/recv-opt-skip.f.js) | `null` | `undefined` | `undefined` |
+| [`skip-map.f.js`](./runtime-dot-reuse/skip-map.f.js) | `[1]` | throw `skipped` | refused: `the guarded call of map is not in this slice` |
+| [`skip-undefined.f.js`](./runtime-dot-reuse/skip-undefined.f.js) | `0` | `undefined` | refused: `the guarded call of map is not in this slice` |
+| [`recv-opt-skip.f.js`](./runtime-dot-reuse/recv-opt-skip.f.js) | `null` | `undefined` | refused: `the guarded call of map is not in this slice` |
 | [`concat-none.f.js`](./runtime-dot-reuse/concat-none.f.js) | `[1,2]` | `[1,2]` | `[1,2]` |
 | [`concat-undef.f.js`](./runtime-dot-reuse/concat-undef.f.js) | `[1,2]` | `[1,2,undefined]` | `[1,2,undefined]` |
 | [`map-missing.f.js`](./runtime-dot-reuse/map-missing.f.js) | `[1,2]` | throw | throw |
 | [`at-undef.f.js`](./runtime-dot-reuse/at-undef.f.js) | `[1,2]` | `1` | `1` |
-| [`at-missing.f.js`](./runtime-dot-reuse/at-missing.f.js) | `[1,2]` | `1` | lower refused: `at` with other than one argument |
-| [`filter-missing.f.js`](./runtime-dot-reuse/filter-missing.f.js) | `[0,1]` | throw | lower refused: `filter` with other than one argument |
+| [`at-missing.f.js`](./runtime-dot-reuse/at-missing.f.js) | `[1,2]` | `1` | `1` |
+| [`filter-missing.f.js`](./runtime-dot-reuse/filter-missing.f.js) | `[0,1]` | throw | throw |
 | [`concat-wrap.f.js`](./runtime-dot-reuse/concat-wrap.f.js) | `[1,2]` | `[1,2,7]` | `[1,2,7]` |
 | [`map-wrap.f.js`](./runtime-dot-reuse/map-wrap.f.js) | `[1,2]` | `[1,2]` | `[1,2]` |
 
 `null.map?.(f)` throws: optional call still reads the member. `null?.map?.(f)` skips.
 
-Optional `map` and `concat` on an array are the silent WASM answers
-`undefined`. Lowering is unchanged on this branch; the inputs stay
+A refusal is of the whole program at lowering, so it stands for every
+input. No witness gets a plausible wrong answer. The refused calls stay
 tracked in
 [`optional-map-concat.md`](../../../fjs/ir/from_fast/todo/optional-map-concat.md)
-until lowering refuses them or matches the interpreter.
+until lowering matches the interpreter.
+
+Where both throw, the thrown values are not always the same: `map-missing.f.js`
+throws the text `Array.prototype.map: not a function` on the interpreter,
+which runs the common body, and L1's `TypeError: unexpected type` on WASM.
 
 ## Unchanged dispatcher
 
-| Program | Result |
+| Program | Result on WASM, both heaps |
 | --- | --- |
-| [`dot-wrap.f.js`](./runtime-dot-reuse/dot-wrap.f.js) imports real `runtime.dot` | FAST succeeds (17 statements); first lower refusal: `charCodeAt is not in this slice` |
-| [`member-map.f.js`](./runtime-dot-reuse/member-map.f.js) imports real `member` | first lower refusal: `slice is not in this slice` |
-| [`charcode.f.js`](./runtime-dot-reuse/charcode.f.js) | smallest `charCodeAt` refusal |
-| [`slice.f.js`](./runtime-dot-reuse/slice.f.js) | smallest `slice` refusal |
+| [`dot-wrap.f.js`](./runtime-dot-reuse/dot-wrap.f.js) imports real `runtime.dot` | FAST succeeds (17 statements), it lowers, and answers the function that `dot` finds |
+| [`member-map.f.js`](./runtime-dot-reuse/member-map.f.js) imports real `member` | FAST succeeds (18 statements), it lowers, and the common `map` answers `[1,2]` |
+| [`charcode.f.js`](./runtime-dot-reuse/charcode.f.js) | `97`, as the interpreter |
+| [`slice.f.js`](./runtime-dot-reuse/slice.f.js) | `'a'`, as the interpreter |
 
-Importing `dot` pulls `codePointAt` → `charCodeAt` and `startsWith` →
-`slice`. Those helper calls are unbound, and `charCodeAt is not in this
-slice` and `slice is not in this slice` are the first lowering refusals
-of unchanged `dot-wrap.f.js` and of the `{ member }` import. Binding them
-leaves the next refusal, or a successful lower, still to measure.
-Importing
-[`fjs/js/runtime/module.f.js`](../../../fjs/js/runtime/module.f.js) also
-pulls other names that the WASM self-compile has not exercised.
-Limitation class: lowering / helper binding. Optional `map` is a separate
-lowering / dispatch limit. Missing common `at`/`filter` bodies are a
-third limit: `dot` cannot yet replace those L1 rows.
+So the unchanged dispatcher and the unchanged member table compile and
+run. Importing `dot` pulls `codePointAt` → `charCodeAt` and `startsWith` →
+`slice`, which lowering binds to L1. Two limits remain before `dot` could
+replace L1's rows: the refused optional calls above, and the missing
+common bodies of `at` and `filter`.
 
 ## Smallest migration
 
-Keep the working L1 baseline. Bind `charCodeAt` and `slice` helper calls,
-then recompile unchanged `dot-wrap.f.js` and report whatever refusal
-comes next, or that it lowers. `charCodeAt` and `slice` are the first
-refusals; a later refusal or a successful lower is still to measure.
-Lower every optional member call through one two-stage presence check
-rather than extending the four-name table. Substitute compiled common
-`map`/`concat` bodies only after `dot` compiles. Coordinate any
-`from_fast` edit with the bootstrap owner. Do not add a second dispatcher
-or copy member bodies.
+Keep the working L1 baseline. Substitute a compiled common body for L1's
+only after its answers, its ownership on a throw and its cost are compared
+with L1's. Lower every optional member call through one two-stage
+presence check rather than extending the four-name table. Do not add a
+second dispatcher or copy member bodies.
+
+## What changed since the first record
+
+| Witness | On `852a6536b3` | Now | Changed by |
+| --- | --- | --- | --- |
+| `dot-wrap.f.js`, `charcode.f.js` | refused: `charCodeAt is not in this slice` | runs | [#4812](https://github.com/functionalscript/functionalscript/pull/4812) |
+| `member-map.f.js`, `slice.f.js` | refused: `slice is not in this slice` | runs | [#4812](https://github.com/functionalscript/functionalscript/pull/4812) |
+| the witnesses with `map?.(…)` or `concat?.(…)` | compiled; on an array the call was skipped and answered `undefined` | refused | [#4812](https://github.com/functionalscript/functionalscript/pull/4812) |
+| `at-missing.f.js`, `filter-missing.f.js` | refused: other than one argument | as the interpreter: `1`, and a throw | [#4816](https://github.com/functionalscript/functionalscript/pull/4816) |
 
 ## Reproduction
 
@@ -148,7 +153,5 @@ From the repository root, after `./dev.sh npm ci`:
 ./dev.sh node doc/sasha-gil/ir/runtime-dot-reuse.run.mjs member-map.f.js
 ```
 
-Windows PowerShell uses `.\dev.ps1` in place of `./dev.sh`. Node 26.15.0.
-The first measurement was on baseline
-`852a6536b3c2e0df10439e379ff82b4048b7110e`. The same script is the check
-after a later merge of `main`.
+Windows PowerShell uses `.\dev.ps1` in place of `./dev.sh`. The same script
+is the check after a later merge of `main`.

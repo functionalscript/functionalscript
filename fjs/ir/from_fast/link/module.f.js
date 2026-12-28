@@ -405,12 +405,15 @@ const mayHoldBlock = (arrays, functions) => t => t[0] === 'sealed' && t[1] === '
  * it makes them there: wherever it holds containers in the IR heap), each take a
  * root of the Heap's table as `init` makes them (H4e,
  * [h4.md, choice 3](../../../../doc/sasha-gil/ir/h4.md#3-root-table)):
- * the value of each such constant, other than a read of one of Any's own
- * constants, is bound, handed to `Any.root_constant`,
+ * the value of each such constant that a function reads, other than a read
+ * of one of Any's own constants, is bound, handed to `Any.root_constant`,
  * which roots it where it names a block of the IR heap, and answered. The recount
  * after a caught throw frees each block that no root holds, and a global
  * is not one, so a constant that `concat` makes at `init` would otherwise
- * be freed under it. Runs before {@link linkAny}, which merges
+ * be freed under it. A constant that only other constants read takes no
+ * root, of which the table has 4,029: nothing reads its global after
+ * `init`, and what `init` made of it is held by the constants that hold
+ * it. Runs before {@link linkAny}, which merges
  * `root_constant` from a withHeap Any; a program that imports no `Any` is
  * refused.
  *
@@ -420,9 +423,10 @@ export const rootConstants = (program, functions = false) => {
     if (program.imports.find(([k]) => k === 'Any') === undefined) { return error('the program imports no Any') }
     // A program that imports `Arrays` builds its arrays in the IR heap.
     const mayHold = mayHoldBlock(program.imports.some(([k]) => k === 'Arrays'), functions)
+    const read = fromValues(program.functions.flatMap(([, f]) => uses(f.body)))
     /** @type {readonly (readonly [string, ConstantOf<Term>])[]} */
     // A read of one of Any's own constants (`undefined`, `null`, `true`, `false`) holds no block, whatever its type.
-    const constants = (program.constants ?? []).map(([k, c]) => mayHold(c.type) && !(c.value[0] === 'constant' && c.value[1] === 'Any')
+    const constants = (program.constants ?? []).map(([k, c]) => mayHold(c.type) && contains(k)(read) && !(c.value[0] === 'constant' && c.value[1] === 'Any')
         ? /** @type {const} */ ([k, {
             type: c.type,
             value: let_(`root.${k}`, c.value, v => let_(`rooted.${k}`, call('Any', 'root_constant', [v]), () => v)),
