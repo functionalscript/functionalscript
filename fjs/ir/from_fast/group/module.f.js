@@ -71,15 +71,15 @@ const groupsOf = (fns, tops) => {
 /**
  * The items of the frame of a group whose members are `closures`: the
  * captures of each, in the members' order. The address of member `k` is
- * the byte `k` of the frame's block, whose first 16 bytes hold no item, so
- * where the captures of a group of more than 16 do not reach its last
+ * the byte `k` of the frame's block, whose first 8 bytes hold no item, so
+ * where the captures of a group of more than 8 do not reach its last
  * member, `undefined` items after them do.
  *
  * @type {(closures: readonly _Closure[]) => readonly Value[]}
  */
 export const groupFrame = closures => {
     const captured = closures.flatMap(c => c.frame.map(({ value: v }) => v))
-    const reached = closures.filter((_, k) => k >= 16 && k % 8 === 0)
+    const reached = closures.filter((_, k) => k >= 8 && k % 8 === 0)
     return [...captured, ...reached.slice(captured.length).map(() => undefined)]
 }
 

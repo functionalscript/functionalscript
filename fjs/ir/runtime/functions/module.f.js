@@ -80,7 +80,6 @@ const index = u(31)
 /** An address in the memory. */
 const address = u(32)
 
-
 /** A function's text: a string or `undefined`. */
 const text = only(any, 'string', 'undefined')
 
