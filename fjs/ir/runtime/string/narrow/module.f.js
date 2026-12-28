@@ -38,7 +38,7 @@ import {
 import { blockTerm } from '../../box/module.f.js'
 import { modulesOf as functionsOf } from '../../functions/module.f.js'
 import { withHeapOf } from '../heap.f.js'
-import { allocated, rep as stock } from '../rep.f.js'
+import { allocated, memoryOf, past, rep as stock } from '../rep.f.js'
 
 /** The bit of a block's first word that says wide. */
 const WIDE = /** @type {const} */ (0x8000_0000n)
@@ -51,12 +51,6 @@ const narrowHeader = /** @type {const} */ (8n)
 
 /** The layout of a static block, which is narrow: for the literal encoding of the type. */
 export const staticBlock = /** @type {const} */ ({ header: narrowHeader, length: 4n, unit: 1n })
-
-/** L0's `Memory`'s function `name` of `args`. @type {(name: string, args: readonly Term[]) => Term} */
-const memoryOf = (name, args) => call('Memory', name, args)
-
-/** The address `offset` bytes past `base`, which the mask keeps a `u(32)`. @type {(base: Term, offset: Term) => Term} */
-const past = (base, offset) => and(add(base, offset), n(0xFFFF_FFFFn))
 
 /** Whether the block at `p` is wide. @type {(p: Term) => Term} */
 const isWide = p => ne(and(memoryOf('load32', [p]), n(WIDE)), n(0n))

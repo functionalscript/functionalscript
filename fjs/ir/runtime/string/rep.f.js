@@ -27,7 +27,7 @@ const type = block.type
 const header = /** @type {const} */ (4n)
 
 /** L0's `Memory`'s function `name` of `args`, which the emitter writes as an instruction. @type {(name: string, args: readonly Term[]) => Term} */
-const memoryOf = (name, args) => call('Memory', name, args)
+export const memoryOf = (name, args) => call('Memory', name, args)
 
 /** The bytes of `units` units. @type {(units: Term) => Term} */
 const bytes = units => shl(units, n(1n))
@@ -39,7 +39,7 @@ const most = /** @type {const} */ (0x1FFF_FFE8n)
 const unit = /** @type {const} */ (2n)
 
 /** The address `offset` bytes past `base`, which the mask keeps a `u(32)`. @type {(base: Term, offset: Term) => Term} */
-const past = (base, offset) => and(add(base, offset), n(0xFFFF_FFFFn))
+export const past = (base, offset) => and(add(base, offset), n(0xFFFF_FFFFn))
 
 /** The length in units of the block at `p`. @type {(p: Term) => Term} */
 const length = p => memoryOf('load32', [p])
