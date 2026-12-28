@@ -135,6 +135,9 @@ export const program = text => print(withoutLinkedAny(assertOk(over({}, text, pr
 /** A program's runtime with no D1: each literal is what the lowering's own rules make of it. @type {_LowerRuntime} */
 const withoutD1 = { ...programRuntime, d1: false }
 
+/** A program of the constant `c`, which may read the field of a literal, `t().x`, that `g`'s array makes an object. @type {(c: string) => string} */
+const sharedField = c => `const t = () => ({ x: 1 })\nconst c = ${c}\nexport const f = () => c\nexport const g = () => [t()]`
+
 /** `program` with no D1. @type {(text: string) => string} */
 const programWithoutD1 = text => print(withoutLinkedAny(assertOk(over({}, text, withoutD1))))
 
@@ -1166,6 +1169,24 @@ export const proof = {
             const lifted = 'const t = () => ({ x: 1 })\nexport const f = () => () => Math.sqrt(t().x)\nexport const g = () => [t()]'
             assertOk(over({}, lifted, programRuntime))
             assertOk(over({}, lifted, withoutD1))
+        }
+        // the same in a constant of the module; a refusal that D1's decisions and the rules without D1 give each its
+        // own way names both
+        {
+            assertOk(over({}, sharedField('Math.sqrt(t().x)'), programRuntime))
+            assertOk(over({}, sharedField('Math.sqrt(t().x)'), withoutD1))
+            assertEq(assertError(over({}, sharedField('[Math.sqrt(t().x), { [{ a: 1n }]: 1 }]'), programRuntime)),
+                'f: #c0: sqrt of any: an operator takes integers or floats; without D1: #c0: a computed key of { a: int(1, 1) } is not in this slice')
+        }
+        // The field itself is a constant, which D1's decisions make `any`: where a function needs its f64, the module
+        // is lowered with the constants by the rules without D1 first, and one that those refuse, `d`, still takes
+        // D1's. A module refused so too keeps its first refusal.
+        {
+            const reads = /** @type {const} */ ("const t = () => ({ x: 1 })\nconst c = t().x\nconst made = e => { const r = { k: 'a', n: 0 }\n return { r, l: [r, e] } }\nconst d = made(1)\nexport const f = () => Math.sqrt(c)\nexport const g = () => [t(), d]")
+            assertOk(over({}, reads, programRuntime))
+            assertEq(assertError(over({}, reads, withoutD1)),
+                'g: #c1: an item of an array is a value of any, and item 0 is { k: any.only(string), n: f64c }')
+            assertEq(assertError(over({}, `${reads}\nexport const h = () => Math.sqrt(t())`, programRuntime)), 'f: sqrt of any: an operator takes integers or floats')
         }
         // A unit that D1's decisions refuse (`f`'s typed field read, as above) and the rules without D1 refuse too
         // (its computed key): the refusal names D1's first, and the one without D1 after it. `framed` above, the
