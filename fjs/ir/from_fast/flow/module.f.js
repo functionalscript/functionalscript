@@ -382,6 +382,9 @@ export const outOf = label => `${label}.out`
 /** Whether a term has a `br` to `label`. @type {(label: string) => (t: Term) => boolean} */
 const leavesTo = label => someTerm(t => t[0] === 'br' && t[1] === label)
 
+/** What a value of the type `t` boxes as; one that never is has nothing to box. @type {(t: Type, x: Term) => Term | null} */
+const exitBoxed = (t, x) => equal(t, never) ? x : asAny(t, x)
+
 /**
  * `l`, which each `br` to the open label `out` may leave, with what each of
  * those gives and what `l` does boxed as `asAny` boxes it, or `null` where
@@ -392,14 +395,12 @@ const leavesTo = label => someTerm(t => t[0] === 'br' && t[1] === label)
  */
 const boxedExits = (out, ts, l) => {
     const exits = collect(t => t[0] === 'br' && t[1] === out ? [t] : [])(l)
-    /** What a value of the type `t` boxes as; one that never is has nothing to box. @type {(t: Type, x: Term) => Term | null} */
-    const box = (t, x) => equal(t, never) ? x : asAny(t, x)
-    if ([...exits, l].some((x, k) => box(ts[Number(k)], x) === null)) { return null }
+    if ([...exits, l].some((x, k) => exitBoxed(ts[Number(k)], x) === null)) { return null }
     const typeBy = exits.reduce((/** @type {RefMap} */ m, x, k) => m(x, ts[Number(k)])[1], noRefs)
     const inner = walked((t, was) => t[0] === 'br' && t[1] === out
-        ? br(out, assertNotNullish(box(/** @type {Type} */ (typeBy(was)[0]), t[2])))
+        ? br(out, assertNotNullish(exitBoxed(/** @type {Type} */ (typeBy(was)[0]), t[2])))
         : t)(l)
-    return box(ts[Number(exits.length)], inner)
+    return exitBoxed(ts[Number(exits.length)], inner)
 }
 
 /**
