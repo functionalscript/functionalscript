@@ -228,6 +228,7 @@ mod test {
     /// Many keys, each found again, in an older map as in the newest; two
     /// maps from two empty ones hold the same key apart.
     #[test]
+    #[cfg_attr(miri, ignore = "too slow under Miri")]
     fn many() {
         let keys: Vec<Any> = (0..2_000).map(|_| object()).collect();
         let mut maps = [ref_map(None)].to_vec();
