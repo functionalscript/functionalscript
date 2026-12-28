@@ -8,7 +8,7 @@
 CI's `miri` job ([`fjs/ci/miri`](../../../fjs/ci/miri/module.f.js)) runs
 `cargo miri test -p nanvm-lib`, and found no undefined behaviour and no leak
 when it was added. Four things stay outside it, each left there for a reason
-measured then, at `62db503` with `nightly-2026-12-28`.
+measured then, at `15a0975` with `nightly-2026-12-28`.
 
 **The other crates.** `cargo miri test --workspace` does not pass:
 
@@ -23,13 +23,17 @@ measured then, at `62db503` with `nightly-2026-12-28`.
   one `unsafe`.
 - `nanvm-fjsrs` passes as it is.
 
-**The tests ignored under Miri.** About twenty tests of `nanvm-lib` carry
-`#[cfg_attr(miri, ignore = "too slow under Miri")]`: the deep values of
-`vm::test::deep`, the BigInt limits, the `too_long` refusals and the objects of
-many keys. Each takes a native run more than a few milliseconds and Miri
-minutes. The code they reach is reached by smaller tests, but the limit and
-the depth themselves are not interpreted. The deep tests also keep a value
-unreleased (`deep::leak`), which Miri would report as a leak.
+**The tests ignored under Miri.** Some twenty tests of `nanvm-lib` are ignored
+under Miri. Those of a limit carry
+`#[cfg_attr(miri, ignore = "too slow under Miri")]`: the BigInt limits, the
+`too_long` refusals and the objects of many keys. Each takes a native run more
+than a few milliseconds and Miri minutes. The code they reach is reached by
+smaller tests, but the limit itself is not interpreted.
+
+The deep values of `vm::test::deep` are a hundred levels deep under Miri and
+not a hundred thousand (`DEPTH`), so the tests of `vm::storage`, which release
+them, run. The five that read a deep value keep it unreleased (`deep::leak`),
+which Miri reports as a leak, and carry `ignore = "leaks its root"`.
 
 **Rounding.** The job sets `MIRIFLAGS=-Zmiri-no-extra-rounding-error`. Without
 it Miri adds an error of its own to the float operations whose precision Rust
@@ -59,7 +63,9 @@ and Miri warns that it may miss pointer bugs behind such a cast. With
       smaller iteration count under `cfg(miri)`, or the tests without a loop.
 - [ ] Try `nanvm-effects-node` with `-Zmiri-disable-isolation`.
 - [ ] Smaller sizes under `cfg(miri)` for the ignored tests whose subject is
-      memory and not time.
+      memory and not time, as `DEPTH` has.
+- [ ] Release the root in the five reads of a deep value, now that a deep
+      value is released without recursion, and run them under Miri.
 - [ ] `-Zmiri-strict-provenance`, after
       [the provenance API](./nanenum-provenance-api.md).
 

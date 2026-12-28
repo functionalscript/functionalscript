@@ -144,7 +144,7 @@ mod tests {
     /// arrays around a number is that number, and a number at every level
     /// comes out in order.
     #[test]
-    #[cfg_attr(miri, ignore = "too slow under Miri")]
+    #[cfg_attr(miri, ignore = "leaks its root")]
     fn flattens_a_deeply_nested_array() {
         use crate::vm::{
             Nullish,

@@ -36,10 +36,11 @@ MIRIFLAGS=-Zmiri-no-extra-rounding-error cargo +<miri> miri test -p nanvm-lib
 ```
 
 Miri interprets, hundreds of times slower than a native run. A test that
-takes a native run more than a few milliseconds, one of a limit or of a deep
-value, takes Miri minutes: mark it
-`#[cfg_attr(miri, ignore = "too slow under Miri")]`, so that it still runs in
-every other check ([Miri coverage](./todo/miri-coverage.md)).
+takes a native run more than a few milliseconds, one of a limit, takes Miri
+minutes: mark it `#[cfg_attr(miri, ignore = "too slow under Miri")]`, so that
+it still runs in every other check. A test of a deep value takes its depth
+from `vm::test::deep`'s `DEPTH`, which is small under Miri
+([Miri coverage](./todo/miri-coverage.md)).
 
 ## 2. Coding style
 
