@@ -117,6 +117,8 @@ export const rep = {
     unitOf,
     // a wide block of the heap lies as a new one does
     copies: b => if_(stock.isBlock(b), isWide(call('Heap', 'check', [b])), false_),
+    // a static block is narrow, so no copy of its memory writes units of two bytes
+    staticCopies: () => false_,
     // the count is the head: two blocks of the same units may be of two forms, so no byte of the units is one
     head: (p, found) => found(n(COUNT), length(p)),
     alike,

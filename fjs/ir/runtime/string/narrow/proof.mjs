@@ -24,7 +24,7 @@ import { assert, assertEq, assertOk } from '../../../../asserts/module.f.js'
 import { write } from '../../../../media/wasm/binary/write/module.f.js'
 import { emit } from '../../../wasm/module.f.js'
 import { hostOf, layoutOf } from '../../../wasm/testlib.mjs'
-import { BLOCK, isIrStringBits } from '../../box/module.f.js'
+import { BLOCK, isIrStringBits, STATIC_STRING } from '../../box/module.f.js'
 import { modulesOf } from '../../containers/module.f.js'
 import { irHeapSlot, withIrHeap } from '../../heap/bracket.mjs'
 import { checkedPaged, paged } from '../../heap/module.f.js'
@@ -54,6 +54,9 @@ const num = x => {
     view.setFloat64(0, x, true)
     return view.getBigInt64(0, true)
 }
+
+/** Whether bits are a string whose units are in this memory: a long one of the IR heap, or a static literal. @type {(b: bigint) => boolean} */
+const isOwnString = b => isIrStringBits(b) || (b & 0xFFFF_FFFF_0000_0007n) === STATIC_STRING
 
 /** Whether `f` throws: a trap, or a failure of the host's. @type {(f: () => unknown) => boolean} */
 const fails = f => {
@@ -89,7 +92,7 @@ const steps = (heapModule, arrayModule, stringModule, trusting) => {
     }} */ (/** @type {unknown} */ (new WebAssembly.Instance(stringModule, { 'fjs:l0': h.imports, 'fjs:ir/heap': heap }).exports))
     const host = /** @type {RequiredMap<'length' | 'unit', (...args: readonly bigint[]) => unknown>} */ (/** @type {unknown} */ (h.imports))
     /** @type {(name: 'length' | 'unit') => (...args: readonly bigint[]) => unknown} */
-    const viaStrings = name => (...args) => isIrStringBits(args[0]) ? /** @type {(...args: readonly bigint[]) => unknown} */ (/** @type {unknown} */ (s[name]))(...args) : host[name](...args)
+    const viaStrings = name => (...args) => isOwnString(args[0]) ? /** @type {(...args: readonly bigint[]) => unknown} */ (/** @type {unknown} */ (s[name]))(...args) : host[name](...args)
     const imports = /** @type {const} */ ({ 'fjs:l0': { ...h.imports, length: viaStrings('length'), unit: viaStrings('unit'), concat: s.concat }, 'fjs:ir/heap': heap })
     const a = /** @type {{
         readonly forget: (v: bigint) => number
@@ -97,6 +100,10 @@ const steps = (heapModule, arrayModule, stringModule, trusting) => {
         readonly object_begin: (n: number) => bigint
         readonly object_push: (b: bigint, k: bigint, v: bigint) => bigint
         readonly object_seal: (b: bigint) => bigint
+        readonly array_begin: (n: number) => bigint
+        readonly array_push: (b: bigint, v: bigint) => bigint
+        readonly array_seal: (b: bigint) => bigint
+        readonly join: (parts: bigint, sep: bigint) => bigint
         readonly find: (o: bigint, k: bigint) => number
         readonly host_string: (len: number) => bigint
         readonly host_units: (s: bigint) => number
@@ -210,6 +217,17 @@ const steps = (heapModule, arrayModule, stringModule, trusting) => {
         texts.forEach((_, i) => forms.forEach(f => assertEq(a.find(o, f[i]), keys.indexOf(i))))
         a.forget(o)
     })
+    // a static literal is narrow, with a byte for each unit, so `join` writes its units one by one into its wide block
+    {
+        const p = memory.grow(1) * 0x1_0000
+        const text = 'literal'
+        view().setUint32(p, text.length, true)
+        unitsOf(text).forEach((u, k) => view().setUint8(p + 8 + k, u))
+        const literal = BigInt.asIntN(64, STATIC_STRING | BigInt(p))
+        const parts = a.array_seal([literal, short('x'), literal].reduce((b, v) => a.array_push(b, v), a.array_begin(3)))
+        assertEq(textOf(own(a.join(parts, literal))), [text, 'x', text].join(text))
+        a.forget(parts)
+    }
     // The word and the count are two things at the border too, with no block of that size: a forged word of the
     // most units, wide and narrow, reads as that count, and one unit more is no value, which a checked build
     // refuses; the mark is no part of a count, and a new string of more than the most units is out of memory

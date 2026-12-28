@@ -43,6 +43,8 @@ export const proof = {
             call('Memory', 'load16', [or(p, n(4n))]),
             call('Memory', 'load8', [and(add(p, n(8n)), n(0xFFFF_FFFFn))])))
         assertStructurallySame(rep.copies(p), if_(stock.isBlock(p), ne(and(call('Memory', 'load32', [call('Heap', 'check', [p])]), n(0x8000_0000n)), n(0n)), false_))
+        // a static block is narrow: no copy of its memory writes the units of a new, wide block
+        assertStructurallySame(rep.staticCopies(p), false_)
         // the head of a block is its count alone, under the count's bits
         assertStructurallySame(rep.head(p, (mask, head) => or(mask, head)), or(n(0x7FFF_FFFFn), rep.length(p)))
         // what makes and addresses a new block is the stock's
