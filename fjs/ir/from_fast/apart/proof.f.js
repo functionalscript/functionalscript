@@ -65,6 +65,9 @@ export const proof = {
         // In a function of the module and in a nested block, the same.
         assertStructurallySame(made(yields(thunk(['block', answers([define(2, array(ref(0)))], item(ref(2), 0))]))),
             yields(thunk(['block', answers([], ref(0))])))
+        // A function beside it in the same statement, with nothing to take apart, stays.
+        assertStructurallySame(made(yields(array(thunk(1), thunk(['block', answers([define(2, array(ref(0)))], item(ref(2), 0))])))),
+            yields(array(thunk(1), thunk(['block', answers([], ref(0))]))))
     },
     // Any other reading keeps the array.
     keptWhole: () => {
@@ -163,7 +166,11 @@ export const proof = {
     notCalled: () => {
         const two = choice(ref(0), array(1), array(2))
         /** @type {(made: Value, call?: Value, reading?: Value) => void} */
-        const stays = (made, call = ['()', ref(2), []], reading = 1) => kept(answers([define(2, made), define(3, call)], reading))
+        const stays = (made, call = ['()', ref(2), []], reading = 1) => {
+            kept(answers([define(2, made), define(3, call)], reading))
+            // beside a choice, for which the pass looks at each call of the block
+            kept(answers([define(5, two), define(2, made), define(3, call)], sum(ref(5), reading)))
+        }
         stays(array(1))
         stays(thunk(two, { parameters: [4] }))
         stays(thunk(two, { rest: 4 }))

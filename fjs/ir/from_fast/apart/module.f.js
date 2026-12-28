@@ -297,6 +297,16 @@ const chosen = (base, uses) => block => {
     return inlined
 }
 
+/**
+ * Whether {@link chosen} may change a block of a function with these uses:
+ * one of its definitions makes a function that only answers arrays, or
+ * chooses one of several arrays. Where none does, no call is a function's
+ * answer and no rest of a block moves, so each block stays as it is.
+ *
+ * @type {(uses: _Uses) => boolean}
+ */
+const choosing = uses => mapEntries(uses).some(([, { made }]) => answerOf(made) !== null || (leavesOf(made, leafLimit)?.length ?? 0) > 1)
+
 /** The statements of the parts of a block, the last part first in the list. @type {(parts: List<readonly Statement[]>) => readonly Statement[]} */
 const flat = parts => toArray(parts).toReversed().flat()
 
@@ -342,10 +352,11 @@ const settledIn = (same, v) => v instanceof Array && v[0] === 'ref' && mapGet(sa
  * and each definition of the pass that only names a reading replaced by
  * the reading: one look. Null where the look finds nothing.
  *
- * @type {(base: number, body: Block) => Block | null}
+ * `uses` is what {@link noted} finds of the body.
+ *
+ * @type {(base: number, body: Block, uses: _Uses) => Block | null}
  */
-const taken = (base, body) => {
-    const uses = foldNodes(noted(base), /** @type {_Uses} */ (empty))(body)
+const taken = (base, body, uses) => {
     /** @type {_Known} */
     const none = [empty, empty]
     const [same, parts] = mapEntries(uses).reduce((/** @type {_Known} */ [same, parts], [id, use]) => {
@@ -400,14 +411,40 @@ const taken = (base, body) => {
  * @type {(base: number) => (body: Block) => Block}
  */
 const body = base => block => {
-    const uses = foldNodes(noted(base), /** @type {_Uses} */ (empty))(block)
-    let current = size(uses) === 0 ? block : mapOwnBlocks(chosen(base, uses))(block)
+    const find = foldNodes(noted(base), /** @type {_Uses} */ (empty))
+    const uses = find(block)
+    let current = choosing(uses) ? mapOwnBlocks(chosen(base, uses))(block) : block
+    let known = current === block ? uses : find(current)
     for (let round = 0; round < rounds; round = round + 1) {
-        const next = taken(base, current)
+        const next = taken(base, current, known)
         if (next === null) { return current }
         current = next
+        known = find(current)
     }
     return current
+}
+
+/**
+ * Whether the pass leaves each function under a node as it is, the
+ * functions that their bodies make among them: `each` answers the very body
+ * that it was given.
+ *
+ * @type {(each: (body: Block) => Block) => (root: Value | Block) => boolean}
+ */
+const settled = each => root => {
+    /** @type {_Work} */
+    let work = { first: root, tail: null }
+    let still = true
+    while (work !== null && still) {
+        /** @type {NonNullable<_Work>} */
+        const link = work
+        /** @type {Value | Block} */
+        const node = link.first
+        const made = node instanceof Array && node[0] === 'function' ? node[1].body : null
+        still = made === null || each(made) === made
+        work = prepend(children(node), made === null ? link.tail : { first: made, tail: link.tail })
+    }
+    return still
 }
 
 /**
@@ -418,9 +455,16 @@ const body = base => block => {
  */
 export const apart = fast => {
     const each = body(after(fast))
-    return each(mapValues(v => {
+    const still = settled(each)
+    const all = mapValues(v => {
         if (!(v instanceof Array) || v[0] !== 'function') { return v }
         const own = each(v[1].body)
         return own === v[1].body ? v : ['function', { ...v[1], body: own }]
-    })(fast))
+    })
+    // A statement of the module under which the pass changes no function is the statement that it was: most are.
+    /** @type {(part: Block) => Block} */
+    const one = part => still(part) ? part : all(part)
+    const statements = fast.statements.flatMap(s => one({ statements: [s], exit: ['yield', []] }).statements)
+    const { exit } = one({ statements: [], exit: fast.exit })
+    return each(exit === fast.exit && statements.every((s, k) => s === fast.statements[Number(k)]) ? fast : { statements, exit })
 }
