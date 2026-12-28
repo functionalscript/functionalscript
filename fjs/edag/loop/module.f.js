@@ -51,23 +51,22 @@ const isShared = (shared, i) => {
     return from < shared.length && shared[Number(from)] === i
 }
 
-/** Whether an entry is of function `i`'s body, or of a function's in it. @type {(scope: readonly number[], i: number, j: number) => boolean} */
-const isWithin = (scope, i, j) => {
-    let at = scope[Number(j)]
-    while (at !== i && at !== -1) { at = scope[Number(at)] }
-    return at === i
-}
-
 /**
  * The entries of function `i`'s own scope. The table has a function's body
- * just before the function, with the bodies of the functions in it, so
- * nothing before that is read.
+ * just before the function, with the bodies of the functions in it, and an
+ * entry before the function that opens its scope. So going back from `i`, an
+ * entry is still of its body while its scope is opened by `i` or by an entry
+ * already passed, and nothing before that is read.
  *
  * @type {(a: Analysis, i: number) => readonly number[]}
  */
 const bodyOf = ({ scope }, i) => {
     let from = i
-    while (from > 0 && isWithin(scope, i, from - 1)) { from -= 1 }
+    while (from > 0) {
+        const owner = scope[Number(from - 1)]
+        if (owner === -1 || owner > i) { break }
+        from -= 1
+    }
     const start = from
     return scope.slice(start, i).flatMap((owner, k) => owner === i ? [start + k] : nothing)
 }
