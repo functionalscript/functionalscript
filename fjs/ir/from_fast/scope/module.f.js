@@ -255,12 +255,12 @@ export const letIn = (scope, name, x, declared, body) => {
  * Each value lowered where the scope is.
  *
  * @template S
- * @param {(scope: S, v: Value) => _LoweredTerm} lowerValue
+ * @param {(scope: S, v: Value, j: number) => _LoweredTerm} lowerValue takes the place of the value among `vs` too
  * @param {S} scope
  * @param {readonly Value[]} vs
  * @returns {Result<readonly Term[], string>}
  */
-export const values = (lowerValue, scope, vs) => okList(vs.map(v => withoutType(lowerValue(scope, v))))
+export const values = (lowerValue, scope, vs) => okList(vs.map((v, j) => withoutType(lowerValue(scope, v, j))))
 
 /**
  * A term that does nothing as itself, and anything else bound to a local,
@@ -283,7 +283,7 @@ export const pure = (scope, x, rest, known) => isPure(x) ? rest(scope, x) : bind
  * binds what a lowered value does, `pure` unless given.
  *
  * @template {Depth} S
- * @param {(scope: S, v: Value) => _LoweredTerm} lowerValue
+ * @param {(scope: S, v: Value, j: number) => _LoweredTerm} lowerValue takes the place of the value among `vs` too
  * @param {S} scope
  * @param {readonly Value[]} vs
  * @param {(scope: S, xs: readonly Term[]) => _LoweredTerm} rest
@@ -294,7 +294,7 @@ export const settled = (lowerValue, scope, vs, rest, settle = pure) => {
     /** @type {(s: S, done: readonly Term[]) => _LoweredTerm} */
     const from = (s, done) => {
         if (done.length === vs.length) { return rest(s, done) }
-        const x = lowerValue(s, vs[Number(done.length)])
+        const x = lowerValue(s, vs[Number(done.length)], done.length)
         return x[0] === 'error' ? x : settle(s, x[1], (t, y) => from(t, [...done, y]), typeHint(x))
     }
     return from(scope, [])

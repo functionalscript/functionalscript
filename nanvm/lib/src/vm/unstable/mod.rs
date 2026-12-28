@@ -502,6 +502,7 @@ mod test {
     /// elements. The exact iterator lengths let us throw a `RangeError`
     /// before allocating space for them.
     #[test]
+    #[cfg_attr(miri, ignore = "too slow under Miri")]
     fn spread_array_too_long() {
         let one = || f64_any(0x3ff0_0000_0000_0000);
         let block: Any = (0..65_536)
@@ -520,6 +521,7 @@ mod test {
     /// elements. Skip the test when that reservation succeeds to avoid
     /// consuming the machine's memory.
     #[test]
+    #[cfg_attr(miri, ignore = "too slow under Miri")]
     fn spread_array_unbacked() {
         let one = || f64_any(0x3ff0_0000_0000_0000);
         let block: Any = (0..65_537)

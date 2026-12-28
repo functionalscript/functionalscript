@@ -287,6 +287,7 @@ mod tests {
     /// `"a".repeat(92681).replaceAll("", "$`")` inserts every prefix, just
     /// past `2³² − 1` code units: refused, counted without building it.
     #[test]
+    #[cfg_attr(miri, ignore = "too slow under Miri")]
     fn too_long_is_refused_before_it_is_built() {
         let wide: String = s("a").repeat(92_681.0.to_any().view());
         assert_throws(
@@ -299,6 +300,7 @@ mod tests {
     /// is past the limit too: the answers are one shared string, counted by
     /// length, not copied.
     #[test]
+    #[cfg_attr(miri, ignore = "too slow under Miri")]
     fn too_long_answers_are_refused_before_they_are_copied() {
         let wide: String = s("a").repeat(65_536.0.to_any().view());
         let itself =

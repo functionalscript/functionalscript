@@ -15,6 +15,8 @@
 import { ciWorkflow, ciJobs, writeCi, writeWorkflows } from '../module.f.js'
 import { uses, _workflowsDirectory } from '../common/module.f.js'
 import { irSelfCompileJob, irSelfCompileJobId } from '../ir_self_compile/module.f.js'
+import { miriJob, miriJobId } from '../miri/module.f.js'
+import { irWasmSelfCompileJob, irWasmSelfCompileJobId } from '../ir_wasm_self_compile/module.f.js'
 import { selfCompileJob, selfCompileJobId } from '../self_compile/module.f.js'
 import { definedEntries } from '../../types/object/module.f.js'
 import { step } from '../../effects/module.f.js'
@@ -145,7 +147,12 @@ export const packageConsumer = {
 /** Repository configuration shared with cache initialization. @type {Setup} */
 const setup = {
     nodeExtra: () => [],
-    sourceJobs: { [selfCompileJobId]: selfCompileJob, [irSelfCompileJobId]: irSelfCompileJob },
+    sourceJobs: {
+        [selfCompileJobId]: selfCompileJob,
+        [irSelfCompileJobId]: irSelfCompileJob,
+        [irWasmSelfCompileJobId]: irWasmSelfCompileJob,
+        [miriJobId]: miriJob,
+    },
     packageConsumer,
     smart: true,
 }

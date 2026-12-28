@@ -38,7 +38,9 @@
  * holds a count, `made: 0xffff000000000003/0x7ff9000000000002` for an
  * owner that a seal may make, `made: none` where it names none, which
  * is not the same as no such line, where a seal may make every owner, and `free string: 0xffffffffffffffff/0x7ff0000000000008`
- * for a word of a variant that holds no address. A type with no tag names its
+ * for a word of a variant that holds no address. The tests that tell a
+ * variant by its word follow, `test array: 0xffff000000000003/0x7ffb000000000002`,
+ * and `not` before the mask where the word must differ. A type with no tag names its
  * carrier alone, and a function that gives back a parameter says so after
  * its result: `-> builder, gives back b`. A function of an interface that
  * may fail says so last, as definition.md marks it:
@@ -314,7 +316,7 @@ const showConstant = (name, { type, value, guarded }) => [`${guarded === true ? 
 const showPattern = ([mask, value]) => `0x${mask.toString(16)}/0x${value.toString(16)}`
 
 /** The sealed types of an interface or of a module that defines them, a line for each and one for its parts. @type {(types: readonly (readonly [string, SealedDef])[]) => readonly string[]} */
-const showTypes = types => types.flatMap(([type, { variants, kind, carrier, dup, drop, copy, literal, shapes }]) => [
+const showTypes = types => types.flatMap(([type, { variants, kind, carrier, dup, drop, copy, literal, shapes, tests = [] }]) => [
     `    type ${type} = ${variants.join(' | ')}`,
     `        ${kind === undefined ? '' : `kind: ${kind}, `}carrier: ${carrier}${dup === undefined ? '' : `, dup: ${dup}`}${drop === undefined ? '' : `, drop: ${drop}`}${copy === undefined ? '' : `, copy: ${copy.join(' | ')}`}${literal === undefined ? '' : `, literal: ${literal.variant} by ${literal.module}.${literal.member}`}`,
     ...(shapes === undefined ? [] : [
@@ -322,6 +324,7 @@ const showTypes = types => types.flatMap(([type, { variants, kind, carrier, dup,
         ...(shapes.made === undefined ? [] : shapes.made.length === 0 ? ['        made: none'] : shapes.made.map(p => `        made: ${showPattern(p)}`)),
         ...shapes.free.map(([variant, mask, value]) => `        free ${variant}: ${showPattern([mask, value])}`),
     ]),
+    ...tests.map(([variant, mask, value, same]) => `        test ${variant}: ${same ? '' : 'not '}${showPattern([mask, value])}`),
 ])
 
 /** An interface as its binding, whether the target binds it, its sealed types, its constants and its functions' signatures. @type {(name: string, i: Interface) => readonly string[]} */
