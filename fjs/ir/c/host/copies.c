@@ -185,7 +185,7 @@ static uint64_t fjshost_packed(uint64_t b, uint32_t low) {
 #error "program.h names no FJS_CODE_REF_MAP: the C emitter's header takes the host's codes"
 #endif
 static int fjshost_is_ref_map(uint32_t p) {
-    return fjshost_type(p) >> 4 == 8 && fjshost_load32(p) >= 2 && fjshost_load32(p + 16 + 8) == FJS_CODE_REF_MAP;
+    return fjshost_type(p) >> 4 == 8 && fjshost_load32(p) >= 2 && fjshost_load32(p + 8 + 8) == FJS_CODE_REF_MAP;
 }
 
 /* Writes the block at `p`, whose items' blocks are written. A reference map fails the copy, whose tasks the program's own process then does. */
@@ -196,7 +196,7 @@ static void fjshost_write_block(fjshost_packet *out, uint32_t p, uint32_t low) {
     uint64_t size = fjsx_heap_2e_copy_5f_size(p);
     *fjshost_class(p) |= FJSHOST_MET;
     uint32_t length = fjshost_holds(type) ? fjshost_load32(p) : 0;
-    uint64_t used = fjshost_holds(type) ? 16 + 8 * (uint64_t)length : size;
+    uint64_t used = fjshost_holds(type) ? 8 + 8 * (uint64_t)length : size;
     if (out->bytes + 8 + used > FJSHOST_PACKET - sizeof *out) { fjs_fail("copies: more answers than a buffer holds"); }
     uint8_t *to = out->data + out->bytes;
     uint64_t head = size << 8 | type;
@@ -204,9 +204,9 @@ static void fjshost_write_block(fjshost_packet *out, uint32_t p, uint32_t low) {
     memcpy(to + 8, fjs_memory_base() + p, used);
     for (uint32_t k = 0; k < length; k++) {
         uint64_t x;
-        memcpy(&x, to + 24 + 8 * (uint64_t)k, 8);
+        memcpy(&x, to + 16 + 8 * (uint64_t)k, 8);
         x = fjshost_packed(x, low);
-        memcpy(to + 24 + 8 * (uint64_t)k, &x, 8);
+        memcpy(to + 16 + 8 * (uint64_t)k, &x, 8);
     }
     uint32_t number = (uint32_t)out->blocks++;
     memcpy(fjs_memory_base() + p - 8, &number, 4);
@@ -224,7 +224,7 @@ static void fjshost_pack(fjshost_packet *out, fjshost_walk *s, uint64_t b, uint3
         uint32_t length = fjshost_holds(fjshost_type(f->p)) ? fjshost_load32(f->p) : 0, under = 0;
         while (under == 0 && f->at < length) {
             uint64_t x;
-            memcpy(&x, fjs_memory_base() + f->p + 16 + 8 * (uint64_t)f->at++, 8);
+            memcpy(&x, fjs_memory_base() + f->p + 8 + 8 * (uint64_t)f->at++, 8);
             under = fjshost_unmet(x, low);
         }
         if (under != 0) { fjshost_enter(s, under); continue; }
@@ -256,11 +256,11 @@ static void fjshost_unpack(const fjshost_packet *in, uint64_t *results, uint8_t 
         uint32_t p = placed[k] = fjsx_heap_2e_copy_5f_place(type, size);
         // its owners are the boxes that name it, which come after it
         memset(fjs_memory_base() + p - 8, 0, 4);
-        if (fjshost_holds(type)) { memcpy(&length, from, 4); size = 16 + 8 * length; }
+        if (fjshost_holds(type)) { memcpy(&length, from, 4); size = 8 + 8 * length; }
         memcpy(fjs_memory_base() + p, from, size);
         from += size;
         for (uint32_t j = 0; j < length; j++) {
-            uint8_t *at = fjs_memory_base() + p + 16 + 8 * (uint64_t)j;
+            uint8_t *at = fjs_memory_base() + p + 8 + 8 * (uint64_t)j;
             uint64_t x;
             memcpy(&x, at, 8);
             x = fjshost_unpacked(x, placed);

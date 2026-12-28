@@ -145,6 +145,10 @@ keeps.
 | `+8` | one more than the root-table handle that parks the NaNVM copy after the first crossing, or 0 before it (choices 4 and 9) |
 | `+16` | the slots, one 64-bit box each |
 
+Today's block has no word at `+8`, since no copy is parked any more: the
+slots start there, and the release links a dead block to the next through
+its first slot.
+
 **The builder is an owned `any`, threaded** (revised 2026-12-05, the
 owner's choice A on a card). The first draft made the builder a record of
 its own, because L0's `push` and `push_all` give back the very builder
