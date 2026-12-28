@@ -356,7 +356,7 @@ const firstArguments = (lowerValue, scope, f, vs) => {
         if ((callbacks[Number(j)] ?? null) !== null) { return from(s, { first: null, tail: done }, j + 1) }
         const x = lowerValue(s, vs[Number(j)])
         const next = knowing(s, x)
-        const all = { first: x, tail: done }
+        const all = /** @type {const} */ ({ first: x, tail: done })
         return x[0] === 'ok' && isPure(x[1]) ? from(next, all, j + 1) : [toArray(reverse(all)), next]
     }
     return from(scope, null, 0)
