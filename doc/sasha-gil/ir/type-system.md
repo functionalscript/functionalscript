@@ -726,7 +726,7 @@ can own, because it holds no `uniq`. The `drop` of a `uniq` runs the same
 [modular-l0.md](../wasm/modular-l0.md#7-modules-meet-through-a-runtime-internal-interface)'s
 `release` hooks, generated instead of written. The derived `release` must
 not recurse, because a deep array would overflow the stack (NaNVM's
-[deep-value-drop](../../../nanvm/lib/todo/deep-value-drop.md) to-do). It
+[value storage](../../../nanvm/lib/src/vm/storage/README.md) drop). It
 keeps a work list in the freed objects themselves.
 
 The heap has no cycles, so counting frees everything

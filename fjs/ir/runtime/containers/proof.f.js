@@ -10,12 +10,22 @@ import { check, checkPlain } from '../../check/module.f.js'
 import { lifetime } from '../../lifetime/module.f.js'
 import { definedBy } from '../../module.f.js'
 import { rep } from '../string/rep.f.js'
-import { arrayType, holdsOf, IR_ARRAY, IR_OBJECT, iface, isIrContainerTerm, most, objectType } from './module.f.js'
+import { arrayType, holdsOf, IR_ARRAY, IR_OBJECT, iface, isIrContainerTerm, modulesOf, most, objectType } from './module.f.js'
 import { checkedWithArrays, withArrays } from './stock.f.js'
 
 export const proof = {
     // The holds of the IR heap that a module of functions extends say whether it holds members of groups: only where
     // it says so.
+    // the layout of a static block is the record's where it says one: Any's module takes it into the encoding of
+    // its literals, and with none the stock module is as it was
+    staticBlock: () => {
+        const block = /** @type {const} */ ({ header: 8n, length: 4n, unit: 1n })
+        const other = modulesOf({ ...rep, staticBlock: block })
+        for (const m of [other.plain, other.checked]) {
+            assertEq(m.defines?.types[0][1].literal?.encoding?.block, block)
+        }
+        assertEq(withArrays.defines?.types[0][1].literal?.encoding?.block.unit, 2n)
+    },
     members: () => {
         const more = /** @type {const} */ ({ pairs: [], imports: [], functions: () => [], exports: [] })
         assertEq(holdsOf(rep)(isIrContainerTerm, { ...more, members: true }).members, true)
@@ -45,7 +55,7 @@ export const proof = {
         assertEq(objectType, 0x70n)
         // The three slot functions, each of its own form.
         assertEq(withArrays.functions.flatMap(([k, f]) => f.slot === undefined ? [] : [`${k}: ${f.slot}`]).join(', '),
-            'store_owned: store, load_dup: load, load_lend: lend, lend_key: lend, load_key: load, drop_owned: drop, release_items: drop')
+            'store_owned: store, load_dup: load, load_lend: lend, lend_key: lend, load_key: load, drop_owned: drop, release_slot: drop')
     },
     // Both stages type every function. `item` and `host_raw_item` fail past the end, as L0's does: a forged header, a
     // capacity past what a block holds and a container that is not the IR heap's are misuses.

@@ -27,7 +27,7 @@ const type = block.type
 const header = /** @type {const} */ (4n)
 
 /** L0's `Memory`'s function `name` of `args`, which the emitter writes as an instruction. @type {(name: string, args: readonly Term[]) => Term} */
-const memoryOf = (name, args) => call('Memory', name, args)
+export const memoryOf = (name, args) => call('Memory', name, args)
 
 /** The bytes of `units` units. @type {(units: Term) => Term} */
 const bytes = units => shl(units, n(1n))
@@ -39,7 +39,7 @@ const most = /** @type {const} */ (0x1FFF_FFE8n)
 const unit = /** @type {const} */ (2n)
 
 /** The address `offset` bytes past `base`, which the mask keeps a `u(32)`. @type {(base: Term, offset: Term) => Term} */
-const past = (base, offset) => and(add(base, offset), n(0xFFFF_FFFFn))
+export const past = (base, offset) => and(add(base, offset), n(0xFFFF_FFFFn))
 
 /** The length in units of the block at `p`. @type {(p: Term) => Term} */
 const length = p => memoryOf('load32', [p])
@@ -91,6 +91,16 @@ const before = (p, q) => let_('la', length(p), la => let_('lb', length(q), lb =>
                     lt(la, lb)))))),
         assumed('not a value')), assumed('not a value'))))
 
+/**
+ * A new string of a block of `size` bytes, sealed from its first owner. The
+ * type that `alloc` takes is the one that String claims, here and nowhere
+ * else, so every block of a long string, of whatever representation, is of
+ * the claimed type.
+ *
+ * @type {(size: Term) => Term}
+ */
+export const allocated = size => seal(string, or(n(IR_STRING), call('Heap', 'alloc', [n(type), size])))
+
 /** The address of the block that the bits `b` name, for a read, which the Heap checks by `held`. @type {(b: Term, held?: Term) => Term} */
 const readable = (b, held = b) => if_(isStaticStringTerm(b), blockTerm(b), call('Heap', 'check', [held]))
 
@@ -107,7 +117,7 @@ export const rep = {
     isBlock: isIrStringTerm,
     isStatic: isStaticStringTerm,
     block: readable,
-    fresh: units => seal(string, or(n(IR_STRING), call('Heap', 'alloc', [n(type), add(bytes(units), n(header))]))),
+    fresh: units => allocated(add(bytes(units), n(header))),
     unitOf: (p, i) => load(i === undefined ? or(p, n(header)) : past(or(p, n(header)), bytes(i))),
     copies: isIrStringTerm,
     // the compiler lays a literal out as a block of the heap
