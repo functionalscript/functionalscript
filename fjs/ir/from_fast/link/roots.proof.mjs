@@ -31,11 +31,18 @@ const readyWasm = readyOf(wasmChecked)
 
 const here = (/** @type {string} */ path) => new URL(path, import.meta.url)
 
-/** A program with a long string made at `init`, a reader of it, and a call that throws. */
+/**
+ * A program with a long string made at `init`, a reader of it, a reader of
+ * another that only a constant array holds, and a call that throws.
+ */
 const text = [
     "const long = 'ab' + 'cd' + 'ef'",
     '/** @type {() => any} */',
     'export const read = () => long',
+    "const inner = 'gh' + 'ij' + 'kl'",
+    'const outer = [inner, [inner]]',
+    '/** @type {() => any} */',
+    'export const readInner = () => outer[1][0]',
     '/** @type {(x: any) => any} */',
     'export const fail = x => x.y',
 ].join('\n')
@@ -51,7 +58,8 @@ const compiled = (() => {
 })()
 
 export const proof = {
-    // The constant survives the recount that the host's recover runs after a caught throw.
+    // The constant survives the recount that the host's recover runs after a caught throw, and so does the one with no
+    // root of its own, which the constant that holds it keeps.
     constantSurvivesRecount: () => {
         const { data, scratch, entries } = layoutOf(compiled)
         const irHeap = irHeapSlot()
@@ -63,23 +71,26 @@ export const proof = {
         // a throw of the program waits in its Heap, which the host reads through its exports (no-Rust 7b3)
         assert(h.bind?.(exports) === true)
         const read = /** @type {() => bigint} */ (exports.read)
+        const readInner = /** @type {() => bigint} */ (exports.readInner)
         const fail = /** @type {(x: bigint) => bigint} */ (exports.fail)
-        /** @type {() => unknown} */
-        const readBack = () => {
-            const r = read()
+        /** @type {(from: () => bigint) => unknown} */
+        const readBack = from => {
+            const r = from()
             const got = h.take(r)
             h.imports.drop(r)
             return got
         }
         /** @type {() => void} */ (exports.init)()
         h.keep()
-        assertEq(readBack(), 'abcdef')
+        assertEq(readBack(read), 'abcdef')
+        assertEq(readBack(readInner), 'ghijkl')
         let threw = false
         try { fail(h.own(undefined)) } catch { threw = true }
         assert(threw)
         assert(h.has_thrown() !== 0)
         h.imports.drop(h.thrown())
         h.recover()
-        assertEq(readBack(), 'abcdef')
+        assertEq(readBack(read), 'abcdef')
+        assertEq(readBack(readInner), 'ghijkl')
     },
 }
