@@ -228,8 +228,8 @@ pub fn module() -> Any {
     static LITERAL_133: StaticString = { static UNITS: [u8; 9] = *b"()=>false"; ascii(&UNITS) };
     static LITERAL_134: StaticString = { static UNITS: [u8; 83] = *b"(function $0($1){return $1===null?null:{\"first\":$1.value,\"tail\":()=>$0($1.rest)};})"; ascii(&UNITS) };
     static LITERAL_135: StaticString = { static UNITS: [u8; 15] = *b"()=>$0($1.rest)"; ascii(&UNITS) };
-    static LITERAL_136: StaticString = { static UNITS: [u8; 270] = *b"($0)=>($1)=>{const $2=$1;const $3=$1;let $4=$2;let $5=$3;let $6=undefined;L0:while(true){const $7=$4;const $8=$5;const $9=$7-1n;if($9<=$0){const $10=$8;$6=$10;break L0;}else{const $11=$8*$9;const $12=$9;const $13=$11;$4=$12;$5=$13;continue L0;}}const $14=$6;return $14;}"; ascii(&UNITS) };
-    static LITERAL_137: StaticString = { static UNITS: [u8; 264] = *b"($1)=>{const $2=$1;const $3=$1;let $4=$2;let $5=$3;let $6=undefined;L0:while(true){const $7=$4;const $8=$5;const $9=$7-1n;if($9<=$0){const $10=$8;$6=$10;break L0;}else{const $11=$8*$9;const $12=$9;const $13=$11;$4=$12;$5=$13;continue L0;}}const $14=$6;return $14;}"; ascii(&UNITS) };
+    static LITERAL_136: StaticString = { static UNITS: [u8; 255] = *b"($0)=>($1)=>{const $2=$1;const $3=1n;let $4=$2;let $5=$3;let $6=undefined;L0:while(true){const $7=$4;const $8=$5;if($7>$0){const $9=$8*$7;const $10=$7-1n;const $11=$9;$4=$10;$5=$11;continue L0;}else{const $12=$8;$6=$12;break L0;}}const $13=$6;return $13;}"; ascii(&UNITS) };
+    static LITERAL_137: StaticString = { static UNITS: [u8; 249] = *b"($1)=>{const $2=$1;const $3=1n;let $4=$2;let $5=$3;let $6=undefined;L0:while(true){const $7=$4;const $8=$5;if($7>$0){const $9=$8*$7;const $10=$7-1n;const $11=$9;$4=$10;$5=$11;continue L0;}else{const $12=$8;$6=$12;break L0;}}const $13=$6;return $13;}"; ascii(&UNITS) };
     static LITERAL_138: StaticString = { static UNITS: [u8; 47] = *b"($0)=>{const $1=$0-1n;return ($2)=>($2+$1)/$0;}"; ascii(&UNITS) };
     static LITERAL_139: StaticString = { static UNITS: [u8; 16] = *b"($2)=>($2+$0)/$1"; ascii(&UNITS) };
     static LITERAL_140: StaticString = { static UNITS: [u8; 6] = *b"actual"; ascii(&UNITS) };
@@ -312,7 +312,7 @@ pub fn module() -> Any {
     static LITERAL_217: StaticString = { static UNITS: [u8; 17] = *b"($0)=>($1)=>$0*$1"; ascii(&UNITS) };
     static LITERAL_218: StaticString = { static UNITS: [u8; 11] = *b"($1)=>$0*$1"; ascii(&UNITS) };
     static LITERAL_219: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000100000]; bigint(Sign::Positive, &WORDS) };
-    static LITERAL_220: StaticString = { static UNITS: [u8; 599] = *b"(...$2)=>{const $3=($4,$5,$6)=>{const $7=$6[0];const $8=$6[1];const $9=$6[2];if($4){const $10=$7+$5;const $11=$5>=$8?[$5,$8]:[$8,$5];const $12=$9*$0($11[1]);return [false,[$10,$11[0],$12]];}return [true,[$7,$8,$9]];};const $13=((step,complete,source,initial)=>{let state=initial;for(const item of (source instanceof Array?source:[...source])){const iteration=step(item,state);if(iteration[0]){return iteration[1];}state=iteration[1];}return complete(state);})(($14,$15)=>$3(true,$14,$15),($16)=>$3(false,undefined,$16)[1],$2 instanceof Array?$2:[...$2],[0n,1n,1n]);return $1($13[1])($13[0])/$13[2];}"; ascii(&UNITS) };
+    static LITERAL_220: StaticString = { static UNITS: [u8; 599] = *b"(...$2)=>{const $3=($4,$5,$6)=>{const $7=$6[0];const $8=$6[1];const $9=$6[2];if($4){const $10=$7+$5;const $11=$5>=$8?[$5,$8]:[$8,$5];const $12=$9*$0($11[1]);return [false,[$10,$11[0],$12]];}return [true,[$7,$8,$9]];};const $13=((step,complete,source,initial)=>{let state=initial;for(const item of (source instanceof Array?source:[...source])){const iteration=step(item,state);if(iteration[0]){return iteration[1];}state=iteration[1];}return complete(state);})(($14,$15)=>$3(true,$14,$15),($16)=>$3(false,undefined,$16)[1],$2 instanceof Array?$2:[...$2],[0n,0n,1n]);return $1($13[1])($13[0])/$13[2];}"; ascii(&UNITS) };
     static LITERAL_221: StaticString = { static UNITS: [u8; 190] = *b"($1,$2,$3)=>{const $4=$3[0];const $5=$3[1];const $6=$3[2];if($1){const $7=$4+$2;const $8=$2>=$5?[$2,$5]:[$5,$2];const $9=$6*$0($8[1]);return [false,[$7,$8[0],$9]];}return [true,[$4,$5,$6]];}"; ascii(&UNITS) };
     static LITERAL_222: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000008]; bigint(Sign::Positive, &WORDS) };
     static LITERAL_223: StaticString = { static UNITS: [u8; 15] = *b"($2)=>$0($2)*$1"; ascii(&UNITS) };
@@ -919,25 +919,24 @@ pub fn module() -> Any {
     static FUNCTION_1766: StaticFunction = StaticFunction { code: { fn fjs_1766(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Function::function_with_text({ fn fjs_1765(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _frame = _self.frame();
         let _b3729952: ViewAny<'_> = Any::view_argument(_args, 0);
-        let _b3729953: ViewAny<'_> = Any::view_argument(_args, 0);
+        let _b3729953: Any = BigInt::from_static(&LITERAL_33).to_any();
         let mut _b3729954: Any = _b3729952.to_any();
-        let mut _b3729955: Any = _b3729953.to_any();
+        let mut _b3729955: Any = _b3729953;
         let mut _b3729956: Any = Nullish::Undefined.to_any();
         '_loop1762: loop {
             let _b3372587: ViewAny<'_> = _b3729954.view();
             let _b3372588: ViewAny<'_> = _b3729955.view();
-            let _b1753: Any = _b3372587 - BigInt::from_static(&LITERAL_33).to_any().view();
-            if _b1753.view().le(_frame.item(0)).view().to_boolean() {
-                let _b3729957: ViewAny<'_> = _b3372588;
-                _b3729956 = _b3729957.to_any();
-                break '_loop1762;
-            } else {
-                let _b1757: Any = _b3372588 * _b1753.view();
-                let _b3729958: ViewAny<'_> = _b1753.view();
-                let _b3729959: Any = _b1757;
-                _b3729954 = _b3729958.to_any();
-                _b3729955 = _b3729959;
+            if _b3372587.gt(_frame.item(0)).view().to_boolean() {
+                let _b1756: Any = _b3372588 * _b3372587;
+                let _b3729957: Any = _b3372587 - BigInt::from_static(&LITERAL_33).to_any().view();
+                let _b3729958: Any = _b1756;
+                _b3729954 = _b3729957;
+                _b3729955 = _b3729958;
                 continue '_loop1762;
+            } else {
+                let _b3729959: ViewAny<'_> = _b3372588;
+                _b3729956 = _b3729959.to_any();
+                break '_loop1762;
             }
         }
         let _b3372606: Any = _b3729956;
@@ -1540,7 +1539,7 @@ pub fn module() -> Any {
         let _b1740: Any = BigInt::from_static(&LITERAL_219).to_any() >> BigInt::from_static(&LITERAL_33).to_any();
         let _b1744: Any = (((BigInt::from_static(&LITERAL_33).to_any().view() << _b1740.view()) - BigInt::from_static(&LITERAL_33).to_any()).view() << _b1739.view()).view() | _b1739.view();
         let _b1749: Any = (_b1744.view() << _b1740.view()).view() | _b1744.view();
-        let _b1767: Any = _b1766.view().call_args(Values::new(&[BigInt::from_static(&LITERAL_33).to_any().view()]));
+        let _b1767: Any = _b1766.view().call_args(Values::new(&[BigInt::from_static(&LITERAL_32).to_any().view()]));
         let _b1849: Any = {
             let _b3729664: Any = Function::function_with_text({ fn fjs_1817(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
                 let _frame = _self.frame();
@@ -1563,7 +1562,7 @@ pub fn module() -> Any {
                 } fjs_1798 }, 2, [_b1793.clone()], Some(String::from_static(&LITERAL_104))).to_any().view(), Function::function_with_text({ fn fjs_1804(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
                     let _frame = _self.frame();
                     _frame.item(0).call_args(Values::new(&[false.to_any().view(), Nullish::Undefined.to_any().view(), Any::view_argument(_args, 0)])).view().dot_index(Index::Element(1)).end()
-                } fjs_1804 }, 1, [_b1793.clone()], Some(String::from_static(&LITERAL_105))).to_any().view(), (if _b3477818.view().instanceof_(Constructor::Array).view().to_boolean() { _b3477818.clone() } else { spread_array([spread_item_view(_b3477818.view())]) }).view(), [BigInt::from_static(&LITERAL_32).to_any(), BigInt::from_static(&LITERAL_33).to_any(), BigInt::from_static(&LITERAL_33).to_any()].to_array().to_any().view()], _frame.item(2).dot_index(Index::String(&LITERAL_4)).end().view());
+                } fjs_1804 }, 1, [_b1793.clone()], Some(String::from_static(&LITERAL_105))).to_any().view(), (if _b3477818.view().instanceof_(Constructor::Array).view().to_boolean() { _b3477818.clone() } else { spread_array([spread_item_view(_b3477818.view())]) }).view(), [BigInt::from_static(&LITERAL_32).to_any(), BigInt::from_static(&LITERAL_32).to_any(), BigInt::from_static(&LITERAL_33).to_any()].to_array().to_any().view()], _frame.item(2).dot_index(Index::String(&LITERAL_4)).end().view());
                 ({
                     let _b1812: Any = _frame.item(1).call_args(Values::new(&[_b1810.view().dot(Index::Element(1))]));
                     _b1812.view().call_args(Values::new(&[_b1810.view().dot(Index::Element(0))]))

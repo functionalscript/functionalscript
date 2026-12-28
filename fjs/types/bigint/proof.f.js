@@ -411,6 +411,8 @@ export const proof = /** @type {const} */ ({
         ]
     },
     factorial: () => {
+        assertEq(factorial(0n), 1n)
+        assertEq(factorial(1n), 1n)
         {
             const r = factorial(3n)
             assertEq(r, 6n)
@@ -421,6 +423,9 @@ export const proof = /** @type {const} */ ({
         }
     },
     combination: () => {
+        assertEq(combination(), 1n)
+        assertEq(combination(3n), 1n)
+        assertEq(combination(2n, 0n), 1n)
         const r = combination(2n, 3n)
         assert(r === 120n / (2n * 6n), r)
     },
