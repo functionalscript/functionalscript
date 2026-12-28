@@ -573,13 +573,21 @@ const partsFromAnalysis = (a, external = [], invocation = {}) => {
         })
     }
     const rootScope = a.root instanceof Array ? a.scope[Number(a.root[1])] : -1
-    /** Whether no function in the root's scope holds this one of it: only groups may be between. @type {(index: number) => boolean} */
-    const isOutermost = index => {
-        let owner = a.scope[Number(index)]
-        while (owner !== rootScope && owner !== -1 && a.nodes[Number(owner)][0] === 'group') { owner = a.scope[Number(owner)] }
-        return owner === rootScope
+    // The functions that no other function in the root's scope holds: only
+    // groups may be between. The entry that opens a scope comes after those in
+    // it, so a pass from the end knows of each group before what it holds.
+    /** @type {Stack<number>} */
+    let found = null
+    /** The groups that no function holds. @type {Ids} */
+    let outerGroups = null
+    for (let i = count - 1; i >= 0; i -= 1) {
+        const owner = a.scope[Number(i)]
+        if (owner !== rootScope && !idHas(outerGroups, owner)) { continue }
+        const [tag] = a.nodes[Number(i)]
+        if (tag === 'group') { outerGroups = idSet(outerGroups, i, true) }
+        if (tag === '=>') { found = { top: i, rest: found } }
     }
-    const outer = a.nodes.flatMap((node, i) => node[0] === '=>' && isOutermost(i) ? [i] : [])
+    const outer = fromBottom(found).toReversed()
     /**
      * The functions from `index` to `end`, which holds all of them. Graph
      * entries are in operand postorder, including nested function bodies.
