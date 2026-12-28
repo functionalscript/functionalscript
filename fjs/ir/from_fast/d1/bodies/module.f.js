@@ -164,8 +164,8 @@ const plain = -1
 /** A value that holds nothing: a function that the lowering inlines, a block that yields nothing. @type {number} */
 const none = -2
 
-/** @type {(v: Value) => Kind} */
-const kindOf = v => typeof v === 'number' ? 'number'
+/** The kind of a field's value that a literal shows, or `unknown`. @type {(v: Value) => Kind} */
+export const kindOf = v => typeof v === 'number' ? 'number'
     : typeof v === 'string' ? 'string'
     : typeof v === 'boolean' ? 'boolean'
     : typeof v === 'bigint' ? 'bigint'
@@ -626,8 +626,8 @@ const nothing = []
 /** @type {(a: readonly number[], b: readonly number[]) => readonly number[]} */
 const union = (a, b) => a.length === 0 ? b : sortedUnion(cmp)(a)(b)
 
-/** The values of `xs` that `old` does not hold: both are sorted. @type {(old: readonly number[], xs: readonly number[]) => readonly number[]} */
-const newIn = (old, xs) => {
+/** The values of `xs` that `old` does not hold: both are sorted. @type {<T extends number | string>(old: readonly T[], xs: readonly T[]) => readonly T[]} */
+export const newIn = (old, xs) => {
     if (old.length === 0) { return xs }
     let found = null
     let i = 0
@@ -663,11 +663,9 @@ const edge = (st, frame, local, toFrame, toLocal) => {
         : add({ nodes: set(n, { frame, local, to, holds: node.holds, fresh: node.fresh }, st.nodes), next: st.next, all: st.all }, toFrame, toLocal, node.holds)
 }
 
-/** The context of the call `i` of `frame`: its last `depth` calls. @type {(depth: number, frame: Frame, i: number) => string} */
-const calledFrom = (depth, frame, i) => {
-    const own = `${frame.key}:${i}`
-    return depth === 0 ? '' : depth === 1 ? own : [...(frame.ctx === '' ? [] : frame.ctx.split('|')), own].slice(-depth).join('|')
-}
+/** The context of a call at `path` from `ctx`: its last `depth` calls. @type {(depth: number, ctx: string, path: string) => string} */
+export const calledFrom = (depth, ctx, path) => depth === 0 ? '' : depth === 1 ? path
+    : [...(ctx === '' ? [] : ctx.split('|')), path].slice(-depth).join('|')
 
 /** The frame of a function in a context: a new one where the world has none, whose body is read where no frame has it yet. @type {(w: World, bodyOf: (f: FastFunction) => Body, names: Names, key: string, ctx: string) => readonly [Frame, World]} */
 const instance = (w, bodyOf, names, key, ctx) => {
@@ -709,7 +707,7 @@ const loaded = (st, sites, frame, here, key, dst) => {
 }
 
 /** The bindings that a module exports by name. @type {(module: Block) => readonly BindingId[]} */
-const exportsOf = ({ exit }) => {
+export const exportsOf = ({ exit }) => {
     const v = exit[0] === 'yield' ? exit[1][0] : undefined
     const entries = v instanceof Array && v[0] === 'object' ? v[1] : []
     return entries.flatMap(x => x[0] === ':' && x[2] instanceof Array && x[2][0] === 'ref' ? [x[2][1]] : [])
@@ -748,7 +746,7 @@ export const solve = (module, depth, budget) => {
         /** @type {Chain<Frame>} */
         let children = null
         for (const [, i, key, given, n] of body.calls) {
-            const [child, w1] = instance(w, bodyOf, names, key, calledFrom(depth, frame, i))
+            const [child, w1] = instance(w, bodyOf, names, key, calledFrom(depth, frame.ctx, `${frame.key}:${i}`))
             w = w1
             children = { first: child, tail: children }
             st = linked(st, frame, child, given, n)
@@ -815,8 +813,8 @@ export const solve = (module, depth, budget) => {
 
 // ── the decisions ─────────────────────────────────────────────────────────────
 
-/** How deep the fields that hold literals are followed, as D1 follows them. @type {number} */
-const nestLimit = 4
+/** How deep the fields that hold literals are followed: a deeper nest is incompatible. @type {number} */
+export const nestLimit = 4
 
 /**
  * The literals, by their numbers, that must be objects of `any`: those
@@ -923,6 +921,12 @@ const objects = ({ sites, nodes }, held, sunk, relaxed) => {
     return made
 }
 
+/** The default length of the call strings: one inlined call (k = 1). @type {number} */
+export const defaultDepth = 1
+
+/** The default number of steps that the solver may take before every literal of the module is made an object. @type {number} */
+export const defaultBudget = 50_000_000
+
 /**
  * D1's representation of each object literal of a module, as
  * [`represent`](../module.f.js) of D1 answers it: `of` and `relaxed` by a
@@ -930,7 +934,7 @@ const objects = ({ sites, nodes }, held, sunk, relaxed) => {
  *
  * @type {(module: Block, depth?: number, budget?: number) => Represented}
  */
-export const represent = (module, depth = 1, budget = 50_000_000) => {
+export const represent = (module, depth = defaultDepth, budget = defaultBudget) => {
     const solved = solve(module, depth, budget)
     const { sites, nodes, exhausted } = solved
     const count = sites.length
