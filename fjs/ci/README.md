@@ -7,9 +7,9 @@ package consumer uses direct Node and TypeScript installation. This replaces the
 previous generated environment API. `Setup.environment` is removed because
 this branch has one environment manager.
 
-The fourteen test jobs cover Linux, macOS and Windows on x64 and ARM64, canonical
+The fifteen test jobs cover Linux, macOS and Windows on x64 and ARM64, canonical
 Node, Deno, Bun and SpiderMonkey checks, the compiler compiled with itself, the
-IR's compiler compiled with itself through C,
+IR's compiler compiled with itself through C, NaNVM's tests run by Miri,
 dedicated Node coverage and the npm package consumer. Native Rust debug/release
 tests and Clippy, i686 Linux/Windows checks, Linux ARM formatting and four WASM
 targets, SpiderMonkey compilation/tests, TypeScript, compilation, coverage and
@@ -88,16 +88,16 @@ apply only to this repository's CI workflow.
 - `package`: isolated declaration and runtime consumer steps.
 - `smart`: successful-check caching; `cache`: input classification and keys.
 - `self`: this repository's consumer and additional jobs; `self_compile` and
-  `ir_self_compile`: those jobs.
+  `ir_self_compile`: those jobs; `miri`: the Miri job.
 
 On pull requests and merge-group entries, a read-only `lookup` job on
-Ubuntu ARM64 checks [the cache](./cache/README.md) for all fourteen test
+Ubuntu ARM64 checks [the cache](./cache/README.md) for all fifteen test
 jobs. GitHub can skip jobs that passed on the same root tree before
 assigning runners. Each job publishes its own success at the end of its run
 when permitted. A failed lookup leaves all jobs enabled.
 
-The built-in `fjs ci` writes twelve: the other two, `self-compile` and
-`ir-self-compile`, are this repository's own (`Setup.sourceJobs`). Both
+The built-in `fjs ci` writes twelve: the other three, `self-compile`,
+`ir-self-compile` and `miri`, are this repository's own (`Setup.sourceJobs`). Both
 generators also write `pack`, which the lookup does not cover.
 
 In `self-compile` the stable CLI compiles its own entry point,
@@ -116,6 +116,19 @@ link-time optimization or a profile, which take longer than they save in one
 run. `make` and the C compiler are host prerequisites, as they are for the Rust
 checks, so mise installs nothing for this job beyond the common tools. The job
 is for work on the IR and is not meant to be a required check.
+
+In `miri` the tests of `nanvm-lib`, the crate that holds NaNVM's handwritten
+`unsafe`, run under [Miri](https://github.com/rust-lang/miri), which reports
+the undefined behaviour and the leaks a native run passes over. Miri ships
+with nightly Rust alone, so the job installs the nightly `config` pins as
+`miri`, with `rustup`, beside the stable toolchain mise installed; no other
+check uses it, and it is in neither the mise manifest nor its lock. The run is
+one cached check of the `rust` rung. It sets
+`MIRIFLAGS=-Zmiri-no-extra-rounding-error`, and the tests too large for an
+interpreter are ignored under it; both, and the crates Miri does not run yet,
+are [Miri coverage](../../nanvm/lib/todo/miri-coverage.md). To move the pin,
+choose a date whose nightly has the `miri` component and run the check with
+it ([NaNVM's commands](../../nanvm/lib/AGENTS.md#1-commands)).
 
 On a job miss, source jobs still reuse individual checks. The coverage batch
 can include successful modules from a failed run. Only a passing run records

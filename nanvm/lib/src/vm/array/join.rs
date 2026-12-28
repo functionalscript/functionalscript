@@ -101,6 +101,7 @@ mod tests {
     /// An array nested far past the stack joins: a chain of single-element
     /// arrays around a string is that string, and `String(a)` agrees.
     #[test]
+    #[cfg_attr(miri, ignore = "too slow under Miri")]
     fn joins_a_deeply_nested_array() {
         use crate::vm::test::deep::{DEPTH, leak, nested_arrays, small_stack};
         small_stack(|| {
@@ -116,6 +117,7 @@ mod tests {
     /// is deep: `[0, [1, [2, …]]]` is `0,1,2,…`, each nested array joined by
     /// a comma whatever the separator of the outer one.
     #[test]
+    #[cfg_attr(miri, ignore = "too slow under Miri")]
     fn joins_every_level_of_a_deep_array() {
         use crate::vm::test::deep::{DEPTH, leak, small_stack};
         small_stack(|| {

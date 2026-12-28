@@ -38,7 +38,7 @@ import { join } from '../../path/module.f.js'
 import { stringToU8List, u8ListToString } from '../../text/utf8/module.f.js'
 import { u8ListToMaxVecChunksMsb } from '../../types/bit_vec/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
-import { actions, bun, deno, images, jobTimeout, node, rust, selfCompileTimeout, spidermonkey, typescript, wasmer, wasmPlatformTimeout, wasmtime } from '../config/module.f.js'
+import { actions, bun, deno, images, jobTimeout, miri, node, rust, selfCompileTimeout, spidermonkey, typescript, wasmer, wasmPlatformTimeout, wasmtime } from '../config/module.f.js'
 import { checks as jobChecks, platform as jobPlatform } from '../smart/module.f.js'
 import { jobs } from '../self/module.f.js'
 import { select } from './inputs/module.f.js'
@@ -48,7 +48,7 @@ const digest = computeSync(sha256)
 const streamDigest = contentKey(sha256)
 
 /** All version pins contribute to the cache contract. @type {typeof import('../config/module.f.js')} */
-const pins = { actions, bun, deno, images, jobTimeout, node, rust, selfCompileTimeout, spidermonkey, typescript, wasmer, wasmPlatformTimeout, wasmtime }
+const pins = { actions, bun, deno, images, jobTimeout, miri, node, rust, selfCompileTimeout, spidermonkey, typescript, wasmer, wasmPlatformTimeout, wasmtime }
 
 const recordMessage = /** @type {const} */ ('ci: record a successful check\n')
 

@@ -24,6 +24,23 @@ Run all three checks before submitting any change that touches Rust — a `.rs`,
 a Cargo manifest, Rust that `npm run gen` rewrites. A change that touches no
 Rust skips them ([AGENTS.md](../../AGENTS.md)).
 
+CI also runs this crate's tests under [Miri](https://github.com/rust-lang/miri),
+which reports undefined behaviour and leaks. That is CI's check, a run of
+several minutes, and not one a change owes before a push; run it when the
+change is to `unsafe` code. Miri needs the nightly toolchain that
+`fjs/ci/config/module.f.js` pins as `miri`:
+
+```bash
+rustup toolchain install <miri> --profile minimal --component miri --component rust-src
+MIRIFLAGS=-Zmiri-no-extra-rounding-error cargo +<miri> miri test -p nanvm-lib
+```
+
+Miri interprets, hundreds of times slower than a native run. A test that
+takes a native run more than a few milliseconds, one of a limit or of a deep
+value, takes Miri minutes: mark it
+`#[cfg_attr(miri, ignore = "too slow under Miri")]`, so that it still runs in
+every other check ([Miri coverage](./todo/miri-coverage.md)).
+
 ## 2. Coding style
 
 Never write quadratic code, not even the first time

@@ -61,6 +61,7 @@ mod tests {
 
     /// `2^1048575` is `MAX_WORDS` words; minus its negation is one word more.
     #[test]
+    #[cfg_attr(miri, ignore = "too slow under Miri")]
     fn difference_at_and_past_the_limit() {
         assert_eq!(pow2(1_048_575) - int(0), pow2(1_048_575));
         assert_throws(

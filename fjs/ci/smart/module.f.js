@@ -18,6 +18,7 @@ import { miseDevelop, miseInstall } from '../mise/module.f.js'
 import { hostProofs, packageJobId } from '../node/module.f.js'
 import { fromValues, values } from '../../types/set/module.f.js'
 import { compare as irCompare, prepare as irPrepare, writes as irWrites } from '../ir_self_compile/module.f.js'
+import { install as miriInstall } from '../miri/module.f.js'
 import { compare as selfCompare, prepare as selfPrepare, writes as selfWrites } from '../self_compile/module.f.js'
 
 export const checkSchema = /** @type {const} */ ({
@@ -147,7 +148,7 @@ const dependencies = (jobId, ids, step) => {
     const run = command(step)
     return own !== undefined ? [own]
         : run === 'npm ci' ? ids.filter(id => id !== 'rust' && !id.startsWith('spidermonkey-'))
-        : isAction(step, 'dtolnay/rust-toolchain') || run.includes('rustc --version') || run.includes('wasmtime --version') || run.includes('wasmer --version')
+        : isAction(step, 'dtolnay/rust-toolchain') || run.includes('rustc --version') || run.includes('wasmtime --version') || run.includes('wasmer --version') || run === miriInstall
             || run === 'sudo apt-get update && sudo apt-get install -y gcc-multilib libc6-dev-i386' ? ['rust']
         : run.includes('js --version') || run === 'mise -E spidermonkey install --locked http:spidermonkey'
             || run.startsWith('mise -E spidermonkey lock http:spidermonkey --platform ')

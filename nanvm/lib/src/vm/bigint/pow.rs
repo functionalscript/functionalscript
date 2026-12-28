@@ -62,6 +62,7 @@ mod tests {
     /// A power past the size limit is the `RangeError` `*` throws, not a
     /// result grown without bound: `2^(2^20)` has 16385 words.
     #[test]
+    #[cfg_attr(miri, ignore = "too slow under Miri")]
     fn power_past_the_limit() {
         assert_throws(|| int(2).pow(int(1 << 20)), error::bigint_too_large());
     }

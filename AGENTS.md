@@ -332,19 +332,20 @@ is not. Instances predating this rule are not precedent for new ones.
 ## 7. Continuous integration
 
 The generator in `fjs/ci` owns the committed workflows; run `./dev.sh npm run gen`
-after changing its sources or inputs. Thirteen of the fourteen test jobs use mise, across
+after changing its sources or inputs. Fourteen of the fifteen test jobs use mise, across
 Linux, macOS and Windows on x64 and ARM64. Each native or runtime check remains a
 separate workflow step. The additional `cov` job caches isolated Node coverage
 by dependency manifest and synchronizes successful manifests in one batch at
 the end of a run when permitted; `node` runs the full source test suite with
-its own successful-check cache. The Ubuntu ARM64 lookup job checks all fourteen
+its own successful-check cache. The Ubuntu ARM64 lookup job checks all fifteen
 test jobs by root tree and job ID. The uncached `pack` job builds and uploads
 a fresh tarball when `package` misses, and is no test job itself.
 The `self-compile` job compiles the compiler with itself and compares the two
 writes; it is a job of its own, with a longer limit than the others, and one
 cached check. The `ir-self-compile` job does the same through the IR: Node and the
 native program made of the C that Node wrote write the same C. It is not a
-required check.
+required check. The `miri` job runs the tests of `nanvm-lib` under Miri, on a
+pinned nightly toolchain that no other check uses.
 The separate `package` job downloads that artifact and tests it in a clean
 temporary directory, using `setup-node` and npm-installed TypeScript without a
 checkout or mise. Only after validation passes can the job check out the

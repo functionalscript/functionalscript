@@ -7,6 +7,7 @@
 import { main, packageConsumer, websiteJob, repositoryWorkflow, websiteWorkflow, websitePath, personalNotesPath, personalNotesWorkflow, personalNotesJob } from './module.f.js'
 import { ciWorkflow, main as builtIn } from '../module.f.js'
 import { compare as irCompare, irSelfCompileJob, irSelfCompileJobId, prepare as irPrepare, writes as irWrites } from '../ir_self_compile/module.f.js'
+import { check as miriCheck, flags as miriFlags, install as miriInstall, miriJob, miriJobId } from '../miri/module.f.js'
 import { compare, prepare, selfCompileJob, selfCompileJobId, writes } from '../self_compile/module.f.js'
 import { jobTimeout, selfCompileTimeout } from '../config/module.f.js'
 import { exitCode } from '../../effects/node/module.f.js'
@@ -56,7 +57,7 @@ export const proof = {
     sharedChecks: () => {
         const generated = unwrap(parseGitHubAction(unwrap(jsonParse(workflowOf(main())))))
         assertStructurallySame(generated, repositoryWorkflow)
-        const checks = ciWorkflow({ nodeExtra: () => [], sourceJobs: { [selfCompileJobId]: selfCompileJob, [irSelfCompileJobId]: irSelfCompileJob }, packageConsumer, smart: true })(true)
+        const checks = ciWorkflow({ nodeExtra: () => [], sourceJobs: { [selfCompileJobId]: selfCompileJob, [irSelfCompileJobId]: irSelfCompileJob, [miriJobId]: miriJob }, packageConsumer, smart: true })(true)
         assertStructurallySame({ ...generated, jobs: checks.jobs }, checks)
         assertStructurallySame(Object.keys(generated.jobs), Object.keys(checks.jobs))
         for (const id of Object.keys(checks.jobs)) {
@@ -101,7 +102,17 @@ export const proof = {
         assert(ir.steps.slice(irAt, irAt + 6).every(step => step.if === "steps.init.outputs.hit-ir-self-compile != 'true'"))
         assertEq(ir['timeout-minutes'], jobTimeout)
         assertEq(ir['runs-on'], generated.jobs.node?.['runs-on'])
-        assertEq(Object.keys(generated.jobs).length, 16)
+        // Miri has a job of its own as well: the nightly and the interpreted
+        // tests are one cached Rust check, reported once.
+        const miri = assertNotNullish(generated.jobs.miri)
+        const miriRuns = miri.steps.map(step => step.run ?? '')
+        const miriAt = miriRuns.indexOf(`mise exec -- ${miriInstall}`)
+        assertStructurallySame(miriRuns.slice(miriAt, miriAt + 3), [`mise exec -- ${miriInstall}`, `mise exec -- ${miriCheck}`, 'mise exec -- npm start ci report rust'])
+        assert(miri.steps.slice(miriAt, miriAt + 2).every(step => step.if === "steps.init.outputs.hit-rust != 'true'"))
+        assertStructurallySame(miri.steps.at(miriAt + 1)?.env, { MIRIFLAGS: miriFlags })
+        assertEq(miri['timeout-minutes'], jobTimeout)
+        assertEq(miri['runs-on'], generated.jobs.node?.['runs-on'])
+        assertEq(Object.keys(generated.jobs).length, 17)
         // every job but the lookup and the uncached tarball producer
         const ids = Object.keys(generated.jobs).filter(id => id !== 'lookup' && id !== packJobId)
         assertStructurallySame(Object.keys(generated.jobs.lookup?.outputs ?? {}), ids.map(id => `hit-${id}`))
