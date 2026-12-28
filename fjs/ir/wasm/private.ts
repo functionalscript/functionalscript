@@ -5,7 +5,7 @@
  */
 
 import type { OrderedMap } from '../../types/ordered_map/types.ts'
-import type { Expr, FuncType, Instruction, ValType } from '../../media/wasm/types.ts'
+import type { Expr, Instruction, ValType } from '../../media/wasm/types.ts'
 import type { Interface, Type, Typed } from '../types.ts'
 import type { Literals } from '../pipeline/literals/types.ts'
 
@@ -29,10 +29,11 @@ export type _Bound = readonly [instruction: Instruction, params: readonly Type[]
 export type _Target = readonly ['block', Type] | readonly ['loop', readonly (readonly [local: number, type: Type])[]]
 
 /**
- * A name that holds a value: its first local, and the type that it was
- * bound at, which a branch on a comparison may narrow where it is read.
+ * A name that holds a value: its first local, the type that it was
+ * bound at, which a branch on a comparison may narrow where it is read, and
+ * the constant that it is, where it takes no local, or `null`.
  */
-export type _Local = readonly [local: number, type: Type]
+export type _Local = readonly [local: number, type: Type, known: Instruction | null]
 
 /**
  * The scope of a term: the first index of each local that holds a value,

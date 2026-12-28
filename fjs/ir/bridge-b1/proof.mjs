@@ -221,7 +221,7 @@ export const proof = {
     },
     /** Binary sizes against V3's baseline, and the bridge imports Wire really has. */
     sizes: () => {
-        assertStructurallySame([bytes(defA.module, false), bytes(defB.module, false), bytes(wire, false), bytes(wire, true)], [108, 108, 280, 240])
+        assertStructurallySame([bytes(defA.module, false), bytes(defB.module, false), bytes(wire, false), bytes(wire, true)], [108, 108, 274, 234])
         for (const inlined of [false, true]) {
             const m = compile(assertOk(pipeline(inlined)(wire)))
             assertStructurallySame(WebAssembly.Module.imports(m).map(({ module, name }) => `${module}.${name}`), ['PacketA.bits', 'PacketB.bits'])
