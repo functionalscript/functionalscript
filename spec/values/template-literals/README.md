@@ -20,7 +20,7 @@ substitutions are admitted too.
 A template is an expression like any other: an operand, a call argument, or a
 property-access base, as in `` `abc`.length ``.
 
-## Text
+## Text and Escape Sequences
 
 The text around the expressions accepts these escapes:
 
@@ -76,22 +76,12 @@ left-associated binary `+`.
 | `` `${1}${2}` `` | `String(1) + String(2)`, which is `"12"` |
 | `` `abc` `` | `"abc"`: a template without substitutions is its string leaf |
 
-The EDAG of the first, with `A` the lowered expression for `a`:
-
-```js
-['+', ['+', 'hello ', ['String', A]], '!']
-```
-
-Skipping empty pieces of text preserves every conversion.
-
 ## Results
 
-The result of a successful template evaluation is always a string. Evaluation or
-conversion failure propagates under
-[failure is one outcome](../../principles/failure/README.md): the
-graph construction order does not impose evaluation-count or source-order
-barriers on failing computations. Function conversion follows the
-[function-source representation exception](../../principles/function-text/README.md).
+A successful template evaluation always produces a string. If an expression
+inside it, or its conversion to a string, fails, the template fails
+([failure semantics](../../principles/failure/README.md)). A function is
+converted to its [function text](../../principles/function-text/README.md).
 
 ### `String` and `+` Differ for Objects
 
@@ -123,7 +113,7 @@ break`;                  // "line\nbreak"
 ## Outputs
 
 Every template is FunctionalScript source syntax, a template without
-substitutions included; cooking does not classify it as JSON or DataJS.
+substitutions included.
 
 | Output | What it writes |
 |--------|----------------|
