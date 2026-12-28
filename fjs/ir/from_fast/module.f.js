@@ -1364,6 +1364,9 @@ const lowerConstant = ({ functions, imports, constants, prepared, closureOf, rep
     return okThen(constantOf)(typeOf(scope.ir)(o))
 }
 
+/** A refusal `first` of D1's decisions, and `second`, the one without D1: both, D1's first, or one that is the same both ways. @type {(first: string, second: string) => string} */
+const refusedTwice = (first, second) => second === first ? first : `${first}; without D1: ${second}`
+
 
 /** The module's own constants that a term reads. @type {(t: Term) => readonly string[]} */
 const reads = collect(t => t[0] === 'constant' && t[1] === 'self' ? [t[2]] : [])
@@ -1680,7 +1683,13 @@ const lowerLoops = (signatures, runtime) => ({ statements, exit }, imports) => {
      * @type {(state: readonly [ById<_Lowered>, Prepared], definition: readonly [BindingId, Value], k: number) => readonly [ById<_Lowered>, Prepared]}
      */
     const addConstant = ([before, view], [b, v], k) => {
-        const made = lowerConstant(viewing(view), captureIn(before), importOf)(`#c${k}`, v)
+        const context = viewing(view)
+        /** @type {(c: _Context) => Result<readonly [string, ConstantOf<Term>], string>} */
+        const lowering = c => lowerConstant(c, captureIn(before), importOf)(`#c${k}`, v)
+        const first = lowering(context)
+        // One that D1's decisions refuse takes the rules without D1, as a function does.
+        const second = first[0] === 'ok' || represented === null ? first : lowering({ ...context, represent: noObjects })
+        const made = first[0] === 'ok' || second[0] === 'ok' ? second : error(refusedTwice(first[1], second[1]))
         return [idSet(before, b, made), made[0] === 'error' ? view : extend(view, [[made[1][0], made[1][1].type]])]
     }
     const constantsOf = defined.flatMap(([b, g]) => g[0] === 'constant' ? [/** @type {const} */ ([b, g[1]])] : [])
@@ -1740,7 +1749,7 @@ const lowerLoops = (signatures, runtime) => ({ statements, exit }, imports) => {
             if (represented === null || !([...lowered, ...helpers].some(([k]) => k === key) || at(key)(closureEntries) !== null)) { return error(first) }
             // A refusal without D1 too names both, D1's first.
             const second = again()
-            return second[0] === 'ok' || second[1] === first ? second : error(`${first}; without D1: ${second[1]}`)
+            return second[0] === 'ok' ? second : error(refusedTwice(first, second[1]))
         }
         /** The functions of `entries` that the lowering makes, and why it refuses the first that it does, or `null`. @type {(entries: readonly (readonly [string, FastFunction, Signature, BindingId | null])[]) => readonly [readonly _Reading<Fn>[], string | null]} */
         const lowerAll = entries => {
