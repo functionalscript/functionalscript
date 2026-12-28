@@ -95,6 +95,7 @@ export const proof = {
         const ir = assertNotNullish(generated.jobs['ir-self-compile'])
         const irRuns = ir.steps.map(step => step.run ?? '')
         const irAt = irRuns.indexOf(irPrepare)
+        /** @type {readonly string[]} */
         const irSteps = [irPrepare, ...irWrites.map(write => `mise exec -- ${write}`), irCompare]
         assertStructurallySame(irRuns.slice(irAt, irAt + 7), [...irSteps, 'mise exec -- npm start ci report ir-self-compile'])
         assert(ir.steps.slice(irAt, irAt + 6).every(step => step.if === "steps.init.outputs.hit-ir-self-compile != 'true'"))

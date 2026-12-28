@@ -8,6 +8,7 @@ import { assert, assertEq, assertStructurallySame } from '../../asserts/module.f
 import { compare, irSelfCompileJob, irSelfCompileJobId, irSelfCompileSteps, prepare, writes } from './module.f.js'
 import { images, jobTimeout } from '../config/module.f.js'
 
+/** @type {readonly string[]} */
 const steps = [prepare, ...writes.map(write => `env ${write}`), compare]
 
 export const proof = /** @type {const} */ ({
