@@ -83,7 +83,7 @@ const steps = (heapModule, arrayModule, stringModule, trusting) => {
     const host = /** @type {Record<string, (...args: readonly bigint[]) => unknown>} */ (/** @type {unknown} */ (h.imports))
     /** @type {(name: 'length' | 'unit') => (...args: readonly bigint[]) => unknown} */
     const viaStrings = name => (...args) => isIrStringBits(args[0]) ? /** @type {(...args: readonly bigint[]) => unknown} */ (/** @type {unknown} */ (s[name]))(...args) : host[name](...args)
-    const imports = { 'fjs:l0': { ...h.imports, length: viaStrings('length'), unit: viaStrings('unit'), concat: s.concat }, 'fjs:ir/heap': heap }
+    const imports = /** @type {const} */ ({ 'fjs:l0': { ...h.imports, length: viaStrings('length'), unit: viaStrings('unit'), concat: s.concat }, 'fjs:ir/heap': heap })
     const a = /** @type {{
         readonly forget: (v: bigint) => number
         readonly keep: (v: bigint) => bigint
@@ -141,6 +141,7 @@ const steps = (heapModule, arrayModule, stringModule, trusting) => {
         return admitted(text)
     }
     const before = live?.()
+    /** @type {readonly string[]} */
     const texts = [
         'abc', 'abd', 'ab', 'abcd', 'abcdefgh', 'abcdefghi', 'abcdefghj', 'xbcdefghi', 'caf\u00e9 au lait', 'caf\u00ea au lait',
         '\u00ff\u00ff\u00ff', '\u00ff\u0100\u00ff', '\u00fe\u00ff\u00ff', 'abc\u0100', 'abc\u00ff', 'a\ud800b', 'a\udc00b', 'a\ud83d\ude00b',
@@ -190,6 +191,7 @@ const steps = (heapModule, arrayModule, stringModule, trusting) => {
         return own(s.concat(own(admitted(text.slice(0, 1))), own(admitted(text.slice(1)))))
     })
     // the length, `===` and `<` are of the units, across every pair of forms
+    /** @type {readonly (readonly bigint[])[]} */
     const forms = [wide, byConcat, bySubstring, dirtyWide, dirtyNarrow]
     texts.forEach((x, i) => texts.forEach((y, j) => forms.forEach(fx => forms.forEach(fy => {
         assertEq(s.length(fx[i]), x.length)
@@ -208,7 +210,7 @@ const steps = (heapModule, arrayModule, stringModule, trusting) => {
     // refuses; the mark is no part of a count, and a new string of more than the most units is out of memory
     {
         const [w, p] = word(wide[0])
-        const most = 0x1FFF_FFE8
+        const most = /** @type {const} */ (0x1FFF_FFE8)
         view().setUint32(p, (0x8000_0000 | most) >>> 0, true)
         assertEq(a.host_units_length(wide[0]), most)
         assertEq(s.length(wide[0]), most)

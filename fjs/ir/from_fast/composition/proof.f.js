@@ -21,9 +21,9 @@ export const proof = {
         assertEq(unfitting({ ...selected, heap: ordinary }), 'checked Any requires Heap.type_of, which paged heap does not provide as an exported function')
         const { heap } = selected
         /** @type {string} */
-        const missing = 'checked Any requires Heap.type_of, which checked paged heap does not provide as an exported function'
+        const missing = /** @type {const} */ ('checked Any requires Heap.type_of, which checked paged heap does not provide as an exported function')
         /** @type {string} */
-        const incompatible = 'checked Any requires Heap.type_of, but checked paged heap exports it with an incompatible signature'
+        const incompatible = /** @type {const} */ ('checked Any requires Heap.type_of, but checked paged heap exports it with an incompatible signature')
         /** @param {typeof heap.module} module */
         const why = module => unfitting({ ...selected, heap: { ...heap, module } })
         assertEq(why({ ...heap.module, exports: heap.module.exports.filter(k => k !== 'type_of') }), missing)
@@ -92,7 +92,7 @@ export const proof = {
     // answers no other composition; and the components of two records, put together by hand, do not fit: the
     // type that String defines is not the one that Any defines, by the layout of a static block
     records: () => {
-        const [stock, narrow] = [components({}), components({ strings: 'narrow' })]
+        const [stock, narrow] = /** @type {const} */ ([components({}), components({ strings: 'narrow' })])
         assertEq(fitting(stock), null)
         const other = /** @type {const} */ ('String defines another type any than Any does')
         assertEq(unfitting({ ...stock, string: narrow.string }), other)
