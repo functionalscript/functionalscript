@@ -13,6 +13,7 @@
  */
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { setFlagsFromString } from 'node:v8'
 import { exitCode } from '../../../effects/node/module.f.js'
 import { runNodeEffect } from '../../../effects/node/module.mjs'
 import { contractFactory, keepFunction } from './module.mjs'
@@ -50,6 +51,11 @@ const stepped = (e, release) => {
 
 const file = process.argv[2]
 if (file === undefined) { throw new Error('usage: node fjs/ir/host/js/run.mjs FILE ARGS...') }
+const engine = 'Bun' in globalThis ? 'bun' : 'Deno' in globalThis ? 'deno' : 'node'
+// V8 inlines few of a large binary's many small functions by default. With more of them inlined, the compiler builds
+// itself about a tenth faster (compiler-wasm.md, "Self-compile"). V8 reads the flags when it compiles a function, so
+// they are set before the binary is.
+if (engine === 'node') { ['--wasm-inlining-budget=60000', '--wasm-inlining-factor=12'].forEach(flag => setFlagsFromString(flag)) }
 const start = performance.now()
 const compiled = new WebAssembly.Module(readFileSync(file))
 const compiledAt = performance.now()
@@ -64,7 +70,7 @@ const options = {
     env: { ...process.env },
     std: {},
     packageRoot: toPosix(fileURLToPath(new URL('../../../..', import.meta.url))),
-    engine: 'Bun' in globalThis ? 'bun' : 'Deno' in globalThis ? 'deno' : 'node',
+    engine,
 }
 const input = host.own(options)
 const main = /** @type {(x: bigint) => bigint} */ (api.main)
