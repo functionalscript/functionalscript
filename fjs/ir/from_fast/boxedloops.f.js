@@ -98,3 +98,28 @@ export const flagged = a => {
     }
     return [seen, anyOf]
 }
+
+/**
+ * Returns before the end of the body, of a boolean, a number, a bigint, a
+ * constant and a value of unknown type, which no one type but `any` holds:
+ * each is boxed as it leaves.
+ *
+ * @type {(o: any, k: any) => unknown}
+ */
+export const exits = (o, k) => {
+    let p = o
+    if (k !== undefined) {
+        if (o === k) { return true }
+        if (typeof o === 'number') { return 7 }
+        if (typeof o === 'string') { return 5n }
+        if (o === null) { return null }
+        p = [typeof o]
+    }
+    return p
+}
+
+/** The same function inlined where its answer is not the function's own. @type {(o: any, k: any) => unknown} */
+export const exitsInside = (o, k) => {
+    const g = exits(o, k)
+    return [g, exits(k, o)]
+}

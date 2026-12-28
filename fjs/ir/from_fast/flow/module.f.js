@@ -12,6 +12,7 @@
  * @import { BindingId, Block, Entry, Exit, Item, Loop, Statement, Value } from '../../../js/ast/types.ts'
  * @import { ArmOf, ConstantOf, Interface, LoopParamOf, Term, Type } from '../../types.ts'
  * @import { AstImport } from '../../../compiler/ast/types.ts'
+ * @import { RefMap } from '../../../types/ref_map/types.ts'
  * @import { _FirstCast, _Global, _Import, _Sourced, _LowerBlock, _LowerStatement, _LoweredTerm, _LowerValue, _Meaning, _Part, _Scope, _Started, _Tail } from '../types.ts'
  */
 
@@ -21,7 +22,7 @@ import { exitTypes, joinTypes, typeOf } from '../../check/module.f.js'
 import { opType } from '../../check/operators/module.f.js'
 import { fits, ifType, loopType, withLabels, withLocals } from '../../check/scope/module.f.js'
 import { any, func, kinds, object, string } from '../../l0/module.f.js'
-import { block, bool, br, call, cast, constant, eq, equal, exact, f64, false_, get, if_, let_, lit, loop, lt, make, match, n, ne, never, next, not, only, product, return_, someTerm, terms, throw_, true_, u } from '../../module.f.js'
+import { block, bool, br, call, cast, collect, constant, eq, equal, exact, f64, false_, get, if_, let_, lit, loop, lt, make, match, n, ne, never, next, not, only, product, return_, someTerm, terms, throw_, true_, u, walked } from '../../module.f.js'
 import { asAny, boolean, depthAfter, isAny, isFloat, numbered, numberOps, numberPath, numeric } from '../numbers/module.f.js'
 import { bindTerm, casts, depthHint, getOf, isPure, isSpread, l1Of, linking, lowerThen, okDeep, okTyped, pure, refuse, settled, signatureOf, standsFor, typeAt, typeHint, values, wantedOf, withoutType } from '../scope/module.f.js'
 import { objectBuilderOf, objectBuilt } from '../spread/module.f.js'
@@ -29,6 +30,7 @@ import { arities } from '../../runtime/containers/module.f.js'
 import { show } from '../../print/module.f.js'
 import { structurallySame } from '../../../types/object/structurally_same/module.f.js'
 import { localOf } from '../view/module.f.js'
+import { empty as noRefs } from '../../../types/ref_map/module.f.js'
 
 /** A count in a message: `one parameter`, `2 values`. @type {(k: number, noun: string) => string} */
 export const count = (k, noun) => k === 1 ? `one ${noun}` : `${k} ${noun}s`
@@ -380,12 +382,34 @@ export const outOf = label => `${label}.out`
 /** Whether a term has a `br` to `label`. @type {(label: string) => (t: Term) => boolean} */
 const leavesTo = label => someTerm(t => t[0] === 'br' && t[1] === label)
 
+/** What a value of the type `t` boxes as; one that never is has nothing to box. @type {(t: Type, x: Term) => Term | null} */
+const exitBoxed = (t, x) => equal(t, never) ? x : asAny(t, x)
+
+/**
+ * `l`, which each `br` to the open label `out` may leave, with what each of
+ * those gives and what `l` does boxed as `asAny` boxes it, or `null` where
+ * it boxes one of them in no way. `ts` are their types, in the order of
+ * `exitTypes`.
+ *
+ * @type {(out: string, ts: readonly Type[], l: Term) => Term | null}
+ */
+const boxedExits = (out, ts, l) => {
+    const exits = collect(t => t[0] === 'br' && t[1] === out ? [t] : [])(l)
+    if ([...exits, l].some((x, k) => exitBoxed(ts[Number(k)], x) === null)) { return null }
+    const typeBy = exits.reduce((/** @type {RefMap} */ m, x, k) => m(x, ts[Number(k)])[1], noRefs)
+    const inner = walked((t, was) => t[0] === 'br' && t[1] === out
+        ? br(out, assertNotNullish(exitBoxed(/** @type {Type} */ (typeBy(was)[0]), t[2])))
+        : t)(l)
+    return exitBoxed(ts[Number(exits.length)], inner)
+}
+
 /**
  * A term that a `br` to the open label `out` may leave, `what` naming
  * those (a loop's `break`s before the end of its body, or the `return`s of
  * an inlined function before the end of its body): in the block of that
  * label, of the narrowest type that holds what each such `br` gives and
- * what the term does; any other term as it is.
+ * what the term does; any other term as it is. In a program, where no one
+ * type holds them, each is boxed, and the block is of `any`.
  *
  * @type {(scope: _Scope, out: string, what: string) => (l: Term) => _LoweredTerm}
  */
@@ -394,7 +418,9 @@ export const left = (scope, out, what) => l => {
     const [tag, ts] = exitTypes(withLabels(scope.ir, [[out, ['open']]]))(l, out)
     if (tag === 'error') { return error(ts) }
     const t = joinTypes(scope.ir)(ts)
-    return t === null ? refuse(scope)(`${what} give ${ts.map(show).join(', ')}, which no one type holds`) : okTyped(block(out, t, l), t)
+    if (t !== null) { return okTyped(block(out, t, l), t) }
+    const boxed = linking(scope) ? boxedExits(out, ts, l) : null
+    return boxed === null ? refuse(scope)(`${what} give ${ts.map(show).join(', ')}, which no one type holds`) : okTyped(block(out, any, boxed), any)
 }
 
 /**

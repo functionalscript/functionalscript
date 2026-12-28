@@ -587,8 +587,8 @@ export const proof = {
         assertEq(assertError(over({}, 'export const f = a => {\n    const g = x => x\n    return g ** g\n}', programRuntime)), 'f: ** is not in this slice')
         assertEq(assertError(over({}, "import { x } from './y.f.js'\nexport const f = a => b => x", programRuntime)), 'f: an import of ./y.f.js is not in this slice')
         assertEq(assertError(over({}, "import { x } from './y.f.js'\nconst g = () => x\nexport const f = () => g", programRuntime)), '#f0: an import of ./y.f.js is not in this slice')
-        // An export as a value is refused: its signature is not the code of a function value.
-        assertEq(assertError(over({}, 'export const g = a => a\nexport const f = a => g', programRuntime)), 'f: a function as a value is not in this slice')
+        // An export read as a value is the one constant of its lifted code, not its signature's.
+        assert(program('export const g = a => a\nexport const f = a => g').includes('self.#v0'))
     },
     // Slice 11c: a spread in an array, an object or the arguments of a call is
     // what L1's `toIterable` or `objectSpread` makes of it: an array's items pushed by one
