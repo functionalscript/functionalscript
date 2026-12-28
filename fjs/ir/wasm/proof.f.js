@@ -53,6 +53,15 @@ const op = (name, a, b, result) => {
     return body({ imports: [], functions: [['f', fn(params, result, t)]], exports: [] })
 }
 
+/** The instructions of `f() = trunc_sat(v)` to the range `t`. @type {(t: Int, v: number) => string} */
+const truncated = (t, v) => body({ imports: [], functions: [['f', fn([], t, trunc_sat(t, lit(f64, v)))]], exports: [] })
+
+/** The instructions of `f(x, y) = c ? x : y`. @type {(c: Term) => string} */
+const chosen = c => body({ imports: [], functions: [['f', fn([['x', u(8)], ['y', u(8)]], u(8), (x, y) => if_(c, x, y))]], exports: [] })
+
+/** The integers `0` and `1`. */
+const bit = int(0n, 1n)
+
 export const proof = {
     // Reused locals: the loops fixture takes fewer locals than each value's own.
     reused: () => {
@@ -146,29 +155,24 @@ export const proof = {
     },
     // `trunc_sat` of a literal is the integer that it saturates to.
     truncated: () => {
-        /** @type {(t: Int, v: number) => string} */
-        const of = (t, v) => body({ imports: [], functions: [['f', fn([], t, trunc_sat(t, lit(f64, v)))]], exports: [] })
-        assertEq(of(u(8), 3.9), 'i32.const 3')
-        assertEq(of(i(8), -3.9), 'i32.const -3')
-        assertEq(of(u(8), 300), 'i32.const 255')
-        assertEq(of(u(8), -1), 'i32.const 0')
-        assertEq(of(u(8), NaN), 'i32.const 0')
-        assertEq(of(int(5n, 9n), NaN), 'i32.const 5')
-        assertEq(of(i(64), Infinity), 'i64.const 9223372036854775807')
-        assertEq(of(i(64), -Infinity), 'i64.const -9223372036854775808')
+        assertEq(truncated(u(8), 3.9), 'i32.const 3')
+        assertEq(truncated(i(8), -3.9), 'i32.const -3')
+        assertEq(truncated(u(8), 300), 'i32.const 255')
+        assertEq(truncated(u(8), -1), 'i32.const 0')
+        assertEq(truncated(u(8), NaN), 'i32.const 0')
+        assertEq(truncated(int(5n, 9n), NaN), 'i32.const 5')
+        assertEq(truncated(i(64), Infinity), 'i64.const 9223372036854775807')
+        assertEq(truncated(i(64), -Infinity), 'i64.const -9223372036854775808')
     },
     // A bit is `1` where it is itself; one compared with a value that no literal gives is compared.
     bit: () => {
-        const bit = int(0n, 1n)
         assertEq(body({ imports: [], functions: [['f', fn([['x', bit]], bool, x => eq(x, n(1n)))]], exports: [] }), 'local.get 0')
         assertEq(op('eq', bit, int(1n, 1n), bool), 'local.get 0, local.get 1, i32.eq')
     },
     // A `match` of a constant is the arm that it takes.
     known: () => {
-        /** @type {(c: Term) => string} */
-        const of = c => body({ imports: [], functions: [['f', fn([['x', u(8)], ['y', u(8)]], u(8), (x, y) => if_(c, x, y))]], exports: [] })
-        assertEq(of(true_), 'local.get 0')
-        assertEq(of(eq(n(1n), n(2n))), 'local.get 1')
+        assertEq(chosen(true_), 'local.get 0')
+        assertEq(chosen(eq(n(1n), n(2n))), 'local.get 1')
     },
     // A product of one constant keeps its local, which `field` reads.
     constantField: () => assertEq(body({
