@@ -218,8 +218,12 @@ unsafe fn free_container(v: Internal) {
         match v.type_() {
             Type::Array => free_block(v.ptr(), len * size_of::<Internal>()),
             Type::Object => {
-                for slot in v.items::<[Internal; 2]>(len) {
-                    drop_string(slot[0]);
+                // Each key is read by its address, with no slice of the
+                // slots: a value among them may be a link by now, and the
+                // outermost container's is not the bytes of a value.
+                let slots = v.ptr().cast::<Internal>();
+                for i in 0..len {
+                    drop_string(slots.add(2 * i).read());
                 }
                 free_block(v.ptr(), len * size_of::<[Internal; 2]>());
             }
