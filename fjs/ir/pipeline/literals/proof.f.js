@@ -88,6 +88,10 @@ export const proof = {
         assertStructurallySame(border.list.map(x => x.offset % 2), [0, 0, 0, 0])
         assertEq(border.bytes.slice(12, 18).join(), [0xff, 0, 0, 1, 0xff, 0].join())
         assertEq(border.bytes.slice(18, 24).join(), [97, 0, 0, 0xd8, 98, 0].join())
+        // a header of 8 bytes with a length of 4: the four bytes past the length are zero, and the units follow them
+        const slotted = literalsOf(encodedAs({ header: 8n, length: 4n, unit: 1n }), ['abc', 'defgh'])
+        assertStructurallySame(slotted.list.map(x => x.offset), [0, 16])
+        assertEq(slotted.bytes.join(), [3, 0, 0, 0, 0, 0, 0, 0, 97, 98, 99, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 100, 101, 102, 103, 104].join())
         // the same literals in units of two bytes are blocks, the wide ones too
         const wide = literalsOf(encodedAs({ header: 4n, length: 4n, unit: 2n }), ['abc', 'ab\u0142', 'xy', 'de\u00ff', 'a\ud800b'])
         assertStructurallySame(wide.list.map(x => x.block), [true, true, false, true, true])

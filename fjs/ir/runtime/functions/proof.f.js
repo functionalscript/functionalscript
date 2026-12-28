@@ -74,6 +74,7 @@ export const proof = /** @type {const} */ ({
             first: p => or(p, n(8n)),
             unitAt: (p, i) => and(add(p, add(n(8n), rep.bytes(i))), n(0xFFFF_FFFFn)),
             head: (p, found) => found(n(0xFFFF_FFFFn), rep.length(p)),
+            hostUnits: (b, held) => or(rep.block(b, held), n(8n)),
         }
         // the comparisons of two blocks are the record's own terms, which this one leaves as String's are, so
         // they are the same in both

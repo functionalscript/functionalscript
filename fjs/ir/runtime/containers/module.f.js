@@ -143,12 +143,6 @@ export const arities = /** @type {const} */ ([0, 1, 2, 3])
 /** The code of a function value of `p` parameters, fixed: it borrows the function itself and each argument. @type {(p: number) => Code} */
 export const fixedCode = p => code([['borrow', func], ...arities.slice(0, p).map(() => /** @type {const} */ (['borrow', any]))], any)
 
-/** A handle of the Heap's root table. */
-const handle = u(32)
-
-/** The low 32 bits of a word. */
-const LOW = 0xFFFF_FFFFn
-
 /** A count of items that a block holds. */
 const items = int(0n, most)
 
@@ -539,7 +533,7 @@ const functionsOf = (rep, block, holder) => [
     // The units of the string `t`, of `len` units, written at `to`: a block's by one `copy`, and a short box's or
     // NaNVM's string's one by one.
     ['put_text', fn([['to', address], ['t', string], ['len', index]], unit, (to, t, len) => let_('tb', unseal(t), tb =>
-        if_(if_(call('self', 'isRef', [tb]), rep.isBlock(tb), false_), memoryOf('copy', [to, rep.first(call('Heap', 'check', [tb])), rep.bytes(len)]),
+        if_(if_(call('self', 'isRef', [tb]), rep.copies(tb), false_), memoryOf('copy', [to, rep.first(call('Heap', 'check', [tb])), rep.bytes(len)]),
             loop('put', [['u', index, n(0n)]], u_ => if_(lt(u_, len),
                 let_('put_unit', rep.store(past(to, rep.bytes(u_)), call('String', 'unit', [t, u_])), () =>
                     next('put', [['u', add(u_, n(1n))]])),
@@ -612,7 +606,7 @@ const functionsOf = (rep, block, holder) => [
     // The address of the first unit of a string of the IR's units, which the host reads from the memory, and their
     // count: a length past the most units is forged.
     ['host_units', fn([['s', any]], address, s => let_('ub', unseal(s), b =>
-        rep.first(rep.block(b, block(b)))))],
+        rep.hostUnits(b, block(b))))],
     ['host_units_length', fn([['s', any]], u(32), s => let_('lb', unseal(s), b =>
         let_('lp', rep.block(b, block(b)), ps =>
             let_('lu', rep.length(ps), len => if_(le(len, n(rep.most)), len, misuse('not a value'))))))],

@@ -36,6 +36,14 @@ export const proof = {
         assertStructurallySame(rep.load(p), call('Memory', 'load16', [p]))
         assertStructurallySame(rep.store(p, k), call('Memory', 'store16', [p, k]))
     },
+    // a string that came from elsewhere is read by its block: a unit by its place, with one copy of the memory
+    // where it is of the heap, since every block of the heap lies as a new one, and by a host from its first unit
+    elsewhere: () => {
+        assertStructurallySame(rep.unitOf(p), call('Memory', 'load16', [or(p, n(4n))]))
+        assertStructurallySame(rep.unitOf(p, k), call('Memory', 'load16', [and(add(or(p, n(4n)), shl(k, n(1n))), n(0xFFFF_FFFFn))]))
+        assertStructurallySame(rep.copies(p), isIrStringTerm(p))
+        assertStructurallySame(rep.hostUnits(p, k), or(rep.block(p, k), n(4n)))
+    },
     // which bits are a string's block is the box's to say
     kinds: () => {
         assertStructurallySame(rep.isBlock(p), isIrStringTerm(p))

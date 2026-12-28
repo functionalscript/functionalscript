@@ -5,7 +5,7 @@
  * @module
  */
 
-import type { Term } from '../../types.ts'
+import type { Module, Term } from '../../types.ts'
 
 /** Sergey's scalar short-string encodings. */
 export type ShortTag =
@@ -98,8 +98,25 @@ export type StringRep = {
      * a box answers them, or by `b` with none.
      */
     readonly block: (b: Term, held?: Term) => Term
-    /** A new string of `units` units, sealed from its first owner: its length and its units are not written yet. */
+    /**
+     * A new string of `units` units, sealed from its first owner: its length and its units are not written yet.
+     * `setLength`, `first`, `bytes`, `unitAt`, `load`, `store` and `unit` are of such a block, in the function
+     * that made it or that it was handed to for its writing. A string that came from elsewhere may lie
+     * otherwise, and is read by `length`, `unitOf`, `copies`, `alike`, `before`, `head`, `begins` and `hostUnits`.
+     */
     readonly fresh: (units: Term) => Term
+    /** The unit `i` of the block at `p` of any long string, or its first unit with no `i`. */
+    readonly unitOf: (p: Term, i?: Term) => Term
+    /**
+     * Whether the bits `b` of a reference are a long string of the heap whose units lie as `fresh`'s do, so
+     * that one copy of the memory from `first` of its block writes them into a block that `fresh` made.
+     */
+    readonly copies: (b: Term) => Term
+    /**
+     * The address at which a host reads the units of the long string of the bits `b`, two bytes each, low
+     * first, for as long as the string is: the Heap checks a block of its own by `held`, as `block` does.
+     */
+    readonly hostUnits: (b: Term, held: Term) => Term
     /** The length in units of the block at `p`. */
     readonly length: (p: Term) => Term
     /** The store of the length `units` of the block at `p`. */
@@ -137,4 +154,18 @@ export type StringRep = {
     readonly load: (at: Term) => Term
     /** The store of `unit` at the address `at`. */
     readonly store: (at: Term, unit: Term) => Term
+}
+
+/**
+ * What a representation with blocks of its own makes otherwise than the
+ * stock one, for String's module over the IR heap: the block of a `concat`
+ * of `total` units of the bits `x` and `y`, of the forms `fa` and `fb` and
+ * the lengths `la` and `lb`; the block of a `substring` of `k` units from
+ * `start` of the bits `x` of the form `f`; and the functions that those
+ * call.
+ */
+export type Made = {
+    readonly whole?: (total: Term, x: Term, fa: Term, la: Term, y: Term, fb: Term, lb: Term) => Term
+    readonly part?: (k: Term, x: Term, f: 0n | 1n, start: Term) => Term
+    readonly functions?: Module['functions']
 }

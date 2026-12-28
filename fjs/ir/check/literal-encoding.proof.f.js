@@ -52,13 +52,16 @@ export const proof = {
                 encoding: { carrier: 'i64', staticTag: staticOk, shortTags: [], unitShift: 0n, block } },
         }]] })
         for (const [length, unit] of /** @type {const} */ ([[4n, 2n], [4n, 1n], [8n, 2n], [8n, 1n]])) { assertOk(check(laid({ header: length, length, unit }))) }
-        const unlaid = "Bad: label's static literal block has a header that is its length, of 4 or 8 bytes, and units of 1 or 2"
+        // a header of 8 bytes takes a length of 4, and its other four bytes are zero
+        for (const unit of /** @type {const} */ ([1n, 2n])) { assertOk(check(laid({ header: 8n, length: 4n, unit }))) }
+        const unlaid = "Bad: label's static literal block has a length of 4 or 8 bytes in a header of as many or of 8, and units of 1 or 2"
         for (const [length, unit] of /** @type {const} */ ([[3n, 2n], [0n, 2n], [16n, 2n], [4n, 0n], [4n, 4n], [4n, 3n], [-4n, 2n]])) {
             assertEq(why(laid({ header: length, length, unit })), unlaid)
         }
-        // a header of 8 bytes with a length of 4 has four bytes that are no length
-        assertEq(why(laid({ header: 8n, length: 4n, unit: 2n })), unlaid)
-        assertEq(why(laid({ header: 4n, length: 8n, unit: 2n })), unlaid)
+        // no other header: one that is shorter than its length, and one that is longer than 8 bytes or than its length by other than four
+        for (const [header, length] of /** @type {const} */ ([[4n, 8n], [12n, 4n], [16n, 4n], [16n, 8n], [6n, 4n], [0n, 4n], [-8n, 4n], [0x1_0000_0008n, 4n]])) {
+            assertEq(why(laid({ header, length, unit: 2n })), unlaid)
+        }
         for (const staticTag of [0x8n, 0x8000_0000n]) {
             assertEq(why(importing({ abi: 'test', functions: [], types: [['label', {
                 variants: ['text'], carrier: 'i64', literal: { variant: 'text', module: 'Maker', member: 'make',
