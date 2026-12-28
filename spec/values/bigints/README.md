@@ -4,6 +4,9 @@
 export default [0n, 34n, -34n];
 ```
 
+A `bigint` represents an integer of arbitrary precision, with the same semantics
+as JavaScript's `BigInt`. Unlike a number, it holds every integer exactly.
+
 A `bigint` is written as a number's integer part, `0` or digits not starting with
 `0`, followed directly by a lowercase `n`:
 
