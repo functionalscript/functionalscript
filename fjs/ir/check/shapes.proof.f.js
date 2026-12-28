@@ -90,6 +90,11 @@ const narrowWord = body => ({
 })
 
 export const proof = {
+    // a type's tests are well formed, or the module that defines it is refused
+    tests: () => {
+        assertOk(checkPlain(hookedWord({ kind: 'tag', tests: [['string', 3n, 0n, true]] }, [])))
+        assertEq(assertError(checkPlain(hookedWord({ kind: 'tag', tests: [['text', 3n, 0n, true]] }, []))), "W.word's tests: text is no variant of the type")
+    },
     // a pack that the rule of today takes is taken where the shapes hold its word, and refused where they do not
     packs: () => {
         assertEq(takes(shapes, text, seal(text, n(s1))), true)

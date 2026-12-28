@@ -682,6 +682,14 @@ export const proof = {
         const none = { ...tagging, defines: { ...defines, types: [[cell[0], { ...cell[1], shapes: { owners: [[3n, 2n]], made: [], free: [] } }]] } }
         assertEq(print(none).split('\n').slice(2, 6).join('\n'), ['        kind: tag, carrier: i64', '        owner: 0x3/0x2', '        made: none', ''].join('\n'))
     },
+    // The tests that tell a variant by its word come last, a line for each, `not` where the word must differ.
+    tests: () => {
+        const defines = assertNotNullish(tagging.defines)
+        const [name, cell] = defines.types[0]
+        /** @type {Module} */
+        const tested = { ...tagging, defines: { ...defines, types: [[name, { ...cell, tests: [['small', 0xFFn, 1n, true], ['big', 0xFFn, 1n, false]] }]] } }
+        assertEq(print(tested).split('\n').slice(2, 6).join('\n'), ['        kind: tag, carrier: i64', '        test small: 0xff/0x1', '        test big: not 0xff/0x1', ''].join('\n'))
+    },
     // A type that the module defines, whose kind is a function of its own.
     tagging: () => assertEq(print(tagging), [
     'define T',

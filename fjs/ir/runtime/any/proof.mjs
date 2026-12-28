@@ -23,9 +23,12 @@ import { assert, assertEq, assertOk } from '../../../asserts/module.f.js'
 import { write } from '../../../media/wasm/binary/write/module.f.js'
 import { emit } from '../../wasm/module.f.js'
 import { hostOf } from '../../wasm/testlib.mjs'
-import { IR_STRING, STATIC_STRING } from '../box/module.f.js'
+import { EMPTY, EXP, FALSE, IR_STRING, NAN, NULL, SHORT_BIGINT, STATIC_STRING, TRUE, UNDEFINED } from '../box/module.f.js'
+import { boxOf as referenceOf } from '../claims/module.f.js'
+import { kinds } from '../../l0/module.f.js'
+import { patterns } from '../string/short.f.js'
 import { counted, module as release } from '../heap/module.f.js'
-import { checkedWithHeap, withHeap } from './module.f.js'
+import { checkedWithHeap, hostKinds, stringNibbles, withHeap, wordTests } from './module.f.js'
 import { byAddress } from '../heap/testlib.mjs'
 import { readyOf, wasmChecked } from '../../pipeline/module.f.js'
 
@@ -134,7 +137,27 @@ const agrees = ({ any, h }) => {
     assertEq(h.live().length, 0)
 }
 
+/** Words of each kind that Any with long strings alone holds: numbers at the edges of their range, scalars, strings and bigints with every bit of a field set and with none. */
+const words = [
+    0n, 1n, 2n, 3n, 0x3FF8_0000_0000_0000n, EXP - 1n, EXP, EXP | (1n << 63n), 0x8000_0000_0000_0000n, NAN,
+    UNDEFINED, NULL, FALSE, TRUE, EMPTY,
+    ...patterns.flatMap(([, mask, value]) => [value, value | (0xFFFF_FFFF_FFFF_FFFFn ^ mask)]),
+    SHORT_BIGINT, SHORT_BIGINT | 0x800F_FFFF_FFFF_FFFEn,
+    IR_STRING, box(0xFFFF_FFF8), STATIC_STRING, STATIC_STRING | 0xFFFF_FFF8n, referenceOf(8n), referenceOf(8n) | 0xFFFF_FFFCn,
+]
+
 export const proof = {
+    // The tests of a word that Any declares answer as its `kind` does: one variant passes, the one that `kind` names.
+    wordTests: () => {
+        const { any } = load(plainAny, releaseArena)
+        const tests = wordTests([...hostKinds, ...stringNibbles])
+        for (const w of words) {
+            const passed = kinds.filter(v => tests.some(([variant, mask, value, equal]) => variant === v && ((w & mask) === value) === equal))
+            assertEq(passed.join(), kinds[any.kind(BigInt.asIntN(64, w))])
+        }
+        assertEq(withHeap.defines?.types[0][1].tests?.length, tests.length)
+        assertEq(checkedWithHeap.defines?.types[0][1].tests, undefined)
+    },
     staticKind: () => {
         for (const compiled of [plainAny, checkedAny]) {
             const { any, heap } = load(compiled, debugArena)

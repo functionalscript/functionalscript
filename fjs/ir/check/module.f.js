@@ -129,7 +129,7 @@ import { count, isFloat, opType } from './operators/module.f.js'
 import { inOrder, kindCall, lateReads, unordered } from './order/module.f.js'
 import { hostRename, memory, ref } from '../l0/module.f.js'
 import { shortBigintPack, stringPack } from './pack/module.f.js'
-import { undeclared, unfree, unowned } from './known/module.f.js'
+import { undeclared, unfree, unowned, untestable } from './known/module.f.js'
 import { list, of as namesOf } from '../names/module.f.js'
 
 /** Locals of a function: names to types, without parameter modes. @type {(params: readonly Param[]) => OrderedMap<Type>} */
@@ -1724,8 +1724,10 @@ const misdefined = (m, own) => {
         const b = show(bits)
         const copies = copy ?? []
         const why = undeclared(d)
+        const untested = untestable(d)
         return literal?.module === own ? `${t}: the module that defines it does not make its literals`
             : why !== null ? `${t}'s shapes: ${why}`
+            : untested !== null ? `${t}'s tests: ${untested}`
             : (dup === undefined) !== (drop === undefined) ? `${t} names ${dup === undefined ? 'a drop and no dup' : 'a dup and no drop'}, and a counted type names both`
             : dup === undefined && copy !== undefined ? `${t} names copy variants, and only a counted type has them`
             : copies.some((v, k) => !variants.includes(v) || copies.indexOf(v) !== k) ? `${t}'s copy variants are its variants, each once`
