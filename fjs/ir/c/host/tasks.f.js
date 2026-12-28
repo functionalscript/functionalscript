@@ -70,6 +70,7 @@ const shares = x => `${x.own === x.again[0]} ${x.own === x.again[1][0]}`
  * @type {(old: readonly unknown[]) => (k: number) => readonly [RefMap, readonly (readonly unknown[])[]]}
  */
 const mapped = old => k => {
+    /** @type {readonly (readonly unknown[])[]} */
     const keys = [...generate(40, i => [k, i]), old]
     return [keys.reduce((/** @type {RefMap} */ map, key, i) => map(key, `${i} of the task ${k}`)[1], empty), keys]
 }
