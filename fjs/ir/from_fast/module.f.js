@@ -1697,9 +1697,14 @@ const lowerLoops = (signatures, runtime, plain) => ({ statements, exit }, import
         const lowering = c => lowerConstant(c, captureIn(before), importOf)(`#c${k}`, v)
         const [preferred, other] = plain ? [withoutD1, context] : [context, withoutD1]
         const first = lowering(preferred)
-        const second = first[0] === 'ok' || represented === null ? first : lowering(other)
-        const made = first[0] === 'ok' || second[0] === 'ok' ? second : error(refusedTwice(first[1], second[1]))
-        return [idSet(before, b, made), made[0] === 'error' ? view : extend(view, [[made[1][0], made[1][1].type]])]
+        const [firstTag, firstValue] = first
+        const second = firstTag === 'ok' || represented === null ? first : lowering(other)
+        const [secondTag, secondValue] = second
+        const made = firstTag === 'ok' || secondTag === 'ok' ? second : error(refusedTwice(firstValue, secondValue))
+        const [tag, value] = made
+        if (tag === 'error') { return [idSet(before, b, made), view] }
+        const [name, { type }] = value
+        return [idSet(before, b, made), extend(view, [[name, type]])]
     }
     const constantsOf = defined.flatMap(([b, g]) => g[0] === 'constant' ? [/** @type {const} */ ([b, g[1]])] : [])
     const [done, view] = constantsOf.reduce(addConstant, [null, extend(prepare(ir.functions, ir.imports, null), sharedTypes)])
@@ -1758,7 +1763,8 @@ const lowerLoops = (signatures, runtime, plain) => ({ statements, exit }, import
             if (represented === null || !([...lowered, ...helpers].some(([k]) => k === key) || at(key)(closureEntries) !== null)) { return error(first) }
             // A refusal without D1 too names both, D1's first.
             const second = again()
-            return second[0] === 'ok' ? second : error(refusedTwice(first, second[1]))
+            const [tag, value] = second
+            return tag === 'ok' ? second : error(refusedTwice(first, value))
         }
         /** The functions of `entries` that the lowering makes, and why it refuses the first that it does, or `null`. @type {(entries: readonly (readonly [string, FastFunction, Signature, BindingId | null])[]) => readonly [readonly _Reading<Fn>[], string | null]} */
         const lowerAll = entries => {

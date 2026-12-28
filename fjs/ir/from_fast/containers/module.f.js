@@ -141,7 +141,8 @@ const objectOf = (lowerValue, scope, entries) => {
     // each level, which is exponential in the depth.
     if (linking(scope) && scope.represent?.(entries) === 'object') {
         const object = built()
-        if (object[0] === 'ok' || object[1] !== unboxed) { return object }
+        const [tag, value] = object
+        if (tag === 'ok' || value !== unboxed) { return object }
     }
     // Peek each field as a sibling term (same scope): decide record vs Containers
     // before `settled` binds any of them.
