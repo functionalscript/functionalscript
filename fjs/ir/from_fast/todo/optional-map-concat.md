@@ -1,7 +1,7 @@
 ## Optional calls of `map`, `concat` and most other methods are refused
 
 **Priority:** P3
-**Status:** open; the refusal is kept by choice (R10 of [refusals.md](../../../../doc/sasha-gil/ir/refusals.md))
+**Status:** open
 
 ### Problem
 
@@ -26,7 +26,9 @@ The witnesses, recorded in
 Until [#4812](https://github.com/functionalscript/functionalscript/pull/4812)
 these calls went through L1's `get`, which reads own properties only, and
 answered `undefined` on an array. The refusal replaced that silent wrong
-answer. [`optguard.proof.f.js`](../optguard.proof.f.js) pins it.
+answer and is kept by choice
+(R10 of [refusals.md](../../../../doc/sasha-gil/ir/refusals.md)).
+[`optguard.proof.f.js`](../optguard.proof.f.js) pins it.
 
 ### Proposal
 
