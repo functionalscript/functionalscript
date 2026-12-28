@@ -27,7 +27,7 @@
  * @import { BindingId, Block, Entry, Function as FastFunction, Item, Key, Loop, Step, Value } from '../../../js/ast/types.ts'
  * @import { OrderedMap } from '../../../types/ordered_map/types.ts'
  * @import { List } from '../../../types/list/types.ts'
- * @import { Fact, Kind, Reason, Report, Represented, SiteFact, SiteReport, Solved } from './types.ts'
+ * @import { Fact, Reason, Report, Represented, SiteFact, SiteReport, Solved } from './types.ts'
  * @import { RefMap } from '../../../types/ref_map/types.ts'
  */
 
@@ -37,6 +37,7 @@ import { reverse } from '../../../types/list/module.f.js'
 import { union as sortedUnion } from '../../../types/sorted_set/module.f.js'
 import { cmp } from '../../../types/string/module.f.js'
 import { empty as emptyRefMap } from '../../../types/ref_map/module.f.js'
+import { calledFrom, defaultBudget, defaultDepth, exportsOf, kindOf, nestLimit, newIn } from './bodies/module.f.js'
 
 /** The value that stands for everything the analysis does not know: no site ever justifies a product through it. @type {string} */
 export const top = '⊤'
@@ -53,9 +54,6 @@ export const slotOf = (site, key) => `${site}.${key}`
 /** A node of a context: `name` itself in the root context. @type {(name: string, ctx: string) => string} */
 export const inContext = (name, ctx) => ctx === '' ? name : `${name}@${ctx}`
 
-/** The context of a call at `path` from `ctx`: its last `k` calls. @type {(k: number, ctx: string, path: string) => string} */
-export const calledFrom = (k, ctx, path) => k === 0 ? '' : [...(ctx === '' ? [] : ctx.split('|')), path].slice(-k).join('|')
-
 /** The path of FAST that a path of a context names. @type {(path: string) => string} */
 export const literalOf = path => {
     const i = path.indexOf('§')
@@ -67,16 +65,6 @@ const prefixOf = ctx => ctx === '' ? '' : `${ctx}§`
 
 /** The result node of a function that the lowering inlines, in a context. @type {(f: string, ctx: string) => string} */
 const resultNode = (f, ctx) => inContext(`${f}.result`, ctx)
-
-/** The kind of a field's value that a site's literal shows, or `unknown`. @type {(v: Value) => Kind} */
-const kindOf = v => typeof v === 'number' ? 'number'
-    : typeof v === 'string' ? 'string'
-    : typeof v === 'boolean' ? 'boolean'
-    : typeof v === 'bigint' ? 'bigint'
-    : v === null ? 'null'
-    : v === undefined ? 'undefined'
-    : v instanceof Array && v[0] === 'object' ? 'site'
-    : 'unknown'
 
 /** Every `[k, v]` of a value of FAST that is an object or an array, own properties in order. @type {(x: unknown) => readonly unknown[]} */
 const childrenOf = x => x instanceof Array ? x : typeof x === 'object' && x !== null ? Object.values(x) : []
@@ -609,24 +597,6 @@ const grouped = xs => {
 const ptsOf = (pts, n) => at(n)(pts) ?? []
 
 /**
- * The strings of `xs` that `old` does not hold, in their order: both are
- * sorted, so one pass over the two finds them.
- *
- * @type {(old: readonly string[], xs: readonly string[]) => readonly string[]}
- */
-const newIn = (old, xs) => {
-    if (old.length === 0) { return xs }
-    /** @type {List<string>} */
-    let found = null
-    let i = 0
-    for (const x of xs) {
-        while (i < old.length && cmp(old[Number(i)])(x) < 0) { i = i + 1 }
-        if (i >= old.length || old[Number(i)] !== x) { found = { first: x, tail: found } }
-    }
-    return toArray(reverse(found))
-}
-
-/**
  * `xs` added to `n`'s set, `n` queued for the next round where it grew,
  * and `src` the first source of each site new there.
  *
@@ -729,9 +699,6 @@ export const solve = (facts, budget) => {
 }
 
 /** @typedef {readonly [string, Reason, string, string]} Found A site that must be an object, why, where, and what that is. */
-
-/** How deep `compatible` follows the fields that hold sites: a deeper nest is incompatible. @type {number} */
-const nestLimit = 4
 
 
 /** What field `k` of two sites may hold, together. @type {(pts: OrderedMap<readonly string[]>, a: Fact, b: Fact, k: string) => readonly string[]} */
@@ -892,24 +859,6 @@ export const pathTo = (solved, site, node) => {
         k = k + 1
     }
     return path
-}
-
-/** The default length of the call strings: one inlined call (k = 1). @type {number} */
-export const defaultDepth = 1
-
-/** The default number of steps that the solver may take before every literal of the module is made an object. @type {number} */
-export const defaultBudget = 50_000_000
-
-/**
- * The bindings that a module exports by name: the values of its exit's
- * object that are bindings.
- *
- * @type {(module: Block) => readonly BindingId[]}
- */
-const exportsOf = ({ exit }) => {
-    const v = exit[0] === 'yield' ? exit[1][0] : undefined
-    const entries = v instanceof Array && v[0] === 'object' ? v[1] : []
-    return entries.flatMap(x => x[0] === ':' && x[2] instanceof Array && x[2][0] === 'ref' ? [x[2][1]] : [])
 }
 
 /**

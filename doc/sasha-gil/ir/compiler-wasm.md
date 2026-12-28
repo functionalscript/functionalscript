@@ -387,7 +387,7 @@ module 6.0 MB, from 15.9 MB. `--inline-limit N` starts each function at
 ## Self-compile
 
 `--out FILE` saves the binary that the rounds made, and
-[compiler-wasm.run.mjs](compiler-wasm.run.mjs) runs it as the stable CLI:
+[run.mjs](../../../fjs/ir/host/js/run.mjs) runs it as the stable CLI:
 it instantiates the binary, runs its `init`, calls `main` with the CLI's
 options and runs the effect that `main` answers. A self-compile builds the
 compiler, has that binary compile `fjs/stable.f.js`, and compares the
@@ -395,7 +395,7 @@ output with the JavaScript compiler's, byte for byte:
 
 ```sh
 node doc/sasha-gil/ir/compiler-wasm.mjs --out compiler.wasm --cli fjs/stable.f.js
-node doc/sasha-gil/ir/compiler-wasm.run.mjs compiler.wasm compile fjs/stable.f.js wasm.f.js
+node fjs/ir/host/js/run.mjs compiler.wasm compile fjs/stable.f.js wasm.f.js
 node fjs/fjs.mjs compile fjs/stable.f.js js.f.js
 cmp wasm.f.js js.f.js
 ```
