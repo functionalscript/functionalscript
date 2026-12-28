@@ -8,6 +8,8 @@ export default [
 ];
 ```
 
+An array is an ordered, immutable collection of values, indexed from zero.
+
 An array:
 
 - may be empty;
