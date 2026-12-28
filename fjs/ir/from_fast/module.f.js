@@ -1330,7 +1330,7 @@ const lowerClosure = ({ functions, imports, constants, prepared, closureOf, fram
  *
  * @type {(context: _Context, capture: (b: BindingId) => Result<_Meaning, string>, importOf: (v: Value) => _Import | null) => (name: string, v: Value) => Result<readonly [string, ConstantOf<Term>], string>}
  */
-const lowerConstant = ({ functions, imports, constants, prepared, closureOf, trusted }, capture, importOf) => (name, v) => {
+const lowerConstant = ({ functions, imports, constants, prepared, closureOf, represent, trusted }, capture, importOf) => (name, v) => {
     /** @type {_Scope} */
     const scope = {
         ir: { name, locals: [], functions, imports, constants, prepared },
@@ -1346,6 +1346,7 @@ const lowerConstant = ({ functions, imports, constants, prepared, closureOf, tru
         building: [],
         module: ofModule(imports, capture),
         closureOf,
+        represent,
         trusted,
     }
     const x = withoutType(value(scope, v))
@@ -1362,6 +1363,9 @@ const lowerConstant = ({ functions, imports, constants, prepared, closureOf, tru
     const constantOf = ot => mapOk(() => /** @type {const} */ ([name, { type: ot, value: o }]))(readOf(ot))
     return okThen(constantOf)(typeOf(scope.ir)(o))
 }
+
+/** A refusal `first` of D1's decisions, and `second`, the one without D1: both, D1's first, or one that is the same both ways. @type {(first: string, second: string) => string} */
+const refusedTwice = (first, second) => second === first ? first : `${first}; without D1: ${second}`
 
 
 /** The module's own constants that a term reads. @type {(t: Term) => readonly string[]} */
@@ -1504,9 +1508,16 @@ const withoutBracketBody = s => s.split('bracket.body.').join('')
  * lowered again without D1, by the lowering's own rules. A round keeps what
  * the one before it made that does not call what it refused.
  *
- * @type {(signatures: Readonly<Record<string, Signature>>, runtime: _LowerRuntime) => (fast: Block, imports: readonly AstImport[]) => Result<_Made, string>}
+ * A constant takes D1's decisions, and the rules without D1 where those
+ * refuse it. Where D1 makes a constant `any`, such as a field of a literal
+ * that another function makes an object, and the module is refused, it is
+ * lowered once more with the constants the other way round, `plain`: each
+ * by the rules without D1, which keep the field's type, and by D1's
+ * decisions where those refuse it.
+ *
+ * @type {(signatures: Readonly<Record<string, Signature>>, runtime: _LowerRuntime, plain: boolean) => (fast: Block, imports: readonly AstImport[]) => Result<_Made, string>}
  */
-const lowerLoops = (signatures, runtime) => ({ statements, exit }, imports) => {
+const lowerLoops = (signatures, runtime, plain) => ({ statements, exit }, imports) => {
     const table = Object.entries(signatures)
     const exports = exit[0] === 'yield' && exit[1].length === 1 ? exit[1][0] : null
     if (!(exports instanceof Array) || exports[0] !== 'object') { return error('a module that yields no object of exports is not in this slice') }
@@ -1557,16 +1568,6 @@ const lowerLoops = (signatures, runtime) => ({ statements, exit }, imports) => {
     if (chosen[0] === 'error') { return chosen }
     const lowered = chosen[1]
     const exportedBy = firstBy(bindingsOf(lowered))
-    // an export of a function that another export before it names, and that one
-    const [again] = lowered.flatMap(x => {
-        const [name, , , binding] = x
-        const first = binding === null ? x : assertNotNullish(idGet(exportedBy, binding))
-        return first === x ? [] : [/** @type {const} */ ([name, first[0]])]
-    })
-    if (again !== undefined) {
-        const [name, first] = again
-        return error(`${name} exports the same function as ${first}`)
-    }
     // In a program, a function of the module that calls itself and that it does not export is a function of the IR, `#h0` first, of `any` alone: its copies would never end.
     /** @type {readonly (readonly [string, FastFunction, Signature, BindingId | null])[]} */
     const helpers = l1 === null ? [] : defined
@@ -1597,14 +1598,10 @@ const lowerLoops = (signatures, runtime) => ({ statements, exit }, imports) => {
         const body = bodies[0]
         return body === undefined || bodies.some(f => f === undefined) ? [] : [/** @type {const} */ ([id, helperCode(id, body, arrayBuilderOf(interfaces))])]
     })
-    const helperFunctions = fromEntries(helpers.map(([k, f]) => /** @type {const} */ ([k, f])))
-    // A recursive module helper has both a direct call target and a single
-    // shared function value. Export signatures and recursive groups do not.
+    // A function of a program that is a function of the IR has a direct call target and, where a term reads it as a
+    // value, the one constant that holds its value, as each other function of the module does.
     /** @type {_Context['functionOf']} */
-    const functionOf = (name, f) => {
-        const helper = f.group === undefined && at(name)(helperFunctions) === f
-        return ['function', name, helper ? assertNotNullish(closureOf(f)).shared : null]
-    }
+    const functionOf = (name, f) => ['function', name, closureOf(f)?.shared ?? null]
     // The functions of the module that have one value, by the constant that holds it: a term asks at each constant that it reads.
     const sharedClosures = fromEntries(closures.flatMap(c => c[1].shared === null ? [] : [/** @type {const} */ ([c[1].shared, c])]))
     /** What the constant `name` stands for where it is the one value of a function of the module. @type {(name: string) => _Meaning | null} */
@@ -1679,8 +1676,21 @@ const lowerLoops = (signatures, runtime) => ({ statements, exit }, imports) => {
      * @type {(state: readonly [ById<_Lowered>, Prepared], definition: readonly [BindingId, Value], k: number) => readonly [ById<_Lowered>, Prepared]}
      */
     const addConstant = ([before, view], [b, v], k) => {
-        const made = lowerConstant(viewing(view), captureIn(before), importOf)(`#c${k}`, v)
-        return [idSet(before, b, made), made[0] === 'error' ? view : extend(view, [[made[1][0], made[1][1].type]])]
+        const context = viewing(view)
+        /** @type {_Context} */
+        const withoutD1 = { ...context, represent: noObjects }
+        /** @type {(c: _Context) => Result<readonly [string, ConstantOf<Term>], string>} */
+        const lowering = c => lowerConstant(c, captureIn(before), importOf)(`#c${k}`, v)
+        const [preferred, other] = plain ? [withoutD1, context] : [context, withoutD1]
+        const first = lowering(preferred)
+        const [firstTag, firstValue] = first
+        const second = firstTag === 'ok' || represented === null ? first : lowering(other)
+        const [secondTag, secondValue] = second
+        const made = firstTag === 'ok' || secondTag === 'ok' ? second : error(refusedTwice(firstValue, secondValue))
+        const [tag, value] = made
+        if (tag === 'error') { return [idSet(before, b, made), view] }
+        const [name, { type }] = value
+        return [idSet(before, b, made), extend(view, [[name, type]])]
     }
     const constantsOf = defined.flatMap(([b, g]) => g[0] === 'constant' ? [/** @type {const} */ ([b, g[1]])] : [])
     const [done, view] = constantsOf.reduce(addConstant, [null, extend(prepare(ir.functions, ir.imports, null), sharedTypes)])
@@ -1739,7 +1749,8 @@ const lowerLoops = (signatures, runtime) => ({ statements, exit }, imports) => {
             if (represented === null || !([...lowered, ...helpers].some(([k]) => k === key) || at(key)(closureEntries) !== null)) { return error(first) }
             // A refusal without D1 too names both, D1's first.
             const second = again()
-            return second[0] === 'ok' || second[1] === first ? second : error(`${first}; without D1: ${second[1]}`)
+            const [tag, value] = second
+            return tag === 'ok' ? second : error(refusedTwice(first, value))
         }
         /** The functions of `entries` that the lowering makes, and why it refuses the first that it does, or `null`. @type {(entries: readonly (readonly [string, FastFunction, Signature, BindingId | null])[]) => readonly [readonly _Reading<Fn>[], string | null]} */
         const lowerAll = entries => {
@@ -1786,7 +1797,10 @@ const lowerLoops = (signatures, runtime) => ({ statements, exit }, imports) => {
         // linkBrackets moves export bodies to `bracket.body.*`; refuse under the export's own name.
         return linked[0] === 'ok' ? ok({ module: linked[1], made: functions, ...(represented === null ? {} : { d1: represented.stats }) }) : blamed(linked[1], reached)
     }
-    return round([], null)
+    const result = round([], null)
+    if (result[0] === 'ok' || plain || represented === null || !made.some(([, { type }]) => isAny(type) && type[3] === null)) { return result }
+    const other = lowerLoops(signatures, runtime, true)({ statements, exit }, imports)
+    return other[0] === 'ok' ? other : result
 }
 
 /**
@@ -1805,7 +1819,7 @@ export const lowerMade = (signatures, runtime = null) => (fast, imports = []) =>
     const typed = stringSet(Object.keys(signatures))
     // Only a program exports what the table does not name, and so a value.
     const module = runtime?.l1 === undefined ? fast : valueExports(k => contains(k)(typed))(fast)
-    return lowerLoops(signatures, runtime)(apart(forOfLoops(module)), imports)
+    return lowerLoops(signatures, runtime, false)(apart(forOfLoops(module)), imports)
 }
 
 /**
