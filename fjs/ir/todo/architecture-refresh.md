@@ -5,6 +5,9 @@
 
 The owner approved a documentation refresh on 2026-12-14. Current descriptions, approved direction, unfinished tasks and historical evidence must be distinguishable after NoRust.
 
+The 2026-12-28 refresh slice covers the current architecture checkpoint
+and evidence for declared-shapes steps 3–4; no production code changes.
+
 ### Tasks
 
 - [ ] Audit current documentation against an integrated baseline of the relevant open PRs; distinguish merged behavior from pending changes.
