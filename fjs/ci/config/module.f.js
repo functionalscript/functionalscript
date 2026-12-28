@@ -30,7 +30,7 @@ export const typescript = /** @type {const} */({
     version: '7.1.2',
 })
 
-export const rust = '1.100.1'
+export const rust = '1.101.0'
 
 /**
  * The toolchain of the Miri check, the one check that needs a nightly: Miri
