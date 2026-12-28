@@ -237,7 +237,7 @@ export const proof = {
         assertEq(why({ ...fa, g: signature([['a', f64]], f64) }, fast('export const g = a => a\nexport const f = a => g(...a)')), 'f: a spread argument is not in this slice')
         assertEq(why({ ...fa, g: signature([['a', f64]], f64) }, fast('export const g = a => a\nexport const f = a => g("s")')), noString)
         assertEq(why({ ...fa, g: signature([['a', f64]], f64) }, fast('export const g = a => a\nexport const f = a => g')), 'f: a function as a value is not in this slice')
-        assertEq(why(fa, fast('export const f = a => { const s = Math.sqrt; return s(a) + s }')), 'f: a function as a value is not in this slice')
+        assertEq(why(fa, fast('export const f = a => { const s = Math.sqrt; return s(a) + s }')), 'f: Math.sqrt is not in this slice')
         assertEq(why(fa, fast('export const f = a => Math.floor(a)')), 'f: Math.floor is not in this slice')
         assertEq(why(fa, fast('export const f = a => BigInt(a)')), 'f: BigInt is not in this slice')
         // A leaf that the lowering binds no body to is refused by its name: the language has none today, so this one is made up.
@@ -1243,7 +1243,7 @@ export const proof = {
             'export f',
             '',
         ].join('\n'))
-        assertEq(why(fa, fast('const root = Math.sqrt\nexport const f = a => root')), 'f: a function as a value is not in this slice')
+        assertEq(why(fa, fast('const root = Math.sqrt\nexport const f = a => root')), 'f: Math.sqrt is not in this slice')
         // `undefined` and `null` are constants of Any, which the module imports and borrows, and so is one that a function captures.
         assertEq(irOver(only([['v', any]], any), 'import { NUMBER, kind } from "../l0/module.f.js"\nexport const f = v => kind(v) === NUMBER ? v : undefined'), [
             'fn f(v: any) -> any =',

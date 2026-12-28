@@ -70,6 +70,7 @@ far more, gives only the functions that the slices name as subjects so far
 | `v.x`, `o[0]` of sealed `any` (not array-only at a number) | `self.get(v, "x")` / `self.get(o, from_f64(0))` where the table names `get`; otherwise refused |
 | a `number`, a `bigint`, a `boolean` | a `lit` of `f64c`, a `lit` of its own range, a variant of `bool` |
 | a `bigint` literal where a value of `any` is wanted, and a `bigint` that no 64-bit word holds | `Native.stringToBigInt("<its decimal text>")`, [L1's native row](#l1s-native-rows), which makes the value of `any` |
+| `+`, `-`, `*`, `/` and the negation of `bigint`s in a program | L1's body, each operand boxed: the range of the IR's answer may be one that nothing boxes, or a word may not hold it |
 | `+`, `-`, `*`, `/`, `<`, `<=` | `add`, `sub`, `mul`, `div`, `lt`, `le` |
 | `a % b`, `a >> b`, `a & b` of two floats | `Native.numberRemainder(a, b)`, `Native.numberShiftRight(a, b)`, `Native.numberAnd(a, b)`, [L1's native rows](#l1s-native-rows) |
 | `a > b`, `a >= b` | `lt(b, a)`, `le(b, a)`, with `a` bound to a local first where it does something |

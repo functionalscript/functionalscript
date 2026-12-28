@@ -1000,6 +1000,8 @@ const named = (lowerValue, scope, m) => {
         : m[0] === 'closure' ? ok(get(m[2]))
         : m[0] === 'module' ? shared(lowerValue, scope, m[1])
         : m[0] === 'static' ? lowerValue(scope, /** @type {Value} */ ([m[1]]))
+        // `Math.abs` or `Math.sqrt` under another name
+        : m[0] === 'op' ? lowerValue(scope, m[1] === 'abs' ? ['Math.abs'] : ['Math.sqrt'])
         : no('a function as a value is not in this slice')
 }
 
@@ -1071,12 +1073,12 @@ const value = (scope, v) => {
         case '-': {
             /** @type {(t: Type, x: Term) => Term | null} */
             const negative = (t, x) => t[0] === 'int' ? sub(n(0n), x) : isFloat(t) ? neg(x) : null
-            return v.length === 3 ? viaL1(value, scope, 'subtract', numeric, [v[1], v[2]], inOrder(sub)) ?? binary(value, scope, sub, v[1], v[2])
-                : viaL1(value, scope, 'negate', numeric, [v[1]], (xs, ts) => pickedOf(scope, '-', ts[0], xs[0], negative)) ?? unary(value, scope, '-', v[1], negative)
+            return v.length === 3 ? viaL1(value, scope, 'subtract', floats, [v[1], v[2]], inOrder(sub)) ?? binary(value, scope, sub, v[1], v[2])
+                : viaL1(value, scope, 'negate', floats, [v[1]], (xs, ts) => pickedOf(scope, '-', ts[0], xs[0], negative)) ?? unary(value, scope, '-', v[1], negative)
         }
         // `+x`: a float as it is, and L1's `toNumber` of the operand boxed, which throws for a bigint as `+` does.
         case '+': {
-            return v.length === 3 ? viaL1(value, scope, 'add', numeric, [v[1], v[2]], inOrder(add)) ?? binary(value, scope, add, v[1], v[2])
+            return v.length === 3 ? viaL1(value, scope, 'add', floats, [v[1], v[2]], inOrder(add)) ?? binary(value, scope, add, v[1], v[2])
                 : viaL1(value, scope, 'toNumber', floats, [v[1]], (xs, ts) => pickedOf(scope, '+', ts[0], xs[0], floatItself)) ?? unary(value, scope, '+', v[1], floatItself)
         }
         case '!': {
@@ -1126,8 +1128,8 @@ const value = (scope, v) => {
             return viaL1(value, scope, 'toString', ts => equal(ts[0], string) || equal(ts[0], func), [v[1]],
                 (xs, ts) => equal(ts[0], string) ? ok(xs[0]) : no('the text of a function that a program makes is not in this slice')) ?? no('String is not in this slice')
         }
-        case '*': { return viaL1(value, scope, 'multiply', numeric, [v[1], v[2]], inOrder(mul)) ?? binary(value, scope, mul, v[1], v[2]) }
-        case '/': { return viaL1(value, scope, 'divide', numeric, [v[1], v[2]], inOrder(div)) ?? binary(value, scope, div, v[1], v[2]) }
+        case '*': { return viaL1(value, scope, 'multiply', floats, [v[1], v[2]], inOrder(mul)) ?? binary(value, scope, mul, v[1], v[2]) }
+        case '/': { return viaL1(value, scope, 'divide', floats, [v[1], v[2]], inOrder(div)) ?? binary(value, scope, div, v[1], v[2]) }
         case '%': { return viaL1(value, scope, 'remainder', floats, [v[1], v[2]], remainderRow) ?? rowOf(value, '%', 'numberRemainder', scope, [v[1], v[2]]) }
         case '>>': { return viaL1(value, scope, 'shiftRight', floats, [v[1], v[2]], shiftRightRow) ?? rowOf(value, '>>', 'numberShiftRight', scope, [v[1], v[2]]) }
         case '&': { return viaL1(value, scope, 'bitwiseAnd', floats, [v[1], v[2]], andRow) ?? rowOf(value, '&', 'numberAnd', scope, [v[1], v[2]]) }
