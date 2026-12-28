@@ -21,7 +21,7 @@ use crate::vm::{
 /// The `count` values a block holds, seen where it holds them: the items of
 /// an array and the captured values of a function. A constant's block and a
 /// counted one are these same views; a counted block also owns them, which
-/// only [`release_values`] acts on.
+/// only [`destroy_container`] acts on.
 ///
 /// # Safety
 ///
@@ -104,7 +104,7 @@ pub(super) unsafe fn drop_array(v: Internal) {
     // SAFETY: by the caller's contract.
     unsafe {
         if last(v) {
-            destroy_array(v);
+            destroy_container(v);
         }
     }
 }
@@ -119,7 +119,7 @@ pub(super) unsafe fn drop_object(v: Internal) {
     // SAFETY: by the caller's contract.
     unsafe {
         if last(v) {
-            destroy_object(v);
+            destroy_container(v);
         }
     }
 }
@@ -134,14 +134,12 @@ pub(in crate::vm) unsafe fn drop_function(v: Internal) {
     // SAFETY: by the caller's contract.
     unsafe {
         if last(v) {
-            destroy_function(v);
+            destroy_container(v);
         }
     }
 }
 
-/// Frees the block of `v` and lets go of what it holds, by its type. Each
-/// arm ends in a call that takes this function's place on the stack, so a
-/// value nested in another takes one frame for each level.
+/// Frees the block of `v` and lets go of what it holds, by its type.
 ///
 /// # Safety
 ///
@@ -151,11 +149,8 @@ unsafe fn destroy(v: Internal) {
     // SAFETY: by the caller's contract; each type frees the block it lays out.
     unsafe {
         match v.type_() {
-            Type::String => free_block(v.ptr(), v.len() as usize * size_of::<u16>()),
-            Type::BigInt => free_block(v.ptr(), v.len() as usize * size_of::<u64>()),
-            Type::Array => destroy_array(v),
-            Type::Object => destroy_object(v),
-            Type::Function => destroy_function(v),
+            Type::String | Type::BigInt => free_leaf(v),
+            Type::Array | Type::Object | Type::Function => destroy_container(v),
             Type::Undefined | Type::Null | Type::Boolean | Type::Number => {
                 unreachable!("a scalar points at no block")
             }
@@ -163,71 +158,136 @@ unsafe fn destroy(v: Internal) {
     }
 }
 
-/// Lets go of the `count` values at `data`, each of any type, and frees
-/// the block of `bytes` they are the start of. Each value was moved into
-/// the block as an owner and gives up its reference here.
+/// Frees the block of a string or a bigint, which holds no value.
 ///
 /// # Safety
 ///
-/// `data` is a counted block of `bytes` that nothing keeps, and starts
-/// with `count` values.
+/// `v` is a counted string or bigint whose block nothing keeps any more.
 #[inline]
-unsafe fn destroy_values(data: *const u8, count: usize, bytes: usize) {
-    // SAFETY: by the caller's contract.
-    unsafe {
-        for &item in core::slice::from_raw_parts(data.cast::<Internal>(), count) {
-            internal_drop(item);
-        }
-        free_block(data, bytes);
+unsafe fn free_leaf(v: Internal) {
+    let unit = if matches!(v.type_(), Type::String) {
+        size_of::<u16>()
+    } else {
+        size_of::<u64>()
+    };
+    // SAFETY: by the caller's contract; a string's block is its `len` code
+    // units and a bigint's its `len` words.
+    unsafe { free_block(v.ptr(), v.len() as usize * unit) }
+}
+
+/// Where a container holds its values: the first of them, and how many
+/// values apart one is from the next. An array's items and a function's
+/// captured values follow one another; an object's values each follow a key.
+///
+/// # Safety
+///
+/// `v` is a counted array, object or function.
+#[inline]
+unsafe fn value_slots(v: Internal) -> (*mut Internal, usize) {
+    let first = v.ptr().cast_mut().cast::<Internal>();
+    if matches!(v.type_(), Type::Object) {
+        // SAFETY: an object's slot is a key and then a value.
+        (unsafe { first.add(1) }, 2)
+    } else {
+        (first, 1)
     }
 }
 
-/// # Safety
-///
-/// `v` is a counted array whose block nothing keeps any more.
-#[inline(never)]
-unsafe fn destroy_array(v: Internal) {
-    let len = v.len() as usize;
-    // SAFETY: an array's block is its `len` items.
-    unsafe { destroy_values(v.ptr(), len, len * size_of::<Internal>()) }
-}
-
-/// A key is a string, so it is let go of in line, with no type to find
-/// and nothing to nest; only a value can be another block.
+/// Frees the block of a container whose values are let go of already, and
+/// what else it holds: an object's keys, a function group's members. Neither
+/// holds a value, so this never nests.
 ///
 /// # Safety
 ///
-/// `v` is a counted object whose block nothing keeps any more.
-#[inline(never)]
-unsafe fn destroy_object(v: Internal) {
+/// `v` is a counted array, object or function whose block nothing keeps,
+/// and none of its values is owned any more.
+#[inline]
+unsafe fn free_container(v: Internal) {
     let len = v.len() as usize;
-    // SAFETY: an object's block is its `len` slots, a key and a value each.
+    // SAFETY: by the caller's contract; each type frees the block it lays out.
     unsafe {
-        let slots = v.items::<[Internal; 2]>(len);
-        // Values and then keys: each loop makes one kind of call, which
-        // keeps one thing fewer in a frame each level of nesting has.
-        for slot in slots {
-            internal_drop(slot[1]);
+        match v.type_() {
+            Type::Array => free_block(v.ptr(), len * size_of::<Internal>()),
+            Type::Object => {
+                for slot in v.items::<[Internal; 2]>(len) {
+                    drop_string(slot[0]);
+                }
+                free_block(v.ptr(), len * size_of::<[Internal; 2]>());
+            }
+            Type::Function => free_block(v.ptr(), function::drop_members(v)),
+            _ => unreachable!("only a container holds values"),
         }
-        for slot in slots {
-            drop_string(slot[0]);
-        }
-        free_block(v.ptr(), len * size_of::<[Internal; 2]>());
     }
 }
 
+/// The container a block is emptied for, where the block keeps it: a slot
+/// holds a value or this, and no container is the outermost one's.
+type Link = Option<Internal>;
+
+const _: () = assert!(size_of::<Link>() == size_of::<Internal>());
+
+/// Lets go of the values of a container and frees its block, and so on for
+/// each container among them that nothing else keeps, however deep they
+/// nest, in no more stack than this one frame and no memory but the blocks
+/// being freed.
+///
+/// A block is emptied from its last value to its first. A value that is a
+/// container kept by nothing else is emptied before the rest of the block
+/// it was in. The way back is kept in that outer block, which nothing reads
+/// any more: its header holds the position of the value, in place of the
+/// count that is over, and the slot the value was read from holds the
+/// container the outer block is itself emptied for.
+///
 /// # Safety
 ///
-/// `v` is a counted function whose block nothing keeps any more.
+/// `v` is a counted array, object or function whose block nothing keeps any
+/// more.
 #[inline(never)]
-unsafe fn destroy_function(v: Internal) {
-    // SAFETY: a function's block starts with its `len` captured values.
-    unsafe { destroy_values(v.ptr(), v.len() as usize, function::drop_members(v)) }
+unsafe fn destroy_container(v: Internal) {
+    let mut current = v;
+    let mut position = v.len() as usize;
+    let mut up: Link = None;
+    // SAFETY: by the caller's contract `current` is a container nothing
+    // keeps, and so is each container this moves to: a value whose last
+    // reference its block gave up, or the block a link was written for. The
+    // values at and after `position` are let go of, and those before it are
+    // owned.
+    unsafe {
+        let (mut slots, mut step) = value_slots(current);
+        loop {
+            while position > 0 {
+                position -= 1;
+                let slot = slots.add(position * step);
+                let item = slot.read();
+                if !last(item) {
+                    continue;
+                }
+                match item.type_() {
+                    Type::String | Type::BigInt => free_leaf(item),
+                    // nothing to empty, so no way back to keep
+                    _ if item.len() == 0 => free_container(item),
+                    _ => {
+                        slot.cast::<Link>().write(up);
+                        value::set_position(current.ptr(), position);
+                        up = Some(current);
+                        current = item;
+                        position = item.len() as usize;
+                        (slots, step) = value_slots(current);
+                    }
+                }
+            }
+            free_container(current);
+            let Some(outer) = up else { return };
+            current = outer;
+            position = value::position(current.ptr());
+            (slots, step) = value_slots(current);
+            up = slots.add(position * step).cast::<Link>().read();
+        }
+    }
 }
 
-/// Frees a block, out of line and last: the check of its layout would
-/// otherwise take room in every frame that lets go of a block's values,
-/// which a deeply nested value has one of for each level.
+/// Frees a block, out of line: the check of its layout is kept out of the
+/// places a value dies.
 ///
 /// # Safety
 ///
@@ -236,4 +296,126 @@ unsafe fn destroy_function(v: Internal) {
 unsafe fn free_block(data: *const u8, bytes: usize) {
     // SAFETY: by the caller's contract.
     unsafe { free(data, bytes) }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::vm::{
+        Any, Nullish, String, ToAny, ToArray, ToObject,
+        internal::value::references,
+        test::{
+            deep::{DEPTH, nested_arrays, nested_objects, small_stack},
+            function::returns,
+        },
+    };
+
+    fn null() -> Any {
+        Nullish::Null.to_any()
+    }
+
+    fn text(s: &str) -> Any {
+        String::from_utf8(s).to_any()
+    }
+
+    /// `leaf` in `depth` closures, each capturing the one before.
+    fn nested_closures(depth: usize, leaf: Any) -> Any {
+        (0..depth).fold(leaf, |a, _| returns(a))
+    }
+
+    #[test]
+    fn deep_arrays() {
+        small_stack(|| drop(nested_arrays(DEPTH, null())));
+    }
+
+    #[test]
+    fn deep_objects() {
+        small_stack(|| drop(nested_objects(DEPTH, text("leaf"))));
+    }
+
+    #[test]
+    fn deep_closures() {
+        small_stack(|| drop(nested_closures(DEPTH, null())));
+    }
+
+    /// An array in an object in a closure, over and over.
+    #[test]
+    fn deep_mixed() {
+        small_stack(|| {
+            drop((0..DEPTH).fold(null(), |a, _| {
+                returns(
+                    [(String::from_utf8("a"), [a].to_array().to_any())]
+                        .to_object()
+                        .to_any(),
+                )
+            }));
+        });
+    }
+
+    /// The nesting is the first value of each block, a middle one and the
+    /// last, among values that are no container and containers that nest no
+    /// further, so the way back is kept at every position.
+    #[test]
+    fn deep_among_siblings() {
+        small_stack(|| {
+            let leaves = || [text("x"), null()].to_array().to_any();
+            let first = (0..DEPTH).fold(null(), |a, _| {
+                [a, text("s"), leaves(), [].to_array().to_any()]
+                    .to_array()
+                    .to_any()
+            });
+            let middle = (0..DEPTH).fold(null(), |a, _| {
+                [leaves(), text("s"), a, null(), leaves()]
+                    .to_array()
+                    .to_any()
+            });
+            let last = (0..DEPTH).fold(null(), |a, _| {
+                [
+                    (String::from_utf8("a"), leaves()),
+                    (String::from_utf8("b"), text("s")),
+                    (String::from_utf8("c"), a),
+                ]
+                .to_object()
+                .to_any()
+            });
+            drop([first, middle, last].to_array());
+        });
+    }
+
+    /// Each block holds two deep values, so a block is come back to and
+    /// left again.
+    #[test]
+    fn two_deep_children() {
+        small_stack(|| {
+            let depth = DEPTH / 100;
+            drop((0..100).fold(null(), |a, _| {
+                [
+                    nested_arrays(depth, null()),
+                    a,
+                    nested_objects(depth, null()),
+                ]
+                .to_array()
+                .to_any()
+            }));
+        });
+    }
+
+    /// A value kept elsewhere is given up once by each block that holds it
+    /// and is not emptied.
+    #[test]
+    fn shared() {
+        small_stack(|| {
+            let shared = nested_arrays(DEPTH, text("kept"));
+            let count = || {
+                // SAFETY: `shared` is a counted array, alive here.
+                unsafe { references(shared.internal().ptr()) }
+            };
+            let holder = (0..DEPTH).fold(null(), |a, _| {
+                [shared.clone(), a, shared.clone()].to_array().to_any()
+            });
+            assert_eq!(count(), 1 + 2 * DEPTH);
+            drop(holder);
+            assert_eq!(count(), 1);
+            drop(shared);
+        });
+    }
 }

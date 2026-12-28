@@ -32,8 +32,16 @@ A value whose type is known where it dies has no type to find:
 `drop_function` are the same two tests and then that type's own code.
 `String`, `BigInt`, `Array`, `Object` and `Function` drop by theirs, and so
 does the key of an object's property, which is most often a constant and
-then costs its one test. A value nested in another takes one frame for
-each level, 48 bytes on x86-64.
+then costs its one test.
+
+A container nothing keeps is emptied in one frame, however deep its values
+nest. Its values are let go of from the last to the first. One that is a
+container kept by nothing else is emptied before the rest of the block it
+was in, and the way back is kept in that outer block, which nothing reads
+any more: its header holds the position of the value in place of the count,
+and the slot the value was read from holds the container the outer block is
+itself emptied for. So a drop takes no stack for the nesting and no memory
+but the blocks it frees.
 
 An array points at its items, each a value. Reading its length reads the
 value alone. An item of a constant array is itself a constant, and loading
@@ -50,6 +58,5 @@ member of the group by index. The group owns the code and the captured
 frame. Compiled code reads arguments and captures as views.
 [Function storage](../function/mod.rs)
 
-Dropping the last reference to a nested value can recursively release its
-children and overflow the stack. See [deep value drop](../../../todo/deep-value-drop.md)
-and [array traversal](../../../todo/array-deep-nesting.md).
+Reads that follow the nesting of a value are tracked in
+[array traversal](../../../todo/array-deep-nesting.md).
