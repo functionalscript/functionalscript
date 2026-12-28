@@ -137,3 +137,19 @@ export type _RepeatFrame = {
 
 /** A suspended rule, and the frames under it, the innermost first. */
 export type _Frame = _SequenceFrame | _VariantFrame | _RepeatFrame
+
+/** What one symbol settles alone, or `-1`: read from `ascii` for the code points it holds, asked of `other` for the rest. */
+export type _Settled = {
+    readonly ascii: readonly number[]
+    readonly other: (symbol: number) => number
+}
+
+/** A rule as a scan reads it: `settled` for a variant and for a repetition that may have a round. */
+export type _Scanned = { readonly shape: _Shape, readonly settled: _Settled | null }
+
+/** What a scan has left to match of a rule: a sequence from its item `index`, or a repetition after `index` rounds. */
+export type _ScanFrame = {
+    readonly rule: number
+    readonly index: number
+    readonly rest: _ScanFrame | null
+}

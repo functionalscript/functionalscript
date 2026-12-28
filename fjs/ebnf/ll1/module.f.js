@@ -23,10 +23,10 @@
  * @import { Ast, Children, Meta } from '../ast/types.ts'
  * @import { Rule } from '../types.ts'
  * @import { EmptyTagMap, RuleNameMap, RuleSet, RuleVisitor } from '../data/types.ts'
- * @import { FirstMap, Mapping, Parser, RewriteSet } from './types.ts'
+ * @import { FirstMap, Mapping, Parser, RewriteSet, Scanner } from './types.ts'
  * @import { List } from '../../types/list/types.ts'
  * @import { OrderedMap } from '../../types/ordered_map/types.ts'
- * @import { _FirstSets, _FirstState, _Follow, _Follows, _FollowWalk, _Frame, _Mapper, _Mappers, _Names, _Prepared, _Reach, _Repeat, _Shape } from './private.ts'
+ * @import { _FirstSets, _FirstState, _Follow, _Follows, _FollowWalk, _Frame, _Mapper, _Mappers, _Names, _Prepared, _Reach, _Repeat, _ScanFrame, _Scanned, _Settled, _Shape } from './private.ts'
  */
 
 import { assert, assertNotNullish } from '../../asserts/module.f.js'
@@ -39,6 +39,7 @@ import { error, ok } from '../../types/result/module.f.js'
 import { contains as visiting, empty as noNames, set as visit } from '../../types/string_set/module.f.js'
 import { _nullable as nullable, emptyTagMap, eofSymbol, isSymbol, matchRule, toData, validate } from '../data/module.f.js'
 import { bsearch } from '../../types/function/compare/module.f.js'
+import { start as tokenStart } from '../token_symbol/module.f.js'
 import { min as minNumber } from '../../types/number/min/module.f.js'
 import { fromBottom } from '../../types/stack_walk/module.f.js'
 import { empty as emptyMap, mapGet, mapHas, mapSet } from '../../types/map/module.f.js'
@@ -368,16 +369,24 @@ const selection = (firsts, otherwise) => {
     return symbol => runs[Number(search(mid => symbol < cuts[Number(mid)] ? -1 : 1))]
 }
 
+/** How many code points ASCII has, each less than that. */
+const asciiSize = 0x80
+
 /**
- * `f` of a symbol, its answers for the ASCII code points read from a table:
- * most of what a machine reads is ASCII, and each symbol asks several
- * times. The end of input is `-1`, which no table holds.
+ * `f` of a symbol, its answers read from a table for the ASCII code points,
+ * which are most of what a machine reads from a text, and for as many token
+ * symbols (`../token_symbol`), which are what it reads from a token stream:
+ * each symbol asks several times. The end of input is `-1`, which no table
+ * holds.
  *
  * @type {<T>(f: (symbol: number) => T) => (symbol: number) => T}
  */
 const tabled = f => {
-    const table = generate(0x80, f)
-    return symbol => symbol >= 0 && symbol < 0x80 ? table[Number(symbol)] : f(symbol)
+    const table = generate(asciiSize, f)
+    const tokens = generate(asciiSize, i => f(tokenStart + i))
+    return symbol => symbol >= 0 && symbol < asciiSize ? table[Number(symbol)]
+        : symbol >= tokenStart && symbol < tokenStart + asciiSize ? tokens[Number(symbol - tokenStart)]
+            : f(symbol)
 }
 
 /**
@@ -428,6 +437,20 @@ const emit = (mapper, node) => mapper === undefined ? node : mapper(/** @type {n
 const matched = /** @type {const} */ (-1)
 
 /**
+ * The rules a machine enters, and the entry's number, for a set already
+ * validated.
+ *
+ * @type {(ruleSet: RuleSet, empty: EmptyTagMap, entry: string, mappers: _Mappers, greedy: RangeSet) => readonly [readonly _Prepared[], number]}
+ */
+const analysed = (ruleSet, empty, entry, mappers, greedy) => {
+    const isNullable = nullable(empty)
+    const names = namesOf(reach(ruleSet)({ seen: noNames, order: null }, entry).order)
+    const first = firstMapOf(ruleSet, isNullable)(names).sets
+    checkFollow(ruleSet, first, isNullable, names, greedy)
+    return [prepare(ruleSet, isNullable, first, names, mappers), names.indexOf(entry)]
+}
+
+/**
  * The machine, for a set already validated. A match is a walk over an
  * explicit stack rather than a recursion: nesting depth grows with the
  * input, not the grammar, so a recursive matcher would overflow the JS
@@ -445,12 +468,7 @@ const matched = /** @type {const} */ (-1)
  * @type {(ruleSet: RuleSet, empty: EmptyTagMap, entry: string, mappers: _Mappers, greedy: RangeSet) => Parser<unknown, unknown>}
  */
 const build = (ruleSet, empty, entry, mappers, greedy) => {
-    const isNullable = nullable(empty)
-    const names = namesOf(reach(ruleSet)({ seen: noNames, order: null }, entry).order)
-    const first = firstMapOf(ruleSet, isNullable)(names).sets
-    checkFollow(ruleSet, first, isNullable, names, greedy)
-    const rules = prepare(ruleSet, isNullable, first, names, mappers)
-    const root = names.indexOf(entry)
+    const [rules, root] = analysed(ruleSet, empty, entry, mappers, greedy)
     return (symbols, start = 0) => {
         const { length } = symbols
         assert(isSafeInteger(start) && start >= 0 && start <= length, ['start outside the input', start, length])
@@ -651,6 +669,160 @@ export const parserRuleSet = (ruleSet, entry, greedy = empty) => {
 export const parser = (rule, set = [], greedy = empty) => {
     const [ruleSet, entry, names] = toData(rule)
     return /** @type {Parser<any, any>} */ (build(ruleSet, emptyTagMap(ruleSet), entry, mappersOf(names)(set), greedy))
+}
+
+/**
+ * What a scan does with one symbol where a variant or a repetition stands,
+ * when that symbol settles it alone: `f` of the branch the symbol selects,
+ * or `-1` where there is more to do than to take the symbol. A branch is
+ * selected by a symbol it begins with, so a set there accepts it: the only
+ * branch selected otherwise matches empty, and none asked about here does.
+ *
+ * @type {(shapes: readonly _Shape[], f: (shape: _Shape) => number) => (variant: number) => (symbol: number) => number}
+ */
+const settledBy = (shapes, f) => variant => {
+    const shape = shapes[Number(variant)]
+    if (shape.kind !== 'variant') { return () => -1 }
+    const { select } = shape
+    const answers = shape.branches.map(([, item]) => f(shapes[Number(item)]))
+    return symbol => {
+        const branch = select(symbol)
+        return branch === -1 ? -1 : answers[Number(branch)]
+    }
+}
+
+/** The answers for the ASCII code points beside the function they are of, for a loop that reads them itself. @type {(f: (symbol: number) => number) => _Settled} */
+const answersOf = f => ({ ascii: generate(asciiSize, f), other: f })
+
+/**
+ * The rules as a scan reads them. Beside the machine's shape: of a variant,
+ * the rule left to match once a symbol is taken, for the branches that are a
+ * symbol and one more rule; of a repetition, `1` for a symbol that is a
+ * round by itself.
+ *
+ * @type {(shapes: readonly _Shape[]) => readonly _Scanned[]}
+ */
+const scanned = shapes => {
+    const rest = settledBy(shapes, shape => {
+        if (shape.kind !== 'sequence' || shape.items.length !== 2) { return -1 }
+        return shapes[Number(shape.items[0])].kind === 'set' ? shape.items[1] : -1
+    })
+    const alone = settledBy(shapes, shape => shape.kind === 'set' ? 1 : -1)
+    return shapes.map((shape, rule) => {
+        if (shape.kind === 'variant') { return { shape, settled: answersOf(rest(rule)) } }
+        if (shape.kind !== 'repeat' || shape.max === 0) { return { shape, settled: null } }
+        const item = shapes[Number(shape.item)]
+        if (item.kind !== 'set') { return { shape, settled: answersOf(alone(shape.item)) } }
+        const { accepts } = item
+        return { shape, settled: answersOf(symbol => accepts(symbol) ? 1 : -1) }
+    })
+}
+
+/**
+ * {@link parser} without the tree: which branch a match of the rule took and
+ * where it ends, for a caller that reads what it matched from the input. It
+ * accepts what the parser accepts and fails where the parser fails.
+ *
+ * Nothing is built for a symbol, and the last item of a sequence is matched
+ * in the sequence's own place, so a rule that names itself last — the
+ * content of a comment, a symbol and then more content — is a loop with
+ * nothing kept, where the tree of it is as deep as the comment is long. A
+ * symbol of such a content, and one that is a whole round of a repetition,
+ * costs one look into a table.
+ *
+ * @type {(rule: Rule, greedy?: RangeSet) => Scanner}
+ */
+export const scanner = (rule, greedy = empty) => {
+    const [ruleSet, entry] = toData(rule)
+    const [prepared, root] = analysed(ruleSet, emptyTagMap(ruleSet), entry, noMappers, greedy)
+    const rules = scanned(prepared.map(({ shape }) => shape))
+    return (symbols, start = 0) => {
+        const { length } = symbols
+        assert(isSafeInteger(start) && start >= 0 && start <= length, ['start outside the input', start, length])
+        /** @type {(pos: number) => number} */
+        const symbolAt = pos => {
+            if (pos >= length) { return eofSymbol }
+            const symbol = symbols[Number(pos)]
+            if (!isSymbol(symbol)) { throw ['not a symbol', pos, symbol] }
+            return symbol
+        }
+        let pos = start
+        /** What is left to match after the rule being matched, the innermost first. @type {_ScanFrame | null} */
+        let stack = null
+        /** @type {string | null} */
+        let tag = null
+        let rule = root
+        while (true) {
+            const { shape, settled } = rules[Number(rule)]
+            if (shape.kind === 'variant') {
+                if (tag !== null && settled !== null && pos < length) {
+                    const { ascii, other } = settled
+                    const symbol = symbols[Number(pos)]
+                    const next = ascii[Number(symbol)] ?? other(symbolAt(pos))
+                    if (next !== -1) {
+                        pos += 1
+                        // content that goes on as itself is read to its end here
+                        if (next === rule) {
+                            while (pos < length && ascii[Number(symbols[Number(pos)])] === rule) { pos += 1 }
+                        }
+                        rule = next
+                        continue
+                    }
+                }
+                const branch = pos <= length ? shape.select(symbolAt(pos)) : shape.otherwise
+                if (branch === -1) { return error(minNumber(pos, length)) }
+                const [name, item] = shape.branches[Number(branch)]
+                if (tag === null) { tag = name }
+                rule = item
+                continue
+            }
+            if (shape.kind === 'set') {
+                if (pos > length || !shape.accepts(symbolAt(pos))) { return error(minNumber(pos, length)) }
+                pos += 1
+            } else if (shape.kind === 'sequence') {
+                if (shape.items.length !== 0) { stack = { rule, index: 0, rest: stack } }
+            } else {
+                stack = { rule, index: 0, rest: stack }
+            }
+            // the next rule to match, out of the innermost frame that has one
+            rule = matched
+            while (rule === matched) {
+                if (stack === null) { return ok([tag, minNumber(pos, length)]) }
+                /** @type {_ScanFrame} */
+                const { rule: suspended, index, rest } = stack
+                const { shape, settled } = rules[Number(suspended)]
+                if (shape.kind === 'sequence') {
+                    const { items } = shape
+                    let at = index
+                    // a symbol of the sequence is read here, with no rule to enter
+                    while (at < items.length) {
+                        const { shape: item } = rules[Number(items[Number(at)])]
+                        if (item.kind !== 'set') { break }
+                        if (pos > length || !item.accepts(symbolAt(pos))) { return error(minNumber(pos, length)) }
+                        pos += 1
+                        at += 1
+                    }
+                    if (at < items.length) { rule = items[Number(at)] }
+                    stack = at + 1 < items.length ? { rule: suspended, index: at + 1, rest } : rest
+                    continue
+                }
+                assert(shape.kind === 'repeat', shape)
+                const { min, max } = shape
+                let count = index
+                // as are the rounds that are one symbol each
+                if (settled !== null && tag !== null) {
+                    const { ascii } = settled
+                    while (count < max && pos < length && ascii[Number(symbols[Number(pos)])] === 1) {
+                        pos += 1
+                        count += 1
+                    }
+                }
+                const more = count < min || (count < max && pos <= length && shape.starts(symbolAt(pos)))
+                if (more) { rule = shape.item }
+                stack = more ? { rule: suspended, index: count + 1, rest } : rest
+            }
+        }
+    }
 }
 
 /**
