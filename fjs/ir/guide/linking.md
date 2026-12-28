@@ -36,6 +36,12 @@ a heap block even though a short value of the same kind may fit inline.
 A constant that only other constants read gets no root: once `init` has
 run, the constants that hold it keep it.
 
+The heap's root table has 4,029 entries, which the host shares. A
+program of more than 2,048 such constants therefore roots none of them
+by itself. `init` ends by making arrays of the IR heap that hold the
+constants, each array the one before it too, and roots the last array.
+The recount reaches every constant from that one root.
+
 For a selected initializer, the rewrite has this shape in pseudocode.
 
 ```text

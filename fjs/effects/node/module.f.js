@@ -1224,6 +1224,11 @@ export const notAFileCode = /** @type {const} */ ('ERR_NOT_A_FILE')
  */
 export const notAFileMessage = path => `${path} is not a regular file`
 
+/** The bytes of a file's chunks, as {@link readWhole} answers them. @type {(chunks: readonly Vec[]) => List<number>} */
+export const wholeBytes = chunks => chunks.reduce(
+    (bytes, v) => concat(bytes)(u8ListMsb(v)),
+    /** @type {List<number>} */ (null))
+
 /**
  * A whole file as a byte *list*.
  *
@@ -1251,9 +1256,7 @@ export const notAFileMessage = path => `${path} is not a regular file`
  */
 export const readWholeBytes = path => ioMapStep(
     readWhole(path),
-    chunks => chunks.reduce(
-        (bytes, v) => concat(bytes)(u8ListMsb(v)),
-        /** @type {List<number>} */ (null)))
+    wholeBytes)
 
 // readRequestBytes
 

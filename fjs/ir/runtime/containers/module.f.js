@@ -15,9 +15,8 @@
  * any other is misuse (S2).
  *
  * - **A block** holds the length in its low 32 bits at `+0` and the
- *   capacity in the high 32, a word at `+8` that is 0 until the last drop
- *   links the block onto the release worklist, and from `+16` one 64-bit
- *   box per item, of which only the first `length` are owners.
+ *   capacity in the high 32, and from `+8` one 64-bit box per item, of
+ *   which only the first `length` are owners.
  * - **The builder is the array's own owned box** (choice 7, revised
  *   2026-12-05), threaded through `array_push`: `array_begin(n)` answers
  *   a block of capacity `n` and length 0; `array_push` answers its builder
@@ -27,14 +26,15 @@
  *   else; `array_seal` answers its builder as it is.
  * - **An item's owner moves through slot functions** (choice 5):
  *   `store_owned` takes a value into a slot, `load_dup` answers a new
- *   owner of what a slot holds, and `release_items` drops each owner that
- *   a block holds. The checker takes their forms in them alone. An array
- *   whose count that drop takes to 0 waits on a worklist linked through
- *   its `+8` word, which `release_slots` drains, so the last drop of an
- *   array nested however deep takes no call per level.
+ *   owner of what a slot holds, and `release_slot` drops the owner in a
+ *   slot. The checker takes their forms in them alone. An array whose
+ *   count that drop takes to 0 waits on a worklist linked through its
+ *   first slot, whose own owner is given up first, and `release_slots`
+ *   drains the list, so the last drop of an array nested however deep
+ *   takes no call per level.
  * - **No copy crosses into NaNVM** (S2 step 2b): an array used to cross
- *   as a NaNVM copy that it parked at `+8` (choices 4 and 9); a host now
- *   reads an array in place through the `host_*` readers.
+ *   as a NaNVM copy that it parked in a word of its own (choices 4 and
+ *   9); a host now reads an array in place through the `host_*` readers.
  * - **An object is a key list** (the objects PR's layout, option A,
  *   picked 2026-12-05): a block of type `0x70` whose box is
  *   `0x7FFC_0000_0000_0002 | p`, kind nibble 12, laid out as an array's,
@@ -109,7 +109,7 @@ const KIND = 0x000F_0000_0000_0000n
 export const arrayType = arrayBlock.type
 
 /**
- * The most items that a block holds: its 16 bytes of header and 8 bytes
+ * The most items that a block holds: its 8 bytes of header and 8 bytes
  * per item fit the Heap's largest block, `0xFFFF_FFF8` bytes.
  */
 export const most = /** @type {const} */ (0x1FFF_FFFDn)
@@ -165,7 +165,7 @@ export const memoryOf = (name, args) => call('Memory', name, args)
 export const past = (base, offset) => and(add(base, offset), n(0xFFFF_FFFFn))
 
 /** The address of slot `i` of the block at `p`. @type {(p: Term, i: Term) => Term} */
-export const slotOf = (p, i) => past(p, add(n(16n), shl(i, n(3n))))
+export const slotOf = (p, i) => past(p, add(n(8n), shl(i, n(3n))))
 
 /** Whether the bits of a reference are an array of the IR heap: its kind nibble is 11. @type {(b: Term) => Term} */
 export const isIrArrayTerm = b => eq(and(b, n(KIND)), n(IR_ARRAY & KIND))
@@ -189,10 +189,9 @@ export const header = (cap, len) => or(shl(cap, n(32n)), len)
  * @type {(t: Sealed, box: bigint, type: bigint) => (cap: Term, len: Term, body: (a: Term, q: Term) => Term) => Term}
  */
 const freshOf = (t, box, type) => (cap, len, body) =>
-    let_('made', seal(t, or(n(box), call('Heap', 'alloc', [n(type), add(n(16n), shl(cap, n(3n)))]))), a =>
+    let_('made', seal(t, or(n(box), call('Heap', 'alloc', [n(type), add(n(8n), shl(cap, n(3n)))]))), a =>
         let_('q', blockTerm(unseal(a)), q =>
-            let_('header', memoryOf('store64', [q, header(cap, len)]), () =>
-                let_('parked', memoryOf('store64', [past(q, n(8n)), n(0n)]), () => body(a, q)))))
+            let_('header', memoryOf('store64', [q, header(cap, len)]), () => body(a, q))))
 
 /**
  * A new array of capacity `cap`, of {@link most} at most, and length
@@ -286,6 +285,15 @@ export const iface = {
 }
 
 /**
+ * Whether the bits `x` of a value name a block that holds slots, as
+ * `holder` tells it of a reference: a number's bits may carry any nibble,
+ * so only a reference is asked.
+ *
+ * @type {(holder: (b: Term) => Term, x: Term) => Term}
+ */
+const holds = (holder, x) => if_(call('self', 'isRef', [x]), holder(x), false_)
+
+/**
  * The functions of the arrays of the IR heap, of the box check `block`
  * that the hooks take and the test `holder` of the bits of a reference
  * whose block holds slots, in Any's module that holds them: the slot
@@ -310,26 +318,33 @@ const functionsOf = (rep, block, holder) => [
     ['load_key', slot('load', fn([['a', address]], string, a => seal(string, call('self', 'dup', [memoryOf('load64', [a])]))))],
     // The owner in the slot at `a`, given up, before the slot takes another.
     ['drop_owned', slot('drop', fn([['a', address]], unit, a => call('self', 'drop', [memoryOf('load64', [a])])))],
-    // Each owner that the block at `p` holds, given up onto the worklist `head`: a block that holds slots whose count
-    // that takes to 0 goes on top of the list, linked through its `+8` word, and any other owner is dropped.
-    ['release_items', slot('drop', fn([['p', address], ['head', u(64)]], u(64), (p, head) => sizes(p, len =>
-        loop('slot', [['j', items, n(0n)], ['top', u(64), head]], (j, h) => if_(lt(j, len),
-            let_('item', memoryOf('load64', [slotOf(p, j)]), x =>
-                // a number's bits may carry any nibble, so only a reference is a container's box
-                if_(if_(call('self', 'isRef', [x]), holder(x), false_),
-                    let_('q', block(x), q =>
-                        let_('rest', if_(call('Heap', 'drop', [q]),
-                            let_('linked', memoryOf('store64', [past(blockTerm(q), n(8n)), h]), () => q),
-                            h), rest =>
-                            next('slot', [['j', add(j, n(1n))], ['top', rest]]))),
-                    let_('dropped', call('self', 'drop', [memoryOf('load64', [slotOf(p, j)])]), () => next('slot', [['j', add(j, n(1n))], ['top', h]])))),
-            h)))))],
+    // The owner in the slot at `a`, given up onto the worklist `head`: a block that holds slots whose count that takes
+    // to 0 goes on top of the list, linked through its first slot, whose own owner is given up before the link takes
+    // its place, in the same way, and any other owner is dropped. A block of no slots, which has no place for a link,
+    // is freed at once.
+    ['release_slot', slot('drop', fn([['a', address], ['head', u(64)]], u(64), (a, head) =>
+        let_('item', memoryOf('load64', [a]), item => if_(holds(holder, item),
+            loop('first', [['x', u(64), item], ['top', u(64), head]], (x, h) => let_('q', block(x), q => if_(call('Heap', 'drop', [q]),
+                sizes(blockTerm(q), len => if_(eq(len, n(0n)),
+                    let_('freed', call('Heap', 'free', [q]), () => h),
+                    let_('link', slotOf(blockTerm(q), n(0n)), at => let_('inner', memoryOf('load64', [at]), y => if_(holds(holder, y),
+                        let_('linked', memoryOf('store64', [at, h]), () => next('first', [['x', y], ['top', q]])),
+                        let_('dropped', call('self', 'drop', [memoryOf('load64', [at])]), () =>
+                            let_('last', memoryOf('store64', [at, h]), () => q))))))),
+                h))),
+            let_('given', call('self', 'drop', [memoryOf('load64', [a])]), () => head)))))],
+    // Each owner that the block at `p` holds from its slot `from` on, given up onto the worklist `head`.
+    ['release_items', fn([['p', address], ['from', items], ['head', u(64)]], u(64), (p, from, head) => sizes(p, len =>
+        loop('slot', [['j', items, from], ['top', u(64), head]], (j, h) => if_(lt(j, len),
+            let_('rest', call('self', 'release_slot', [slotOf(p, j), h]), rest =>
+                next('slot', [['j', add(j, n(1n))], ['top', rest]])),
+            h))))],
     // Each owner that the block at `p` holds, given up, and each array that only these held, freed in turn
     // through the worklist, so a release takes no call per level of nesting.
     ['release_slots', fn([['p', address]], unit, p =>
-        loop('tree', [['head', u(64), call('self', 'release_items', [p, n(0n)])]], h => if_(eq(h, n(0n)), make([]),
-            let_('next', memoryOf('load64', [past(blockTerm(h), n(8n))]), nx =>
-                let_('rest', call('self', 'release_items', [blockTerm(h), nx]), rest =>
+        loop('tree', [['head', u(64), call('self', 'release_items', [p, n(0n), n(0n)])]], h => if_(eq(h, n(0n)), make([]),
+            let_('next', memoryOf('load64', [slotOf(blockTerm(h), n(0n))]), nx =>
+                let_('rest', call('self', 'release_items', [blockTerm(h), n(1n), nx]), rest =>
                     let_('freed', call('Heap', 'free', [h]), () => next('tree', [['head', rest]])))))))],
     ['array_begin', fn([['n', index]], array, k => if_(le(k, n(most)), fresh(k, n(0n), a => a), misuse('out of memory')))],
     ['array_push', fn([own('b', array), own('v', any)], array, (b, v) => let_('p', call('Heap', 'check', [block(unseal(b))]), p => sizes(p, (len, cap) =>
@@ -339,7 +354,7 @@ const functionsOf = (rep, block, holder) => [
             let_('need', add(len, n(1n)), need => let_('cap2', grown(cap, need), cap2 =>
                 if_(le(cap2, n(most)),
                     fresh(cap2, need, (c, q) =>
-                        let_('moved', memoryOf('copy', [past(q, n(16n)), past(p, n(16n)), shl(len, n(3n))]), () =>
+                        let_('moved', memoryOf('copy', [past(q, n(8n)), past(p, n(8n)), shl(len, n(3n))]), () =>
                             let_('stored', call('self', 'store_owned', [slotOf(q, len), v]), () =>
                                 // the old block keeps no owner: its drop frees it alone
                                 let_('emptied', memoryOf('store32', [p, n(0n)]), () => c)))),
@@ -479,7 +494,7 @@ const functionsOf = (rep, block, holder) => [
                         let_('counted', memoryOf('store32', [p, need]), () => b))),
                 let_('cap2', grown(cap, need), cap2 => if_(le(cap2, n(most)),
                     freshObject(cap2, need, (c, q) =>
-                        let_('moved', memoryOf('copy', [past(q, n(16n)), past(p, n(16n)), shl(len, n(3n))]), () =>
+                        let_('moved', memoryOf('copy', [past(q, n(8n)), past(p, n(8n)), shl(len, n(3n))]), () =>
                             let_('keyed', call('self', 'store_owned', [slotOf(q, len), k]), () =>
                                 let_('stored', call('self', 'store_owned', [slotOf(q, add(len, n(1n))), v]), () =>
                                     // the old block keeps no owner: its drop frees it alone
