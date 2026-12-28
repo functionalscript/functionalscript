@@ -428,6 +428,7 @@ const holderName = j => `#held${j}`
 const holders = names => {
     const last = Math.ceil(names.length / heldByOne) - 1
     return generate(last + 1, j => {
+        /** @type {readonly string[]} */
         const held = [...names.slice(j * heldByOne, (j + 1) * heldByOne), ...(j === 0 ? [] : [holderName(j - 1)])]
         const k = holderName(j)
         /** @type {ConstantOf<Term>} */
