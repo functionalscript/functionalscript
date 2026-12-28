@@ -155,7 +155,7 @@ export const proof = {
                     // the same module with another number there, which is the last byte of the section
                     const place = bytes.indexOf(Buffer.from([...new TextEncoder().encode(layoutName), ...section])) + layoutName.length + section.length - 1
                     const other = Uint8Array.from(bytes, (b, k) => k === place ? 4 : b)
-                    assert.throws(() => loadProgram(contractFactory())(new WebAssembly.Module(other)), /fjs\.layout: strings of units of 4 bytes/)
+                    assert.throws(() => loadProgram(contractFactory())(new WebAssembly.Module(other)), error => String(error).includes('fjs.layout: strings of units of 4 bytes'))
                 }
             }
         } finally {
@@ -281,8 +281,7 @@ await run(options => main({ ...options, args: ${JSON.stringify(args)} }))
             const expected = ran(process.execPath, ['--input-type=module', '-e', script])
             assert.equal(expected[0], 5)
             // the lines are there: the units of a lone surrogate, and a key of each form
-            assert.match(String(expected[1]), /high: 18: 97 32 108 111 110 101 32 55296 /)
-            assert.match(String(expected[1]), /keys: 1 1 1 1 2 2 3 3 \n/)
+            for (const line of ['high: 18: 97 32 108 111 110 101 32 55296 ', 'keys: 1 1 1 1 2 2 3 3 \n']) { assert.equal(String(expected[1]).includes(line), true, line) }
             /** @type {readonly string[]} */
             let sources = []
             for (const options of variants) {
