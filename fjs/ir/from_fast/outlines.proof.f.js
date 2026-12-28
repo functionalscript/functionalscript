@@ -21,6 +21,9 @@ import { over } from './program.proof.f.js'
 /** @type {(text: string, limit: number) => string} */
 const bounded = (text, limit) => print(assertOk(over({}, text, { ...programRuntime, inlineLimit: limit })))
 
+/** That module as a build has it: the type that came with a term is taken as it is. @type {(text: string, limit: number) => string} */
+const trusted = (text, limit) => print(assertOk(over({}, text, { ...programRuntime, inlineLimit: limit, trusted: true })))
+
 const twice = /** @type {const} */ ('const twice = x => [x, x]\n')
 
 export const proof = /** @type {const} */ ({
@@ -111,8 +114,6 @@ export const h = a => {
     // A call whose body passed the bound for an earlier call of the function on arguments of the same types is not
     // measured again: the module is the one that a lowering that measures each call makes.
     remembered: () => {
-        /** @type {(text: string, limit: number) => string} */
-        const trusted = (text, limit) => print(assertOk(over({}, text, { ...programRuntime, inlineLimit: limit, trusted: true })))
         const helpers = `${twice}const listed = (a, b) => [twice(a), b, twice(b)]\nconst rest = (x, ...ys) => [twice(x), ys]\nconst called = (x, f) => [twice(x), f(x)]\nconst same = x => x\n`
         for (const body of [
             // Locals, of `any` and of an array, and one that two parameters read.
