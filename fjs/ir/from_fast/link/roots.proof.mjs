@@ -73,8 +73,8 @@ const throwingText = [
 ].join('\n')
 
 /** The rows of constants of {@link manyText}, and how many each has: more constants than the Heap's table has roots. */
-const rows = 41
-const inRow = 100
+const rows = /** @type {const} */ (41)
+const inRow = /** @type {const} */ (100)
 
 /** A program with `rows` times `inRow` long strings made at `init`, a reader of each by its row and its place there, and a call that throws. */
 const manyText = (() => {

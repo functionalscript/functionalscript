@@ -404,7 +404,7 @@ const mayHoldBlock = (arrays, functions) => t => t[0] === 'sealed' && t[1] === '
  * each: about half of its 4,029 entries, so that the rest stay for what the
  * host holds.
  */
-export const ownRoots = 2048
+export const ownRoots = /** @type {const} */ (2048)
 
 /** The constant `k` of value `value`, handed to `Any.root_constant` as `init` makes it. @type {(k: string, c: ConstantOf<Term>) => readonly [string, ConstantOf<Term>]} */
 const rootedConstant = (k, { type, value }) => [k, {
@@ -415,6 +415,9 @@ const rootedConstant = (k, { type, value }) => [k, {
 /** The constants that one array of {@link holders} holds: the longest array made whole holds them and the array before it. */
 const heldByOne = wholes.length - 1
 
+/** The name of the array `j` of {@link holders}. @type {(j: number) => string} */
+const holderName = j => `#held${j}`
+
 /**
  * Constants of the IR heap's arrays that hold the constants `names`, at
  * least one: each array holds the next few and the array before it, so the
@@ -423,12 +426,10 @@ const heldByOne = wholes.length - 1
  * @type {(names: readonly string[]) => readonly (readonly [string, ConstantOf<Term>])[]}
  */
 const holders = names => {
-    /** @type {(j: number) => string} */
-    const nameOf = j => `#held${j}`
     const last = Math.ceil(names.length / heldByOne) - 1
     return generate(last + 1, j => {
-        const held = [...names.slice(j * heldByOne, (j + 1) * heldByOne), ...(j === 0 ? [] : [nameOf(j - 1)])]
-        const k = nameOf(j)
+        const held = [...names.slice(j * heldByOne, (j + 1) * heldByOne), ...(j === 0 ? [] : [holderName(j - 1)])]
+        const k = holderName(j)
         /** @type {ConstantOf<Term>} */
         const c = { type: array, value: call('Arrays', `array_of_${held.length}`, held.map(x => constant('self', x))) }
         return j === last ? rootedConstant(k, c) : [k, c]
