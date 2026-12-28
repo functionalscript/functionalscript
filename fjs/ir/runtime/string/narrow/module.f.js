@@ -5,17 +5,19 @@
  * A long string lies in one of two forms, under the stock claim: the same
  * variant, nibble, kind and block type.
  *
- * - **narrow**: the count of units in 4 bytes, a slot of 4 bytes, and then
- *   one byte for each unit, for a string whose units are all `0xff` at
- *   most. Every static block is narrow.
+ * - **narrow**: the count of units in 4 bytes, 4 bytes that hold nothing,
+ *   and then one byte for each unit, for a string whose units are all
+ *   `0xff` at most. So the units start at a multiple of 8, which tells a
+ *   host that reads them there that they are of one byte (`hostUnitAt` of
+ *   [any](../../any/module.f.js)).
  * - **wide**: the stock layout, the count in 4 bytes and two bytes for each
- *   unit, with bit 31 of the count's word set. Only a block of the heap is
- *   wide.
+ *   unit, with bit 31 of the count's word set.
  *
  * The word that a block's first four bytes hold is so not its length:
- * every reader masks it. A static block's word is the plain count, as the
- * data segment is written, and so is a narrow block's of the heap, so a
- * reader that has a block's address alone tells the forms apart.
+ * every reader masks it. A narrow block's word is the plain count, a static
+ * one's as one's of the heap, and a wide block's has the bit, a static
+ * one's too, as the data segment is written, so a reader that has a
+ * block's address alone tells the forms apart.
  *
  * A string is not canonical: a wide block may hold units that all fit a
  * byte, as one that a host admits does, since a host writes units of two
@@ -46,11 +48,18 @@ const WIDE = /** @type {const} */ (0x8000_0000n)
 /** The bits of a block's first word that are its count of units. */
 const COUNT = /** @type {const} */ (0x7FFF_FFFFn)
 
-/** The bytes of a narrow block before its units: its count and its slot. */
+/** The bytes of a narrow block before its units: its count, and 4 bytes that put the units at a multiple of 8. */
 const narrowHeader = /** @type {const} */ (8n)
 
-/** The layout of a static block, which is narrow: for the literal encoding of the type. */
-export const staticBlock = /** @type {const} */ ({ header: narrowHeader, length: 4n, unit: 1n })
+/**
+ * The layouts of a static block, for the literal encoding of the type: narrow, and for a literal with a unit that
+ * fits no byte wide, as a wide block of the heap lies, its word with {@link WIDE}. The hosts read the units of
+ * a wide one where they lie.
+ */
+export const staticBlock = /** @type {const} */ ({
+    header: narrowHeader, length: 4n, unit: 1n, most: stock.most,
+    wide: { header: stock.header, length: stock.lengthBytes, unit: stock.unit, mark: WIDE },
+})
 
 /** Whether the block at `p` is wide. @type {(p: Term) => Term} */
 const isWide = p => ne(and(memoryOf('load32', [p]), n(WIDE)), n(0n))
@@ -62,6 +71,9 @@ const length = p => and(memoryOf('load32', [p]), n(COUNT))
 const unitOf = (p, i) => if_(isWide(p),
     memoryOf('load16', [i === undefined ? or(p, n(stock.header)) : past(or(p, n(stock.header)), shl(i, n(1n)))]),
     memoryOf('load8', [i === undefined ? past(p, n(narrowHeader)) : past(p, add(i, n(narrowHeader)))]))
+
+/** Where the units of the block at `p`, of either form, start. @type {(p: Term) => Term} */
+const startOf = p => past(p, if_(isWide(p), n(stock.header), n(narrowHeader)))
 
 /** A place among the units of a block, or one past them. */
 const place = int(0n, stock.most)
@@ -109,6 +121,8 @@ export const rep = {
     // a new block is wide, and its word says so
     setLength: (p, units) => memoryOf('store32', [p, or(units, n(WIDE))]),
     unitOf,
+    // the units of either form are the hosts' where they lie: two bytes each after 4 bytes, one byte each after 8
+    hostUnits: (b, held) => let_('hp', stock.block(b, held), startOf),
     // a wide block of the heap lies as a new one does
     copies: b => if_(stock.isBlock(b), isWide(call('Heap', 'check', [b])), false_),
     // a static block is narrow, so no copy of its memory writes units of two bytes
@@ -130,8 +144,7 @@ const unitAt = (b, f, i) => call('self', 'unit_at', [b, f, i])
 
 /**
  * The string of a new block of `k` units, narrow where `narrow`: its word,
- * its slot where it has one, and its units, which `write` writes from
- * where they start.
+ * and its units, which `write` writes from where they start.
  *
  * @type {(k: Term, narrow: Term, write: (to: Term) => Term) => Term}
  */
@@ -139,8 +152,7 @@ const made = (k, narrow, write) => if_(narrow,
     let_('thin', allocated(add(k, n(narrowHeader))), s =>
         let_('tq', blockTerm(unseal(s)), q =>
             let_('tlen', memoryOf('store32', [q, k]), () =>
-                let_('tslot', memoryOf('store32', [or(q, n(4n)), n(0n)]), () =>
-                    let_('tunits', write(past(q, n(narrowHeader))), () => s))))),
+                let_('tunits', write(past(q, n(narrowHeader))), () => s)))),
     let_('broad', rep.fresh(k), s =>
         let_('bq', rep.writable(s), q =>
             let_('blen', rep.setLength(q, k), () =>

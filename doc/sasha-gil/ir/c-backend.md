@@ -288,7 +288,7 @@ as a small library next to the generated code (`fjs/ir/c/host/`).
    its payload, and a continuation that is an IR function. The C host
    reads the command, performs it, admits the answer, calls the
    continuation through `any.host_call`, and gives back each step as
-   `compiler-wasm.run.mjs` does (one root per step, #4801). Only the
+   `fjs/ir/host/js/run.mjs` does (one root per step, #4801). Only the
    commands that the compile run uses are needed for M3. Those are
    file reads and writes, directory reads, module resolution and logging,
    to be counted from a JS run before the slice starts. Each is a small

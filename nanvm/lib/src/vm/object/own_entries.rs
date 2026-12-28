@@ -405,6 +405,7 @@ mod tests {
     /// A size where a scan per key, quadratic, ran for seconds: one pass
     /// keeps every key, in insertion order.
     #[test]
+    #[cfg_attr(miri, ignore = "too slow under Miri")]
     fn many_distinct_keys() {
         let o: Object = (0..SIZE)
             .map(|i| (key(i), f64::from(i).to_any()))
@@ -420,6 +421,7 @@ mod tests {
     /// Every key written twice, the whole list over again: each key once,
     /// at its first position, holding the second write.
     #[test]
+    #[cfg_attr(miri, ignore = "too slow under Miri")]
     fn many_repeated_keys() {
         let o: Object = (0..2 * SIZE)
             .map(|i| (key(i % SIZE), f64::from(i).to_any()))

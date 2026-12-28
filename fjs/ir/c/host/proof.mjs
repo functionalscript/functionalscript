@@ -135,7 +135,7 @@ const shorts = ['', 'a', '\u00e9\u4e2d', 'abc', 'abcd', 'abcde', 'abcdef', 'abcd
 })
 
 /** The host's files beside `host.c` of a CLI program. @type {readonly string[]} */
-const cli = ['effects.c', 'copies.c', 'main.c']
+const cli = ['host.c', 'effects.c', 'copies.c', 'main.c']
 
 /** The runtime that a program lowers over, L1 lowered in it, as the benchmark's programs are. */
 const runtimeOf = () => {
@@ -145,10 +145,10 @@ const runtimeOf = () => {
     return { ...l1Runtime(errors), l1: assertOk(lower(l1Whole, l1Runtime(errors))(l1.fast, l1.imports)), paged: true, copies: true }
 }
 
-/** The module of the text `text`, lowered over the runtime as the benchmark's programs are. @type {(text: string) => import('../../pipeline/types.ts').Ready} */
-const program = text => {
+/** The module of the text `text`, lowered over the runtime as the benchmark's programs are, with the strings of the name. @type {(text: string, strings?: 'stock' | 'narrow') => import('../../pipeline/types.ts').Ready} */
+const program = (text, strings = 'stock') => {
     const { fast, imports } = assertOk(sourceOf(text))
-    return assertOk(readyC(assertOk(lower({}, runtimeOf())(fast, imports))))
+    return assertOk(readyC(assertOk(lower({}, { ...runtimeOf(), strings })(fast, imports))))
 }
 
 /** The program of the module file `path` and what it imports, as compiler-wasm.mjs lowers the compiler. @type {(path: string) => Promise<import('../../pipeline/types.ts').Ready>} */
@@ -316,6 +316,45 @@ const callDriver = [
     '',
 ].join('\n')
 
+/** A program that answers the string that it is given. */
+const echoing = ['/** @type {(x: any) => any} */', 'export const echo = x => x', ''].join('\n')
+
+/**
+ * A driver with the host in it, whose `host_units` is moved by `shift`
+ * bytes: for each shift but those of the two widths, a string that the host
+ * reads, one of no units among them, and one that it writes, and each is
+ * refused; and a written one that says units of one byte.
+ */
+const forgedDriver = [
+    '#include "program.h"',
+    'static uint32_t shift;',
+    'static uint32_t forged(uint64_t s) { return fjsx_any_2e_host_5f_units(s) + shift; }',
+    '#define fjsx_any_2e_host_5f_units forged',
+    '#include "host.c"',
+    'static sigjmp_buf top;',
+    'int main(void) {',
+    '    static const uint16_t units[] = { 97, 98, 99, 100, 101, 102, 103, 104, 105, 0x100 };',
+    '    static uint64_t v[2];',
+    '    static uint32_t at, k;',
+    '    fjs_catch = &top;',
+    '    fjs_start();',
+    '    fjs_init();',
+    '    v[0] = fjs_string(units, 10);',
+    '    v[1] = fjs_string(units, 0);',
+    '    for (at = 1; at < 8; at++) {',
+    '        for (k = 0; k < 4; k++) {',
+    '            shift = at;',
+    '            if (sigsetjmp(top, 1) != 0) { printf("%u %u: %s\\n", at, k, fjs_trap_reason); continue; }',
+    '            if (k < 2) { uint16_t buffer[8]; fjshost_text t; fjs_units(v[k], buffer, &t); }',
+    '            else { fjs_string(units, k == 2 ? 10 : 0); }',
+    '            printf("%u %u: taken\\n", at, k);',
+    '        }',
+    '    }',
+    '    return 0;',
+    '}',
+    '',
+].join('\n')
+
 /** Exports that are values: one that the program computes, and a function with a rest parameter. */
 const valued = [
     'const twice = x => x + x',
@@ -346,8 +385,8 @@ const valuedDriver = [
 ].join('\n')
 
 /**
- * Builds `checked` with the host, the C files `mains` written beside it and
- * the host's files `parts`, by each compiler, in a directory of its own, and
+ * Builds `checked` with the C files `mains` written beside it and the
+ * host's files `parts`, `host.c` among them where no main has it in itself, by each compiler, in a directory of its own, and
  * answers what `f` answers of each program and the directory, which is then
  * removed.
  *
@@ -363,7 +402,7 @@ const builds = (checked, mains, parts, f) => {
         return compilers.map(cc => {
             const exe = join(dir, cc)
             /** @type {readonly string[]} */
-            const files = [join(dir, 'program.c'), ...['host.c', ...parts].map(x => join(host, x)), ...mains.map(([name]) => join(dir, name))]
+            const files = [join(dir, 'program.c'), ...parts.map(x => join(host, x)), ...mains.map(([name]) => join(dir, name))]
             const built = spawnSync(cc, ['-std=gnu11', '-O2', '-ffp-contract=off', ...warnings(cc), `-I${dir}`, `-I${host}`, ...files, '-o', exe, '-lm', '-lpthread'], { encoding: 'utf8' })
             assert.equal(built.status, 0, built.stderr)
             return f(exe, dir, cc)
@@ -373,8 +412,8 @@ const builds = (checked, mains, parts, f) => {
     }
 }
 
-/** What each build of `checked` with the host and `main` writes. @type {(checked: import('../../pipeline/types.ts').Ready, main: string) => readonly string[]} */
-const runs = (checked, main) => builds(checked, [['main.c', main]], [], exe => {
+/** What each build of `checked` with the host and `main` writes. @type {(checked: import('../../pipeline/types.ts').Ready, main: string, parts?: readonly string[]) => readonly string[]} */
+const runs = (checked, main, parts = ['host.c']) => builds(checked, [['main.c', main]], parts, exe => {
     const ran = spawnSync(exe, [], { encoding: 'utf8' })
     assert.equal(ran.status, 0, ran.stderr)
     return ran.stdout
@@ -440,12 +479,18 @@ export const proof = {
                 tree(dir)
                 for (const name of ['c', 'h']) { mkdirSync(join(work, name)) }
                 for (const [name, target] of [['loop', 'loop'], ['gone', 'missing'], ['link', 'd'], ['c/up', '.'], ['h/to', '../d']]) { symlinkSync(target, join(work, name)) }
+                // names that are no UTF-8, which Node lists below as it does any other; macOS makes no such file
+                if (process.platform === 'linux') {
+                    const odd = Buffer.concat([Buffer.from(join(work, 'odd', 'in-')), Buffer.from([0xff])])
+                    mkdirSync(odd, { recursive: true })
+                    writeFileSync(Buffer.concat([odd, Buffer.from('/x')]), '')
+                }
             }
             // a directory that a user may list and not search, so no entry's own metadata is read
             const listed = join(work, 'd')
             // a device that is full, which a read never ends of
             const full = existsSync('/dev/full') ? /** @type {const} */ ([['writeFile', '/dev/full'], ['writeUtf8File', '/dev/full'], ['writeBytes', '/dev/full']]) : []
-            const recursive = /** @type {const} */ (['readdir recursive', 'd', '.', './d/', 'd/../d', 'd/sub', 'd/sub/deep', 'none', 'in.txt', 'loop', 'link', ''])
+            const recursive = /** @type {const} */ (['readdir recursive', 'd', '.', './d/', 'd/../d', 'd/sub', 'd/sub/deep', 'none', 'in.txt', 'loop', 'link', 'odd', ''])
             const renamed = /** @type {const} */ (['rename', 'none', 'in.txt/x', 'd', 'd/sub', 'in.txt', 'd/e', 'loop', 'gone', 'link/a.txt', '', 'n'.repeat(300)])
             const made = /** @type {const} */ (['new', 'new', 'd', 'd/new', 'loop', 'gone', 'link', 'in.txt/x'])
             const removed = /** @type {const} */ (['rm', 'd', '', 'in.txt/', 'in.txt/x', 'none', 'link', 'link/', 'loop', 'loop/x', 'n'.repeat(300), '.', 'in.txt'])
@@ -646,6 +691,15 @@ export const proof = {
             assert.deepEqual([ran.status, ran.stderr], [134, 'fjs: stack overflow; FJS_STACK_MIB sets the stack\'s size\n'], cc)
         })
     },
+    // Units at an address that tells no width are refused before the host reads or writes there, where the string has
+    // none too, and so is a string to write whose address says units of one byte. A shift of 4 is that of the other
+    // width, which a reader takes: the address is what tells.
+    forged: () => {
+        if (compilers.length === 0) { return }
+        const [none, narrow] = /** @type {const} */ (['host: units at an address that tells no width', 'host: an admitted string whose units are not of two bytes'])
+        const expected = [1, 2, 3, 4, 5, 6, 7].flatMap(at => [0, 1, 2, 3].map(k => `${at} ${k}: ${at !== 4 ? none : k < 2 ? 'taken' : narrow}\n`)).join('')
+        for (const out of runs(program(echoing), forgedDriver, [])) { assert.equal(out, expected) }
+    },
     // What a module constant throws while `fjs_init` runs is the value, as Node's import throws it, not a bare trap.
     initThrow: () => {
         if (compilers.length === 0) { return }
@@ -658,10 +712,13 @@ export const proof = {
         if (compilers.length === 0) { return }
         for (const out of runs(program(valued), valuedDriver)) { assert.equal(out, `${written('abab')}\n${written(3)}\n`) }
     },
-    // The recover after a throw keeps a value of the heap that the call threw, and the program runs on.
+    // The recover after a throw keeps a value of the heap that the call threw, and the program runs on. The host
+    // writes the value, a string whose units it reads two bytes each, or one byte each of a narrow one.
     callThrow: () => {
         if (compilers.length === 0) { return }
         const once = `${written('abcdefghijklmn')}\n${written('klmnopqrstuvwxyz')}\n`
-        for (const out of runs(program(throwingCall), callDriver)) { assert.equal(out, `${once}${once}`) }
+        for (const strings of /** @type {const} */ (['stock', 'narrow'])) {
+            for (const out of runs(program(throwingCall, strings), callDriver)) { assert.equal(out, `${once}${once}`, strings) }
+        }
     },
 }

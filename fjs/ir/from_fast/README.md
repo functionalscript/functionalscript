@@ -155,9 +155,11 @@ FAST and before any function is lowered, which object literals need to be
 objects: one that reaches where a value of `any` is needed (an array, a
 call that is not inlined, a result, a comparison of identity, a spread, a
 throw), that joins another of another shape, or that a field of such an
-object holds. It reads each function that the lowering inlines once per
+object holds. It tells a function that the lowering inlines apart by its
 call (call strings of depth 1), as the lowering makes the literal once per
-call. A literal that it decides is an object, and whose fields box, is
+call. The lowering asks [D1 by bodies](./d1/bodies/module.f.js), which
+decides as D1 does and reads each function's body once; D1 itself keeps
+the report of reasons and paths. A literal that it decides is an object, and whose fields box, is
 the object where it stands, once each time it is evaluated; the others are
 what the rules above make of them, which may still make an object (a
 closure's frame, a loop's parameter of `any`). D1 only adds objects. A

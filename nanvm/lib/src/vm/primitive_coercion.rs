@@ -504,6 +504,7 @@ mod tests {
     /// `ToNumeric` keeps a `BigInt` answer of `valueOf`, so the operators
     /// answer a `BigInt` with a `BigInt` and refuse to mix it with a number.
     #[test]
+    #[cfg_attr(miri, ignore = "too slow under Miri")]
     fn big_int_value_of_is_numeric() {
         type Op = fn(Any, Any) -> Any;
         let ops: [(&str, Op, i64); 11] = [

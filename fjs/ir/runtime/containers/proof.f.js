@@ -19,7 +19,7 @@ export const proof = {
     // the layout of a static block is the record's where it says one: Any's module takes it into the encoding of
     // its literals, and with none the stock module is as it was
     staticBlock: () => {
-        const block = /** @type {const} */ ({ header: 8n, length: 4n, unit: 1n })
+        const block = /** @type {const} */ ({ header: 8n, length: 4n, unit: 1n, most: 0xFFFFn })
         const other = modulesOf({ ...rep, staticBlock: block })
         for (const m of [other.plain, other.checked]) {
             assertEq(m.defines?.types[0][1].literal?.encoding?.block, block)

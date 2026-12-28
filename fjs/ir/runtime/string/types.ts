@@ -5,7 +5,7 @@
  * @module
  */
 
-import type { Module, Term } from '../../types.ts'
+import type { Module, StaticBlock, Term } from '../../types.ts'
 
 /** Sergey's scalar short-string encodings. */
 export type ShortTag =
@@ -92,7 +92,7 @@ export type StringRep = {
      * The layout of a static block where it is not that of a block that `fresh` makes, which is `header`,
      * `lengthBytes` and `unit`: the literal encoding of the type takes it from here.
      */
-    readonly staticBlock?: { readonly header: bigint, readonly length: bigint, readonly unit: bigint }
+    readonly staticBlock?: StaticBlock
     /** Whether the bits `b` of a reference are a long string of the IR heap. */
     readonly isBlock: (b: Term) => Term
     /** Whether the bits `b` are a static string, whose block is the program's data. */
@@ -121,8 +121,9 @@ export type StringRep = {
     /** The same of the bits `b` of a static string, which {@link isStatic} takes: whether its units lie as `fresh`'s do. */
     readonly staticCopies: (b: Term) => Term
     /**
-     * The address at which a host reads the units of the long string of the bits `b`, two bytes each, low
-     * first, for as long as the string is: the Heap checks a block of its own by `held`, as `block` does.
+     * The address at which a host reads the units of the long string of the bits `b`, for as long as the
+     * string is: one byte each at a multiple of 8, and else two, low first (`hostUnitAt` of
+     * [any](../any/module.f.js)). The Heap checks a block of its own by `held`, as `block` does.
      */
     readonly hostUnits: (b: Term, held: Term) => Term
     /** The length in units of the block at `p`. */

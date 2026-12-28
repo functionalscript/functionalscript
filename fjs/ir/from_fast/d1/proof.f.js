@@ -10,7 +10,8 @@
 
 import { assert, assertEq, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
 import { sourceOf } from '../testlib.f.js'
-import { calledFrom, decide, factsOf, functionKey, inContext, literalOf, otherNode, pathTo, represent, slotOf, solve, top } from './module.f.js'
+import { decide, factsOf, functionKey, inContext, literalOf, otherNode, pathTo, represent, slotOf, solve, top } from './module.f.js'
+import { calledFrom } from './bodies/module.f.js'
 
 /** The bindings that a module's exit exports. @type {(fast: Block) => readonly BindingId[]} */
 const exportedOf = fast => {

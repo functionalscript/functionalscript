@@ -66,13 +66,13 @@ import { emitWith } from '../wasm/module.f.js'
 // ── the arguments ─────────────────────────────────────────────────────────────
 
 /** How the command is called. */
-export const usage = /** @type {const} */ ('build <input.f.js> <output> [--target c|wasm] [--cli] [--checked] [--inline-limit N] [--budget N] [--units N]')
+export const usage = /** @type {const} */ ('build <input.f.js> <output> [--target c|wasm] [--cli] [--checked] [--strings stock|narrow] [--inline-limit N] [--budget N] [--units N]')
 
 /** The translation units of C where the arguments do not say. */
 const defaultUnits = /** @type {const} */ (64)
 
 /** What the options are where the arguments do not say. */
-const defaults = /** @type {const} */ ({ target: 'c', cli: false, checked: false, inlineLimit: 5_000, budget: null, units: null })
+const defaults = /** @type {const} */ ({ target: 'c', cli: false, checked: false, strings: 'stock', inlineLimit: 5_000, budget: null, units: null })
 
 /** The options that take a number: the name of each, and the least it takes. @type {(name: string) => readonly ['inlineLimit' | 'budget' | 'units', number] | null} */
 const numeric = name => name === '--inline-limit' ? ['inlineLimit', 0]
@@ -96,6 +96,10 @@ export const optionsOf = args => {
         if (arg === '--target') {
             const target = args[Number(k + 1)]
             return target === 'c' || target === 'wasm' ? from(k + 2, { ...options, target }, paths) : error('--target takes c or wasm')
+        }
+        if (arg === '--strings') {
+            const strings = args[Number(k + 1)]
+            return strings === 'stock' || strings === 'narrow' ? from(k + 2, { ...options, strings }, paths) : error('--strings takes stock or narrow')
         }
         const option = numeric(arg)
         if (option === null) {
@@ -210,7 +214,7 @@ const fastOf = ({ input, cli }) => {
  * @param {Block} fast
  * @returns {(round: Round) => Effect<Write | Parallel, T, IoChannel>}
  */
-const rounds = ({ title, unit, most, release, checked, emitted: emittedOf }, { inlineLimit, budget: asked, checked: keeps }, runtime, fast) => {
+const rounds = ({ title, unit, most, release, checked, emitted: emittedOf }, { inlineLimit, budget: asked, checked: keeps, strings }, runtime, fast) => {
     const budget = asked ?? most
     // The chain of passes between the lowering and the emitter.
     const { plain, check: [checking, checker], typed, ready: [last, finish] } = splitChainOf(keeps ? checked : release)
@@ -224,7 +228,7 @@ const rounds = ({ title, unit, most, release, checked, emitted: emittedOf }, { i
     }
     /** @type {(round: Round) => Effect<Write | Parallel, T, IoChannel>} */
     const round = now => {
-        const lowered = stage('lower', () => lowerMade({}, { ...runtime, ...loweringOf(inlineLimit, now) })(fast))
+        const lowered = stage('lower', () => lowerMade({}, { ...runtime, ...(strings === 'stock' ? {} : { strings }), ...loweringOf(inlineLimit, now) })(fast))
         const emitted = step(lowered, ({ module, made }) => mapStep(emittedFrom(module), out => ({ ...out, made })))
         /** The output, or the round after this one. @type {(x: _Emitted<T> & Pick<_Made, 'made'>) => Effect<Write, readonly ['done', T] | readonly ['again', Round], IoChannel>} */
         const judge = ({ output, sizes, made }) => {
