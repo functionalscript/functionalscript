@@ -13,7 +13,7 @@ leaves it disabled, since its input selectors describe this repository.
 On pull requests and merge groups, the read-only `lookup` job runs on Ubuntu
 ARM64 with the same locked mise environment as the test jobs. It fetches the
 tip of `build-cache` and runs `npm start ci lookup` before GitHub assigns runners
-to any of the fifteen test jobs.
+to any of the sixteen test jobs.
 
 The record is the canonical JSON of `{ version: 1, tree, job }`. The tree is
 the root tree of `GITHUB_SHA`, resolved with `git rev-parse` on the event's
@@ -21,7 +21,7 @@ merge result. The job is its ID in the workflow, such as `windows-arm`. Recreati
 a merge commit with the same tree reuses the job. A change to any tracked
 file, including a workflow or lockfile, gives every job a new key.
 
-One `git ls-tree` call checks the expected CAS paths for all fifteen jobs. A hit
+One `git ls-tree` call checks the expected CAS paths for all sixteen jobs. A hit
 requires a regular file with the expected Git blob ID at the exact path.
 The manager emits one `hit-<job>` flag per job. Only a successful lookup with
 an explicit `true` can skip work. Missing outputs, a missing branch or a failed

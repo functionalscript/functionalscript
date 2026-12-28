@@ -1,5 +1,5 @@
 import { assert, assertEq, assertStructurallySame } from '../../asserts/module.f.js'
-import { actions, bun, deno, images, jobTimeout, node, rust, selfCompileTimeout, spidermonkey, typescript, wasmer, wasmPlatformTimeout, wasmtime } from './module.f.js'
+import { actions, bun, deno, images, jobTimeout, miri, node, rust, selfCompileTimeout, spidermonkey, typescript, wasmer, wasmPlatformTimeout, wasmtime } from './module.f.js'
 import { dedup } from '../../types/array/module.f.js'
 
 export const proof = /** @type {const} */ ({
@@ -19,6 +19,9 @@ export const proof = /** @type {const} */ ({
             assert(parts.every(part => part.length !== 0 && Number.isSafeInteger(Number(part)) && Number(part) >= 0))
         }
         assertEq(actions['dtolnay/rust-toolchain'], rust)
+        // a nightly of one date: `nightly-` and a date of ten characters
+        assert(miri.startsWith('nightly-'))
+        assertStructurallySame(miri.slice(8).split('-').map(part => part.length), [4, 2, 2])
         for (const [name, pin] of Object.entries(actions)) {
             assert(name.includes('/'))
             assert(pin.length !== 0)

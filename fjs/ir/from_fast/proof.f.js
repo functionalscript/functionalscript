@@ -1102,7 +1102,8 @@ export const proof = {
         assertEq(why(fa, fast('const o = [[1]]\nconst k = o[0].length\nexport const f = a => k')), `f: #c0: ${noArray}`)
         assertEq(why(fa, fast('const o = [[1]]\nconst k = o.a.b\nexport const f = a => k')), `f: #c0: ${noArray}`)
         assertEq(why({ k: fa.f }, fast('export const k = 2')), 'k: an export that is not a function is not in this slice')
-        assertEq(why({ g: fa.f, h: fa.f }, fast('const f = a => a\nexport const g = f\nexport const h = f')), 'h exports the same function as g')
+        // Two exports of one function are two functions of the IR.
+        assertEq(ir({ g: fa.f, h: fa.f }, fast('const f = a => a\nexport const g = f\nexport const h = f')).split('fn ').length, 3)
         assertEq(why(fa, fast('export const g = a => a\nexport const f = a => g(a)')), 'f: g has no signature')
         assertEq(why({ ...fa, g: fa.f }, fast('export const f = a => a')), 'g has a signature, and the module exports no function g')
         const f = /** @type {const} */ (['function', fun(yields(1))])

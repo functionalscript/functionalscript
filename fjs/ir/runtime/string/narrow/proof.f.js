@@ -10,7 +10,8 @@
 import { assert, assertEq, assertNotNullish, assertOk, assertStructurallySame } from '../../../../asserts/module.f.js'
 import { check, checkPlain } from '../../../check/module.f.js'
 import { lifetime } from '../../../lifetime/module.f.js'
-import { add, and, call, equal, false_, get, if_, n, ne, or } from '../../../module.f.js'
+import { add, and, call, equal, false_, get, if_, let_, n, ne, or } from '../../../module.f.js'
+import { hostUnitAt } from '../../any/module.f.js'
 import { modulesOf as arraysOf } from '../../containers/module.f.js'
 import { modulesOf as functionsOf } from '../../functions/module.f.js'
 import { withHeap as stockStrings } from '../heap.f.js'
@@ -64,6 +65,15 @@ export const proof = {
             return g === undefined || !equal(f.body, g[1].body)
         }).map(([name]) => name)
         assertEq(differing.join(), 'block_length,first_unit,unit_at,unit,concat,substring,fits,fill')
+    },
+    // The hosts read the units of either form where they lie, and tell the width by the address: a block is at a
+    // multiple of 8, and so are a narrow one's units, after 8 bytes, but not a wide one's, after 4.
+    hostUnits: () => {
+        const b = get('b')
+        assertStructurallySame(rep.hostUnits(b, b), let_('hp', stock.block(b, b), q =>
+            and(add(q, if_(ne(and(call('Memory', 'load32', [q]), n(0x8000_0000n)), n(0n)), n(4n), n(8n))), n(0xFFFF_FFFFn))))
+        assertEq(hostUnitAt(Number(staticBlock.header)), 1)
+        assertEq(hostUnitAt(Number(staticBlock.wide.header)), 2)
     },
     // and both stages type the components that are built from the record, with no change to a component
     components: () => {

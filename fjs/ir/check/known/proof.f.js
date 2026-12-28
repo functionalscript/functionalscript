@@ -9,7 +9,7 @@
 import { assert, assertEq, assertError, assertOk } from '../../../asserts/module.f.js'
 import { add, and, block, bool, br, fn, get, i, if_, int, let_, loop, n, next, or, shl, shr, trap, u, xor } from '../../module.f.js'
 import { checkPlain } from '../module.f.js'
-import { excludes, inside, isFree, isOwner, known, malformed, matches, ofRange, sameShapes, undeclared, unfree, unknown, unowned } from './module.f.js'
+import { excludes, inside, isFree, isOwner, known, malformed, matches, ofRange, sameShapes, undeclared, unfree, unknown, unowned, untestable } from './module.f.js'
 
 /** All 64 bits. @type {bigint} */
 const all = 0xFFFF_FFFF_FFFF_FFFFn
@@ -223,6 +223,13 @@ export const proof = {
     definitions: () => {
         const def = /** @type {const} */ ({ variants: ['pair', 'one', 'ref'], carrier: 'i64', dup: 'dup', drop: 'drop', shapes })
         const bare = /** @type {const} */ ({ variants: ['pair'], carrier: 'i32' })
+        // a type's tests are of its variants and its carrier's 64 bits, and a type may declare none
+        assertEq(untestable(bare), null)
+        assertEq(untestable({ ...def, tests: [['pair', 3n, 1n, true], ['one', 3n, 1n, false]] }), null)
+        assertEq(untestable({ ...bare, tests: [['pair', 3n, 1n, true]] }), 'a test reads a word of 64 bits')
+        assertEq(untestable({ ...def, tests: [['pair', 3n, 1n, true], ['two', 3n, 1n, true]] }), 'two is no variant of the type')
+        assertEq(untestable({ ...def, tests: [['pair', 1n << 64n, 0n, true]] }), 'the mask of 0x10000000000000000/0x0 does not fit 64 bits')
+        assertEq(untestable({ ...def, tests: [['pair', 3n, 4n, true]] }), 'the value of 0x3/0x4 sets a bit outside its mask')
         assertEq(undeclared(def), null)
         assertEq(undeclared(bare), null)
         // a linear type's values are owners too, but no rule of a seal reads its shapes: a declaration on it is refused

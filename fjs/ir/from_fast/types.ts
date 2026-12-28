@@ -135,6 +135,8 @@ export type _LowerRuntime = {
     readonly paged?: boolean
     /** Whether the heap has what a host takes that works in copies of the process, as the C host's effect runner does. */
     readonly copies?: boolean
+    /** The representation of long strings that the program is composed with ({@link import('./composition/types.ts').Options}). */
+    readonly strings?: 'stock' | 'narrow'
     readonly inlineLimit?: number | ((name: string) => number)
     readonly reuse?: _Reuse
     /**

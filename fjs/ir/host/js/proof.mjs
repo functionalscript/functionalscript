@@ -15,12 +15,12 @@
 import { assert, assertEq, assertNotNullish, assertOk } from '../../../asserts/module.f.js'
 import { write } from '../../../media/wasm/binary/write/module.f.js'
 import { add, bool, call, codeOf, f64, float, fn, get, if_, let_, lit, loop, lt, match, next, only, own, return_, throw_, u, unit } from '../../module.f.js'
-import { EMPTY, isShortBigintBits } from '../../runtime/box/module.f.js'
+import { EMPTY, STATIC_STRING, isShortBigintBits } from '../../runtime/box/module.f.js'
 import { emitA, emitB, isShort, pack, packEnabled, v1EnabledTags } from '../../runtime/string/short.f.js'
 import { emit } from '../../wasm/module.f.js'
 import { layoutOf } from '../../wasm/testlib.mjs'
 import { any, array, func, l0 } from '../../l0/module.f.js'
-import { admitHostObjects, dropAdmitted, isIrObjectBits, jsHost, plainObject } from './module.mjs'
+import { admitHostObjects, deepAdmitOf, dropAdmitted, irReader, isIrObjectBits, jsHost, plainObject } from './module.mjs'
 import { jsTestHost, loadCounting } from './test/module.mjs'
 import { ownedReadyOf, wasmChecked } from '../../pipeline/module.f.js'
 
@@ -168,7 +168,7 @@ export const proof = {
     // such a box leaves no cell.
     copy: () => {
         const h = jsTestHost([true, null, 'a'])
-        const [t0, n0, s0] = h.first
+        const [t0, n0] = h.first
         assertEq(cells(h), '0:1')
         assertEq([h.imports.from_bool(1), h.imports.from_bool(0), h.own(undefined), h.own(null)].join(),
             `${TRUE},${FALSE},${UNDEFINED},${NULL}`)
@@ -451,6 +451,39 @@ export const proof = {
     // string, a call of its function at an index past the table or of no code, and `frame` of a function that it did not
     // make or past its frame,
     // trap as misuse.
+    // Units at an address that tells no width are refused before the host reads there, where the string has none too,
+    // and one that it writes is refused at an address of units of one byte also (host-contract.md R9). The program
+    // is a forged one, whose exports answer that address.
+    unitsAt: () => {
+        const memory = new WebAssembly.Memory({ initial: 1 })
+        const bits = BigInt.asIntN(64, STATIC_STRING | 8n)
+        const no = () => { throw 'not asked' }
+        /** What the host reads of a string of `length` units at `at`. @type {(at: number, length: number) => unknown} */
+        const read = (at, length) => irReader({
+            length: no, thrown: null, bracket: null,
+            values: {
+                host_kind: () => 1, host_units: () => at, host_units_length: () => length, host_raw_item: no, host_raw_key: no,
+                host_big_count: no, host_big_sign: no, host_big_limbs: no, forget: no,
+            },
+        }, () => memory.buffer, no, no)(bits)
+        /** The host's admission of `text`, to a string whose units are at `at`. @type {(at: number, text: string) => unknown} */
+        const admitted = (at, text) => assertNotNullish(deepAdmitOf({
+            host_string: () => bits, host_units: () => at, host_dup: no, array_begin: no, array_push: no, array_seal: no, object_begin: no,
+            object_push: no, object_seal: no, forget: no,
+        }, no, no, memory, () => null, () => null))([text])
+        new Uint8Array(memory.buffer).fill(0x61)
+        assertEq(`${read(0x400, 3)} ${read(0x404, 1)} ${read(0x400, 0)}${read(0x404, 0)}`, 'aaa \u6161 ')
+        for (const residue of [1, 2, 3, 5, 6, 7]) {
+            for (const length of [0, 1, 9]) { assertEq(thrown(() => read(0x400 + residue, length)), 'fjs:l0 host: units at an address that tells no width') }
+        }
+        for (const residue of [0, 1, 2, 3, 5, 6, 7]) {
+            for (const text of ['', 'long enough']) { assertEq(thrown(() => admitted(0x400 + residue, text)), 'fjs:l0 host: an admitted string whose units are not of two bytes') }
+        }
+        // nothing was written
+        assert(new Uint8Array(memory.buffer).every(x => x === 0x61))
+        assertEq(admitted(0x404, 'long enough') !== null, true)
+        assertEq(read(0x404, 11), 'long enough')
+    },
     throw: {
         none: () => { jsTestHost([]).read(FORGED) },
         freed: () => {
@@ -787,6 +820,16 @@ export const proof = {
         assert(throws(() => admitHostObjects(copies, h.own, [() => 1, {}, {}, () => 2], host)))
         assertEq(`${cells(h) === before} ${calls.join(', ')}`, 'true ir_object bigint, ir_object bigint, root true, forget true, unroot 7, forget true')
     },
+}
+
+/** What `f` throws. @type {(f: () => unknown) => unknown} */
+const thrown = f => {
+    try {
+        f()
+    } catch (e) {
+        return e
+    }
+    throw 'no throw'
 }
 
 /** Whether `f` throws. @type {(f: () => unknown) => boolean} */
