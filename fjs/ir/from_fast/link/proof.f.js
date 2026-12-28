@@ -44,6 +44,9 @@ const everyKind = name => block('B', f64, let_('x', trunc_sat(u(8), lit(f64c, 1)
 /** The normalized FAST of a module's text, which imports nothing. @type {(text: string) => Block} */
 const fast = text => assertOk(sourceOf(text)).fast
 
+/** A function that reads each constant of `names`, as rooting looks for. @type {(...names: readonly string[]) => readonly (readonly [string, Fn])[]} */
+const reader = (...names) => [['read', fn([], any, call('self', 'read', names.map(k => constant('self', k))))]]
+
 export const proof = {
     linkedName: () => assertEq(linkedName('add'), 'l1.add'),
     linkedAnyName: () => assertEq(linkedAnyName('kind'), 'any.kind'),
@@ -107,8 +110,6 @@ export const proof = {
     // Each constant that may hold a long IR string, and is no read of Any's own constant, is rooted as init makes it;
     // the rest stay as they are, and a program that imports no Any is refused.
     rootConstants: () => {
-        /** A function that reads each constant of `names`, as rooting looks for. @type {(...names: readonly string[]) => readonly (readonly [string, Fn])[]} */
-        const reader = (...names) => [['read', fn([], any, call('self', 'read', names.map(k => constant('self', k))))]]
         /** @type {Module} */
         const program = {
             imports: [l0[0]],
@@ -135,9 +136,10 @@ export const proof = {
             // a long bigint is a block of the IR heap too
             ['#c5', wrapped('#c5', get('b'))],
         ])
-        // a constant that only another constant reads takes none: the constant that holds it does
-        assertStructurallySame(assertOk(rootConstants({ ...program, functions: reader('#c1') })).constants?.map(([k, c]) => [k, c.value[0]]),
-            [['#c0', 'call'], ['#c1', 'let'], ['#c2', 'call'], ['#c3', 'constant'], ['#c4', 'lit'], ['#c5', 'get']])
+        // a constant that only another constant reads takes none: the constant that holds it does. Its value stays, as
+        // it is and in its place, so `init` evaluates each constant in the order it did
+        assertStructurallySame(assertOk(rootConstants({ ...program, functions: reader('#c1') })).constants,
+            program.constants?.map(([k, c]) => [k, k === '#c1' ? { ...c, value: wrapped(k, c.value) } : c]))
         assertEq(assertError(rootConstants({ ...program, imports: [] })), 'the program imports no Any')
         // a program with no constants gets none
         assertStructurallySame(assertOk(rootConstants({ imports: program.imports, functions: [], exports: [] })).constants, [])
