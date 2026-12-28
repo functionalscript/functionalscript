@@ -39,7 +39,7 @@ import { at, fromEntries } from '../../../types/ordered_map/module.f.js'
 import { error, ok } from '../../../types/result/module.f.js'
 import { contains, empty as emptySet, fromValues, set } from '../../../types/string_set/module.f.js'
 import {
-    and, as, call, collect, constant, definedBy, fn, get, let_, misuse, n, or, u, unseal, walked,
+    as, call, collect, constant, definedBy, fn, get, let_, u, walked,
 } from '../../module.f.js'
 
 /**
