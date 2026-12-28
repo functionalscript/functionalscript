@@ -1054,7 +1054,9 @@ export const proof = {
         assertEq(ir(fa, module([], ['||', ['ref', a], 1])), ['fn f(a: f64) -> f64 =', '    if a then a else 1.0', '', 'export f', ''].join('\n'))
         assertEq(why(fa, module([], ['??', ['ref', a], 1])), 'f: null is a constant of Any, which a module lowered without the runtime does not import')
         assertEq(why(fa, module([], ['if', true, blk([], ['return', target, 's']), yields(1)])), noString)
-        assertEq(why(fa, module([['define', x, 1, 'lazy']], ['ref', x])), 'f: a lazy definition is not in this slice')
+        // A lazy definition is evaluated where it is first read, and what refuses one refuses the function (`lazies`).
+        assertEq(ir(fa, module([['define', x, ['+', ['ref', a], 1], 'lazy']], ['*', ['ref', x], ['ref', x]])), ['fn f(a: f64) -> f64 =', '    let #0 = add(a, 1.0)', '    mul(#0, #0)', '', 'export f', ''].join('\n'))
+        assertEq(why(fa, module([['define', x, 1, 'lazy']], ['?.', ['ref', a], ['Number', ['ref', x]]])), 'a lazy definition that a step after ?. evaluates is not in this slice')
         assertEq(why(fa, module([['if', [], true, yields(1), yields(1)]], 1)), 'f: a region that yields one value is not in this slice')
         // A statement of more than one result binds each, where its region yields, and goes on with what follows it.
         assertEq(ir(fa, module([['block', [x, t], blk([], ['yield', [1, ['ref', a]]])]], ['+', ['ref', x], ['ref', t]])), [
@@ -1111,8 +1113,10 @@ export const proof = {
         const reading = statements => exporting(statements, ['yield', [['object', [[':', 'f', ['function', fun(yields(['ref', x]), [{ binding: x, value: ['ref', x] }])]]]]]])
         assertEq(why(fa, reading([['if', [x], true, yields(1), yields(1)]])), 'f: a module statement of the kind if is not in this slice')
         assertEq(why(fa, reading([['loop', { target: loop, parameters: [], initial: [], results: [x], body: blk([], ['break', loop, [1]]) }]])), 'f: a module statement of the kind loop is not in this slice')
-        assertEq(why(fa, reading([['define', x, 1, 'lazy']])), 'f: a lazy definition is not in this slice')
-        assertEq(why(fa, exporting([['define', x, f, 'lazy']], ['yield', [['object', [[':', 'f', ['ref', x]]]]]])), 'f: a lazy definition is not in this slice')
+        assertEq(why(fa, exporting([['if', [x], true, yields(1), yields(1)]], ['yield', [['object', [[':', 'f', ['ref', x]]]]]])), 'f: a module statement of the kind if is not in this slice')
+        // A lazy definition of the module is evaluated where the module first reads it.
+        assertEq(ir(fa, reading([['define', x, 1, 'lazy']])), ['const #c0: f64c =', '    1.0', '', 'fn f(a: f64) -> f64 =', '    self.#c0', '', 'export f', ''].join('\n'))
+        assertEq(ir(fa, exporting([['define', x, f, 'lazy']], ['yield', [['object', [[':', 'f', ['ref', x]]]]]])), ['fn f(a: f64) -> f64 =', '    1.0', '', 'export f', ''].join('\n'))
         // The normalization may put a block around an export, for the bindings that only it reads.
         assertEq(ir(fa, exporting([], ['yield', [['object', [[':', 'f', ['block', blk([['define', x, 1, 'required']], ['yield', [f]])]]]]]])), [
             'fn f(a: f64) -> f64 =',
