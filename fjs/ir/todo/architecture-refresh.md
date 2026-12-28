@@ -12,9 +12,10 @@ index and direction, labels the older coordination snapshot, reconciles
 runtime-composition and narrow-string tasks, and records the open
 [declared-shapes gates](../../../doc/sasha-gil/ir/declared-shapes-gates.md).
 The source audit is not an implementation approval for steps 3–4.
-The host contract, C/WASM milestone notes and lowering documentation
-have active changes in #5084, #5089 and #5088; leave those paths to their
-owners until the changes settle. A full guide and TODO audit remains open.
+The C/WASM milestone and lowering changes in #5089 and #5088 have
+landed since that audit; the index was refreshed at `0a1160cb`. The host
+contract and emission changes in #5084 remain open. Coordinate the index
+with the arena note in #5092. A full guide and TODO audit remains open.
 
 ### Tasks
 

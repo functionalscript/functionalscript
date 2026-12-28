@@ -102,14 +102,14 @@ the `refusals.*.mjs` files are typed and pass it.
 
 ## Current priorities (2026-12-28)
 
-Status checked against `main` at `2a49bd1e` on 2026-12-28. Maintain
+Status checked against `main` at `0a1160cb` on 2026-12-28. Maintain
 open PRs and their review/CI gates before extending the implementation.
 
 - The C backend and the shared [pass pipeline](./pass-pipeline.md) are
   built; [#5073](https://github.com/functionalscript/functionalscript/pull/5073)
-  landed the compiler-through-C self-build CI check. The corresponding
-  WASM self-build CI change, [#5089](https://github.com/functionalscript/functionalscript/pull/5089),
-  is open at this checkpoint, not yet part of main.
+  landed the compiler-through-C self-build CI check, and
+  [#5089](https://github.com/functionalscript/functionalscript/pull/5089)
+  landed the corresponding compiler-through-WASM byte-comparison job.
 - [Declared shapes](./declared-shapes.md): steps 1–2 are merged, step 5
   is partial, steps 6–7 are merged. The known-bits rule still supplements
   the old pack rule. Steps 3 (switch the checker) and 4 (remove brands)
