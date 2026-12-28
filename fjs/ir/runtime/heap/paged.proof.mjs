@@ -607,19 +607,18 @@ export const proof = {
             const view = () => new DataView(memory.buffer)
             /** An empty array's block, or one of `n` items. @type {(n: number) => bigint} */
             const array = n => {
-                const t = heap.alloc(0x60, 16 + 8 * n)
+                const t = heap.alloc(0x60, 8 + 8 * n)
                 const p = Number(t & 0xFFFF_FFF8n)
                 view().setUint32(p, n, true)
                 view().setUint32(p + 4, n, true)
-                view().setBigUint64(p + 8, 0n, true)
                 return t
             }
             const outer = array(0x7E)
             const inner = array(0x10)
             assertEq((Number(inner) & ~0xFFFF) - (Number(outer) & ~0xFFFF), 0x1_0000)
-            view().setBigUint64(Number(outer & 0xFFFF_FFF8n) + 16, ir(inner), true)
-            for (let i = 0; i < 0x10; i += 1) { view().setBigUint64(Number(inner & 0xFFFF_FFF8n) + 16 + 8 * i, 0n, true) }
-            for (let i = 1; i < 0x7E; i += 1) { view().setBigUint64(Number(outer & 0xFFFF_FFF8n) + 16 + 8 * i, 0n, true) }
+            view().setBigUint64(Number(outer & 0xFFFF_FFF8n) + 8, ir(inner), true)
+            for (let i = 0; i < 0x10; i += 1) { view().setBigUint64(Number(inner & 0xFFFF_FFF8n) + 8 + 8 * i, 0n, true) }
+            for (let i = 1; i < 0x7E; i += 1) { view().setBigUint64(Number(outer & 0xFFFF_FFF8n) + 8 + 8 * i, 0n, true) }
             const pages = memory.buffer.byteLength
             heap.enter()
             heap.note_throw()

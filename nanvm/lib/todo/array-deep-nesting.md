@@ -4,32 +4,21 @@
 **Status:** open
 
 **Partial:** the traversal in `flat`, `join` (used by `String(a)` and the default
-`toSorted`) and `to_json` now uses a heap stack. End-to-end deep-value support
-remains unfinished because the runtime still destroys nested containers recursively.
-The shared-array count of `flat`, below, and recursive `Debug` also remain open.
+`toSorted`) and `to_json` now uses a heap stack, and the runtime destroys
+nested containers without recursion
+([value storage](../src/vm/storage/README.md)). The shared-array count of
+`flat`, below, and recursive `Debug` remain open.
 
-### Remaining destruction limit
+### Remaining consumption coverage
 
-A sole-owned deeply nested VM value can still abort when its last reference
-is released. `to_json` can do this when it pops its final frame or returns an
-error; the consuming wrappers for `flat`, `join`, `String(a)` and `toSorted` can
-do it when they release the receiver. Dropping the value after a borrowed read
-has the same limit.
-
-On a 256 KiB thread stack, construct 100,000 single-element arrays around `null`
-and call `arrays.to_json()` without retaining a clone: recursive destruction
-can overflow before the result returns. A sole-owned 10,000-level array passed
-to `a.to_string()` reproduces the same failure. Nested objects and an
-`undefined` leaf returning `JsonError::Undefined` also need consuming-call
-coverage when destruction is made stack-safe.
-
-The deep-read tests deliberately leak a root clone **before** reading or
-asserting, so a panic reports the original failure instead of recursively
-dropping the root during unwinding. They prove traversal with a retained root,
-not sole-owned consumption or safe cleanup.
-
-Stack-safe reclamation in concrete value storage is tracked separately.
-[Deep value drop](./deep-value-drop.md)
+The deep-read tests leak a root clone **before** reading or asserting. That
+was needed while destruction was recursive, so that a panic reported the
+original failure rather than overflowing during unwinding. They prove
+traversal with a retained root, not sole-owned consumption: `to_json` popping
+its final frame or returning an error, and the consuming wrappers for `flat`,
+`join`, `String(a)` and `toSorted` releasing the receiver. Nested objects and
+an `undefined` leaf returning `JsonError::Undefined` need the same
+consuming-call coverage.
 
 ### Original traversal problem
 

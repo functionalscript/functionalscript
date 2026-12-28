@@ -8,8 +8,8 @@
  * [containers](../containers/module.f.js), whose block it shares.
  *
  * - **A block is laid out as an array's**: a header of its count of
- *   slots, as both the length and the capacity, a word at `+8` that the
- *   release worklist links through, then the slots: slot 0 the text, slot
+ *   slots, as both the length and the capacity, then the slots: slot 0
+ *   the text, which the release worklist links through once it is given up, slot
  *   1 a word of the code's index in the table in its low 32 bits and the
  *   function's `length` in the next 16, which reads as a number, and from
  *   slot 2 the frame. So the release, its worklist and the recount walk a
@@ -43,7 +43,7 @@
  *
  * @module
  *
- * @import { Fn, Interface, Module, Term } from '../../types.ts'
+ * @import { Fn, Module, Term } from '../../types.ts'
  * @import { StringRep } from '../string/types.ts'
  */
 
@@ -79,9 +79,6 @@ const index = u(31)
 
 /** An address in the memory. */
 const address = u(32)
-
-/** The handle of a root of the Heap's table. */
-const handle = u(32)
 
 /** A function's text: a string or `undefined`. */
 const text = only(any, 'string', 'undefined')
@@ -142,12 +139,11 @@ const codeWord = (p, body) => let_('code_word', memoryOf('load64', [slotOf(p, n(
  */
 const begunOf = flags => (c, k, length, t) =>
         if_(le(length, n(mostLength)), if_(le(k, n(most - before)), let_('room', add(k, n(before)), room =>
-            let_('begun', seal(func, or(n(IR_FUNCTION), call('Heap', 'alloc', [n(functionType), add(n(16n), shl(room, n(3n)))]))), f =>
+            let_('begun', seal(func, or(n(IR_FUNCTION), call('Heap', 'alloc', [n(functionType), add(n(8n), shl(room, n(3n)))]))), f =>
                 let_('bq', blockTerm(unseal(f)), q =>
                     let_('bheader', memoryOf('store64', [q, header(room, n(before))]), () =>
-                        let_('bparked', memoryOf('store64', [past(q, n(8n)), n(0n)]), () =>
                             let_('btexted', call('self', 'store_owned', [slotOf(q, n(0n)), t]), () =>
-                                let_('bcoded', memoryOf('store64', [slotOf(q, n(1n)), or(flags, or(shl(length, n(32n)), code_bits(c)))]), () => f))))))),
+                                let_('bcoded', memoryOf('store64', [slotOf(q, n(1n)), or(flags, or(shl(length, n(32n)), code_bits(c)))]), () => f)))))),
             misuse('out of memory')), misuse('not a value'))
 
 /**
@@ -166,13 +162,12 @@ const functionsOf = block => [
     ['make_function', fn([['c', functionCode], own('frame', array), ['length', index], own('text', text)], func, (c, frame, length, t) =>
         if_(le(length, n(mostLength)),
             let_('slots', call('self', 'length', [frame]), k => if_(le(k, n(most - before)), let_('count', add(k, n(before)), count =>
-                let_('made', seal(func, or(n(IR_FUNCTION), call('Heap', 'alloc', [n(functionType), add(n(16n), shl(count, n(3n)))]))), f =>
+                let_('made', seal(func, or(n(IR_FUNCTION), call('Heap', 'alloc', [n(functionType), add(n(8n), shl(count, n(3n)))]))), f =>
                     let_('q', blockTerm(unseal(f)), q =>
                         let_('header', memoryOf('store64', [q, header(count, count)]), () =>
-                            let_('parked', memoryOf('store64', [past(q, n(8n)), n(0n)]), () =>
                                 let_('texted', call('self', 'store_owned', [slotOf(q, n(0n)), t]), () =>
                                     let_('coded', memoryOf('store64', [slotOf(q, n(1n)), or(shl(length, n(32n)), code_bits(c))]), () =>
-                                        let_('framed', call('self', 'capture', [q, frame, k]), () => f)))))))), misuse('out of memory'))),
+                                        let_('framed', call('self', 'capture', [q, frame, k]), () => f))))))), misuse('out of memory'))),
             misuse('not a value')))],
     // The `k` items of `frame`, an array of the IR heap, into the slots of the function's block at `q`. From the
     // frame's one owner they move, and the frame is left at length 0, so that its drop frees it and nothing else, as
@@ -207,15 +202,14 @@ const functionsOf = block => [
     // so that no other block has the member's address; past them is misuse.
     ['make_member', fn([['c', functionCode], own('group', array), ['m', index], ['length', index]], func, (c, g, m, length) =>
         if_(le(length, n(mostLength)),
-            let_('mg', call('Heap', 'check', [block(unseal(g))]), p => sizes(p, (_, room) => if_(lt(m, add(n(16n), shl(room, n(3n)))),
-                let_('member', seal(func, or(n(IR_FUNCTION), call('Heap', 'alloc', [n(functionType), n(16n + 8n * (before + 2n))]))), f =>
+            let_('mg', call('Heap', 'check', [block(unseal(g))]), p => sizes(p, (_, room) => if_(lt(m, add(n(8n), shl(room, n(3n)))),
+                let_('member', seal(func, or(n(IR_FUNCTION), call('Heap', 'alloc', [n(functionType), n(8n + 8n * (before + 2n))]))), f =>
                     let_('mq', blockTerm(unseal(f)), q =>
                         let_('mheader', memoryOf('store64', [q, header(n(before + 2n), n(before + 2n))]), () =>
-                            let_('mparked', memoryOf('store64', [past(q, n(8n)), n(0n)]), () =>
                                 let_('mtexted', call('self', 'store_owned', [slotOf(q, n(0n)), constant('self', 'undefined')]), () =>
                                     let_('mcoded', memoryOf('store64', [slotOf(q, n(1n)), or(n(MEMBER), or(shl(length, n(32n)), code_bits(c)))]), () =>
                                         let_('mplaced', memoryOf('store64', [placeSlot(q), m]), () =>
-                                            let_('mgrouped', call('self', 'store_owned', [groupSlot(q), g]), () => f)))))))),
+                                            let_('mgrouped', call('self', 'store_owned', [groupSlot(q), g]), () => f))))))),
                 misuse('not an index')))),
             misuse('not a value')))],
     // Whether `x` and `y`, the bits of two references of the IR heap, are one member of one group: both functions

@@ -1,8 +1,8 @@
 //! What the tests of a read over a deeply nested value share: a thread whose
 //! stack is far too small for a recursion that follows the nesting, and the
-//! values to nest. They retain a leaked root to test traversal separately from
-//! the VM's recursive destruction; consuming a sole-owned deep value remains
-//! unfinished (see `nanvm/lib/todo/array-deep-nesting.md`).
+//! values to nest. They retain a leaked root, from when the VM destroyed a
+//! value recursively; consuming a sole-owned deep value remains to be covered
+//! (see `nanvm/lib/todo/array-deep-nesting.md`).
 
 #[cfg(not(target_family = "wasm"))]
 use std::thread;
@@ -46,9 +46,9 @@ pub(crate) fn nested_objects(depth: usize, leaf: Any) -> Any {
 }
 
 /// Leaves `a` unreleased. Call with a clone immediately after constructing the
-/// root, before any read or assertion can panic. The retained reference prevents
-/// the VM's recursive destruction from overflowing the stack during unwinding
-/// and hiding the original failure. This does not test sole-owned consumption.
+/// root, before any read or assertion can panic. The retained reference keeps
+/// the read apart from the destruction of the root. This does not test
+/// sole-owned consumption.
 pub(crate) fn leak(a: Any) {
     std::mem::forget(a);
 }

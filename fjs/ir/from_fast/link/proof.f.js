@@ -9,6 +9,7 @@
  * @import { Fn, Module, Term } from '../../types.ts'
  */
 
+import { generate } from '../../../types/array/module.f.js'
 import { assert, assertEq, assertError, assertNotNullish, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
 import { checkPlain } from '../../check/module.f.js'
 import {
@@ -24,7 +25,7 @@ import { module as stringModule } from '../../runtime/string/ir.f.js'
 import { sourceOf } from '../testlib.f.js'
 import { holding, ledger } from '../../testlib.f.js'
 import {
-    bracketBodyName, bracketCodeName, errorTable, link, linkAny, linkBrackets, linkHeap, linkString, linkedAnyHostNames, linkedAnyName, linkedHeapHostNames, linkedHeapName, linkedName, linkedStringName, nameHost, rootConstants, uses,
+    bracketBodyName, bracketCodeName, errorTable, link, linkAny, linkBrackets, linkHeap, linkString, linkedAnyHostNames, linkedAnyName, linkedHeapHostNames, linkedHeapName, linkedName, linkedStringName, nameHost, ownRoots, rootConstants, uses,
 } from './module.f.js'
 
 /**
@@ -46,6 +47,24 @@ const fast = text => assertOk(sourceOf(text)).fast
 
 /** A function that reads each constant of `names`, as rooting looks for. @type {(...names: readonly string[]) => readonly (readonly [string, Fn])[]} */
 const reader = (...names) => [['read', fn([], any, call('self', 'read', names.map(k => constant('self', k))))]]
+
+/** A program of `count` constants that a function reads each. @type {(count: number) => Module} */
+const readingOf = count => {
+    const names = generate(count, j => `#c${j}`)
+    return {
+        imports: [l0[0], ['Arrays', arraysIface]],
+        constants: names.map(k => [k, { type: any, value: get(k) }]),
+        functions: [['read', fn([], any, call('self', 'read', names.map(k => constant('self', k))))]],
+        exports: [],
+    }
+}
+
+/** The constants of a program once {@link rootConstants} has run. @type {(m: Module) => readonly (readonly [string, Term])[]} */
+const valuesOf = m => assertNotNullish(assertOk(rootConstants(m)).constants).map(([k, c]) => [k, c.value])
+
+/** The array `j` that holds the constants `names` and the array before it. @type {(j: number, ...names: readonly string[]) => Term} */
+const holderOf = (j, ...names) => call('Arrays', `array_of_${names.length + (j === 0 ? 0 : 1)}`,
+    [...names, ...(j === 0 ? [] : [`#held${j - 1}`])].map(k => constant('self', k)))
 
 export const proof = {
     linkedName: () => assertEq(linkedName('add'), 'l1.add'),
@@ -157,6 +176,33 @@ export const proof = {
         const functions = /** @type {const} */ ({ ...objects, constants: [/** @type {const} */ (['#f', { type: only(any, 'function'), value: get('f') }])] })
         assertStructurallySame(assertOk(rootConstants(functions)).constants?.map(([, c]) => c.value), [get('f')])
         assertStructurallySame(assertOk(rootConstants(functions, true)).constants?.map(([, c]) => c.value), [wrapped('#f', get('f'))])
+    },
+    // The Heap's table is small, so past `ownRoots` constants none takes a root of its own: arrays made after them, each of
+    // which holds the one before it, hold them, and the last array takes the one root.
+    rootConstantsPastTable: () => {
+        // as many as may take a root each do, and there is no array
+        const most = valuesOf(readingOf(ownRoots))
+        assertEq(most.length, ownRoots)
+        assert(most.every(([, v]) => v[0] === 'let'))
+        // with more, each constant stays as it is, and the arrays follow them
+        const count = ownRoots + 2
+        const held = valuesOf(readingOf(count))
+        assert(held.slice(0, count).every(([k, v]) => v[0] === 'get' && v[1] === k))
+        const arrays = held.slice(count)
+        const last = arrays.length - 1
+        assertStructurallySame(arrays.slice(0, 2), [['#held0', holderOf(0, '#c0', '#c1', '#c2')], ['#held1', holderOf(1, '#c3', '#c4', '#c5')]])
+        // 2,050 constants, three to an array, leave one for the last
+        assertStructurallySame(arrays[Number(last)], [`#held${last}`, let_(`root.#held${last}`, holderOf(last, `#c${count - 1}`),
+            x => let_(`rooted.#held${last}`, call('Any', 'root_constant', [x]), () => x))])
+        // each constant that a function reads is in one array
+        assertStructurallySame(
+            arrays.flatMap(([, v]) => uses(v)).filter(k => k.startsWith('#c')),
+            generate(count, j => `#c${j}`))
+        // a program that imports no Arrays has no array to hold them, so each takes a root
+        const { imports, ...rest } = readingOf(count)
+        const alone = valuesOf({ ...rest, imports: imports.slice(0, 1) })
+        assertEq(alone.length, count)
+        assert(alone.every(([, v]) => v[0] === 'let'))
     },
     linkAny: () => {
         /** @type {Module} */

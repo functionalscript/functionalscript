@@ -89,5 +89,5 @@ string is always UTF-16. Whether these two need anything is undecided.
   descriptors this issue aligns with dynamic blocks.
 - [borrow `Any` for read-only operations](./087-reduce-rc-clone.md) —
   introduced `ViewAny`, the type the blocks are declared in.
-- [deep value drop](./deep-value-drop.md) — the functions that free a
-  block are where an iterative drop belongs.
+- [value storage](../src/vm/storage/README.md) — the iterative drop walks a
+  block's values by the layout this issue unifies.
