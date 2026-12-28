@@ -94,6 +94,11 @@ export const proof = {
     tests: () => {
         assertOk(checkPlain(hookedWord({ kind: 'tag', tests: [['string', 3n, 0n, true]] }, [])))
         assertEq(assertError(checkPlain(hookedWord({ kind: 'tag', tests: [['text', 3n, 0n, true]] }, []))), "W.word's tests: text is no variant of the type")
+        // and so is one that imports it, whose emitters would read them
+        /** @type {(def: SealedDef) => Module} */
+        const importing = def => ({ imports: [['W', { abi: 'test:w', types: [['word', def]], functions: [] }]], functions: [], exports: [] })
+        assertOk(checkPlain(importing({ variants: ['string'], carrier: 'i64', tests: [['string', 3n, 0n, true]] })))
+        assertEq(assertError(checkPlain(importing({ variants: ['string'], carrier: 'i32', tests: [['string', 1n, 0n, true]] }))), "W: word's tests: a test reads a word of 64 bits")
     },
     // a pack that the rule of today takes is taken where the shapes hold its word, and refused where they do not
     packs: () => {
