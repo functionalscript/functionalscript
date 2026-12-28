@@ -18,11 +18,12 @@
 import { assertNotNullish } from '../../../asserts/module.f.js'
 import { error, mapOk, ok, okList, okThen } from '../../../types/result/module.f.js'
 import { exitTypes, joinTypes, typeOf } from '../../check/module.f.js'
+import { opType } from '../../check/operators/module.f.js'
 import { fits, ifType, loopType, withLabels, withLocals } from '../../check/scope/module.f.js'
 import { any, func, kinds, object, string } from '../../l0/module.f.js'
 import { block, bool, br, call, cast, constant, eq, equal, exact, f64, false_, get, if_, let_, lit, loop, lt, make, match, n, ne, never, next, not, only, product, return_, someTerm, terms, throw_, true_, u } from '../../module.f.js'
-import { asAny, boolean, isAny, isFloat, numbered, numberPath, numeric } from '../numbers/module.f.js'
-import { bindTerm, casts, getOf, isPure, isSpread, l1Of, linking, lowerThen, okTyped, pure, refuse, settled, signatureOf, standsFor, typeAt, typeHint, values, wantedOf, withoutType } from '../scope/module.f.js'
+import { asAny, boolean, depthAfter, isAny, isFloat, numbered, numberOps, numberPath, numeric } from '../numbers/module.f.js'
+import { bindTerm, casts, depthHint, getOf, isPure, isSpread, l1Of, linking, lowerThen, okDeep, okTyped, pure, refuse, settled, signatureOf, standsFor, typeAt, typeHint, values, wantedOf, withoutType } from '../scope/module.f.js'
 import { objectBuilderOf, objectBuilt } from '../spread/module.f.js'
 import { arities } from '../../runtime/containers/module.f.js'
 import { show } from '../../print/module.f.js'
@@ -741,6 +742,29 @@ export const fixedCall = (s, f, ft, xs, slow) => {
 export const comparable = ts => numeric(ts) || boolean(ts)
 
 /**
+ * The depth after every local that the operand `x`, which `r` holds, binds:
+ * the one that came with it, as `typeAt` takes a type, or what the term
+ * itself says. A scope that is not `trusted` reads the term too, and throws
+ * where the two differ.
+ *
+ * @type {(scope: _Scope, r: _LoweredTerm, x: Term) => number}
+ */
+export const depthAt = (scope, r, x) => {
+    const known = depthHint(r)
+    if (known !== undefined && scope.trusted === true) { return known }
+    const depth = depthAfter(x)
+    if (known !== undefined && known !== depth) { throw `the lowering gave a term the depth ${known}, and its locals end at ${depth}` }
+    return depth
+}
+
+/** What an operator's `native` answered, with the type that the checker's rule gives an operator of the IR of the operands `xs` as they are. @type {(r: Result<Term, string> | null, xs: readonly Term[], ts: readonly Type[]) => _LoweredTerm | null} */
+const operated = (r, xs, ts) => {
+    if (r === null || r[0] === 'error' || r[1][0] !== 'op' || r[1][2].length !== xs.length || r[1][2].some((x, k) => x !== xs[Number(k)])) { return r }
+    const t = opType(r[1][1], ts)
+    return okTyped(r[1], t[0] === 'ok' ? t[1] : null)
+}
+
+/**
  * An operator in a program that links L1, of its operands lowered once, in
  * their order: where the operator of the IR takes them, `fits` says, what
  * `native` makes of them, and else, such as for values of `any` or a float
@@ -760,12 +784,21 @@ export const viaL1 = (lowerValue, scope, name, fits, vs, native, wrap = x => x) 
     if (xs[0] === 'error') { return xs }
     const ts = okList(rs.map(r => typeIn(scope, r)))
     if (ts[0] === 'error') { return ts }
-    if (fits !== null && fits(ts[1])) { return assertNotNullish(native)(xs[1], ts[1]) }
     const types = ts[1]
+    if (fits !== null && fits(types)) { return operated(assertNotNullish(native)(xs[1], types), xs[1], types) }
     /** L1's call of the operands, each float or boolean boxed. @type {(ys: readonly Term[]) => Term} */
     const slow = ys => wrap(call('self', f, ys.map((y, k) => assertNotNullish(asAny(types[Number(k)], y)))))
     if (xs[1].some((x, k) => asAny(types[Number(k)], x) === null)) { return refuse(scope)(`${name} of ${types.map(show).join(' and ')} is not in this slice`) }
-    return (native !== null && numbered(name, types) ? numberPath(pure, scope, xs[1], types, native, slow) : null) ?? ok(slow(xs[1]))
+    // An operator of numbers may stand in another's operand, which asks where the locals end: a call of L1 binds none of its own.
+    const ends = numberOps.includes(name) || numbered(name, types) ? rs.map((r, k) => depthAt(scope, r, xs[1][Number(k)])) : null
+    const path = ends !== null && native !== null && numbered(name, types) ? numberPath(pure, scope, xs[1], types, ends, native, slow) : null
+    if (path !== null) {
+        const [r, depth] = path
+        return okDeep(r, depth)
+    }
+    // What L1's function answers is what its signature says, and `wrap` keeps it: only an answer of `bool` is wrapped, by `not`.
+    const called = okTyped(slow(xs[1]), assertNotNullish(signatureOf(scope, f)).result)
+    return ends === null ? called : okDeep(called, ends.reduce((a, b) => a < b ? b : a, 0))
 }
 
 /**

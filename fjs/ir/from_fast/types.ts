@@ -247,17 +247,19 @@ export type _Scope = {
 export type _FirstCast = (scope: _Scope, v: Item<Value>) => readonly [string, string] | 'nothing' | null
 
 /**
- * A lowered term, with its type in the scope that it was lowered in where
- * the lowering knows it, or why there is none. It is a type of its own,
- * not a `Result`, so that the checker of types tells a result that keeps
- * the type from one that drops it. A refused `continue` says which
- * parameters of its loop to widen.
+ * A lowered term, with what the lowering knows of it, or why there is none.
+ * It is a type of its own, not a `Result`, so that the checker of types tells
+ * a result that keeps what is known from one that drops it. A refused
+ * `continue` says which parameters of its loop to widen.
  */
 export type _LoweredTerm =
     | Ok<Term>
-    | readonly ['ok', Term, Type]
+    | readonly ['ok', Term, _Told]
     | ErrorResult<string>
     | readonly ['error', string, _Wanted]
+
+/** What the lowering knows of a term that it made: its type in the scope that it was lowered in, and the depth after every local that it binds. */
+export type _Told = { readonly type?: Type | undefined, readonly depth?: number | undefined }
 
 /** The loop some of whose parameters a `continue` gives values that they do not hold, by its FAST target, and for each parameter whether it is one. */
 export type _Wanted = readonly [target: LoopTarget, places: readonly boolean[]]
