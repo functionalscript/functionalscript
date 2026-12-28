@@ -3,8 +3,6 @@
  * answer of one crosses to the host. What the program then answers is proven
  * in [`../proof.f.js`](../proof.f.js) and, through Node's runner, in
  * [`../proof.mjs`](../proof.mjs).
- *
- * @module
  */
 
 import { assertStructurallySame } from '../../../asserts/module.f.js'
