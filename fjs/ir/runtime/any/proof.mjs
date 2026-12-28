@@ -137,7 +137,7 @@ const agrees = ({ any, h }) => {
     assertEq(h.live().length, 0)
 }
 
-/** Words of each kind that Any with long strings alone holds: numbers at the edges of their range, scalars, strings and bigints with every bit of a field set and with none. */
+/** Words of each kind that Any with long strings alone holds: numbers at the edges of their range, scalars, strings and bigints with every bit of a field set and with none. @type {readonly bigint[]} */
 const words = [
     0n, 1n, 2n, 3n, 0x3FF8_0000_0000_0000n, EXP - 1n, EXP, EXP | (1n << 63n), 0x8000_0000_0000_0000n, NAN,
     UNDEFINED, NULL, FALSE, TRUE, EMPTY,
