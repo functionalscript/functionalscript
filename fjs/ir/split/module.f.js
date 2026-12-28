@@ -8,12 +8,11 @@
  *
  * @module
  *
- * @import { List } from '../../types/list/types.ts'
  * @import { Result } from '../../types/result/types.ts'
  * @import { Split } from './types.ts'
  */
 
-import { toArray } from '../../types/list/alt/module.f.js'
+import { generate } from '../../types/array/generate/module.f.js'
 import { error } from '../../types/result/module.f.js'
 
 /** An answer with nothing left to compute. @type {<T>(value: T) => Split<T>} */
@@ -45,8 +44,5 @@ export const splitOk = (f, split) => splitThen(r => r[0] === 'error' ? done(erro
 export const settleSplit = split => {
     if (split[0] === 'done') { return split[1] }
     const { count, part, next } = split[1]
-    /** @type {List<unknown>} */
-    let answers = null
-    for (let k = count; k > 0; k -= 1) { answers = { first: part(k - 1), tail: answers } }
-    return settleSplit(next(toArray(answers)))
+    return settleSplit(next(generate(count, part)))
 }
