@@ -43,7 +43,7 @@
  * @import { Options, _Emitted, _Target } from './types.ts'
  */
 
-import { resolve } from '../../compiler/edag/module.f.js'
+import { resolveTogether } from '../../compiler/edag/together/module.f.js'
 import { errorLocation } from '../../compiler/parser/module.f.js'
 import { toFast } from '../../edag/to_fast/module.f.js'
 import { history, historyStep, ioError, mapStep, pureError, pureOk, resultStep, step } from '../../effects/module.f.js'
@@ -185,11 +185,11 @@ const runtimeOf = copies => {
     return mapOk(module => ({ ...base, l1: module, d1: {} }))(lower(l1Whole, base)(l1.fast, l1.imports))
 }
 
-/** The graph of the program at `input`, or where its text is refused. @type {(input: string) => Effect<ReadWhole | ResolveFileModule, Exp, IoChannel>} */
-const graphOf = input => resultStep(resolve(input), r =>
+/** The graph of the program at `input`, or where its text is refused. @type {(input: string) => Effect<Parallel | ReadWhole | ResolveFileModule, Exp, IoChannel>} */
+const graphOf = input => resultStep(resolveTogether(input), r =>
     r[0] === 'ok' ? pureOk(r[1]) : refused(`${errorLocation(input)(r[1])} - error: ${r[1].message}`))
 
-/** The normalized FAST of the program at `input`. @type {(options: Options) => Effect<Write | ReadWhole | ResolveFileModule, Block, IoChannel>} */
+/** The normalized FAST of the program at `input`. @type {(options: Options) => Effect<Write | Parallel | ReadWhole | ResolveFileModule, Block, IoChannel>} */
 const fastOf = ({ input, cli }) => {
     const said = errorLine('build: read')
     const read = step(said, () => graphOf(input))
