@@ -95,7 +95,10 @@ import { idGet, idHas, idSet, idsOf, idsWith } from '../../js/ast/by_id/module.f
 const nothing = []
 
 /** A walk that has added nothing, and merges twins where `merges` says. @type {(merges: boolean) => _State} */
-const start = merges => ({ visited: noNodes, again: null, owners: noNodes, added: null, count: 0, twins: noVisited, problem: null, merges })
+const start = merges => ({ visited: noNodes, again: null, opened: 0, owners: null, added: null, count: 0, twins: null, problem: null, merges })
+
+/** The module's own scope, which no entry opens. @type {_Scope} */
+const moduleScope = { id: 0, index: -1 }
 
 /** @type {(i: number) => Ref} */
 const ref = i => ['#', i]
@@ -144,25 +147,27 @@ const entry = (state, scope, e, node) => {
     const added = { ...state, added: { first: { scope, node, exp: e }, tail: state.added }, count: i + 1, visited: state.visited(e, i)[1] }
     if (!state.merges || !mergeable(node)) { return [added, i] }
     const key = spelling(node)
-    const twins = mapGet(state.twins, scope) ?? noVisited
+    const twins = idGet(state.twins, scope.id) ?? noVisited
     const found = mapGet(twins, key)
     return found !== undefined ? [{ ...state, visited: state.visited(e, found)[1] }, found]
-        : [{ ...added, twins: mapSet(state.twins, scope, mapSet(twins, key, i)) }, i]
+        : [{ ...added, twins: idSet(state.twins, scope.id, mapSet(twins, key, i)) }, i]
 }
 
 /**
- * A body walked as the scope that it opens, where nothing is met yet: the
- * nodes met around it are met again after it.
+ * A body walked as a new scope, of the member `index` or -1, where nothing
+ * is met yet: the nodes met around it are met again after it. The number of
+ * the scope is answered too.
  *
- * @type {(walk: _Walk<Exp, Operand>, scope: _Scope, state: _State, body: Exp) => readonly [_State, Operand]}
+ * @type {(walk: _Walk<Exp, Operand>, index: number, state: _State, body: Exp) => readonly [_State, Operand, number]}
  */
-const opened = (walk, scope, state, body) => {
-    const [after, root] = walk(scope)({ ...state, visited: noNodes }, body)
-    return [{ ...after, visited: state.visited }, root]
+const opened = (walk, index, state, body) => {
+    const id = state.opened + 1
+    const [after, root] = walk({ id, index })({ ...state, opened: id, visited: noNodes }, body)
+    return [{ ...after, visited: state.visited }, root, id]
 }
 
-/** The scopes that the entry about to be added opens, by that entry. @type {(state: _State, scopes: readonly NonNullable<_Scope>[]) => _State} */
-const owned = (state, scopes) => ({ ...state, owners: scopes.reduce((owners, scope) => owners(scope, state.count)[1], state.owners) })
+/** The scope `id`, which the entry about to be added opens, by that entry. @type {(state: _State, id: number) => _State} */
+const owned = (state, id) => ({ ...state, owners: idSet(state.owners, id, state.count) })
 
 /**
  * The operands in order, the state threaded through each.
@@ -389,25 +394,26 @@ const handlers = {
     '=>': walk => scope => (state, e) => {
         const [, length, slots, body, option] = e
         const [t, f] = each(walk(scope))(metadataChecked(state, length, option), slots)
-        const own = { index: -1 }
-        const [u, b] = opened(walk, own, t, body)
-        return [owned(u, [own]), arrow(length, f, b, option)]
+        const [u, b, own] = opened(walk, -1, t, body)
+        return [owned(u, own), arrow(length, f, b, option)]
     },
     group: walk => scope => (state, group) => {
         const [, slots, members] = group
         const [captured, frame] = each(walk(scope))(state, slots)
         let current = captured
-        const scopes = members.map((_, index) => ({ index }))
         // the last first
+        /** @type {List<number>} */
+        let scopes = null
         /** @type {List<readonly [number, Operand] | readonly [number, Operand, number]>} */
         let bodies = null
         for (let index = 0; index < members.length; index += 1) {
             const [length, body, option] = members[Number(index)]
-            const [next, root] = opened(walk, scopes[Number(index)], current, body)
+            const [next, root, own] = opened(walk, index, current, body)
+            scopes = { first: own, tail: scopes }
             current = metadataChecked(next, length, option)
             bodies = { first: member(length, root, option), tail: bodies }
         }
-        return [owned(current, scopes), ['group', frame, toArray(bodies).toReversed()]]
+        return [toArray(scopes).reduce(owned, current), ['group', frame, toArray(bodies).toReversed()]]
     },
     fn: walk => scope => (state, [, group, index]) => {
         const [next, owner] = walk(scope)(state, group)
@@ -644,7 +650,7 @@ const expsOf = (merges, entries) => merges
  * @type {(merges: boolean) => (e: Exp) => Result<Analysis, string>}
  */
 const table = merges => e => {
-    const [walked, root] = walk(null)(start(merges), e)
+    const [walked, root] = walk(moduleScope)(start(merges), e)
     const { owners, problem } = walked
     const entries = toArray(reverse(walked.added))
     if (problem !== null) { return error(problem) }
@@ -652,9 +658,9 @@ const table = merges => e => {
     return ok({
         root,
         nodes,
-        scope: entries.map(({ scope }) => scope === null ? -1 : /** @type {number} */ (owners(scope)[0])),
+        scope: entries.map(({ scope }) => idGet(owners, scope.id) ?? -1),
         ...(nodes.some(n => n[0] === 'group') ? {
-            member: entries.map(({ scope }) => scope === null ? -1 : scope.index),
+            member: entries.map(({ scope }) => scope.index),
         } : {}),
         shared: merges ? places(root, nodes).flatMap((n, i) => n > 1 ? [i] : []) : idsOf(walked.again),
         exps: expsOf(merges, entries),
