@@ -691,8 +691,14 @@ const settledBy = (shapes, f) => variant => {
     }
 }
 
-/** The answers for the ASCII code points beside the function they are of, for a loop that reads them itself. @type {(f: (symbol: number) => number) => _Settled} */
-const answersOf = f => ({ ascii: generate(asciiSize, f), other: f })
+/**
+ * The answers for the ASCII code points beside the function they are of, for
+ * a loop that reads them itself. There is none for `0`: `-0`, which is no
+ * symbol, would read it, so both are left to the check of a symbol.
+ *
+ * @type {(f: (symbol: number) => number) => _Settled}
+ */
+const answersOf = f => ({ ascii: generate(asciiSize, symbol => symbol === 0 ? undefined : f(symbol)), other: f })
 
 /**
  * The rules as a scan reads them. Beside the machine's shape: of a variant,

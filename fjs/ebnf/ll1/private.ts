@@ -138,9 +138,9 @@ export type _RepeatFrame = {
 /** A suspended rule, and the frames under it, the innermost first. */
 export type _Frame = _SequenceFrame | _VariantFrame | _RepeatFrame
 
-/** What one symbol settles alone, or `-1`: read from `ascii` for the code points it holds, asked of `other` for the rest. */
+/** What one symbol settles alone, or `-1`: read from `ascii` for the code points it answers, asked of `other` for the rest. */
 export type _Settled = {
-    readonly ascii: readonly number[]
+    readonly ascii: readonly (number | undefined)[]
     readonly other: (symbol: number) => number
 }
 

@@ -536,6 +536,10 @@ export const proof = {
             }
             assertStructurallySame(parse([{ symbol: start + 1, meta: cp }]), ['error', 0])
         },
+        nul: () => {
+            const nul = rangeEncode(0, 0)
+            scansAsParsed({ a: ['a', repeatFrom0(nul)], b: ['b', { c: [nul, 'c'] }] }, node => node instanceof Array ? node[0] : null, ['a', 'a\u0000\u0000', 'b\u0000c', 'b\u0000'])
+        },
         // Once the tag is known, a symbol that settles a variant or a round alone is read from a table: every way
         // out of those loops, and the symbols past the table.
         settled: () => {
@@ -563,6 +567,9 @@ export const proof = {
             notASymbol: () => scanner(digit)([0.5]),
             // Read as a table is read.
             notASymbolSettled: () => scanner({ a: ['a', repeatFrom0({ b: 'b' })] })([c('a'), 0.5]),
+            // `-0` is no symbol, and indexes as `0` does.
+            negativeZeroRound: () => scanner({ a: ['a', repeatFrom0(rangeEncode(0, 0))] })([c('a'), -0]),
+            negativeZeroBranch: () => scanner({ a: ['a', { b: [rangeEncode(0, 0), 'b'] }] })([c('a'), -0, c('b')]),
             startNegative: () => scanner(digit)([c('1')], -1),
             startFraction: () => scanner(digit)([c('1')], 0.5),
             startPastEnd: () => scanner(digit)([c('1')], 2),
