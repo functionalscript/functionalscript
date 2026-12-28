@@ -35,6 +35,12 @@ const big = c(y, ['i32.const', 9], ['i32.le_u'])
 /** A choice of two booleans of an `i32`. @type {(test: Expr, yes: Expr, no: Expr, expected: string) => void} */
 const bools = (test, yes, no, expected) => assertEq(text(choice(true, 'i32', test, yes, no)), expected)
 
+/** The instructions of `code` that make a choice. @type {(code: Expr) => string} */
+const ways = code => code.map(([name]) => name).filter(name => name === 'if' || name === 'i32.and' || name === 'select').join()
+
+/** `code` of one parameter and two locals, {@link passed}. @type {(code: Expr) => string} */
+const keptOf = code => text(passed(1, { code, locals: [['a', 'i32'], ['b', 'i32']] }).code)
+
 export const proof = {
     // A comparison with zero is `eqz`, in the wide word too, and one of two constants is a constant.
     zero: () => {
@@ -90,13 +96,12 @@ export const proof = {
         const called = [y, ['call', 3]]
         /** @type {Expr} */
         const long = [...big, ...big, ['i32.or'], ...big, ['i32.or']]
-        const names = (/** @type {Expr} */ code) => code.map(([name]) => name).filter(name => name === 'if' || name === 'i32.and' || name === 'select').join()
-        assertEq(names(choice(true, 'i32', less, load, [zero])), 'if')
-        assertEq(names(choice(true, 'i32', less, called, [zero])), 'if')
-        assertEq(names(choice(true, 'i32', less, long, [zero])), 'if')
-        assertEq(names(choice(true, 'i32', less, [one], called)), 'if')
-        assertEq(names(choice(true, 'i32', less, [zero], called)), 'if')
-        assertEq(names(choice(true, 'i32', less, called, [one])), 'if')
+        assertEq(ways(choice(true, 'i32', less, load, [zero])), 'if')
+        assertEq(ways(choice(true, 'i32', less, called, [zero])), 'if')
+        assertEq(ways(choice(true, 'i32', less, long, [zero])), 'if')
+        assertEq(ways(choice(true, 'i32', less, [one], called)), 'if')
+        assertEq(ways(choice(true, 'i32', less, [zero], called)), 'if')
+        assertEq(ways(choice(true, 'i32', less, called, [one])), 'if')
     },
     // Integers that are not truths are no `and`: `x ? 5 : 0` is a `select`, and one of more than a leaf an `if`.
     integers: () => {
@@ -111,12 +116,10 @@ export const proof = {
     },
     // A value kept and read at once stays on the stack; it is kept only where it is read again. Parameters stay.
     passed: () => {
-        /** @type {(code: Expr) => string} */
-        const p = code => text(passed(1, { code, locals: [['a', 'i32'], ['b', 'i32']] }).code)
-        assertEq(p([one, ['local.set', 1], ['local.get', 1], ['drop']]), 'i32.const 1, drop')
-        assertEq(p([one, ['local.set', 1], ['local.get', 1], ['local.get', 1], ['i32.add'], ['drop']]), 'i32.const 1, local.tee 1, local.get 1, i32.add, drop')
-        assertEq(p([one, ['local.set', 1], ['local.get', 0], ['drop']]), 'i32.const 1, drop, local.get 0, drop')
-        assertEq(p([one, ['local.set', 0]]), 'i32.const 1, local.set 0')
-        assertEq(p([one, ['local.set', 1], ['loop', null], ['local.get', 1], ['br_if', 0], ['end']]), 'i32.const 1, local.set 1, loop, local.get 1, br_if 0, end')
+        assertEq(keptOf([one, ['local.set', 1], ['local.get', 1], ['drop']]), 'i32.const 1, drop')
+        assertEq(keptOf([one, ['local.set', 1], ['local.get', 1], ['local.get', 1], ['i32.add'], ['drop']]), 'i32.const 1, local.tee 1, local.get 1, i32.add, drop')
+        assertEq(keptOf([one, ['local.set', 1], ['local.get', 0], ['drop']]), 'i32.const 1, drop, local.get 0, drop')
+        assertEq(keptOf([one, ['local.set', 0]]), 'i32.const 1, local.set 0')
+        assertEq(keptOf([one, ['local.set', 1], ['loop', null], ['local.get', 1], ['br_if', 0], ['end']]), 'i32.const 1, local.set 1, loop, local.get 1, br_if 0, end')
     },
 }
