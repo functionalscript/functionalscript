@@ -39,7 +39,7 @@ import { at, fromEntries } from '../../../types/ordered_map/module.f.js'
 import { error, ok } from '../../../types/result/module.f.js'
 import { contains, empty as emptySet, fromValues, set } from '../../../types/string_set/module.f.js'
 import {
-    and, as, call, collect, constant, definedBy, fn, get, let_, misuse, n, or, u, unseal,
+    as, call, collect, constant, definedBy, fn, get, let_, sameBlock, u,
 } from '../../module.f.js'
 
 /**
@@ -279,7 +279,7 @@ export const sameEncoding = (a, b) => {
     const { block: q } = b
     return a.staticTag === b.staticTag && a.unitShift === b.unitShift
         && a.shortTags.length === b.shortTags.length && a.shortTags.every((tag, k) => tag === b.shortTags[Number(k)])
-        && p.header === q.header && p.length === q.length && p.unit === q.unit
+        && sameBlock(p, q)
 }
 
 /**

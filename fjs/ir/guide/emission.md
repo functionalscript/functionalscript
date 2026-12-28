@@ -92,7 +92,8 @@ With a host-provided table, `table_base` tells the module where its
 slots begin. The element segment and computed addresses use the same
 base. A module needing a table only for itself can define its own.
 The host reads three unsigned LEB128 values from `fjs.layout`, in order:
-data bytes, scratch bytes and table entries. Scratch is separate from
+data bytes, scratch bytes and table entries, and a fourth, 1, where the
+module's strings may have units of one byte. Scratch is separate from
 static string payloads and supports word operations such as
 `Words.read_words`. The [layout codec](../wasm/layout/module.f.js) reads
 an absent section as zeros and refuses a malformed one. The loader must provide the required resources before

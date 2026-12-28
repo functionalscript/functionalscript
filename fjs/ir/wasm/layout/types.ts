@@ -18,8 +18,10 @@ export type Layout = {
 }
 
 /**
- * The section's three numbers in its order: {@link Layout}'s data,
- * scratch and entries. [The codec](./module.f.js) keeps them as a tuple,
- * since FunctionalScript refuses a property named `entries`.
+ * The section's numbers in its order: {@link Layout}'s data, scratch and
+ * entries, and the fewest bytes of a unit of a string that a host may read
+ * in the module's memory, which the section holds where they are 1.
+ * [The codec](./module.f.js) keeps them as a tuple, since FunctionalScript
+ * refuses a property named `entries`.
  */
-export type Fields = readonly [data: number, scratch: number, entries: number]
+export type Fields = readonly [data: number, scratch: number, entries: number, unit: 1 | 2]
