@@ -22,8 +22,11 @@ const over = (signatures, text, r) => {
     return lower(signatures, r)(fast, imports)
 }
 
+/** What closes the 100 literals of `deep`. */
+const closing = generate(100, () => ' }').join('')
+
 /** An object literal in an object literal, 100 deep, each with `leaf` in an array beside the next. @type {(leaf: string) => string} */
-const deep = leaf => generate(100, () => `{ b: [${leaf}], a: `).join('') + leaf + generate(100, () => ' }').join('')
+const deep = leaf => generate(100, () => `{ b: [${leaf}], a: `).join('') + leaf + closing
 
 export const proof = {
     // A program builds its own arrays in the IR heap through Any's module that holds them, and its reads of an array
