@@ -175,22 +175,31 @@ unsafe fn free_leaf(v: Internal) {
     unsafe { free_block(v.ptr(), v.len() as usize * unit) }
 }
 
-/// Where a container holds its values: the first of them, and how many
-/// values apart one is from the next. An array's items and a function's
-/// captured values follow one another; an object's values each follow a key.
+/// How a container lays out its values: where its block starts, and how
+/// many values a slot of it is, the last of which is the value it holds. An
+/// array's items and a function's captured values are a slot each; an
+/// object's slot is a key and then a value. No address is made here, so a
+/// container that holds nothing, whose block has no slot, is as good as any.
+#[inline]
+fn value_slots(v: Internal) -> (*mut Internal, usize) {
+    let start = v.ptr().cast_mut().cast::<Internal>();
+    let step = if matches!(v.type_(), Type::Object) {
+        2
+    } else {
+        1
+    };
+    (start, step)
+}
+
+/// The value the slot at `position` holds, in a block [`value_slots`] laid out.
 ///
 /// # Safety
 ///
-/// `v` is a counted array, object or function.
+/// The block has a slot at `position`.
 #[inline]
-unsafe fn value_slots(v: Internal) -> (*mut Internal, usize) {
-    let first = v.ptr().cast_mut().cast::<Internal>();
-    if matches!(v.type_(), Type::Object) {
-        // SAFETY: an object's slot is a key and then a value.
-        (unsafe { first.add(1) }, 2)
-    } else {
-        (first, 1)
-    }
+unsafe fn value_slot(start: *mut Internal, step: usize, position: usize) -> *mut Internal {
+    // SAFETY: by the caller's contract the whole slot is in the block.
+    unsafe { start.add(position * step + step - 1) }
 }
 
 /// Frees the block of a container whose values are let go of already, and
@@ -257,7 +266,7 @@ unsafe fn destroy_container(v: Internal) {
         loop {
             while position > 0 {
                 position -= 1;
-                let slot = slots.add(position * step);
+                let slot = value_slot(slots, step, position);
                 let item = slot.read();
                 if !last(item) {
                     continue;
@@ -281,7 +290,7 @@ unsafe fn destroy_container(v: Internal) {
             current = outer;
             position = value::position(current.ptr());
             (slots, step) = value_slots(current);
-            up = slots.add(position * step).cast::<Link>().read();
+            up = value_slot(slots, step, position).cast::<Link>().read();
         }
     }
 }
@@ -305,7 +314,7 @@ mod tests {
         internal::value::references,
         test::{
             deep::{DEPTH, nested_arrays, nested_objects, small_stack},
-            function::returns,
+            function::{identity, returns},
         },
     };
 
@@ -320,6 +329,15 @@ mod tests {
     /// `leaf` in `depth` closures, each capturing the one before.
     fn nested_closures(depth: usize, leaf: Any) -> Any {
         (0..depth).fold(leaf, |a, _| returns(a))
+    }
+
+    /// A container that holds nothing has no slot to find a value in.
+    #[test]
+    fn empty() {
+        drop([].to_array());
+        drop([].to_object());
+        drop(identity());
+        drop([[].to_array().to_any(), [].to_object().to_any()].to_array());
     }
 
     #[test]
