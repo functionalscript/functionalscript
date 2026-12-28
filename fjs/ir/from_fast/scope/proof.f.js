@@ -4,7 +4,7 @@
  * depth of a record literal too.
  *
  * @import { Value } from '../../../js/ast/types.ts'
- * @import { Param, Term } from '../../types.ts'
+ * @import { Lit, Param, Term } from '../../types.ts'
  * @import { _LoweredTerm, _Scope, _Wanted } from '../types.ts'
  * @import { Given } from './types.ts'
  */
@@ -56,6 +56,9 @@ const trusted = { ...empty, trusted: true }
 
 /** What `rest` reads, as a product: the terms in order. @type {(s: _Scope, xs: readonly Term[]) => _LoweredTerm} */
 const made = (_, xs) => ok(make(xs.map((x, k) => [`f${k}`, x])))
+
+/** A literal of a float, as one term of its own type. @type {(v: number | string) => Lit} */
+const litF64 = v => ['lit', f64, v]
 
 export const proof = {
     refuse: () => assertStructurallySame(refuse(empty)('no'), error('f: no')),
@@ -164,15 +167,25 @@ export const proof = {
         /** @type {readonly Given[]} */
         const one = [[any, null]]
         /** @type {readonly Given[]} */
-        const two = [[any, null], [f64, lit(f64, 1)]]
+        const two = [[any, null], [f64, litF64(1)]]
         const past = passing(empty, 'f', one, builder)
         const scope = { ...empty, past }
         const more = passing({ ...scope, past: passing(scope, 'g', two, any) }, 'f', two, f64)
         const later = { ...empty, past: more }
         assertEq(passed(empty, 'f', one), null)
         assert(!passes(empty, 'f') && passes({ ...empty, past }, 'f') && !passes({ ...empty, past }, 'g'))
-        assertStructurallySame([passed(scope, 'f', one), passed(scope, 'f', two), passed(scope, 'f', [[any, lit(f64, 1)]]), passed(scope, 'g', one)], [builder, null, null, null])
+        assertStructurallySame([passed(scope, 'f', one), passed(scope, 'f', two), passed(scope, 'f', [[any, litF64(1)]]), passed(scope, 'g', one)], [builder, null, null, null])
         assertStructurallySame([passed(later, 'f', one), passed(later, 'f', two), passed(later, 'g', two)], [builder, f64, any])
+        // Calls of one text, as those on 0 and -0, are told apart, and a string is no part of the text of the next argument.
+        /** @type {(...vs: readonly (number | string)[]) => readonly Given[]} */
+        const on = (...vs) => vs.map(v => [f64, litF64(v)])
+        const texts = passing({ ...empty, past: passing(empty, 'f', on(0), any) }, 'f', on(-0), f64)
+        assertStructurallySame([on(0), on(-0), on(1)].map(xs => passed({ ...empty, past: texts }, 'f', xs)), [any, f64, null])
+        assertEq(passed({ ...empty, past: passing(empty, 'f', on('a,b', 'c'), any) }, 'f', on('a', 'b,c')), null)
+        /** @type {readonly Given[]} */
+        const zero = [[any, ['constant', 'M', 'zero']]]
+        const constants = { ...empty, past: passing(empty, 'f', zero, f64) }
+        assertStructurallySame([passed(constants, 'f', zero), passed(constants, 'f', [[any, ['constant', 'M', 'one']]])], [f64, null])
         for (const r of [ok(begun), okTyped(begun, f64), okDeep(okTyped(begun, f64), 3), okDeep(ok(begun), 3)]) {
             const carried = withPast(r, past)
             assertEq(pastOf(r), undefined)

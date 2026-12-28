@@ -42,6 +42,8 @@ import { findMap, reverse } from '../../../types/list/module.f.js'
 import { entry } from '../../../types/object/entry/module.f.js'
 import { structurallySame } from '../../../types/object/structurally_same/module.f.js'
 import { at, empty, setReplace } from '../../../types/ordered_map/module.f.js'
+import { fromValues, values as setValues } from '../../../types/set/module.f.js'
+import { lengthPrefixed } from '../../../types/sorted_set/module.f.js'
 import { cmp } from '../../../types/string/module.f.js'
 import { error, ok, okList } from '../../../types/result/module.f.js'
 import { typeOf } from '../../check/module.f.js'
@@ -220,14 +222,25 @@ export const knowing = (scope, r) => {
 /** Whether a call of the function `name` is known to pass the bound, of whatever arguments. @type {(scope: Depth, name: string) => boolean} */
 export const passes = (scope, name) => at(name)(scope.past ?? empty) !== null
 
+/** A literal or a constant as text, and `-` for any other argument. @type {(x: Given[1]) => string} */
+const givenText = x => x === null ? '-' : x[0] === 'lit' ? `=${x[2]}` : `${x[1]}.${x[2]}`
+
+/** The text that the calls of a function on the arguments `xs` are found by. @type {(xs: readonly Given[]) => string} */
+const givenKey = xs => xs.map(([t, x]) => lengthPrefixed(show(t)) + lengthPrefixed(givenText(x))).join('')
+
 /** The type that the body of the function `name`, inlined on the arguments `xs`, answers, where it is known to pass the bound. @type {(scope: Depth, name: string, xs: readonly Given[]) => Type | null} */
-export const passed = (scope, name, xs) =>
-    findMap(/** @type {(call: Call) => Type | null} */ (([ys, t]) => structurallySame(xs, ys) ? t : null))(at(name)(scope.past ?? empty))
+export const passed = (scope, name, xs) => {
+    const calls = at(name)(scope.past ?? empty)
+    return calls === null ? null
+        : findMap(/** @type {(call: Call) => Type | null} */ (([ys, t]) => structurallySame(xs, ys) ? t : null))(at(givenKey(xs))(calls))
+}
 
 /** What the scope has of the calls that pass the bound, and that `name` of the arguments `xs` does and answers `answer`. @type {(scope: Depth, name: string, xs: readonly Given[], answer: Type) => Past} */
 export const passing = (scope, name, xs, answer) => {
     const past = scope.past ?? empty
-    return setReplace(name)(/** @type {List<Call>} */ ({ first: [xs, answer], tail: at(name)(past) }))(past)
+    const calls = at(name)(past) ?? empty
+    const key = givenKey(xs)
+    return setReplace(name)(setReplace(key)(/** @type {List<Call>} */ ({ first: [xs, answer], tail: at(key)(calls) }))(calls))(past)
 }
 
 /** What was lowered in the scope, with what came with it, or else what the scope has, of {@link withPast}. @type {(scope: Depth, r: _LoweredTerm) => _LoweredTerm} */
@@ -253,6 +266,9 @@ export const typeAt = (scope, x, known) => {
     return answer
 }
 
+/** The term where it is a literal or a constant, which is the same in each scope, or `null`. @type {(x: Term) => Given[1]} */
+const closed = x => x[0] === 'lit' || x[0] === 'constant' ? x : null
+
 /**
  * What the arguments of a call, `rs`, all lowered in its scope, tell of the
  * body inlined on them: each a local of its own, one that the call reads or
@@ -264,11 +280,10 @@ export const typeAt = (scope, x, known) => {
 export const givenOf = (scope, rs) => {
     const [xs, types] = [okList(rs.map(withoutType)), okList(rs.map(r => r[0] === 'error' ? error(r[1]) : typeAt(scope, r[1], typeHint(r))))]
     if (xs[0] === 'error' || types[0] === 'error') { return null }
-    const names = xs[1].map((x, k) => x[0] === 'get' ? x[1] : `${k}:`)
-    /** @type {(x: Term) => boolean} */
-    const closed = x => x[0] === 'lit' || x[0] === 'constant'
-    return xs[1].some((x, k) => names.indexOf(names[Number(k)]) !== k || (isPure(x) && x[0] !== 'get' && !closed(x))) ? null
-        : xs[1].map((x, k) => [types[1][Number(k)], closed(x) ? x : null])
+    const terms = xs[1]
+    const locals = terms.flatMap(x => x[0] === 'get' ? [x[1]] : [])
+    return setValues(fromValues(locals)).length !== locals.length || terms.some(x => isPure(x) && x[0] !== 'get' && closed(x) === null) ? null
+        : terms.map((x, k) => [types[1][Number(k)], closed(x)])
 }
 
 /** The body of a call inlined, within the `let`s of the `count` arguments that the call binds, from the depth `depth`; `null` where the body is the last of them alone. @type {(t: Term, depth: number, count: number) => Term | null} */
