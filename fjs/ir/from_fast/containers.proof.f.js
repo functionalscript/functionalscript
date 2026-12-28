@@ -22,6 +22,9 @@ const over = (signatures, text, r) => {
     return lower(signatures, r)(fast, imports)
 }
 
+/** An object literal in an object literal, 100 deep, each with `leaf` in an array beside the next. @type {(leaf: string) => string} */
+const deep = leaf => generate(100, () => `{ b: [${leaf}], a: `).join('') + leaf + generate(100, () => ' }').join('')
+
 export const proof = {
     // A program builds its own arrays in the IR heap through Any's module that holds them, and its reads of an array
     // take one of either heap.
@@ -118,8 +121,6 @@ export const proof = {
     },
     // A literal in a literal is lowered once at each level: twice at each would never end at this depth.
     deepObjects: () => {
-        /** @type {(leaf: string) => string} */
-        const deep = leaf => generate(100, () => `{ b: [${leaf}], a: `).join('') + leaf + generate(100, () => ' }').join('')
         assertOk(over({}, `const c = ${deep('1')}\nexport const f = o => [c, o]`, programRuntime))
         assertOk(over({}, `export const f = o => (${deep('o')})`, programRuntime))
     },
