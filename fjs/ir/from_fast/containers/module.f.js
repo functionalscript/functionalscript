@@ -96,7 +96,7 @@ export const spreadArray = (lowerValue, scope, items, what) => settledParts(lowe
 })
 
 /** Why `objectOf` builds no object of a literal: the text stays in it, which makes a record then. */
-const unboxed = 'a field of an object is a value of any'
+const unboxed = /** @type {const} */ ('a field of an object is a value of any')
 
 /**
  * An object literal built by Containers: each name:value as a
