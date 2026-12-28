@@ -12,5 +12,7 @@ export const proof = /** @type {const} */ ({
     whole: () => {
         assertEq(l1Whole.functionText.params.length, l1Throws.functionText.params.length)
         assertEq(l1Whole.mapMethod.params.map(([name]) => name).join(), 'o,args')
+        assertEq(l1Whole.reduceFrom.params.map(([name]) => name).join(), 'o,a,b')
+        assertEq(l1Whole.sliceFrom.params.map(([name]) => name).join(), 'o,a')
     },
 })

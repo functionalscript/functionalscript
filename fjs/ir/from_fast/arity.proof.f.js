@@ -75,7 +75,7 @@ export const proof = {
         assert(extra.includes('l1.at('))
         assert(extra.includes('l1.shiftRight('))
         const sliced = print(assertOk(over({}, "export const f = () => 'abcd'.slice(1)", programRuntime)))
-        assert(sliced.includes('l1.sliceMethod('))
+        assert(sliced.includes('l1.sliceFrom('))
         assert(extra.includes('l1.requireObjectCoercible'))
         const spread = print(assertOk(over({}, 'export const f = s => s.at(...s)', programRuntime)))
         assert(spread.includes('l1.at('))

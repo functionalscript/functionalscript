@@ -2,7 +2,7 @@ import { assertEq, assertStructurallySame } from '../../../../asserts/module.f.j
 import { error } from '../error/module.f.js'
 import {
     charAtMethod, codePointAtMethod, endsWithMethod, isWellFormedMethod, padEndMethod, padStartMethod, repeatMethod, replaceAllMethod,
-    replaceMethod, splitMethod, startsWithMethod, substringMethod, toLowerCaseMethod, toUpperCaseMethod, toWellFormedMethod, trimEndMethod,
+    replaceMethod, splitMethod, startsWith, startsWithMethod, substringMethod, toLowerCaseMethod, toUpperCaseMethod, toWellFormedMethod, trimEndMethod,
     trimMethod, trimStartMethod,
 } from './module.f.js'
 import { all, ownReads, readArgLists, readStrings, throwingString } from '../testlib.f.js'
@@ -109,6 +109,11 @@ export const proof = {
         for (const [method] of stringReads) {
             assertStructurallySame(method(ownReads, [1, undefined]), [1, undefined])
         }
+        // `startsWith` of exactly one argument, against the same twins
+        for (const o of readStrings) {
+            for (const x of [undefined, '', 'a', 1, null]) { assertEq(startsWith(o, x), /** @type {any} */ (o).startsWith(x)) }
+        }
+        assertStructurallySame(startsWith(ownReads, undefined), [undefined])
     },
     // The string members that build a string (G5), against JavaScript's, and an object's own member of each called.
     stringBuilds: () => {
@@ -130,6 +135,7 @@ export const proof = {
     },
     // Each throw is JavaScript's, with NaNVM's text.
     throw: {
+        startsWithOneArray: () => { startsWith([], 'a') },
         startsWithArray: () => { startsWithMethod([], ['a']) },
         splitSeparator: () => { splitMethod('a', [throwingString]) },
         splitLimit: () => { splitMethod('a', ['a', { valueOf: () => { throw 'l' } }]) },

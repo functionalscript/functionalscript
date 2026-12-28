@@ -17,7 +17,7 @@ import {
     upperSpecialPoints,
 } from '../case/gen.module.f.js'
 import {
-    _argumentOf, _bounded, call, _inRange, _ownCall, _positionOf, toNumber, toString, _truncated, _unitsAt,
+    _argumentOf, _bounded, call, _inRange, _memberFunction, _ownCall, _position, _positionOf, toNumber, toString, _truncated, _unitsAt,
     _unitsIndex,
 } from '../core/module.f.js'
 
@@ -72,6 +72,13 @@ export const substringMethod = (o, args) => {
     return a < b ? substring(o, a, b) : substring(o, b, a)
 }
 
+/** Whether the string of `x` is the units of the string `o` from the position `from` on. @type {(o: unknown, x: unknown, from: unknown) => boolean} */
+const startsAt = (o, x, from) => {
+    const t = toString(x)
+    const start = _bounded(_position(from), length(o))
+    return start + length(t) <= length(o) && _unitsAt(o, t, start)
+}
+
 /**
  * `o.startsWith(t, from)`: for a string, whether the string of `t` is its
  * units from the position `from` on, as
@@ -80,12 +87,10 @@ export const substringMethod = (o, args) => {
  *
  * @type {(o: unknown, args: unknown) => unknown}
  */
-export const startsWithMethod = (o, args) => {
-    if (kind(o) !== STRING) { return _ownCall(o, 'startsWith', args) }
-    const t = toString(_argumentOf(args, 0))
-    const start = _bounded(_positionOf(args, 1), length(o))
-    return start + length(t) <= length(o) && _unitsAt(o, t, start)
-}
+export const startsWithMethod = (o, args) => kind(o) !== STRING ? _ownCall(o, 'startsWith', args) : startsAt(o, _argumentOf(args, 0), _argumentOf(args, 1))
+
+/** `o.startsWith(t)`, of exactly that argument: {@link startsWithMethod}. @type {(o: unknown, t: unknown) => unknown} */
+export const startsWith = (o, t) => kind(o) !== STRING ? _memberFunction(o, 'startsWith')(t) : startsAt(o, t, undefined)
 
 /**
  * `o.endsWith(t, end)`: for a string, whether the string of `t` is its

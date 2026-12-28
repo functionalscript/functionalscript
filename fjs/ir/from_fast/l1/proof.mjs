@@ -14,6 +14,8 @@
 import { readFileSync } from 'node:fs'
 import { assert, assertEq, assertOk } from '../../../asserts/module.f.js'
 import {
+    find as l1Find, findIndex as l1FindIndex, flatMap as l1FlatMap, includes as l1Includes, indexOf as l1IndexOf, map as l1Map, reduceFrom, reduceRightFrom,
+    slice as l1Slice, sliceFrom, some as l1Some, startsWith as l1StartsWith,
     add, at as l1At, bigInt, bitwiseAnd, bitwiseNot, bitwiseOr, bitwiseXor, shiftLeft, unsignedShiftRight, call as l1Call, charCodeAt, entry as l1Entry, every, filter,
     hasEntry as l1HasEntry, mapMethod, flatMapMethod, someMethod, findMethod, findIndexMethod, findLastMethod, findLastIndexMethod, reduceMethod, reduceRightMethod,
     includesMethod, indexOfMethod, lastIndexOfMethod, sliceMethod, concatMethod, joinMethod, flatMethod, withMethod, toReversedMethod, toSplicedMethod, charAtMethod,
@@ -112,6 +114,18 @@ export const proof = {
             at: boxed(l1At),
             every: boxed(every),
             filter: boxed(filter),
+            find: boxed(l1Find),
+            findIndex: boxed(l1FindIndex),
+            flatMap: boxed(l1FlatMap),
+            includes: boxed(l1Includes),
+            indexOf: boxed(l1IndexOf),
+            map: boxed(l1Map),
+            reduceFrom: boxed(reduceFrom),
+            reduceRightFrom: boxed(reduceRightFrom),
+            slice: boxed(l1Slice),
+            sliceFrom: boxed(sliceFrom),
+            some: boxed(l1Some),
+            startsWith: boxed(l1StartsWith),
             ...Object.fromEntries(/** @type {const} */ ([mapMethod, flatMapMethod, someMethod, findMethod, findIndexMethod, findLastMethod, findLastIndexMethod, reduceMethod, reduceRightMethod,
                 includesMethod, indexOfMethod, lastIndexOfMethod, sliceMethod, concatMethod, joinMethod, flatMethod, withMethod, toReversedMethod, toSplicedMethod, charAtMethod, codePointAtMethod, substringMethod, startsWithMethod, endsWithMethod, toSortedMethod,
                 replaceMethod, replaceAllMethod, splitMethod, repeatMethod, padStartMethod, padEndMethod, trimMethod, trimStartMethod, trimEndMethod, isWellFormedMethod, toWellFormedMethod, toUpperCaseMethod, toLowerCaseMethod, toFixedMethod, toExponentialMethod, toPrecisionMethod, toStringMethod]).map(m => [m.name, boxed(m)])),
@@ -169,6 +183,10 @@ export const proof = {
         const lists = [[], [1, 'a', 0, null], [[], ''], ...values]
         /** @type {readonly unknown[]} */
         const callbacks = [f, (/** @type {unknown} */ x) => x, () => 0, (/** @type {unknown} */ _, /** @type {number} */ i) => i % 2, 1]
+        /** The receivers of a search and a slice, and what is looked for or where from. @type {readonly unknown[]} */
+        const searched = [...lists, 'abcab', 'a\u{1F600}b']
+        /** @type {readonly unknown[]} */
+        const positions = [undefined, 'a', 1, -2, NaN, Infinity, [2]]
         // `divide` may abandon what it holds when `Native.bigintDivide` throws
         // for a zero divisor, as in `l1ArithRun` of `../proof.mjs`.
         return run(fromL1Whole(true), twins, {
@@ -219,6 +237,11 @@ export const proof = {
             at: two(values, keys),
             every: two(lists, callbacks),
             filter: two(lists, callbacks),
+            // The bodies that take the arguments one by one.
+            ...Object.fromEntries(['map', 'flatMap', 'some', 'find', 'findIndex'].map(k => [k, two(lists, callbacks)])),
+            ...Object.fromEntries(['reduceFrom', 'reduceRightFrom'].map(k => [k, two(lists, callbacks).flatMap(row => [[...row, { any: 0 }], [...row, { any: undefined }]])])),
+            ...Object.fromEntries(['includes', 'indexOf', 'sliceFrom', 'startsWith'].map(k => [k, two(searched, positions)])),
+            slice: two(searched, positions).flatMap(row => positions.map(any => [...row, { any }])),
             // The member functions take the array of the arguments: none, a callback, and a callback with an initial value.
             ...Object.fromEntries(['map', 'flatMap', 'some', 'find', 'findIndex', 'findLast', 'findLastIndex', 'reduce', 'reduceRight'].map(k => [
                 `${k}Method`, two(lists, [[], ...callbacks.map(c => [c]), ...callbacks.map(c => [c, 0])]),

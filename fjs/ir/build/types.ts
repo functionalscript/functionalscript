@@ -6,6 +6,7 @@
 
 import type { Result } from '../../types/result/types.ts'
 import type { Profile, Ready } from '../pipeline/types.ts'
+import type { Split } from '../split/types.ts'
 
 /** What the arguments of the command ask for. */
 export type Options = {
@@ -43,5 +44,5 @@ export type _Target<T> = {
     readonly checked: Profile
     /** Whether the target's host works in copies of the process, and so takes the heap that serves one. */
     readonly copies: boolean
-    readonly emitted: (ready: Ready) => Result<_Emitted<T>, string>
+    readonly emitted: (ready: Ready) => Split<Result<_Emitted<T>, string>>
 }

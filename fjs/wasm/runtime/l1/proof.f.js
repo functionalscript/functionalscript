@@ -1,5 +1,6 @@
 import { assertEq } from '../../../asserts/module.f.js'
 import {
+    find, findIndex, flatMap, includes, indexOf, map, reduceFrom, reduceRightFrom, slice, sliceFrom, some, startsWith,
     add, at, bigInt, bitwiseAnd, bitwiseNot, bitwiseOr, bitwiseXor, call, charAtMethod, charCodeAt, codePointAtMethod, concatMethod, divide,
     encodeUriComponent, endsWithMethod, entry, every, exponentiate, filter, findIndexMethod, findLastIndexMethod, findLastMethod, findMethod, flatMapMethod,
     flatMethod, fromCharCode, functionText, get, greaterThan, greaterThanOrEqual, hasEntry, inOperator, includesMethod, indexOfMethod,
@@ -19,6 +20,7 @@ export const proof = {
     // The module re-exports each operation of its submodules.
     exports: () => {
         for (const x of [
+            find, findIndex, flatMap, includes, indexOf, map, reduceFrom, reduceRightFrom, slice, sliceFrom, some, startsWith,
             add, at, bigInt, bitwiseAnd, bitwiseNot, bitwiseOr, bitwiseXor, call, charAtMethod, charCodeAt, codePointAtMethod, concatMethod,
             divide, encodeUriComponent, endsWithMethod, entry, every, exponentiate, filter, findIndexMethod, findLastIndexMethod, findLastMethod, findMethod,
             flatMapMethod, flatMethod, fromCharCode, functionText, get, greaterThan, greaterThanOrEqual, hasEntry, inOperator,

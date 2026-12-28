@@ -29,7 +29,7 @@
  *
  * @import { Vec } from '../../types/bit_vec/types.ts'
  * @import { Effect, IoChannel } from '../../effects/types.ts'
- * @import { NodeOp, NodeProgram, ReadWhole, ResolveFileModule, Write } from '../../effects/node/types.ts'
+ * @import { NodeOp, NodeProgram, Parallel, ReadWhole, ResolveFileModule, Write } from '../../effects/node/types.ts'
  * @import { DocumentedCommands } from '../../cli/types.ts'
  * @import { Custom, NameMap } from '../../media/wasm/types.ts'
  * @import { Exp } from '../../edag/types.ts'
@@ -37,7 +37,8 @@
  * @import { Result } from '../../types/result/types.ts'
  * @import { _LowerRuntime, _Made } from '../from_fast/types.ts'
  * @import { Module } from '../types.ts'
- * @import { Step } from '../pipeline/types.ts'
+ * @import { SplitStep } from '../pipeline/types.ts'
+ * @import { Split } from '../split/types.ts'
  * @import { Round } from '../pipeline/rounds/types.ts'
  * @import { Options, _Emitted, _Target } from './types.ts'
  */
@@ -46,19 +47,20 @@ import { resolve } from '../../compiler/edag/module.f.js'
 import { errorLocation } from '../../compiler/parser/module.f.js'
 import { toFast } from '../../edag/to_fast/module.f.js'
 import { history, historyStep, ioError, mapStep, pureError, pureOk, resultStep, step } from '../../effects/module.f.js'
-import { error as errorLine, errorExit, exitStep, mkdir, writeChunks, writeFiles } from '../../effects/node/module.f.js'
+import { error as errorLine, errorExit, exitStep, mkdir, parallel, writeChunks, writeFiles } from '../../effects/node/module.f.js'
 import { coded, writeChunked } from '../../media/wasm/binary/write/module.f.js'
 import { parent } from '../../path/module.f.js'
 import { error, mapOk, ok, okThen } from '../../types/result/module.f.js'
-import { hostFiles } from '../c/host/embedded/module.f.js'
+import { hostCodes, hostFiles } from '../c/host/embedded/module.f.js'
 import { makefile } from '../c/host/makefile/module.f.js'
-import { emitUnits, header } from '../c/module.f.js'
+import { emitUnitsSplit, header } from '../c/module.f.js'
 import { l1 } from '../from_fast/l1/embedded/module.f.js'
 import { l1Runtime, l1Whole } from '../from_fast/l1/module.f.js'
 import { lower, lowerMade } from '../from_fast/module.f.js'
 import { valueExport } from '../from_fast/values/module.f.js'
-import { cChecked, cRelease, chainOf, wasmChecked, wasmRelease } from '../pipeline/module.f.js'
+import { cChecked, cRelease, splitChainOf, wasmChecked, wasmRelease } from '../pipeline/module.f.js'
 import { firstRound, loweringOf, verdict } from '../pipeline/rounds/module.f.js'
+import { done, splitOk } from '../split/module.f.js'
 import { emitWith } from '../wasm/module.f.js'
 
 // ── the arguments ─────────────────────────────────────────────────────────────
@@ -149,14 +151,27 @@ export const entryOnly = ({ statements, exit }) => {
 /** @type {(message: string) => Effect<never, never, IoChannel>} */
 const refused = message => pureError(ioError({ message }))
 
-/** A stage: its name said, then what `f` answers, or its refusal under that name. @type {<T>(name: string, f: () => Result<T, string>) => Effect<Write, T, IoChannel>} */
-const stage = (name, f) => step(errorLine(`build: ${name}`), () => {
-    const [tag, value] = f()
-    return tag === 'error' ? refused(`${name}: ${value}`) : pureOk(value)
-})
+/** What a stage answered, or its refusal under the stage's name. @type {(name: string) => <T>(r: Result<T, string>) => Effect<never, T, IoChannel>} */
+const answerOf = name => ([tag, value]) => tag === 'error' ? refused(`${name}: ${value}`) : pureOk(value)
 
-/** The steps `steps` in their order after `first`, each a stage. @type {<T>(steps: readonly Step<T>[], first: Effect<Write, T, IoChannel>) => Effect<Write, T, IoChannel>} */
-const through = (steps, first) => steps.reduce((before, [name, run]) => step(before, x => stage(name, () => run(x))), first)
+/** A stage: its name said, then what `f` answers. @type {<T>(name: string, f: () => Result<T, string>) => Effect<Write, T, IoChannel>} */
+const stage = (name, f) => step(errorLine(`build: ${name}`), () => answerOf(name)(f()))
+
+/** What a computation answers, its parts computed at the same time where the host can. @type {<T>(split: Split<T>) => Effect<Parallel, T, IoChannel>} */
+const together = split => {
+    if (split[0] === 'done') { return pureOk(split[1]) }
+    const { count, part, next } = split[1]
+    return step(parallel(part, count), answers => together(next(answers)))
+}
+
+/** {@link stage} of work in parts. @type {<T>(name: string, f: () => Split<Result<T, string>>) => Effect<Write | Parallel, T, IoChannel>} */
+const splitStage = (name, f) => {
+    const answer = step(errorLine(`build: ${name}`), () => together(f()))
+    return step(answer, answerOf(name))
+}
+
+/** The steps `steps` in their order after `first`, each a stage. @type {<T>(steps: readonly SplitStep<T>[], first: Effect<Write | Parallel, T, IoChannel>) => Effect<Write | Parallel, T, IoChannel>} */
+const through = (steps, first) => steps.reduce((before, [name, run]) => step(before, x => splitStage(name, () => run(x))), first)
 
 /**
  * The runtime that a program is lowered over: L1, lowered. A build takes the types that the lowering carries with its
@@ -193,21 +208,21 @@ const fastOf = ({ input, cli }) => {
  * @param {Options} options
  * @param {NonNullable<_LowerRuntime>} runtime
  * @param {Block} fast
- * @returns {(round: Round) => Effect<Write, T, IoChannel>}
+ * @returns {(round: Round) => Effect<Write | Parallel, T, IoChannel>}
  */
 const rounds = ({ title, unit, most, release, checked, emitted: emittedOf }, { inlineLimit, budget: asked, checked: keeps }, runtime, fast) => {
     const budget = asked ?? most
     // The chain of passes between the lowering and the emitter.
-    const { plain, check: [checking, checker], typed, ready: [last, finish] } = chainOf(keeps ? checked : release)
-    /** What the target makes of a lowered module, each step of the chain a stage of its own. @type {(module: Module) => Effect<Write, _Emitted<T>, IoChannel>} */
+    const { plain, check: [checking, checker], typed, ready: [last, finish] } = splitChainOf(keeps ? checked : release)
+    /** What the target makes of a lowered module, each step of the chain a stage of its own. @type {(module: Module) => Effect<Write | Parallel, _Emitted<T>, IoChannel>} */
     const emittedFrom = module => {
         const before = through(plain, pureOk(module))
-        const held = step(before, m => stage(checking, () => checker(m)))
+        const held = step(before, m => splitStage(checking, () => checker(m)))
         const after = through(typed, held)
-        const ready = step(after, m => stage(last, () => finish(m)))
-        return step(ready, m => stage(title, () => emittedOf(m)))
+        const ready = step(after, m => splitStage(last, () => finish(m)))
+        return step(ready, m => splitStage(title, () => emittedOf(m)))
     }
-    /** @type {(round: Round) => Effect<Write, T, IoChannel>} */
+    /** @type {(round: Round) => Effect<Write | Parallel, T, IoChannel>} */
     const round = now => {
         const lowered = stage('lower', () => lowerMade({}, { ...runtime, ...loweringOf(inlineLimit, now) })(fast))
         const emitted = step(lowered, ({ module, made }) => mapStep(emittedFrom(module), out => ({ ...out, made })))
@@ -239,9 +254,8 @@ const cTarget = units => ({
     release: cRelease,
     checked: cChecked,
     copies: true,
-    emitted: m => m.module.exports.includes(valueExport('main')) ? error(valueMain) : okThen(/** @type {(head: string) => Result<_Emitted<readonly (readonly [string, string])[]>, string>} */ (head =>
-        mapOk(/** @type {(x: { readonly files: readonly (readonly [string, string])[], readonly sizes: _Emitted<unknown>['sizes'] }) => _Emitted<readonly (readonly [string, string])[]>} */ (({ files, sizes }) =>
-            ({ output: [...files, ['program.h', head]], sizes })))(emitUnits(m, false, units))))(header(m)),
+    emitted: m => m.module.exports.includes(valueExport('main')) ? done(error(valueMain))
+        : splitOk(head => splitOk(({ files, sizes }) => done(ok({ output: [...files, ['program.h', head]], sizes })), emitUnitsSplit(m, false, units)), done(header(m, hostCodes))),
 })
 
 /** The names of a WASM module's functions, its imports' first, as its name section has them. @type {(customs: readonly Custom[]) => NameMap} */
@@ -260,10 +274,10 @@ const wasmTarget = {
         const m = emitWith(coded)(ready)
         const names = functionNames(m.customs)
         const imported = names.length - m.functions.length
-        return ok({
+        return done(ok({
             output: writeChunked(m),
             sizes: m.functions.map(({ code }, k) => /** @type {const} */ ([names[Number(imported + k)][1], code.size])),
-        })
+        }))
     },
 }
 
@@ -278,7 +292,7 @@ export const build = ({ args }) => {
     const [tag, options] = optionsOf(args)
     if (tag === 'error') { return errorExit(options) }
     const { output, target, units } = options
-    /** What the target makes of the program, with the line that says that it is written. @type {<T>(of: _Target<T>) => Effect<Write | ReadWhole | ResolveFileModule, T, IoChannel>} */
+    /** What the target makes of the program, with the line that says that it is written. @type {<T>(of: _Target<T>) => Effect<Write | Parallel | ReadWhole | ResolveFileModule, T, IoChannel>} */
     const madeBy = of => {
         const runtime = stage('L1', () => runtimeOf(of.copies))
         const read = historyStep(history(runtime), () => fastOf(options))

@@ -1151,6 +1151,10 @@ export const proof = {
         assertEq(assertOk(header(ready(modules.packed))).split('fjsi_9_fjs_3a_l0_make(').length, 2)
         const twice = assertOk(header(ready({ imports: [['A', { abi: 'test', types: [], functions: [['f', signature([], f64)]] }], ['B', { abi: 'test', types: [], functions: [['f', signature([], f64)]] }]], functions: [], exports: [] })))
         assertEq(twice.split('fjsi_4_test_f').length, 2)
+        // A code that the host asks for is its index in the table, and one that the table has not is no code.
+        const coded = assertOk(header(ready(modules.pointers), [['FJS_CODE_TWICE', 'twice'], ['FJS_CODE_KEEP', 'keep'], ['FJS_CODE_NONE', 'none of them']]))
+        assert(coded.includes('\n#define FJS_CODE_TWICE UINT32_C(1)\n#define FJS_CODE_KEEP UINT32_MAX\n#define FJS_CODE_NONE UINT32_MAX\n'), coded)
+        assert(!h.includes('#define FJS_CODE'), h)
     },
     // An export whose `fjs_` name is the program's own or its host's is `fjsx_` and its name encoded too.
     reservedNames: () => {

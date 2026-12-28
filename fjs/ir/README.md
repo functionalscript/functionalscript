@@ -90,6 +90,7 @@ host.drop(input)
 |[`check`](./check/module.f.js)           |the checker: a type for every term, or the module refused with a reason|
 |[`check/owned`](./check/owned/module.f.js)|the owned-stage check: each owned value consumed once on every path    |
 |[`lifetime`](./lifetime/module.f.js)      |the lifetime pass: a module's plain stage to its owned stage           |
+|[`split`](./split/module.f.js)           |work in parts as data, one part of a run of functions, for a host that does several at once|
 |[`print`](./print/module.f.js)           |the IR as text, for review and golden proofs                           |
 |[`records`](./records/module.f.js)       |the records pass: an object only read back by its keys, split in locals|
 |[`inline`](./inline/module.f.js)         |the inline pass: a function's body at each call that its hint asks for |

@@ -174,9 +174,24 @@ static uint64_t fjshost_packed(uint64_t b, uint32_t low) {
     return fjshost_kind_bits(b) | FJSHOST_NEW | (uint64_t)fjshost_load32(fjshost_address(b) - 8) << 3;
 }
 
-/* Writes the block at `p`, whose items' blocks are written. */
+/*
+ * Whether the block at `p` is a reference map: a function, whose type has
+ * L0's kind 8 in its high nibble, of the code that program.h names, which
+ * its second item, the word after its text, keeps in its low half. A map finds a key by the
+ * key's address, and a block that a copy made has another address here, so
+ * a map that a copy made would not find such a key again.
+ */
+#ifndef FJS_CODE_REF_MAP
+#error "program.h names no FJS_CODE_REF_MAP: the C emitter's header takes the host's codes"
+#endif
+static int fjshost_is_ref_map(uint32_t p) {
+    return fjshost_type(p) >> 4 == 8 && fjshost_load32(p) >= 2 && fjshost_load32(p + 8 + 8) == FJS_CODE_REF_MAP;
+}
+
+/* Writes the block at `p`, whose items' blocks are written. A reference map fails the copy, whose tasks the program's own process then does. */
 static void fjshost_write_block(fjshost_packet *out, uint32_t p, uint32_t low) {
     uint8_t type = fjshost_type(p);
+    if (fjshost_is_ref_map(p)) { fjs_fail("copies: an answer with a reference map that the copy made"); }
     *fjshost_class(p) &= (uint8_t)~FJSHOST_MET;
     uint64_t size = fjsx_heap_2e_copy_5f_size(p);
     *fjshost_class(p) |= FJSHOST_MET;
