@@ -1,6 +1,6 @@
 # Declared shapes: a checker that does not know the runtime
 
-2026-12-23. **Decided by the owner, not built.** This is step C3 of
+2026-12-23. **Decided by the owner; implementation in progress.** This is step C3 of
 [runtime composition](../../../fjs/ir/todo/runtime-composition.md)
 together with the near-term goal B of [direction.md](./direction.md):
 no knowledge of the FunctionalScript runtime in the IR checker, and
@@ -11,6 +11,10 @@ is not verified yet; its gate is written there. An independent review
 of 2026-12-24 (ChatGPT, on #4949) supported the decisions and asked for
 the conditions that the text marks as *review*; it changed none of the
 six.
+
+The account below starts at the original design baseline. For the newer
+implementation checkpoint see [Steps](#steps), and for the independent
+steps 3–4 evidence see [declared-shapes-gates.md](./declared-shapes-gates.md).
 
 ## What is tied together today
 
@@ -699,8 +703,9 @@ One small PR each.
 7. Literals and hosts read the claim.
 8. The witness: 8-bit strings.
 
-Where each stands on 2026-12-26. "Local" is a commit on the common
-local branch, with no pull request and no CI run.
+Where each stands at the 2026-12-28 checkpoint (`main` at `2a49bd1e`).
+Review of a design or an earlier revision is not a landing decision.
+The table records merged changes separately from open PRs.
 
 | Step | Code | Review (ChatGPT) | Owed |
 | --- | --- | --- | --- |
@@ -709,10 +714,16 @@ local branch, with no pull request and no CI run.
 | 2, in the checker | merged, #5006 | pass | nothing |
 | 3 | not started | gated | the classified table of the eleven relaxations; BigInt's one constructor and its proof; every path that makes a short bigint; evidence after lifetime and linker inlining |
 | 4 | not started | gated | the audit of brands on the tree that it starts from; the nine short-string layouts byte for byte |
-| 5 | in part, as described above | pass | `box` split; `kind` and the literal encoding from claims |
-| 6 | done | pass | String's own module, the hosts and the literals by the record: with step 8 |
-| 7 | local | pass | its pull request |
-| 8 | not started | | |
+| 5 | in part, #5027 merged | pass for that slice | `box` split; `kind` and the literal encoding from claims |
+| 6 | merged, #5041 | pass | String's own module, the hosts and the literals by the record: with steps 7–8 |
+| 7 | merged, #5049 | pass | nothing |
+| 8 | parts 1–2 merged, #5060 and #5065; part 3 open, #5084 | direct-read architecture accepted; landing not concluded here | direct-read host contract, remaining parts and CI/self-build evidence; separate default-selection change |
+
+The step 8 implementation has moved away from a retained wide copy to
+reading one or two bytes per UTF-16 unit directly at the host boundary.
+That contract is in open PR #5084, not a completed step at this
+checkpoint. See [the task](../../../fjs/ir/todo/one-byte-strings.md).
+Step 8 does not discharge the independent gates of steps 3–4.
 
 ## Related
 

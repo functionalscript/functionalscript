@@ -6,7 +6,12 @@ This prompt says where the no-Rust IR runtime stands on 2026-12-12, which work
 is already taken, which work streams come next, and how to avoid colliding
 with each other. Read it fully before you pick anything.
 
-**Last updated: 2026-12-18.** Read the [current priorities](#current-priorities-2026-12-18) first; the older snapshot and first allocation are historical. Two kinds of content live here. §2 is a dated
+**Historical coordination snapshot (last updated: 2026-12-18).** For the
+2026-12-28 status, see [the design-note index](./README.md#current-priorities-2026-12-28).
+Do not resume a work stream or use a PR state from this snapshot without
+checking main and current ownership.
+
+At the date of this snapshot: Read the [current priorities](#current-priorities-2026-12-18) first; the older snapshot and first allocation are historical. Two kinds of content live here. §2 is a dated
 snapshot: PR states and timings in it are true as of its date, not now, so
 check GitHub before relying on them. The rest (rules, boundary, streams,
 decisions) is the living plan. Whoever lands a milestone (a stream step, a merged stack, a decision of
