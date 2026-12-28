@@ -397,19 +397,17 @@ const handlers = {
         const [, slots, members] = group
         const [captured, frame] = each(walk(scope))(state, slots)
         let current = captured
-        /** @type {readonly (readonly [number, Operand] | readonly [number, Operand, number])[]} */
-        let bodies = []
-        /** @type {readonly NonNullable<_Scope>[]} */
-        let scopes = []
+        const scopes = members.map((_, index) => ({ index }))
+        // the last first
+        /** @type {List<readonly [number, Operand] | readonly [number, Operand, number]>} */
+        let bodies = null
         for (let index = 0; index < members.length; index += 1) {
             const [length, body, option] = members[Number(index)]
-            const own = { index }
-            scopes = [...scopes, own]
-            const [next, root] = opened(walk, own, current, body)
+            const [next, root] = opened(walk, scopes[Number(index)], current, body)
             current = metadataChecked(next, length, option)
-            bodies = [...bodies, member(length, root, option)]
+            bodies = { first: member(length, root, option), tail: bodies }
         }
-        return [owned(current, scopes), ['group', frame, bodies]]
+        return [owned(current, scopes), ['group', frame, toArray(bodies).toReversed()]]
     },
     fn: walk => scope => (state, [, group, index]) => {
         const [next, owner] = walk(scope)(state, group)
