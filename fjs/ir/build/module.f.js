@@ -51,7 +51,7 @@ import { error as errorLine, errorExit, exitStep, mkdir, parallel, writeChunks, 
 import { coded, writeChunked } from '../../media/wasm/binary/write/module.f.js'
 import { parent } from '../../path/module.f.js'
 import { error, mapOk, ok, okThen } from '../../types/result/module.f.js'
-import { hostFiles } from '../c/host/embedded/module.f.js'
+import { hostCodes, hostFiles } from '../c/host/embedded/module.f.js'
 import { makefile } from '../c/host/makefile/module.f.js'
 import { emitUnitsSplit, header } from '../c/module.f.js'
 import { l1 } from '../from_fast/l1/embedded/module.f.js'
@@ -255,7 +255,7 @@ const cTarget = units => ({
     checked: cChecked,
     copies: true,
     emitted: m => m.module.exports.includes(valueExport('main')) ? done(error(valueMain))
-        : splitOk(head => splitOk(({ files, sizes }) => done(ok({ output: [...files, ['program.h', head]], sizes })), emitUnitsSplit(m, false, units)), done(header(m))),
+        : splitOk(head => splitOk(({ files, sizes }) => done(ok({ output: [...files, ['program.h', head]], sizes })), emitUnitsSplit(m, false, units)), done(header(m, hostCodes))),
 })
 
 /** The names of a WASM module's functions, its imports' first, as its name section has them. @type {(customs: readonly Custom[]) => NameMap} */

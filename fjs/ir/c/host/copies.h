@@ -12,6 +12,10 @@
  * - A copy that fails, or that something ends, answers nothing: its tasks
  *   are computed again here, where one that fails, fails the run. One that
  *   finds this process gone ends.
+ * - A copy whose answers reach a reference map that it made fails so: a
+ *   map finds a key by the key's address, which the key's block has not
+ *   after it is placed here. A map that was there before the copy is
+ *   named, not written, and one that a task made and dropped is not met.
  * - `FJS_JOBS` is how many processes work at once, this one among them: 1
  *   makes no copy. Unset, it is the count of processors, 8 at most, since
  *   each copy takes memory of its own for what it makes and for the counts

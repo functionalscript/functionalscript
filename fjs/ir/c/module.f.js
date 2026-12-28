@@ -1459,11 +1459,15 @@ export const emitUnits = (ready, debug, count) => settleSplit(emitUnitsSplit(rea
  * `fjs_init`, where it has constants; the head of each function that it
  * exports; and what the host gives: each function and constant of an
  * interface that it imports, but the memory's, and each maker of a literal.
+ * For each pair of `codes`, a macro's name and a function's, it defines the
+ * macro as the function's index in the table of codes, which a function
+ * value of the IR heap keeps, so that a host can tell such a value by its
+ * code; a function that the table has not is `UINT32_MAX`, which no code is.
  * Or why the C emitter takes not the module.
  *
- * @type {(ready: Ready) => Result<string, string>}
+ * @type {(ready: Ready, codes?: readonly (readonly [macro: string, name: string])[]) => Result<string, string>}
  */
-export const header = ready => {
+export const header = (ready, codes = []) => {
     const { module: m } = ready
     const why = refusal(ready)
     if (why !== null) { return error(`${why}: not in the C emitter`) }
@@ -1497,6 +1501,10 @@ export const header = ready => {
         ...(memory ? ['uint8_t *fjs_memory_base(void);'] : []),
         ...(m.constants.length === 0 ? [] : ['void fjs_init(void);']),
         ...m.functions.flatMap(([name, f]) => at(name)(exported) === null ? [] : [`${headOf(sealed, exportName(name), f)};`]),
+        ...codes.map(([macro, name]) => {
+            const slot = at(name)(ready.codes.slots)
+            return `#define ${macro} ${slot === null ? 'UINT32_MAX' : `UINT32_C(${slot})`}`
+        }),
         ...(given.length === 0 ? [] : ['', '/* What the host gives. */', ...given.filter((x, k) => at(x)(firsts) === k)]),
         '',
         '#endif',
