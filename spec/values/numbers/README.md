@@ -181,7 +181,13 @@ The operand is judged as lowered, not as written. These fold:
 
 - a numeric literal, `NaN` or `Infinity`;
 - a `const` holding a number or a `bigint`, a captured one included;
-- another folded negation: `const a = 1; export default - -a;` is the leaf `1`,
+- another folded negation, so this module's value is the leaf `1`:
+
+  ```js
+  const a = 1;
+  export default - -a;
+  ```
+
   and its FunctionalScript output is `export default 1;`;
 - an import of a number or a `bigint`, where it lowers to that value: from a
   module that computes nothing but its default export, as a JSON document does.

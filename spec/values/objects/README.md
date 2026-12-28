@@ -63,8 +63,13 @@ The two spreads read a string differently, in JavaScript and here:
 So, unlike an [array's spread](../arrays/README.md#spread), copying these
 properties never throws; evaluating the operand still may.
 
-A function contributes nothing: `export default { ...(() => 1) };` writes `{}` as
-JSON and `export default {};` as DataJS.
+A function contributes nothing:
+
+```js
+export default { ...(() => 1) };
+```
+
+writes `{}` as JSON and `export default {};` as DataJS.
 
 A copied `__proto__` key is an ordinary own property, as JavaScript's
 `CreateDataProperty` makes it: `{ ...{ ['__proto__']: 1 } }` owns a property
@@ -143,9 +148,13 @@ export default (i) => ({ [k]: 1, [k + 'b']: 2, [i]: 3 });
 ```
 
 A computed key that is a constant is that constant: `{ ["a"]: 1 }` and
-`{ a: 1 }` are the same literal, and so is
-`const k = 'a'; export default { [k]: 1 };`, `k` being the literal it is bound
-to.
+`{ a: 1 }` are the same literal, and so is this one, `k` being the literal it is
+bound to:
+
+```js
+const k = 'a';
+export default { [k]: 1 };
+```
 
 The graph outputs write a key that is no constant string in brackets, as it was
 read: `{ [i]: 3 }`, `{ [0]: 1 }`. The value outputs write the key the value has:

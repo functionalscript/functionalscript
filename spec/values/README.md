@@ -29,8 +29,13 @@ It is not a kind of value of its own: what makes it worth writing is that two
 references can denote the *same* value.
 
 A `.json` output writes the value a reference denotes:
-`const a = [1]; export default { p: a };` is `{"p":[1]}`. What JSON cannot carry
-is the sharing: an object or an array reached along more than one reference is
+
+```js
+const a = [1];
+export default { p: a };
+```
+
+writes `{"p":[1]}`. What JSON cannot carry is the sharing: an object or an array reached along more than one reference is
 written where each reference reaches it, as `JSON.stringify` writes it.
 
 ## Pages
