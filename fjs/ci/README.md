@@ -7,8 +7,9 @@ package consumer uses direct Node and TypeScript installation. This replaces the
 previous generated environment API. `Setup.environment` is removed because
 this branch has one environment manager.
 
-The thirteen test jobs cover Linux, macOS and Windows on x64 and ARM64, canonical
-Node, Deno, Bun and SpiderMonkey checks, the compiler compiled with itself,
+The fourteen test jobs cover Linux, macOS and Windows on x64 and ARM64, canonical
+Node, Deno, Bun and SpiderMonkey checks, the compiler compiled with itself, the
+IR's compiler compiled with itself through C,
 dedicated Node coverage and the npm package consumer. Native Rust debug/release
 tests and Clippy, i686 Linux/Windows checks, Linux ARM formatting and four WASM
 targets, SpiderMonkey compilation/tests, TypeScript, compilation, coverage and
@@ -86,23 +87,36 @@ apply only to this repository's CI workflow.
 - `rust`, `node`, `bun`, `deno`, `spidermonkey`: check builders.
 - `package`: isolated declaration and runtime consumer steps.
 - `smart`: successful-check caching; `cache`: input classification and keys.
-- `self`: this repository's consumer and additional job; `self_compile`: that job.
+- `self`: this repository's consumer and additional jobs; `self_compile` and
+  `ir_self_compile`: those jobs.
 
 On pull requests and merge-group entries, a read-only `lookup` job on
-Ubuntu ARM64 checks [the cache](./cache/README.md) for all thirteen test
+Ubuntu ARM64 checks [the cache](./cache/README.md) for all fourteen test
 jobs. GitHub can skip jobs that passed on the same root tree before
 assigning runners. Each job publishes its own success at the end of its run
 when permitted. A failed lookup leaves all jobs enabled.
 
-The built-in `fjs ci` writes twelve: the thirteenth, `self-compile`, is this
-repository's own (`Setup.sourceJobs`). Both also write `pack`, which the
-lookup does not cover. The stable CLI compiles its own entry point,
+The built-in `fjs ci` writes twelve: the other two, `self-compile` and
+`ir-self-compile`, are this repository's own (`Setup.sourceJobs`). Both
+generators also write `pack`, which the lookup does not cover.
+
+In `self-compile` the stable CLI compiles its own entry point,
 then the Node host runs that generated program to compile the same source again.
 The cached check compares the two outputs byte for byte. It is a
 job of its own because the two writes take longer than every other check of
 `node` together; its limit is `selfCompileTimeout`. `ubuntu-arm`, the platform
 job that also runs the WebAssembly checks, has `wasmPlatformTimeout`; every
 other job has `jobTimeout`.
+
+In `ir-self-compile` the compiler of [`fjs/ir/build`](../ir/build/module.f.js),
+run on Node, writes itself as C, the runner's C compiler builds that, and the
+native program writes the C of the same sources again. The cached check
+compares the two directories byte for byte. The program is built without
+link-time optimization or a profile, which take longer than they save in one
+run. `make` and the C compiler are host prerequisites, as they are for the Rust
+checks, so mise installs nothing for this job beyond the common tools. The job
+is for work on the IR and is not meant to be a required check.
+
 On a job miss, source jobs still reuse individual checks. The coverage batch
 can include successful modules from a failed run. Only a passing run records
 the `cov` job as successful.
