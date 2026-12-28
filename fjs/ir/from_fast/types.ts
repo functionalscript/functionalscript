@@ -10,7 +10,7 @@
 import type { Error as ErrorResult, Ok, Result } from '../../types/result/types.ts'
 import type { BindingId, Block, Capture, Function as FastFunction, Item, LoopTarget, Statement, Value } from '../../js/ast/types.ts'
 import type { ConstantOf, Fn, Module, OpName, Scope, Term, Type } from '../types.ts'
-import type { D1Stats, Represented } from './d1/types.ts'
+import type { Represented, Stats as D1Stats } from './d1/bodies/types.ts'
 
 /**
  * What a binding of FAST stands for: a local of the IR, a term that does
@@ -285,3 +285,6 @@ export type _LowerStatement = (
     tail: _Tail,
     rest: (scope: _Scope) => _LoweredTerm,
 ) => _LoweredTerm
+
+/** The arguments of a call that are lowered already, each where it stands, in the call's own scope: `null` for one that is not. */
+export type _Arguments = readonly (_LoweredTerm | null)[]
