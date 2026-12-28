@@ -4,6 +4,10 @@
 export default [0, -42.5, 3e2, 1E-7];
 ```
 
+FunctionalScript numbers are IEEE 754 double-precision floating-point values,
+with the same semantics as JavaScript numbers, except that every `NaN` is the
+same value ([one `NaN`](#one-nan)).
+
 A number is written with JSON number syntax less its sign: an integer part, an
 optional fraction, an optional exponent. A leading `-` is not part of the literal
 but the unary minus applied to it ([below](#negative-numbers)), which is why
