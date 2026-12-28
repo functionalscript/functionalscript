@@ -6,8 +6,10 @@ export default `Hello, ${name}!`;
 // "Hello, world!"
 ```
 
-An untagged template is a backtick-delimited primary expression: cooked text
-chunks separated by `${expression}` substitutions.
+Template literals are enclosed in backticks and can contain expressions inside
+`${expression}`. Evaluating a template literal produces a string: the text around
+the expressions, joined with each expression's value. FunctionalScript supports
+untagged template literals only, with no function name before the backtick.
 
 ## Substitutions
 
@@ -18,9 +20,9 @@ substitutions are admitted too.
 A template is an expression like any other: an operand, a call argument, or a
 property-access base, as in `` `abc`.length ``.
 
-## Text Chunks
+## Text
 
-Text chunks accept these escapes:
+The text around the expressions accepts these escapes:
 
 | Escape | Denotes |
 |--------|---------|
@@ -64,14 +66,15 @@ Write NUL as the fixed-width `\u0000` or `\x00`:
 
 The compiler converts each substitution with
 [String](../../conversions/string/README.md), then joins the conversions and the
-nonempty cooked text chunks in source order with left-associated binary `+`.
+nonempty pieces of text, with their escapes applied, in source order with
+left-associated binary `+`.
 
 | Template | Same meaning and EDAG as |
 |----------|--------------------------|
 | `` `hello ${a}!` `` | `"hello " + String(a) + "!"` |
 | `` `${x}` `` | `String(x)` |
 | `` `${1}${2}` `` | `String(1) + String(2)`, which is `"12"` |
-| `` `abc` `` | `"abc"`: a template without substitutions is its cooked string leaf |
+| `` `abc` `` | `"abc"`: a template without substitutions is its string leaf |
 
 The EDAG of the first, with `A` the lowered expression for `a`:
 
@@ -79,7 +82,7 @@ The EDAG of the first, with `A` the lowered expression for `a`:
 ['+', ['+', 'hello ', ['String', A]], '!']
 ```
 
-Skipping empty text chunks preserves every conversion.
+Skipping empty pieces of text preserves every conversion.
 
 ## Results
 
