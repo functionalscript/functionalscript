@@ -452,3 +452,31 @@ the first self-compiles, in Bun and in V8, gave output byte-identical to
 Node's (1,258,404 bytes), from a tree that was this probe with D1 and the
 L1 member bodies, before they were on main. That output is not a binary
 fixpoint: building a compiler from it is the next bootstrap stage.
+
+### The IR compiler builds itself (2026-12-28)
+
+The stages above are of the CLI, whose output is JavaScript. The `build`
+command ([`fjs/ir/build`](../../../fjs/ir/build/module.f.js)) is a program
+of FunctionalScript too, so its binary can build itself to C and to
+WebAssembly:
+
+```sh
+ulimit -s unlimited
+node --stack-size=60000 fjs/ir/build/main.mjs build fjs/ir/build/main.f.js compiler.wasm --target wasm
+node --stack-size=60000 doc/sasha-gil/ir/compiler-wasm.run.mjs compiler.wasm build fjs/ir/build/main.f.js self.wasm --target wasm
+cmp compiler.wasm self.wasm
+```
+
+The two files are the same bytes, so the binary that runs is the fixed
+point of its own build. To C, without `--target`, the 75 files are those
+that Node writes. It holds on three configurations, one run each, all
+release builds with the default inline limit, on Node 26.15.1 and 4 cores:
+
+| Revision | Strings | Bytes | SHA-256 | To WASM | Peak |
+|---|---|---|---|---|---|
+| `858e5269ee` (#5074) | stock | 37,024,793 | `7d02425471e9448e0c3cf84334ce405d9b2e83dd20783a510dd336b873b8e734` | 1,159 s | 7.3 GB |
+| `main` `eb6adfe647` with step 8's part 3 | stock | 37,341,976 | `eef6d0c32620e584740f9247198056a6286d161fab9780312cb9c1a564b619ae` | 997 s | 7.4 GB |
+| the same | narrow | 37,001,686 | `6fc13e9f01b1a0ca68235fa43c65b9bababbe36232eeefff9d114c3898446887` | 990 s | 6.9 GB |
+
+The times are rough, since other work ran beside them. The runs were on
+V8 alone.
