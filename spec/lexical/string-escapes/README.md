@@ -1,43 +1,32 @@
-# String Escapes and Quotes
+# String Literals and Escape Sequences
 
 ```js
 export default ["hello!", 'hello!'];
 ```
 
-A string is written between double or single quotes. The quote is a spelling,
-not part of the value, and every output writes the string between double quotes.
+String literals can use either single or double quotes. The choice of delimiter
+does not affect the string value. When writing strings to FunctionalScript,
+DataJS or JSON output, the compiler uses double quotes.
 
-## Double Quotes
+## Escape Sequences
 
-Between double quotes a string admits JSON's escapes, and `\u{…}`:
+| Escape | Denotes | Double quotes | Single quotes |
+|--------|---------|:-------------:|:-------------:|
+| `\"` | `"` | ✓ | ✓ |
+| `\'` | `'` | — | ✓ |
+| `\\` | `\` | ✓ | ✓ |
+| `\/` | `/` | ✓ | ✓ |
+| `\b`, `\f`, `\n`, `\r`, `\t` | backspace, form feed, line feed, carriage return, tab | ✓ | ✓ |
+| `\v` | U+000B, vertical tab | — | ✓ |
+| `\xHH` | exactly two hexadecimal digits: a UTF-16 code unit from U+0000 through U+00FF | — | ✓ |
+| `\uXXXX` | the UTF-16 code unit `XXXX` | ✓ | ✓ |
+| `\u{…}` | a code point ([below](#braced-unicode-escapes)) | ✓ | ✓ |
 
-| Escape | Denotes |
-|--------|---------|
-| `\"` | `"` |
-| `\\` | `\` |
-| `\/` | `/` |
-| `\b`, `\f`, `\n`, `\r`, `\t` | backspace, form feed, line feed, carriage return, tab |
-| `\uXXXX` | the UTF-16 code unit `XXXX` |
-| `\u{…}` | a code point ([below](#braced-unicode-escapes)) |
+Hexadecimal digits may use either case. A single-quoted string comes out
+between double quotes:
 
-An unescaped `"`, `\` or C0 control character (U+0000 through U+001F) does not
-stand between double quotes.
-
-## Single Quotes
-
-Between single quotes the delimiters are swapped: a `"` stands for itself, and
-`\'` escapes the apostrophe. Single quotes also add two escapes:
-
-| Escape | Denotes |
-|--------|---------|
-| `\'` | `'` |
-| `\xHH` | exactly two hexadecimal digits: a UTF-16 code unit from U+0000 through U+00FF |
-| `\v` | U+000B, vertical tab |
-
-Hexadecimal digits may use either case.
-
-| Single quotes | Double quotes |
-|---------------|---------------|
+| Source | Output |
+|--------|--------|
 | `'it\'s'` | `"it's"` |
 | `'\x41'` | `"A"` |
 | `'\v'` | `"\u000b"` |
@@ -60,7 +49,8 @@ JavaScript.
 
 ## Raw Characters
 
-Every other code point may stand raw in either quote, as in JSON:
+Any code point may appear directly in a string literal, except the enclosing
+quote, backslash and C0 control characters (U+0000–U+001F). This includes:
 
 - DEL (U+007F);
 - the C1 controls (U+0080 through U+009F);

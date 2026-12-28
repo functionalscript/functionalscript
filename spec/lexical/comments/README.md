@@ -1,10 +1,9 @@
 # Comments
 
-Comments are [trivia](../whitespace/README.md). Their text does not
-become an AST value, but the parser preserves line-terminator information
-needed by JavaScript's grammar. A line break inside a block comment counts at
-a restricted boundary too, such as after `return` or `throw`, or before `=>`
-([functions](../../functions/README.md)).
+Comments are treated as [trivia](../whitespace/README.md) and do not directly
+affect program evaluation. Line breaks within comments remain significant
+wherever JavaScript's syntax depends on line terminators
+([where a line break matters](../whitespace/README.md#where-a-line-break-matters)).
 
 ```js
 // a line comment runs to the end of the line
@@ -18,29 +17,43 @@ export default -42.5;
 |line comment|`// ...`|
 |block comment|`/* ... */`|
 
-A line comment runs to the next newline or to the end of the file. A block
-comment runs to the first `*/`, may span lines, and is an error if the file
-ends first. Their text may be any characters, non-ASCII included, except
-U+2028 and U+2029, which are refused in a comment as everywhere outside a
-string ([line terminators](../whitespace/README.md)): JavaScript
-ends a line comment at either, so what follows one is code there and never
-comment text here, and reads either inside a block comment as a line break.
-
-Block comments carry JSDoc/TypeScript type declarations, which is why the
-language has them: a `.f.js` file is type-checked as JavaScript, and JSDoc is
-how it says what its types are.
-
-A comment can separate tokens where whitespace can, which is between any two
-([trivia](../whitespace/README.md)). At unrestricted boundaries, the
-`;` that ends a statement may follow a comment on the same line or a later
-one ([module structure](../../modules/README.md)), as any other token may. This
-does not make newlines interchangeable with spaces at restricted boundaries,
-nor a comment with a newline: where a statement omits its `;`, the next one
-begins a new line only if a newline stands between them — inside a block
-comment, or ending a line comment — as JavaScript counts it.
-
 Comments belong to the module language. A `.json` input containing one is an
 error, because JSON has no comments.
+
+## Line Comments
+
+A line comment, `// ...`, runs to the next newline or to the end of the file.
+
+## Block Comments
+
+A block comment, `/* ... */`, runs to the first `*/` and may span lines. A file
+that ends before the `*/` is an error.
+
+The text of either kind may be any characters, non-ASCII included, except U+2028
+and U+2029 ([below](#line-terminators)).
+
+## Line Terminators
+
+A comment can separate tokens wherever whitespace can
+([trivia](../whitespace/README.md)). At unrestricted boundaries, the `;` that
+ends a statement may follow a comment, on the same line or a later one, as any
+other token may.
+
+A comment does not stand for a newline. Where a statement omits its `;`, the
+next statement begins a new line only if a newline stands between them, inside
+a block comment or ending a line comment, as JavaScript counts it
+([semicolons and spacing](../../modules/semicolons/README.md)).
+
+U+2028 and U+2029 are refused in a comment, as everywhere outside a string
+([line terminators](../whitespace/README.md)). JavaScript ends a line comment at
+either, so what follows one is code there, never comment text, and it reads
+either inside a block comment as a line break.
+
+## JSDoc
+
+Block comments can contain JSDoc annotations, allowing TypeScript and other
+compatible tools to type-check FunctionalScript source files. These annotations
+do not affect program evaluation.
 
 ## Examples
 
@@ -49,6 +62,7 @@ This page's example is a function of one number — a line comment, a JSDoc comm
 ```js
 // a line comment runs to the end of the line
 
+/** @type {(...a: readonly number[]) => number} */
 export default (...a) => /* a block comment */ a[0] * 2;
 ```
 

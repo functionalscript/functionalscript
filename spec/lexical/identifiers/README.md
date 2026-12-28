@@ -16,24 +16,23 @@ An identifier is ASCII:
 | `a`, `_x`, `$0`, `a_$1` | yes |
 | `1a` | no |
 
-## Every Word
+## Identifiers and Keywords
 
-Every word is spelled this way:
+Every word in a module is spelled this way:
 
-- a `const`, `import` or parameter name;
+- a [binding name](../../bindings/README.md);
 - an identifier key;
 - the name after `.`;
-- the keywords.
+- a keyword.
 
 Which words may name a binding is the reserved-word rule of
 [shared values](../../bindings/constants/README.md). A reserved word may still be
 a key or a property name, `{ if: 1 }` and `a.default` included.
 
-## Non-ASCII Text
+## Non-ASCII Keys
 
-The rest of JavaScript's identifier grammar is not supported yet: a non-ASCII
-character in a name, and a Unicode escape in a name. Non-ASCII text stands
-inside a string, so a non-ASCII key is written as one:
+Identifiers use ASCII characters. Property keys containing non-ASCII characters
+can be written as [string literals](../string-escapes/README.md):
 
 ```js
 { "é": 1 }
