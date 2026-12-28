@@ -40,14 +40,16 @@
  *
  * @import { Result } from '../../types/result/types.ts'
  * @import { Checked, Module } from '../types.ts'
- * @import { Chain, Profile, Ready, Refusal, Step } from './types.ts'
+ * @import { Split } from '../split/types.ts'
+ * @import { Chain, Profile, Ready, Refusal, SplitChain, SplitStep, Step } from './types.ts'
  */
 
 import { error, ok, okThen } from '../../types/result/module.f.js'
-import { assume } from '../assume/module.f.js'
-import { check } from '../check/module.f.js'
+import { assumeSplit } from '../assume/module.f.js'
+import { checkSplit } from '../check/module.f.js'
 import { inlineHooks } from '../inline/module.f.js'
-import { lifetime } from '../lifetime/module.f.js'
+import { lifetimeSplit } from '../lifetime/module.f.js'
+import { done, settleSplit, splitThen } from '../split/module.f.js'
 import { codesIn } from './codes/module.f.js'
 import { literalsIn } from './literals/module.f.js'
 
@@ -67,33 +69,45 @@ export const wasmChecked = { target: 'wasm', assumed: false, hooks: 'copy' }
 
 // ── the chain ─────────────────────────────────────────────────────────────────
 
-/** @type {Step<Module>} */
-const lifetimeStep = ['lifetime', lifetime]
+/** @type {SplitStep<Module>} */
+const lifetimeStep = ['lifetime', lifetimeSplit]
 
-/** @type {Step<Checked>} */
-const assumeStep = ['assume', m => ok(assume(m))]
+/** @type {SplitStep<Checked>} */
+const assumeStep = ['assume', m => splitThen(x => done(ok(x)), assumeSplit(m))]
 
-/** @type {Step<Checked>} */
-const hooksStep = ['hooks', m => ok(inlineHooks(m))]
+/** @type {SplitStep<Checked>} */
+const hooksStep = ['hooks', m => done(ok(inlineHooks(m)))]
 
-/** The steps after the checker that a profile asks for. @type {(profile: Profile) => readonly Step<Checked>[]} */
+/** The steps after the checker that a profile asks for. @type {(profile: Profile) => readonly SplitStep<Checked>[]} */
 const typedOf = ({ assumed, hooks }) => [...(assumed ? [assumeStep] : []), ...(hooks === 'copy' ? [hooksStep] : [])]
 
-/** The names of the stages of a chain of the steps `plain` and `typed`, in their order. @type {(plain: readonly Step<Module>[], typed: readonly Step<Checked>[]) => readonly string[]} */
+/** The names of the stages of a chain of the steps `plain` and `typed`, in their order. @type {(plain: readonly (readonly [string, unknown])[], typed: readonly (readonly [string, unknown])[]) => readonly string[]} */
 const named = (plain, typed) => [...plain.map(([stage]) => stage), 'check', ...typed.map(([stage]) => stage), 'ready']
 
-/** The chain of a profile after the steps `plain`. @type {(plain: readonly Step<Module>[]) => (profile: Profile) => Chain} */
+/** The chain of a profile after the steps `plain`. @type {(plain: readonly SplitStep<Module>[]) => (profile: Profile) => SplitChain} */
 const chain = plain => profile => {
     const typed = typedOf(profile)
     const stages = named(plain, typed)
-    return { plain, check: ['check', check], typed, ready: ['ready', module => ok({ profile, stages, module, literals: literalsIn(module), codes: codesIn(module) })] }
+    return { plain, check: ['check', checkSplit], typed, ready: ['ready', module => done(ok({ profile, stages, module, literals: literalsIn(module), codes: codesIn(module) }))] }
 }
 
+/** A step whose parts are computed one after the other. @type {<A, B>(step: readonly [string, (m: A) => Split<Result<B, string>>]) => readonly [string, (m: A) => Result<B, string>]} */
+const settledStep = ([name, run]) => [name, m => settleSplit(run(m))]
+
+/** A chain whose stages compute their parts one after the other. @type {(c: SplitChain) => Chain} */
+const settledChain = ({ plain, check, typed, ready }) => ({ plain: plain.map(settledStep), check: settledStep(check), typed: typed.map(settledStep), ready: settledStep(ready) })
+
+/** {@link chainOf} with each stage in its parts, for a driver that picks who computes them. @type {(profile: Profile) => SplitChain} */
+export const splitChainOf = chain([lifetimeStep])
+
 /** The chain of a profile for a module with no `dup` and no `drop` written, as the lowering makes one. @type {(profile: Profile) => Chain} */
-export const chainOf = chain([lifetimeStep])
+export const chainOf = profile => settledChain(splitChainOf(profile))
+
+/** The chain of {@link ownedChainOf}, each stage in its parts. */
+const ownedSplitChainOf = chain([])
 
 /** The chain of a profile for a module whose author wrote each `dup` and `drop`: it has no `lifetime` stage. @type {(profile: Profile) => Chain} */
-export const ownedChainOf = chain([])
+export const ownedChainOf = profile => settledChain(ownedSplitChainOf(profile))
 
 /** The names of a chain's stages, in their order. @type {(c: Chain) => readonly string[]} */
 export const stagesOf = ({ plain, typed }) => named(plain, typed)

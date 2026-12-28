@@ -71,6 +71,7 @@
  * @import { Result } from '../../../types/result/types.ts'
  * @import { OrderedMap } from '../../../types/ordered_map/types.ts'
  * @import { List } from '../../../types/list/types.ts'
+ * @import { Split } from '../../split/types.ts'
  * @import { Checked, ConstantOf, FunctionOf, Interface, LoopParamOf, Signature, Type, Typed, TypedArm } from '../../types.ts'
  * @import { Names, Row } from '../../names/types.ts'
  * @import { RefMap } from '../../../types/ref_map/types.ts'
@@ -81,6 +82,7 @@ import { assert, assertNotNullish } from '../../../asserts/module.f.js'
 import { error, ok, okList } from '../../../types/result/module.f.js'
 import { entry } from '../../../types/object/entry/module.f.js'
 import { at, empty, entries, fromEntries, remove, setReplace } from '../../../types/ordered_map/module.f.js'
+import { done, splitMap } from '../../split/module.f.js'
 import { equal, fieldName, interfacesOf, isCopy, isLocalName, isOwn, never } from '../../module.f.js'
 import { among, changedBetween, either, has, holding, inOrder, list, newSince, none, noRow, of, put, rowOf, take, without } from '../../names/module.f.js'
 import { empty as noRefs } from '../../../types/ref_map/module.f.js'
@@ -843,15 +845,18 @@ const checkConstant = (functions, imports) => ([name, { type, value }]) => {
 }
 
 /**
- * A typed module's owned stage, checked: `null` where each of its
- * constants and its functions consumes each owned value once on every
- * path, or why one does not.
+ * A typed module's owned stage, checked, in parts, a run of functions each:
+ * `null` where each of its constants and its functions consumes each owned
+ * value once on every path, or why one does not.
  *
- * @type {(m: Checked) => Result<null, string>}
+ * @type {(m: Checked) => Split<Result<null, string>>}
  */
-export const checkOwned = m => {
+export const checkOwnedSplit = m => {
     const functions = fromEntries(m.functions)
     const imports = fromEntries(interfacesOf(m))
-    const failed = [...m.constants.map(checkConstant(functions, imports)), ...m.functions.map(checkFn(functions, imports))].find(r => r[0] === 'error')
-    return failed === undefined ? ok(null) : failed
+    const constants = m.constants.map(checkConstant(functions, imports))
+    return splitMap(checkFn(functions, imports), m.functions, answers => {
+        const failed = [...constants, ...answers].find(r => r[0] === 'error')
+        return done(failed === undefined ? ok(null) : failed)
+    })
 }

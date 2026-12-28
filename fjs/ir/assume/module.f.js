@@ -27,11 +27,13 @@
  * @module
  *
  * @import { OrderedMap } from '../../types/ordered_map/types.ts'
+ * @import { Split } from '../split/types.ts'
  * @import { Checked, OpName, Typed } from '../types.ts'
  */
 
 import { at, fromEntries } from '../../types/ordered_map/module.f.js'
 import { testsKind } from '../check/order/module.f.js'
+import { done, settleSplit, splitMap } from '../split/module.f.js'
 
 /** The operators that only compute: none traps, and none gives a value up. @type {readonly OpName[]} */
 const computing = ['add', 'sub', 'mul', 'neg', 'abs', 'eq', 'lt', 'le', 'and', 'or', 'xor', 'shl', 'shr', 'unseal', 'to_bits', 'from_bits', 'canon', 'float']
@@ -100,17 +102,17 @@ const without = guarded => {
     return term
 }
 
+/** {@link assume} in parts, a run of functions each. @type {(m: Checked) => Split<Checked>} */
+export const assumeSplit = m => {
+    const term = without(fromEntries(m.constants.flatMap(([k, { guarded }]) => guarded === true ? [/** @type {const} */ ([k, true])] : [])))
+    const constants = m.constants.map(([k, c]) => /** @type {const} */ ([k, { ...c, value: term(c.value) }]))
+    return splitMap(([k, f]) => /** @type {const} */ ([k, { ...f, body: term(f.body) }]), m.functions, functions => done({ ...m, constants, functions }))
+}
+
 /**
  * The module for a release build: each constant and each function's body
  * without the tests that lead only to a trap marked `assumed`.
  *
  * @type {(m: Checked) => Checked}
  */
-export const assume = m => {
-    const term = without(fromEntries(m.constants.flatMap(([k, { guarded }]) => guarded === true ? [/** @type {const} */ ([k, true])] : [])))
-    return {
-        ...m,
-        constants: m.constants.map(([k, c]) => /** @type {const} */ ([k, { ...c, value: term(c.value) }])),
-        functions: m.functions.map(([k, f]) => /** @type {const} */ ([k, { ...f, body: term(f.body) }])),
-    }
-}
+export const assume = m => settleSplit(assumeSplit(m))
