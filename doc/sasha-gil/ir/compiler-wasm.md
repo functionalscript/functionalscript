@@ -463,7 +463,7 @@ WebAssembly:
 ```sh
 ulimit -s unlimited
 node --stack-size=60000 fjs/ir/build/main.mjs build fjs/ir/build/main.f.js compiler.wasm --target wasm
-node --stack-size=60000 doc/sasha-gil/ir/compiler-wasm.run.mjs compiler.wasm build fjs/ir/build/main.f.js self.wasm --target wasm
+node --stack-size=60000 fjs/ir/host/js/run.mjs compiler.wasm build fjs/ir/build/main.f.js self.wasm --target wasm
 cmp compiler.wasm self.wasm
 ```
 
