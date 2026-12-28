@@ -106,11 +106,6 @@ export default [NaN, Infinity, -Infinity];
 `NaN` and `Infinity` are reserved words, like `undefined`: a module cannot bind
 or shadow them, so each denotes its value wherever a value stands.
 
-`Array` is reserved the same way, for a different reason: it denotes no value
-here, and is the one word the right side of `instanceof` may be
-([`instanceof`](../../operators/instanceof/README.md)), so a module that could
-bind it would mean something else by it.
-
 ### As Property Names
 
 Reserved words still name a property, exactly as in JavaScript, where a property
