@@ -42,6 +42,13 @@
  *   only the functions that the module reaches: one that it calls, or the
  *   kind of a sealed type that a `match` reads (no-Rust 7d1). A function
  *   that no body reaches is no import, so a host need not give it.
+ * - **What needs no instruction gets none** ([tidy](./tidy/module.f.js)). A
+ *   name of a constant, or of another name's local, takes no local. An
+ *   operator of constants is a constant, and a `match` of one is the arm
+ *   that it takes. A `match` between two booleans is the test itself, its
+ *   opposite, or an `and` or `or` where the other side is a few
+ *   instructions that cannot trap, and one between two constants or locals
+ *   is a `select`: the rest of this list says `if` for each of them.
  * - **A `code` value is an `i32` table index.** `code(f)` is the index of
  *   `f` in the module's one `funcref` table, filled by an active element
  *   segment of the functions that any `code` term names. `call_ref` is
@@ -145,7 +152,7 @@
  * @import { List } from '../../types/list/types.ts'
  * @import { OrderedMap } from '../../types/ordered_map/types.ts'
  * @import { StringSet } from '../../types/string_set/types.ts'
- * @import { _Bound, _Callee, _Code, _EmitTerm, _Env, _Target, _ValueOf } from './private.ts'
+ * @import { _Bound, _Callee, _Code, _EmitTerm, _Env, _Local, _Target, _ValueOf } from './private.ts'
  * @import { Ready } from '../pipeline/types.ts'
  * @import { MakerOf } from '../pipeline/literals/types.ts'
  * @import { Site } from './traps/types.ts'
@@ -159,8 +166,9 @@ import { contains, fromValues } from '../../types/string_set/module.f.js'
 import { encode as encodeLayout, name as layoutName } from './layout/module.f.js'
 import { encode as encodeTraps, name as trapsName } from './traps/module.f.js'
 import { reuseLocals } from './reuse/module.f.js'
+import { appended, choice, constantOf, passed } from './tidy/module.f.js'
 import { placeOf } from '../pipeline/literals/module.f.js'
-import { asInt, brandWidth, collectTyped, compareIn, definedBy, equal, fits, i, interfacesOf, never, u } from '../module.f.js'
+import { asInt, bool, brandWidth, collectTyped, compareIn, definedBy, equal, fits, i, int, interfacesOf, never, u } from '../module.f.js'
 
 // values
 
@@ -393,7 +401,7 @@ const sequenceBy = (value, emitTerm, env, parts, after) => {
         const c = value(emitTerm, env, done.locals.length, x, to)
         return { code: [...done.code, ...c.code], locals: [...done.locals, ...c.locals] }
     }, just([]))
-    return { code: [...all.code, ...after], locals: all.locals }
+    return { code: after.reduce(appended, all.code), locals: all.locals }
 }
 
 /**
@@ -425,6 +433,13 @@ const valueOf = (emitTerm, env, taken, [type, t], to) => {
  */
 const sequence = (emitTerm, env, parts, after) => sequenceBy(valueOf, emitTerm, env, parts, after)
 
+/** The integer of `t` that `trunc_sat` makes of a number. @type {(t: Int, v: number) => bigint} */
+const saturated = ([, lo, hi], v) => {
+    // No range of the IR's words reaches 2^64, which stands for all past it, the infinities too.
+    const whole = Number.isNaN(v) ? 0n : BigInt(Math.trunc(Math.max(-(2 ** 64), Math.min(2 ** 64, v))))
+    return whole < lo ? lo : whole > hi ? hi : whole
+}
+
 /**
  * `trunc_sat` of a float to `t`: the WASM truncation that saturates to the
  * word of `t`, read as `t` reads it, then a `select` through a local, named
@@ -433,6 +448,9 @@ const sequence = (emitTerm, env, parts, after) => sequenceBy(valueOf, emitTerm, 
  * @type {(emitTerm: _EmitTerm, env: _Env, t: Int, x: Typed) => _Code}
  */
 const truncSat = (emitTerm, env, t, x) => {
+    const known = x[1]
+    // The checker types a literal of `f64` as a number.
+    if (known[0] === 'lit' && typeof known[2] === 'number') { return just([literal(t, saturated(t, known[2]))]) }
     const bits = width(t)
     const isSigned = signed(t)
     const [, lo, hi] = isSigned ? i(bits) : u(bits)
@@ -508,6 +526,8 @@ const operator = (emitTerm, env, type, name, args) => {
     const inWord = bits => args.map((x, k) => [x, word(ints[Number(k)], bits)])
     if (name === 'eq' || name === 'lt' || name === 'le') {
         const { bits, signed: isSigned } = assertNotNullish(compareIn(ints[0], ints[1]))
+        // A bit is `1` where it is itself.
+        if (name === 'eq' && equal(ints[0], int(0n, 1n)) && equal(ints[1], int(1n, 1n)) && args[1][1][0] === 'lit') { return sequence(emitTerm, env, [own[0]], []) }
         return sequence(emitTerm, env, inWord(bits), [integer(name, bits, isSigned)])
     }
     // Integer ops answer an int (brands open for operands above); the result type is already that int.
@@ -519,6 +539,9 @@ const operator = (emitTerm, env, type, name, args) => {
     const wrap = bits === 64 && words[0] === 'i32' ? [['i32.wrap_i64']] : []
     return sequence(emitTerm, env, inWord(bits), [integer(name, bits, false), ...wrap])
 }
+
+/** A name whose value is in locals from `local` on, bound at `type`. @type {(local: number, type: Type) => _Local} */
+const inLocals = (local, type) => [local, type, null]
 
 /** @type {(env: _Env) => _Env} */
 const deeper = env => ({ ...env, depth: env.depth + 1 })
@@ -607,13 +630,13 @@ const sealedMatch = (emitTerm, env, type, operand, arms) => {
     /** The arms from the `k`th on, as an `if` that tests the `k`th, whose `else` holds the rest. @type {(inner: _Env, k: number, taken: number) => _Code} */
     const chain = (inner, k, taken) => {
         const [vs, binder, body] = arms[Number(k)]
-        const scoped = binder === null ? inner : { ...inner, locals: setReplace(binder)(/** @type {const} */ ([slot, of]))(inner.locals) }
+        const scoped = binder === null ? inner : { ...inner, locals: setReplace(binder)(inLocals(slot, of))(inner.locals) }
         if (k === arms.length - 1) { return valueOf(emitTerm, scoped, taken, body, type) }
         /** @type {Expr} */
-        const test = vs.flatMap((v, j) => [...tag, ['i32.const', variants.indexOf(v)], ['i32.eq'], ...(j === 0 ? [] : [/** @type {Instruction} */ (['i32.or'])])])
+        const test = vs.flatMap((v, j) => [...appended([...tag, ['i32.const', variants.indexOf(v)]], ['i32.eq']), ...(j === 0 ? [] : [/** @type {Instruction} */ (['i32.or'])])])
         const a = valueOf(emitTerm, deeper(scoped), taken, body, type)
         const b = chain(deeper(inner), k + 1, taken + a.locals.length)
-        return { code: [...test, ['if', blockType(env, type)], ...a.code, ['else'], ...b.code, ['end']], locals: [...a.locals, ...b.locals] }
+        return { code: choice(equal(type, bool), blockType(env, type), test, a.code, b.code), locals: [...a.locals, ...b.locals] }
     }
     const branches = chain(env, 0, c.locals.length + kept.length + tagged.length)
     /** @type {Expr} */
@@ -636,17 +659,25 @@ const term = (env, [type, t]) => {
         }
         case 'get': {
             const holds = carrier(env.interfaces, type)
-            const [index, bound] = holds.length === 0 ? [0, type] : assertNotNullish(at(t[1])(env.locals))
-            return just([...holds.map((_, k) => /** @type {Instruction} */ (['local.get', index + k])), ...narrowed(bound, type)])
+            const [index, bound, known] = holds.length === 0 ? [0, type, null] : assertNotNullish(at(t[1])(env.locals))
+            return just(known !== null ? narrowed(bound, type).reduce(appended, [known]) : [...holds.map((_, k) => /** @type {Instruction} */ (['local.get', index + k])), ...narrowed(bound, type)])
         }
         case 'let': {
             const [, name, value, body] = t
             const holds = localsOf(env.interfaces, name, value[0])
+            /** The body, where the name reads `known` and takes no local of its own. @type {(known: _Local) => _Code} */
+            const without = known => term({ ...env, locals: setReplace(name)(known)(env.locals) }, body)
+            // A name of a local is that local: a `br` sets a loop's parameters only where it leaves every body that reads them.
+            const alias = value[1][0] === 'get' && holds.length > 0 ? assertNotNullish(at(value[1][1])(env.locals)) : null
+            if (alias !== null && narrowed(alias[1], value[0]).length === 0) { return without(alias) }
             const v = term(env, value)
+            // A constant is written where it is read, but for a value that a `field` or a `match` reads from its local.
+            const known = constantOf(v.code)
+            if (known !== null && value[0][0] !== 'sealed' && value[0][0] !== 'product') { return without([0, value[0], known]) }
             const index = env.next + v.locals.length
             /** @type {Expr} */
             const set = holds.map((_, k) => /** @type {Instruction} */ (['local.set', index + k])).toReversed()
-            const locals = holds.length === 0 ? env.locals : setReplace(name)(/** @type {const} */ ([index, value[0]]))(env.locals)
+            const locals = holds.length === 0 ? env.locals : setReplace(name)(inLocals(index, value[0]))(env.locals)
             const b = term({ ...env, locals, next: index + holds.length }, body)
             return {
                 code: [...v.code, ...set, ...b.code],
@@ -714,10 +745,12 @@ const term = (env, [type, t]) => {
                 return { code: [...c.code, ['drop'], ...b.code], locals: [...c.locals, ...b.locals] }
             }
             const [[, , yes], [, , no]] = arms[0][0].includes('true') ? arms : [arms[1], arms[0]]
+            const known = constantOf(c.code)
+            if (known !== null) { return valueOf(term, env, 0, known[1] === 1 ? yes : no, type) }
             const a = valueOf(term, deeper(env), c.locals.length, yes, type)
             const b = valueOf(term, deeper(env), c.locals.length + a.locals.length, no, type)
             return {
-                code: [...c.code, ['if', blockType(env, type)], ...a.code, ['else'], ...b.code, ['end'], ...afterNever(type)],
+                code: [...choice(equal(type, bool), blockType(env, type), c.code, a.code, b.code), ...afterNever(type)],
                 locals: [...c.locals, ...a.locals, ...b.locals],
             }
         }
@@ -733,7 +766,7 @@ const term = (env, [type, t]) => {
             const base = env.next + firsts.locals.length
             /** @type {readonly (readonly [number, Type])[]} */
             const slots = params.map(([, x], j) => [base + own.slice(0, j).flat().length, x])
-            const locals = params.reduce((ls, [k], j) => setReplace(k)(slots[Number(j)])(ls), env.locals)
+            const locals = params.reduce((ls, [k], j) => setReplace(k)(inLocals(...slots[Number(j)]))(ls), env.locals)
             const inner = deeper({ ...env, locals, next: base + own.flat().length, labels: labelled(env, label, ['loop', slots]) })
             const b = valueOf(term, inner, 0, body, type)
             return {
@@ -984,7 +1017,7 @@ export const emitWith = each => ({ profile, module: m, literals: prepared, codes
         literals: prepared, literalBase,
     }
     /** A function's code after its `params` parameters, its locals reused unless `reuse` is `false`. @type {(params: number, c: _Code) => _Code} */
-    const finished = (params, c) => reuse ? reuseLocals(params, c) : c
+    const finished = (params, c) => reuse ? reuseLocals(params, passed(params, c)) : c
     /** A function of the module: its type's index is its own, `index`'s. @type {(index: number, c: _Code) => ReturnType<typeof each>} */
     const functionOf = (index, c) => each({ type: typeOf(index), locals: runs(c.locals.map(([, t]) => t)), body: c.code })
     /** @type {(c: _Code) => readonly string[]} */
@@ -993,7 +1026,7 @@ export const emitWith = each => ({ profile, module: m, literals: prepared, codes
         const c = finished(params.length, valueOf(term, {
             ...base,
             where: name,
-            locals: fromEntries(params.map(([name, type], k) => /** @type {const} */ ([name, /** @type {const} */ ([k, type])]))),
+            locals: fromEntries(params.map(([name, type], k) => /** @type {const} */ ([name, /** @type {const} */ ([k, type, null])]))),
             labels: setReplace('return')(/** @type {const} */ ([-1, ['block', result]]))(empty),
             next: params.length,
         }, 0, body, result))
