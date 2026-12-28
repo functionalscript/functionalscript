@@ -15,6 +15,7 @@
  * Prefer `node --test` for this file
  * ([fjs/AGENTS.md §1.6](../../../../AGENTS.md#16-a-host-proof-is-for-an-effect-and-for-nothing-else)).
  *
+ * @import { RequiredMap } from '../../../../types/object/types.ts'
  * @import { Module } from '../../../types.ts'
  * @import { Profile } from '../../../pipeline/types.ts'
  */
@@ -38,8 +39,14 @@ const checked = compile(wasmChecked)
 const release = compile(wasmRelease)
 const arrays = modulesOf(rep)
 
+/** The units of a text. @type {(text: string) => readonly number[]} */
+const unitsOf = text => Array.from({ length: text.length }, (_, k) => text.charCodeAt(k))
+
+/** Whether every unit of a text fits a byte. @type {(text: string) => boolean} */
+const fits = text => unitsOf(text).every(u => u <= 0xff)
+
 /** The short box of a text of a few units. @type {(text: string) => bigint} */
-const short = text => BigInt.asIntN(64, assertOk(pack(Array.from({ length: text.length }, (_, k) => text.charCodeAt(k)))))
+const short = text => BigInt.asIntN(64, assertOk(pack(unitsOf(text))))
 
 /** The bits of a number's box. @type {(x: number) => bigint} */
 const num = x => {
@@ -80,7 +87,7 @@ const steps = (heapModule, arrayModule, stringModule, trusting) => {
         readonly length: (x: bigint) => number
         readonly unit: (x: bigint, i: number) => number
     }} */ (/** @type {unknown} */ (new WebAssembly.Instance(stringModule, { 'fjs:l0': h.imports, 'fjs:ir/heap': heap }).exports))
-    const host = /** @type {Record<string, (...args: readonly bigint[]) => unknown>} */ (/** @type {unknown} */ (h.imports))
+    const host = /** @type {RequiredMap<'length' | 'unit', (...args: readonly bigint[]) => unknown>} */ (/** @type {unknown} */ (h.imports))
     /** @type {(name: 'length' | 'unit') => (...args: readonly bigint[]) => unknown} */
     const viaStrings = name => (...args) => isIrStringBits(args[0]) ? /** @type {(...args: readonly bigint[]) => unknown} */ (/** @type {unknown} */ (s[name]))(...args) : host[name](...args)
     const imports = /** @type {const} */ ({ 'fjs:l0': { ...h.imports, length: viaStrings('length'), unit: viaStrings('unit'), concat: s.concat }, 'fjs:ir/heap': heap })
@@ -117,8 +124,6 @@ const steps = (heapModule, arrayModule, stringModule, trusting) => {
     }
     /** The text of a string of the IR, unit by unit through String. @type {(v: bigint) => string} */
     const textOf = v => String.fromCharCode(...Array.from({ length: s.length(v) }, (_, k) => s.unit(v, k)))
-    /** Whether every unit of `text` fits a byte. @type {(text: string) => boolean} */
-    const fits = text => Array.from({ length: text.length }, (_, k) => text.charCodeAt(k)).every(u => u <= 0xff)
     /** The block of `v` is of the form that `text` asks of a string that the program made: narrow with its bytes, or wide. @type {(v: bigint, text: string) => void} */
     const formed = (v, text) => {
         assertEq(textOf(v), text)
