@@ -2,7 +2,7 @@
  * @import { Exp } from '../../edag/types.ts'
  * @import { Value, Values } from '../../edag/host/types.ts'
  * @import { Value as FastValue } from '../../js/ast/types.ts'
- * @import { Unresolved } from './types.ts'
+ * @import { _Linked, Unresolved } from './types.ts'
  * @import { ParseError } from '../parser/types.ts'
  * @import { Result } from '../../types/result/types.ts'
  * @import { Vec } from '../../types/bit_vec/types.ts'
@@ -17,7 +17,9 @@ import { toData } from '../../edag/host/module.f.js'
 import { isArray } from '../../types/array/module.f.js'
 import { tryModuleStringify } from '../serializer/module.f.js'
 import { analysis } from '../../edag/analysis/module.f.js'
-import { _defaultExport, _moduleExports, _moduleThrows, _origin, _owner, resolve, resolveOver, unresolved } from './module.f.js'
+import { _defaultExport, _moduleExports, _moduleThrows, _origin, _linking, _owner, resolve, resolveOver, unresolved } from './module.f.js'
+import { _programOver } from '../source/module.f.js'
+import { pureOk } from '../../effects/module.f.js'
 import { parse } from '../transpiler/module.f.js'
 import { exp } from '../../edag/module.f.js'
 import { validate } from '../../rtti/validate/module.f.js'
@@ -1140,6 +1142,31 @@ export const proof = {
         assertEq(_origin(modules, t), ', in s.f.js')
         assertEq(_origin(modules, j), '')
         assertEq(_origin(modules, null), '')
+    },
+    // Modules linked one after another hand on what their values establish,
+    // and each graph is the one linked without that.
+    established: () => {
+        const root = {
+            'data.json': file('{"n":[1,2]}'),
+            'base.f.js': file('import d from "./data.json" with {type:"json"}; const t = [d, d.n]; export const f = x => [x, t]; export const g = f(1); export default t;'),
+            'a.f.js': file('import b, { f, g } from "./base.f.js"; export const a = f(g); export default [b, a, f(2)];'),
+            'b.f.js': file('import a, { a as x } from "./a.f.js"; import d from "./data.json" with {type:"json"}; import { g } from "./base.f.js"; const y = x[0]; export default [g, y, d, a];'),
+            'bad.f.js': file('import { g } from "./a.f.js"; export default g;'),
+        }
+        const alone = _programOver(pureOk(_linking), ({ exports }) => exports)
+        const [elsewhere] = unwrap(virtualAt(root)(alone('base.f.js', null))[1])
+        // over no module, and over some that were linked without handing on
+        for (const from of [null, elsewhere]) {
+            /** @type {_Linked} */
+            let over = from
+            for (const path of ['a.f.js', 'base.f.js', 'b.f.js', 'a.f.js']) {
+                /** @type {readonly [_Linked, Exp]} */
+                const [next, graph] = unwrap(virtualAt(root)(resolveOver(path, over))[1])
+                assertStructurallySame(graph, unwrap(virtualAt(root)(alone(path, null))[1])[1])
+                over = next
+            }
+            assertEq(virtualAt(root)(resolveOver('bad.f.js', over))[1][0], 'error')
+        }
     },
     // The imports bound: the linked program is one EDAG, the imported
     // module's node where the importer's parameter was, and no path in it.
