@@ -8,8 +8,9 @@
  */
 
 import { assert, assertEq, assertError, assertOk } from '../../asserts/module.f.js'
+import { generate } from '../../types/array/module.f.js'
 import { any } from '../l0/module.f.js'
-import { signature } from '../module.f.js'
+import { signature, u } from '../module.f.js'
 import { print } from '../print/module.f.js'
 import { linkAlone, lower } from './module.f.js'
 import { programRuntime } from './stand_in.f.js'
@@ -94,5 +95,32 @@ export const proof = {
         // a module whose own function takes a linked name is refused, as a program is
         assertEq(assertError(linkAlone()({ ...m, functions: [...m.functions, ['heap.enter', m.functions[0][1]]] })),
             'heap.enter is already a function or constant of the program')
+    },
+    // D1 decides the literals of a module's constant as it does those of a function: a record that a field and an item
+    // of an array share is one object, which both hold.
+    constantRecords: () => {
+        const m = assertOk(over({}, `const made = early => {
+            const target = { kind: 'function', index: 0 }
+            return { target, exit: ['return', target, early] }
+        }
+        const c = made(true)
+        export const f = o => [c, o]`, programRuntime))
+        const text = print({ imports: [], constants: m.constants ?? [], functions: [], exports: [] })
+        assertEq(text.split('"kind"').length, 2)
+        // one whose value no value of `any` boxes stays a record, which the array around it refuses
+        assertEq(assertError(over({ f: signature([['a', u(32)]], any) }, 'export const f = a => [{ a }]', programRuntime)),
+            'f: an item of an array is a value of any, and item 0 is { a: u(32) }')
+        // with no D1, a record that a function reads is the object that its literal is
+        assertOk(over({}, "const c = { kind: 'function', index: 0 }\nexport const f = o => [c, o]", { ...programRuntime, d1: false }))
+        // a value that no value of `any` boxes is refused, as in a function
+        assertEq(assertError(over({}, 'const c = [{ a: (1n + 2n).x }]\nexport const f = o => [c, o]', programRuntime)),
+            'f: #c0: .x of int(3, 3) is not in this slice')
+    },
+    // A literal in a literal is lowered once at each level: twice at each would never end at this depth.
+    deepObjects: () => {
+        /** @type {(leaf: string) => string} */
+        const deep = leaf => generate(100, () => `{ b: [${leaf}], a: `).join('') + leaf + generate(100, () => ' }').join('')
+        assertOk(over({}, `const c = ${deep('1')}\nexport const f = o => [c, o]`, programRuntime))
+        assertOk(over({}, `export const f = o => (${deep('o')})`, programRuntime))
     },
 }

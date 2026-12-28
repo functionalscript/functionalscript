@@ -1293,7 +1293,7 @@ const lowerClosure = ({ functions, imports, constants, prepared, closureOf, fram
  *
  * @type {(context: _Context, capture: (b: BindingId) => Result<_Meaning, string>, importOf: (v: Value) => _Import | null) => (name: string, v: Value) => Result<readonly [string, ConstantOf<Term>], string>}
  */
-const lowerConstant = ({ functions, imports, constants, prepared, closureOf, trusted }, capture, importOf) => (name, v) => {
+const lowerConstant = ({ functions, imports, constants, prepared, closureOf, represent, trusted }, capture, importOf) => (name, v) => {
     /** @type {_Scope} */
     const scope = {
         ir: { name, locals: [], functions, imports, constants, prepared },
@@ -1309,6 +1309,7 @@ const lowerConstant = ({ functions, imports, constants, prepared, closureOf, tru
         building: [],
         module: ofModule(imports, capture),
         closureOf,
+        represent,
         trusted,
     }
     const x = withoutType(value(scope, v))
