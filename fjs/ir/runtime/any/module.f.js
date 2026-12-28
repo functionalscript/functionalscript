@@ -36,7 +36,7 @@ import { patterns, v1EnabledTags } from '../string/short.f.js'
 import { REF_TAG, STATIC_STRING, isStaticStringTerm, DYN_REF, FALSE, KIND, NULL, TRUE, UNDEFINED, blockTerm, isNumberTerm, isRefTerm } from '../box/module.f.js'
 import { debugIface as debugHeap, iface as heap } from '../heap/module.f.js'
 import {
-    and, assumed, bool, call, canon, constant, eq, f64, f64c, false_, float, fn, from_bits, hint, if_, int, let_,
+    and, assumed, bool, call, canon, constant, eq, f64, f64c, false_, float, fn, from_bits, hint, if_, int, le, let_,
     make, misuse, n, ne, only, or, own, seal, sealed, shr, signature, to_bits, true_, u, unit, unseal,
 } from '../../module.f.js'
 
@@ -253,7 +253,8 @@ const hostKind = b => let_('host', checkedKind(b), k => hostKinds.reduceRight((r
  * `pairs` of its nibbles: its kind nibble is one of theirs. Where the
  * nibbles are all those that agree on some of their bits, as 9 alone, or 9
  * and 11, which agree on all but bit 1, one `and` and one compare test
- * them; otherwise each is compared in turn.
+ * them; where they follow one another, as 9 to 13, the first and the last
+ * bound them; otherwise each is compared in turn.
  *
  * @type {(pairs: readonly (readonly [bigint, bigint])[]) => (b: Term) => Term}
  */
@@ -265,6 +266,8 @@ export const irRefOf = pairs => {
     const matching = [0n, 1n, 2n, 3n, 4n, 5n, 6n, 7n, 8n, 9n, 10n, 11n, 12n, 13n, 14n, 15n].filter(x => (x & mask) === (first & mask))
     return matching.length === nibbles.length
         ? b => eq(and(b, n(mask << 48n)), n((first & mask) << 48n))
+        : nibbles.every((x, k) => x === first + BigInt(k))
+        ? b => if_(le(n(first << 48n), and(b, n(KIND))), le(and(b, n(KIND)), n((first + BigInt(nibbles.length - 1)) << 48n)), false_)
         : b => nibbles.reduceRight((rest, x) => if_(eq(and(b, n(KIND)), n(x << 48n)), true_, rest), false_)
 }
 
