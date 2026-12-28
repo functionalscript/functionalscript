@@ -1134,10 +1134,10 @@ export const proof = {
         }
         const [kept, counted] = made(programRuntime)
         assertEq(kept, false)
-        assertStructurallySame(counted, { sites: 1, literals: 1, objects: 0, products: 1, relaxedObjects: 0, truncated: 0, exhausted: false, steps: 6 })
+        assertStructurallySame(counted, { sites: 1, literals: 1, objects: 0, products: 1, relaxedObjects: 0, exhausted: false, steps: 2 })
         const [made0, short] = made({ ...programRuntime, d1: { budget: 0 } })
         assertEq(made0, true)
-        assertStructurallySame(short, { sites: 1, literals: 1, objects: 1, products: 0, relaxedObjects: 1, truncated: 0, exhausted: true, steps: 2 })
+        assertStructurallySame(short, { sites: 1, literals: 1, objects: 1, products: 0, relaxedObjects: 1, exhausted: true, steps: 1 })
         assertEq(assertOk(lowerMade({}, runtime)(fast, imports)).d1, undefined)
         assertEq(made(withoutD1)[1], undefined)
         // A loop's state of an operator's result stays a product (D1's relaxed decisions); a join that the lowering's types

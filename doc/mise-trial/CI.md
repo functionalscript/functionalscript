@@ -1,8 +1,8 @@
 # mise CI
 
 The Ubuntu ARM64 lookup job uses the same locked mise environment as the
-thirteen source and coverage jobs. It runs `mise exec -- npm start ci lookup`
-to look up successes for all fourteen test jobs on the same root tree.
+fourteen source and coverage jobs. It runs `mise exec -- npm start ci lookup`
+to look up successes for all fifteen test jobs on the same root tree.
 The `package` consumer uses pinned `setup-node` and npm-installed TypeScript.
 Only after validation succeeds can the job check out the source to publish
 its cache record.
