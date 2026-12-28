@@ -21,7 +21,7 @@
 import { strict as assert } from 'node:assert'
 import { spawnSync } from 'node:child_process'
 import { chmodSync, closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { tmpdir, userInfo } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -176,6 +176,8 @@ const tree = dir => {
     rmSync(join(dir, 'work'), { recursive: true, force: true })
     mkdirSync(join(dir, 'work', 'd', 'sub'), { recursive: true })
     writeFileSync(join(dir, 'work', 'in.txt'), 'first line\nsecond\nthird\n')
+    // directories whose order by their names is not that of the paths below them
+    for (const name of ['e', 'e!', 'sub/deep']) { mkdirSync(join(dir, 'work', 'd', name)); writeFileSync(join(dir, 'work', 'd', name, 'in.txt'), '') }
     // names that are no UTF-8, which Linux takes: a sequence cut short, a surrogate, an overlong form and a stray byte
     const bytes = process.platform === 'linux' ? [[0xe2, 0x82], [0xf0, 0x9f, 0x98, 0x61], [0xed, 0xa0, 0x80], [0xc0, 0x80], [0xf4, 0x90, 0x80, 0x80], [0xff, 0x62]] : []
     for (const name of bytes) { writeFileSync(Buffer.concat([Buffer.from(join(dir, 'work', 'd', 'x')), Buffer.from(name)]), '') }
@@ -433,16 +435,21 @@ export const proof = {
         const checked = await programOf(fileURLToPath(path))
         builds(checked, [], cli, (exe, dir, cc) => {
             const work = join(dir, 'work')
+            // links to nothing, to themselves and to directories, one of them the link's own, into which a recursive `readdir` goes until the system refuses
             const links = () => {
                 tree(dir)
-                for (const [name, target] of [['loop', 'loop'], ['gone', 'missing'], ['link', 'd']]) { symlinkSync(target, join(work, name)) }
+                for (const name of ['c', 'h']) { mkdirSync(join(work, name)) }
+                for (const [name, target] of [['loop', 'loop'], ['gone', 'missing'], ['link', 'd'], ['c/up', '.'], ['h/to', '../d']]) { symlinkSync(target, join(work, name)) }
             }
             // a directory that a user may list and not search, so no entry's own metadata is read
             const listed = join(work, 'd')
             // a device that is full, which a read never ends of
             const full = existsSync('/dev/full') ? /** @type {const} */ ([['writeFile', '/dev/full'], ['writeUtf8File', '/dev/full'], ['writeBytes', '/dev/full']]) : []
+            const recursive = /** @type {const} */ (['readdir recursive', 'd', '.', './d/', 'd/../d', 'd/sub', 'd/sub/deep', 'none', 'in.txt', 'loop', 'link', ''])
+            const renamed = /** @type {const} */ (['rename', 'none', 'in.txt/x', 'd', 'd/sub', 'in.txt', 'd/e', 'loop', 'gone', 'link/a.txt', '', 'n'.repeat(300)])
+            const made = /** @type {const} */ (['new', 'new', 'd', 'd/new', 'loop', 'gone', 'link', 'in.txt/x'])
             const removed = /** @type {const} */ (['rm', 'd', '', 'in.txt/', 'in.txt/x', 'none', 'link', 'link/', 'loop', 'loop/x', 'n'.repeat(300), '.', 'in.txt'])
-            for (const [mode, args] of /** @type {const} */ ([[0o755, ['all', ...failingPaths]], [0o755, removed], ...full.map(x => /** @type {const} */ ([0o755, x])), [0o444, ['readdir', 'd', '.']]])) {
+            for (const [mode, args] of /** @type {const} */ ([[0o755, ['all', ...failingPaths]], [0o755, removed], [0o755, recursive], [0, ['readdir recursive', 'h', 'h/', './h/.']], [0o755, renamed], [0o755, ['writeExclusive', ...made]], [0o755, ['createExclusive', ...made]], [0o755, ['now', '']], [0o755, ['randomInt', '']], ...full.map(x => /** @type {const} */ ([0o755, x])), [0o444, ['readdir', 'd', '.']]])) {
                 links()
                 chmodSync(listed, mode)
                 const [status, out, err] = onNode(path, args, work)
@@ -470,14 +477,40 @@ export const proof = {
             'int close(int fd) { (void)fd; errno = EIO; return -1; }',
             '',
         ].join('\n')
-        const names = /** @type {const} */ (['readdir', 'writeFile', 'writeBytes', 'readFile', 'readWhole', 'writeUtf8File'])
+        const names = /** @type {const} */ (['readdir', 'writeFile', 'writeBytes', 'readFile', 'readBytes', 'readWhole', 'writeUtf8File', 'writeExclusive', 'createExclusive'])
         builds(checked, [['faults.c', faults]], cli, (exe, dir, cc) => {
             for (const name of names) {
-                const ran = spawnSync(exe, [name, name === 'readdir' ? '.' : 'out'], { encoding: 'utf8', cwd: dir })
+                // an exclusive one takes a name that is not there
+                const ran = spawnSync(exe, [name, name === 'readdir' ? '.' : name.endsWith('Exclusive') ? `${cc}.${name}` : 'out'], { encoding: 'utf8', cwd: dir })
                 const call = name === 'readdir' ? "scandir '.'" : 'close'
                 assert.deepEqual([ran.status, ran.stdout, ran.stderr], [0, `${name} EIO: EIO: i/o error, ${call}\n`, ''], cc)
                 // a write of a text that fails leaves no file
                 if (name === 'writeUtf8File') { assert.equal(existsSync(join(dir, 'out')), false, cc) }
+            }
+        })
+    },
+    // `writeExclusive` holds its chunks in their order, and one that fails leaves no file, as a limit of no bytes makes it.
+    exclusive: async () => {
+        if (compilers.length === 0) { return }
+        const checked = await programOf(fileURLToPath(new URL('./failures.f.js', import.meta.url).href))
+        builds(checked, [], cli, (exe, dir, cc) => {
+            const [whole, none] = [`${cc}.whole`, `${cc}.none`]
+            assert.equal(spawnSync(exe, ['writeExclusive', whole], { encoding: 'utf8', cwd: dir }).stdout, 'writeExclusive ok\n', cc)
+            assert.equal(readFileSync(join(dir, whole), 'utf8'), 'xyz', cc)
+            const ran = spawnSync('sh', ['-c', 'trap "" XFSZ; ulimit -f 0; exec "$0" writeExclusive "$1"', exe, none], { encoding: 'utf8', cwd: dir })
+            assert.deepEqual([ran.status, ran.stdout, ran.stderr], [0, 'writeExclusive EFBIG: EFBIG: file too large, write\n', ''], cc)
+            assert.equal(existsSync(join(dir, none)), false, cc)
+        })
+    },
+    // The home directory is `HOME`, an empty one too, with each backslash a slash, or else the system's, as Node has it.
+    home: async () => {
+        if (compilers.length === 0) { return }
+        const checked = await programOf(fileURLToPath(new URL('./failures.f.js', import.meta.url).href))
+        const { HOME: _, ...rest } = process.env
+        builds(checked, [], cli, (exe, _, cc) => {
+            for (const [env, home] of /** @type {const} */ ([[{ HOME: '/a\\b/' }, '/a/b/'], [{ HOME: '' }, ''], [{}, userInfo().homedir]])) {
+                const ran = spawnSync(exe, ['homedir', ''], { encoding: 'utf8', env: { ...rest, ...env } })
+                assert.deepEqual([ran.status, ran.stdout], [0, `homedir ok ${home}\n`], cc)
             }
         })
     },
@@ -591,8 +624,8 @@ export const proof = {
         builds(one, [], cli, (exe, dir, cc) => {
             tree(dir)
             const cwd = join(dir, 'work')
-            const commands = /** @type {const} */ (['readFile', 'readWhole', 'readdir', 'writeFile', 'writeUtf8File', 'writeBytes', 'mkdir', 'resolveFileModule']).map(x => [x, x === 'readdir' ? 'd@x' : 'in.txt@x'])
-            for (const args of [...commands, ['write', 'stdout@x'], ['resolveFileModule', './in.txt', 'file:///@x']]) {
+            const commands = /** @type {const} */ (['readFile', 'readWhole', 'readdir', 'writeFile', 'writeUtf8File', 'writeBytes', 'mkdir', 'resolveFileModule', 'rename', 'access', 'stat', 'readBytes', 'createExclusive', 'writeExclusive']).map(x => [x, x === 'readdir' ? 'd@x' : 'in.txt@x'])
+            for (const args of [...commands, ['write', 'stdout@x'], ['rename', 'in.txt', 'x@y'], ['resolveFileModule', './in.txt', 'file:///@x']]) {
                 const ran = spawnSync(exe, args, { encoding: 'utf8', cwd })
                 assert.deepEqual([ran.status, ran.stdout, ran.stderr], [1, '', 'fjs: trap: effects: a string with a null character, which the C host does not take\n'], `${cc} ${args.join(' ')}`)
             }
