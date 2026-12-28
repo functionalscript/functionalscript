@@ -43,7 +43,7 @@
  *
  * @module
  *
- * @import { Fn, Interface, Module, Term } from '../../types.ts'
+ * @import { Fn, Module, Term } from '../../types.ts'
  * @import { StringRep } from '../string/types.ts'
  */
 
@@ -80,8 +80,6 @@ const index = u(31)
 /** An address in the memory. */
 const address = u(32)
 
-/** The handle of a root of the Heap's table. */
-const handle = u(32)
 
 /** A function's text: a string or `undefined`. */
 const text = only(any, 'string', 'undefined')
