@@ -48,6 +48,7 @@ import {
 import {
     compensateStep, foldStep, forEachStep, mapStep as ioMapStep, pureError, pureOk, resultMapStep, resultStep, step as ioStep,
 } from '../module.f.js'
+import { each, reached } from './tasks/module.f.js'
 import { normalize, parent } from '../../path/module.f.js'
 import { resolve as resolveImportPath } from '../../path/import/module.f.js'
 
@@ -704,21 +705,24 @@ export const utf8Chunks = text => {
  */
 export const writeUtf8File = do_('writeUtf8File')
 
+/** The operation that asks the host for the answers of tasks, whatever their type. @type {(command: 'parallel' | 'reach') => any} */
+const asked = do_
+
 /**
  * The answers of a pure `f` to each number below `n`, computed at the same
- * time where the host can. See {@link Parallel}.
+ * time where the host can, and else here. See {@link Parallel}.
  *
  * @type {<T>(f: (k: number) => T, n: number) => Effect<Parallel, readonly T[], IoChannel>}
  */
-export const parallel = /** @type {any} */ (do_('parallel'))
+export const parallel = (f, n) => ioMapStep(asked('parallel')(f, n), answers => answers ?? each(f, n))
 
 /**
  * The answers of the tasks below `n` that `roots` reach, computed at the
- * same time where the host can. See {@link Reach}.
+ * same time where the host can, and else here. See {@link Reach}.
  *
  * @type {<T>(f: (k: number) => _Task<T>, roots: readonly number[], n: number) => Effect<Reach, readonly (T | undefined)[], IoChannel>}
  */
-export const reach = /** @type {any} */ (do_('reach'))
+export const reach = (f, roots, n) => ioMapStep(asked('reach')(f, roots, n), answers => answers ?? reached(f, roots, n))
 
 /**
  * Writes each `[path, text]` of `files` as UTF-8 after creating the directory
