@@ -303,7 +303,7 @@ release arena counts nothing and keeps no header.
   recount reads no link as a count, even in the debug arena, whose `free`
   does nothing. It then drops the object's counted fields, queues each
   child whose count reaches 0, and frees the block, so a deep array needs
-  no stack ([deep-value-drop](../../../nanvm/lib/todo/deep-value-drop.md)).
+  no stack ([value storage](../../../nanvm/lib/src/vm/storage/README.md)).
 - **Reuse in place, later.** With size classes, a block that a drop frees
   can serve the next `alloc` of its class at once: Perceus's reuse
   ([Reinking, Xie, de Moura and Leijen](#sources)), which `try_unique` in

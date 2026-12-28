@@ -88,6 +88,11 @@ export type StringRep = {
     readonly lengthBytes: bigint
     /** The bytes of one unit. */
     readonly unit: bigint
+    /**
+     * The layout of a static block where it is not that of a block that `fresh` makes, which is `header`,
+     * `lengthBytes` and `unit`: the literal encoding of the type takes it from here.
+     */
+    readonly staticBlock?: { readonly header: bigint, readonly length: bigint, readonly unit: bigint }
     /** Whether the bits `b` of a reference are a long string of the IR heap. */
     readonly isBlock: (b: Term) => Term
     /** Whether the bits `b` are a static string, whose block is the program's data. */

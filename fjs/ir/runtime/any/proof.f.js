@@ -16,7 +16,7 @@ import { lifetime } from '../../lifetime/module.f.js'
 import { call, definedBy, fn, let_, lit, make, u, unit } from '../../module.f.js'
 import { print } from '../../print/module.f.js'
 import { emit } from '../../wasm/module.f.js'
-import { checked, checkedWithHeap, heapModules, iface, irRefOf, module, withHeap } from './module.f.js'
+import { checked, checkedWithHeap, definesOf, heapDefines, heapModules, iface, irRefOf, module, withHeap } from './module.f.js'
 import { readyOf, wasmChecked } from '../../pipeline/module.f.js'
 
 /** What the WASM emitter reads of a module. */
@@ -48,6 +48,20 @@ export const proof = {
     // A variant whose IR heap holds more than strings: its nibbles tested by one mask where they agree on their other
     // bits, or one by one; its blocks' last drop gives up what they hold; identity by bits; its own functions, of the
     // box check that it takes; and both stages type it, release and debug.
+    // Any's definition for a representation that lays out its static block itself differs from the stock one in
+    // that block alone, and with none it is the stock definition itself
+    staticBlock: () => {
+        assert(definesOf() === heapDefines)
+        const block = /** @type {const} */ ({ header: 8n, length: 4n, unit: 1n })
+        const [[name, def]] = definesOf(block).types
+        const [[stockName, stockDef]] = heapDefines.types
+        assertEq(name, stockName)
+        assert(def.literal?.encoding?.block === block)
+        assertEq(def.literal?.encoding?.staticTag, stockDef.literal?.encoding?.staticTag)
+        assertEq(def.literal?.encoding?.shortTags.join(), stockDef.literal?.encoding?.shortTags.join())
+        assert(def.shapes === stockDef.shapes)
+        assertEq(def.literal?.member, stockDef.literal?.member)
+    },
     heapHolds: () => {
         assertEq(print({ imports: [], functions: [['f', fn([['b', u(64)]], u(64), b => irRefOf([[9n, 4n], [11n, 6n]])(b))]], exports: [] }).includes('eq(and(b, 3659174697238528), 2533274790395904)'), true)
         assertEq(print({ imports: [], functions: [['f', fn([['b', u(64)]], u(64), b => irRefOf([[9n, 4n], [10n, 5n], [12n, 7n]])(b))]], exports: [] }).split('eq(and(b, 4222124650659840)').length, 4)

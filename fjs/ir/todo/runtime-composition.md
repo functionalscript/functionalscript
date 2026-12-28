@@ -106,7 +106,8 @@ Either debug flag selects checked Any and checked paged Heap. With
 Disabling functions retains IR arrays; disabling containers also disables
 IR functions. The caller supplies L1 directly, including stand-ins. The
 NaNVM crossing, argument-array fallback and kept copies serve compatibility;
-the +8 worklist link used by iterative release is independently required.
+the worklist link of the iterative release, which a dead block now keeps in
+its first slot, is independently required.
 
 ### Approved direction and open contracts
 
