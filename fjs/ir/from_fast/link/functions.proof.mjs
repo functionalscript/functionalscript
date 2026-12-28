@@ -276,6 +276,37 @@ export const proof = /** @type {const} */ ({
         assertEq(g(2), 12)
         h.imports.drop(r)
     },
+    // A host with no value of its own in the program keeps a function without reading its frame, which could reach all
+    // that the program holds; one with a value there reads the frame, to pin what it finds.
+    keepWithNoWalk: () => {
+        const { data, scratch, entries } = layoutOf(compiled)
+        const h = jsTestHost([], data, entries, emitB, scratch)
+        const { exports } = new WebAssembly.Instance(compiled, { 'fjs:host': h.imports })
+        const frameItem = /** @type {(f: bigint, i: number) => bigint} */ (exports['any.host_frame_item'])
+        /** The items of frames that the host read. @type {number[]} */
+        const reads = []
+        assert(h.bind?.({
+            ...exports,
+            'any.host_frame_item': (/** @type {bigint} */ f, /** @type {number} */ i) => {
+                reads.push(i)
+                return frameItem(f, i)
+            },
+        }) === true)
+        const init = /** @type {() => void} */ (exports.init)
+        init()
+        const r = /** @type {(a: bigint) => bigint} */ (exports.escape)(h.own('abcdefgh'))
+        const [f] = /** @type {readonly ((x: unknown) => unknown)[]} */ (h.take(r))
+        const kept = keepFunction(f)
+        assertEq(reads.length, 0)
+        assertEq(kept('i'), 'abcdefghabcdefghi')
+        const own = h.own(() => 42)
+        const keptBeside = keepFunction(f)
+        assert(reads.length > 0)
+        keptBeside.release()
+        kept.release()
+        h.imports.drop(own)
+        h.imports.drop(r)
+    },
     // Each export answers what JavaScript answers and leaves nothing behind, and a function that escapes is callable.
     run: () => {
         const { data, scratch, entries } = layoutOf(compiled)

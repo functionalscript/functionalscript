@@ -711,12 +711,23 @@ export const requireObjectCoercible = v => {
  * function: NaNVM's `TypeError` where it is none, before any argument
  * array is made for it.
  *
- * @type {(o: unknown, name: string) => (x: unknown) => unknown}
+ * @type {(o: unknown, name: string) => (...xs: readonly unknown[]) => unknown}
  */
-const memberFunction = (o, name) => {
+export const _memberFunction = (o, name) => {
     const m = get(o, name)
     if (kind(m) !== FUNCTION) { throw error.unexpectedType }
     return asFunction(m)
+}
+
+/**
+ * The callback that an array's member function takes first: a value that is
+ * no function throws NaNVM's `TypeError`, even for an empty array.
+ *
+ * @type {(f: unknown) => (...xs: readonly unknown[]) => unknown}
+ */
+export const _callback = f => {
+    if (kind(f) !== FUNCTION) { throw error.unexpectedType }
+    return asFunction(f)
 }
 
 /**
@@ -728,7 +739,7 @@ const memberFunction = (o, name) => {
  * @type {(o: unknown, pos: unknown) => unknown}
  */
 export const charCodeAt = (o, pos) => {
-    if (kind(o) !== STRING) { return memberFunction(o, 'charCodeAt')(pos) }
+    if (kind(o) !== STRING) { return _memberFunction(o, 'charCodeAt')(pos) }
     const x = kind(pos) === NUMBER ? asNumber(pos) : toNumber(pos)
     // a whole number that a string's index may be, as most calls ask, is itself
     const i = x >>> 0
@@ -748,7 +759,7 @@ export const charCodeAt = (o, pos) => {
  */
 export const at = (o, i) => {
     const k = kind(o)
-    if (k !== ARRAY && k !== STRING) { return memberFunction(o, 'at')(i) }
+    if (k !== ARRAY && k !== STRING) { return _memberFunction(o, 'at')(i) }
     const n = length(o)
     const p = toIntegerOrInfinity(toNumber(i))
     const j = p < 0 ? n + p : p
@@ -766,9 +777,8 @@ export const at = (o, i) => {
  * @type {(o: unknown, f: unknown) => unknown}
  */
 export const every = (o, f) => {
-    if (kind(o) !== ARRAY) { return memberFunction(o, 'every')(f) }
-    if (kind(f) !== FUNCTION) { throw error.unexpectedType }
-    const g = asFunction(f)
+    if (kind(o) !== ARRAY) { return _memberFunction(o, 'every')(f) }
+    const g = _callback(f)
     const n = length(o)
     let r = { i: 0, all: true }
     while (r.all && r.i < n) {
@@ -805,9 +815,8 @@ const nextKept = (kept, i) => {
  * @type {(o: unknown, f: unknown) => unknown}
  */
 export const filter = (o, f) => {
-    if (kind(o) !== ARRAY) { return memberFunction(o, 'filter')(f) }
-    if (kind(f) !== FUNCTION) { throw error.unexpectedType }
-    const g = asFunction(f)
+    if (kind(o) !== ARRAY) { return _memberFunction(o, 'filter')(f) }
+    const g = _callback(f)
     const n = length(o)
     const kept = buildArray(n, 0, i => i + 1, i => toBoolean(g(item(o, i), i, o)))
     let r = { i: 0, count: 0 }
@@ -1372,18 +1381,6 @@ export const encodeUriComponent = v => {
 export const _ownCall = (o, name, args) => call(get(o, name), args)
 
 /**
- * The callback that an array's member function takes first: a value that is
- * no function throws NaNVM's `TypeError`, even for an empty array.
- *
- * @type {(args: unknown) => (...xs: readonly unknown[]) => unknown}
- */
-export const _callbackOf = args => {
-    const f = length(args) > 0 ? item(args, 0) : undefined
-    if (kind(f) !== FUNCTION) { throw error.unexpectedType }
-    return asFunction(f)
-}
-
-/**
  * The argument `i` of a call, `undefined` where the call passed none.
  *
  * @type {(args: unknown, i: number) => unknown}
@@ -1391,13 +1388,27 @@ export const _callbackOf = args => {
 export const _argumentOf = (args, i) => length(args) > i ? item(args, i) : undefined
 
 /**
- * The argument `i` as a position:
+ * The first argument of a call as {@link _callback} reads it.
+ *
+ * @type {(args: unknown) => (...xs: readonly unknown[]) => unknown}
+ */
+export const _callbackOf = args => _callback(_argumentOf(args, 0))
+
+/**
+ * An argument as a position:
  * [`ToIntegerOrInfinity`](https://tc39.es/ecma262/#sec-tointegerorinfinity)
- * of its number, `0` where the call passed none.
+ * of its number, `0` of `undefined`.
+ *
+ * @type {(v: unknown) => number}
+ */
+export const _position = v => toIntegerOrInfinity(toNumber(v))
+
+/**
+ * The argument `i` as a {@link _position}, `0` where the call passed none.
  *
  * @type {(args: unknown, i: number) => number}
  */
-export const _positionOf = (args, i) => toIntegerOrInfinity(toNumber(_argumentOf(args, i)))
+export const _positionOf = (args, i) => _position(_argumentOf(args, i))
 
 /**
  * A relative position in a sequence of `n`: a negative one counts from the

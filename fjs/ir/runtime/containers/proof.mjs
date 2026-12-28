@@ -71,6 +71,9 @@ const num = x => {
     return view.getBigInt64(0, true)
 }
 
+/** Whether bits are a string whose units are in this memory: a long one of the IR heap, or a static literal. @type {(b: bigint) => boolean} */
+const isOwnString = b => isIrStringBits(b) || (b & 0xFFFF_FFFF_0000_0007n) === STATIC_STRING
+
 /** The short box of a text of a few units. @type {(text: string) => bigint} */
 const short = text => BigInt.asIntN(64, assertOk(pack(Array.from({ length: text.length }, (_, k) => text.charCodeAt(k)))))
 
@@ -98,8 +101,8 @@ const load = (heapModule, arrayModule, stringModule) => {
     // String's `length` and `unit` of a string of the IR heap, and every `concat`, go to String's IR path, as
     // `linkString` sends them once a program links Any's module; every other value goes to the host
     const host = /** @type {Record<string, (...args: readonly bigint[]) => unknown>} */ (/** @type {unknown} */ (h.imports))
-    /** The host's import `name`, or String's IR path's where its first argument is a long string of the IR heap. @type {(name: string) => (...args: readonly bigint[]) => unknown} */
-    const viaStrings = name => (...args) => isIrStringBits(args[0]) ? /** @type {(...args: readonly bigint[]) => unknown} */ (strings[name])(...args) : host[name](...args)
+    /** The host's import `name`, or String's IR path's where its first argument is a long string of the IR heap or a static literal. @type {(name: string) => (...args: readonly bigint[]) => unknown} */
+    const viaStrings = name => (...args) => isOwnString(args[0]) ? /** @type {(...args: readonly bigint[]) => unknown} */ (strings[name])(...args) : host[name](...args)
     const imports = /** @type {const} */ ({
         'fjs:l0': { ...h.imports, length: viaStrings('length'), unit: viaStrings('unit'), concat: strings.concat },
         'fjs:ir/heap': heap,
@@ -543,6 +546,19 @@ const steps = (heapModule, arrayModule, stringModule, trusting) => {
         a.forget(tricky)
         a.forget(ab)
         a.forget(sep)
+        a.forget(parts)
+    })
+    // a static literal, whose block has no heap header, is copied whole too, as a part and as the separator
+    clean(() => {
+        const p = memory.grow(1) * 0x1_0000
+        const view = new DataView(memory.buffer)
+        view.setUint32(p, 3, true)
+        for (const [i, u] of [0x61, 0xd83d, 0xde00].entries()) { view.setUint16(p + 4 + 2 * i, u, true) }
+        const literal = BigInt.asIntN(64, STATIC_STRING | BigInt(p))
+        const parts = arrayOf(1, [literal, short('x'), literal])
+        const joined = a.join(parts, literal)
+        assertEq(textOf(joined), 'a\u{1f600}'.repeat(2) + 'x' + 'a\u{1f600}'.repeat(2))
+        a.forget(joined)
         a.forget(parts)
     })
     // a result of 2 units at most is a short box, as `concat` makes one, and no parts, or only empty ones, the empty

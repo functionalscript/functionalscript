@@ -18,15 +18,14 @@
  *
  * @import { Result } from '../../types/result/types.ts'
  * @import { AstImport } from '../../compiler/ast/types.ts'
- * @import { BindingId, Block, Entry, Function as FastFunction, Item, Loop, Statement, Step, Value } from '../../js/ast/types.ts'
- * @import { Primitive } from '../../media/datajs/types.ts'
+ * @import { BindingId, Block, Entry, Function as FastFunction, Item, Statement, Value } from '../../js/ast/types.ts'
  * @import { ById } from '../../js/ast/by_id/types.ts'
  * @import { List } from '../../types/list/types.ts'
  * @import { OrderedMap } from '../../types/ordered_map/types.ts'
  * @import { PersistentSet } from '../../types/set/types.ts'
  * @import { RefMap } from '../../types/ref_map/types.ts'
  * @import { Providers } from './composition/types.ts'
- * @import { ConstantOf, Fn, LoopParamOf, Module, OpName, Param, Prepared, Signature, Term, Type } from '../types.ts'
+ * @import { ConstantOf, Fn, Module, OpName, Param, Prepared, Signature, Term, Type } from '../types.ts'
  * @import { ArrayBuilder } from './spread/module.f.js'
  * @import { _Closure, _Context, _End, _LowerRuntime, _Made, _Errors, _FirstCast, _Global, _Import, _Lowered, _LoweredTerm, _Sourced, _LowerBlock, _LowerStatement, _LowerValue, _Meaning, _Part, _Place, _Reading, _Scope, _Tail } from './types.ts'
  */
@@ -37,10 +36,10 @@ import { isAllowedCall } from '../../js/prototype/module.f.js'
 import { error, mapOk, ok, okList, okThen } from '../../types/result/module.f.js'
 import { extend, prepare, typeOf } from '../check/module.f.js'
 import { withLabels, withLocals } from '../check/scope/module.f.js'
-import { any, array, builder, func, kinds, l0, object, string } from '../l0/module.f.js'
+import { any, array, func, kinds, l0, string } from '../l0/module.f.js'
 import {
-    add, bool, call, cast, codeOf, collect, constant, div, eq, equal, exact, f64, f64c, false_, field, float, fn, get, if_, le, let_, lit, loop, lt,
-    make, match, mul, n, ne, neg, next, not, only, product, signature, sub, terms, trap, true_, u,
+    add, bool, call, cast, codeOf, collect, constant, div, equal, exact, f64, f64c, false_, field, float, fn, get, if_, le, let_, lit, loop, lt,
+    make, match, mul, n, neg, next, not, only, signature, sub, true_, u,
 } from '../module.f.js'
 import { native } from '../native/module.f.js'
 import { andRow, asAny, bitwiseNotRow, boolean, complementRow, floats, inOrder, isAny, isFloat, numberRow, numeric, orRow, primitive, remainderRow, shiftLeftRow, shiftRightRow, unsignedShiftRightRow, xorRow } from './numbers/module.f.js'
@@ -57,7 +56,8 @@ import { apart } from './apart/module.f.js'
 import { represent } from './d1/module.f.js'
 import { lengthRead } from './reads/module.f.js'
 import { everyLoop, filterLoops, locals as callbackLocals, names as callbackNames } from './callbacks/module.f.js'
-import { arrayBuilderOf, arrayBuilt, objectBuilderOf, objectBuilt } from './spread/module.f.js'
+import { directOf } from './l1/direct/module.f.js'
+import { arrayBuilderOf, arrayBuilt, objectBuilderOf } from './spread/module.f.js'
 import { bindTerm, castCall, getOf, hasFunction, isPure, isSpread, l1Of, letIn, linking, lowerThen, pure, refuse, settled, settledDeep, settledParts, signatureOf, standIn, standsFor, typeHint, values, withoutType } from './scope/module.f.js'
 import { compose } from './composition/module.f.js'
 import { iface as arraysIface } from '../runtime/containers/module.f.js'
@@ -267,7 +267,6 @@ const statement = (lowerValue, lowerBlock, scope, s, tail, rest) => {
             // A function is inlined where it is called. The statements of the blocks around it stand where it is defined.
             const [around, f] = unwrapped(v)
             if (f instanceof Array && f[0] === 'function') {
-                const [, inlined] = f
                 return sequence(statement, lowerValue, lowerBlock, scope, around, tail, next => defineFunction(lowerValue, next, b, f, rest))
             }
             const op = staticOf(v)
@@ -885,11 +884,17 @@ export const methodCall = (lowerValue, scope, receiver, name, items) => {
         const held = t[1][0] === 'sealed' ? t[1][3] ?? kinds : []
         const member = l1Of(s, `${name}Method`)
         if (!methods.includes(name)) {
-            // Another member function of the specification: L1's body of it, of the receiver and the array of the arguments.
+            // Another member function of the specification: L1's body of it, of the receiver and the arguments.
             if (member === null) { return refuse(s)(`the member function ${name} is not in this slice`) }
+            const direct = items.some(isSpread) ? null : directOf(name, items.length)
+            const body = direct === null ? null : l1Of(s, direct)
+            const what = 'an argument of a member function'
             const pureArgs = items.every(v => !(v instanceof Array) || v[0] === 'ref' || v[0] === 'function')
-            /** @type {(u: _Scope, y: Term) => _LoweredTerm} */
-            const apply = (u, y) => mapOk(/** @type {(a: Term) => Term} */ (a => call('self', member, [y, a])))(withoutType(spreadArray(lowerValue, u, items, 'an argument of a member function')))
+            /** The body that takes as many arguments one by one, where L1 has it, else the one that takes the array of them. @type {(u: _Scope, y: Term) => _LoweredTerm} */
+            const apply = (u, y) => body === null
+                ? mapOk(/** @type {(a: Term) => Term} */ (a => call('self', member, [y, a])))(withoutType(spreadArray(lowerValue, u, items, what)))
+                : settled(lowerValue, u, /** @type {readonly Value[]} */ (items), (w, xs) =>
+                    mapOk(/** @type {(parts: readonly _Part[]) => Term} */ (parts => call('self', body, [y, ...parts.map(([, x]) => x)])))(boxedParts(w, xs.map(x => [false, x]), what)))
             return pureArgs || !held.some(k => k === 'undefined' || k === 'null') ? apply(s, o) : pure(s, call('self', 'l1.requireObjectCoercible', [o]), apply)
         }
         const spreads = items.some(isSpread)

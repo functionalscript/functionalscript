@@ -210,12 +210,12 @@ export const max = mask(maxLength)
  * @returns {Unary} A function that takes `b` and computes `b!/a!`.
  */
 export const partialFactorial = a => b => {
-    let result = b
-    while (true) {
-        b -= 1n
-        if (b <= a) { return result }
+    let result = 1n
+    while (b > a) {
         result *= b
+        b -= 1n
     }
+    return result
 }
 
 /**
@@ -224,7 +224,7 @@ export const partialFactorial = a => b => {
  * @param {bigint} b - The bigint value.
  * @returns {bigint} The factorial of the input.
  */
-export const factorial = partialFactorial(1n)
+export const factorial = partialFactorial(0n)
 
 /**
  * Calculates the number of combinations for a list of `bigint` values.
@@ -234,7 +234,7 @@ export const factorial = partialFactorial(1n)
  */
 export const combination = (...k) => {
     let s = 0n
-    let m = 1n
+    let m = 0n
     let p = 1n
     for (let i of k) {
         s += i
