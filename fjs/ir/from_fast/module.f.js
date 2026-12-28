@@ -360,11 +360,15 @@ const firstArguments = (lowerValue, scope, f, vs) => {
     return toArray(from(0))
 }
 
-/** The lowering of the arguments `vs` of a call in `scope`: those that `known` holds as they are. @type {(lowerValue: _LowerValue, scope: _Scope, vs: readonly (Value | undefined)[], known: _Arguments) => _LowerValue} */
-const reusing = (lowerValue, scope, vs, known) => known.length === 0 ? lowerValue : (s, v) => {
-    const j = s === scope ? vs.indexOf(v) : -1
-    return j < 0 ? lowerValue(s, v) : known[Number(j)] ?? lowerValue(s, v)
-}
+/**
+ * The lowering of the arguments of a call in `scope`, each with its place
+ * `j` among them: those that `known` holds as they are. A value with no
+ * place is none of them.
+ *
+ * @type {(lowerValue: _LowerValue, scope: _Scope, known: _Arguments) => (s: _Scope, v: Value, j?: number) => _LoweredTerm}
+ */
+const reusing = (lowerValue, scope, known) => known.length === 0 ? lowerValue : (s, v, j) =>
+    (s === scope && j !== undefined ? known[Number(j)] : null) ?? lowerValue(s, v)
 
 /**
  * A call of a function that the lowering inlines, one that the function
@@ -417,7 +421,7 @@ const inline = (lowerValue, scope, f, vs, resolve, known = [], at = s => s) => {
         const rest = how.seal(boxed[1].reduce((b, x) => how.put(b, x), how.begin(n(BigInt(boxed[1].length)))), 'array')
         return pure(s, rest, (t, r) => inlineTerms(lowerValue, at(t), f, [...xs.slice(0, p), r], resolve, callbacks))
     }
-    return settled(reusing(lowerValue, scope, given, known), scope, given, (s, xs) => {
+    return settled(reusing(lowerValue, scope, known), scope, given, (s, xs) => {
         const plain = applied(s, xs)
         if (plain[0] === 'error' || !linking(s)) { return plain }
         // A record literal, or one among its fields, boxed at more than one use or in a loop, or held whole at more
@@ -877,7 +881,7 @@ const callTerm = (lowerValue, scope, callee, items) => {
             const known = scope.outline === undefined || m[0] !== 'closure' ? [] : firstArguments(lowerValue, scope, f, vs)
             const t = inline(lowerValue, scope, f, vs, local(within(made)(scope)), known, within(made))
             // An answer kept as a value is called as one past the program's bound.
-            return m[0] === 'closure' && t[0] === 'ok' && pastLimit(scope, t[1]) ? valueCall(reusing(lowerValue, scope, vs, known), scope, callee, items) : t
+            return m[0] === 'closure' && t[0] === 'ok' && pastLimit(scope, t[1]) ? valueCall(reusing(lowerValue, scope, known), scope, callee, items) : t
         }
         case 'module': {
             const known = scope.outline === undefined ? [] : firstArguments(lowerValue, scope, m[1], vs)
@@ -888,7 +892,7 @@ const callTerm = (lowerValue, scope, callee, items) => {
             return lowerThen(/** @type {(xs: readonly Term[]) => _LoweredTerm} */ (xs => {
                 const o = outlinedCall(scope, name, xs, t)
                 return o === null ? t : ok(o)
-            }))(values(reusing(lowerValue, scope, vs, known), scope, vs))
+            }))(values(reusing(lowerValue, scope, known), scope, vs))
         }
         default: {
             const xs = values(lowerValue, scope, vs)
