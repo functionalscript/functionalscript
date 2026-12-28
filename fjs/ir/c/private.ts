@@ -5,39 +5,38 @@
  */
 
 import type { OrderedMap } from '../../types/ordered_map/types.ts'
+import type { RecentMap } from '../../types/recent_map/types.ts'
 import type { SealedDef, Type, Typed } from '../types.ts'
-import type { List } from '../../types/list/types.ts'
+import type { Cells } from '../../types/list/types.ts'
 
 /** The C type of a scalar: a word of a range, by its width and signedness, or a `double`. */
 export type _CType = 'uint32_t' | 'int32_t' | 'uint64_t' | 'int64_t' | 'double'
 
-/**
- * A name that a function declares at its top: a local of a C type, or
- * `null` for a label, which takes a number too, so that two labels never
- * share a name.
- */
-export type _Decl = readonly [name: string, type: _CType | null]
+/** A local that a function declares at its top, of a C type. */
+export type _Decl = readonly [name: string, type: _CType]
+
+/** Lines of C, each at its indent, the last first, or in the place of a line a block of them: an arm's, written before the names that the lines after it set. */
+export type _Lines = { readonly first: string | _Lines, readonly tail: _Lines } | null
+
+/** What the terms of a function wrote so far, which each term is handed and answers with its own lines after. */
+export type _Out = {
+    /** The statements, the last first. */
+    readonly stmts: _Lines
+    /** The lines that declare the locals, the last first. */
+    readonly decls: Cells<string>
+    /** The number of the next name. A label takes one too, so that two labels never share a name. */
+    readonly next: number
+}
 
 /**
- * A term as C: the statements that run it, the expressions of its values,
- * one for each scalar, which read only locals and have no effect, and the
- * names it declares. `dead` says that no path runs past its statements, as
- * none does past a `trap` or a `br`; such a term has no values, and the
- * checker takes it only where no value is used: as the body of a `let`, an
- * arm, a `block`, a `loop` or a function.
+ * A term as C: what is written up to its last statement, and the expressions
+ * of its values, one for each scalar, which read only locals and have no
+ * effect, or `null` where no path runs past its statements, as none does
+ * past a `trap` or a `br`; the checker takes such a term only where no
+ * value is used: as the body of a `let`, an arm, a `block`, a `loop` or a
+ * function.
  */
-export type _Code = {
-    /** The statements, each a line at its indent, as a list flattened once at the end of a function. */
-    readonly stmts: List<string>
-    readonly vals: readonly string[]
-    /** The names that the statements declare, as a list flattened once. */
-    readonly locals: List<_Decl>
-    /** How many names `locals` holds. */
-    readonly taken: number
-    /** How many statements `stmts` holds. */
-    readonly size: number
-    readonly dead: boolean
-}
+export type _Code = readonly [out: _Out, vals: readonly string[] | null]
 
 /** A name that holds a value: the C names of its scalars, and the type that it was bound at. */
 export type _Local = readonly [names: readonly string[], type: Type]
@@ -62,13 +61,13 @@ export type _Sealed = OrderedMap<OrderedMap<SealedDef>>
 export type _Constant = readonly [names: readonly string[], type: Type, ready: string | null]
 
 /**
- * A string literal of a module: its key, its type and the static that holds
+ * A string literal of a module: its spelling, its type and the static that holds
  * it; the host's function that makes it from its units at `address`, or
  * `null` where its bits are known, ORed with `address` where it is a block
  * of the data segment.
  */
 export type _Literal = {
-    readonly key: string
+    readonly spelling: string
     readonly type: Type
     readonly symbol: string
     readonly maker: string | null
@@ -78,14 +77,18 @@ export type _Literal = {
     readonly block: boolean
 }
 
+/** The string literals of a module by their type's module, then by its name, then by their spelling. */
+export type _Literals = OrderedMap<OrderedMap<OrderedMap<_Literal>>>
+
 /**
- * A function that a term calls: its C name, its parameters' types, its
- * result, and the index of the parameter that it gives back, `returns`, or
+ * A function that a term calls: its C name, its name as a part of the C
+ * name of a local that holds its result, its parameters' types, its result, and the index of the parameter that it gives back, `returns`, or
  * `null`: a C function of the host that answers nothing, and the caller
  * reads that argument again.
  */
 export type _Callee = {
     readonly symbol: string
+    readonly local: string
     readonly params: readonly Type[]
     readonly result: Type
     readonly returns: number | null
@@ -93,11 +96,15 @@ export type _Callee = {
 
 /** What the terms of one function read of its module, which is the same for each of them. */
 export type _EnvModule = {
-    /** The functions that a term may call, by their module, `self` or an interface's name, then by their names. */
+    /** The functions of the module, by their names. */
+    readonly own: OrderedMap<_Callee>
+    /** The functions of others that a term may call, by an interface's name, the one that the module defines too, then by their names. */
     readonly modules: OrderedMap<OrderedMap<_Callee>>
     /** The sealed types that the module's terms name, by their module, then by their names. */
     readonly sealed: _Sealed
-    /** The constants that a term may read, by their module, `self` or an interface's name, then by their names. */
+    /** The constants of the module, by their names. */
+    readonly ownConstants: OrderedMap<_Constant>
+    /** The constants of others that a term may read, by an interface's name, then by their names. */
     readonly constants: OrderedMap<OrderedMap<_Constant>>
     /** The index in the table of each function whose code a term takes. */
     readonly codes: OrderedMap<number>
@@ -105,35 +112,26 @@ export type _EnvModule = {
     readonly signatures: OrderedMap<number>
     /** How many functions the table holds. */
     readonly tableSize: number
-    /** The static of each string literal, by its type and spelling. */
-    readonly literals: OrderedMap<string>
+    readonly literals: _Literals
     /** The function or constant that the terms are of, as a trap names it. */
     readonly where: string
 }
 
 /**
- * The scope of a term: the locals by their IR names, the labels, the first
- * number that no name before the term took, and what it reads of the
- * module. It is copied for most terms, so what stays the same in a
+ * The scope of a term: the locals by their IR names, the labels, and what it
+ * reads of the module. It is copied for most terms, so what stays the same in a
  * function is one field of it, `module`.
  */
 export type _Env = {
-    readonly locals: OrderedMap<_Local>
+    readonly locals: RecentMap<_Local>
     readonly labels: OrderedMap<_Target>
-    readonly next: number
     readonly module: _EnvModule
     /** The indent of the statements written here. */
     readonly indent: string
 }
 
-/** The terms of a sequence as one: their statements and values, and the values of each. */
-export type _Sequence = {
-    readonly code: _Code
-    readonly each: readonly (readonly string[])[]
-}
-
 /** What writes a term, which the functions that `term` calls are handed, since they call it too. */
-export type _EmitTerm = (env: _Env, x: Typed) => _Code
+export type _EmitTerm = (env: _Env, out: _Out, x: Typed) => _Code
 
 /** The pieces of the C of a module, which one translation unit or several lay out. */
 export type _Pieces = {
