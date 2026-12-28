@@ -148,13 +148,14 @@
  * @module
  *
  * @import { BlockType, Custom, Export, Expr, Func, FuncType, Import, IndirectNameMap, Instruction, Locals, Module as WasmModule, ModuleOf, NameMap, ValType } from '../../media/wasm/types.ts'
- * @import { Code, ConstantOf, Int, Interface, OpName, Sealed, SealedDef, Signature, Type, Typed, TypedArm } from '../types.ts'
+ * @import { Code, ConstantOf, Int, Interface, OpName, Sealed, SealedDef, Signature, Type, Typed, TypedArm, WordTest } from '../types.ts'
  * @import { List } from '../../types/list/types.ts'
  * @import { OrderedMap } from '../../types/ordered_map/types.ts'
  * @import { StringSet } from '../../types/string_set/types.ts'
  * @import { _Bound, _Callee, _Code, _EmitTerm, _Env, _Local, _Target, _ValueOf } from './private.ts'
  * @import { Ready } from '../pipeline/types.ts'
  * @import { MakerOf } from '../pipeline/literals/types.ts'
+ * @import { Fields } from './layout/types.ts'
  * @import { Site } from './traps/types.ts'
  */
 
@@ -256,11 +257,14 @@ const signed = t => t[1] < 0n
 /** An integer as the immediate of a `const` of `bits`: its bits, read as two's complement. @type {(bits: 32 | 64) => (v: bigint) => bigint} */
 const immediate = bits => v => v >= 1n << BigInt(bits - 1) ? v - (1n << BigInt(bits)) : v
 
+/** An integer as the immediate of an `i64.const`. */
+const immediate64 = immediate(64)
+
 /** @type {(type: Type, v: bigint | number) => Instruction} */
 const literal = (type, v) =>
     typeof v === 'number' ? ['f64.const', bitsOf(v)]
     : type[0] === 'int' && width(type) === 32 ? ['i32.const', Number(immediate(32)(v))]
-    : ['i64.const', immediate(64)(v)]
+    : ['i64.const', immediate64(v)]
 
 /** The integer under a closed brand, or the type itself. @type {(t: Type) => Type} */
 const openBrand = t => asInt(t) ?? t
@@ -599,18 +603,23 @@ const fieldOf = (emitTerm, env, type, e, name) => {
     }
 }
 
+/** Whether the word in the local `slot` passes a test that its type declares. @type {(slot: number, t: WordTest) => Expr} */
+const wordTest = (slot, [, mask, value, same]) =>
+    [['local.get', slot], ['i64.const', immediate64(mask)], ['i64.and'], ['i64.const', immediate64(value)], [same ? 'i64.eq' : 'i64.ne']]
+
 /**
  * A `match` of a sealed type. A `get` is read from its local, and any other
  * operand is kept in one, named `match`, which the arms' names read. Where
  * the arms test more than one variant, the tag is read once, into a local
- * named for the operand: `v.kind`.
+ * named for the operand: `v.kind`. Where they test one, and the type
+ * declares tests of its word for it, those tell it with no call.
  *
  * @type {(emitTerm: _EmitTerm, env: _Env, type: Type, operand: Typed, arms: readonly TypedArm[]) => _Code}
  */
 const sealedMatch = (emitTerm, env, type, operand, arms) => {
     const [of, x] = operand
     const sealed = /** @type {Sealed} */ (of)
-    const { variants, kind } = definition(env.interfaces, sealed)
+    const { variants, kind, tests: declared = [] } = definition(env.interfaces, sealed)
     // The checker takes a `match` only of a sealed type that names its kind.
     const [kindIndex] = assertNotNullish(at(assertNotNullish(kind))(assertNotNullish(at(sealed[1])(env.imports))))
     const here = x[0] === 'get' ? assertNotNullish(at(x[1])(env.locals))[0] : null
@@ -632,8 +641,9 @@ const sealedMatch = (emitTerm, env, type, operand, arms) => {
         const [vs, binder, body] = arms[Number(k)]
         const scoped = binder === null ? inner : { ...inner, locals: setReplace(binder)(inLocals(slot, of))(inner.locals) }
         if (k === arms.length - 1) { return valueOf(emitTerm, scoped, taken, body, type) }
+        const words = tests > 1 ? [] : declared.filter(([v]) => v === vs[0])
         /** @type {Expr} */
-        const test = vs.flatMap((v, j) => [...appended([...tag, ['i32.const', variants.indexOf(v)]], ['i32.eq']), ...(j === 0 ? [] : [/** @type {Instruction} */ (['i32.or'])])])
+        const test = words.length > 0 ? words.flatMap((w, j) => [...wordTest(slot, w), ...(j === 0 ? [] : [/** @type {Instruction} */ (['i32.or'])])]) : vs.flatMap((v, j) => [...appended([...tag, ['i32.const', variants.indexOf(v)]], ['i32.eq']), ...(j === 0 ? [] : [/** @type {Instruction} */ (['i32.or'])])])
         const a = valueOf(emitTerm, deeper(scoped), taken, body, type)
         const b = chain(deeper(inner), k + 1, taken + a.locals.length)
         return { code: choice(equal(type, bool), blockType(env, type), test, a.code, b.code), locals: [...a.locals, ...b.locals] }
@@ -875,11 +885,12 @@ const callRefTypes = interfaces => collectTyped(([, t]) => t[0] === 'call_ref' &
  * makes the module
  * ([L0 design §5](../../../doc/sasha-gil/wasm/l0-design.md#5-memory-and-table-made-by-the-loader-imported-by-both-modules)),
  * the data segments' bytes, the scratch space's, which no literal needs,
- * and the table's entries, as [the codec](./layout/module.f.js) writes them.
+ * the table's entries, and the fewest bytes of a unit of its strings, as
+ * [the codec](./layout/module.f.js) writes them.
  *
- * @type {(data: number, scratch: number, entries: number) => Custom}
+ * @type {(...fields: Fields) => Custom}
  */
-const layout = (data, scratch, entries) => ({ after: 'data', content: ['raw', layoutName, encodeLayout([data, scratch, entries])] })
+const layout = (...fields) => ({ after: 'data', content: ['raw', layoutName, encodeLayout(fields)] })
 
 /** The value that a global of a constant holds until `init` sets it. @type {(t: ValType) => Instruction} */
 const zero = t => t === 'f64' ? ['f64.const', 0n] : t === 'i64' ? ['i64.const', 0n] : ['i32.const', 0]
@@ -1051,8 +1062,8 @@ export const emitWith = each => ({ profile, module: m, literals: prepared, codes
         /** @type {Expr} */
         const value = bits === null
             ? [...address, ['i32.const', units], ['call', imported.length + assertNotNullish(at(makerKey(maker))(makerIndex))]]
-            : !block ? [['i64.const', immediate(64)(bits)]]
-            : [...address, ['i64.extend_i32_u'], ['i64.const', immediate(64)(bits)], ['i64.or']]
+            : !block ? [['i64.const', immediate64(bits)]]
+            : [...address, ['i64.extend_i32_u'], ['i64.const', immediate64(bits)], ['i64.or']]
         return [...value, ['global.set', literalBase + j]]
     })
     const { bytes } = prepared
@@ -1134,6 +1145,8 @@ export const emitWith = each => ({ profile, module: m, literals: prepared, codes
                 bytes.length,
                 needsWordScratch ? 8 : 0,
                 tableAbi === null ? 0 : referenced.length,
+                // a host reads a string's units where they lie, and one that knows no units of one byte must refuse the module
+                interfacesOf(m).some(([, { types }]) => types.some(([, { literal }]) => literal?.encoding?.block.unit === 1n)) ? 1 : 2,
             )]),
         ],
     }

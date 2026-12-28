@@ -6,13 +6,13 @@
  * compute what their twins compute is [`proof.mjs`](./proof.mjs)'s, since
  * FunctionalScript runs no WebAssembly.
  *
- * @import { Int, Interface, Module, OpName, Param, Term, Type } from '../types.ts'
+ * @import { Int, Interface, Module, OpName, Param, StaticBlock, Term, Type } from '../types.ts'
  */
 
 import { assertEq, assertOk } from '../../asserts/module.f.js'
 import { functions, wat } from '../../media/wasm/wat/module.f.js'
 import { assert } from '../../asserts/module.f.js'
-import { add, as, bool, call, call_ref, code, code_at, code_bits, codeOf, codeUnit, code_unit_of, eq, extractsCodeUnits, field, f64, f64c, float, fn, get, hint, i, if_, int, let_, lit, make, n, never, only, own, seal, sealed, signature, throw_, trap, true_, trunc_sat, u, unseal } from '../module.f.js'
+import { add, as, bool, call, call_ref, code, code_at, code_bits, codeOf, codeUnit, code_unit_of, eq, extractsCodeUnits, false_, field, f64, f64c, float, fn, get, hint, i, if_, int, let_, lit, make, match, n, never, only, own, seal, sealed, signature, throw_, trap, true_, trunc_sat, u, unseal } from '../module.f.js'
 import { any, l0, memory, string, words } from '../l0/module.f.js'
 import { addressing, arrays, bits, constants, corners, counting, guarded, literals, loops, narrowing, records, samples, sealing, tagging, trapSites, unknown } from '../testlib.f.js'
 import { inline } from '../inline/module.f.js'
@@ -2211,21 +2211,28 @@ export const proof = {
     "",
     ].join('\n')),
     staticLiterals: () => {
-        /** @type {Module['imports']} */
-        const imports = l0.map(([name, iface]) => [name, name !== 'Any' ? iface : {
+        /** L0's interfaces, with long literals laid out as `block`. @type {(block: StaticBlock) => Module['imports']} */
+        const laid = block => l0.map(([name, iface]) => [name, name !== 'Any' ? iface : {
             ...iface,
             types: iface.types.map(([t, d]) => [t, d.literal === undefined ? d : {
-                ...d, literal: { ...d.literal, encoding: { carrier: 'i64', staticTag: 0x1_0000_0007n, shortTags: [1n, 2n, 3n], unitShift: 4n, block: { header: 4n, length: 4n, unit: 2n } } },
+                ...d, literal: { ...d.literal, encoding: { carrier: 'i64', staticTag: 0x1_0000_0007n, shortTags: [1n, 2n, 3n], unitShift: 4n, block } },
             }]),
         }])
         const result = emitted({
-            imports,
+            imports: laid({ header: 4n, length: 4n, unit: 2n, most: 0xFFFFn }),
             functions: ['xy', 'abc', 'defg'].map(text => [text, fn([], u(31), call('String', 'length', [lit(string, text)]))]),
             exports: [],
         })
         assertEq(result.data[0].bytes.join(), [3, 0, 0, 0, 97, 0, 98, 0, 99, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 100, 0, 101, 0, 102, 0, 103, 0].join())
         assertEq(result.functions[3].body.filter(([op]) => op === 'i64.const').map(x => x[1]).join(), [3n | (120n << 4n) | (121n << 20n), 0x1_0000_0007n, 0x1_0000_0007n].join())
         assertEq(result.functions[3].body.filter(([op]) => op === 'call').length, 0)
+        /** @type {(m: ReturnType<typeof emitted>) => string} */
+        const asked = ({ customs }) => toJson(customs.flatMap(({ content }) => content[0] === 'raw' && content[1] === 'fjs.layout' ? [content[2]] : []))
+        assertEq(asked(result), '[[28,0,0]]')
+        // units of one byte: the segment has them, and `fjs.layout` says so by a fourth number
+        const bytes = emitted({ imports: laid({ header: 8n, length: 4n, unit: 1n, most: 0xFFFFn }), functions: [['f', fn([], u(31), call('String', 'length', [lit(string, 'defg')]))]], exports: [] })
+        assertEq(bytes.data[0].bytes.join(), [4, 0, 0, 0, 0, 0, 0, 0, 100, 101, 102, 103].join())
+        assertEq(asked(bytes), '[[12,0,0,1]]')
     },
     // `fjs.layout` holds unsigned LEB128 numbers: the 136 bytes of 68 units take two.
     layout: () => {
@@ -2657,6 +2664,32 @@ export const proof = {
         const applyOnly = emitted({ imports: l0, functions: [['apply', fn([['c', code([], f64)]], f64, c => call_ref(c, []))]], exports: ['apply'] })
         assertEq(applyOnly.tables.length, 0)
         assertEq(toJson(applyOnly.customs.flatMap(({ content }) => content[0] === 'raw' && content[1] === 'fjs.layout' ? [content[2]] : [])), '[[0,0,0]]')
+    },
+    // A match that asks for one variant reads the type's tests of the word for it, with no call of `kind`; one that
+    // asks for more, or for a variant with no test, reads the tag.
+    wordTests: () => {
+        const label = sealed('Label', 'label')
+        /** @type {Interface} */
+        const words = {
+            abi: 'test:label',
+            types: [['label', { variants: ['a', 'b', 'c'], kind: 'k', carrier: 'i64', tests: [['a', 0xF000_0000_0000_0001n, 0x8000_0000_0000_0001n, true], ['a', 2n, 2n, false]] }]],
+            functions: [['k', signature([['l', label]], int(0n, 2n))]],
+        }
+        /** The code of a function that asks which of `vs` its parameter holds. @type {(vs: readonly string[]) => string} */
+        const asks = vs => {
+            const m = emitted({
+                imports: [['Label', words]],
+                functions: [['f', fn([['l', label]], bool, l => match(l, [[vs, null, true_], [null, null, false_]]))]],
+                exports: ['f'],
+            })
+            return m.functions[0].body.map(x => x.join(' ')).join(', ')
+        }
+        assertEq(asks(['a']), [
+            'local.get 0, i64.const -1152921504606846975, i64.and, i64.const -9223372036854775807, i64.eq',
+            'local.get 0, i64.const 2, i64.and, i64.const 2, i64.ne, i32.or',
+        ].join(', '))
+        assertEq(asks(['b']), 'local.get 0, call 0, i32.const 1, i32.eq')
+        assertEq(asks(['a', 'b']).includes('call 0'), true)
     },
     sole: () => {
         const label = sealed('Label', 'label')

@@ -7,7 +7,7 @@
  *
  * @module
  *
- * @import { ArmOf, Brand, BrandName, Code, CodeParam, Defines, F64, F64c, Fn, Hints, Int, Interface, LoopParamOf, OpName, Param, Parts, Product, Root, Sealed, SealedDef, Signature, Slot, Sum, Term, Type, Typed, TypedTerm } from './types.ts'
+ * @import { ArmOf, BlockLayout, Brand, BrandName, Code, CodeParam, Defines, F64, F64c, Fn, Hints, Int, Interface, LoopParamOf, OpName, Param, Parts, Product, Root, Sealed, SealedDef, Signature, Slot, StaticBlock, Sum, Term, Type, Typed, TypedTerm } from './types.ts'
  * @import { Cells } from '../types/list/types.ts'
  * @import { StringSet } from '../types/string_set/types.ts'
  */
@@ -539,6 +539,22 @@ export const countsBits = (counts, s) => ({ ...s, counts })
  * @type {<T extends Signature | Fn>(root: Root, s: T) => T}
  */
 export const rootMark = (root, s) => ({ ...s, root })
+
+/** Whether two layouts of a block are the same. @type {(a: BlockLayout, b: BlockLayout) => boolean} */
+const sameLayout = (a, b) => a.header === b.header && a.length === b.length && a.unit === b.unit
+
+/**
+ * Whether two layouts of the static blocks of an encoding are the same: the block's with its most count, and
+ * the wide one's where either has one.
+ *
+ * @type {(a: StaticBlock, b: StaticBlock) => boolean}
+ */
+export const sameBlock = (a, b) => {
+    const { wide: x } = a
+    const { wide: y } = b
+    return sameLayout(a, b) && a.most === b.most
+        && (x === undefined || y === undefined ? x === y : sameLayout(x, y) && x.mark === y.mark)
+}
 
 /**
  * A parameter the callee owns: `own('v', any)`. A plain `[name, type]` still

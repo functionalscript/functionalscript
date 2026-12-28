@@ -21,17 +21,30 @@ uint64_t fjs_number(double x) {
     return b;
 }
 
+/* The bytes of each unit of a string whose units lie at `p`, which Any's `host_units` answered: one at a multiple of 8, two at 4 past one, and no string has its units at another address (host-contract.md, R9). */
+static uint32_t fjshost_unit_bytes(uint32_t p) {
+    if (p % 8 == 0) { return 1; }
+    if (p % 8 == 4) { return 2; }
+    fjs_fail("host: units at an address that tells no width");
+}
+
+/* Where the host writes the units of `s`, which `host_string` answered: two bytes each. */
+static uint8_t *fjshost_admitted(uint64_t s) {
+    uint32_t p = fjsx_any_2e_host_5f_units(s);
+    if (fjshost_unit_bytes(p) != 2) { fjs_fail("host: an admitted string whose units are not of two bytes"); }
+    return fjs_memory_base() + p;
+}
+
 uint64_t fjs_string(const uint16_t *units, uint32_t n) {
     uint64_t s = fjsx_any_2e_host_5f_string(n);
-    uint32_t p = fjsx_any_2e_host_5f_units(s);
-    memcpy(fjs_memory_base() + p, units, (size_t)n * 2);
+    memcpy(fjshost_admitted(s), units, (size_t)n * 2);
     return s;
 }
 
 uint64_t fjs_string_ascii(const char *s) {
     uint32_t n = (uint32_t)strlen(s);
     uint64_t r = fjsx_any_2e_host_5f_string(n);
-    uint8_t *p = fjs_memory_base() + fjsx_any_2e_host_5f_units(r);
+    uint8_t *p = fjshost_admitted(r);
     for (uint32_t k = 0; k < n; k++) { p[2 * k] = (uint8_t)s[k]; p[2 * k + 1] = 0; }
     return r;
 }
@@ -126,32 +139,28 @@ uint32_t fjs_kind(uint64_t v) {
 
 int fjs_is_function(uint64_t v) { return (v & FJS_REF_TAG) == FJS_DYN_REF && ((v >> 48) & 0xf) == 13; }
 
-const uint16_t *fjs_units(uint64_t v, uint16_t buffer[8], uint32_t *n) {
+int fjs_units(uint64_t v, uint16_t buffer[8], fjshost_text *t) {
     int k = fjshost_short_units(v, buffer);
-    if (k >= 0) { *n = (uint32_t)k; return buffer; }
-    if (!fjshost_of_ir(v) || fjsx_any_2e_host_5f_kind(v) != 1) { return NULL; }
-    *n = fjsx_any_2e_host_5f_units_5f_length(v);
-    return (const uint16_t *)(fjs_memory_base() + fjsx_any_2e_host_5f_units(v));
+    if (k >= 0) { *t = (fjshost_text){ buffer, NULL, (uint32_t)k }; return 1; }
+    if (!fjshost_of_ir(v) || fjsx_any_2e_host_5f_kind(v) != 1) { return 0; }
+    uint32_t p = fjsx_any_2e_host_5f_units(v), n = fjsx_any_2e_host_5f_units_5f_length(v);
+    const uint8_t *units = fjs_memory_base() + p;
+    *t = fjshost_unit_bytes(p) == 1 ? (fjshost_text){ NULL, units, n } : (fjshost_text){ (const uint16_t *)units, NULL, n };
+    return 1;
 }
 
 void fjs_write(FILE *out, uint64_t v) {
-    uint32_t kind = fjshost_of_ir(v) ? fjsx_any_2e_host_5f_kind(v) : 0;
-    const uint8_t *m = fjs_memory_base();
-    uint16_t units[8];
-    int n = kind == 0 ? fjshost_short_units(v, units) : -1;
-    if (n >= 0) {
+    uint16_t buffer[8];
+    fjshost_text t;
+    if (fjs_units(v, buffer, &t)) {
         fprintf(out, "string");
-        for (int k = 0; k < n; k++) { fprintf(out, " %04x", units[k]); }
+        for (uint32_t k = 0; k < t.n; k++) { fprintf(out, " %04x", fjshost_unit(&t, k)); }
         return;
     }
+    uint32_t kind = fjshost_of_ir(v) ? fjsx_any_2e_host_5f_kind(v) : 0;
+    const uint8_t *m = fjs_memory_base();
     switch (kind) {
     case 0: fprintf(out, "bits %016llx", (unsigned long long)v); break;
-    case 1: {
-        uint32_t p = fjsx_any_2e_host_5f_units(v), n = fjsx_any_2e_host_5f_units_5f_length(v);
-        fprintf(out, "string");
-        for (uint32_t k = 0; k < n; k++) { uint16_t u; memcpy(&u, m + p + 2 * k, 2); fprintf(out, " %04x", u); }
-        break;
-    }
     case 5: {
         uint32_t n = fjsx_any_2e_host_5f_big_5f_count(v), p = fjsx_any_2e_host_5f_big_5f_limbs(v);
         fprintf(out, "bigint %s", fjsx_any_2e_host_5f_big_5f_sign(v) == 1 ? "-" : "+");

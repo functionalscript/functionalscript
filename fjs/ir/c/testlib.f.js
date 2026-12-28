@@ -183,7 +183,7 @@ export const packed = {
         abi: 'fjs:l0',
         types: [['t', {
             variants: ['string'], carrier: 'i64', dup: 'dup', drop: 'drop', copy: ['string'],
-            literal: { variant: 'string', module: 'Txt', member: 'make', encoding: { carrier: 'i64', staticTag: 0x7ffc_0000_0000_0000n, unitShift: 8n, shortTags: [0x10n, 0x11n, 0x12n], block: { header: 4n, length: 4n, unit: 2n } } },
+            literal: { variant: 'string', module: 'Txt', member: 'make', encoding: { carrier: 'i64', staticTag: 0x7ffc_0000_0000_0000n, unitShift: 8n, shortTags: [0x10n, 0x11n, 0x12n], block: { header: 4n, length: 4n, unit: 2n, most: 0xFFFFn } } },
         }]],
         functions: [
             ['make', signature([['p', u(32)], ['n', u(32)]], txt)],
