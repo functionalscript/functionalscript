@@ -78,10 +78,13 @@ else running:
 | same, arena memory shared and taken before `fork` | 157.5 / 145.5 / 134.6 | 145.5 | not run | | 2,236 |
 | arena also on parsing and linking a file | 148.6 / 151.1 / 136.0 | 148.6 (its ordinary: 152.3) | 185.4 / 176.5 / 146.0 | 176.5 (its ordinary: 171.6) | 2,781 |
 
-These numbers **replace** the ones reported earlier the same day (−17.6%
-on one process, 195 s against 161 s, and the series before it): those
-were taken while two stray processes held two of the machine's four
-cores.
+These numbers **replace** the first measurements of the real arena,
+reported earlier the same day: 195 s against 161 s on one process and
+161.6 s against 160.1 s on four, with the series before them. Those were
+taken while two stray processes held two of the machine's four cores. The
+prototype's table in section 2 is another program on another tree and
+machine, and stands as measured; that both gave the same 17.6% on one
+process was a coincidence of the disturbed series.
 
 What the series supports:
 
