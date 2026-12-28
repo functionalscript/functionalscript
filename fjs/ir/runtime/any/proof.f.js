@@ -51,6 +51,8 @@ export const proof = {
     heapHolds: () => {
         assertEq(print({ imports: [], functions: [['f', fn([['b', u(64)]], u(64), b => irRefOf([[9n, 4n], [11n, 6n]])(b))]], exports: [] }).includes('eq(and(b, 3659174697238528), 2533274790395904)'), true)
         assertEq(print({ imports: [], functions: [['f', fn([['b', u(64)]], u(64), b => irRefOf([[9n, 4n], [10n, 5n], [12n, 7n]])(b))]], exports: [] }).split('eq(and(b, 4222124650659840)').length, 4)
+        // Nibbles that follow one another, as those of the whole IR heap, are bounded by the first and the last.
+        assertEq(print({ imports: [], functions: [['f', fn([['b', u(64)]], u(64), b => irRefOf([[9n, 4n], [10n, 5n], [11n, 6n], [12n, 7n], [13n, 8n]])(b))]], exports: [] }).split('le(').length, 3)
         const { plain, checked: debug } = heapModules({
             pairs: [[9n, 4n], [11n, 6n]],
             released: (_, p) => call('self', 'gone', [p]),
@@ -311,7 +313,6 @@ export const proof = {
         "        local.get $b",
         "        call $Ref.drop_ref",
         "      end",
-        "    else",
         "    end",
         "  )",
         "",

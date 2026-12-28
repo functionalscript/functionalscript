@@ -85,6 +85,14 @@ export const proof = {
         assert(fits(32)(i(32)))
         assert(!fits(32)(int(-1n, 0xffff_ffffn)))
         assert(fits(64)(int(-1n, 0x7fff_ffffn)))
+        // the bounds of 64 bits, and of a width that is no word of the machine's
+        assert(fits(64)(i(64)))
+        assert(!fits(64)(int(-1n, 1n << 63n)))
+        assert(fits(8)(int(-0x80n, 0x7fn)))
+        assert(!fits(8)(int(-0x81n, 0n)))
+        assert(!fits(8)(int(-1n, 0x80n)))
+        assert(fits(8)(int(0n, 0xffn)))
+        assert(!fits(8)(int(0n, 0x100n)))
     },
     compareIn: () => {
         /** @type {(a: Int, b: Int) => string} */

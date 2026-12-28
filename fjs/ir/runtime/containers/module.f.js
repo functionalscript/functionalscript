@@ -530,10 +530,10 @@ const functionsOf = (rep, block, holder) => [
         let_('p', call('Heap', 'check', [block(unseal(o))]), p => sizes(p, len =>
             if_(lt(shl(i_, n(1n)), len), call('self', 'load_key', [slotOf(p, shl(i_, n(1n)))]), trap('not an index')))),
         assumed('not a value')))],
-    // The units of the string `t`, of `len` units, written at `to`: a block's by one `copy`, and a short box's or
-    // NaNVM's string's one by one.
+    // The units of the string `t`, of `len` units, written at `to`: a block's, of the heap or a
+    // literal's, by one `copy` where they lie as a new block's do, and any other string's one by one.
     ['put_text', fn([['to', address], ['t', string], ['len', index]], unit, (to, t, len) => let_('tb', unseal(t), tb =>
-        if_(if_(call('self', 'isRef', [tb]), rep.copies(tb), false_), memoryOf('copy', [to, rep.first(call('Heap', 'check', [tb])), rep.bytes(len)]),
+        if_(if_(rep.isStatic(tb), rep.staticCopies(tb), if_(call('self', 'isRef', [tb]), rep.copies(tb), false_)), memoryOf('copy', [to, rep.first(rep.block(tb)), rep.bytes(len)]),
             loop('put', [['u', index, n(0n)]], u_ => if_(lt(u_, len),
                 let_('put_unit', rep.store(past(to, rep.bytes(u_)), call('String', 'unit', [t, u_])), () =>
                     next('put', [['u', add(u_, n(1n))]])),
