@@ -39,6 +39,7 @@ import { emit, emitUnits, exportName, header } from '../module.f.js'
 import { pack } from '../../runtime/string/short.f.js'
 import { warnings } from '../compilers.mjs'
 import { build, hasLto } from './build.mjs'
+import { hostCodes } from './embedded/module.f.js'
 import { admitted, written } from './text/module.f.js'
 
 /** What the C emitter reads of a module. */
@@ -355,7 +356,7 @@ const builds = (checked, mains, parts, f) => {
     const dir = mkdtempSync(join(tmpdir(), 'fjs-c-host-'))
     try {
         writeFileSync(join(dir, 'program.c'), assertOk(emit(checked)))
-        writeFileSync(join(dir, 'program.h'), assertOk(header(checked)))
+        writeFileSync(join(dir, 'program.h'), assertOk(header(checked, hostCodes)))
         for (const [name, text] of mains) { writeFileSync(join(dir, name), text) }
         return compilers.map(cc => {
             const exe = join(dir, cc)
@@ -397,7 +398,7 @@ export const proof = {
         try {
             const dir = join(root, 'units')
             mkdirSync(dir)
-            for (const [name, text] of [...assertOk(emitUnits(checked, false, 4)).files, /** @type {const} */ (['program.h', assertOk(header(checked))])]) { writeFileSync(join(dir, name), text) }
+            for (const [name, text] of [...assertOk(emitUnits(checked, false, 4)).files, /** @type {const} */ (['program.h', assertOk(header(checked, hostCodes))])]) { writeFileSync(join(dir, name), text) }
             for (const cc of compilers) {
                 const exe = join(root, cc)
                 await build(dir, { cc, out: exe, lto: hasLto(cc) })
