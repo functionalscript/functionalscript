@@ -41,10 +41,10 @@ import { withHeapOf } from '../heap.f.js'
 import { allocated, rep as stock } from '../rep.f.js'
 
 /** The bit of a block's first word that says wide. */
-const WIDE = 0x8000_0000n
+const WIDE = /** @type {const} */ (0x8000_0000n)
 
 /** The bits of a block's first word that are its count of units. */
-const COUNT = 0x7FFF_FFFFn
+const COUNT = /** @type {const} */ (0x7FFF_FFFFn)
 
 /** The bytes of a narrow block before its units: its count and its slot. */
 const narrowHeader = /** @type {const} */ (8n)

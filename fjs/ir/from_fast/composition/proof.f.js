@@ -94,7 +94,7 @@ export const proof = {
     records: () => {
         const [stock, narrow] = [components({}), components({ strings: 'narrow' })]
         assertEq(fitting(stock), null)
-        const other = 'String defines another type any than Any does'
+        const other = /** @type {const} */ ('String defines another type any than Any does')
         assertEq(unfitting({ ...stock, string: narrow.string }), other)
         assertEq(unfitting({ ...components({ debug: true }), string: narrow.string }), 'String defines another type any than checked Any does')
         // a String that defines none, and one whose shapes are another's

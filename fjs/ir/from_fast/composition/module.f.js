@@ -18,6 +18,7 @@ import { checkedWithFunctions, withFunctions } from '../../runtime/functions/sto
 import { debugIface, checkedPaged, copied, counted as countedHeap, module as releaseHeap, paged } from '../../runtime/heap/module.f.js'
 import { withHeap as stringWithHeap } from '../../runtime/string/heap.f.js'
 import { modules as narrowModules, withHeap as narrowStrings } from '../../runtime/string/narrow/module.f.js'
+import { sameEncoding } from '../link/module.f.js'
 
 /**
  * Whether two definitions of a sealed type say the same of what the
@@ -32,10 +33,7 @@ const sameDefinition = (a, b) => {
     const [e, f] = [x?.encoding, y?.encoding]
     return a.variants.join() === b.variants.join() && a.carrier === b.carrier && a.kind === b.kind && a.dup === b.dup && a.drop === b.drop
         && x?.variant === y?.variant && x?.module === y?.module && x?.member === y?.member
-        && (e === undefined) === (f === undefined)
-        && (e === undefined || f === undefined || (e.staticTag === f.staticTag && e.unitShift === f.unitShift
-            && e.shortTags.join() === f.shortTags.join()
-            && e.block.header === f.block.header && e.block.length === f.block.length && e.block.unit === f.block.unit))
+        && (e === undefined ? f === undefined : sameEncoding(e, f))
         && (a.shapes === undefined) === (b.shapes === undefined)
         && (a.shapes === undefined || b.shapes === undefined || sameShapes(a.shapes, b.shapes))
 }
