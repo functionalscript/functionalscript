@@ -660,6 +660,8 @@ const functionsOf = (rep, block, holder) => [
  */
 export const holdsOf = rep => (holder, more, thrown = throw_) => ({
     ...(more.members === true ? { members: true } : {}),
+    // a static block is laid out as the representation says, where it says
+    ...(rep.staticBlock === undefined ? {} : { staticBlock: rep.staticBlock }),
     pairs: [...pairsOf([stringClaim, bigintClaim, arrayClaim, objectClaim]), ...more.pairs],
     released: (b, p) => if_(holder(b), call('self', 'release_slots', [blockTerm(p)]), make([])),
     same: true,

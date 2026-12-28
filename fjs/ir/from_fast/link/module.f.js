@@ -273,7 +273,7 @@ export const linkedAnyEntryNames = [linkedAnyName('host_call')]
  * @typedef {NonNullable<NonNullable<SealedDef['literal']>['encoding']>} Encoding
  * @type {(a: Encoding, b: Encoding | undefined) => boolean}
  */
-const sameEncoding = (a, b) => {
+export const sameEncoding = (a, b) => {
     if (b === undefined) { return false }
     const { block: p } = a
     const { block: q } = b
