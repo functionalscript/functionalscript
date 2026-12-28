@@ -594,6 +594,7 @@ export const checked = moduleOf(checkedKind, null, null, stringsAlone)
 export const heapModules = holds => {
     const irRef = irRefOf(holds.pairs)
     const checkedBlock = checkedBlockOf(holds.pairs)
+    /** @type {readonly (readonly [bigint, bigint])[]} */
     const pairs = [...hostKinds, ...holds.pairs]
     return {
         plain: moduleOf(nibbleKind(pairs), heap, plainBlock, holds, null, wordTests(pairs)),
