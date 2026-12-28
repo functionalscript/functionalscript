@@ -10,6 +10,15 @@ import {
     definedBy, interfacesOf, release, seal, rootMark, sealed, signature, slot, sqrt, sub, terms, throw_, trap, true_, trunc_sat, u, unit, unit7, unit7_of, unseal, variant, someTerm, walked,
 } from './module.f.js'
 
+/** A term with each `x` read as `y`. */
+const renamed = walked(t => t[0] === 'get' && t[1] === 'x' ? get('y') : t)
+
+/** A term of each kind that holds `v`. @type {(v: Term) => readonly Term[]} */
+const holders = v => [
+    v, let_('a', v, v), add(v, v), trunc_sat(u(8), v), call('self', 'f', [v]), call_ref(v, [v]), make([['a', v]]), field(v, 'a'),
+    variant(bool, 'true', v), match(v, [[null, null, v]]), block('l', f64, v), loop('l', [['i', f64, v]], v), br('l', v),
+]
+
 export const proof = {
     types: () => {
         assert(equal(u(8), int(0n, 0xffn)))
@@ -169,13 +178,7 @@ export const proof = {
     },
     // Each `x` of every kind of term is read as `y`, the inner terms first, and a term is told with what it was.
     walked: () => {
-        const renamed = walked(t => t[0] === 'get' && t[1] === 'x' ? get('y') : t)
-        /** @type {(v: Term) => readonly Term[]} */
-        const each = v => [
-            v, let_('a', v, v), add(v, v), trunc_sat(u(8), v), call('self', 'f', [v]), call_ref(v, [v]), make([['a', v]]), field(v, 'a'),
-            variant(bool, 'true', v), match(v, [[null, null, v]]), block('l', f64, v), loop('l', [['i', f64, v]], v), br('l', v),
-        ]
-        assert(equal(each(get('x')).map(renamed), each(get('y'))))
+        assert(equal(holders(get('x')).map(renamed), holders(get('y'))))
         const kept = br('l', get('x'))
         assert(equal(walked((t, was) => was === kept ? t : was)(kept), kept))
         assertEq(walked((_, was) => was === kept ? get('it') : was)(block('l', f64, kept))[0], 'block')
