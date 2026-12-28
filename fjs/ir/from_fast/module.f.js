@@ -1691,6 +1691,7 @@ const lowerLoops = (signatures, runtime, plain) => ({ statements, exit }, import
      */
     const addConstant = ([before, view], [b, v], k) => {
         const context = viewing(view)
+        /** @type {_Context} */
         const withoutD1 = { ...context, represent: noObjects }
         /** @type {(c: _Context) => Result<readonly [string, ConstantOf<Term>], string>} */
         const lowering = c => lowerConstant(c, captureIn(before), importOf)(`#c${k}`, v)
