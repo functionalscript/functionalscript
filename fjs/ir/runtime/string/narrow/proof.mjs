@@ -15,6 +15,7 @@
  * Prefer `node --test` for this file
  * ([fjs/AGENTS.md §1.6](../../../../AGENTS.md#16-a-host-proof-is-for-an-effect-and-for-nothing-else)).
  *
+ * @import { Cells } from '../../../../types/list/types.ts'
  * @import { RequiredMap } from '../../../../types/object/types.ts'
  * @import { Module } from '../../../types.ts'
  * @import { Profile } from '../../../pipeline/types.ts'
@@ -22,6 +23,7 @@
 
 import { assert, assertEq, assertOk } from '../../../../asserts/module.f.js'
 import { write } from '../../../../media/wasm/binary/write/module.f.js'
+import { toArray } from '../../../../types/list/alt/module.f.js'
 import { emit } from '../../../wasm/module.f.js'
 import { hostOf, layoutOf } from '../../../wasm/testlib.mjs'
 import { BLOCK, isIrStringBits, STATIC_STRING } from '../../box/module.f.js'
@@ -159,10 +161,10 @@ const steps = (heapModule, arrayModule, stringModule, trusting) => {
         '\u00ff\u00ff\u00ff', '\u00ff\u0100\u00ff', '\u00fe\u00ff\u00ff', 'abc\u0100', 'abc\u00ff', 'a\ud800b', 'a\udc00b', 'a\ud83d\ude00b',
         '\u0434\u043b\u0438\u043d\u0430', 'abcdefghijklmnopqrst', 'abcdefghijklmnopqrsu', 'abcdefghijklmnopqrs\u0100',
     ]
-    /** @type {bigint[]} */
-    const owned = []
+    /** @type {Cells<bigint>} */
+    let owned = null
     /** `v`, which the step drops at its end. @type {(v: bigint) => bigint} */
-    const own = v => { if (isIrStringBits(v)) { owned.push(v) } return v }
+    const own = v => { if (isIrStringBits(v)) { owned = { first: v, tail: owned } } return v }
     // each text as the host admits it, wide, and as the program makes it, by `concat` at each cut, of wide blocks
     // and of short boxes, and by `substring` of a longer wide string with a unit that fits no byte around it
     const wide = texts.map(text => own(admitted(text)))
@@ -250,7 +252,7 @@ const steps = (heapModule, arrayModule, stringModule, trusting) => {
         assert(fails(() => a.host_string(most + 1)))
         assert(fails(() => a.host_string(0x8000_0000)))
     }
-    owned.forEach(v => a.forget(v))
+    toArray(owned).forEach(v => a.forget(v))
     assertEq(live?.(), before)
 }
 
