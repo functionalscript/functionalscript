@@ -132,6 +132,7 @@ mod tests {
     /// 2¹⁶ references to one array of 2¹⁶ elements flatten to 2³², one
     /// past the limit: refused, and counted without building a thing.
     #[test]
+    #[cfg_attr(miri, ignore = "too slow under Miri")]
     fn too_long_is_refused_before_it_is_built() {
         let wide: Any = (0..1u32 << 16).map(|_| 0.0.to_any()).to_array().to_any();
         let shared: Array = (0..1u32 << 16).map(|_| wide.clone()).to_array();
@@ -143,6 +144,7 @@ mod tests {
     /// arrays around a number is that number, and a number at every level
     /// comes out in order.
     #[test]
+    #[cfg_attr(miri, ignore = "leaks its root")]
     fn flattens_a_deeply_nested_array() {
         use crate::vm::{
             Nullish,
