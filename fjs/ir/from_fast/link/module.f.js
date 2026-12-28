@@ -39,7 +39,7 @@ import { at, fromEntries } from '../../../types/ordered_map/module.f.js'
 import { error, ok } from '../../../types/result/module.f.js'
 import { contains, empty as emptySet, fromValues, set } from '../../../types/string_set/module.f.js'
 import {
-    and, as, call, collect, constant, definedBy, fn, get, let_, misuse, n, or, u, unseal,
+    and, as, call, collect, constant, definedBy, fn, get, let_, misuse, n, or, u, unseal, walked,
 } from '../../module.f.js'
 
 /**
@@ -48,32 +48,6 @@ import {
  *
  * @typedef {'call' | 'code' | 'constant'} NameUse
  */
-
-/**
- * A term with `post` applied to each of its terms, the inner ones first.
- *
- * @type {(post: (t: Term) => Term) => (t: Term) => Term}
- */
-const walked = post => {
-    /** @type {(t: Term) => Term} */
-    const go = t => {
-        switch (t[0]) {
-            case 'let': { return post(['let', t[1], go(t[2]), go(t[3])]) }
-            case 'op': { return post(t[3] === undefined ? ['op', t[1], t[2].map(go)] : ['op', t[1], t[2].map(go), t[3]]) }
-            case 'call': { return post(['call', t[1], t[2], t[3].map(go)]) }
-            case 'call_ref': { return post(['call_ref', go(t[1]), t[2].map(go)]) }
-            case 'make': { return post(['make', t[1].map(([k, x]) => /** @type {const} */ ([k, go(x)]))]) }
-            case 'field': { return post(['field', go(t[1]), t[2]]) }
-            case 'variant': { return post(['variant', t[1], t[2], go(t[3])]) }
-            case 'match': { return post(['match', go(t[1]), t[2].map(([vs, b, x]) => /** @type {const} */ ([vs, b, go(x)]))]) }
-            case 'block': { return post(['block', t[1], t[2], go(t[3])]) }
-            case 'loop': { return post(['loop', t[1], t[2].map(([k, type, x]) => /** @type {const} */ ([k, type, go(x)])), go(t[3])]) }
-            case 'br': { return post(['br', t[1], go(t[2])]) }
-            default: { return post(t) }
-        }
-    }
-    return go
-}
 
 /**
  * A term with each name that `linked` answers for rewritten to that name of

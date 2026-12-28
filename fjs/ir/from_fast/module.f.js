@@ -1520,16 +1520,6 @@ const lowerLoops = (signatures, runtime) => ({ statements, exit }, imports) => {
     if (chosen[0] === 'error') { return chosen }
     const lowered = chosen[1]
     const exportedBy = firstBy(bindingsOf(lowered))
-    // an export of a function that another export before it names, and that one
-    const [again] = lowered.flatMap(x => {
-        const [name, , , binding] = x
-        const first = binding === null ? x : assertNotNullish(idGet(exportedBy, binding))
-        return first === x ? [] : [/** @type {const} */ ([name, first[0]])]
-    })
-    if (again !== undefined) {
-        const [name, first] = again
-        return error(`${name} exports the same function as ${first}`)
-    }
     // In a program, a function of the module that calls itself and that it does not export is a function of the IR, `#h0` first, of `any` alone: its copies would never end.
     /** @type {readonly (readonly [string, FastFunction, Signature, BindingId | null])[]} */
     const helpers = l1 === null ? [] : defined
@@ -1560,14 +1550,10 @@ const lowerLoops = (signatures, runtime) => ({ statements, exit }, imports) => {
         const body = bodies[0]
         return body === undefined || bodies.some(f => f === undefined) ? [] : [/** @type {const} */ ([id, helperCode(id, body, arrayBuilderOf(interfaces))])]
     })
-    const helperFunctions = fromEntries(helpers.map(([k, f]) => /** @type {const} */ ([k, f])))
-    // A recursive module helper has both a direct call target and a single
-    // shared function value. Export signatures and recursive groups do not.
+    // A function of a program that is a function of the IR has a direct call target and, where a term reads it as a
+    // value, the one constant that holds its value, as each other function of the module does.
     /** @type {_Context['functionOf']} */
-    const functionOf = (name, f) => {
-        const helper = f.group === undefined && at(name)(helperFunctions) === f
-        return ['function', name, helper ? assertNotNullish(closureOf(f)).shared : null]
-    }
+    const functionOf = (name, f) => ['function', name, closureOf(f)?.shared ?? null]
     // The functions of the module that have one value, by the constant that holds it: a term asks at each constant that it reads.
     const sharedClosures = fromEntries(closures.flatMap(c => c[1].shared === null ? [] : [/** @type {const} */ ([c[1].shared, c])]))
     /** What the constant `name` stands for where it is the one value of a function of the module. @type {(name: string) => _Meaning | null} */
