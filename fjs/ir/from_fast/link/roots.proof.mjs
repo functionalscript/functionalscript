@@ -72,6 +72,20 @@ const throwingText = [
     'export const f = x => x',
 ].join('\n')
 
+/** The rows of constants of {@link manyText}, and how many each has: more constants than the Heap's table has roots. */
+const rows = /** @type {const} */ (41)
+const inRow = /** @type {const} */ (100)
+
+/** A program with `rows` times `inRow` long strings made at `init`, a reader of each by its row and its place there, and a call that throws. */
+const manyText = (() => {
+    const names = Array.from({ length: rows }, (_, i) => Array.from({ length: inRow }, (_, j) => `c${i}_${j}`))
+    return [
+        ...names.flat().map(k => `const ${k} = '${k}' + 'cd' + 'ef'`),
+        `export const read = (i, j) => [${names.map(row => `[${row.join()}]`).join()}][Number(i)][Number(j)]`,
+        'export const fail = x => x.y',
+    ].join('\n')
+})()
+
 /** A program over L1 with the debug paged heap, compiled. @type {(text: string) => WebAssembly.Module} */
 const compiledOf = (() => {
     const errors = assertOk(errorTable(assertOk(sourceOf(readFileSync(here('../../../wasm/runtime/l1/error/module.f.js'), 'utf8'))).fast))
@@ -144,6 +158,23 @@ export const proof = {
         for (const _ of [0, 1, 2]) {
             recovered(() => answer('fail', undefined))
             assertEq(answer('long', 'uvwxyz', '012345'), 'uvwxyz012345')
+            check()
+        }
+    },
+    // A program of more constants than the Heap's table has roots starts, and each constant survives the recount: arrays
+    // of the IR heap hold them all, under one root. The second recount finds the counts that the first left.
+    manyConstantsSurviveRecount: () => {
+        const { h, answer, recovered, init } = instance(manyText)
+        init()
+        h.keep()
+        const check = () => {
+            for (let i = 0; i < rows; i++) {
+                for (let j = 0; j < inRow; j++) { assertEq(answer('read', i, j), `c${i}_${j}cdef`) }
+            }
+        }
+        check()
+        for (const _ of [0, 1]) {
+            recovered(() => answer('fail', undefined))
             check()
         }
     },
