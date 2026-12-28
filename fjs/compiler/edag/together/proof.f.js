@@ -3,16 +3,18 @@
  * @import { Vec } from '../../../types/bit_vec/types.ts'
  */
 
-import { assertEq, assertStructurallySame } from '../../../asserts/module.f.js'
+import { assert, assertEq, assertStructurallySame } from '../../../asserts/module.f.js'
 import { partialRun } from '../../../effects/mock/module.f.js'
 import { ioError } from '../../../effects/module.f.js'
 import { nodeCommands } from '../../../effects/node/module.f.js'
 import { emptyState, virtualAt, virtualOperationMap } from '../../../effects/node/virtual/module.f.js'
 import { utf8 } from '../../../text/module.f.js'
 import { u8ListToVecMsb } from '../../../types/bit_vec/module.f.js'
+import { toArray } from '../../../types/list/alt/module.f.js'
+import { entries } from '../../../types/ordered_map/module.f.js'
 import { error } from '../../../types/result/module.f.js'
 import { resolve } from '../module.f.js'
-import { resolveTogether } from './module.f.js'
+import { linkTogether, resolveTogether } from './module.f.js'
 
 /** A file of the virtual file system. @type {(text: string) => readonly Vec[]} */
 const file = text => [utf8(text)]
@@ -42,6 +44,27 @@ export const proof = {
         assertEq(tag, 'ok')
         const [, [[, , pair]]] = /** @type {any} */ (value)
         assertEq(pair[1][0], pair[1][1])
+    },
+    // the modules that several programs reach are made once, without the refused one, the one that imports it and the one that is not there
+    several: () => {
+        const root = {
+            'a.f.js': file("import { x } from './c.f.js'\nexport default x\n"),
+            'b.f.js': file("import { x } from './c.f.js'\nexport default x\n"),
+            'c.f.js': leaf,
+            'd.f.js': file('export default (\n'),
+            'e.f.js': file("import d from './d.f.js'\nexport default d\n"),
+            'f.json': file('1'),
+        }
+        const [tag, linked] = virtualAt(root)(linkTogether(['a.f.js', 'e.f.js', 'b.f.js', 'none.f.js', 'f.json']))[1]
+        assert(tag === 'ok')
+        const made = toArray(entries(linked)).map(([, module]) => module)
+        assertEq(made.map(({ path }) => path).join(), 'a.f.js,b.f.js,c.f.js')
+        assertEq(made[0].imports[0], made[1].imports[0])
+    },
+    // a path that the host does not resolve makes no module
+    unresolved: () => {
+        const run = partialRun(nodeCommands)({ ...virtualOperationMap, resolveFileModule: () => (/** @type {State} */ state) => [state, error(ioError({ message: 'no file' }))] })
+        assertStructurallySame(run({ ...emptyState, root: { 'm.f.js': leaf } })(linkTogether(['m.f.js']))[1], ['ok', null])
     },
     json: same('ok', { 'm.f.js': file("import d from './d.json' with { type: 'json' }\nexport default d\n"), 'd.json': file('{"a":[1]}') }),
     jsonNull: same('ok', { 'm.f.js': file("import d from './d.json' with { type: 'json' }\nexport default d\n"), 'd.json': file('null') }),

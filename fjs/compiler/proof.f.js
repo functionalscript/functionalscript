@@ -4,6 +4,7 @@
  * @import { Analysis } from '../edag/analysis/types.ts'
  * @import { Vec } from '../types/bit_vec/types.ts'
  * @import { NodeOp } from '../effects/node/types.ts'
+ * @import { State } from '../effects/node/virtual/types.ts'
  * @import { Commands } from '../effects/types.ts'
  * @import { CompileValue } from '../edag/value/to_unknown/types.ts'
  */
@@ -13,7 +14,7 @@ import { runtime as embeddedRuntime, runtimeGraph } from './embedded_runtime/mod
 import { compileWithRuntime, compileFile, packageRuntime, outputText, noRuntime, runtimeSource, _compileMarked, _stringifyTree } from './module.f.js'
 import { transpile } from './transpiler/module.f.js'
 import { parse } from './source/module.f.js'
-import { errorMessage } from '../effects/module.f.js'
+import { errorMessage, ioError } from '../effects/module.f.js'
 import { resolve, unresolved } from './edag/module.f.js'
 import { analysis } from '../edag/analysis/module.f.js'
 import { memo } from '../edag/host/memo/module.f.js'
@@ -26,7 +27,7 @@ import { virtual, virtualAt, virtualOperationMap, emptyState, nodeProgramOptions
 import { partialRun } from '../effects/mock/module.f.js'
 import { utf8 } from '../text/module.f.js'
 import { fromVec, utf8ToString } from '../text/utf8/module.f.js'
-import { unwrap } from '../types/result/module.f.js'
+import { error, unwrap } from '../types/result/module.f.js'
 import { fromEntries, isObject } from '../types/object/module.f.js'
 import { codePoints } from '../text/ascii/module.f.js'
 import { assert, assertEq, assertError, assertOk, assertNotNullish, assertStructurallySame } from '../asserts/module.f.js'
@@ -583,6 +584,21 @@ export const proof = {
             assertEq(exitCode(code), 1)
             assert(state.stderr.startsWith('dep.f.mjs:1:16-18 - error: '), state.stderr)
             assert(state.stderr.trim().endsWith('.f.js: 1 checked, 1 refused'), state.stderr)
+        },
+        withoutParallel: () => {
+            // A host that does not perform `parallel` checks the same files,
+            // one after the other, and gives the same report.
+            const root = {
+                'a.f.js': [utf8('import b from "./b.f.js"; export default b;')],
+                'b.f.js': [utf8('export default 1;')],
+                'bad.f.js': [utf8('export default @;')],
+            }
+            const run = partialRun(nodeCommands)({ ...virtualOperationMap, parallel: () => (/** @type {State} */ state) => [state, error(ioError({ message: 'no parallel' }))] })
+            const [state, code] = run({ ...emptyState, root })(compile(nodeProgramOptions([])))
+            const [expected] = virtualAt(root)(compile(nodeProgramOptions([])))
+            assertEq(exitCode(code), 1)
+            assert(state.stderr.trim().endsWith('.f.js: 3 checked, 1 refused'), state.stderr)
+            assertEq(state.stderr, expected.stderr)
         },
         startsAtInitCwd: () => {
             // Under `npm run`, `INIT_CWD` is where the command was invoked, so
