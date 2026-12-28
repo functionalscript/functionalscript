@@ -53,6 +53,9 @@ import {
     toString as toStringBody, typeOf as typeOfBody, unsignedShiftRight as unsignedShiftRightBody,
 } from './core/module.f.js'
 import {
+    find as findBody, findIndex as findIndexBody, flatMap as flatMapBody, includes as includesBody, indexOf as indexOfBody,
+    map as mapBody, reduceFrom as reduceFromBody, reduceRightFrom as reduceRightFromBody, slice as sliceBody,
+    sliceFrom as sliceFromBody, some as someBody,
     concatMethod as concatMethodBody, findIndexMethod as findIndexMethodBody,
     findLastIndexMethod as findLastIndexMethodBody, findLastMethod as findLastMethodBody, findMethod as findMethodBody,
     flatMapMethod as flatMapMethodBody, flatMethod as flatMethodBody, includesMethod as includesMethodBody,
@@ -62,6 +65,7 @@ import {
     toSortedMethod as toSortedMethodBody, toSplicedMethod as toSplicedMethodBody, withMethod as withMethodBody,
 } from './array/module.f.js'
 import {
+    startsWith as startsWithBody,
     charAtMethod as charAtMethodBody, codePointAtMethod as codePointAtMethodBody, endsWithMethod as endsWithMethodBody,
     isWellFormedMethod as isWellFormedMethodBody, padEndMethod as padEndMethodBody,
     padStartMethod as padStartMethodBody, repeatMethod as repeatMethodBody, replaceAllMethod as replaceAllMethodBody,
@@ -98,10 +102,13 @@ export const entry = entryBody
 export const every = everyBody
 export const exponentiate = exponentiateBody
 export const filter = filterBody
+export const find = findBody
+export const findIndex = findIndexBody
 export const findIndexMethod = findIndexMethodBody
 export const findLastIndexMethod = findLastIndexMethodBody
 export const findLastMethod = findLastMethodBody
 export const findMethod = findMethodBody
+export const flatMap = flatMapBody
 export const flatMapMethod = flatMapMethodBody
 export const flatMethod = flatMethodBody
 export const fromCharCode = fromCharCodeBody
@@ -112,13 +119,16 @@ export const greaterThan = greaterThanBody
 export const greaterThanOrEqual = greaterThanOrEqualBody
 export const hasEntry = hasEntryBody
 export const inOperator = inOperatorBody
+export const includes = includesBody
 export const includesMethod = includesMethodBody
+export const indexOf = indexOfBody
 export const indexOfMethod = indexOfMethodBody
 export const isWellFormedMethod = isWellFormedMethodBody
 export const joinMethod = joinMethodBody
 export const lastIndexOfMethod = lastIndexOfMethodBody
 export const lessThan = lessThanBody
 export const lessThanOrEqual = lessThanOrEqualBody
+export const map = mapBody
 export const mapMethod = mapMethodBody
 export const mathAbs = mathAbsBody
 export const mathCeil = mathCeilBody
@@ -147,7 +157,9 @@ export const objectSpread = objectSpreadBody
 export const objectValues = objectValuesBody
 export const padEndMethod = padEndMethodBody
 export const padStartMethod = padStartMethodBody
+export const reduceFrom = reduceFromBody
 export const reduceMethod = reduceMethodBody
+export const reduceRightFrom = reduceRightFromBody
 export const reduceRightMethod = reduceRightMethodBody
 export const refMapRead = refMapReadBody
 export const refMapWrite = refMapWriteBody
@@ -158,9 +170,13 @@ export const replaceMethod = replaceMethodBody
 export const requireObjectCoercible = requireObjectCoercibleBody
 export const shiftLeft = shiftLeftBody
 export const shiftRight = shiftRightBody
+export const slice = sliceBody
+export const sliceFrom = sliceFromBody
 export const sliceMethod = sliceMethodBody
+export const some = someBody
 export const someMethod = someMethodBody
 export const splitMethod = splitMethodBody
+export const startsWith = startsWithBody
 export const startsWithMethod = startsWithMethodBody
 export const strictEquals = strictEqualsBody
 export const stringEquals = stringEqualsBody

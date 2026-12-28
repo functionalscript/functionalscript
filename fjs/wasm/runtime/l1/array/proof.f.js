@@ -1,5 +1,6 @@
 import { assertEq, assertStructurallySame } from '../../../../asserts/module.f.js'
 import {
+    find, findIndex, flatMap, includes, indexOf, map, reduceFrom, reduceRightFrom, slice, sliceFrom, some,
     concatMethod, findIndexMethod, findLastIndexMethod, findLastMethod, findMethod, flatMapMethod, flatMethod, includesMethod,
     indexOfMethod, joinMethod, lastIndexOfMethod, mapMethod, reduceMethod, reduceRightMethod, sliceMethod, someMethod, toReversedMethod,
     toSortedMethod, toSplicedMethod, withMethod,
@@ -44,6 +45,9 @@ const sortPairs = [[2, 'a'], [1, 'b'], [2, 'c'], [1, 'd'], [0, 'e'], [2, 'f'], [
 /** Compares two pairs by their first items. @type {(x: any, y: any) => number} */
 const byFirst = (x, y) => x[0] - y[0]
 
+/** An object whose own members have the names of the callbacks' and answer their arguments. */
+const ownCalls = /** @type {const} */ ({ map: all, flatMap: all, some: all, find: all, findIndex: all, findLast: all, findLastIndex: all, reduce: all, reduceRight: all })
+
 export const proof = {
     // Each member function of the specification with a body in L1 is JavaScript's for an array, given the arguments as an array,
     // and the call of the receiver's own member for an object.
@@ -78,13 +82,12 @@ export const proof = {
             }
         }
         // an object's own member is called, with the arguments as passed
-        const own = /** @type {const} */ ({ map: all, flatMap: all, some: all, find: all, findIndex: all, findLast: all, findLastIndex: all, reduce: all, reduceRight: all })
         for (const [method, name] of /** @type {const} */ ([
             [mapMethod, 'map'], [flatMapMethod, 'flatMap'], [someMethod, 'some'], [findMethod, 'find'], [findIndexMethod, 'findIndex'],
             [findLastMethod, 'findLast'], [findLastIndexMethod, 'findLastIndex'], [reduceMethod, 'reduce'], [reduceRightMethod, 'reduceRight'],
         ])) {
-            assertStructurallySame(method(own, [1, undefined]), [1, undefined], name)
-            assertStructurallySame(method(own, []), [], name)
+            assertStructurallySame(method(ownCalls, [1, undefined]), [1, undefined], name)
+            assertStructurallySame(method(ownCalls, []), [], name)
         }
     },
     // The member functions without a callback: arrays and strings, each argument list against JavaScript's.
@@ -108,6 +111,43 @@ export const proof = {
         assertStructurallySame(withMethod(ownReads, []), [])
         assertStructurallySame(toSortedMethod(ownReads, [1, undefined]), [1, undefined])
     },
+    // The bodies that take the arguments one by one answer as JavaScript's do, and call an object's own member with exactly those.
+    oneByOne: () => {
+        const list = /** @type {readonly unknown[]} */ ([10, 'b', null, [30, [40]], [], 'b'])
+        /** The answers of one callback. @type {readonly (readonly [string, (o: unknown, f: unknown) => unknown, (o: readonly unknown[], g: (x: unknown, i: number, a: unknown) => unknown) => unknown])[]} */
+        const callbacks = [
+            ['map', map, (o, g) => o.map(g)], ['flatMap', flatMap, (o, g) => o.flatMap(g)], ['some', some, (o, g) => o.some(g)],
+            ['find', find, (o, g) => o.find(g)], ['findIndex', findIndex, (o, g) => o.findIndex(g)],
+        ]
+        for (const [name, method, twin] of callbacks) {
+            for (const g of /** @type {readonly ((x: unknown, i: number, a: unknown) => unknown)[]} */ ([() => true, () => 0, x => x, (_, i) => i % 2, (_, i, a) => a === list && i > 2])) {
+                for (const xs of [list, []]) { assertStructurallySame(method(xs, g), twin(xs, g), name) }
+            }
+            assertStructurallySame(method(ownCalls, undefined), [undefined], name)
+        }
+        /** @type {(s: unknown, x: unknown, i: number, a: unknown) => unknown} */
+        const g = (s, x, i, a) => [s, x, i, a === list]
+        for (const initial of [undefined, 0]) {
+            assertStructurallySame(reduceFrom(list, g, initial), list.reduce(g, initial))
+            assertStructurallySame(reduceRightFrom(list, g, initial), list.reduceRight(g, initial))
+            assertStructurallySame(reduceFrom([], g, initial), initial)
+        }
+        assertStructurallySame(reduceFrom(ownCalls, 1, undefined), [1, undefined])
+        assertStructurallySame(reduceRightFrom(ownCalls, 1, undefined), [1, undefined])
+        for (const o of /** @type {readonly any[]} */ ([...readArrays, ...readStrings])) {
+            for (const x of [undefined, 'a', 1, -2, NaN, null, 'b']) {
+                assertEq(includes(o, x), o.includes(x))
+                assertEq(indexOf(o, x), o.indexOf(x))
+                assertStructurallySame(sliceFrom(o, x), o.slice(x))
+                assertStructurallySame(slice(o, x, undefined), o.slice(x, undefined))
+                assertStructurallySame(slice(o, 1, x), o.slice(1, x))
+            }
+        }
+        assertStructurallySame(includes(ownReads, undefined), [undefined])
+        assertStructurallySame(indexOf(ownReads, 1), [1])
+        assertStructurallySame(sliceFrom(ownReads, 1), [1])
+        assertStructurallySame(slice(ownReads, 1, undefined), [1, undefined])
+    },
     // `toSorted`: by strings, by consistent comparisons (an inconsistent one sorts as the engine likes), stable, `undefined` last, against JavaScript's.
     toSorted: () => {
         for (const [a, cs] of /** @type {const} */ ([[[], anyComparisons], [[1], anyComparisons], [[undefined], anyComparisons], [sortMixed, anyComparisons], [sortNumbers, [...anyComparisons, ...numericComparisons]]])) {
@@ -125,6 +165,9 @@ export const proof = {
     throw: {
         // a callback that is no function, even for an empty array, an empty fold with no initial value, and a receiver with no such member
         mapNoFunction: () => { mapMethod([], [1]) },
+        mapOneNoFunction: () => { map([], 1) },
+        mapOneString: () => { map('ab', f) },
+        reduceFromNoFunction: () => { reduceFrom([], 1, 0) },
         mapNoArgument: () => { mapMethod([1], []) },
         flatMapNoFunction: () => { flatMapMethod([], [null]) },
         someNoFunction: () => { someMethod([], [{}]) },

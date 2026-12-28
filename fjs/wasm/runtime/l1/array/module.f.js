@@ -1,7 +1,9 @@
 /**
  * L1's bodies of the array members of the specification,
  * `<name>Method(o, args)`: the callbacks, the searches, the copies and
- * `toSorted`.
+ * `toSorted`. Those that programs call most have a second body, which takes
+ * the arguments of a call of one number of them one by one, so that the
+ * call makes no array of them: `map(o, f)` is `mapMethod(o, [f])`.
  *
  * @module
  */
@@ -12,9 +14,12 @@ import {
 import { error } from '../error/module.f.js'
 import { arrayIndexOf } from '../native/module.f.js'
 import {
-    _argumentOf, _bounded, call, _callbackOf, _ownCall, _positionOf, _relative, strictEquals, stringLess, toBoolean,
+    _argumentOf, _bounded, call, _callback, _callbackOf, _memberFunction, _ownCall, _position, _positionOf, _relative, strictEquals, stringLess, toBoolean,
     toIntegerOrInfinity, toNumber, toString, _unitsIndex,
 } from '../core/module.f.js'
+
+/** The answers of `g` of each item of the array `o`, its index and the array, in order. @type {(o: unknown, g: (...xs: readonly unknown[]) => unknown) => unknown} */
+const mapped = (o, g) => buildArray(length(o), 0, i => i + 1, i => g(item(o, i), i, o))
 
 /**
  * `o.map(f)`: for an array, `f` of each item, its index and the array, in
@@ -23,11 +28,10 @@ import {
  *
  * @type {(o: unknown, args: unknown) => unknown}
  */
-export const mapMethod = (o, args) => {
-    if (kind(o) !== ARRAY) { return _ownCall(o, 'map', args) }
-    const g = _callbackOf(args)
-    return buildArray(length(o), 0, i => i + 1, i => g(item(o, i), i, o))
-}
+export const mapMethod = (o, args) => kind(o) !== ARRAY ? _ownCall(o, 'map', args) : mapped(o, _callbackOf(args))
+
+/** `o.map(f)`, of exactly that argument: {@link mapMethod}. @type {(o: unknown, f: unknown) => unknown} */
+export const map = (o, f) => kind(o) !== ARRAY ? _memberFunction(o, 'map')(f) : mapped(o, _callback(f))
 
 /**
  * The first part from `i` on that holds an item: an array that is not
@@ -79,11 +83,10 @@ const flatOnce = parts => {
  *
  * @type {(o: unknown, args: unknown) => unknown}
  */
-export const flatMapMethod = (o, args) => {
-    if (kind(o) !== ARRAY) { return _ownCall(o, 'flatMap', args) }
-    const g = _callbackOf(args)
-    return flatOnce(buildArray(length(o), 0, i => i + 1, i => g(item(o, i), i, o)))
-}
+export const flatMapMethod = (o, args) => kind(o) !== ARRAY ? _ownCall(o, 'flatMap', args) : flatOnce(mapped(o, _callbackOf(args)))
+
+/** `o.flatMap(f)`, of exactly that argument: {@link flatMapMethod}. @type {(o: unknown, f: unknown) => unknown} */
+export const flatMap = (o, f) => kind(o) !== ARRAY ? _memberFunction(o, 'flatMap')(f) : flatOnce(mapped(o, _callback(f)))
 
 /**
  * The first index from `from` on, stepping by `step`, whose item `f` finds,
@@ -110,6 +113,12 @@ const found = (o, f, from, step) => {
  */
 export const someMethod = (o, args) => kind(o) !== ARRAY ? _ownCall(o, 'some', args) : found(o, _callbackOf(args), 0, 1) >= 0
 
+/** `o.some(f)`, of exactly that argument: {@link someMethod}. @type {(o: unknown, f: unknown) => unknown} */
+export const some = (o, f) => kind(o) !== ARRAY ? _memberFunction(o, 'some')(f) : found(o, _callback(f), 0, 1) >= 0
+
+/** The item of the array `o` at `i`, `undefined` where `i` is negative: what a search that found none answers. @type {(o: unknown, i: number) => unknown} */
+const itemFound = (o, i) => i < 0 ? undefined : item(o, i)
+
 /**
  * `o.find(f)`: for an array, the first item for which `f` of it, its index
  * and the array is truthy, else `undefined`, as
@@ -118,11 +127,10 @@ export const someMethod = (o, args) => kind(o) !== ARRAY ? _ownCall(o, 'some', a
  *
  * @type {(o: unknown, args: unknown) => unknown}
  */
-export const findMethod = (o, args) => {
-    if (kind(o) !== ARRAY) { return _ownCall(o, 'find', args) }
-    const i = found(o, _callbackOf(args), 0, 1)
-    return i < 0 ? undefined : item(o, i)
-}
+export const findMethod = (o, args) => kind(o) !== ARRAY ? _ownCall(o, 'find', args) : itemFound(o, found(o, _callbackOf(args), 0, 1))
+
+/** `o.find(f)`, of exactly that argument: {@link findMethod}. @type {(o: unknown, f: unknown) => unknown} */
+export const find = (o, f) => kind(o) !== ARRAY ? _memberFunction(o, 'find')(f) : itemFound(o, found(o, _callback(f), 0, 1))
 
 /**
  * `o.findIndex(f)`: for an array, the index of the first item for which `f`
@@ -134,6 +142,9 @@ export const findMethod = (o, args) => {
  */
 export const findIndexMethod = (o, args) => kind(o) !== ARRAY ? _ownCall(o, 'findIndex', args) : found(o, _callbackOf(args), 0, 1)
 
+/** `o.findIndex(f)`, of exactly that argument: {@link findIndexMethod}. @type {(o: unknown, f: unknown) => unknown} */
+export const findIndex = (o, f) => kind(o) !== ARRAY ? _memberFunction(o, 'findIndex')(f) : found(o, _callback(f), 0, 1)
+
 /**
  * `o.findLast(f)`: {@link findMethod} from the last item back, as
  * [`Array.prototype.findLast`](https://tc39.es/ecma262/#sec-array.prototype.findlast)
@@ -141,11 +152,7 @@ export const findIndexMethod = (o, args) => kind(o) !== ARRAY ? _ownCall(o, 'fin
  *
  * @type {(o: unknown, args: unknown) => unknown}
  */
-export const findLastMethod = (o, args) => {
-    if (kind(o) !== ARRAY) { return _ownCall(o, 'findLast', args) }
-    const i = found(o, _callbackOf(args), length(o) - 1, -1)
-    return i < 0 ? undefined : item(o, i)
-}
+export const findLastMethod = (o, args) => kind(o) !== ARRAY ? _ownCall(o, 'findLast', args) : itemFound(o, found(o, _callbackOf(args), length(o) - 1, -1))
 
 /**
  * `o.findLastIndex(f)`: {@link findIndexMethod} from the last item back, as
@@ -157,8 +164,24 @@ export const findLastMethod = (o, args) => {
 export const findLastIndexMethod = (o, args) => kind(o) !== ARRAY ? _ownCall(o, 'findLastIndex', args) : found(o, _callbackOf(args), length(o) - 1, -1)
 
 /**
- * The fold of `reduce` and `reduceRight`: `f` of the state, the item, its
- * index and the array, for each index from `from`, stepping by `step`. The
+ * `f` of the state, the item, its index and the array, for each index from
+ * `from`, stepping by `step`, from the state `first` on.
+ *
+ * @type {(o: unknown, f: (...xs: readonly unknown[]) => unknown, first: unknown, from: number, step: number) => unknown}
+ */
+const folded = (o, f, first, from, step) => {
+    const n = length(o)
+    let i = from
+    let state = first
+    while (i >= 0 && i < n) {
+        state = f(state, item(o, i), i, o)
+        i = i + step
+    }
+    return state
+}
+
+/**
+ * The fold of `reduce` and `reduceRight`, {@link folded} from `from`. The
  * first state is the second argument where the call gives one, even
  * `undefined`; else the first item that the fold reaches, and an empty
  * array then throws NaNVM's `TypeError`, as JavaScript throws one.
@@ -167,16 +190,9 @@ export const findLastIndexMethod = (o, args) => kind(o) !== ARRAY ? _ownCall(o, 
  */
 const reduced = (o, args, from, step) => {
     const f = _callbackOf(args)
-    const n = length(o)
-    const given = length(args) > 1
-    if (!given && n === 0) { throw error.unexpectedType }
-    let i = given ? from : from + step
-    let state = given ? item(args, 1) : item(o, from)
-    while (i >= 0 && i < n) {
-        state = f(state, item(o, i), i, o)
-        i = i + step
-    }
-    return state
+    if (length(args) > 1) { return folded(o, f, item(args, 1), from, step) }
+    if (length(o) === 0) { throw error.unexpectedType }
+    return folded(o, f, item(o, from), from + step, step)
 }
 
 /**
@@ -188,6 +204,9 @@ const reduced = (o, args, from, step) => {
  */
 export const reduceMethod = (o, args) => kind(o) !== ARRAY ? _ownCall(o, 'reduce', args) : reduced(o, args, 0, 1)
 
+/** `o.reduce(f, initial)`, of exactly those arguments: {@link reduceMethod}. @type {(o: unknown, f: unknown, initial: unknown) => unknown} */
+export const reduceFrom = (o, f, initial) => kind(o) !== ARRAY ? _memberFunction(o, 'reduce')(f, initial) : folded(o, _callback(f), initial, 0, 1)
+
 /**
  * `o.reduceRight(f, initial)`: for an array, the fold of `f` from the last
  * item back, as [`Array.prototype.reduceRight`](https://tc39.es/ecma262/#sec-array.prototype.reduceright)
@@ -196,6 +215,9 @@ export const reduceMethod = (o, args) => kind(o) !== ARRAY ? _ownCall(o, 'reduce
  * @type {(o: unknown, args: unknown) => unknown}
  */
 export const reduceRightMethod = (o, args) => kind(o) !== ARRAY ? _ownCall(o, 'reduceRight', args) : reduced(o, args, length(o) - 1, -1)
+
+/** `o.reduceRight(f, initial)`, of exactly those arguments: {@link reduceRightMethod}. @type {(o: unknown, f: unknown, initial: unknown) => unknown} */
+export const reduceRightFrom = (o, f, initial) => kind(o) !== ARRAY ? _memberFunction(o, 'reduceRight')(f, initial) : folded(o, _callback(f), initial, length(o) - 1, -1)
 
 /**
  * [`SameValueZero`](https://tc39.es/ecma262/#sec-samevaluezero), the
@@ -225,15 +247,24 @@ const itemIndex = (o, x, from, step, zero) => {
     return r.hit ? r.i : -1
 }
 
+/** Whether a value is an array or a string, the two kinds that the searches and `slice` answer for. @type {(o: unknown) => boolean} */
+const isSequence = o => kind(o) === ARRAY || kind(o) === STRING
+
 /**
- * The search of a string's `includes` and `indexOf`: its first argument
- * as a string, found from the position that the second converts to.
+ * The search of `includes` and `indexOf` in an array or a string: the first
+ * index from the position `from` on where an array has `x`, by
+ * {@link sameValueZero} where `zero`, else by `===`, or where a string has
+ * the string of `x`; -1 where none.
  *
- * @type {(s: unknown, args: unknown) => number}
+ * @type {(o: unknown, x: unknown, from: unknown, zero: boolean) => number}
  */
-const stringIndexOf = (s, args) => {
-    const t = toString(_argumentOf(args, 0))
-    return _unitsIndex(s, t, _bounded(_positionOf(args, 1), length(s)), 1)
+const indexFrom = (o, x, from, zero) => {
+    const n = length(o)
+    if (kind(o) === STRING) {
+        const t = toString(x)
+        return _unitsIndex(o, t, _bounded(_position(from), n), 1)
+    }
+    return n === 0 ? -1 : itemIndex(o, x, _relative(_position(from), n), 1, zero)
 }
 
 /**
@@ -246,13 +277,10 @@ const stringIndexOf = (s, args) => {
  *
  * @type {(o: unknown, args: unknown) => unknown}
  */
-export const includesMethod = (o, args) => {
-    const k = kind(o)
-    if (k === STRING) { return stringIndexOf(o, args) >= 0 }
-    if (k !== ARRAY) { return _ownCall(o, 'includes', args) }
-    const n = length(o)
-    return n !== 0 && itemIndex(o, _argumentOf(args, 0), _relative(_positionOf(args, 1), n), 1, true) >= 0
-}
+export const includesMethod = (o, args) => !isSequence(o) ? _ownCall(o, 'includes', args) : indexFrom(o, _argumentOf(args, 0), _argumentOf(args, 1), true) >= 0
+
+/** `o.includes(x)`, of exactly that argument: {@link includesMethod}. @type {(o: unknown, x: unknown) => unknown} */
+export const includes = (o, x) => !isSequence(o) ? _memberFunction(o, 'includes')(x) : indexFrom(o, x, undefined, true) >= 0
 
 /**
  * `o.indexOf(x, from)`: for an array, the first index from `from` on whose
@@ -265,13 +293,10 @@ export const includesMethod = (o, args) => {
  *
  * @type {(o: unknown, args: unknown) => unknown}
  */
-export const indexOfMethod = (o, args) => {
-    const k = kind(o)
-    if (k === STRING) { return stringIndexOf(o, args) }
-    if (k !== ARRAY) { return _ownCall(o, 'indexOf', args) }
-    const n = length(o)
-    return n === 0 ? -1 : itemIndex(o, _argumentOf(args, 0), _relative(_positionOf(args, 1), n), 1, false)
-}
+export const indexOfMethod = (o, args) => !isSequence(o) ? _ownCall(o, 'indexOf', args) : indexFrom(o, _argumentOf(args, 0), _argumentOf(args, 1), false)
+
+/** `o.indexOf(x)`, of exactly that argument: {@link indexOfMethod}. @type {(o: unknown, x: unknown) => unknown} */
+export const indexOf = (o, x) => !isSequence(o) ? _memberFunction(o, 'indexOf')(x) : indexFrom(o, x, undefined, false)
 
 /**
  * `o.lastIndexOf(x, from)`: the search of {@link indexOfMethod} from
@@ -301,31 +326,35 @@ export const lastIndexOfMethod = (o, args) => {
 }
 
 /**
- * The end of a `slice`: the end of the sequence where the argument is
- * `undefined`, missing or not, else its relative position.
+ * The items of an array, or the units of a string, from the position
+ * `start` up to `end`, each relative, `end` that of the sequence where it
+ * is `undefined`.
  *
- * @type {(args: unknown, n: number) => number}
+ * @type {(o: unknown, start: unknown, end: unknown) => unknown}
  */
-const endOf = (args, n) => kind(_argumentOf(args, 1)) === UNDEFINED ? n : _relative(_positionOf(args, 1), n)
+const sliced = (o, start, end) => {
+    const n = length(o)
+    const from = _relative(_position(start), n)
+    const to = kind(end) === UNDEFINED ? n : _relative(_position(end), n)
+    const last = to < from ? from : to
+    return kind(o) === STRING ? substring(o, from, last) : buildArray(last - from, from, i => i + 1, i => item(o, i))
+}
 
 /**
- * `o.slice(start, end)`: for an array, the items, and for a string, the
- * units, from `start` up to `end`, each relative, as
+ * `o.slice(start, end)`: for an array or a string, {@link sliced}, as
  * [`Array.prototype.slice`](https://tc39.es/ecma262/#sec-array.prototype.slice)
  * and [`String.prototype.slice`](https://tc39.es/ecma262/#sec-string.prototype.slice)
  * answer; for any other kind, the call of its own member `slice`.
  *
  * @type {(o: unknown, args: unknown) => unknown}
  */
-export const sliceMethod = (o, args) => {
-    const k = kind(o)
-    if (k !== ARRAY && k !== STRING) { return _ownCall(o, 'slice', args) }
-    const n = length(o)
-    const from = _relative(_positionOf(args, 0), n)
-    const to = endOf(args, n)
-    const end = to < from ? from : to
-    return k === STRING ? substring(o, from, end) : buildArray(end - from, from, i => i + 1, i => item(o, i))
-}
+export const sliceMethod = (o, args) => !isSequence(o) ? _ownCall(o, 'slice', args) : sliced(o, _argumentOf(args, 0), _argumentOf(args, 1))
+
+/** `o.slice(start)`, of exactly that argument: {@link sliceMethod}. @type {(o: unknown, start: unknown) => unknown} */
+export const sliceFrom = (o, start) => !isSequence(o) ? _memberFunction(o, 'slice')(start) : sliced(o, start, undefined)
+
+/** `o.slice(start, end)`, of exactly those arguments: {@link sliceMethod}. @type {(o: unknown, start: unknown, end: unknown) => unknown} */
+export const slice = (o, start, end) => !isSequence(o) ? _memberFunction(o, 'slice')(start, end) : sliced(o, start, end)
 
 /**
  * `o.concat(...xs)`: for an array, its items, then each argument's items
