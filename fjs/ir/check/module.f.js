@@ -105,7 +105,7 @@
  * @import { Split } from '../split/types.ts'
  * @import { Stack } from '../../types/stack_walk/types.ts'
  * @import { StringSet } from '../../types/string_set/types.ts'
- * @import { ArmOf, Brand, Call, Checked, CheckedFn, Code, ConstantOf, FunctionOf, Int, Interface, Module, Param, Prepared, Product, Scope, Sealed, SealedDef, Signature, Term, Type, Typed } from '../types.ts'
+ * @import { ArmOf, BlockLayout, Brand, Call, Checked, CheckedFn, Code, ConstantOf, FunctionOf, Int, Interface, Module, Param, Prepared, Product, Scope, Sealed, SealedDef, Signature, Term, Type, Typed } from '../types.ts'
  * @import { _CheckTerm, _Env, _Join, _Label } from './types.ts'
  */
 
@@ -642,6 +642,14 @@ const targetMemory = env => at('Memory')(env.imports)?.instructions === true
  */
 const isSlotRead = (env, t, form) => t[0] === 'call' && t[3].length === 1
     && (t[1] === 'Memory' && t[2] === 'load64' && targetMemory(env) || rootOf(env, t[1], t[2]) === (form === 'load' ? 'parked' : 'unroot'))
+
+/**
+ * Whether a layout of a static block is one that the emitters write: a length of 4 or 8 bytes, first in a header
+ * of as many bytes, or of 8 where the length has 4, and a unit of 1 or 2 bytes.
+ *
+ * @type {(block: BlockLayout) => boolean}
+ */
+const laid = ({ header, length, unit }) => (length === 4n || length === 8n) && (header === length || header === 8n) && (unit === 1n || unit === 2n)
 
 /**
  * A store of a slot function that stores, typed: `Memory.store64(a,
@@ -1272,9 +1280,21 @@ const checkInterface = imports => ([name, iface]) => {
     // other header is one that they write, since nothing says what its bytes would hold.
     const unlaid = types.find(([, { literal }]) => {
         const block = literal?.encoding?.block
-        if (block === undefined) { return false }
-        const { header, length, unit } = block
-        return !((length === 4n || length === 8n) && (header === length || header === 8n) && (unit === 1n || unit === 2n))
+        return block !== undefined && !laid(block)
+    })
+    // A wide block is laid out as a block is, with wider units, and its mark is one bit of its count's word,
+    // which is of as many bytes as the block's own, so that one read of the word tells the two apart.
+    const unmarked = types.find(([, { literal }]) => {
+        const block = literal?.encoding?.block
+        const wide = block?.wide
+        return block !== undefined && laid(block) && wide !== undefined
+            && !(laid(wide) && wide.unit > block.unit && wide.length === block.length && wide.mark > 0n && (wide.mark & (wide.mark - 1n)) === 0n && wide.mark < (1n << (8n * wide.length)))
+    })
+    // A block holds at most a count of units that its count's word holds, below the mark of a wide block where
+    // there is one, so that no count reads as a block of the other layout.
+    const unbounded = types.find(([, { literal }]) => {
+        const block = literal?.encoding?.block
+        return block !== undefined && laid(block) && !(block.most >= 0n && block.most < (block.wide?.mark ?? (1n << (8n * block.length))))
     })
     const overlapping = types.find(([, { literal }]) => ((literal?.encoding?.staticTag ?? 0n) & literalAddress) !== 0n)
     const unmaking = types.find(([, { variants, literal }]) => literal !== undefined && !variants.includes(literal.variant))
@@ -1311,6 +1331,8 @@ const checkInterface = imports => ([name, iface]) => {
         : wide !== undefined ? `${name}: ${wide[0]}'s static literal tag does not fit i64`
         : overlapping !== undefined ? `${name}: ${overlapping[0]}'s static literal tag overlaps the data address`
         : unlaid !== undefined ? `${name}: ${unlaid[0]}'s static literal block has a length of 4 or 8 bytes in a header of as many or of 8, and units of 1 or 2`
+        : unmarked !== undefined ? `${name}: ${unmarked[0]}'s wide static literal block is laid out as a block is, with wider units and a count of as many bytes, and its mark is one bit of the count's word`
+        : unbounded !== undefined ? `${name}: ${unbounded[0]}'s static literal block holds at most a count of units that its count's word holds, below its wide block's mark`
         : unmaking !== undefined ? `${name}: ${unmaking[0]}'s literals hold ${unmaking[1].literal?.variant}, which is none of its variants`
         : uncounted !== undefined ? `${name}: ${uncounted[0]} names copy variants, and only a counted type has them`
         : miscopied !== undefined ? `${name}: ${miscopied[0]}'s copy variants are its variants, each once`

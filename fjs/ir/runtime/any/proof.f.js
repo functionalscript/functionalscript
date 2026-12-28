@@ -16,7 +16,7 @@ import { lifetime } from '../../lifetime/module.f.js'
 import { call, definedBy, fn, let_, lit, make, u, unit } from '../../module.f.js'
 import { print } from '../../print/module.f.js'
 import { emit } from '../../wasm/module.f.js'
-import { checked, checkedWithHeap, definesOf, heapDefines, heapModules, iface, irRefOf, module, withHeap } from './module.f.js'
+import { checked, checkedWithHeap, definesOf, heapDefines, heapModules, hostUnit, hostUnitAt, iface, irRefOf, module, withHeap } from './module.f.js'
 import { readyOf, wasmChecked } from '../../pipeline/module.f.js'
 
 /** What the WASM emitter reads of a module. */
@@ -52,7 +52,7 @@ export const proof = {
     // that block alone, and with none it is the stock definition itself
     staticBlock: () => {
         assert(definesOf() === heapDefines)
-        const block = /** @type {const} */ ({ header: 8n, length: 4n, unit: 1n })
+        const block = /** @type {const} */ ({ header: 8n, length: 4n, unit: 1n, most: 0xFFFFn })
         const [[name, def]] = definesOf(block).types
         const [[stockName, stockDef]] = heapDefines.types
         assertEq(name, stockName)
@@ -61,6 +61,12 @@ export const proof = {
         assertEq(def.literal?.encoding?.shortTags.join(), stockDef.literal?.encoding?.shortTags.join())
         assert(def.shapes === stockDef.shapes)
         assertEq(def.literal?.member, stockDef.literal?.member)
+    },
+    // units are of one byte at a multiple of 8, of two at 4 past one, and at any other address of no string
+    hostUnitAt: () => {
+        for (const p of [8, 16, 0x7FFF_FFF8]) { assertEq(hostUnitAt(p), 1) }
+        for (const p of [4, 12, 20, 0x7FFF_FFFC]) { assertEq(hostUnitAt(p), Number(hostUnit)) }
+        for (const r of [1, 2, 3, 5, 6, 7]) { assertEq(hostUnitAt(0x1_0000 + r), null) }
     },
     heapHolds: () => {
         assertEq(print({ imports: [], functions: [['f', fn([['b', u(64)]], u(64), b => irRefOf([[9n, 4n], [11n, 6n]])(b))]], exports: [] }).includes('eq(and(b, 3659174697238528), 2533274790395904)'), true)

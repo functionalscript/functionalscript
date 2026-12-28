@@ -39,16 +39,16 @@ static void fjshost_put_byte(fjshost_bytes *b, uint8_t x) { fjshost_put(b, &x, 1
 /* The room that `fjshost_encode` takes for a code point, the most that one has bytes. */
 #define FJSHOST_UTF8_MOST 4
 
-/* Writes the UTF-8 of the units `u`, `n` of them, from `*at` on to `out`, a lone surrogate as U+FFFD, while `most` bytes have the room for a code point: the count of the bytes, with the unit after the last one written in `*at`. */
-static size_t fjshost_encode(const uint16_t *u, uint32_t n, uint32_t *at, uint8_t *out, size_t most) {
+/* Writes the UTF-8 of the units of `t` from `*at` on to `out`, a lone surrogate as U+FFFD, while `most` bytes have the room for a code point: the count of the bytes, with the unit after the last one written in `*at`. */
+static size_t fjshost_encode(const fjshost_text *t, uint32_t *at, uint8_t *out, size_t most) {
     size_t o = 0;
     uint32_t k = *at;
-    while (k < n && o + FJSHOST_UTF8_MOST <= most) {
-        uint32_t c = u[k++];
+    while (k < t->n && o + FJSHOST_UTF8_MOST <= most) {
+        uint32_t c = fjshost_unit(t, k++);
         if (c < 0x80) { out[o++] = (uint8_t)c; continue; }
         if (c < 0x800) { out[o++] = (uint8_t)(0xc0 | c >> 6); out[o++] = (uint8_t)(0x80 | (c & 0x3f)); continue; }
-        if (c >= 0xd800 && c < 0xdc00 && k < n && u[k] >= 0xdc00 && u[k] < 0xe000) {
-            c = 0x10000 + ((c - 0xd800) << 10) + (u[k++] - 0xdc00);
+        if (c >= 0xd800 && c < 0xdc00 && k < t->n && fjshost_unit(t, k) >= 0xdc00 && fjshost_unit(t, k) < 0xe000) {
+            c = 0x10000 + ((c - 0xd800) << 10) + (fjshost_unit(t, k++) - 0xdc00);
             out[o++] = (uint8_t)(0xf0 | c >> 18);
             out[o++] = (uint8_t)(0x80 | (c >> 12 & 0x3f));
         } else {
@@ -65,15 +65,14 @@ static size_t fjshost_encode(const uint16_t *u, uint32_t n, uint32_t *at, uint8_
 /* The UTF-8 of a string, NUL-terminated, a lone surrogate as U+FFFD, as Node names a file; or NULL where `v` is no string. Free it. A string with a null character, where a path would end, fails. */
 static char *fjshost_utf8(uint64_t v) {
     uint16_t buffer[8];
-    uint32_t n;
-    const uint16_t *u = fjs_units(v, buffer, &n);
-    if (u == NULL) { return NULL; }
-    for (uint32_t k = 0; k < n; k++) {
-        if (u[k] == 0) { fjs_fail("effects: a string with a null character, which the C host does not take"); }
+    fjshost_text u;
+    if (!fjs_units(v, buffer, &u)) { return NULL; }
+    for (uint32_t k = 0; k < u.n; k++) {
+        if (fjshost_unit(&u, k) == 0) { fjs_fail("effects: a string with a null character, which the C host does not take"); }
     }
     fjshost_bytes b = { 0 };
     uint8_t chunk[256];
-    for (uint32_t k = 0; k < n;) { fjshost_put(&b, chunk, fjshost_encode(u, n, &k, chunk, sizeof chunk)); }
+    for (uint32_t k = 0; k < u.n;) { fjshost_put(&b, chunk, fjshost_encode(&u, &k, chunk, sizeof chunk)); }
     fjshost_put_byte(&b, 0);
     return (char *)b.p;
 }
@@ -123,10 +122,9 @@ uint64_t fjs_string_utf8(const char *s) {
 /* Whether the string `v` is `s`, of ASCII. */
 static int fjshost_is(uint64_t v, const char *s) {
     uint16_t buffer[8];
-    uint32_t n;
-    const uint16_t *u = fjs_units(v, buffer, &n);
-    if (u == NULL || n != strlen(s)) { return 0; }
-    for (uint32_t k = 0; k < n; k++) { if (u[k] != (uint8_t)s[k]) { return 0; } }
+    fjshost_text u;
+    if (!fjs_units(v, buffer, &u) || u.n != strlen(s)) { return 0; }
+    for (uint32_t k = 0; k < u.n; k++) { if (fjshost_unit(&u, k) != (uint8_t)s[k]) { return 0; } }
     return 1;
 }
 
@@ -452,9 +450,8 @@ static uint64_t fjshost_command_write_utf8_file(uint64_t payload) {
     char *path = fjshost_item_utf8(payload, 0, "effects: writeUtf8File takes a path");
     uint64_t text = fjshost_item(payload, 1);
     uint16_t units[8];
-    uint32_t n;
-    const uint16_t *u = fjs_units(text, units, &n);
-    if (u == NULL) { fjs_fail("effects: writeUtf8File takes a string"); }
+    fjshost_text u;
+    if (!fjs_units(text, units, &u)) { fjs_fail("effects: writeUtf8File takes a string"); }
     int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0666);
     uint64_t r;
     if (fd < 0) {
@@ -464,8 +461,8 @@ static uint64_t fjshost_command_write_utf8_file(uint64_t payload) {
         int regular = fstat(fd, &st) == 0 && S_ISREG(st.st_mode);
         uint8_t chunk[65536];
         int failed = 0;
-        for (uint32_t k = 0; k < n && failed == 0;) {
-            size_t len = fjshost_encode(u, n, &k, chunk, sizeof chunk);
+        for (uint32_t k = 0; k < u.n && failed == 0;) {
+            size_t len = fjshost_encode(&u, &k, chunk, sizeof chunk);
             failed = fjshost_write_all(fd, chunk, len, -1);
         }
         int ok;

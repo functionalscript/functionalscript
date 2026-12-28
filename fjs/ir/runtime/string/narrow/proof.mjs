@@ -4,13 +4,14 @@
  * String module, Any's module that holds arrays, built from the same
  * record, and a heap, each compiled from the IR, share the host's memory.
  * The engine is the effect: the forms of a block are bytes of the memory,
- * and the modules meet only there. On the debug paged heap, which counts
- * its live blocks, and on the release paged heap, as checked and after the
- * assume pass: a string that the host admits is wide; a `concat` and a
+ * and the modules meet only there. On each heap, the arenas and the paged
+ * ones, those of the debug builds, which count their live blocks, among
+ * them, and with the assume pass too: a string that the host admits is wide; a `concat` and a
  * `substring` whose units all fit a byte are narrow, whatever forms they
  * read, and wide with one unit that does not; and the length, each unit,
  * `===`, `<` and an object's key are those of the units, across the forms,
- * as JavaScript's are of the same texts.
+ * as JavaScript's are of the same texts. A host reads the units of either
+ * form where they lie.
  *
  * Prefer `node --test` for this file
  * ([fjs/AGENTS.md §1.6](../../../../AGENTS.md#16-a-host-proof-is-for-an-effect-and-for-nothing-else)).
@@ -26,12 +27,15 @@ import { write } from '../../../../media/wasm/binary/write/module.f.js'
 import { toArray } from '../../../../types/list/alt/module.f.js'
 import { emit } from '../../../wasm/module.f.js'
 import { hostOf, layoutOf } from '../../../wasm/testlib.mjs'
-import { BLOCK, isIrStringBits, STATIC_STRING } from '../../box/module.f.js'
+import { BLOCK, STATIC_STRING, isIrStringBits } from '../../box/module.f.js'
+import { hostUnitAt } from '../../any/module.f.js'
 import { modulesOf } from '../../containers/module.f.js'
+import { checkedPaged, copied, counted, module as arena, paged } from '../../heap/module.f.js'
 import { irHeapSlot, withIrHeap } from '../../heap/bracket.mjs'
-import { checkedPaged, paged } from '../../heap/module.f.js'
 import { readyOf, wasmChecked, wasmRelease } from '../../../pipeline/module.f.js'
 import { pack } from '../short.f.js'
+import { withHeap as stockStrings } from '../heap.f.js'
+import { rep as stockRep } from '../rep.f.js'
 import { rep, withHeap as strings } from './module.f.js'
 
 /** A module's WebAssembly module, through the chain of a profile. @type {(profile: Profile) => (m: Module) => WebAssembly.Module} */
@@ -40,6 +44,7 @@ const compile = profile => m => new WebAssembly.Module(new Uint8Array(write(emit
 const checked = compile(wasmChecked)
 const release = compile(wasmRelease)
 const arrays = modulesOf(rep)
+const stockArrays = modulesOf(stockRep)
 
 /** The units of a text. @type {(text: string) => readonly number[]} */
 const unitsOf = text => Array.from({ length: text.length }, (_, k) => text.charCodeAt(k))
@@ -71,15 +76,20 @@ const fails = f => {
 }
 
 /**
- * The steps on a heap, Any's module and String's, which are `trusting`
- * where the assume pass took their assumed traps away.
+ * A heap, Any's module and String's on one memory: `below` is the size of
+ * the memory before the heap grows it, `s` String's functions and `a` Any's.
  *
- * @type {(heapModule: WebAssembly.Module, arrayModule: WebAssembly.Module, stringModule: WebAssembly.Module, trusting: boolean) => void}
+ * @param {WebAssembly.Module} heapModule
+ * @param {WebAssembly.Module} arrayModule
+ * @param {WebAssembly.Module} stringModule
  */
-const steps = (heapModule, arrayModule, stringModule, trusting) => {
+const instances = (heapModule, arrayModule, stringModule) => {
     const { data, scratch, entries } = layoutOf(arrayModule)
     const raw = hostOf([], data, entries, scratch)
     const memory = /** @type {WebAssembly.Memory} */ (raw.imports.memory)
+    // the memory that the heap's is grown past: the module's data and the host's scratch, and what is left of the page
+    const below = memory.buffer.byteLength
+    assert(data + scratch + 64 <= below)
     const heap = new WebAssembly.Instance(heapModule, { 'fjs:l0': { memory } }).exports
     const init = /** @type {() => void} */ (heap.init)
     init()
@@ -113,6 +123,18 @@ const steps = (heapModule, arrayModule, stringModule, trusting) => {
         readonly stringEqual: (a: bigint, b: bigint) => number
         readonly stringBefore: (a: bigint, b: bigint) => number
     }} */ (/** @type {unknown} */ (new WebAssembly.Instance(arrayModule, imports).exports))
+    return { memory, below, heap, h, s, a }
+}
+
+/**
+ * The steps on a heap, Any's module and String's, which are `trusting`
+ * where the assume pass took their assumed traps away, and where the heap
+ * `reuses` the place of a dropped block.
+ *
+ * @type {(heapModule: WebAssembly.Module, arrayModule: WebAssembly.Module, stringModule: WebAssembly.Module, trusting: boolean, reuses: boolean) => void}
+ */
+const steps = (heapModule, arrayModule, stringModule, trusting, reuses) => {
+    const { memory, below, heap, h, s, a } = instances(heapModule, arrayModule, stringModule)
     const live = /** @type {(() => number) | undefined} */ (heap.live)
     h.keep()
     const open = /** @type {() => void} */ (heap.enter)
@@ -140,9 +162,8 @@ const steps = (heapModule, arrayModule, stringModule, trusting) => {
         if (!isIrStringBits(v)) { assert(text.length <= 2); return }
         const [w, p] = word(v)
         if (fits(text)) {
-            // the plain count, a slot of zero, and a byte for each unit
+            // the plain count, and a byte for each unit after 8 bytes
             assertEq(w, text.length)
-            assertEq(view().getUint32(p + 4, true), 0)
             for (let k = 0; k < text.length; k = k + 1) { assertEq(view().getUint8(p + 8 + k), text.charCodeAt(k)) }
         } else {
             assertEq(w, (0x8000_0000 | text.length) >>> 0)
@@ -252,13 +273,110 @@ const steps = (heapModule, arrayModule, stringModule, trusting) => {
         assert(fails(() => a.host_string(most + 1)))
         assert(fails(() => a.host_string(0x8000_0000)))
     }
-    toArray(owned).forEach(v => a.forget(v))
+    // The hosts read the units where they lie, two bytes each of a wide block and one byte each of a narrow one, and
+    // tell the width by the address: a read makes no block and writes nothing.
+    {
+        /** The text of a string as a host reads it. @type {(v: bigint) => string} */
+        const read = v => {
+            const at = a.host_units(v)
+            const units = hostUnitAt(at) === 1 ? Uint8Array : Uint16Array
+            return Array.from(new units(memory.buffer, at, a.host_units_length(v)), u => String.fromCharCode(u)).join('')
+        }
+        const now = live?.()
+        texts.forEach((text, i) => {
+            const [, wp] = word(wide[i])
+            assertEq(`${a.host_units(wide[i])} ${hostUnitAt(wp + 4)}`, `${wp + 4} 2`)
+            assertEq(read(wide[i]), text)
+            for (const made of [byConcat[i], bySubstring[i], dirtyNarrow[i]].filter(isIrStringBits)) {
+                const [, p] = word(made)
+                assertEq(a.host_units(made), p + (fits(text) ? 8 : 4))
+                assertEq(read(made), text)
+                formed(made, text)
+            }
+        })
+        // A place that a narrow block and a wide one have in turn is read as the one that lies there, and every
+        // block is at a multiple of 8, a large one of each form too, whose units pass a page.
+        /** The place of a string that `text` makes, narrow or as a host admits it, which is then dropped. @type {(text: string, thin: boolean) => number} */
+        const placed = (text, thin) => {
+            const [x, y] = thin ? [admitted(text.slice(0, 3)), admitted(text.slice(3))] : [0n, 0n]
+            const v = thin ? s.concat(x, y) : admitted(text)
+            if (thin) { a.forget(x); a.forget(y) }
+            const [, p] = word(v)
+            assertEq(`${p % 8} ${a.host_units(v) - p} ${read(v) === text}`, `0 ${thin ? 8 : 4} true`)
+            a.forget(v)
+            return p
+        }
+        // 8 + 40 bytes and 4 + 2 * 22 are blocks of one size
+        const turns = Array.from({ length: 8 }, (_, k) => placed((k % 2 === 0 ? 'n' : '\u0101').repeat(k % 2 === 0 ? 40 : 22), k % 2 === 0))
+        const narrowPlaces = turns.filter((_, k) => k % 2 === 0)
+        assertEq(turns.some((p, k) => k % 2 === 1 && narrowPlaces.includes(p)), reuses)
+        for (const length of [0x7FF8, 0x8000, 0x1_0001, 0x2_0003]) {
+            placed('\u00ff'.repeat(length), true)
+            placed('\u0100\u00ff'.repeat(length / 2), false)
+        }
+        // A static block of either form is read as one of the heap is. The blocks here are laid by hand below the
+        // heap's memory, where a module's data lies.
+        const sb = below - 64
+        const literal = /** @type {const} */ ('static text')
+        view().setUint32(sb, literal.length, true)
+        for (let k = 0; k < literal.length; k = k + 1) { view().setUint8(sb + 8 + k, literal.charCodeAt(k)) }
+        const wideLiteral = /** @type {const} */ ('static \u0100')
+        view().setUint32(sb + 24, (0x8000_0000 | wideLiteral.length) >>> 0, true)
+        for (let k = 0; k < wideLiteral.length; k = k + 1) { view().setUint16(sb + 28 + 2 * k, wideLiteral.charCodeAt(k), true) }
+        for (const [at, text] of /** @type {const} */ ([[sb, literal], [sb + 24, wideLiteral]])) {
+            const fixed = BigInt.asIntN(64, STATIC_STRING | BigInt(at))
+            assertEq(textOf(fixed), text)
+            assertEq(read(fixed), text)
+        }
+        assertEq(live?.(), now)
+        toArray(owned).forEach(v => a.forget(v))
+    }
     assertEq(live?.(), before)
 }
 
+/**
+ * A string that the host admits has units of two bytes, whatever its count
+ * and whichever strings the modules are of, as its address says before the
+ * host writes one: of no units too, at a place that a string before it left,
+ * and past a page.
+ *
+ * @type {(heapModule: WebAssembly.Module, arrayModule: WebAssembly.Module, stringModule: WebAssembly.Module) => void}
+ */
+const admission = (heapModule, arrayModule, stringModule) => {
+    const { memory, heap, h, a } = instances(heapModule, arrayModule, stringModule)
+    h.keep()
+    const open = /** @type {() => void} */ (heap.enter)
+    open()
+    for (const length of [0, 1, 2, 3, 4, 7, 8, 9, 0, 40, 22, 0x7FFE, 0x7FFF, 0x8001, 0, 3]) {
+        // two alive, and one that takes the place of the first where the heap reuses it
+        const pair = [a.host_string(length), a.host_string(length)]
+        a.forget(pair[0])
+        for (const v of [pair[1], a.host_string(length)]) {
+            const at = a.host_units(v)
+            assertEq(`${at % 8} ${hostUnitAt(at)} ${a.host_units_length(v)}`, `4 2 ${length}`)
+            const units = Array.from({ length }, (_, k) => k % 3 === 0 ? 0xFFFF : k & 0xFF)
+            new Uint16Array(memory.buffer, at, length).set(units)
+            assertEq(new Uint16Array(memory.buffer, a.host_units(v), a.host_units_length(v)).join(), units.join())
+            a.forget(v)
+        }
+    }
+}
+
 export const proof = {
-    debug: () => steps(checked(checkedPaged), checked(arrays.checked), checked(strings), false),
-    release: () => steps(checked(paged), checked(arrays.plain), checked(strings), false),
+    // each heap, with the stock strings and with the narrow ones, as checked and after the assume pass
+    admission: () => {
+        for (const [any, string] of /** @type {const} */ ([[stockArrays, stockStrings], [arrays, strings]])) {
+            for (const compiled of [checked, release]) {
+                for (const heap of [checkedPaged, counted]) { admission(compiled(heap), compiled(any.checked), compiled(string)) }
+                for (const heap of [paged, copied, arena]) { admission(compiled(heap), compiled(any.plain), compiled(string)) }
+            }
+        }
+    },
+    debug: () => steps(checked(checkedPaged), checked(arrays.checked), checked(strings), false, true),
+    debugArena: () => steps(checked(counted), checked(arrays.checked), checked(strings), false, false),
+    release: () => steps(checked(paged), checked(arrays.plain), checked(strings), false, true),
+    copied: () => steps(checked(copied), checked(arrays.plain), checked(strings), false, true),
+    arena: () => steps(checked(arena), checked(arrays.plain), checked(strings), false, false),
     // the release build after the assume pass
-    assumed: () => steps(release(paged), release(arrays.plain), release(strings), true),
+    assumed: () => steps(release(paged), release(arrays.plain), release(strings), true, true),
 }
