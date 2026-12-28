@@ -225,7 +225,7 @@ host import's refusal throws its own text (`fjs:l0 host: ...`).
   is named `trap_reason` (the checker refuses one). `--trap-reasons` makes
   a debug build: of the compiler in
   [compiler-wasm.mjs](./compiler-wasm.mjs), whose saved binary
-  [compiler-wasm.run.mjs](./compiler-wasm.run.mjs) runs with the same
+  [run.mjs](../../../fjs/ir/host/js/run.mjs) runs with the same
   texts, and of the programs in [benchmark.run.mjs](./benchmark.run.mjs).
 - **Why release builds store nothing** (Sasha, 2026-12-19): any
   instruction before a trap's `unreachable`, a `global.set` or a call of a

@@ -13,7 +13,7 @@
 import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import { analysis, identityAnalysis } from '../analysis/module.f.js'
 import { fromFast } from '../from_fast/module.f.js'
-import { fromAnalysis, functionFromAnalysis, toFast } from './module.f.js'
+import { fromAnalysis, functionFromAnalysis, toFast, toFastParts } from './module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
 import { memo, invoke } from '../host/memo/module.f.js'
 import { vm } from '../host/amnesia/module.f.js'
@@ -682,6 +682,25 @@ export const proof = {
             assert(!declared(block).includes(supplied), supplied)
             assertStructurallySame(collisions(block), [])
         }
+    },
+    // each outermost function is one part, with the ones inside it, a group's members' too
+    parts: () => {
+        /** @type {Exp} */
+        const inner = ['=>', 1, [], ['+', ['arg', 0], 1]]
+        /** @type {Exp} */
+        const outer = ['=>', 1, [], ['()', inner, [['arg', 0]]]]
+        /** @type {Exp} */
+        const group = ['group', [], [[1, ['()', inner, [['self', 1]]]], [1, ['()', ['self', 0], [outer]]]]]
+        /** @type {readonly (readonly [Exp, number])[]} */
+        const graphs = [[1, 0], [inner, 1], [['[]', [outer, inner, outer]], 2], [['fn', group, 0], 2]]
+        for (const [graph, expected] of graphs) {
+            const { count, part, last } = assertOk(toFastParts(graph))
+            assertEq(count, expected)
+            // in any order
+            const bodies = generate(count, k => part(count - 1 - k)).toReversed()
+            assertStructurallySame(last(bodies), assertOk(toFast(graph)))
+        }
+        assertEq(assertError(toFastParts(['arg', 0])), 'invalid argument index or scope')
     },
     admission: () => {
         assertEq(assertError(toFast(['arg', 0])), 'invalid argument index or scope')

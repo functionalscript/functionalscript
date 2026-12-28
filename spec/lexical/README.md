@@ -1,19 +1,24 @@
 # Lexical Grammar
 
-A module is a sequence of tokens — words, numbers, strings and punctuators —
-with trivia between them: whitespace, newlines and [comments](./comments/README.md).
-Trivia only separates tokens, and at a boundary JavaScript restricts it also
-says whether a line break stands there. The literal tokens are specified with
-their values — [numbers](../values/numbers/README.md), [bigints](../values/bigints/README.md), [strings](../values/strings/README.md)
-— and this section gives the characters between tokens and the spelling of a
-word.
+A FunctionalScript module consists of tokens, such as identifiers, keywords,
+literals and punctuators. Whitespace, line terminators and
+[comments](./comments/README.md) between tokens are collectively called trivia.
+
+Trivia generally does not affect program semantics, but line terminators can
+affect syntax, as in JavaScript
+([where a line break matters](./whitespace/README.md#where-a-line-break-matters)).
+
+This section defines the lexical rules of FunctionalScript. The meaning of
+literals is described in the corresponding value type sections:
+[numbers](../values/numbers/README.md), [bigints](../values/bigints/README.md),
+[strings](../values/strings/README.md).
 
 ## Pages
 
 - [Whitespace and line terminators](./whitespace/README.md)
 - [Comments](./comments/README.md)
 - [Identifiers](./identifiers/README.md)
-- [String escapes and quotes](./string-escapes/README.md)
+- [String literals and escape sequences](./string-escapes/README.md)
 - [Numbers](../values/numbers/README.md) and [bigints](../values/bigints/README.md), by value
 
 ## Reference

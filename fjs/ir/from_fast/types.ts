@@ -10,7 +10,7 @@
 import type { Error as ErrorResult, Ok, Result } from '../../types/result/types.ts'
 import type { BindingId, Block, Capture, Function as FastFunction, Item, LoopTarget, Statement, Value } from '../../js/ast/types.ts'
 import type { ConstantOf, Fn, Module, OpName, Scope, Term, Type } from '../types.ts'
-import type { D1Stats, Represented } from './d1/types.ts'
+import type { Represented, Stats as D1Stats } from './d1/bodies/types.ts'
 
 /**
  * What a binding of FAST stands for: a local of the IR, a term that does
@@ -249,17 +249,19 @@ export type _Scope = {
 export type _FirstCast = (scope: _Scope, v: Item<Value>) => readonly [string, string] | 'nothing' | null
 
 /**
- * A lowered term, with its type in the scope that it was lowered in where
- * the lowering knows it, or why there is none. It is a type of its own,
- * not a `Result`, so that the checker of types tells a result that keeps
- * the type from one that drops it. A refused `continue` says which
- * parameters of its loop to widen.
+ * A lowered term, with what the lowering knows of it, or why there is none.
+ * It is a type of its own, not a `Result`, so that the checker of types tells
+ * a result that keeps what is known from one that drops it. A refused
+ * `continue` says which parameters of its loop to widen.
  */
 export type _LoweredTerm =
     | Ok<Term>
-    | readonly ['ok', Term, Type]
+    | readonly ['ok', Term, _Told]
     | ErrorResult<string>
     | readonly ['error', string, _Wanted]
+
+/** What the lowering knows of a term that it made: its type in the scope that it was lowered in, and the depth after every local that it binds. */
+export type _Told = { readonly type?: Type | undefined, readonly depth?: number | undefined }
 
 /** The loop some of whose parameters a `continue` gives values that they do not hold, by its FAST target, and for each parameter whether it is one. */
 export type _Wanted = readonly [target: LoopTarget, places: readonly boolean[]]
@@ -285,3 +287,6 @@ export type _LowerStatement = (
     tail: _Tail,
     rest: (scope: _Scope) => _LoweredTerm,
 ) => _LoweredTerm
+
+/** The arguments of a call that are lowered already, each where it stands, in the call's own scope: `null` for one that is not. */
+export type _Arguments = readonly (_LoweredTerm | null)[]

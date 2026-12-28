@@ -12,7 +12,7 @@
 import { assertEq, assertOk } from '../../asserts/module.f.js'
 import { functions, wat } from '../../media/wasm/wat/module.f.js'
 import { assert } from '../../asserts/module.f.js'
-import { add, as, bool, call, call_ref, code, code_at, code_bits, codeOf, codeUnit, code_unit_of, eq, extractsCodeUnits, field, f64, f64c, float, fn, get, hint, i, if_, int, let_, lit, make, n, never, only, own, seal, sealed, signature, throw_, trap, true_, trunc_sat, u, unseal } from '../module.f.js'
+import { add, as, bool, call, call_ref, code, code_at, code_bits, codeOf, codeUnit, code_unit_of, eq, extractsCodeUnits, false_, field, f64, f64c, float, fn, get, hint, i, if_, int, let_, lit, make, match, n, never, only, own, seal, sealed, signature, throw_, trap, true_, trunc_sat, u, unseal } from '../module.f.js'
 import { any, l0, memory, string, words } from '../l0/module.f.js'
 import { addressing, arrays, bits, constants, corners, counting, guarded, literals, loops, narrowing, records, samples, sealing, tagging, trapSites, unknown } from '../testlib.f.js'
 import { inline } from '../inline/module.f.js'
@@ -2664,6 +2664,32 @@ export const proof = {
         const applyOnly = emitted({ imports: l0, functions: [['apply', fn([['c', code([], f64)]], f64, c => call_ref(c, []))]], exports: ['apply'] })
         assertEq(applyOnly.tables.length, 0)
         assertEq(toJson(applyOnly.customs.flatMap(({ content }) => content[0] === 'raw' && content[1] === 'fjs.layout' ? [content[2]] : [])), '[[0,0,0]]')
+    },
+    // A match that asks for one variant reads the type's tests of the word for it, with no call of `kind`; one that
+    // asks for more, or for a variant with no test, reads the tag.
+    wordTests: () => {
+        const label = sealed('Label', 'label')
+        /** @type {Interface} */
+        const words = {
+            abi: 'test:label',
+            types: [['label', { variants: ['a', 'b', 'c'], kind: 'k', carrier: 'i64', tests: [['a', 0xF000_0000_0000_0001n, 0x8000_0000_0000_0001n, true], ['a', 2n, 2n, false]] }]],
+            functions: [['k', signature([['l', label]], int(0n, 2n))]],
+        }
+        /** The code of a function that asks which of `vs` its parameter holds. @type {(vs: readonly string[]) => string} */
+        const asks = vs => {
+            const m = emitted({
+                imports: [['Label', words]],
+                functions: [['f', fn([['l', label]], bool, l => match(l, [[vs, null, true_], [null, null, false_]]))]],
+                exports: ['f'],
+            })
+            return m.functions[0].body.map(x => x.join(' ')).join(', ')
+        }
+        assertEq(asks(['a']), [
+            'local.get 0, i64.const -1152921504606846975, i64.and, i64.const -9223372036854775807, i64.eq',
+            'local.get 0, i64.const 2, i64.and, i64.const 2, i64.ne, i32.or',
+        ].join(', '))
+        assertEq(asks(['b']), 'local.get 0, call 0, i32.const 1, i32.eq')
+        assertEq(asks(['a', 'b']).includes('call 0'), true)
     },
     sole: () => {
         const label = sealed('Label', 'label')

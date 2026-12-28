@@ -23,17 +23,17 @@
  *
  * @module
  *
- * @import { Fn, Interface, Module, Shapes, Term } from '../../types.ts'
+ * @import { Fn, Interface, Module, Shapes, Term, WordTest } from '../../types.ts'
  */
 
 import { assertNotNullish } from '../../../asserts/module.f.js'
 import { kinds, ref } from '../../l0/module.f.js'
-import { pairsOf, shapesOf } from '../claims/module.f.js'
+import { boxOf as referenceOf, pairsOf, shapesOf } from '../claims/module.f.js'
 import { stock } from '../claims/stock.f.js'
 import { claim as stringClaim } from '../string/claim.f.js'
 import { rep } from '../string/rep.f.js'
 import { patterns, v1EnabledTags } from '../string/short.f.js'
-import { REF_TAG, STATIC_STRING, isStaticStringTerm, DYN_REF, FALSE, KIND, NULL, TRUE, UNDEFINED, blockTerm, isNumberTerm, isRefTerm } from '../box/module.f.js'
+import { EXP, IR_STRING, REF_TAG, STATIC_STRING, TAG8, isStaticStringTerm, DYN_REF, FALSE, KIND, NULL, TRUE, UNDEFINED, blockTerm, isNumberTerm, isRefTerm } from '../box/module.f.js'
 import { debugIface as debugHeap, iface as heap } from '../heap/module.f.js'
 import {
     and, assumed, bool, call, canon, constant, eq, f64, f64c, false_, float, fn, from_bits, hint, if_, int, le, let_,
@@ -182,16 +182,21 @@ export const heapDefines = {
 
 /**
  * Any's definition for a representation of strings whose static block is
- * laid out as `block`, or as the stock one where it says none: the one
- * definition, the same object, so that the stock modules are as they were.
+ * laid out as `block`, or as the stock one where it says none, with the
+ * `tests` of a word that it declares: where it says neither, the one
+ * definition, the same object.
  *
- * @type {(block?: import('../../types.ts').StaticBlock) => NonNullable<Module['defines']>}
+ * @type {(block?: import('../../types.ts').StaticBlock, tests?: readonly WordTest[]) => NonNullable<Module['defines']>}
  */
-export const definesOf = block => {
-    if (block === undefined) { return heapDefines }
+export const definesOf = (block, tests = []) => {
+    if (block === undefined && tests.length === 0) { return heapDefines }
     const [[name, def]] = heapDefines.types
     const literal = assertNotNullish(def.literal)
-    return { ...heapDefines, types: [[name, { ...def, literal: { ...literal, encoding: { ...assertNotNullish(literal.encoding), block } } }]] }
+    return { ...heapDefines, types: [[name, {
+        ...def,
+        ...(block === undefined ? {} : { literal: { ...literal, encoding: { ...assertNotNullish(literal.encoding), block } } }),
+        tests,
+    }]] }
 }
 
 /**
@@ -257,6 +262,47 @@ const checkedKind = b => call('Ref', 'kind_ref', [b])
  * @type {(b: Term) => Term}
  */
 const hostKind = b => let_('host', checkedKind(b), k => hostKinds.reduceRight((rest, [, kind]) => if_(eq(k, n(kind)), n(kind), rest), misuse('not a value')))
+
+/** The sign bit, which a static string has and a string of the heap has not. */
+const SIGN = /** @type {const} */ (0x8000_0000_0000_0000n)
+
+/** The bits of a reference that tell its kind. */
+const REF_KIND = REF_TAG | KIND
+
+/**
+ * The tests of a word that holds no reference ({@link WordTest}). A number
+ * is a word whose exponent is not all ones, or that has the number's tag. A
+ * short string has bit 2 or bit 3 with the low two bits clear, and a short
+ * bigint has bit 0.
+ *
+ * @type {readonly WordTest[]}
+ */
+const plainTests = [
+    ['undefined', TAG8, UNDEFINED, true],
+    ['null', TAG8, NULL, true],
+    ['boolean', TAG8, FALSE, true],
+    ['number', EXP, EXP, false],
+    ['number', TAG8, EXP, true],
+    ['string', EXP | 7n, EXP | 4n, true],
+    ['string', EXP | 11n, EXP | 8n, true],
+    ['bigint', EXP | 1n, EXP | 1n, true],
+]
+
+/**
+ * The tests of a word that answer as `kind` does with no call
+ * ({@link WordTest}), where the references are those of `pairs`, a nibble
+ * and the kind that it holds. The mask of a long string leaves the sign
+ * out, so one test takes the heap's and a static one.
+ *
+ * @type {(pairs: readonly (readonly [bigint, bigint])[]) => readonly WordTest[]}
+ */
+export const wordTests = pairs => [
+    ...plainTests,
+    ...pairs.map(([nibble, kind]) => {
+        const box = referenceOf(nibble)
+        return /** @type {const} */ ([kinds[Number(kind)], box === IR_STRING ? REF_KIND ^ SIGN : REF_KIND, box, true])
+    }),
+]
 
 /**
  * Whether the bits `b` of a reference name a block of the IR heap, by
@@ -469,15 +515,16 @@ const addressOf = (irRef, check, members = false) => a => {
  * constants of {@link iface}, plus `isRef` for proofs; with the IR heap,
  * `root_constant` too, which a program's `init` calls on its constants,
  * and what `holds` adds. `check`, where given, checks each reference of
- * the IR heap that `same` compares.
+ * the IR heap that `same` compares. `tests` are those that the type
+ * declares, none where `kind` checks more than the word.
  *
- * @type {(refKind: (b: Term) => Term, heap: Interface | null, block: BlockOf, holds: HeapHolds, check?: ((b: Term) => Term) | null) => Module}
+ * @type {(refKind: (b: Term) => Term, heap: Interface | null, block: BlockOf, holds: HeapHolds, check?: ((b: Term) => Term) | null, tests?: readonly WordTest[]) => Module}
  */
-const moduleOf = (refKind, heap, block, holds, check = null) => {
+const moduleOf = (refKind, heap, block, holds, check = null, tests = []) => {
     const irRef = irRefOf(holds.pairs)
     return {
         imports: heap === null ? [ref] : [ref, ['Heap', heap], ...holds.imports],
-        defines: heap === null ? defines : definesOf(holds.staticBlock),
+        defines: heap === null ? defines : definesOf(holds.staticBlock, tests),
         constants: [
             ['undefined', { type: only(any, 'undefined'), value: seal(only(any, 'undefined'), n(UNDEFINED)) }],
             ['null', { type: only(any, 'null'), value: seal(only(any, 'null'), n(NULL)) }],
@@ -569,8 +616,10 @@ export const checked = moduleOf(checkedKind, null, null, stringsAlone)
 export const heapModules = holds => {
     const irRef = irRefOf(holds.pairs)
     const checkedBlock = checkedBlockOf(holds.pairs)
+    /** @type {readonly (readonly [bigint, bigint])[]} */
+    const pairs = [...hostKinds, ...holds.pairs]
     return {
-        plain: moduleOf(nibbleKind([...hostKinds, ...holds.pairs]), heap, plainBlock, holds),
+        plain: moduleOf(nibbleKind(pairs), heap, plainBlock, holds, null, wordTests(pairs)),
         checked: moduleOf(b => if_(irRef(b), let_('block', checkedBlock(b), () => nibbleKind(holds.pairs)(b)), hostKind(b)), debugHeap, checkedBlock, holds, checkedBlock),
     }
 }
