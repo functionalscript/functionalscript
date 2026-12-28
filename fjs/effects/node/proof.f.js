@@ -1,6 +1,6 @@
 /**
  * @import { Vec } from "../../types/bit_vec/types.ts"
- * @import { Access, IoChannel, IoError, IoResult, NodeOp, ReadBytes, CreateExclusive, ReadFile, Rm, Stat, WriteBytes, WriteFile, WriteUtf8File, _ChunkSource, _Gate, _PumpStep } from "./types.ts"
+ * @import { Access, IoChannel, IoError, IoResult, NodeOp, Parallel, Reach, ReadBytes, CreateExclusive, ReadFile, Rm, Stat, WriteBytes, WriteFile, WriteUtf8File, _ChunkSource, _Gate, _PumpStep } from "./types.ts"
  * @import { Result } from "../../types/result/types.ts"
  * @import { EffectList, Next } from "../list/types.ts"
  * @import { List } from "../../types/list/types.ts"
@@ -15,7 +15,7 @@ import { asNominal } from "../../types/nominal/module.f.js"
 import { match } from "../module.f.js"
 import { mapStep, pureError, pureOk, step as ioStep } from "../module.f.js"
 import {
-    availableParallelism, capture, handleSource, isDirectory, notAFileMessage, open, releaseHandle, requestBody,
+    availableParallelism, capture, handleSource, isDirectory, notAFileMessage, open, parallel, reach, releaseHandle, requestBody,
     requestBodyOffsetMessage, writeBytes, writeExclusive,
 } from "./module.f.js"
 import { badPortCode, badPortMessage, both, carriesNoBody, declaredLength, doubledLengthMessage, errorMessage, errorSummary, exists, exitStep, fetch, framingHeaderMessage, headerValue, inflate, inflateTrailingMessage, invalidModuleSpecifier, ioError, lexicalFileModule, isNotFound, isPort, maxPort, mkdir, now, readdir, readFile, readUtf8File, refusalMessage, refusedStatus, responseGate, rm, runnerResponse, sandbox, unframedBodyMessage, writeFile, writeChunks, writeFiles, writeUtf8File, writeExclusiveUtf8File, _pieces, _vecList, rename, readBytes, randomInt, random256, writeFromStream, plainTextResponse, pumpCell, readWholeBytes, readChunks, windowRefusal, maxOffset, fileSizeRefusal } from "./module.f.js"
@@ -55,6 +55,16 @@ const existsWhen = answer => {
     /** @type {MemOperationMap<Access, null>} */
     const map = { access: () => state => [state, answer] }
     return mockRun(map)(null)(exists('a'))[1]
+}
+
+/** The answers of three tasks from a host that answers the question for them so, of `parallel` and then of `reach`.
+ * @type {(answer: IoResult<readonly any[] | null>) => readonly [IoResult<readonly number[]>, IoResult<readonly (string | undefined)[]>]}
+ */
+const tasksWhen = answer => {
+    /** @type {MemOperationMap<Parallel | Reach, null>} */
+    const map = { parallel: () => state => [state, answer], reach: () => state => [state, answer] }
+    const run = mockRun(map)(null)
+    return [run(parallel(k => k * k, 3))[1], run(reach(k => [`t${k}`, [2]], [0], 3))[1]]
 }
 
 /** `n` zero bytes as a `Vec`.
@@ -98,6 +108,17 @@ const lengths = (source, bound) => {
 const vec32 = vec(32n)
 
 export const proof = {
+    tasks: {
+        // a host that leaves the tasks to the program
+        computedHere: () => assertStructurallySame(tasksWhen(ok(null)), [ok([0, 1, 4]), ok(['t0', undefined, 't2'])]),
+        computedByHost: () => assertStructurallySame(tasksWhen(ok(['a'])), [ok(['a']), ok(['a'])]),
+        // no task, which is an answer and not `null`
+        none: () => assertStructurallySame(tasksWhen(ok([])), [ok([]), ok([])]),
+        failed: () => {
+            const e = error(ioError({ code: 'EIO', message: 'no process' }))
+            assertStructurallySame(tasksWhen(e), [e, e])
+        },
+    },
     availableParallelismIsUnavailableInVirtualRunner: () => {
         const [, result] = virtual(emptyState)(availableParallelism())
         assertStructurallySame(result, error(['notImplemented', 'availableParallelism']))

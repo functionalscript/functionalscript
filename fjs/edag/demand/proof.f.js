@@ -4,7 +4,7 @@
  */
 
 import { assertEq } from '../../asserts/module.f.js'
-import { demandedAfter, demandsInOrder, establish, requiredPrefixLength as prefixLength } from './module.f.js'
+import { demandWalk, demandedAfter, demandedIn, demandsInOrder, passed, establish, requiredPrefixLength as prefixLength } from './module.f.js'
 import { empty } from '../../types/ref_map/module.f.js'
 import { generate } from '../../types/array/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
@@ -48,6 +48,46 @@ export const proof = /** @type {const} */ ({
         }
         assertEq(demandedAfter(['[]', [first, second]], second, empty), false)
         assertEq(demandedAfter(['[]', [first, second]], second, available), true)
+    },
+    // one walk answers each request as a walk of its own does, whatever was asked before
+    requestsOfOneWalk: () => {
+        for (const available of [empty, establish(empty, [first])]) {
+            for (const exp of /** @type {readonly Exp[]} */ ([['[]', [first, second]], ['[]', [second, first]], second, ['()', first, [second]], ['[]', [['()', first, []], second]]])) {
+                let walk = demandWalk(exp, available)
+                for (const required of /** @type {readonly Exp[]} */ ([second, fn, first, 0, second, first])) {
+                    const [demanded, after] = demandedIn(walk, required)
+                    walk = after
+                    assertEq(demanded, demandedAfter(exp, required, available))
+                }
+            }
+        }
+    },
+    // a value that the walk has not met leaves it where it is
+    walkPastUnmet: () => {
+        const walk = demandWalk(['[]', [first, second]], empty)
+        for (const value of /** @type {readonly Exp[]} */ ([0, fn])) {
+            const next = passed(walk, value)
+            assertEq(next.pending, walk.pending)
+            assertEq(next.met, walk.met)
+        }
+    },
+    // a walk past an established value answers as a new one does
+    walkPastEstablished: () => {
+        /** @type {Exp} */
+        const holder = ['.', first, 'f', ['|()', [second]]]
+        for (const exp of /** @type {readonly Exp[]} */ ([['[]', [holder, second]], ['[]', [second, holder, fn]], ['()', holder, [second]], [',', [['()', fn, [first]], second]]])) {
+            for (const asked of /** @type {readonly Exp[]} */ ([0, first, second, holder])) {
+                for (const value of /** @type {readonly Exp[]} */ ([first, second, holder])) {
+                    const [, walk] = demandedIn(demandWalk(exp, empty), asked)
+                    const [demanded, further] = demandedIn(walk, value)
+                    if (!demanded) { continue }
+                    const next = passed(further, value)
+                    for (const required of [first, second, fn, holder]) {
+                        assertEq(demandedIn(next, required)[0], demandedAfter(exp, required, establish(empty, [value])))
+                    }
+                }
+            }
+        }
     },
     orderedEagerContainers: () => {
         for (const exp of /** @type {readonly Exp[]} */ ([

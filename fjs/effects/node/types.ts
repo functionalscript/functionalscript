@@ -154,13 +154,18 @@ export type WriteUtf8File = readonly['writeUtf8File', (path: string, text: strin
  * The answers of `f` to each number below `n`, in their order. `f` is pure,
  * so a host may compute them in any order, at the same time, or one more
  * than once: the C host of [`fjs/ir`](../../ir/README.md) does it in copies
- * of its process, and the hosts here one after another. What `f` throws, the
- * operation throws.
+ * of its process. What `f` throws, the operation throws.
+ *
+ * A host that would compute one after another answers `null`, and the
+ * program computes them itself. The answers then never cross to the host: a
+ * host of JavaScript that runs a WebAssembly program would copy each one out
+ * of the program's memory and back. The `parallel` of
+ * [`fjs/effects/node`](./module.f.js) does so, and a program calls that.
  *
  * An answer is plain data. A map keyed by references is none: its keys'
  * places are of the process that made it.
  */
-export type Parallel = readonly['parallel', <T>(f: (k: number) => T, n: number) => IoResult<readonly T[]>]
+export type Parallel = readonly['parallel', <T>(f: (k: number) => T, n: number) => IoResult<readonly T[] | null>]
 
 // reach
 
@@ -170,8 +175,9 @@ export type Parallel = readonly['parallel', <T>(f: (k: number) => T, n: number) 
  * leads to. The answers are of the tasks that `roots` reach, each in its
  * place, and `undefined` in the place of any other. A root, or a task that
  * another leads to, that is no number of a task makes the operation throw.
+ * A host answers `null` as to {@link Parallel}.
  */
-export type Reach = readonly['reach', <T>(f: (k: number) => _Task<T>, roots: readonly number[], n: number) => IoResult<readonly (T | undefined)[]>]
+export type Reach = readonly['reach', <T>(f: (k: number) => _Task<T>, roots: readonly number[], n: number) => IoResult<readonly (T | undefined)[] | null>]
 
 /** The answer of a task, and the tasks that it leads to. */
 export type _Task<T> = readonly [answer: T, next: readonly number[]]

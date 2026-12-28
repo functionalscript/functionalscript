@@ -6,7 +6,9 @@ value output, code-only function text and Rust output use this same conversion.
 Serializers receive prepared instructions and allocate lexical names; they do
 not inspect EDAG reachability, choose value owners or reconstruct recursion.
 `fromAnalysis` accepts a trusted table, including explicit fragment bindings;
-`toFast` is the checked graph boundary. A logical node, `&&`, `||` or `??`,
+`toFast` is the checked graph boundary. `toFastParts` gives the same conversion
+as independent parts, one for each function that no other function holds, and
+`last`, which puts the bodies into the root. A logical node, `&&`, `||` or `??`,
 converts to the FAST operator of the same tag, its right operand a lazy
 region as a conditional's arms are
 ([logical operators](../README.md#logical-operators)).
