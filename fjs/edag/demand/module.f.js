@@ -6,7 +6,7 @@
  *
  * @module
  * @import { Exp, ExpOp, Items } from '../types.ts'
- * @import { _Step, _Work } from './private.ts'
+ * @import { DemandWalk, _Before, _Step, _Work } from './types.ts'
  * @import { RefMap } from '../../types/ref_map/types.ts'
  */
 
@@ -138,6 +138,49 @@ export const demandsInOrder = (exp, required, established = [], selected = []) =
  */
 export const demandedAfter = (exp, required, available, selected = []) =>
     required instanceof Array && demandsFrom(exp, [required], 0, available, selected)
+
+/** A walk of what `exp` demands before any unowned work, once `available` is established, for {@link demandedIn}. @type {(exp: Exp, available: RefMap) => DemandWalk} */
+export const demandWalk = (exp, available) => ({ available, met: empty, pending: { first: [exp], tail: null } })
+
+/**
+ * Whether the walk demands `required`: demandsInOrder of one request. What a
+ * walk meets does not depend on the request, so the walk comes back as far as
+ * it went, and the next request over the same established nodes goes on from
+ * there.
+ *
+ * @type {(walk: DemandWalk, required: Exp) => readonly [boolean, DemandWalk]}
+ */
+export const demandedIn = (walk, required) => {
+    if (!(required instanceof Array)) { return [false, walk] }
+    const { available } = walk
+    let { met, pending } = walk
+    if (known(required)(available) || met(required)[0] !== undefined) { return [true, walk] }
+    while (pending !== null) {
+        const { first, tail } = /** @type {_Work} */ (pending)
+        if (first === null) { return [false, { available, met, pending: null }] }
+        pending = tail
+        const [node] = first
+        if (!(node instanceof Array) || known(node)(available) || met(node)[0] !== undefined) { continue }
+        /** @type {_Before} */
+        const before = { met, pending }
+        met = met(node, before)[1]
+        pending = prepend(prefix(node, []), pending)
+        if (Object.is(node, required)) { return [true, { available, met, pending }] }
+    }
+    return [false, { available, met, pending }]
+}
+
+/**
+ * The walk with one more value established, which it demands: a new walk
+ * would meet the same nodes up to that one and pass it, so this one goes on
+ * from there.
+ *
+ * @type {(walk: DemandWalk, value: Exp) => DemandWalk}
+ */
+export const passed = ({ available, met, pending }, value) => {
+    const before = /** @type {_Before | undefined} */ (value instanceof Array ? met(value)[0] : undefined)
+    return { ...before ?? { met, pending }, available: establish(available, [value]) }
+}
 
 /**
  * Length of the shortest required prefix whose remaining suffix is demanded in
