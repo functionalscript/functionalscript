@@ -86,16 +86,13 @@ the value:
 1_000n         // 1000n
 ```
 
-## The Spelling Is Not the Value
+## Numeric Representation
 
-Every output writes a number in decimal, whatever its spelling: `0xFF` is written
-exactly as `255` is, `255` in the `.js`, DataJS, JSON and EDAG outputs and the
-double's bits in `.rs`. Two modules that differ only in a number's spelling are
-one graph, as two that differ only in a string's quotes are.
-
-A leading `+` is the [unary plus](../../operators/unary-plus/README.md)
-operator, as a leading `-` is unary minus. JSON and DataJS keep their own numeric
-grammars.
+A number's spelling does not affect its value: `0xFF` and `255` are the same
+number. The FunctionalScript, DataJS, JSON and EDAG outputs write it in decimal,
+as `255`; the Rust output writes the double's bits. Two modules that differ only
+in a number's spelling are one graph, as two that differ only in a string's
+quotes are.
 
 ## `NaN` and `Infinity`
 
@@ -142,8 +139,9 @@ each as the quiet `NaN` with an empty payload.
 
 ## Negative Numbers
 
-The `-` is the **unary minus operator**. `~` (bitwise not), `!` (logical not) and
-`typeof` are the other prefixes ([operators](../../operators/README.md)). None is
+The `-` is the **unary minus operator**, as a leading `+` is the
+[unary plus](../../operators/unary-plus/README.md) operator. `~` (bitwise not),
+`!` (logical not) and `typeof` are the other prefixes ([operators](../../operators/README.md)). None is
 part of the literal after it:
 
 ```js
