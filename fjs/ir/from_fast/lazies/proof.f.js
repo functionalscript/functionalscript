@@ -14,7 +14,6 @@ import { limit, withoutLazy } from './module.f.js'
 const target = /** @type {const} */ ({ kind: 'function', index: 0 })
 const inner = /** @type {const} */ ({ kind: 'function', index: 2 })
 const around = /** @type {const} */ ({ kind: 'loop', index: 0 })
-const other = /** @type {const} */ ({ kind: 'loop', index: 1 })
 
 /** @type {(id: BindingId, v: Value) => Statement} */
 const define = (id, v) => ['define', id, v, 'required']
