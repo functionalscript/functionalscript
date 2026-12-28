@@ -27,7 +27,7 @@
  * @import { Providers } from './composition/types.ts'
  * @import { ConstantOf, Fn, Module, OpName, Param, Prepared, Signature, Term, Type } from '../types.ts'
  * @import { ArrayBuilder } from './spread/module.f.js'
- * @import { _Closure, _Context, _End, _LowerRuntime, _Made, _Errors, _Global, _Import, _Lowered, _LoweredTerm, _Sourced, _LowerBlock, _LowerStatement, _LowerValue, _Meaning, _Part, _Place, _Reading, _Scope, _Tail } from './types.ts'
+ * @import { _Arguments, _Closure, _Context, _End, _LowerRuntime, _Made, _Errors, _Global, _Import, _Lowered, _LoweredTerm, _Sourced, _LowerBlock, _LowerStatement, _LowerValue, _Meaning, _Part, _Place, _Reading, _Scope, _Tail } from './types.ts'
  */
 
 import { assertNotNullish } from '../../asserts/module.f.js'
@@ -337,6 +337,40 @@ const block = (lowerValue, scope, { statements, exit }, tail) => sequence(statem
 const inlineTerms = inlineTermsBy(statement, block)
 
 /**
+ * The arguments of a call of `f` that are lowered in the call's own scope
+ * however the call is: each up to the first that does something, which is
+ * bound to a local, in whose scope the next is lowered. A call whose body
+ * inlined passes the program's bound is lowered again, as a call of a
+ * function: an argument lowered for both, which holds such a call too,
+ * would double the work with each call in the first argument of a call.
+ * `null` is for a function literal that the body calls once, which is not
+ * lowered.
+ *
+ * @type {(lowerValue: _LowerValue, scope: _Scope, f: FastFunction, vs: readonly Value[]) => _Arguments}
+ */
+const firstArguments = (lowerValue, scope, f, vs) => {
+    const callbacks = calledOnce(f, vs)
+    /** @type {(j: number) => List<_LoweredTerm | null>} */
+    const from = j => {
+        if (j === vs.length) { return null }
+        if ((callbacks[Number(j)] ?? null) !== null) { return { first: null, tail: from(j + 1) } }
+        const x = lowerValue(scope, vs[Number(j)])
+        return { first: x, tail: x[0] === 'ok' && isPure(x[1]) ? from(j + 1) : null }
+    }
+    return toArray(from(0))
+}
+
+/**
+ * The lowering of the arguments of a call in `scope`, each with its place
+ * `j` among them: those that `known` holds as they are. A value with no
+ * place is none of them.
+ *
+ * @type {(lowerValue: _LowerValue, scope: _Scope, known: _Arguments) => (s: _Scope, v: Value, j?: number) => _LoweredTerm}
+ */
+const reusing = (lowerValue, scope, known) => known.length === 0 ? lowerValue : (s, v, j) =>
+    (s === scope && j !== undefined ? known[Number(j)] : null) ?? lowerValue(s, v)
+
+/**
  * A call of a function that the lowering inlines, one that the function
  * defines or one that the module does not export: its body, inlined where
  * the call stands, which ends where its `return` is its value. Its
@@ -355,10 +389,11 @@ const inlineTerms = inlineTermsBy(statement, block)
  * The body is lowered in the scope that `at` makes of the arguments' own.
  * In a program, a function literal among the arguments that the body calls
  * once is not built: its body is inlined at that call (`calledOnce`).
+ * `known` is {@link firstArguments}, where the caller has it.
  *
- * @type {(lowerValue: _LowerValue, scope: _Scope, f: FastFunction, vs: readonly Value[], resolve: (v: Value) => Result<_Meaning, string>, at?: (s: _Scope) => _Scope) => _LoweredTerm}
+ * @type {(lowerValue: _LowerValue, scope: _Scope, f: FastFunction, vs: readonly Value[], resolve: (v: Value) => Result<_Meaning, string>, known?: _Arguments, at?: (s: _Scope) => _Scope) => _LoweredTerm}
  */
-const inline = (lowerValue, scope, f, vs, resolve, at = s => s) => {
+const inline = (lowerValue, scope, f, vs, resolve, known = [], at = s => s) => {
     const no = refuse(scope)
     if (f.self !== null || at(scope).inlining.includes(f)) { return no('a function that calls itself is not in this slice') }
     const p = f.parameters.length
@@ -386,7 +421,7 @@ const inline = (lowerValue, scope, f, vs, resolve, at = s => s) => {
         const rest = how.seal(boxed[1].reduce((b, x) => how.put(b, x), how.begin(n(BigInt(boxed[1].length)))), 'array')
         return pure(s, rest, (t, r) => inlineTerms(lowerValue, at(t), f, [...xs.slice(0, p), r], resolve, callbacks))
     }
-    return settled(lowerValue, scope, given, (s, xs) => {
+    return settled(reusing(lowerValue, scope, known), scope, given, (s, xs) => {
         const plain = applied(s, xs)
         if (plain[0] === 'error' || !linking(s)) { return plain }
         // A record literal, or one among its fields, boxed at more than one use or in a loop, or held whole at more
@@ -843,19 +878,21 @@ const callTerm = (lowerValue, scope, callee, items) => {
             const [, f] = m
             const made = m[0] === 'callback' ? m[2] : m[3]
             if (made === undefined) { return inline(lowerValue, scope, f, vs, local(scope)) }
-            const t = inline(lowerValue, scope, f, vs, local(within(made)(scope)), within(made))
+            const known = scope.outline === undefined || m[0] !== 'closure' ? [] : firstArguments(lowerValue, scope, f, vs)
+            const t = inline(lowerValue, scope, f, vs, local(within(made)(scope)), known, within(made))
             // An answer kept as a value is called as one past the program's bound.
-            return m[0] === 'closure' && t[0] === 'ok' && pastLimit(scope, t[1]) ? valueCall(lowerValue, scope, callee, items) : t
+            return m[0] === 'closure' && t[0] === 'ok' && pastLimit(scope, t[1]) ? valueCall(reusing(lowerValue, scope, known), scope, callee, items) : t
         }
         case 'module': {
-            const t = inline(lowerValue, scope, m[1], vs, scope.module)
+            const known = scope.outline === undefined ? [] : firstArguments(lowerValue, scope, m[1], vs)
+            const t = inline(lowerValue, scope, m[1], vs, scope.module, known)
             // Past the program's bound, the call is of the function's own IR function, where it has one, not its body inlined.
             const name = scope.outline === undefined || t[0] === 'error' || !pastLimit(scope, t[1]) ? null : scope.outline.nameOf(m[1])
             if (name === null) { return t }
             return lowerThen(/** @type {(xs: readonly Term[]) => _LoweredTerm} */ (xs => {
                 const o = outlinedCall(scope, name, xs, t)
                 return o === null ? t : ok(o)
-            }))(values(lowerValue, scope, vs))
+            }))(values(reusing(lowerValue, scope, known), scope, vs))
         }
         default: {
             const xs = values(lowerValue, scope, vs)
