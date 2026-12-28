@@ -30,7 +30,7 @@
  * @import { _Arguments, _Closure, _Context, _End, _LowerRuntime, _Made, _Errors, _Global, _Import, _Lowered, _LoweredTerm, _Sourced, _LowerBlock, _LowerStatement, _LowerValue, _Meaning, _Part, _Place, _Reading, _Scope, _Tail } from './types.ts'
  */
 
-import { assert, assertNotNullish } from '../../asserts/module.f.js'
+import { assertNotNullish } from '../../asserts/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 import { isAllowedCall } from '../../js/prototype/module.f.js'
 import { error, mapOk, ok, okList, okThen } from '../../types/result/module.f.js'
@@ -51,7 +51,7 @@ import { contains, fromValues as stringSet } from '../../types/string_set/module
 import { empty as noRefs } from '../../types/ref_map/module.f.js'
 import { literals } from './literals/module.f.js'
 import { valueExports } from './values/module.f.js'
-import { withoutLazy } from './lazies/module.f.js'
+import { leftLazy, withoutLazy } from './lazies/module.f.js'
 import { forOfLoops } from '../../edag/to_fast/source/for_of/module.f.js'
 import { apart } from './apart/module.f.js'
 import { represent } from './d1/bodies/module.f.js'
@@ -265,7 +265,7 @@ const statement = (lowerValue, lowerBlock, scope, s, tail, rest) => {
     switch (s[0]) {
         case 'define': {
             const [, b, v, kind] = s
-            assert(kind === 'required')
+            if (kind === 'lazy') { return no(leftLazy) }
             // A function is inlined where it is called. The statements of the blocks around it stand where it is defined.
             const [around, f] = unwrapped(v)
             if (f instanceof Array && f[0] === 'function') {
@@ -1821,7 +1821,7 @@ export const lowerMade = (signatures, runtime = null) => (fast, imports = []) =>
     const typed = stringSet(Object.keys(signatures))
     // Only a program exports what the table does not name, and so a value.
     const module = runtime?.l1 === undefined ? fast : valueExports(k => contains(k)(typed))(fast)
-    return okThen(/** @type {(eager: Block) => Result<_Made, string>} */ (eager => lowerLoops(signatures, runtime, false)(apart(forOfLoops(eager)), imports)))(withoutLazy(module))
+    return lowerLoops(signatures, runtime, false)(apart(forOfLoops(withoutLazy(module))), imports)
 }
 
 /**

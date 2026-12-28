@@ -29,6 +29,7 @@ import { objectBuilderOf, objectBuilt } from '../spread/module.f.js'
 import { arities } from '../../runtime/containers/module.f.js'
 import { show } from '../../print/module.f.js'
 import { structurallySame } from '../../../types/object/structurally_same/module.f.js'
+import { leftLazy } from '../lazies/module.f.js'
 import { localOf } from '../view/module.f.js'
 import { empty as noRefs } from '../../../types/ref_map/module.f.js'
 
@@ -1454,6 +1455,7 @@ export const globals = (source, imports, wrapped, free, special) => {
         const op = s[0] === 'define' ? special(s[2]) : null
         /** @type {_Global} */
         const g = s[0] !== 'define' ? ['refused', `a module statement of the kind ${s[0]} is not in this slice`]
+            : s[3] === 'lazy' ? ['refused', leftLazy]
             : s[2] instanceof Array && s[2][0] === 'function' ? ['function', s[2][1]]
             : aliases.includes(s[1]) || slots.some(([b]) => b === s[1]) ? ['args']
             : op ?? tabled(sourced(s[2])) ?? ['constant', s[2]]

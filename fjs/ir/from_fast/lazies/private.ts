@@ -27,8 +27,8 @@ export type _State = {
     readonly changed: Stack<BindingId>
     /** How many loops of the function are around. */
     readonly level: number
-    /** The first reason to refuse the function, after which nothing more is rewritten. */
-    readonly refused: string | null
+    /** Whether the pass leaves the body as it is, after which nothing more is rewritten. */
+    readonly refused: boolean
 }
 
 /** Something rewritten: the statements to stand before it, and itself. */

@@ -508,9 +508,20 @@ copy of the initializer, a reading after it reads that value, and an `if`
 whose arms differ hands on, as further results, the value and whether the
 arm evaluated it, which a reading after the `if` asks. Nothing is
 evaluated on a path that does not read it, and an array that the
-definition makes is one array. The order in which a path evaluates what
-it reads may change, which a program cannot observe: a failure is one
-outcome ([principle](../../../spec/principles/failure/README.md)).
+definition makes is one array. What stands before the first reading in
+its expression is evaluated before the copy, defined there where it is
+more than a reading, so a value that leaves the function still leaves it.
+Only a member that a chain reads before the arguments of its call is read
+after a copy that an argument takes, which a program cannot observe: a
+failure is one outcome
+([principle](../../../spec/principles/failure/README.md)).
+
+The pass leaves a body that it cannot rewrite as it is: one whose loop
+evaluates a lazy definition from outside it, one where a step after `?.`
+is first to evaluate it, and one whose readings take more copies than a
+function may hold. The lowering refuses a function that has such a
+definition where it lowers it, so a function that no export reads refuses
+nothing.
 
 A function whose tail calls the normalization made rounds of a loop keeps
 that where a lazy definition held the call: the copy in the loop's tail

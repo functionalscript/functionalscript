@@ -1,6 +1,6 @@
 /**
  * Proofs of [lazy definitions made ordinary](./module.f.js): what the pass
- * makes of each form that reads one, and each reason for which it refuses.
+ * makes of each form that reads one, and each body that it leaves.
  *
  * @import { BindingId, Block, Exit, Function as FastFunction, Loop, Statement, Value } from '../../../js/ast/types.ts'
  */
@@ -8,7 +8,6 @@
 import { assert, assertEq, assertStructurallySame as same } from '../../../asserts/module.f.js'
 import { collisions } from '../../../js/ast/unique/module.f.js'
 import { generate } from '../../../types/array/generate/module.f.js'
-import { error, unwrap } from '../../../types/result/module.f.js'
 import { limit, withoutLazy } from './module.f.js'
 
 const target = /** @type {const} */ ({ kind: 'function', index: 0 })
@@ -38,7 +37,7 @@ const loop = (body, more = {}) => ({ target: around, parameters: [3, 4], initial
 
 /** The body that the pass makes of a function's, which declares each binding once. @type {(f: Value) => Block} */
 const bodyOf = f => {
-    const module = unwrap(withoutLazy(yields(f)))
+    const module = withoutLazy(yields(f))
     assertEq(collisions(module).length, 0)
     assert(module.exit[0] === 'yield')
     const [value] = module.exit[1]
@@ -47,7 +46,10 @@ const bodyOf = f => {
 }
 
 /** The pass leaves the module as it is. @type {(module: Block) => void} */
-const kept = module => { assertEq(unwrap(withoutLazy(module)), module) }
+const kept = module => { assertEq(withoutLazy(module), module) }
+
+/** The pass leaves each body of the module as it is, with its lazy definitions. @type {(module: Block) => void} */
+const left = module => { same(withoutLazy(module), module) }
 
 export const proof = {
     // A module that defines nothing lazily is the module it was.
@@ -131,13 +133,26 @@ export const proof = {
     // Each body is rewritten for itself: a function in a function, and the module.
     bodies: () => {
         same(bodyOf(fn(answers(fn(answers(sum(ref(8), ref(8)), [lazy(8, sum(ref(7), 1))]), { target: inner, parameters: [], captures: [{ binding: 7, value: ref(2) }] }), [lazy(2, sum(ref(1), 1))]))), { statements: [['define', 12, ['+', ['ref', 1], 1], 'required']], exit: ['return', target, ['function', { target: inner, parameters: [], rest: null, self: null, captures: [{ binding: 7, value: ['ref', 12] }], body: { statements: [['define', 10, ['+', ['ref', 7], 1], 'required']], exit: ['return', target, ['+', ['ref', 10], ['ref', 10]]] } }]] })
-        same(unwrap(withoutLazy(block([lazy(2, 1), define(3, fn(answers(ref(0))))], ['yield', [sum(ref(2), ref(2))]]))), { statements: [['define', 3, ['function', { target: target, parameters: [0, 1], rest: null, self: null, captures: [], body: { statements: [], exit: ['return', target, ['ref', 0]] } }], 'required'], ['define', 5, 1, 'required']], exit: ['yield', [['+', ['ref', 5], ['ref', 5]]]] })
+        same(withoutLazy(block([lazy(2, 1), define(3, fn(answers(ref(0))))], ['yield', [sum(ref(2), ref(2))]])), { statements: [['define', 3, ['function', { target: target, parameters: [0, 1], rest: null, self: null, captures: [], body: { statements: [], exit: ['return', target, ['ref', 0]] } }], 'required'], ['define', 5, 1, 'required']], exit: ['yield', [['+', ['ref', 5], ['ref', 5]]]] })
     },
-    // What the pass does not rewrite is refused.
+    // What stands before a value stands after the values before it.
+    order: () => {
+        // A call before the reading is evaluated before the copy, and a reading of a binding stays where it is.
+        same(bodyOf(fn(answers(['array', [ref(1), ['()', ref(1), []], ref(2)]], [lazy(2, made)]))), { statements: [['define', 6, ['()', ['ref', 1], []], 'required'], ['define', 4, ['+', ['ref', 0], 1], 'required']], exit: ['return', target, ['array', [['ref', 1], ['ref', 6], ['ref', 4]]]] })
+        // A value that leaves the function before the reading leaves before the copy.
+        same(bodyOf(fn(answers(sum(['block', answers(1)], ref(2)), [lazy(2, made)]))), { statements: [['define', 5, ['block', { statements: [], exit: ['return', target, 1] }], 'required'], ['define', 4, ['+', ['ref', 0], 1], 'required']], exit: ['return', target, ['+', ['ref', 5], ['ref', 4]]] })
+        // Each value is defined once, however many of the values after it take a copy.
+        same(bodyOf(fn(answers(['array', [['()', ref(1), []], ref(2), ['()', ref(1), [1]], ref(6)]], [lazy(2, made), lazy(6, sum(ref(0), 2))]))), { statements: [['define', 9, ['()', ['ref', 1], []], 'required'], ['define', 8, ['+', ['ref', 0], 1], 'required'], ['define', 12, ['()', ['ref', 1], [1]], 'required'], ['define', 10, ['+', ['ref', 0], 2], 'required']], exit: ['return', target, ['array', [['ref', 9], ['ref', 8], ['ref', 12], ['ref', 10]]]] })
+        // A chain is one value: what it reads is defined before the copy, and its member is read after.
+        same(bodyOf(fn(answers(['.', ['()', ref(1), []], 'm', ['|()', [ref(2)]]], [lazy(2, made)]))), { statements: [['define', 5, ['()', ['ref', 1], []], 'required'], ['define', 4, ['+', ['ref', 0], 1], 'required']], exit: ['return', target, ['.', ['ref', 5], 'm', ['|()', [['ref', 4]]]]] })
+    },
+    // The pass leaves a body that it does not rewrite, and each other body is rewritten.
     refused: () => {
-        same(withoutLazy(yields(fn(answers(ref(5), [lazy(2, made), ['loop', loop(block([], ['break', around, [ref(2)]]))]])))), error('a loop that evaluates a lazy definition from outside it is not in this slice'))
-        same(withoutLazy(yields(fn(answers(['?.', ref(0), ['Number', ref(2)]], [lazy(2, made)])))), error('a lazy definition that a step after ?. evaluates is not in this slice'))
-        same(withoutLazy(yields(fn(answers(sum(ref(2), ref(2)), [lazy(2, ['block', block(generate(limit, i => define(i + 9, 0)), ['yield', [made]])])])))), error('lazy definitions that are read in so many places are not in this slice: each place takes a copy'))
-        same(withoutLazy(block([lazy(2, 1), ['loop', loop(block([], ['break', around, [ref(2)]]))]])), error('a loop that evaluates a lazy definition from outside it is not in this slice'))
+        left(yields(fn(answers(ref(5), [lazy(2, made), ['loop', loop(block([], ['break', around, [ref(2)]]))]]))))
+        left(yields(fn(answers(['?.', ref(0), ['Number', ref(2)]], [lazy(2, made)]))))
+        left(yields(fn(answers(sum(ref(2), ref(2)), [lazy(2, ['block', block(generate(limit, i => define(i + 9, 0)), ['yield', [made]])])]))))
+        left(block([lazy(2, 1), ['loop', loop(block([], ['break', around, [ref(2)]]))]]))
+        // A function that is left is in a module whose other function is rewritten.
+        same(withoutLazy(yields(fn(answers(ref(5), [lazy(2, made), ['loop', loop(block([], ['break', around, [ref(2)]]))]])), fn(block([lazy(8, sum(ref(6), 1))], ['return', inner, ref(8)]), { target: inner, parameters: [6, 7] }))), { statements: [], exit: ['yield', [['function', { target: target, parameters: [0, 1], rest: null, self: null, captures: [], body: { statements: [['define', 2, ['+', ['ref', 0], 1], 'lazy'], ['loop', { target: around, parameters: [3, 4], initial: [['ref', 0], ['ref', 1]], results: [5], body: { statements: [], exit: ['break', around, [['ref', 2]]] } }]], exit: ['return', target, ['ref', 5]] } }], ['function', { target: inner, parameters: [6, 7], rest: null, self: null, captures: [], body: { statements: [['define', 11, ['+', ['ref', 6], 1], 'required']], exit: ['return', inner, ['ref', 11]] } }]]] })
     },
 }

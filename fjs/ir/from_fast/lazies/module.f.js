@@ -15,8 +15,11 @@
  *
  * So nothing is evaluated on a path that did not evaluate it before, and an
  * array that a lazy definition makes is one array. The text grows by the
- * copies; a function that would take more than {@link limit} new bindings is
- * refused ([DESIGN.md §10](../../../../doc/DESIGN.md#10-refuse-what-you-cannot-handle)).
+ * copies. A body that would take more than {@link limit} new bindings, one
+ * whose loop evaluates a lazy definition from outside it, and one where a
+ * step after `?.` evaluates it are left as they are, and the lowering
+ * refuses the function that has one, if it is lowered
+ * ([DESIGN.md §10](../../../../doc/DESIGN.md#10-refuse-what-you-cannot-handle)).
  *
  * A function that makes a loop of its tail calls keeps one that a lazy
  * definition held: where the copy lands in the tail, it is a `continue`.
@@ -42,7 +45,7 @@ import { bind, call, done, fresh, runFrom } from '../../../js/ast/task/module.f.
 import { after, declared, foldTree, renamed, targetIndices } from '../../../js/ast/unique/module.f.js'
 import { append } from '../../../types/list/module.f.js'
 import { toArray } from '../../../types/list/alt/module.f.js'
-import { error, ok } from '../../../types/result/module.f.js'
+import { ok, unwrap } from '../../../types/result/module.f.js'
 import { fromBottom, pushAll } from '../../../types/stack_walk/module.f.js'
 
 /** How many bindings the pass may make in one function. */
@@ -82,8 +85,8 @@ const afterReading = (state, id) => {
     return { ...state, left }
 }
 
-/** @type {(state: _State, why: string) => _State} */
-const refused = (state, why) => ({ ...state, refused: why })
+/** The state of a body that the pass leaves as it is. @type {(state: _State) => _State} */
+const refused = state => ({ ...state, refused: true })
 
 /** The state outside an arm or a loop, with what its walk used up. @type {(outside: _State, inside: _State) => _State} */
 const usedUp = (outside, inside) => ({ ...outside, left: inside.left, refused: inside.refused })
@@ -135,7 +138,7 @@ const walkOf = (end, tail) => {
         const targets = idsOf(foldTree(/** @type {(ids: ReturnType<typeof idsWith>, node: Value | Block) => ReturnType<typeof idsWith>} */ ((ids, node) => idsWith(ids, targetIndices(node))), null)(source))
         const count = bindings.length + targets.length
         return bind(fresh(count), first => {
-            if (first + count > end) { return done({ before: null, made: undefined, state: refused(state, 'lazy definitions that are read in so many places are not in this slice: each place takes a copy') }) }
+            if (first + count > end) { return done({ before: null, made: undefined, state: refused(state) }) }
             const made = yielded(renamed(idFrom(bindings.map((id, k) => [id, first + k])), idFrom(targets.map((index, k) => [index, first + bindings.length + k])))(source))
             return done({ before: null, made, state: { ...state, left: ahead(state.left, made) } })
         })
@@ -157,18 +160,37 @@ const walkOf = (end, tail) => {
 
     // The rest call each other, so they stand together.
 
-    /** Each value in order, the statements that stand before one before the others too; only the first `sure` are evaluated wherever the others are. @type {(sources: readonly Value[], state: _State, sure?: number) => Task<_Walked<readonly Value[]>>} */
+    /**
+     * Each value in order. What stands before one stands after the values
+     * before it, which are defined there if they are more than a reading:
+     * each is evaluated as early as it was, and what leaves there still
+     * leaves. A member that a chain reads before the arguments of its call
+     * is read after them, which only a failure can tell
+     * ([principle](../../../../spec/principles/failure/README.md)). Only the first `sure` are
+     * evaluated wherever the others are, and the others cannot be told from
+     * the operator, so nothing stands before them.
+     *
+     * @type {(sources: readonly Value[], state: _State, sure?: number) => Task<_Walked<readonly Value[]>>}
+     */
     const valuesTask = (sources, state, sure = sources.length) => {
-        /** @type {(index: number, before: List<Statement>, values: Stack<Value>, state: _State) => Task<_Walked<readonly Value[]>>} */
-        const next = (index, before, values, state) => call(() => {
+        /** `early` are the values that nothing more can stand before, and `late` the ones since. @type {(index: number, before: List<Statement>, early: Stack<Value>, late: Stack<Value>, state: _State) => Task<_Walked<readonly Value[]>>} */
+        const next = (index, before, early, late, state) => call(() => {
             if (index === sources.length) {
-                const made = fromBottom(values)
+                const made = [...fromBottom(early), ...fromBottom(late)]
                 return done({ before, made: made.every((value, i) => Object.is(value, sources[Number(i)])) ? sources : made, state })
             }
-            return bind(valueTask(sources[Number(index)], state), value => next(index + 1, append(before, value.before), { top: value.made, rest: values },
-                index >= sure && value.before !== null ? refused(value.state, 'a lazy definition that a step after ?. evaluates is not in this slice') : value.state))
+            return bind(valueTask(sources[Number(index)], state), value => {
+                const now = index >= sure && value.before !== null ? refused(value.state) : value.state
+                if (value.before === null || late === null) { return next(index + 1, append(before, value.before), early, { top: value.made, rest: late }, now) }
+                const held = fromBottom(late)
+                return bind(fresh(held.length), first => {
+                    const named = held.map((v, k) => v instanceof Array && v[0] !== 'ref' ? ref(first + k) : v)
+                    const definitions = held.flatMap((v, k) => named[Number(k)] === v ? [] : [define(first + k, v)])
+                    return next(index + 1, append(append(before, definitions), value.before), named.reduce((stack, v) => ({ top: v, rest: stack }), early), { top: value.made, rest: null }, now)
+                })
+            })
         })
-        return next(0, null, null, state)
+        return next(0, null, null, null, state)
     }
 
     /**
@@ -219,7 +241,7 @@ const walkOf = (end, tail) => {
     /** A reading of a lazy definition. @type {(id: BindingId, lazy: _Lazy, state: _State) => Task<_Walked<Value>>} */
     const readingTask = (id, lazy, state) => {
         if (evaluated(lazy)) { return done({ before: null, made: valueOf(lazy), state: afterReading(state, id) }) }
-        if (lazy.level !== state.level) { return done({ before: null, made: undefined, state: refused(state, 'a loop that evaluates a lazy definition from outside it is not in this slice') }) }
+        if (lazy.level !== state.level) { return done({ before: null, made: undefined, state: refused(state) }) }
         return bind(copyTask(lazy.initializer, state), copy => bind(fresh(), value => {
             /** The reading, once the value is defined. @type {(before: List<Statement>, state: _State) => Task<_Walked<Value>>} */
             const defined = (before, state) => done({
@@ -234,7 +256,7 @@ const walkOf = (end, tail) => {
 
     /** @type {_Visit<Value>} */
     const valueTask = (source, state) => call(() => {
-        if (!(source instanceof Array) || state.refused !== null) { return done({ before: null, made: source, state }) }
+        if (!(source instanceof Array) || state.refused) { return done({ before: null, made: source, state }) }
         switch (source[0]) {
             case 'ref': {
                 const [, id] = source
@@ -356,16 +378,16 @@ const tailOf = ({ self, parameters, rest, body: { statements, exit } }) => {
         ? { self, target, count: parameters.length, rest: rest !== null } : null
 }
 
-/** A body with no lazy definition of its own, as `tail` says how it goes on. @type {(tail: _Tail | null) => (body: Block) => Rebuilt<Block>} */
-const bodyTask = tail => body => bind(fresh(), first => bind(walkOf(first + limit, tail)(body, { known: null, left: ahead(null, body), changed: null, level: 0, refused: null }), ({ made, state }) =>
-    done(state.refused === null ? ok(made) : error(state.refused))))
+/** A body with no lazy definition of its own, as `tail` says how it goes on, or itself where the pass leaves it. @type {(tail: _Tail | null) => (body: Block) => Task<Block>} */
+const bodyTask = tail => body => bind(fresh(), first => bind(walkOf(first + limit, tail)(body, { known: null, left: ahead(null, body), changed: null, level: 0, refused: false }), ({ made, state }) =>
+    done(state.refused ? body : made)))
 
 /** Whether a body defines something lazily, its functions' bodies left to them. */
 const defersOwn = someBlock(definesLazily)
 
 /** A function with no lazy definition of its own, which knows itself only where it still reads itself. @type {(fn: Fn) => Rebuilt<Value>} */
-const functionTask = fn => bind(bodyTask(tailOf(fn))(fn.body), body => done(body[0] === 'error' ? body
-    : ok(['function', { ...fn, body: body[1], self: fn.self !== null && freeBindings(body[1]).includes(fn.self) ? fn.self : null }])))
+const functionTask = fn => bind(bodyTask(tailOf(fn))(fn.body), body => done(ok(/** @type {Value} */ (
+    ['function', body === fn.body ? fn : { ...fn, body, self: fn.self !== null && freeBindings(body).includes(fn.self) ? fn.self : null }]))))
 
 const defersAny = foldTree(/** @type {(found: boolean, node: Value | Block) => boolean} */ ((found, node) => found || definesLazily(node)), false)
 
@@ -380,10 +402,20 @@ const everyBody = rebuild({
 })
 
 /**
- * A module with no lazy definition, itself where it has none, or why there
- * is none.
- *
- * @type {(root: Block) => Result<Block, string>}
+ * What the lowering says of a lazy definition that the pass left: the pass
+ * leaves the whole body of a function that it cannot rewrite, so only a
+ * function that is lowered is refused for it.
  */
-export const withoutLazy = root => !defersAny(root) ? ok(root)
-    : runFrom(bind(everyBody(root), made => made[0] === 'error' || !defersOwn(made[1]) ? done(made) : bodyTask(null)(made[1])), Math.max(after(root), afterTargets(root)))[0]
+export const leftLazy = 'a lazy definition that a loop evaluates from outside it, that a step after ?. evaluates, or that is read in too many places is not in this slice'
+
+/**
+ * A module whose lazy definitions are ordinary, itself where it has none.
+ * A body that the pass cannot rewrite keeps its lazy definitions.
+ *
+ * @type {(root: Block) => Block}
+ */
+export const withoutLazy = root => !defersAny(root) ? root
+    : runFrom(bind(everyBody(root), made => {
+        const eager = unwrap(made)
+        return defersOwn(eager) ? bodyTask(null)(eager) : done(eager)
+    }), Math.max(after(root), afterTargets(root)))[0]
