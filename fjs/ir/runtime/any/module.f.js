@@ -256,17 +256,18 @@ const hostKind = b => let_('host', checkedKind(b), k => hostKinds.reduceRight((r
 /** The sign bit, which a static string has and a string of the heap has not. */
 const SIGN = /** @type {const} */ (0x8000_0000_0000_0000n)
 
+/** The bits of a reference that tell its kind. */
+const REF_KIND = REF_TAG | KIND
+
 /**
- * The tests of a word that answer as `kind` does with no call
- * ({@link WordTest}), where the references are those of `pairs`, a nibble
- * and the kind that it holds. A number is a word whose exponent is not all
- * ones, or that has the number's tag. The mask of a long string leaves the
- * sign out, so one test takes the heap's and a static one, and a short one
- * has bit 2 or bit 3 with the low two bits clear. A short bigint has bit 0.
+ * The tests of a word that holds no reference ({@link WordTest}). A number
+ * is a word whose exponent is not all ones, or that has the number's tag. A
+ * short string has bit 2 or bit 3 with the low two bits clear, and a short
+ * bigint has bit 0.
  *
- * @type {(pairs: readonly (readonly [bigint, bigint])[]) => readonly WordTest[]}
+ * @type {readonly WordTest[]}
  */
-export const wordTests = pairs => [
+const plainTests = [
     ['undefined', TAG8, UNDEFINED, true],
     ['null', TAG8, NULL, true],
     ['boolean', TAG8, FALSE, true],
@@ -275,10 +276,21 @@ export const wordTests = pairs => [
     ['string', EXP | 7n, EXP | 4n, true],
     ['string', EXP | 11n, EXP | 8n, true],
     ['bigint', EXP | 1n, EXP | 1n, true],
+]
+
+/**
+ * The tests of a word that answer as `kind` does with no call
+ * ({@link WordTest}), where the references are those of `pairs`, a nibble
+ * and the kind that it holds. The mask of a long string leaves the sign
+ * out, so one test takes the heap's and a static one.
+ *
+ * @type {(pairs: readonly (readonly [bigint, bigint])[]) => readonly WordTest[]}
+ */
+export const wordTests = pairs => [
+    ...plainTests,
     ...pairs.map(([nibble, kind]) => {
         const box = referenceOf(nibble)
-        const whole = REF_TAG | KIND
-        return /** @type {const} */ ([kinds[Number(kind)], box === IR_STRING ? whole ^ SIGN : whole, box, true])
+        return /** @type {const} */ ([kinds[Number(kind)], box === IR_STRING ? REF_KIND ^ SIGN : REF_KIND, box, true])
     }),
 ]
 

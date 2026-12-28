@@ -256,11 +256,14 @@ const signed = t => t[1] < 0n
 /** An integer as the immediate of a `const` of `bits`: its bits, read as two's complement. @type {(bits: 32 | 64) => (v: bigint) => bigint} */
 const immediate = bits => v => v >= 1n << BigInt(bits - 1) ? v - (1n << BigInt(bits)) : v
 
+/** An integer as the immediate of an `i64.const`. */
+const immediate64 = immediate(64)
+
 /** @type {(type: Type, v: bigint | number) => Instruction} */
 const literal = (type, v) =>
     typeof v === 'number' ? ['f64.const', bitsOf(v)]
     : type[0] === 'int' && width(type) === 32 ? ['i32.const', Number(immediate(32)(v))]
-    : ['i64.const', immediate(64)(v)]
+    : ['i64.const', immediate64(v)]
 
 /** The integer under a closed brand, or the type itself. @type {(t: Type) => Type} */
 const openBrand = t => asInt(t) ?? t
@@ -601,7 +604,7 @@ const fieldOf = (emitTerm, env, type, e, name) => {
 
 /** Whether the word in the local `slot` passes a test that its type declares. @type {(slot: number, t: WordTest) => Expr} */
 const wordTest = (slot, [, mask, value, same]) =>
-    [['local.get', slot], ['i64.const', immediate(64)(mask)], ['i64.and'], ['i64.const', immediate(64)(value)], [same ? 'i64.eq' : 'i64.ne']]
+    [['local.get', slot], ['i64.const', immediate64(mask)], ['i64.and'], ['i64.const', immediate64(value)], [same ? 'i64.eq' : 'i64.ne']]
 
 /**
  * A `match` of a sealed type. A `get` is read from its local, and any other
@@ -1057,8 +1060,8 @@ export const emitWith = each => ({ profile, module: m, literals: prepared, codes
         /** @type {Expr} */
         const value = bits === null
             ? [...address, ['i32.const', units], ['call', imported.length + assertNotNullish(at(makerKey(maker))(makerIndex))]]
-            : !block ? [['i64.const', immediate(64)(bits)]]
-            : [...address, ['i64.extend_i32_u'], ['i64.const', immediate(64)(bits)], ['i64.or']]
+            : !block ? [['i64.const', immediate64(bits)]]
+            : [...address, ['i64.extend_i32_u'], ['i64.const', immediate64(bits)], ['i64.or']]
         return [...value, ['global.set', literalBase + j]]
     })
     const { bytes } = prepared

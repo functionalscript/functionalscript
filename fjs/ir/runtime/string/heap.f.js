@@ -113,6 +113,9 @@ const unitFrom = (b, f, i) => call('self', 'unit_at', [b, n(f), i])
  */
 const hooks = anyWithHeap.functions.filter(([k]) => hookNames.includes(k))
 
+/** The tests of a word that Any declares where long strings alone are of the IR heap. */
+const tests = wordTests([...hostKinds, ...stringNibbles])
+
 /**
  * String where the IR heap holds long strings of the representation `rep`.
  * `made` says what a representation with blocks of its own makes otherwise
@@ -226,7 +229,7 @@ export const withHeapOf = (rep, made = {}) => {
     // `unit`, `from_unit`, `concat` and `substring`.
     return {
         imports: [ref, ['Heap', heap], memory, stringImport],
-        defines: definesOf(rep.staticBlock, wordTests([...hostKinds, ...stringNibbles])),
+        defines: definesOf(rep.staticBlock, tests),
         functions: [
             ...hooks,
             ...shortUnits,
