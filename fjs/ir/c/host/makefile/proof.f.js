@@ -10,4 +10,10 @@ export const proof = {
     },
     // the run that counts for PGO makes no copy of the process, which would count for nothing
     pgo: () => assert(makefile(['program.c']).split('\n').includes('\tFJS_JOBS=1 ./program $(PGO_ARGS)')),
+    // Linux on x86-64 alone gets a constant place of the memory, and `make BASE=` leaves it out
+    base: () => {
+        const lines = makefile(['program.c']).split('\n')
+        assert(lines.includes('BASE = $(if $(filter Linux-x86_64,$(shell uname -s)-$(shell uname -m)),-DFJSM_BASE=0x40000000)'))
+        assert(lines.includes('\t$(CC) -std=gnu11 -ffp-contract=off -w $(BASE) $(FLAGS) -I. -c $< -o $@'))
+    },
 }
