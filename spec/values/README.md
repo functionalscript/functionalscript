@@ -4,12 +4,12 @@ FunctionalScript supports primitive values, arrays, objects and functions. These
 values can be produced by expressions and referenced through
 [bindings](../bindings/README.md).
 
-|Value|Example|In JSON|
-|-----|-------|:-----:|
+|Value|Example|Representable in JSON|
+|-----|-------|:-------------------:|
 |`null`|`null`|✅|
 |boolean|`true`, `false`|✅|
-|number|`-42.5`, `3e2`|✅|
-|number, not JSON's|`NaN`, `Infinity`, `-Infinity`|❌|
+|number (finite)|`-42.5`, `3e2`|✅|
+|number (non-finite)|`NaN`, `Infinity`, `-Infinity`|❌|
 |string|`"hello"`|✅|
 |array|`[1, "a"]`|✅|
 |object|`{ "a": 1 }`|✅|
