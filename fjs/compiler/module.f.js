@@ -328,9 +328,12 @@ const checkOne = path => ({ checked, refused, linked }) => resultStep(
  *
  * @type {(paths: readonly string[]) => Effect<_CompileOp, _Checked, IoChannel>}
  */
-const checkAll = paths => step(
-    catchStep(linkTogether(paths), () => pureOk(/** @type {_Linked} */ (null))),
-    linked => foldStep(pureOk(paths), /** @type {_Checked} */ ({ checked: 0, refused: 0, linked }), checkOne))
+const checkAll = paths => {
+    const together = linkTogether(paths)
+    const linkedFirst = catchStep(together, () => pureOk(/** @type {_Linked} */ (null)))
+    return step(linkedFirst, linked =>
+        foldStep(pureOk(paths), /** @type {_Checked} */ ({ checked: 0, refused: 0, linked }), checkOne))
+}
 
 /**
  * `fjs compile` with no arguments: every `.f.js` under the source root —

@@ -156,6 +156,9 @@ const linkAll = ({ modules, complete }) => {
 /** The modules that `roots` reach, each made where nothing is wrong with it or with what it imports. @type {(roots: readonly _Source[]) => Effect<ReadWhole | ResolveFileModule | Parallel, _Linked, IoChannel>} */
 const linkedFrom = roots => step(gather(roots.filter(({ json }) => !json), { seen: noIds, modules: null, complete: empty }), linkAll)
 
+/** The source at `path` in front of `tail`, or `tail` where the host does not resolve it. @type {(path: string) => (tail: List<_Source>) => Effect<ResolveFileModule, List<_Source>, never>} */
+const rootOf = path => tail => mapStep(orNull(_rootSource(path)), first => first === null ? tail : { first, tail })
+
 /**
  * The modules that the programs at `paths` reach, each made once, for
  * `resolveOver` to take each of the programs over. A module that is refused,
@@ -165,9 +168,8 @@ const linkedFrom = roots => step(gather(roots.filter(({ json }) => !json), { see
  * @type {(paths: readonly string[]) => Effect<ReadWhole | ResolveFileModule | Parallel, _Linked, IoChannel>}
  */
 export const linkTogether = paths => {
-    /** @type {(path: string) => (roots: List<_Source>) => Effect<ResolveFileModule, List<_Source>, never>} */
-    const root = path => tail => mapStep(orNull(_rootSource(path)), first => first === null ? tail : { first, tail })
-    return step(foldStep(pureOk(paths), null, root), roots => linkedFrom(toArray(roots)))
+    const roots = foldStep(pureOk(paths), null, rootOf)
+    return step(roots, list => linkedFrom(toArray(list)))
 }
 
 /**
@@ -179,5 +181,6 @@ export const linkTogether = paths => {
 export const resolveTogether = path => {
     const linked = step(_rootSource(path), root =>
         catchStep(linkedFrom([root]), e => pureError(_fileError(path)(errorMessage(e)))))
-    return mapStep(step(linked, complete => resolveOver(path, complete)), ([, program]) => program)
+    const resolved = step(linked, complete => resolveOver(path, complete))
+    return mapStep(resolved, ([, program]) => program)
 }

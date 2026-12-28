@@ -4,7 +4,7 @@
  * @import { Analysis } from '../edag/analysis/types.ts'
  * @import { Vec } from '../types/bit_vec/types.ts'
  * @import { NodeOp } from '../effects/node/types.ts'
- * @import { State } from '../effects/node/virtual/types.ts'
+ * @import { Dir, State } from '../effects/node/virtual/types.ts'
  * @import { Commands } from '../effects/types.ts'
  * @import { CompileValue } from '../edag/value/to_unknown/types.ts'
  */
@@ -588,6 +588,7 @@ export const proof = {
         withoutParallel: () => {
             // A host that does not perform `parallel` checks the same files,
             // one after the other, and gives the same report.
+            /** @type {Dir} */
             const root = {
                 'a.f.js': [utf8('import b from "./b.f.js"; export default b;')],
                 'b.f.js': [utf8('export default 1;')],

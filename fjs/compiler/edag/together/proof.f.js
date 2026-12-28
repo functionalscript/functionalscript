@@ -47,6 +47,7 @@ export const proof = {
     },
     // the modules that several programs reach are made once, without the refused one, the one that imports it and the one that is not there
     several: () => {
+        /** @type {Dir} */
         const root = {
             'a.f.js': file("import { x } from './c.f.js'\nexport default x\n"),
             'b.f.js': file("import { x } from './c.f.js'\nexport default x\n"),
