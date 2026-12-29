@@ -23,7 +23,9 @@ import { assertNotNullish } from '../../asserts/module.f.js'
 import { staticIds } from '../../edag/module.f.js'
 import { allowedCalls } from '../../js/prototype/module.f.js'
 import { isKeyword } from '../../js/keywords/module.f.js'
+import { _positions } from '../../js/tokenizer/module.f.js'
 import { looseEqualityRefusal } from '../../js/ast/sugar/module.f.js'
+import { codeUnits } from '../../text/utf16/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 
 // -- what to write instead ----------------------------------------------------
@@ -373,8 +375,15 @@ const lexical = (rest, message) => {
     }
 }
 
-/** The source from the token's first character to the end of its line. @type {(text: string, token: ModuleTokenWithMetadata) => string} */
-const sourceAt = (text, { metadata: { line, column } }) => text.split('\n').slice(line - 1, line).join('').slice(column - 1)
+/**
+ * The source from the token's first character. The tokenizer's own positions
+ * find it, so a line ends here where it ends there. The LF of a CRLF has the
+ * position of the character after it, which the last match is.
+ *
+ * @type {(text: string, token: ModuleTokenWithMetadata) => string}
+ */
+const sourceAt = (text, { metadata: { path, line, column } }) =>
+    text.slice(_positions(path)(codeUnits(text)).findLastIndex(at => at.line === line && at.column === column))
 
 /** @type {(text: string, tokens: _Tokens, i: number) => string} */
 const unexpectedToken = (text, tokens, i) => {

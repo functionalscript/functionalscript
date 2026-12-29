@@ -117,6 +117,11 @@ export const proof = {
         ['export default `a', '1:16 a template is not closed, or holds an escape that is not supported'],
         ['export default @', '1:16 unexpected character `@`'],
         ['export default \u00a01', '1:16 unexpected character U+00A0'],
+        // Every line terminator the tokenizer counts starts a line here too.
+        ['const a = 1\rexport default @', '2:16 unexpected character `@`'],
+        ['const a = 1\r\nexport default "a', '2:16 a string is not closed, or holds an escape that is not supported'],
+        ['const a = 1\r\n@', '2:1 unexpected character `@`'],
+        ['const a = "\u2028"; export default @', '2:19 unexpected character `@`'],
     ]),
     end: table([
         ['export const f = () => { return [1]', '1:36 unexpected end: the `{` at 1:24 is not closed'],
