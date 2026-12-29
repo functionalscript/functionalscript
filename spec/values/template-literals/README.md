@@ -8,8 +8,8 @@ export default `Hello, ${name}!`;
 
 Template literals are enclosed in backticks and can contain expressions inside
 `${expression}`. Evaluating a template literal produces a string: the text around
-the expressions, joined with each expression's value. FunctionalScript supports
-untagged template literals only, with no function name before the backtick.
+the expressions, joined with each expression's value. Tagged template literals,
+such as `` tag`a${b}c` ``, are not supported.
 
 ## Substitutions
 
@@ -37,9 +37,9 @@ Quotes stand raw. Only an unescaped `${` opens a substitution.
 
 ### Line Breaks
 
-Literal LF, CR and CRLF are admitted:
+A template may contain raw LF, CR and CRLF line breaks:
 
-- raw CR and CRLF cook to LF;
+- CR and CRLF are normalized to LF;
 - escaped `\r` or `\u000D` stays CR;
 - raw U+2028 and U+2029 keep their values.
 
