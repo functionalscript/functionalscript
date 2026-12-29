@@ -69,6 +69,12 @@ export type Manifest = {
 }
 
 /**
+ * One form in which a new string's block is written, a part of {@link StringRep}: what makes the block, and
+ * what writes its length and its units.
+ */
+export type StringForm = Pick<StringRep, 'fresh' | 'writable' | 'setLength' | 'first' | 'bytes' | 'store' | 'copies' | 'staticCopies'>
+
+/**
  * How a long string lies in a block of the IR heap, as builders of terms
  * ([declared-shapes.md](../../../../doc/sasha-gil/ir/declared-shapes.md), decision 4).
  * A component that makes or reads a string's block writes it with these,
@@ -93,6 +99,15 @@ export type StringRep = {
      * `lengthBytes` and `unit`: the literal encoding of the type takes it from here.
      */
     readonly staticBlock?: StaticBlock
+    /**
+     * The form that takes less room and does not hold every string, where the record has one: `join` writes a
+     * string in it where every unit fits, and in the record's own form otherwise. Its `store` is of a unit
+     * that was read to fit. `fits` tells whether each unit of the string `s` of `len` units does, where
+     * `unitOf` reads one of them.
+     */
+    readonly thin?: StringForm & {
+        readonly fits: (s: Term, len: Term, unitOf: (i: Term) => Term) => Term
+    }
     /** Whether the bits `b` of a reference are a long string of the IR heap. */
     readonly isBlock: (b: Term) => Term
     /** Whether the bits `b` are a static string, whose block is the program's data. */
