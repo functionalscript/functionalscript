@@ -68,7 +68,7 @@
  * @module
  *
  * @import { Code, Fn, Interface, Module, Param, Sealed, Term } from '../../types.ts'
- * @import { StringRep } from '../string/types.ts'
+ * @import { StringForm, StringRep } from '../string/types.ts'
  */
 
 import { container, func, memory, object, string } from '../../l0/module.f.js'
@@ -292,6 +292,58 @@ export const iface = {
  * @type {(holder: (b: Term) => Term, x: Term) => Term}
  */
 const holds = (holder, x) => if_(call('self', 'isRef', [x]), holder(x), false_)
+
+/**
+ * The function `name`: the units of the string `t`, of `len` units, written at `to` in the form `form` of `rep`: a
+ * block's of that form, of the heap or a literal's, by one `copy`, and any other string's one by one.
+ *
+ * @type {(rep: StringRep, form: StringForm, name: string) => Module['functions'][number]}
+ */
+const putText = (rep, form, name) => [name, fn([['to', address], ['t', string], ['len', index]], unit, (to, t, len) => let_('tb', unseal(t), tb =>
+    if_(if_(rep.isStatic(tb), form.staticCopies(tb), if_(call('self', 'isRef', [tb]), form.copies(tb), false_)), memoryOf('copy', [to, form.first(rep.block(tb)), form.bytes(len)]),
+        loop('put', [['u', index, n(0n)]], u_ => if_(lt(u_, len),
+            let_('put_unit', form.store(past(to, form.bytes(u_)), call('String', 'unit', [t, u_])), () =>
+                next('put', [['u', add(u_, n(1n))]])),
+            make([]))))))]
+
+/**
+ * The function `name`: `join` in a new block of `total` units, of 3 or more, of the form `form`, that each
+ * item and separator is written into once, by the function `put`.
+ *
+ * @type {(rep: StringRep, form: StringForm, name: string, put: string) => Module['functions'][number]}
+ */
+const joinBlock = (rep, form, name, put) => [name, fn([['p', address], ['len', items], ['s', string], ['gap', index], ['total', textLength(rep)]], string, (p, len, s, gap, total) =>
+    let_('made', form.fresh(total), r =>
+        let_('q', form.writable(r), q => let_('sized', form.setLength(q, total), () =>
+            let_('written', loop('write', [['j', items, n(0n)], ['at', address, form.first(q)]], (j, at) => if_(lt(j, len),
+                let_('gapped', if_(eq(j, n(0n)), at, let_('sep', call('self', put, [at, s, gap]), () => past(at, form.bytes(gap)))), g =>
+                    let_('write_part', call('self', 'load_dup', [slotOf(p, j)]), x => cast(string, x, 'write_text', t =>
+                        let_('plen', call('String', 'length', [t]), plen =>
+                            let_('wrote', call('self', put, [g, t, plen]), () =>
+                                next('write', [['j', add(j, n(1n))], ['at', past(g, form.bytes(plen))]])))))),
+                make([]))), () => r)))))]
+
+/**
+ * What `join` calls of a representation with a form that takes less room: `join_fit` writes the string in
+ * that form where each unit of every item fits, and of the separator where it writes one, which it reads first, and else in the
+ * representation's own.
+ *
+ * @type {(rep: StringRep, thin: NonNullable<StringRep['thin']>) => Module['functions']}
+ */
+const thinJoin = (rep, thin) => [
+    putText(rep, thin, 'put_thin'),
+    joinBlock(rep, thin, 'join_thin', 'put_thin'),
+    ['text_fits', fn([['t', string], ['len', index]], bool, (t, len) => thin.fits(t, len, i => call('String', 'unit', [t, i])))],
+    ['items_fit', fn([['p', address], ['len', items]], bool, (p, len) =>
+        loop('all', [['j', items, n(0n)]], j => if_(lt(j, len),
+            let_('fit_part', call('self', 'load_dup', [slotOf(p, j)]), x => cast(string, x, 'fit_text', t =>
+                if_(call('self', 'text_fits', [t, call('String', 'length', [t])]), next('all', [['j', add(j, n(1n))]]), false_))),
+            true_)))],
+    ['join_fit', fn([['p', address], ['len', items], ['s', string], ['gap', index], ['total', textLength(rep)]], string, (p, len, s, gap, total) =>
+        if_(if_(if_(le(len, n(1n)), true_, call('self', 'text_fits', [s, gap])), call('self', 'items_fit', [p, len]), false_),
+            call('self', 'join_thin', [p, len, s, gap, total]),
+            call('self', 'join_block', [p, len, s, gap, total])))],
+]
 
 /**
  * The functions of the arrays of the IR heap, of the box check `block`
@@ -545,14 +597,7 @@ const functionsOf = (rep, block, holder) => [
         let_('p', call('Heap', 'check', [block(unseal(o))]), p => sizes(p, len =>
             if_(lt(shl(i_, n(1n)), len), call('self', 'load_key', [slotOf(p, shl(i_, n(1n)))]), trap('not an index')))),
         assumed('not a value')))],
-    // The units of the string `t`, of `len` units, written at `to`: a block's, of the heap or a
-    // literal's, by one `copy` where they lie as a new block's do, and any other string's one by one.
-    ['put_text', fn([['to', address], ['t', string], ['len', index]], unit, (to, t, len) => let_('tb', unseal(t), tb =>
-        if_(if_(rep.isStatic(tb), rep.staticCopies(tb), if_(call('self', 'isRef', [tb]), rep.copies(tb), false_)), memoryOf('copy', [to, rep.first(rep.block(tb)), rep.bytes(len)]),
-            loop('put', [['u', index, n(0n)]], u_ => if_(lt(u_, len),
-                let_('put_unit', rep.store(past(to, rep.bytes(u_)), call('String', 'unit', [t, u_])), () =>
-                    next('put', [['u', add(u_, n(1n))]])),
-                make([]))))))],
+    putText(rep, rep, 'put_text'),
     // The units that `join` makes of the `len` items of the array's block at `p` and a separator of `gap` units: each
     // item is a string, and more than a block holds is out of memory.
     ['join_length', fn([['p', address], ['len', items], ['gap', index]], textLength(rep), (p, len, gap) =>
@@ -575,23 +620,14 @@ const functionsOf = (rep, block, holder) => [
                 let_('spaced', if_(eq(j, n(0n)), acc, call('String', 'concat', [acc, s])), sp =>
                     let_('joined', call('String', 'concat', [sp, t]), jn => next('few', [['j', add(j, n(1n))], ['acc', jn]]))))),
             acc)))],
-    // The same in a new block of `total` units, of 3 or more, that each item and separator is written into once.
-    ['join_block', fn([['p', address], ['len', items], ['s', string], ['gap', index], ['total', textLength(rep)]], string, (p, len, s, gap, total) =>
-        let_('made', rep.fresh(total), r =>
-            let_('q', rep.writable(r), q => let_('sized', rep.setLength(q, total), () =>
-                let_('written', loop('write', [['j', items, n(0n)], ['at', address, rep.first(q)]], (j, at) => if_(lt(j, len),
-                    let_('gapped', if_(eq(j, n(0n)), at, let_('sep', call('self', 'put_text', [at, s, gap]), () => past(at, rep.bytes(gap)))), g =>
-                        let_('write_part', call('self', 'load_dup', [slotOf(p, j)]), x => cast(string, x, 'write_text', t =>
-                            let_('plen', call('String', 'length', [t]), plen =>
-                                let_('wrote', call('self', 'put_text', [g, t, plen]), () =>
-                                    next('write', [['j', add(j, n(1n))], ['at', past(g, rep.bytes(plen))]])))))),
-                    make([]))), () => r)))))],
+    joinBlock(rep, rep, 'join_block', 'put_text'),
+    ...(rep.thin === undefined ? [] : thinJoin(rep, rep.thin)),
     // L0's `join` over an array of the IR heap: a string of 2 units at most is `join_few`'s and a longer one
     // `join_block`'s; any other value is misuse (S2).
     ['join', fn([['parts', array], ['separator', string]], string, (a, s) => if_(isIrArrayTerm(unseal(a)),
         let_('jp', call('Heap', 'check', [block(unseal(a))]), p => sizes(p, len =>
             let_('gap', call('String', 'length', [s]), gap => let_('total', call('self', 'join_length', [p, len, gap]), total =>
-                if_(le(total, n(2n)), call('self', 'join_few', [p, len, s]), call('self', 'join_block', [p, len, s, gap, total])))))),
+                if_(le(total, n(2n)), call('self', 'join_few', [p, len, s]), call('self', rep.thin === undefined ? 'join_block' : 'join_fit', [p, len, s, gap, total])))))),
         assumed('not a value')))],
     // L0's Containers' `length` and `item`, over an array or an object of the IR heap; any other value is misuse (S2).
     ['length', hint({ inline: 'units' }, fn([['c', container]], index, c => if_(isIrArrayTerm(unseal(c)),
