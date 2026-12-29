@@ -146,18 +146,28 @@ export const iface = {
 export const defines = { name: 'Any', types }
 
 /**
- * The bytes of a unit of a string as a host reads it in the memory at
- * `host_units`, and writes it there for `host_string`: a UTF-16 unit, low
- * byte first. It is the hosts' contract, fixed for every provider (the
- * owner's decision of 2026-12-26), and it is not what a provider keeps in
- * its blocks: a provider of strings whose blocks have units of another
- * width adapts both ways, the units that a host reads and the units that
- * a host writes for the string that it admits
- * ([declared-shapes.md](../../../../doc/sasha-gil/ir/declared-shapes.md),
- * step 7). No such adapter exists yet, so the composition root refuses
- * such a provider for now.
+ * The bytes of a unit of a string that a host admits: a host writes each
+ * unit at the `host_units` of a `host_string` as a UTF-16 unit of two
+ * bytes, low byte first. What it reads at `host_units` may be narrower
+ * ({@link hostUnitAt}).
  */
 export const hostUnit = /** @type {const} */ (2n)
+
+/**
+ * The bytes of each unit of a string whose units lie at `address`, which
+ * `host_units` answered: one byte, the unit's low byte with a high byte of
+ * 0, where the address is a multiple of 8, and the two of {@link hostUnit}
+ * at 4 past one. Any other address tells no width, and the answer is
+ * `null`: a host refuses it before it reads or writes there, whatever the
+ * count of units. It is the hosts' contract (the owner's decision of
+ * 2026-12-28,
+ * [host-contract.md](../../../../doc/sasha-gil/ir/host-contract.md)): a
+ * block lies at a multiple of 8, so a provider of strings says the width
+ * by the bytes of its header, and a host reads the units where they lie.
+ *
+ * @type {(address: number) => 1 | 2 | null}
+ */
+export const hostUnitAt = address => address % 8 === 0 ? 1 : address % 8 === 4 ? 2 : null
 
 /** Any with module-data string literals. @type {NonNullable<Module['defines']>} */
 export const heapDefines = {
@@ -166,7 +176,7 @@ export const heapDefines = {
         carrier: 'i64', staticTag: STATIC_STRING, unitShift: 8n,
         shortTags: v1EnabledTags.map(tag => patterns.filter(([name]) => name === tag)[0][2]),
         // a static block is laid out as a block of the heap is: String's representation reads both
-        block: { header: rep.header, length: rep.lengthBytes, unit: rep.unit },
+        block: { header: rep.header, length: rep.lengthBytes, unit: rep.unit, most: rep.most },
     } } }]],
 }
 
@@ -176,7 +186,7 @@ export const heapDefines = {
  * `tests` of a word that it declares: where it says neither, the one
  * definition, the same object.
  *
- * @type {(block?: { readonly header: bigint, readonly length: bigint, readonly unit: bigint }, tests?: readonly WordTest[]) => NonNullable<Module['defines']>}
+ * @type {(block?: import('../../types.ts').StaticBlock, tests?: readonly WordTest[]) => NonNullable<Module['defines']>}
  */
 export const definesOf = (block, tests = []) => {
     if (block === undefined && tests.length === 0) { return heapDefines }
@@ -378,7 +388,7 @@ const boxOf = (block, b, body) => block === plainBlock ? body(b) : let_('p', blo
  * @typedef {{
  *     readonly pairs: readonly (readonly [bigint, bigint])[]
  *     readonly released: ((b: Term, p: Term) => Term) | null
- *     readonly staticBlock?: { readonly header: bigint, readonly length: bigint, readonly unit: bigint }
+ *     readonly staticBlock?: import('../../types.ts').StaticBlock
  *     readonly same: boolean
  *     readonly members?: boolean
  *     readonly imports: Module['imports']

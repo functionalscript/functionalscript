@@ -104,6 +104,7 @@ import * as memberPrograms from './members.f.js'
 import * as groupPrograms from './groups.f.js'
 import * as immediatePrograms from './immediate.f.js'
 import * as boxedLoopPrograms from './boxedloops.f.js'
+import * as exportedPrograms from './exported.f.js'
 import * as bitPrograms from './bitops.f.js'
 import * as inPrograms from './inops.f.js'
 import * as toBigIntPrograms from './tobigint.f.js'
@@ -276,6 +277,8 @@ const powerTwins = /** @type {const} */ ({
     },
 })
 const fromBoxedLoops = (debug = false) => assertOk(lifetime(fromText(new URL('./boxedloops.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+/** The program whose exports are read as values too. @type {(debug?: boolean) => Module} */
+const fromExported = (debug = false) => assertOk(lifetime(fromText(new URL('./exported.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromGroups = (debug = false) => assertOk(lifetime(fromText(new URL('./groups.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 /** The function literals that are called where they are made, with no bound on inlining, or with `inlineLimit`. @type {(limit?: number, debug?: boolean) => Module} */
 const fromImmediate = (limit, debug = false) => assertOk(lifetime(fromText(new URL('./immediate.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(limit === undefined ? {} : { inlineLimit: limit }), ...(debug ? { debug: true } : {}) })))
@@ -1973,6 +1976,9 @@ export const proof = {
     boxedLoopsRunDebug: () => runPrograms(fromBoxedLoops(true), boxedLoopPrograms, ['counted', 'weighed', 'summed']),
     // Each frame of a stack that a loop's parameter of `any` holds is given back.
     boxedLoopsRelease: () => assertEq(grown(fromBoxedLoops(), 'framesNested', 3000), 0),
+    // Exported functions that the program reads as values too, one of them under two names, with release and debug heaps alike.
+    exportedRun: () => runPrograms(fromExported(), exportedPrograms, []),
+    exportedRunDebug: () => runPrograms(fromExported(true), exportedPrograms, []),
     // Functions of the module that call each other, each called through its one value, with release and debug heaps alike.
     groupsRun: () => runPrograms(fromGroups(), groupPrograms, ['parity', 'same', 'missing']),
     groupsRunDebug: () => runPrograms(fromGroups(true), groupPrograms, ['parity', 'same', 'missing']),

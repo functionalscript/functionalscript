@@ -385,6 +385,19 @@ export type Shapes = {
     readonly free: readonly Free[]
 }
 
+/** The layout of a static block of a literal: the bytes of its header, of which the first `length` are its count, and those of a unit. */
+export type BlockLayout = { readonly header: bigint, readonly length: bigint, readonly unit: bigint }
+
+/**
+ * The static blocks of an encoding ({@link Maker}): the layout of a
+ * literal's block, and, where the type's provider reads blocks of two
+ * layouts, the `wide` one of a literal whose units the first does not
+ * hold, which the provider tells by the bit `mark` of the count's word.
+ * `most` is the most units of a string of the provider, in a block of
+ * either layout: a longer literal is none of its blocks.
+ */
+export type StaticBlock = BlockLayout & { readonly most: bigint, readonly wide?: BlockLayout & { readonly mark: bigint } }
+
 /**
  * The function that makes a string literal of a sealed type from its UTF-16
  * units in memory, `String.make_string` for `any`: the variant that the
@@ -399,15 +412,17 @@ export type Maker = {
      * before the units, of which the first `length` are the count of units, low first,
      * and then `unit` bytes for each unit. The header is the length alone, or 8 bytes
      * of which a length of 4 is the first and the other four are zero; a provider that
-     * keeps anything else there has no static block that this says. A literal
-     * with a unit that a unit's bytes do not hold is made by the maker at the start,
-     * as one of a type with no encoding is. */
+     * keeps anything else there has no static block that this says. Where the block
+     * says a `wide` one too, a literal with a unit that a unit's bytes do not hold lies
+     * in a block of that layout, whose count's word has the bit `mark` more. A block holds
+     * at most `most` units, a count that the word holds below that bit. A literal that neither block holds is
+     * made by the maker at the start, as one of a type with no encoding is. */
     readonly encoding?: {
         readonly carrier: 'i64'
         readonly staticTag: bigint
         readonly unitShift: bigint
         readonly shortTags: readonly bigint[]
-        readonly block: { readonly header: bigint, readonly length: bigint, readonly unit: bigint }
+        readonly block: StaticBlock
     }
     readonly variant: string
     readonly module: string

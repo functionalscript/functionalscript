@@ -7,7 +7,7 @@
  *
  * @module
  *
- * @import { ArmOf, Brand, BrandName, Code, CodeParam, Defines, F64, F64c, Fn, Hints, Int, Interface, LoopParamOf, OpName, Param, Parts, Product, Root, Sealed, SealedDef, Signature, Slot, Sum, Term, Type, Typed, TypedTerm } from './types.ts'
+ * @import { ArmOf, BlockLayout, Brand, BrandName, Code, CodeParam, Defines, F64, F64c, Fn, Hints, Int, Interface, LoopParamOf, OpName, Param, Parts, Product, Root, Sealed, SealedDef, Signature, Slot, StaticBlock, Sum, Term, Type, Typed, TypedTerm } from './types.ts'
  * @import { Cells } from '../types/list/types.ts'
  * @import { StringSet } from '../types/string_set/types.ts'
  */
@@ -540,6 +540,22 @@ export const countsBits = (counts, s) => ({ ...s, counts })
  */
 export const rootMark = (root, s) => ({ ...s, root })
 
+/** Whether two layouts of a block are the same. @type {(a: BlockLayout, b: BlockLayout) => boolean} */
+const sameLayout = (a, b) => a.header === b.header && a.length === b.length && a.unit === b.unit
+
+/**
+ * Whether two layouts of the static blocks of an encoding are the same: the block's with its most count, and
+ * the wide one's where either has one.
+ *
+ * @type {(a: StaticBlock, b: StaticBlock) => boolean}
+ */
+export const sameBlock = (a, b) => {
+    const { wide: x } = a
+    const { wide: y } = b
+    return sameLayout(a, b) && a.most === b.most
+        && (x === undefined || y === undefined ? x === y : sameLayout(x, y) && x.mark === y.mark)
+}
+
 /**
  * A parameter the callee owns: `own('v', any)`. A plain `[name, type]` still
  * borrows.
@@ -621,6 +637,34 @@ const collected = parts => f => {
  * @type {<T>(f: (t: Term) => readonly T[]) => (t: Term) => readonly T[]}
  */
 export const collect = collected(terms)
+
+/**
+ * A term with `post` applied to each of its terms, the inner ones first:
+ * `post` takes the term made of the parts it already answered, and the term
+ * that it was.
+ *
+ * @type {(post: (t: Term, was: Term) => Term) => (t: Term) => Term}
+ */
+export const walked = post => {
+    /** @type {(t: Term) => Term} */
+    const go = t => {
+        switch (t[0]) {
+            case 'let': { return post(['let', t[1], go(t[2]), go(t[3])], t) }
+            case 'op': { return post(t[3] === undefined ? ['op', t[1], t[2].map(go)] : ['op', t[1], t[2].map(go), t[3]], t) }
+            case 'call': { return post(['call', t[1], t[2], t[3].map(go)], t) }
+            case 'call_ref': { return post(['call_ref', go(t[1]), t[2].map(go)], t) }
+            case 'make': { return post(['make', t[1].map(([k, x]) => /** @type {const} */ ([k, go(x)]))], t) }
+            case 'field': { return post(['field', go(t[1]), t[2]], t) }
+            case 'variant': { return post(['variant', t[1], t[2], go(t[3])], t) }
+            case 'match': { return post(['match', go(t[1]), t[2].map(([vs, b, x]) => /** @type {const} */ ([vs, b, go(x)]))], t) }
+            case 'block': { return post(['block', t[1], t[2], go(t[3])], t) }
+            case 'loop': { return post(['loop', t[1], t[2].map(([k, type, x]) => /** @type {const} */ ([k, type, go(x)])), go(t[3])], t) }
+            case 'br': { return post(['br', t[1], go(t[2])], t) }
+            default: { return post(t, t) }
+        }
+    }
+    return go
+}
 
 /**
  * Whether a name may be a local's in the passes of ownership: it holds no

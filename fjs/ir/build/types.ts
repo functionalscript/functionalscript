@@ -24,6 +24,8 @@ export type Options = {
     readonly inlineLimit: number
     /** The characters of C, or bytes of WebAssembly, past which a function is lowered again with half its limit, or `null` for the target's own bound. */
     readonly budget: number | null
+    /** The representation of long strings that the program is composed with: the stock one where the arguments do not say. */
+    readonly strings: 'stock' | 'narrow'
     /** How many translation units of C the functions go to, at most, or `null` where the arguments do not say. */
     readonly units: number | null
 }

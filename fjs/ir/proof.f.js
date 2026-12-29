@@ -7,10 +7,34 @@ import { generate } from '../types/array/generate/module.f.js'
 import {
     abs, add, as, asInt, assumed, block, brandOfName, brandWidth, collect, collectTyped, bool, br, call, call_ref, cast, code, code_at, code_bits, codeOf, codeUnit, code_unit_of, compareIn, constant, div, eq, equal, exact, extractsCodeUnits, f64, f64c, false_, field, fits, float, fn,
     fieldName, freshName, get, hint, i, id6, id6_of, if_, inside, int, isCopy, isLocalName, isOwn, isWithin, le, leaves, lends, let_, lit, loop, lt, make, mayFail, match, misuse, mul, n, ne, neg, never, next, not, only, own, return_,
-    definedBy, interfacesOf, release, seal, rootMark, sealed, signature, slot, sqrt, sub, terms, throw_, trap, true_, trunc_sat, u, unit, unit7, unit7_of, unseal, variant, someTerm,
+    definedBy, interfacesOf, release, sameBlock, seal, rootMark, sealed, signature, slot, sqrt, sub, terms, throw_, trap, true_, trunc_sat, u, unit, unit7, unit7_of, unseal, variant, someTerm, walked,
 } from './module.f.js'
 
+/** A term with each `x` read as `y`. */
+const renamed = walked(t => t[0] === 'get' && t[1] === 'x' ? get('y') : t)
+
+/** A term of each kind that holds `v`. @type {(v: Term) => readonly Term[]} */
+const holders = v => [
+    v, let_('a', v, v), add(v, v), trunc_sat(u(8), v), call('self', 'f', [v]), call_ref(v, [v]), make([['a', v]]), field(v, 'a'),
+    variant(bool, 'true', v), match(v, [[null, null, v]]), block('l', f64, v), loop('l', [['i', f64, v]], v), br('l', v),
+]
+
 export const proof = {
+    // two layouts of an encoding's static blocks are the same part for part: the block's, and the wide one's
+    // where either has one
+    sameBlock: () => {
+        const block = /** @type {const} */ ({ header: 8n, length: 4n, unit: 1n, most: 0xFFFFn })
+        const wide = /** @type {const} */ ({ header: 4n, length: 4n, unit: 2n, mark: 0x8000_0000n })
+        assert(sameBlock(block, { ...block }))
+        assert(sameBlock({ ...block, wide }, { ...block, wide: { ...wide } }))
+        for (const other of [{ ...block, header: 4n }, { ...block, length: 8n }, { ...block, unit: 2n }, { ...block, most: 0xFFFEn }, { ...block, wide }]) {
+            assert(!sameBlock(block, other))
+            assert(!sameBlock(other, block))
+        }
+        for (const other of [{ ...wide, header: 8n }, { ...wide, length: 8n }, { ...wide, unit: 1n }, { ...wide, mark: 1n }]) {
+            assert(!sameBlock({ ...block, wide }, { ...block, wide: other }))
+        }
+    },
     types: () => {
         assert(equal(u(8), int(0n, 0xffn)))
         assert(equal(i(8), int(-0x80n, 0x7fn)))
@@ -166,6 +190,13 @@ export const proof = {
         assertEq(collectTyped(([, x]) => x[0] === 'call' ? [x[2]] : x[0] === 'let' ? [x[1]] : [])(typed).join(), 'a,f,g,h')
         assert(equal(freshName(x => x !== 'a0' && x !== 'a1', k => `a${k}`, 0), ['a2', 3]))
         assert(equal(freshName(() => true, k => `a${k}`, 5), ['a5', 6]))
+    },
+    // Each `x` of every kind of term is read as `y`, the inner terms first, and a term is told with what it was.
+    walked: () => {
+        assert(equal(holders(get('x')).map(renamed), holders(get('y'))))
+        const kept = br('l', get('x'))
+        assert(equal(walked((t, was) => was === kept ? t : was)(kept), kept))
+        assertEq(walked((_, was) => was === kept ? get('it') : was)(block('l', f64, kept))[0], 'block')
     },
     // The terms that a term holds, in their order, and the typed terms in the same places of a typed term.
     parts: () => {
