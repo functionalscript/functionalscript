@@ -478,7 +478,9 @@ cmp compiler.wasm self.wasm
 The two files are the same bytes, so the binary that runs is the fixed
 point of its own build. To C, without `--target`, the 75 files are those
 that Node writes. It holds on three configurations, one run each, all
-release builds with the default inline limit, on Node 26.15.1 and 4 cores:
+release builds with the default inline limit, on Node 26.15.1 and 4 cores.
+The build now takes the narrow strings where its arguments do not say, so
+for a row of the stock ones both builds take `--strings stock`:
 
 | Revision | Strings | Bytes | SHA-256 | To WASM | Peak |
 |---|---|---|---|---|---|

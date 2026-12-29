@@ -877,7 +877,6 @@ time where strings are short or joined: `join` 1.2 of the stock's, `+` of
 short texts 1.2, building many short texts that stay 1.4, against 0.7 for
 long comparisons and for a kept long text 0.6.
 
-
 ## Step 5, as built in part
 
 Each component states its claim once, in a module of its own that
@@ -985,7 +984,7 @@ Where each stands on 2026-12-28.
 | 5 | merged in part, #5027, as described above | pass | `box` split; `kind` and the literal encoding from claims |
 | 6 | merged, #5041 | pass | nothing |
 | 7 | merged, #5049 | pass | nothing |
-| 8 | merged, #5060, #5065, #5084 | pass: architecture, F1 to F4 closed; the hosts' reading of narrow units in place accepted on 2026-12-28 | the narrow strings by default, a pull request of its own |
+| 8 | merged, #5060, #5065, #5084 | pass: architecture, F1 to F4 closed; the hosts' reading of narrow units in place, the narrow form made fast and the default accepted on 2026-12-28 | nothing; the narrow strings are the default of `build` |
 
 ## Related
 
