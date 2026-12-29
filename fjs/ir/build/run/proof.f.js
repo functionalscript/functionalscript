@@ -65,8 +65,9 @@ const entryOf = ({ root }, command) => {
     return at.map(utf8ToString).join('')
 }
 
-/** @type {(command: string) => string} */
-const make = command => `make -s -C .fjs-ir/${command} -j3 LTO= IMAGE= CFLAGS=-O1`
+/** @type {(command: string, cc?: string) => string} */
+const make = (command, cc = 'CC=$(if $(shell command -v clang 2>/dev/null),clang,cc) ') =>
+    `make -s -C .fjs-ir/${command} -j3 ${cc}LTO= IMAGE= CFLAGS=$(if $(CLANG),-O2,-O1)`
 
 /** @type {(command: string, packageRoot?: string) => string} */
 const program = (command, packageRoot = './') => `env FJS_PACKAGE_ROOT=${packageRoot} .fjs-ir/${command}/program`
@@ -93,6 +94,11 @@ export const proof = {
             'export const main = options => testModules([["./dir/a b.f.js", p0], ["./dir/b.f.js", p1]])(options)',
             '',
         ].join('\n'))
+    },
+    // The compiler that the environment names is left to `make`, which reads it there.
+    compiler: () => {
+        const [state, spawned] = ran(['test'], { fjs, dir: proofs }, undefined, { CC: 'gcc' })
+        assertEq(spawned[0], make('test', ''), state.stderr)
     },
     none: () => {
         const [state, spawned, code] = ran(['test'], {})
