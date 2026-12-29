@@ -1796,6 +1796,20 @@ export const proof = {
         assert(second.includes('    fjsc_996_s996 = ') && third.startsWith('2(void) {\n    fjsc_997_s997 = '), text)
         assert(third.endsWith('\n}\n\nvoid fjs_init(void) {\n    fjsp_0();\n    fjsp_1();\n    fjsp_2();\n}\n'), third)
     },
+    // A function of more C than 100,000 characters asks clang to make it small, before its head; its prototype and a smaller one say nothing.
+    // The locals' long names make it large with few nested `let`s, each of which takes stack of the checker.
+    large: () => {
+        const long = 'x'.repeat(200)
+        /** @type {(count: number) => string} */
+        const sum = count => body({
+            imports: [],
+            functions: [['f', fn([['x', f64]], f64, x => generate(count, i => i).reduce((y, i) => let_(`t${i}_${long}`, add(x, x), y), x))]],
+            exports: ['f'],
+        })
+        const text = sum(400)
+        assert(text.length > 100_000 && text.startsWith('__attribute__((const)) double fjs_f(double p0_x);\n\nFJSH_LARGE double fjs_f(double p0_x) {\n'), text.slice(0, 200))
+        assert(!sum(150).includes('FJSH_LARGE'))
+    },
     // The spaces before a line stop at 32, however deep the arm that it is in: a chain of arms has as many characters
     // more with each arm.
     indented: () => {

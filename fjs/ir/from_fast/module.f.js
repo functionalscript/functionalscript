@@ -51,6 +51,7 @@ import { contains, fromValues as stringSet } from '../../types/string_set/module
 import { empty as noRefs } from '../../types/ref_map/module.f.js'
 import { literals } from './literals/module.f.js'
 import { valueExports } from './values/module.f.js'
+import { leftLazy, withoutLazy } from './lazies/module.f.js'
 import { forOfLoops } from '../../edag/to_fast/source/for_of/module.f.js'
 import { apart } from './apart/module.f.js'
 import { represent } from './d1/bodies/module.f.js'
@@ -264,7 +265,7 @@ const statement = (lowerValue, lowerBlock, scope, s, tail, rest) => {
     switch (s[0]) {
         case 'define': {
             const [, b, v, kind] = s
-            if (kind === 'lazy') { return no('a lazy definition is not in this slice') }
+            if (kind === 'lazy') { return no(leftLazy) }
             // A function is inlined where it is called. The statements of the blocks around it stand where it is defined.
             const [around, f] = unwrapped(v)
             if (f instanceof Array && f[0] === 'function') {
@@ -301,7 +302,7 @@ const statement = (lowerValue, lowerBlock, scope, s, tail, rest) => {
                 if (results.length === 1) { return bind(scope, results[0], framedRecord(scope, results[0], choice(lowerValue, lowerBlock, scope, c, a, b, ['value'])), rest) }
                 /** Where an arm yields, a record of the results' values, which it binds as the arms' tail does. @type {_Tail} */
                 const made = ['rest', results, next => mapOk(/** @type {(xs: readonly Term[]) => Term} */ (xs => make(xs.map((x, j) => /** @type {const} */ ([`${j}`, x])))))(withoutType(values(lowerValue, next, results.map(r => /** @type {Value} */ (['ref', r]))))), ['value']]
-                const x = choiceOf(lowerValue, scope, c, s => lowerBlock(lowerValue, s, a, made), s => lowerBlock(lowerValue, s, b, made))
+                const x = choiceOf(lowerValue, scope, c, s => lowerBlock(lowerValue, s, a, made), s => lowerBlock(lowerValue, s, b, made), true)
                 return x[0] === 'error' ? x : bindTerm(knowing(scope, x), x[1], (next, name) => bindAll(next, results, results.map((_, j) => field(get(name), `${j}`)), rest), typeHint(x))
             }
             if (results.length !== 1 || breaks(a) || breaks(b)) {
@@ -1841,7 +1842,8 @@ const lowerLoops = (signatures, runtime, plain) => ({ statements, exit }, import
 }
 
 /**
- * {@link lowerLoops} over the FAST
+ * {@link lowerLoops} over the FAST with no lazy definition
+ * ([`withoutLazy`](./lazies/module.f.js)),
  * whose source `for…of` folds are loops again: the source writer's
  * recovery ([`forOfLoops`](../../edag/to_fast/source/for_of/module.f.js))
  * turns each `tryFold` of the compiler's canonical shape into a loop over
@@ -1856,7 +1858,7 @@ export const lowerMade = (signatures, runtime = null) => (fast, imports = []) =>
     const typed = stringSet(Object.keys(signatures))
     // Only a program exports what the table does not name, and so a value.
     const module = runtime?.l1 === undefined ? fast : valueExports(k => contains(k)(typed))(fast)
-    return lowerLoops(signatures, runtime, false)(apart(forOfLoops(module)), imports)
+    return lowerLoops(signatures, runtime, false)(apart(forOfLoops(withoutLazy(module))), imports)
 }
 
 /**

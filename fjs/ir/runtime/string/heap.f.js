@@ -40,7 +40,7 @@
 import { assertOk } from '../../../asserts/module.f.js'
 import { memory, ref, string } from '../../l0/module.f.js'
 import {
-    add, and, assumed, call, codeUnit, code_unit_of, eq, extractsCodeUnits, false_, fn, hint, if_, int, le, let_, loop, lt, make, misuse, n, next, or, seal, shl, shr, sub,
+    add, and, assumed, call, codeUnit, code_unit_of, eq, extractsCodeUnits, false_, fn, hint, if_, int, le, lends, let_, loop, lt, make, misuse, n, next, or, seal, shl, shr, sub,
     trap, u, unit, unseal,
 } from '../../module.f.js'
 import { definesOf, hookNames, hostKinds, stringNibbles, withHeap as anyWithHeap, wordTests } from '../any/module.f.js'
@@ -259,8 +259,8 @@ export const withHeapOf = (rep, made = {}) => {
             // A unit as it is a code unit: every 16-bit unit is one (no-Rust 7e5).
             ['unit_of', extractsCodeUnits(fn([['c', u(16)]], codeUnit, c => code_unit_of(c)))],
             // The string of one unit, a short box: L0's `from_unit` in the IR, so no string of the host's is made
-            // (no-Rust 7e5).
-            ['from_unit', fn([['c', u(16)]], string, c => short(call('self', 'unit_of', [c])))],
+            // (no-Rust 7e5). The box holds no block, so it is lent: a caller that only reads it drops nothing.
+            ['from_unit', lends(fn([['c', u(16)]], string, c => short(call('self', 'unit_of', [c]))))],
             ['length', fn([['s', string]], index, s => let_('b', unseal(s), b =>
                 if_(isShortBits(b), byTag(b, tag => n(BigInt(allTags.indexOf(tag))), assumed('not a value')),
                     if_(rep.isBlock(b), call('self', 'block_length', [checked(b)]), assumed('not a value')))))],

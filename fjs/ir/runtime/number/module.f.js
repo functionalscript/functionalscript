@@ -10,7 +10,10 @@
  * `numberToString` writes decimal digits of a safe integer (`|n| ≤ 2^53`);
  * other finite values use Ryu interval reduction with exact decimal scaling.
  * `stringToNumber` trims ECMA whitespace and reads a safe decimal integer
- * or `Infinity` directly. Longer inputs compare against exact binary midpoints.
+ * or `Infinity` directly. Other decimal inputs multiply their first 19 digits
+ * by a power of ten kept in 64 bits, whose known error leaves one or two
+ * candidates; between two, one comparison with their exact binary midpoint
+ * decides.
  *
  * @module
  *
@@ -19,6 +22,7 @@
  */
 
 import { assertOk } from '../../../asserts/module.f.js'
+import { abs as magnitude, bitLength } from '../../../types/bigint/module.f.js'
 import { string } from '../../l0/module.f.js'
 import {
     abs, add, and, bool, call, canon, code_unit_of, div, eq, exact, f64, field, float, fn, from_bits, if_, int, le, let_, lit, loop, lt, make, misuse, mul, n, ne, neg, next, or, rem, seal, shl, shr, sqrt, sub, to_bits, trunc_sat, u, xor,
@@ -43,6 +47,7 @@ export const aloneRows = ['numberRemainder', 'numberShiftRight', 'numberShiftLef
 export const heapNames = [
     'numberToString', 'stringToNumber', 'stringEqual', 'stringBefore', 'num_int_string',
     'num_times', 'num_scale', 'num_prefix', 'num_tail', 'num_bound', 'num_reduce', 'num_interval', 'num_body', 'num_render', 'num_float',
+    'num_fine', 'num_coarse', 'num_high', 'num_round', 'num_nearest',
     'num_above', 'num_search', 'num_exponent', 'num_decimal_end', 'num_decimal', 'num_radix', 'num_general',
     'num_trim_lo', 'num_trim_hi', 'num_is_infinity', 'num_digits_f64',
 ]
@@ -221,6 +226,42 @@ const smallExp = x => let_('bounded', x, y =>
     if_(lt(y, n(-1200n)), misuse('not a value'), if_(lt(n(1200n), y), misuse('not a value'), y)))
 
 const scaleType = int(-1200n, 1200n)
+
+/** The high bit of a word, and the bits below it. */
+const TOP = SIGN
+const LOW63 = /** @type {const} */ (0x7FFF_FFFF_FFFF_FFFFn)
+
+/** A word below {@link TOP}, doubled. @type {(x: Term) => Term} */
+const doubled = x => shl(and(x, n(LOW63)), n(1n))
+
+/** Whether a word is below {@link TOP}, as 0 or 1. @type {(x: Term) => Term} */
+const under = x => flag(lt(x, n(TOP)))
+
+/** A word of {@link TOP} / 2 or more, doubled where it is below {@link TOP}. @type {(x: Term) => Term} */
+const topped = x => if_(lt(x, n(TOP)), doubled(x), x)
+
+/** The 64 leading bits of `10^e`, rounded down. @type {(e: bigint) => Term} */
+const power = e => {
+    const p = 10n ** magnitude(e)
+    const len = bitLength(p)
+    return n(e < 0n ? (1n << (len + 63n)) / p : (p << 64n) >> len)
+}
+
+/** The binary exponent of `10^e`, `floor(e * log2(10))`, exact for `e` from -364 to 308. @type {(e: Term) => Term} */
+const log2of10 = e => sub(div(add(mul(e, n(217_706n)), n(1300n << 16n)), n(0x1_0000n)), n(1300n))
+
+/** How many powers from `10^0` on 64 bits hold exactly. */
+const FINE = /** @type {const} */ (28)
+
+/** The least power that the table of every {@link FINE}th power holds: `10^-364`. */
+const COARSE = /** @type {const} */ (-364n)
+
+/** `item(i)` of an index `i` from `first` to below `end`, found by halves. @type {(item: (i: number) => Term) => (first: number, end: number, i: Term) => Term} */
+const pick = item => (first, end, i) => {
+    const middle = (first + end) >> 1
+    return middle === first ? item(first)
+        : if_(lt(i, n(BigInt(middle))), pick(item)(first, middle, i), pick(item)(middle, end, i))
+}
 
 /** @type {(x: Term) => Term} */
 const low60 = x => and(x, n(0xfff_ffff_ffff_ffffn))
@@ -532,17 +573,70 @@ export const functionsOf = rep => (_block) => [
                                             let_('b', if_(lt(i, len), read(rep, q, prev(at(sub(len, i)))), n(0n)), b =>
                                                 if_(eq(a, b), next('compare', [['i', inc(i)]]), lt(b, a)))))))))))))],
 
-    // Positive binary64 bit patterns are ordered. Find the first bin whose
-    // upper boundary admits this input. Infinity is the final sentinel.
-    ['num_search', fn([['buf', u(32)], ['point', scaleType]], f64, (buf, point) =>
-        let_('scratch', call('self', 'dec_string', [n(800n)]), scratch =>
-            let_('q', rep.writable(scratch), q =>
-                loop('search', [['lo', u(63), n(0n)], ['hi', u(63), n(INF_BITS)]], (lo, hi) =>
-                    if_(eq(lo, hi), from_bits(lo),
-                        let_('mid', shr(add(lo, hi), n(1n)), mid =>
-                            if_(num('above', q, buf, point, mid),
-                                next('search', [['lo', and(add(mid, n(1n)), n(0x7fff_ffff_ffff_ffffn))], ['hi', hi]]),
-                                next('search', [['lo', lo], ['hi', mid]]))))))))],
+    // The powers of ten: `10^i`, exact, and `10^(28 i - 364)`, rounded down.
+    ['num_fine', fn([['i', int(0n, BigInt(FINE - 1))]], u(64), i => pick(k => power(BigInt(k)))(0, FINE, i))],
+    ['num_coarse', fn([['i', int(0n, 23n)]], u(64), i => pick(k => power(COARSE + BigInt(k * FINE)))(0, 24, i))],
+
+    // The high 64 bits of the product of two words.
+    ['num_high', fn([['a', u(64)], ['b', u(64)]], u(64), (a, b) =>
+        let_('a0', and(a, n(U32)), a0 => let_('a1', shr(a, n(32n)), a1 =>
+            let_('b0', and(b, n(U32)), b0 => let_('b1', shr(b, n(32n)), b1 =>
+                let_('s', add(mul(a1, b0), shr(mul(a0, b0), n(32n))), s =>
+                    let_('t', add(mul(a0, b1), and(s, n(U32))), t =>
+                        add(add(mul(a1, b1), shr(s, n(32n))), shr(t, n(32n))))))))))],
+
+    // The bits of the binary64 nearest to x * 2^(be - 1085), ties to even. x is 2^62 or
+    // more, so be is the biased exponent of a normal answer, and one below 1 drops more
+    // bits. A carry out of the significand goes into the exponent by itself.
+    ['num_round', fn([['x', int(0n, TOP + 38n)], ['be', int(-52n, 2046n)]], u(63), (x, be) =>
+        let_('d', if_(lt(be, n(1n)), sub(n(11n), be), n(10n)), d =>
+            let_('top', shr(x, d), top =>
+                let_('rest', and(x, sub(shl(n(1n), d), n(1n))), rest =>
+                    let_('half', shl(n(1n), sub(d, n(1n))), half =>
+                        add(add(shl(if_(lt(be, n(1n)), n(0n), sub(be, n(1n))), n(52n)), top),
+                            flag(if_(eq(rest, half), odd(top), lt(half, rest)))))))))],
+
+    // Positive binary64 bit patterns are ordered. Find, from `lo` to `hi`, the first bin
+    // whose upper boundary admits this input. Infinity is the final sentinel.
+    ['num_search', fn([['buf', u(32)], ['count', u(31)], ['point', scaleType], ['first', u(63)], ['last', u(63)]], f64, (buf, count, point, first, last) =>
+        if_(eq(first, last), from_bits(first),
+            let_('pad', loop('pad', [['j', u(31), count]], j =>
+                if_(lt(j, n(801n)), let_('w', put(rep, buf, j, n(0n)), () => next('pad', [['j', inc(j)]])), j)), () =>
+                let_('scratch', call('self', 'dec_string', [n(800n)]), scratch =>
+                    let_('q', rep.writable(scratch), q =>
+                        loop('search', [['lo', u(63), first], ['hi', u(63), last]], (lo, hi) =>
+                            if_(eq(lo, hi), from_bits(lo),
+                                let_('mid', shr(add(lo, hi), n(1n)), mid =>
+                                    if_(num('above', q, buf, point, mid),
+                                        next('search', [['lo', and(add(mid, n(1n)), n(LOW63))], ['hi', hi]]),
+                                        next('search', [['lo', lo], ['hi', mid]]))))))))))],
+
+    // The binary64 of the `count` digits of buf, a point before 10^`point`. Take the first
+    // 19 digits as an integer: the value is m * 10^q, or between it and (m + 1) * 10^q
+    // where more digits follow. Of w = m * 2^s, what follows m adds less than 2^s, 16 at
+    // most, or nothing. Each product rounds down by less than 1, the rounded power of the
+    // second adds less than 1, and a shift doubles the error so far: ((e + 1) * 2 + 2) * 2
+    // at most in all, of e that follows m. x is half of the last product, so the value is
+    // below x + 6, or below x + 38 where digits follow, and the search is between the two.
+    ['num_nearest', fn([['buf', u(32)], ['count', u(31)], ['point', int(-323n, 309n)]], f64, (buf, count, point) =>
+        let_('m', loop('first', [['j', u(5), n(0n)], ['fm', u(64), n(0n)]], (j, fm) =>
+            if_(lt(j, n(19n)), next('first', [['j', add(j, n(1n))],
+                ['fm', add(mul(low60(fm), n(10n)), if_(lt(j, count), and(read(rep, buf, j), n(0xfn)), n(0n)))]]), fm)), m =>
+            let_('w', loop('norm', [['wm', u(64), m], ['ws', int(0n, 4n), n(0n)]], (wm, ws) =>
+                if_(le(n(TOP), wm), make([['wm', wm], ['ws', ws]]),
+                    if_(lt(ws, n(4n)), next('norm', [['wm', doubled(wm)], ['ws', add(ws, n(1n))]]), misuse('not a value')))), w =>
+                let_('i', sub(sub(point, n(19n)), n(COARSE)), i =>
+                    let_('f', rem(i, n(BigInt(FINE))), f => let_('c', div(i, n(BigInt(FINE))), c =>
+                        let_('a', num('high', field(w, 'wm'), num('fine', f)), a =>
+                            let_('b', num('high', topped(a), num('coarse', c)), b =>
+                                let_('x', shr(topped(b), n(1n)), x =>
+                                    // The value is x * 2^(be - 1085): 1085, 1 for the half and 128 for the products, less 63 for each power.
+                                    let_('be', sub(sub(sub(add(add(log2of10(f), log2of10(add(mul(c, n(BigInt(FINE))), n(COARSE)))), n(1088n)), field(w, 'ws')), under(a)), under(b)), be =>
+                                        // About half of the least subnormal or below, the exact comparison answers.
+                                        if_(lt(be, n(-52n)), num('search', buf, count, point, n(0n), n(1n)),
+                                            if_(lt(n(2046n), be), bits(INF_BITS),
+                                                num('search', buf, count, point, num('round', x, be),
+                                                    num('round', add(x, if_(lt(n(19n), count), n(38n), n(6n))), be))))))))))))))],
 
     // Saturation past the longest possible input prevents an exponent
     // overflow while still checking every trailing character.
@@ -560,9 +654,7 @@ export const functionsOf = rep => (_block) => [
                 if_(eq(count, n(0n)), lit(f64, 0),
                     let_('k', if_(minus, sub(point, power), add(point, power)), k =>
                         if_(lt(k, n(-323n)), lit(f64, 0), if_(lt(n(309n), k), bits(INF_BITS),
-                            let_('pad', loop('pad', [['j', u(31), count]], j =>
-                                if_(lt(j, n(801n)), let_('w', put(rep, buf, j, n(0n)), () => next('pad', [['j', inc(j)]])), j)),
-                            () => num('search', buf, k))))))))],
+                            num('nearest', buf, count, k)))))))],
 
     // Retain 800 significant decimal places and one sticky digit. Every
     // binary64 midpoint terminates before that digit, including 2^-1075.

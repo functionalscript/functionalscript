@@ -39,7 +39,8 @@
 import { assert, assertNotNullish } from '../../../asserts/module.f.js'
 import { isSpread } from '../../../js/ast/module.f.js'
 import { children, countNodes, foldNodes, mapBlocks, mapOwnBlocks, mapOwnValues, mapValues } from '../../../js/ast/control/module.f.js'
-import { after, declared } from '../../../js/ast/unique/module.f.js'
+import { idFrom } from '../../../js/ast/by_id/module.f.js'
+import { after, declared, renamed } from '../../../js/ast/unique/module.f.js'
 import { prepend } from '../../../types/list/module.f.js'
 import { toArray } from '../../../types/list/alt/module.f.js'
 import { empty, mapEntries, mapGet, mapSet, size } from '../../../types/map/module.f.js'
@@ -187,28 +188,6 @@ const copyable = block => {
     return true
 }
 
-/**
- * A block that holds neither a loop nor a function, with the bindings
- * `from` renamed `to`, where it declares them and where it reads them.
- *
- * @type {(from: readonly BindingId[], to: readonly BindingId[]) => (block: Block) => Block}
- */
-const renamed = (from, to) => {
-    const names = from.reduce((m, id, k) => mapSet(m, id, to[Number(k)]), /** @type {PersistentMap<BindingId, BindingId>} */ (empty))
-    /** @type {(id: BindingId) => BindingId} */
-    const name = id => mapGet(names, id) ?? id
-    /** @type {(s: Statement) => Statement} */
-    const statement = s => {
-        assert(s[0] !== 'loop')
-        return s[0] === 'define' ? ['define', name(s[1]), s[2], s[3]]
-            : s[0] === 'if' ? ['if', s[1].map(name), s[2], s[3], s[4]]
-                : ['block', s[1].map(name), s[2]]
-    }
-    const declarations = mapBlocks(({ statements, exit }) => ({ statements: statements.map(statement), exit }))
-    const readings = mapValues(v => v instanceof Array && v[0] === 'ref' ? ['ref', name(v[1])] : v)
-    return block => declarations(readings(block))
-}
-
 /** How a block ends, where its rest may move under conditions: the rest yields nothing or leaves a loop, or it hands on one value. @type {(exit: Exit) => 'statement' | 'value' | null} */
 const endOf = exit => exit[0] === 'break' || exit[0] === 'continue' ? 'statement'
     : exit[0] === 'return' || exit[0] === 'throw' ? 'value'
@@ -256,7 +235,7 @@ const moved = (base, uses, { statements, exit }, index) => {
     /** The copy of the rest for the array of a number. @type {(k: number) => Block} */
     const copy = k => {
         const to = from.map((_, i) => first + k * from.length + i)
-        const own = renamed(from, to)(rest)
+        const own = renamed(idFrom(from.map((id, i) => [id, to[Number(i)]])), null)(rest)
         return {
             statements: [['define', to[0], ['array', leaves[Number(k)]], 'required'], ...own.statements],
             exit: end === 'statement' ? own.exit : ['yield', [valueOf(own.exit)]],
