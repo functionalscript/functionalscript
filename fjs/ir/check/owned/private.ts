@@ -87,9 +87,10 @@ export type _Seq = {
 }
 
 /** Where a term stands: the name and the result of its function, or the name and the type of its constant, the module's signatures, the interfaces, and the locals and labels in scope. */
-export type _Env = View & {
+export type _Env = {
     readonly name: string
     readonly result: Type
+    readonly view: View
     readonly locals: OrderedMap<_Local>
     readonly labels: OrderedMap<_Label>
     /** The slot mark of the function whose body the term is in, `null` in any other function and in a constant. */

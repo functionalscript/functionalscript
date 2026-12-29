@@ -4,7 +4,7 @@
 
 import { assert, assertEq } from '../../asserts/module.f.js'
 import { f64, product, sealed, signature, u } from '../module.f.js'
-import { definitionOf, holds, interfacesView, isCounted, moduleView, signatureOf } from './module.f.js'
+import { definitionOf, holds, isCounted, moduleView, signatureOf } from './module.f.js'
 
 /** @type {SealedDef} */
 const any = { variants: ['number', 'string'], copy: ['number'], kind: 'kind', carrier: 'i64' }
@@ -21,12 +21,15 @@ const host = {
 
 const view = moduleView({ imports: [['Host', host]], defines: { name: 'Own', types: [['cell', { variants: ['a'], kind: 'tag', carrier: 'i32' }]] }, functions: [['tag', signature([], u(1))], ['f', signature([], f64)]] })
 
+/** Whether a value of a type holds a counted value of the module. */
+const holdsIn = holds(view)
+
 export const proof = {
     // A type's definition, of an interface that the module imports or of the one that it defines.
     definitionOf: () => {
-        assertEq(definitionOf(view.imports, sealed('Host', 'any')), any)
-        assertEq(definitionOf(view.imports, sealed('Own', 'cell')).kind, 'tag')
-        assertEq(definitionOf(interfacesView([['Host', host]]), sealed('Host', 'flag')), flag)
+        assertEq(definitionOf(view, sealed('Host', 'any')), any)
+        assertEq(definitionOf(view, sealed('Own', 'cell')).kind, 'tag')
+        assertEq(definitionOf(view, sealed('Host', 'flag')), flag)
     },
     // A function's signature, of the module's own or of an interface: the one that the module defines has only what its types name.
     signatureOf: () => {
@@ -36,17 +39,16 @@ export const proof = {
     },
     // A type is counted where a variant that it may hold is not copy.
     isCounted: () => {
-        assert(isCounted(view.imports, sealed('Host', 'any')))
-        assert(!isCounted(view.imports, ['sealed', 'Host', 'any', ['number']]))
-        assert(!isCounted(view.imports, sealed('Host', 'flag')))
-        assert(!isCounted(view.imports, f64))
+        assert(isCounted(view, sealed('Host', 'any')))
+        assert(!isCounted(view, ['sealed', 'Host', 'any', ['number']]))
+        assert(!isCounted(view, sealed('Host', 'flag')))
+        assert(!isCounted(view, f64))
     },
     // A product holds a counted value where a field does, at any depth.
     holds: () => {
-        const h = holds(view.imports)
-        assert(h(sealed('Host', 'any')))
-        assert(h(product([['x', f64], ['y', product([['z', sealed('Host', 'any')]])]])))
-        assert(!h(product([['x', f64], ['y', sealed('Host', 'flag')]])))
-        assert(!h(f64))
+        assert(holdsIn(sealed('Host', 'any')))
+        assert(holdsIn(product([['x', f64], ['y', product([['z', sealed('Host', 'any')]])]])))
+        assert(!holdsIn(product([['x', f64], ['y', sealed('Host', 'flag')]])))
+        assert(!holdsIn(f64))
     },
 }

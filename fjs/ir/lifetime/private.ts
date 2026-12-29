@@ -73,8 +73,9 @@ export type _Frame = {
  * constant binds, so that no new name takes one, and the locals and the
  * regions in scope.
  */
-export type _Env = View & {
+export type _Env = {
     readonly fn: string
+    readonly view: View
     /** The name of the sealed types that the module defines, whose hooks it calls on their bits, or `null`. */
     readonly own: string | null
     /** The constants that the module guards, whose reads keep their place. */
