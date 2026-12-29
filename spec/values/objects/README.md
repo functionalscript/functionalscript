@@ -192,21 +192,22 @@ instead: `{ '-Infinity': 1 }` or `{ [-Infinity]: 1 }`, both with the key
 
 ### Number Literal Keys
 
-A Number literal property name uses the same lowering as its computed form:
-`{ 0x70: 'a' }` is `{ [0x70]: 'a' }`.
+Numeric literal keys are equivalent to their computed forms: `{ 0x70: 'a' }` is
+`{ [0x70]: 'a' }`. During object construction, their numeric values are converted
+to string property names, as in JavaScript. Any number spelling may be a key:
 
-- The literal's numeric value, `112`, remains the key operand in FAST and EDAG;
-  object construction converts it to the property name `"112"`.
-- Decimal, hexadecimal, binary, exponent and numeric separator forms use the same
-  number reader as a value.
-- Graph outputs may write the key in brackets; value outputs write `"112"`.
+| Source | Property name |
+|--------|---------------|
+| `{ 0x70: 'a' }` | `"112"` |
+| `{ 1.50: 'a' }` | `"1.5"` |
+| `{ 1e3: 'a' }` | `"1000"` |
 
 The members keep their evaluation order and duplicate-key behavior:
 `{ 0x70: 'a', 112: 'b', "112": 'c' }` has one property, `"112": 'c'`. An earlier
 member's value is still evaluated even when a later key overwrites it.
 
-A BigInt literal property name is not supported yet. A signed key uses the
-computed form: `{ [-1]: true }`.
+A negative key is written in computed form, `{ [-1]: true }`, since `-1` is an
+expression, not a literal.
 
 ## The `__proto__` Key
 
