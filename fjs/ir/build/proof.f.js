@@ -55,10 +55,10 @@ export const proof = {
         const [state, code] = built(identity, ['--units', '2'])
         assertEq(code, 0, state.stderr)
         const files = names(state)
-        for (const name of ['program.internal.h', 'program.c', 'program.1.c', 'program.2.c', 'program.h', 'host.h', 'effects.h', 'copies.h', 'host.c', 'effects.c', 'copies.c', 'main.c', 'Makefile']) {
+        for (const name of ['program.internal.h', 'program.c', 'program.1.c', 'program.2.c', 'program.h', 'host.h', 'effects.h', 'copies.h', 'image.h', 'host.c', 'effects.c', 'copies.c', 'image.c', 'main.c', 'Makefile']) {
             assert(files.includes(name), name)
         }
-        assertEq(files.length, 13)
+        assertEq(files.length, 15)
         assertEq(state.stderr, ['L1', 'read', 'FAST', 'lower', 'lifetime', 'check', 'assume', 'ready', 'C', 'write'].map(x => `build: ${x}\n`).join(''))
     },
     // A release build has none of the tests that the runtime makes of its own data; `--checked` keeps them.

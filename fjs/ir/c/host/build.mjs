@@ -24,7 +24,7 @@
  * @import { BuildOptions } from './types.ts'
  */
 import { spawn, spawnSync } from 'node:child_process'
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { mkdtempSync, readdirSync, renameSync, rmSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { basename, isAbsolute, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -33,7 +33,7 @@ import { isUnitName } from '../module.f.js'
 const host = fileURLToPath(new URL('.', import.meta.url))
 
 /** The files of the host of a CLI program. */
-const parts = ['host.c', 'effects.c', 'copies.c', 'main.c'].map(x => join(host, x))
+const parts = ['host.c', 'effects.c', 'copies.c', 'image.c', 'main.c'].map(x => join(host, x))
 
 /**
  * Where the program's memory begins, as [`makefile`](./makefile/module.f.js)
@@ -84,6 +84,20 @@ const ltoFlags = (cc, jobs) => {
 const profileLink = process.platform === 'darwin' ? [] : ['-Wl,-mllvm,-import-hot-multiplier=3']
 
 /**
+ * Runs the program at `exe` once, where it can keep its constants at the
+ * end of its own file ([image.h](./image.h)): on Linux. One whose constants
+ * throw stays as it is, and throws as it starts.
+ *
+ * @type {(exe: string) => void}
+ */
+const keepConstants = exe => {
+    if (process.platform !== 'linux') { return }
+    const image = `${resolve(exe)}.image`
+    const { status } = spawnSync(resolve(exe), { stdio: 'ignore', env: { ...process.env, FJS_IMAGE: image } })
+    if (status === 0) { renameSync(image, exe) } else { rmSync(image, { force: true }) }
+}
+
+/**
  * Builds the program in `dir`: the time that each file took to compile, in
  * milliseconds, the longest first.
  *
@@ -111,6 +125,7 @@ export const build = async (dir, { cc = 'clang', out = join(dir, 'program'), job
             }
         }))
         await run(cc, [...all, ...link, ...objects, '-o', exe, '-lm', '-lpthread'])
+        keepConstants(exe)
         return times.sort(([, a], [, b]) => b - a)
     }
     if (pgo === undefined) { return make(out, []) }

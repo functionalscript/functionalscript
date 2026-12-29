@@ -1349,6 +1349,47 @@ const initText = (env, constants, known) => {
     ].join('\n\n')
 }
 
+/** The heads of the functions of {@link imageText}. */
+const imageHeads = /** @type {const} */ (['uint32_t fjss_size(void)', 'uint32_t fjss_save(uint8_t *to)', 'void fjss_load(uint32_t pages, const uint8_t *from)'])
+
+/**
+ * The functions by which a host keeps what the program holds between two
+ * processes, beside the memory itself: `fjss_size`, the bytes of its
+ * statics together; `fjss_save`, which writes them and answers the pages of
+ * the memory; and `fjss_load`, which stands in place of `fjs_start` and
+ * `fjs_init`: it reserves a memory of so many pages, all zeros, which the
+ * host then fills, and sets the statics. Each static is copied by its value:
+ * no code takes its address, so a C compiler still knows that no write to
+ * the memory changes it.
+ *
+ * @type {(state: readonly string[]) => string}
+ */
+const imageText = state => {
+    const names = state.map(x => x.slice(x.lastIndexOf(' ') + 1))
+    const [size, save, load] = imageHeads
+    return [
+        ['struct fjss_state {', ...state.map(x => `    ${x};`), '};'].join('\n'),
+        `${size} {\n    return sizeof(struct fjss_state);\n}`,
+        [
+            `${save} {`,
+            '    struct fjss_state s;',
+            '    memset(&s, 0, sizeof s);',
+            ...names.map(x => `    s.${x} = ${x};`),
+            '    memcpy(to, &s, sizeof s);',
+            '    return fjsm_pages;',
+            '}',
+        ].join('\n'),
+        [
+            `${load} {`,
+            '    fjsm_reserve(pages);',
+            '    struct fjss_state s;',
+            '    memcpy(&s, from, sizeof s);',
+            ...names.map(x => `    ${x} = s.${x};`),
+            '}',
+        ].join('\n'),
+    ].join('\n\n')
+}
+
 /**
  * The pieces of the C of a module that the checker took, which `emit` and
  * `emitUnits` lay out: whether it has a memory, the declarations of what
@@ -1356,7 +1397,7 @@ const initText = (env, constants, known) => {
  * state, as `type name` each, the data segment, the
  * prototype of each function, with `linkage` before one that is not exported,
  * the table's declarations and values, each function's text by its name,
- * `fjs_start` and `fjs_init`. Or why the C emitter takes not the module.
+ * `fjs_start`, `fjs_init` and the functions of an image. Or why the C emitter takes not the module.
  *
  * @type {(ready: Ready, debug: boolean, linkage: string) => Split<Result<_Pieces, string>>}
  */
@@ -1482,6 +1523,7 @@ const piecesOf = (ready, debug, linkage) => {
         memory, externs, known: fixed, state, data, prototypes, tableDecls, tableValues, bodies,
         start: memory ? startText(made, bytes) : 'void fjs_start(void) {\n}',
         init: m.constants.length === 0 ? [] : [initText(env, m.constants, known)],
+        image: memory ? [imageText(state)] : [],
     })))
 }
 
@@ -1502,7 +1544,7 @@ const piecesOf = (ready, debug, linkage) => {
 export const emit = (ready, debug = false) => {
     const r = settleSplit(piecesOf(ready, debug, 'static '))
     if (r[0] === 'error') { return r }
-    const { memory, externs, known, state, data, prototypes, tableDecls, tableValues, bodies, start, init } = r[1]
+    const { memory, externs, known, state, data, prototypes, tableDecls, tableValues, bodies, start, init, image } = r[1]
     const statics = state.map(x => `static ${x} = 0;`)
     const table = tableDecls.length === 0 ? [] : [...tableDecls.map((x, k) => `static ${x} = ${tableValues[Number(k)]};`), '']
     return ok([
@@ -1516,7 +1558,7 @@ export const emit = (ready, debug = false) => {
         ...table,
         bodies.map(([, x]) => x).join('\n\n'),
         '', start,
-        ...init.flatMap(x => ['', x]),
+        ...[...init, ...image].flatMap(x => ['', x]),
         '',
     ].join('\n'))
 }
@@ -1556,7 +1598,7 @@ const runsOf = (sizes, count) => {
 }
 
 /** The files of {@link emitUnits} and the size of each function, of a module's pieces. @type {(pieces: _Pieces, debug: boolean, count: number) => { readonly files: readonly (readonly [string, string])[], readonly sizes: readonly (readonly [string, number])[] }} */
-const unitsOf = ({ memory, externs, known, state, data, prototypes, tableDecls, tableValues, bodies, start, init }, debug, count) => {
+const unitsOf = ({ memory, externs, known, state, data, prototypes, tableDecls, tableValues, bodies, start, init, image }, debug, count) => {
     const shared = [
         '#ifndef FJS_PROGRAM_INTERNAL_H',
         '#define FJS_PROGRAM_INTERNAL_H',
@@ -1581,7 +1623,7 @@ const unitsOf = ({ memory, externs, known, state, data, prototypes, tableDecls, 
         ...(data.length === 0 ? [] : [...data, '']),
         ...(tableDecls.length === 0 ? [] : [...tableDecls.map((x, k) => `${x} = ${tableValues[Number(k)]};`), '']),
         start,
-        ...init.flatMap(x => ['', x]),
+        ...[...init, ...image].flatMap(x => ['', x]),
         '',
     ].join('\n')
     const sizes = bodies.map(([name, x]) => /** @type {const} */ ([name, x.length]))
@@ -1615,7 +1657,8 @@ export const emitUnits = (ready, debug, count) => settleSplit(emitUnitsSplit(rea
 /**
  * The header of a module's C, `program.h`, that a host includes: the catch
  * point of traps, `fjs_trap_reason` and `fjs_fail`; `fjs_start`, which
- * every module has; `fjs_memory_base`, where the module has a memory;
+ * every module has; `fjs_memory_base`, and the functions that save and
+ * load the program's state ({@link imageText}), where the module has a memory;
  * `fjs_init`, where it has constants; the head of each function that it
  * exports; and what the host gives: each function and constant of an
  * interface that it imports, but the memory's, and each maker of a literal.
@@ -1658,7 +1701,7 @@ export const header = (ready, codes = []) => {
         'extern const char *fjs_trap_reason;',
         '__attribute__((noreturn)) void fjs_fail(const char *why);',
         'void fjs_start(void);',
-        ...(memory ? ['uint8_t *fjs_memory_base(void);'] : []),
+        ...(memory ? ['uint8_t *fjs_memory_base(void);', ...imageHeads.map(x => `${x};`)] : []),
         ...(m.constants.length === 0 ? [] : ['void fjs_init(void);']),
         ...m.functions.flatMap(([name, f]) => at(name)(exported) === null ? [] : [`${headOf(sealed, exportName(name), f)};`]),
         ...codes.map(([macro, name]) => {

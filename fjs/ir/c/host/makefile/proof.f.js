@@ -17,6 +17,12 @@ export const proof = {
         assert(lines.includes('PROFILE_LINK ='))
         assert(lines.some(x => x.startsWith('\t$(MAKE) PROFILE=\'-DFJSH_LARGE= -fprofile-use=') && x.endsWith('-import-hot-multiplier=3)')))
     },
+    // on Linux the program that is linked runs once, to keep its constants, and stays as it is where it can not
+    image: () => {
+        const lines = makefile(['program.c']).split('\n')
+        assert(lines.includes('IMAGE = $(filter Linux,$(shell uname -s))'))
+        assert(lines.includes('\t$(if $(IMAGE),if FJS_IMAGE=$@.image ./$@ 2>/dev/null; then mv $@.image $@; else rm -f $@.image; fi)'))
+    },
     // Linux on x86-64 alone gets a constant place of the memory, and `make BASE=` leaves it out
     base: () => {
         const lines = makefile(['program.c']).split('\n')

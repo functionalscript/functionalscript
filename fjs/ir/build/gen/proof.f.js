@@ -11,7 +11,7 @@ import { hostData, l1Data, l1Files, main } from './module.f.js'
 /** A repository of an L1 of one function, `text`, and a C host. @type {(text: string, l1?: Dir) => Dir} */
 const root = (text, l1 = { 'error': { 'module.f.js': [utf8("export const error = { a: 'A' }")] } }) => ({
     'fjs': {
-        'ir': { 'c': { 'host': Object.fromEntries(['host.h', 'effects.h', 'copies.h', 'host.c', 'effects.c', 'copies.c', 'main.c'].map(name => [name, [utf8(`of ${name}`)]])) } },
+        'ir': { 'c': { 'host': Object.fromEntries(['host.h', 'effects.h', 'copies.h', 'image.h', 'host.c', 'effects.c', 'copies.c', 'image.c', 'main.c'].map(name => [name, [utf8(`of ${name}`)]])) } },
         'wasm': { 'runtime': { 'l1': { ...l1, 'module.f.js': [utf8(text)] } } },
     },
 })
