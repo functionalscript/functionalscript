@@ -30,6 +30,7 @@ import { call } from '../call/module.f.js'
 import { eachWith, invoke } from '../memo/module.f.js'
 import { described } from '../operations/module.f.js'
 import { is } from '../semantics/module.f.js'
+import { copyExp, markOld, newCopies, policy } from './identity.mjs'
 
 /**
  * The expression built for an entry. It may be `null`, a node evaluated to
@@ -162,7 +163,7 @@ export const single = (length, first, body) => {
  */
 export const reduceWith = (each, literal) => {
     /** @type {(length: number, slots: readonly (V | Primitive)[], unknown: readonly number[], body: Exp) => readonly [kept: readonly number[], lifted: readonly V[], body: Exp] | null} */
-    const go = (length, slots, unknown, body) => {
+    const go = (length, slots, unknown, body, top = true) => {
         const [kind, table] = identityAnalysis(['=>', length, slots.map(() => null), body])
         // A body the analysis refuses, and a primitive one, stay as they are.
         if (kind === 'error' || table.nodes.length < 2) { return null }
@@ -182,13 +183,31 @@ export const reduceWith = (each, literal) => {
             ],
             [])
 
-        /** What an open node of the body reads, and the body. */
-        const read = [root, ...nodes.flatMap((node, i) => scope[Number(i)] === self && !closed[Number(i)] ? named(ownOperandsOf(node)) : [])]
-        /** The closed nodes among them, each evaluated once. */
-        const reached = nodes.flatMap((_, i) => closed[Number(i)] && read.includes(i) ? [i] : [])
-        const results = each(slots, reached.map(i => exps[Number(i)]))
-        /** The nodes whose values replace them. */
-        const done = reached.filter((i, at) => results[Number(at)][0] === 'ok' && computes(nodes[Number(i)]))
+        // PROTOTYPE (identity.mjs): nodes kept computed at each call
+        /** @type {readonly number[]} */
+        let pinned = []
+        /** @type {readonly number[]} */
+        let copied = []
+        /** @type {readonly number[]} */
+        let reached = []
+        /** @type {readonly Result<V, unknown>[]} */
+        let results = []
+        /** @type {readonly number[]} */
+        let done = []
+        for (;;) {
+            const kept = pinned
+            const read = [root, ...nodes.flatMap((node, i) => scope[Number(i)] === self && (!closed[Number(i)] || kept.includes(i)) ? named(ownOperandsOf(node)) : [])]
+            reached = nodes.flatMap((_, i) => closed[Number(i)] && !kept.includes(i) && read.includes(i) ? [i] : [])
+            results = each(slots, reached.map(i => exps[Number(i)]))
+            const now = results
+            const all = reached
+            done = reached.filter((i, at) => now[Number(at)][0] === 'ok' && computes(nodes[Number(i)]))
+            const { pin, copy } = policy({ table, self, slots, unknown, reached: all, results: now, done, top })
+            copied = copy
+            if (pin.length === 0) { break }
+            pinned = [...pinned, ...pin]
+        }
+        const anyPinned = pinned.length > 0
 
         /** @type {PersistentMap<number, Exp>} */
         let built = noExps
@@ -199,7 +218,10 @@ export const reduceWith = (each, literal) => {
             const node = nodes[Number(i)]
             if (done.includes(i)) {
                 const value = unwrap(results[Number(reached.indexOf(i))])
-                const exp = literal(value)
+                const exp = copied.includes(i) ? copyExp(value, (/** @type {V} */ old) => {
+                    lifted = [...lifted, old]
+                    return ['frame', slots.length + lifted.length - 1]
+                }, newCopies()) : literal(value)
                 changed = true
                 if (exp !== undefined) {
                     built = mapSet(built, i, exp)
@@ -207,15 +229,15 @@ export const reduceWith = (each, literal) => {
                     built = mapSet(built, i, ['frame', slots.length + lifted.length])
                     lifted = [...lifted, value]
                 }
-            } else if (scope[Number(i)] !== self || closed[Number(i)]) {
+            } else if (scope[Number(i)] !== self || (closed[Number(i)] && !anyPinned)) {
                 built = mapSet(built, i, exps[Number(i)])
-            } else if (node[0] === ',' && node[1].some((x, j, all) => j < all.length - 1 && x instanceof Array && done.includes(x[1]))) {
+            } else if (node[0] === ',' && node[1].some((x, j, all) => j < all.length - 1 && x instanceof Array && done.includes(x[1]) && !copied.includes(x[1]))) {
                 // An operand before the last is there to be evaluated, and
                 // one that has been is done: it goes, and a comma left with
                 // its last operand alone is that operand.
                 const before = built
                 const left = node[1]
-                    .filter((x, j, all) => j === all.length - 1 || !(x instanceof Array && done.includes(x[1])))
+                    .filter((x, j, all) => j === all.length - 1 || !(x instanceof Array && done.includes(x[1]) && !copied.includes(x[1])))
                     .map(x => x instanceof Array ? at(before, x[1]) : x)
                 built = mapSet(built, i, left.length === 1 ? left[0] : [',', left])
             } else if (node[0] === '=>') {
@@ -225,13 +247,14 @@ export const reduceWith = (each, literal) => {
                 const known = innerSlots.map(x => {
                     if (!(x instanceof Array)) { return ok(x) }
                     const at = reached.indexOf(x[1])
-                    return at === -1 ? undefined : results[Number(at)]
+                    // a value made anew at each call is not the one evaluated here
+                    return at === -1 || copied.includes(x[1]) ? undefined : results[Number(at)]
                 })
                 const inner = go(
                     innerLength,
                     known.map(r => r !== undefined && r[0] === 'ok' ? r[1] : null),
                     known.flatMap((r, j) => r !== undefined && r[0] === 'ok' ? [] : [j]),
-                    innerBody instanceof Array ? exps[Number(innerBody[1])] : innerBody)
+                    innerBody instanceof Array ? exps[Number(innerBody[1])] : innerBody, false)
                 if (inner === null) {
                     built = mapSet(built, i, rebuilt(built, exps, node, i))
                 } else {
@@ -315,6 +338,7 @@ const literal = value => value === undefined ? ['undefined']
  * @type {(runtime: HostObject | undefined, steps: number) => (fn: HostFunction, description: Closure) => HostFunction}
  */
 const closure = (runtime, steps) => {
+    markOld(runtime)
     const reduce = reduceWith(eachWith(runtime, steps), literal)
     return (fn, [, length, captures, body, option]) => {
         const reduced = reduce(length, captures, [], body)

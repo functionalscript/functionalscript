@@ -50,7 +50,7 @@ export const parse = sourceParse
  * when a module is precomputed. A count and not a time, so that a module
  * precomputes to the same value on every machine.
  */
-const steps = /** @type {number} */ (100_000)
+const steps = /** @type {number} */ (Number(process.env.FJS_STEPS ?? 100_000))
 
 /** The values precomputed up to a module, or none before the first. @type {(previous: readonly [HostObject, RefMap] | null) => RefMap} */
 const answered = previous => previous === null ? none : previous[1]
