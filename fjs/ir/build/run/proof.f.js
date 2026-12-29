@@ -76,7 +76,6 @@ const proofs = {
     'b.f.js': [utf8('export const proof = () => 1\n')],
     'a b.f.js': [utf8('const x = 1\nexport const other = x\nexport const proof = { x }\n')],
     'module.f.js': [utf8('export const other = 1\n')],
-    'throws.f.js': [utf8("export const proof = 1\nthrow 'x'\n")],
     'default.f.js': [utf8('export default 1\n')],
     'x.js': [utf8('not a module of ours')],
 }
@@ -107,6 +106,13 @@ export const proof = {
         assertEq(code, 1)
         assertEq(spawned.length, 0)
         assert(state.stderr.startsWith('./a.f.js:') && state.stderr.includes(' - error: '), state.stderr)
+    },
+    // A module that throws as it is loaded is a failed proof on Node, so a run without it must not pass.
+    throws: () => {
+        const [state, spawned, code] = ran(['test'], { fjs, dir: { ...proofs, 'throws.f.js': [utf8("export const proof = 1\nthrow 'x'\n")] } })
+        assertEq(code, 1)
+        assertEq(spawned.length, 0)
+        assertEq(state.stderr, './dir/throws.f.js - error: the module throws as it is loaded\n')
     },
     // `npm run` tells where it was started, which the names of the modules are from.
     initCwd: () => {

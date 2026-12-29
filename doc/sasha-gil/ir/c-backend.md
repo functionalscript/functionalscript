@@ -676,7 +676,9 @@ takes recovers the Heap to its top, which frees what no root holds, so the
 functions of the host that wait below it list what they own, and
 `fjs_thrown` holds that through the recover (`fjs_owned`, `host.h`). What is
 not as on Node: a module that throws as it is loaded ends the run, where
-Node reports one failed proof; a trap that is no throw, such as a stack
+Node reports one failed proof, and one that ends in a `throw` stops the
+command before the build; a module that exports no proof is not loaded, so a
+throw in the values of its constants does not show; a trap that is no throw, such as a stack
 overflow, ends it too; and a module that the compiler refuses stops the
 command.
 

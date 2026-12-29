@@ -76,20 +76,28 @@ const own = (packageRoot, path) => join(packageRoot.endsWith('/') ? packageRoot.
 
 // ── test ──────────────────────────────────────────────────────────────────────
 
-/** Whether the module at `path` exports `proof`. @type {(path: string) => Effect<ReadWhole, boolean, ParseError>} */
+/** Whether the module at `path` exports `proof`, or `null` for one that ends in a `throw`: it exports nothing, and fails as it is loaded. @type {(path: string) => Effect<ReadWhole, boolean | null, ParseError>} */
 const hasProof = path => step(readSource(path), text => {
     const [tag, module] = parse(path)(text)
     if (tag === 'error') { return pureError(module) }
-    // a module that ends in a `throw` exports nothing, and fails as it is loaded
     const { exit } = module.body
-    const value = exit[0] === 'yield' ? exit[1] : null
+    // a module ends by its exports or by a `throw`
+    if (exit[0] !== 'yield') { return pureOk(null) }
+    const value = exit[1]
     return pureOk(value instanceof Array && value[0] === 'object' && value[1].some(p => p[0] === ':' && p[1] === 'proof'))
 })
 
-/** The path `path` in an array, or none where its module exports no `proof`. @type {(path: string) => Effect<ReadWhole, readonly string[], IoChannel>} */
-const proofAt = path => catchStep(
-    mapStep(hasProof(path), has => has ? [path] : []),
-    e => refused(`${errorLocation(path)(e)} - error: ${e.message}`))
+/**
+ * The path `path` in an array, or none where its module exports no `proof`.
+ * A module that ends in a `throw` is refused: `fjs t` reports it as a failed
+ * proof, and a run without it would pass.
+ *
+ * @type {(path: string) => Effect<ReadWhole, readonly string[], IoChannel>}
+ */
+const proofAt = path => {
+    const found = catchStep(hasProof(path), e => refused(`${errorLocation(path)(e)} - error: ${e.message}`))
+    return step(found, has => has === null ? refused(`${path} - error: the module throws as it is loaded`) : pureOk(has ? [path] : []))
+}
 
 /** The module of a program that runs the proofs of the modules `paths`, each by its name. @type {(packageRoot: string, paths: readonly (readonly [string, string])[]) => string} */
 const testEntry = (packageRoot, paths) => [
