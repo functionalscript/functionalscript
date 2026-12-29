@@ -684,8 +684,8 @@ command built itself again with no Node, to the same 70 files (2026-12-23,
 program loads no module that was not compiled into it, so each command
 ([`fjs/ir/build/run`](../../../fjs/ir/build/run/module.f.js)) writes a module
 that imports the proofs under the working directory, or the program to run,
-builds it as `build` does, compiles the C by `make` at `-O1` without LTO, and
-runs it. For that the C host performs `sandbox` and `catch`, `spawn` and
+builds it as `build` does, compiles the C by `make` without LTO, by clang at
+`-O2` where there is one and else by `cc` at `-O1`, and runs it. For that the C host performs `sandbox` and `catch`, `spawn` and
 `childWait`, and `availableParallelism`. A throw that `sandbox` or `catch`
 takes recovers the Heap to its top, which frees what no root holds, so the
 functions of the host that wait below it list what they own, and
