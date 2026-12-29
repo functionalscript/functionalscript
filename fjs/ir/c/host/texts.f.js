@@ -16,6 +16,7 @@
 
 import { errorExit, errorMessage, log } from '../../../effects/node/module.f.js'
 import { pureError, resultStep, step } from '../../../effects/module.f.js'
+import { generate } from '../../../types/array/module.f.js'
 import { entry } from '../../../types/object/entry/module.f.js'
 
 /** @type {string} */
@@ -28,11 +29,11 @@ const high = 'a lone \ud800 high half'
 /** @type {string} */
 const low = 'a lone \udc00 low half'
 
-/** The units of `text` from `i` on, as numbers. @type {(text: string, i: number) => string} */
-const unitsFrom = (text, i) => i === text.length ? '' : `${text.charCodeAt(i)} ${unitsFrom(text, i + 1)}`
+/** The units of `text` as numbers, a space after each. @type {(text: string) => string} */
+const unitsOf = text => generate(text.length, i => `${text.charCodeAt(i)} `).join('')
 
 /** A line of a text's count of units and its units. @type {(label: string, text: string) => string} */
-const line = (label, text) => `${label}: ${text.length}: ${unitsFrom(text, 0)}`
+const line = (label, text) => `${label}: ${text.length}: ${unitsOf(text)}`
 
 /** The properties that the keys of three forms name. @type {{ readonly [k in string]: number }} */
 const table = { 'a narrow literal': 1, 'a narrow literal of a wide \u0100 kind': 2, 'the last byte \u00fe\u00ff of a unit': 3 }

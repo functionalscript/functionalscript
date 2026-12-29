@@ -445,7 +445,7 @@ other notes name prepared FAST throughout
 | A module-level `define` of a function | a function |
 | The object that the module yields | the exports |
 | `define b = v`, `required` | `let` |
-| `define b = v`, `lazy` | refused for now; the L1 module has none |
+| `define b = v`, `lazy` | a `let` where a path first reads it, by a pass over the FAST ([`lazies`](../../../fjs/ir/from_fast/lazies/module.f.js)) |
 | `['ref', b]` | `get`, a `constant`, or a capture |
 | A primitive | a `lit`, a constant of Any, or a literal constant |
 | An operator with operands of known types | an operator ([L1 design §4](../wasm/l1-design.md#4-typed-lowering-is-the-compilers-not-l1s)) |
@@ -799,6 +799,10 @@ Each has a recommendation, and question 10 is decided.
    needs it
    ([DESIGN.md §10](../../DESIGN.md#10-refuse-what-you-cannot-handle)).
    One that cannot fail may then be evaluated where it is defined.
+   **Since 2026-12-28** a program needs it (`entryTexts` of
+   `media/markdown`), and a pass over the FAST evaluates each where a path
+   first reads it
+   ([`lazies`](../../../fjs/ir/from_fast/lazies/module.f.js)).
 8. **A loop counter.** Recommended: an `f64` with `exact` at first, as
    FAST has it, and an integer where a later pass proves the range.
 9. **Names.** Several words mean two things across the notes

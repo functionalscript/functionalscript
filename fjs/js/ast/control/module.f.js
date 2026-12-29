@@ -196,6 +196,11 @@ export const exitValues = exit => exit[0] === 'yield' ? exit[1]
     : exit[0] === 'break' || exit[0] === 'continue' ? exit[2]
     : exit[0] === 'throw' ? [exit[1]] : [exit[2]]
 
+/** An exit that is no loop with other values, as many as {@link exitValues} answers. @type {(exit: Exclude<Exit, readonly ['loop', Loop]>, values: readonly Value[]) => Exit} */
+export const withExitValues = (exit, values) => exit[0] === 'yield' ? ['yield', values]
+    : exit[0] === 'break' || exit[0] === 'continue' ? [exit[0], exit[1], values]
+    : exit[0] === 'throw' ? ['throw', values[0]] : ['return', exit[1], values[0]]
+
 /**
  * A node's direct children in lexical order, the one table the walkers over
  * FAST share. A value's are its operands; a function's are its captures
@@ -505,11 +510,7 @@ export const rebuild = hooks => {
         const before = exitValues(exit)
         return then(each(before, valueTask), values => {
             if (statements === source.statements && values === before) { return hooks.block(source) }
-            /** @type {Exit} */
-            const mapped = exit[0] === 'yield' ? ['yield', values]
-                : exit[0] === 'break' || exit[0] === 'continue' ? [exit[0], exit[1], values]
-                    : exit[0] === 'throw' ? ['throw', values[0]] : ['return', exit[1], values[0]]
-            return hooks.block({ statements, exit: mapped })
+            return hooks.block({ statements, exit: withExitValues(exit, values) })
         })
     })
     return blockTask

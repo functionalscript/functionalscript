@@ -62,6 +62,15 @@ export type MatchResult<T> = Result<readonly [ast: T, end: number], number>
 export type Parser<T, I = unknown> = (symbols: readonly Meta<I>[], start?: number) => MatchResult<T>
 
 /**
+ * A {@link Parser} that builds no tree, over the symbols alone. `ok` holds
+ * the tag of the branch taken in the first variant the match entered, `null`
+ * where it entered none, and the index of the first symbol left unconsumed;
+ * `error`, the index of the symbol the match failed at. `start` and both
+ * indices are a parser's.
+ */
+export type Scanner = (symbols: readonly number[], start?: number) => Result<readonly [string | null, number], number>
+
+/**
  * One mapping: the rule the author holds, and the function the parser
  * applies to what that rule matches, with the rules under it already mapped.
  * The rule's type is erased here, since the function was typed from it where

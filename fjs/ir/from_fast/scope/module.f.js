@@ -13,7 +13,9 @@
  * @import { OrderedMap } from '../../../types/ordered_map/types.ts'
  * @import { Param, Signature, Term, Type } from '../../types.ts'
  * @import { Scope as IrScope } from '../../types.ts'
- * @import { _LoweredTerm, _Told, _Wanted } from '../types.ts'
+ * @import { _LoweredOf, _LoweredTerm, _Wanted } from '../types.ts'
+ * @import { List } from '../../../types/list/types.ts'
+ * @import { Call, Given, Past } from './types.ts'
  */
 
 /**
@@ -25,15 +27,23 @@
  * it is; any other asks the checker too and throws on a difference
  * ({@link typeAt}).
  *
- * @typedef {{ readonly ir: IrScope, readonly depth: number, readonly trusted?: boolean | undefined }} Depth
+ * `past` is what the lowering of the function has found, before the scope,
+ * of the calls that pass the program's bound on inlining ({@link withPast}).
+ *
+ * @typedef {{ readonly ir: IrScope, readonly depth: number, readonly trusted?: boolean | undefined, readonly past?: Past | undefined }} Depth
  */
 
 /** A part of a literal or of a call's arguments: whether it is a spread, and its term. @typedef {readonly [many: boolean, x: Term]} Part */
 
 import { assertNotNullish } from '../../../asserts/module.f.js'
 import { findValue } from '../../../types/btree/find/module.f.js'
+import { toArray } from '../../../types/list/alt/module.f.js'
+import { findMap, reverse } from '../../../types/list/module.f.js'
 import { entry } from '../../../types/object/entry/module.f.js'
-import { at } from '../../../types/ordered_map/module.f.js'
+import { structurallySame } from '../../../types/object/structurally_same/module.f.js'
+import { at, empty, setReplace } from '../../../types/ordered_map/module.f.js'
+import { fromValues, values as setValues } from '../../../types/set/module.f.js'
+import { lengthPrefixed } from '../../../types/sorted_set/module.f.js'
 import { cmp } from '../../../types/string/module.f.js'
 import { error, ok, okList } from '../../../types/result/module.f.js'
 import { typeOf } from '../../check/module.f.js'
@@ -149,6 +159,9 @@ export const okTyped = (x, t) => t === null ? ok(x) : ['ok', x, { type: t }]
 /** The type that {@link okTyped} gave with a lowered term, or `undefined`. @type {(r: _LoweredTerm) => Type | undefined} */
 export const typeHint = r => r[0] === 'ok' ? r[2]?.type : undefined
 
+/** What {@link withPast} gave with what was lowered, or `undefined`. @type {(r: _LoweredOf<unknown>) => Past | undefined} */
+export const pastOf = r => r[2]?.past
+
 /**
  * A lowered term, with the type that came with it, and the depth after every
  * local that it binds, which {@link depthHint} reads. A term around it that
@@ -157,7 +170,7 @@ export const typeHint = r => r[0] === 'ok' ? r[2]?.type : undefined
  *
  * @type {(r: _LoweredTerm, depth: number) => _LoweredTerm}
  */
-export const okDeep = (r, depth) => r[0] === 'error' ? r : ['ok', r[1], { type: typeHint(r), depth }]
+export const okDeep = (r, depth) => r[0] === 'error' ? r : ['ok', r[1], { type: typeHint(r), depth, past: pastOf(r) }]
 
 /** The depth that {@link okDeep} gave with a lowered term, or `undefined`. @type {(r: _LoweredTerm) => number | undefined} */
 export const depthHint = r => r[0] === 'ok' ? r[2]?.depth : undefined
@@ -168,9 +181,9 @@ export const depthHint = r => r[0] === 'ok' ? r[2]?.depth : undefined
  *
  * @type {(r: _LoweredTerm) => _Wanted | undefined}
  */
-export const wantedOf = r => r[0] === 'error' && r.length === 3 ? r[2] : undefined
+export const wantedOf = r => r[0] === 'error' ? r[2]?.wanted : undefined
 
-/** A lowered term without the type that came with it, for what makes another term of it. @type {(r: _LoweredTerm) => Result<Term, string>} */
+/** What was lowered without what came with it, for what makes another term of it. @type {<T>(r: _LoweredOf<T>) => Result<T, string>} */
 export const withoutType = ([tag, x]) => tag === 'ok' ? ok(x) : error(x)
 
 /**
@@ -178,9 +191,60 @@ export const withoutType = ([tag, x]) => tag === 'ok' ? ok(x) : error(x)
  * the parameters that a refused `continue` names: the term that `f` gives
  * keeps its type, and that of the first is dropped.
  *
- * @type {<T>(f: (x: T) => _LoweredTerm) => (r: Result<T, string> | readonly ['ok', T, _Told] | readonly ['error', string, _Wanted]) => _LoweredTerm}
+ * @type {<T>(f: (x: T) => _LoweredTerm) => (r: _LoweredOf<T>) => _LoweredTerm}
  */
 export const lowerThen = f => r => r[0] === 'error' ? r : f(r[1])
+
+/**
+ * What was lowered, with what the lowering has found by its end of the calls
+ * that pass the program's bound on inlining, which {@link knowing} gives to
+ * the scope of what is lowered next. The body of such a call is lowered only
+ * to be measured and left out, and it holds calls of its own: with nothing
+ * kept, functions that each call the one before twice are lowered twice as
+ * often with each more.
+ *
+ * It says how fast a term is lowered and never which term: a result that
+ * lost it costs the lowering of a body again. A refusal has it too, for a
+ * loop that is lowered again with wider parameters.
+ *
+ * @type {<T>(r: _LoweredOf<T>, past: Past | undefined) => _LoweredOf<T>}
+ */
+export const withPast = (r, past) => past === undefined ? r
+    : r[0] === 'ok' ? ['ok', r[1], { ...(r[2] ?? {}), past }]
+    : ['error', r[1], { ...(r[2] ?? {}), past }]
+
+/** The scope of what is lowered after `r`: with what came with `r`. @type {<S extends Depth>(scope: S, r: _LoweredOf<unknown>) => S} */
+export const knowing = (scope, r) => {
+    const past = pastOf(r)
+    return past === undefined || past === scope.past ? scope : { ...scope, past }
+}
+
+/** Whether a call of the function `name` is known to pass the bound, of whatever arguments. @type {(scope: Depth, name: string) => boolean} */
+export const passes = (scope, name) => at(name)(scope.past ?? empty) !== null
+
+/** A literal or a constant as text, and `-` for any other argument. @type {(x: Given[1]) => string} */
+const givenText = x => x === null ? '-' : x[0] === 'lit' ? `=${x[2]}` : `${x[1]}.${x[2]}`
+
+/** The text that the calls of a function on the arguments `xs` are found by. @type {(xs: readonly Given[]) => string} */
+const givenKey = xs => xs.map(([t, x]) => lengthPrefixed(show(t)) + lengthPrefixed(givenText(x))).join('')
+
+/** The type that the body of the function `name`, inlined on the arguments `xs`, answers, where it is known to pass the bound. @type {(scope: Depth, name: string, xs: readonly Given[]) => Type | null} */
+export const passed = (scope, name, xs) => {
+    const calls = at(name)(scope.past ?? empty)
+    return calls === null ? null
+        : findMap(/** @type {(call: Call) => Type | null} */ (([ys, t]) => structurallySame(xs, ys) ? t : null))(at(givenKey(xs))(calls))
+}
+
+/** What the scope has of the calls that pass the bound, and that `name` of the arguments `xs` does and answers `answer`. @type {(scope: Depth, name: string, xs: readonly Given[], answer: Type) => Past} */
+export const passing = (scope, name, xs, answer) => {
+    const past = scope.past ?? empty
+    const calls = at(name)(past) ?? empty
+    const key = givenKey(xs)
+    return setReplace(name)(setReplace(key)(/** @type {List<Call>} */ ({ first: [xs, answer], tail: at(key)(calls) }))(calls))(past)
+}
+
+/** What was lowered in the scope, with what came with it, or else what the scope has, of {@link withPast}. @type {(scope: Depth, r: _LoweredTerm) => _LoweredTerm} */
+const kept = (scope, r) => pastOf(r) === undefined ? withPast(r, scope.past) : r
 
 /**
  * The type of the term `x` in the scope: the checker's answer where none
@@ -201,6 +265,29 @@ export const typeAt = (scope, x, known) => {
     }
     return answer
 }
+
+/** The term where it is a literal or a constant, which is the same in each scope, or `null`. @type {(x: Term) => Given[1]} */
+const closed = x => x[0] === 'lit' || x[0] === 'constant' ? x : null
+
+/**
+ * What the arguments of a call, `rs`, all lowered in its scope, tell of the
+ * body inlined on them: each a local of its own, one that the call reads or
+ * one that the call binds, or a literal or a constant. `null` for any other,
+ * which the body holds more of.
+ *
+ * @type {(scope: Depth, rs: readonly _LoweredTerm[]) => readonly Given[] | null}
+ */
+export const givenOf = (scope, rs) => {
+    const [xs, types] = [okList(rs.map(withoutType)), okList(rs.map(r => r[0] === 'error' ? error(r[1]) : typeAt(scope, r[1], typeHint(r))))]
+    if (xs[0] === 'error' || types[0] === 'error') { return null }
+    const terms = xs[1]
+    const locals = terms.flatMap(x => x[0] === 'get' ? [x[1]] : [])
+    return setValues(fromValues(locals)).length !== locals.length || terms.some(x => isPure(x) && x[0] !== 'get' && closed(x) === null) ? null
+        : terms.map((x, k) => [types[1][Number(k)], closed(x)])
+}
+
+/** The body of a call inlined, within the `let`s of the `count` arguments that the call binds, from the depth `depth`; `null` where the body is the last of them alone. @type {(t: Term, depth: number, count: number) => Term | null} */
+export const bodyIn = (t, depth, count) => count === 0 ? t : t[0] === 'let' && t[1] === `#${depth}` ? bodyIn(t[3], depth + 1, count - 1) : null
 
 /** The type that the checker answered, or `undefined` where it refused. @type {(t: Result<Type, string>) => Type | undefined} */
 const okType = ([tag, t]) => tag === 'ok' ? t : undefined
@@ -226,12 +313,12 @@ export const bindTerm = (scope, x, rest, known) => {
     const body = rest({ ...scope, ir: within, depth: depth + 1 }, name)
     if (body[0] === 'error') { return body }
     const [, b] = body
-    if (b[0] === 'get' && b[1] === name) { return okTyped(x, t) }
+    if (b[0] === 'get' && b[1] === name) { return kept(scope, withPast(okTyped(x, t), pastOf(body))) }
     // A body that is no `let` is the last of the `let`s around it: its type is asked for once, here, and each `let`
     // around it has it. A `let` with no type is one whose last body the checker refused, which is not asked again.
     const carried = typeHint(body)
     const inner = carried !== undefined || b[0] !== 'let' ? okType(typeAt({ ...scope, ir: within }, b, carried)) : undefined
-    return okTyped(let_(name, x, b), inner === undefined ? null : letType(ir)(name, t, inner))
+    return kept(scope, withPast(okTyped(let_(name, x, b), inner === undefined ? null : letType(ir)(name, t, inner)), pastOf(body)))
 }
 
 /**
@@ -242,25 +329,49 @@ export const bindTerm = (scope, x, rest, known) => {
  * @type {(scope: Depth, name: string, x: Term, declared: Type, body: _LoweredTerm) => _LoweredTerm}
  */
 export const letIn = (scope, name, x, declared, body) => {
-    const [tag, b] = body
-    if (tag === 'error') { return error(b) }
+    if (body[0] === 'error') { return body }
+    const [, b] = body
     const inner = typeHint(body)
     const term = let_(name, x, b)
-    if (inner === undefined) { return ok(term) }
+    if (inner === undefined) { return withPast(ok(term), pastOf(body)) }
     const [checked, t] = typeOf(scope.ir)(x)
-    return okTyped(term, checked === 'ok' && equal(t, declared) ? letType(scope.ir)(name, t, inner) : null)
+    return withPast(okTyped(term, checked === 'ok' && equal(t, declared) ? letType(scope.ir)(name, t, inner) : null), pastOf(body))
+}
+
+/**
+ * Each value lowered where the scope is, in their order, and the scope with
+ * what they found ({@link withPast}).
+ *
+ * @template {Depth} S
+ * @param {(scope: S, v: Value, j: number) => _LoweredTerm} lowerValue takes the place of the value among `vs` too
+ * @param {S} scope
+ * @param {readonly Value[]} vs
+ * @returns {readonly [readonly _LoweredTerm[], S]}
+ */
+export const inTurn = (lowerValue, scope, vs) => {
+    /** @type {readonly [List<_LoweredTerm>, S]} */
+    const none = [null, scope]
+    // the last one first
+    const [rs, after] = vs.reduce(([done, s], v, j) => {
+        const r = lowerValue(s, v, j)
+        return [{ first: r, tail: done }, knowing(s, r)]
+    }, none)
+    return [toArray(reverse(rs)), after]
 }
 
 /**
  * Each value lowered where the scope is.
  *
- * @template S
+ * @template {Depth} S
  * @param {(scope: S, v: Value, j: number) => _LoweredTerm} lowerValue takes the place of the value among `vs` too
  * @param {S} scope
  * @param {readonly Value[]} vs
- * @returns {Result<readonly Term[], string>}
+ * @returns {_LoweredOf<readonly Term[]>}
  */
-export const values = (lowerValue, scope, vs) => okList(vs.map((v, j) => withoutType(lowerValue(scope, v, j))))
+export const values = (lowerValue, scope, vs) => {
+    const [rs, { past }] = inTurn(lowerValue, scope, vs)
+    return withPast(okList(rs.map(withoutType)), past)
+}
 
 /**
  * A term that does nothing as itself, and anything else bound to a local,
@@ -293,9 +404,9 @@ export const pure = (scope, x, rest, known) => isPure(x) ? rest(scope, x) : bind
 export const settled = (lowerValue, scope, vs, rest, settle = pure) => {
     /** @type {(s: S, done: readonly Term[]) => _LoweredTerm} */
     const from = (s, done) => {
-        if (done.length === vs.length) { return rest(s, done) }
+        if (done.length === vs.length) { return kept(s, rest(s, done)) }
         const x = lowerValue(s, vs[Number(done.length)], done.length)
-        return x[0] === 'error' ? x : settle(s, x[1], (t, y) => from(t, [...done, y]), typeHint(x))
+        return x[0] === 'error' ? x : settle(knowing(s, x), x[1], (t, y) => from(t, [...done, y]), typeHint(x))
     }
     return from(scope, [])
 }
@@ -345,12 +456,12 @@ export const isSpread = item => item instanceof Array && item[0] === '...'
 export const settledParts = (lowerValue, scope, items, spread, rest) => {
     /** @type {(s: S, done: readonly Part[]) => _LoweredTerm} */
     const from = (s, done) => {
-        if (done.length === items.length) { return rest(s, done) }
+        if (done.length === items.length) { return kept(s, rest(s, done)) }
         const item = items[Number(done.length)]
         const many = isSpread(item)
         const x = lowerValue(s, isSpread(item) ? item[1] : item)
         const y = x[0] === 'error' || !many ? x : spread(s, x[1])
-        return y[0] === 'error' ? y : pure(s, y[1], (t, z) => from(t, [...done, [many, z]]), typeHint(y))
+        return y[0] === 'error' ? y : pure(knowing(s, x), y[1], (t, z) => from(t, [...done, [many, z]]), typeHint(y))
     }
     return from(scope, [])
 }

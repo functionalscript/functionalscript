@@ -12,11 +12,12 @@ import { codePointToString, stringToCodePointList } from '../../text/utf16/modul
 import { toArray } from '../../types/list/alt/module.f.js'
 import { one as c } from '../../text/ascii/module.f.js'
 import { unwrap } from '../../types/result/module.f.js'
-import { eof, join, literals, option, range, repeat, repeatFrom0, repeatFrom1, times } from '../module.f.js'
+import { eof, join, literals, option, range, rangeEncode, repeat, repeatFrom0, repeatFrom1, times } from '../module.f.js'
 import { toData } from '../data/module.f.js'
 import { dataJs } from '../lib/datajs/module.f.js'
 import { json } from '../lib/json/module.f.js'
-import { firstMap, mapping, parser, parserRuleSet } from './module.f.js'
+import { start } from '../token_symbol/module.f.js'
+import { firstMap, mapping, parser, parserRuleSet, scanner } from './module.f.js'
 import { generate } from '../../types/array/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 
@@ -42,6 +43,26 @@ const s = a => sym(c(a))
  * @type {(s: string) => readonly Meta<typeof cp>[]}
  */
 const cps = s => toArray(stringToCodePointList(s)).map(sym)
+
+/**
+ * Both backends over one rule: from every start of every input, the scanner
+ * ends where the parser ends and fails where it fails, and its tag is
+ * `tagOf` the parser's node.
+ *
+ * @type {(rule: Rule, tagOf: (node: unknown) => unknown, inputs: readonly string[]) => void}
+ */
+const scansAsParsed = (rule, tagOf, inputs) => {
+    const parse = parser(rule)
+    const scan = scanner(rule)
+    for (const input of inputs) {
+        const text = cps(input)
+        const symbols = text.map(({ symbol }) => symbol)
+        for (let start = 0; start <= text.length; start += 1) {
+            const parsed = parse(text, start)
+            assertStructurallySame(scan(symbols, start), parsed[0] === 'error' ? parsed : ['ok', [tagOf(parsed[1][0]), parsed[1][1]]])
+        }
+    }
+}
 
 /** @type {(a: string) => readonly ['set', number, number]} */
 const one = a => ['set', c(a), c(a) + 1]
@@ -455,6 +476,104 @@ export const proof = {
                 b: 'x',
             })[0]),
             firstFirstConflictEof: () => firstMap(toData({ a: eof, b: [option('x'), eof] })[0]),
+        },
+    },
+    // The machine that builds no tree, against the one that does.
+    scanner: {
+        forms: () => {
+            const none = () => null
+            scansAsParsed(digit, none, ['', '5', 'a', '55'])
+            scansAsParsed('ab', none, ['', 'ab', 'ac', 'a', 'cb', 'abab'])
+            scansAsParsed('', none, ['', 'a'])
+            scansAsParsed(eof, none, ['', 'A'])
+            scansAsParsed([range('AA'), eof], none, ['A', 'AA', ''])
+            scansAsParsed([eof, eof], none, [''])
+            scansAsParsed([eof, 'ab'], none, [''])
+            scansAsParsed([eof, { a: 'A' }], none, [''])
+            scansAsParsed([eof, option('A')], none, [''])
+            scansAsParsed([['a', 'b'], ['', 'c'], 'd'], none, ['abcd', 'abc', 'abd', 'abcdabcd'])
+        },
+        repeat: () => {
+            const none = () => null
+            scansAsParsed([repeatFrom0(digit), 'x'], none, ['x', '1x', '123x', '123', ''])
+            scansAsParsed(repeatFrom1(digit), none, ['', '1', '123', '12a'])
+            scansAsParsed([times(3)(digit), option('.')], none, ['123', '12', '1234', '123.', '12a'])
+            scansAsParsed(repeat(1, 2)(digit), none, ['', '1', '12', '123'])
+            scansAsParsed([repeatFrom0(['a', repeatFrom0('b')]), 'c'], none, ['c', 'abbac', 'aaabc', 'abb', 'aba'])
+            scansAsParsed([times(2)(['a', 'b']), 'c'], none, ['ababc', 'abc', 'abab', 'abababc'])
+            scansAsParsed(times(3)([]), none, ['', 'a'])
+            scansAsParsed([times(0)('x'), 'y'], none, ['y', 'x'])
+            scansAsParsed([eof, times(1)(digit)], none, [''])
+        },
+        // The tag is the first variant's, whatever variants the match enters after it.
+        variant: () => {
+            const inner = /** @type {const} */ ({ a: 'a', b: ['b', { c: 'c', none: '' }] })
+            const outer = /** @type {const} */ ({ digit, inner, none: '' })
+            scansAsParsed(outer, node => node instanceof Array ? node[0] : null, ['', '1', 'a', 'b', 'bc', 'x'])
+            scansAsParsed(inner, node => node instanceof Array ? node[0] : null, ['', '1', 'a', 'b', 'bc', 'x'])
+            assertStructurallySame(scanner(['(', outer, ')'])([c('('), c('b'), c(')')]), ['ok', ['inner', 3]])
+        },
+        // A rule that names itself last keeps nothing for its symbols, and one that does not waits for each.
+        recursive: () => {
+            /** @type {() => readonly ['const', { readonly more: readonly ['x', Rule], readonly end: '.' }]} */
+            const right = () => ['const', { more: ['x', right], end: '.' }]
+            /** @type {() => readonly ['const', { readonly more: readonly ['(', Rule, ')'], readonly end: 'x' }]} */
+            const nested = () => ['const', { more: ['(', nested, ')'], end: 'x' }]
+            const tagOf = (/** @type {unknown} */ node) => node instanceof Array ? node[0] : null
+            scansAsParsed(right, tagOf, ['.', 'xxx.', 'xx', 'x(.'])
+            scansAsParsed(nested, tagOf, ['x', '((x))', '((x)', '(('])
+            const n = /** @type {const} */ (20_000)
+            assertStructurallySame(scanner(right)([...generate(n, () => c('x')), c('.')]), ['ok', ['more', n + 1]])
+        },
+        // Token symbols, those a table holds and one past them.
+        tokens: () => {
+            const [first, last, past] = /** @type {const} */ ([start, start + 127, start + 128])
+            const only = (/** @type {number} */ symbol) => rangeEncode(symbol, symbol)
+            const parse = parser({ first: only(first), last: only(last), past: only(past) })
+            for (const [tag, symbol] of /** @type {const} */ ([['first', first], ['last', last], ['past', past]])) {
+                const node = /** @type {const} */ ({ symbol, meta: cp })
+                assertStructurallySame(parse([node]), ['ok', [[tag, node], 1]])
+            }
+            assertStructurallySame(parse([{ symbol: start + 1, meta: cp }]), ['error', 0])
+        },
+        nul: () => {
+            const nul = rangeEncode(0, 0)
+            scansAsParsed({ a: ['a', repeatFrom0(nul)], b: ['b', { c: [nul, 'c'] }] }, node => node instanceof Array ? node[0] : null, ['a', 'a\u0000\u0000', 'b\u0000c', 'b\u0000'])
+        },
+        // Once the tag is known, a symbol that settles a variant or a round alone is read from a table: every way
+        // out of those loops, and the symbols past the table.
+        settled: () => {
+            const tagOf = (/** @type {unknown} */ node) => node instanceof Array ? node[0] : null
+            const other = range('\u0400\u04ff')
+            /** @type {() => readonly ['const', { readonly end: '.', readonly plain: readonly [Rule, Rule], readonly other: readonly [Rule, Rule], readonly pair: readonly ['(', Rule, ')', Rule], readonly star: readonly ['*', Rule] }]} */
+            const content = () => ['const', { end: '.', plain: [range('az'), content], other: [other, content], pair: ['(', digit, ')', content], star: ['*', afterStar] }]
+            /** @type {() => readonly ['const', { readonly star: readonly ['*', Rule], readonly plain: readonly [Rule, Rule] }]} */
+            const afterStar = () => ['const', { star: ['*', afterStar], plain: [range('az'), content] }]
+            const rule = /** @type {const} */ ({
+                text: ["'", repeatFrom0({ c: range('az'), other, escape: ['\\', 'n'] }), "'"],
+                word: [range('AZ'), repeatFrom0(range('az'))],
+                few: ['#', repeat(1, 3)(digit), option('!')],
+                some: ['%', repeat(2, 3)({ digit, pair: ['(', ')'] })],
+                content: ['/', content],
+            })
+            scansAsParsed(rule, tagOf, [
+                "''", "'abc'", "'ab\\ncd'", "'\u0410b\u0411'", "'ab", "'a1'", "'a\\x'",
+                'A', 'Abc', 'Ab1', '#', '#1', '#123', '#1234', '#12!', '%', '%1', '%12', '%123', '%1234', '%1()2', '%()', '%()(',
+                '/.', '/abc.', '/abc', '/a\u0410b\u0411.', '/a(1)b.', '/a(b', '/a**b*c.', '/a**.', '/a1',
+            ])
+        },
+        throw: {
+            eofInInput: () => scanner(eof)([-1]),
+            notASymbol: () => scanner(digit)([0.5]),
+            // Read as a table is read.
+            notASymbolSettled: () => scanner({ a: ['a', repeatFrom0({ b: 'b' })] })([c('a'), 0.5]),
+            // `-0` is no symbol, and indexes as `0` does.
+            negativeZeroRound: () => scanner({ a: ['a', repeatFrom0(rangeEncode(0, 0))] })([c('a'), -0]),
+            negativeZeroBranch: () => scanner({ a: ['a', { b: [rangeEncode(0, 0), 'b'] }] })([c('a'), -0, c('b')]),
+            startNegative: () => scanner(digit)([c('1')], -1),
+            startFraction: () => scanner(digit)([c('1')], 0.5),
+            startPastEnd: () => scanner(digit)([c('1')], 2),
+            firstFollowConflict: () => scanner([option('x'), 'x']),
         },
     },
     // A tree per form, as `Ast<R, I>` gives it.
