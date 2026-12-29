@@ -47,7 +47,7 @@ const both = f => {
 
 /** A line for `n`, whose text is made before the throw and written after it. @type {(n: number) => Effect<NodeOp, string, IoChannel>} */
 const line = n => {
-    const kept = [`kept ${n}`, { long: `a value of the heap, number ${n}` }]
+    const kept = /** @type {const} */ ([`kept ${n}`, { long: `a value of the heap, number ${n}` }])
     return mapStep(both(() => thrower(n, thrown[Number(n)])), said => `${said} ${text(kept)}`)
 }
 

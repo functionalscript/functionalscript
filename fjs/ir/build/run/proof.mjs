@@ -52,11 +52,20 @@ export const main = [{ names: ['hi'], description: 'Hi', handler: ({ args }) => 
     'value.f.js': 'export const main = 3\n',
 }
 
+/** Whether a word is the unit of a duration. @type {(word: string | undefined) => boolean} */
+const isUnit = word => word === 'ms' || word === 's'
+
+/** A line with `T` in place of each duration, a number and its unit. @type {(line: string) => string} */
+const untimed = line => line.split(' ')
+    .map((word, i, words) => isUnit(words[i + 1]) && Number.isFinite(Number(word)) ? 'T' : word)
+    .filter((word, i, words) => !(isUnit(word) && words[i - 1] === 'T'))
+    .join(' ')
+
 /** A run of the CLI of `path`: its exit code and its `stdout`, with no time in it. @type {(path: string, args: readonly string[], cwd: string, cc: string) => readonly [number | null, string]} */
 const ran = (path, args, cwd, cc) => {
     const { INIT_CWD: _, GITHUB_ACTIONS: _1, ...env } = process.env
     const { status, stdout } = spawnSync(process.execPath, [at(path), ...args], { encoding: 'utf8', cwd, env: { ...env, CC: cc } })
-    return [status, stdout.replaceAll(/[0-9.e-]+ m?s\b/g, 'T')]
+    return [status, stdout.split('\n').map(untimed).join('\n')]
 }
 
 /** Both commands on each of `runs`, in a directory with {@link files}, built by each of `ccs`. @type {(ccs: readonly string[], runs: readonly (readonly string[])[]) => void} */
