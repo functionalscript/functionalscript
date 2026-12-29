@@ -10,8 +10,8 @@ With no arguments, `fjs compile` checks rather than compiles.
 
 An authored `.f.js` promises that the compiler of the same revision accepts it
 ([file types](../file-types/README.md)). `tsc` cannot keep that promise: it accepts
-source the compiler refuses, such as `let a = 1; export default a;`, which the
-compiler rejects at its first token, `1:1 - error: unexpected token`. This is the
+source the compiler refuses, such as `export function f() { return 1; }`, which
+the compiler rejects at the `function`, `1:8 - error: unexpected token`. This is the
 check that keeps it.
 
 ## What It Reads
@@ -20,7 +20,8 @@ check that keeps it.
   `INIT_CWD`, so `npm start compile` from a subdirectory checks that subtree.
 - **Skipped:** hidden entries and `node_modules`, as the test runner skips them.
 - **Each file** is read and linked into its program exactly as every output
-  begins, its imports included. Nothing is written.
+  begins, its imports included. Nothing is evaluated and nothing is written: a
+  module that fails when it runs, `export default null.x;`, passes the check.
 - **An `.f.mjs`** states the intent and makes no such promise, so it is not
   checked; one an `.f.js` imports is linked with it, and fails it when refused.
 
