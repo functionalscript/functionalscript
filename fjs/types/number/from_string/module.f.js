@@ -4,7 +4,8 @@
  * octal or binary spelling above `2 ** 53`: its `Number('0x2fef107a27529ad0')`
  * is `3453997556048239600`, where the nearest number is
  * `3453997556048239000`. Such a spelling is read here as a bigint, which is
- * exact, and rounded once.
+ * exact, and rounded once. The workaround goes when Bun is fixed:
+ * `todo/blocked/bun-radix-number-rounding.md`.
  *
  * @module
  */
