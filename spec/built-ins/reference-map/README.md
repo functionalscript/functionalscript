@@ -47,8 +47,11 @@ the function the example begins with, which a program imports instead of
 writing out:
 
 ```js
-import { empty } from 'functionalscript/fjs/types/ref_map/module.f.js';
+import { empty } from './node_modules/functionalscript/fjs/types/ref_map/module.f.js';
 ```
+
+The path is relative because `fjs compile` does not read a package name yet
+([specifiers](../../modules/imports/README.md#specifiers)).
 
 ```ts
 type RefMapKey = object | Function
