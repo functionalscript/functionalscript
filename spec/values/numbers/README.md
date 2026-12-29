@@ -106,19 +106,6 @@ export default [NaN, Infinity, -Infinity];
 `NaN` and `Infinity` are reserved words, like `undefined`: a module cannot bind
 or shadow them, so each denotes its value wherever a value stands.
 
-### As Property Names
-
-Reserved words still name a property, exactly as in JavaScript, where a property
-is named by an `IdentifierName` and a value by an `IdentifierReference`:
-
-| Source | Means |
-|--------|-------|
-| `{ NaN: 1 }` | a key, the string `"NaN"` |
-| `a.NaN` | an access of the property `"NaN"` |
-
-`-Infinity` names nothing in either language: it is two tokens in both, the
-operator and the word, which no property name may be.
-
 ## One `NaN`
 
 **FunctionalScript has one `NaN`.** IEEE 754 gives a `NaN` a sign and a payload,

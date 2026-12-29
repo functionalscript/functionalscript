@@ -170,6 +170,20 @@ A key may be any name, one a built-in prototype gives a value included:
 properties, as in JavaScript, whichever spelling each key takes. `__proto__` is
 the one key with a rule of its own ([below](#the-__proto__-key)).
 
+### Reserved Names as Keys
+
+Reserved names such as `NaN`, `Infinity` and `undefined` may be used as property
+names, and after a `.` in a property access, as in JavaScript:
+
+```js
+export default { NaN: 1, Infinity: 2, undefined: 3 };
+```
+
+`-Infinity` cannot be used as an unquoted property name, because it is an
+expression, not an identifier. Use a string literal or a computed property key
+instead: `{ '-Infinity': 1 }` or `{ [-Infinity]: 1 }`, both with the key
+`"-Infinity"`.
+
 ### Number Literal Keys
 
 A Number literal property name uses the same lowering as its computed form:
