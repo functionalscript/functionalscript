@@ -1778,6 +1778,10 @@ export const proof = {
         const [[, header2], [, owner2]] = assertOk(emitUnits(ready(modules.hinted), false, 2)).files
         assert(header2.includes('\n__attribute__((unused)) static const double fjsc_1_half = 0.5;\n') && header2.includes('\nextern double fjsc_7_sum;\n'), header2)
         assert(!owner2.includes('fjsc_1_half = ') && owner2.includes('\ndouble fjsc_7_sum = 0;\n'), owner2)
+        // A function hinted `units` is inline in the header, and extern, with its code, in its own unit.
+        const [[, header3], , [, unit3]] = assertOk(emitUnits(ready({ imports: [], functions: [['twice', hint({ inline: 'units' }, fn([['x', f64]], f64, x => add(x, x)))], ['same', fn([['x', f64]], f64, x => call('self', 'twice', [x]))]], exports: ['same'] }), false, 1)).files
+        assert(header3.includes('\ninline __attribute__((const)) double f0_twice(double p0_x);\n') && header3.includes('\ninline double f0_twice(double p0_x) {\n    return (p0_x + p0_x);\n}\n'), header3)
+        assert(unit3.includes('\nextern double f0_twice(double p0_x);\n') && !unit3.includes('double f0_twice(double p0_x) {'), unit3)
         // A module of no function has no unit of functions.
         assertEq(assertOk(emitUnits(ready({ imports: [], functions: [], exports: [] }), false, 3)).files.length, 2)
     },

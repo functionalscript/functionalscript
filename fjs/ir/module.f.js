@@ -469,7 +469,8 @@ export const fn = (params, result, body) => ({
  * A function with hints, each named by what it is about:
  * `hint({ inline: 'always' }, fn(...))` asks the
  * [inline pass](./inline/module.f.js) to write its body at every call, and
- * `hint({ inline: 'never' }, fn(...))` to keep each call.
+ * `hint({ inline: 'never' }, fn(...))` to keep each call, and
+ * `hint({ inline: 'units' }, fn(...))` gives its body to each C translation unit.
  *
  * @type {(hints: Hints, f: Fn) => Fn}
  */

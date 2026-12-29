@@ -73,7 +73,7 @@
 
 import { container, func, memory, object, string } from '../../l0/module.f.js'
 import {
-    add, and, assumed, bool, call, cast, code, eq, f64, false_, float, fn, get, i, if_, int, le, lends, let_, lit, loop, lt, make, mayFail, misuse, n, ne, next, only, or, own, seal, shl,
+    add, and, assumed, bool, call, cast, code, eq, f64, false_, float, fn, get, hint, i, if_, int, le, lends, let_, lit, loop, lt, make, mayFail, misuse, n, ne, next, only, or, own, seal, shl,
     shr, signature, slot, sub, throw_, trap, true_, trunc_sat, u, unit, unseal,
 } from '../../module.f.js'
 import { any, heapModules } from '../any/module.f.js'
@@ -311,7 +311,7 @@ const functionsOf = (rep, block, holder) => [
     // A new owner of the item in the slot at `a`.
     ['load_dup', slot('load', fn([['a', address]], any, a => seal(any, call('self', 'dup', [memoryOf('load64', [a])]))))],
     // The item in the slot at `a`, lent: the block that holds it keeps owning it, and a caller that keeps it copies it.
-    ['load_lend', slot('lend', lends(fn([['a', address]], any, a => seal(any, memoryOf('load64', [a])))))],
+    ['load_lend', hint({ inline: 'units' }, slot('lend', lends(fn([['a', address]], any, a => seal(any, memoryOf('load64', [a]))))))],
     // The key in the slot at `a` of an object's block, lent: the block keeps owning it while the caller reads it.
     ['lend_key', slot('lend', lends(fn([['a', address]], string, a => seal(string, memoryOf('load64', [a])))))],
     // A new owner of the key in the slot at `a` of an object's block.
@@ -594,19 +594,19 @@ const functionsOf = (rep, block, holder) => [
                 if_(le(total, n(2n)), call('self', 'join_few', [p, len, s]), call('self', 'join_block', [p, len, s, gap, total])))))),
         assumed('not a value')))],
     // L0's Containers' `length` and `item`, over an array or an object of the IR heap; any other value is misuse (S2).
-    ['length', fn([['c', container]], index, c => if_(isIrArrayTerm(unseal(c)),
+    ['length', hint({ inline: 'units' }, fn([['c', container]], index, c => if_(isIrArrayTerm(unseal(c)),
         let_('p', call('Heap', 'check', [block(unseal(c))]), p => sizes(p, len => len)),
         if_(isIrObjectTerm(unseal(c)),
             let_('po', call('Heap', 'check', [block(unseal(c))]), po => sizes(po, slots => shr(slots, n(1n)))),
-            assumed('not a value'))))],
+            assumed('not a value')))))],
     // An object's item `i` is the value of its property `i`. The item is lent: `c` keeps it while the caller uses it.
-    ['item', lends(fn([['c', container], ['i', index]], any, (c, i_) => if_(isIrArrayTerm(unseal(c)),
+    ['item', hint({ inline: 'units' }, lends(fn([['c', container], ['i', index]], any, (c, i_) => if_(isIrArrayTerm(unseal(c)),
         let_('p', call('Heap', 'check', [block(unseal(c))]), p => sizes(p, len =>
             if_(lt(i_, len), call('self', 'load_lend', [slotOf(p, i_)]), trap('not an index')))),
         if_(isIrObjectTerm(unseal(c)),
             let_('po', call('Heap', 'check', [block(unseal(c))]), po => sizes(po, slots =>
                 if_(lt(shl(i_, n(1n)), slots), call('self', 'load_lend', [slotOf(po, add(shl(i_, n(1n)), n(1n)))]), trap('not an index')))),
-            assumed('not a value')))))],
+            assumed('not a value'))))))],
     // The readers of a value that the host reads as it is (no-Rust 7c1, host-boundary-inventory.md D1 B): what kind
     // of the IR's it is, 0 for none, which the host reads itself (a scalar, a short string, a host's reference), 1 for
     // a string of the IR's units (static or of the IR heap), 2 for an array and 3 for an object of the IR heap, 5 for

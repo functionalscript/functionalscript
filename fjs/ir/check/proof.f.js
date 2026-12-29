@@ -1396,7 +1396,7 @@ export const proof = {
         assertOk(check(of([['f', hint({ inline: 'always' }, calling('g'))], ['g', hint({ inline: 'always' }, leaf)], ['h', hint({ inline: 'never' }, leaf)]])))
         assertOk(check(of([['f', hint({ inline: 'always' }, calling('g'))], ['g', calling('f')]])))
         // a hint that it cannot
-        assertEq(why(of([['f', /** @type {ReturnType<typeof fn>} */ ({ ...leaf, inline: /** @type {never} */ ('often') })]])), 'f: an inline hint is always or never, not often')
+        assertEq(why(of([['f', /** @type {ReturnType<typeof fn>} */ ({ ...leaf, inline: /** @type {never} */ ('often') })]])), 'f: an inline hint is always, never or units, not often')
         assertEq(why(of([['f', hint({ inline: 'always' }, calling('f'))]])), 'f is inline always and calls itself through functions inline always, so its copies would never end')
         assertEq(why(of([['f', hint({ inline: 'always' }, calling('g'))], ['g', hint({ inline: 'always' }, calling('f'))]])), 'f is inline always and calls itself through functions inline always, so its copies would never end')
         assertEq(why(of([['f', fn([], f64, () => call_ref(codeOf('g'), [one_]))], ['g', hint({ inline: 'always' }, leaf)]])), 'g is inline always and read as a value, which needs its code')

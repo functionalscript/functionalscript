@@ -549,12 +549,12 @@ const moduleOf = (refKind, heap, block, holds, check = null, tests = []) => {
             ])),
             // L0's kind from the box: references (by `refKind`), which one mask tells and most values that a program
             // asks about are, then numbers, short bigints, short strings, and scalar tags.
-            ['kind', fn([['v', any]], int(0n, 8n), v => let_('b', unseal(v), b =>
+            ['kind', hint({ inline: 'units' }, fn([['v', any]], int(0n, 8n), v => let_('b', unseal(v), b =>
                 if_(call('self', 'isRef', [b]), refKind(b),
                     if_(isNumberTerm(b), n(3n),
                         if_(eq(and(b, n(1n)), n(1n)), n(5n),
                             if_(ne(and(b, n(0xCn)), n(0n)), n(4n),
-                                block === null ? scalarKind(b) : if_(isStaticStringTerm(b), n(4n), scalarKind(b))))))))],
+                                block === null ? scalarKind(b) : if_(isStaticStringTerm(b), n(4n), scalarKind(b)))))))))],
             // A number's bits as an f64c; a float as a number's bits.
             ['to_f64', hint({ inline: 'always' }, fn([['v', number]], f64c, v => canon(from_bits(unseal(v)))))],
             ['from_f64', hint({ inline: 'always' }, fn([['x', f64]], number, x => seal(number, to_bits(canon(x)))))],

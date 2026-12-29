@@ -160,6 +160,7 @@ import { bind as bindName, find } from '../../types/recent_map/module.f.js'
 import { error, ok } from '../../types/result/module.f.js'
 import { concat } from '../../types/list/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
+import { contains, fromValues } from '../../types/string_set/module.f.js'
 import { done, settleSplit, splitMap, splitOk } from '../split/module.f.js'
 import { asInt, compareIn, definedBy, equal, fits, i, interfacesOf, never, u } from '../module.f.js'
 import { effectsOf } from './effects/module.f.js'
@@ -1479,6 +1480,7 @@ const piecesOf = (ready, debug, linkage) => {
         },
     }
     return splitMap(([name, f], k) => /** @type {const} */ ([name, functionText({ ...env, module: { ...env.module, where: name } }, f, heads[Number(k)])]), m.functions, bodies => done(ok({
+        shared: m.functions.flatMap(([name, { inline }]) => inline === 'units' ? [name] : []),
         memory, externs, known: fixed, state, data, prototypes, tableDecls, tableValues, bodies,
         start: memory ? startText(made, bytes) : 'void fjs_start(void) {\n}',
         init: m.constants.length === 0 ? [] : [initText(env, m.constants, known)],
@@ -1556,7 +1558,12 @@ const runsOf = (sizes, count) => {
 }
 
 /** The files of {@link emitUnits} and the size of each function, of a module's pieces. @type {(pieces: _Pieces, debug: boolean, count: number) => { readonly files: readonly (readonly [string, string])[], readonly sizes: readonly (readonly [string, number])[] }} */
-const unitsOf = ({ memory, externs, known, state, data, prototypes, tableDecls, tableValues, bodies, start, init }, debug, count) => {
+const unitsOf = ({ memory, externs, known, state, data, prototypes, tableDecls, tableValues, bodies, shared: inlined, start, init }, debug, count) => {
+    // A function that every unit has is `inline` in the header, at each mention, or C would define it in every unit, and
+    // `extern` in its own unit, which has its code for the calls that no compiler inlines and for the table.
+    const everywhere = fromValues(inlined)
+    /** @type {(name: string, text: string) => string} */
+    const inUnit = (name, text) => contains(name)(everywhere) ? `extern ${text.slice(0, text.indexOf(' {\n'))};` : text
     const shared = [
         '#ifndef FJS_PROGRAM_INTERNAL_H',
         '#define FJS_PROGRAM_INTERNAL_H',
@@ -1566,9 +1573,10 @@ const unitsOf = ({ memory, externs, known, state, data, prototypes, tableDecls, 
         ...(known.length === 0 ? [] : [...known, '']),
         ...(state.length === 0 ? [] : [...state.map(x => `extern ${x};`), '']),
         ...(tableDecls.length === 0 ? [] : [...tableDecls.map(x => `extern ${x};`), '']),
-        ...prototypes,
+        ...prototypes.map((x, k) => contains(bodies[Number(k)][0])(everywhere) ? `inline ${x}` : x),
         'void fjs_start(void);',
         ...(init.length === 0 ? [] : ['void fjs_init(void);']),
+        ...bodies.flatMap(([name, x]) => contains(name)(everywhere) ? ['', `inline ${x}`] : []),
         '',
         '#endif',
         '',
@@ -1588,7 +1596,7 @@ const unitsOf = ({ memory, externs, known, state, data, prototypes, tableDecls, 
     const ends = runsOf(sizes.map(([, n]) => n), count)
     const units = ends.map((end, k) => /** @type {const} */ ([
         `program.${k + 1}.c`,
-        [`#include "${sharedHeader}"`, '', bodies.slice(k === 0 ? 0 : ends[Number(k - 1)], end).map(([, x]) => x).join('\n\n'), ''].join('\n'),
+        [`#include "${sharedHeader}"`, '', bodies.slice(k === 0 ? 0 : ends[Number(k - 1)], end).map(([name, x]) => inUnit(name, x)).join('\n\n'), ''].join('\n'),
     ]))
     return { files: [[sharedHeader, shared], ['program.c', owner], ...units], sizes }
 }
@@ -1601,8 +1609,8 @@ export const emitUnitsSplit = (ready, debug, count) => splitOk(pieces => done(ok
  * units, so that a C compiler compiles them at once: the shared header,
  * `program.internal.h`, which declares the state, the table, each
  * function, `fjs_start` and `fjs_init`, and has the helpers, which each unit
- * gets a copy of; `program.c`, which owns the state: the statics, the table,
- * the data segment, `fjs_start` and `fjs_init`; and up to `count` units of the functions, `program.1.c` and
+ * gets a copy of, and the bodies of the functions hinted `units`;
+ * `program.c`, which owns the state: the statics, the table, the data segment, `fjs_start` and `fjs_init`; and up to `count` units of the functions, `program.1.c` and
  * on, in the module's order, of about the same bytes of C each. Each file
  * comes as its name and its text, and each function with the length of its
  * C, by its name, so that a driver can tell which ones a C compiler takes
