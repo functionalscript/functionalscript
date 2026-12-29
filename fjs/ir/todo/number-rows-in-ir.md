@@ -32,17 +32,20 @@ integers in the IR. The default runtime now covers the arithmetic rows. See the 
   including both signs of zero. Number and bigint use the same decimal digit helpers.
 - [x] B3d formats all other binary64 values on the default path.
   [Ryū](https://github.com/ulfjack/ryu) supplies the midpoint interval
-  and decimal digit removal rules. This implementation uses exact decimal
+  and decimal digit removal rules. The ends are scaled by a power of ten in
+  128 bits; where its error hides an end, this implementation uses exact decimal
   scaling in a bounded scratch buffer in place of the reference cached
-  multipliers. It trades extra arithmetic for a shared exact midpoint
-  operation with parsing. Normal powers of two above the smallest normal
+  multipliers. The parser uses the same powers and
+  the same exact scaling. Normal powers of two above the smallest normal
   have a closer lower neighbor. Even significands own midpoint ties.
   Round to the nearest admissible shortest decimal, breaking ties to
   even, then use ECMAScript notation. NaN and infinities are fixed text.
   The [host proof](../runtime/number/proof.mjs) rejects Native formatting.
 - [x] Parse the full numeric string grammar in IR. Keep the B3e fast
-  path for small decimal integers. Decimal fractions and exponents use
-  exact comparisons with binary64 midpoints. Radix integers use a guard
+  path for small decimal integers. Decimal fractions and exponents scale
+  their first 19 digits by a 64-bit power of ten with a known error, and
+  where that leaves two candidates, one exact comparison with their
+  binary64 midpoint decides. Radix integers use a guard
   bit and a sticky bit. Both paths round halfway cases to even. The host
   proof checks signed zero, subnormals, overflow and malformed input
   with Native parsing disabled.
@@ -61,4 +64,4 @@ integers in the IR. The default runtime now covers the arithmetic rows. See the 
 
 ### Later / open questions
 
-- Measure formatter cost before introducing cached wide products.
+None: the formatter takes the parser's powers of ten, in 128 bits.
