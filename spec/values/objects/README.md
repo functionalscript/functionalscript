@@ -211,26 +211,20 @@ expression, not a literal.
 
 ## The `__proto__` Key
 
-A property named `__proto__` is written in brackets, or as the shorthand:
+FunctionalScript has no prototype chains. In JavaScript, the property definitions
+`__proto__: v` and `"__proto__": v` have special semantics: they set the object's
+prototype instead of creating an own property.
 
-```js
-export default { ["__proto__"]: 1 };
-```
+FunctionalScript could only read them as ordinary properties, which is not what
+they mean in JavaScript, so it rejects them. A property named `__proto__` is
+defined with a computed key or the [shorthand](#shorthand):
 
-The [shorthand](#shorthand) `{ __proto__ }` denotes the same own property, as it
-does in JavaScript, where the prototype rule names the keyed spellings alone.
-
-In JavaScript the other two keyed spellings mean something else: they set the
-prototype and make no own property.
-
-```js
-{ __proto__: v }      // sets [[Prototype]]; no own property
-{ "__proto__": v }    // sets [[Prototype]]; no own property
-{ ["__proto__"]: v }  // an ordinary own property named "__proto__"
-```
-
-FunctionalScript has no prototype chains at run time, so the bracketed spelling
-is the one keyed spelling it reads.
+| Source | JavaScript | FunctionalScript |
+|--------|------------|------------------|
+| `{ __proto__: v }` | sets the prototype | rejected |
+| `{ "__proto__": v }` | sets the prototype | rejected |
+| `{ ["__proto__"]: v }` | an own property `__proto__` | the same |
+| `{ __proto__ }` | an own property `__proto__` | the same |
 
 ### JSON and Modules Read the Key Differently
 
