@@ -909,16 +909,18 @@ const applyTail = (base, tail) => {
  * own operator, or what its operand and then the lists trailing it hold.
  * The lists and the rounds are in the order the source wrote them, as the
  * grammar's sequences are, so the first one met is the leftmost. An
- * operand is a `unary`, and holds one only as a function's body does.
+ * operand is a `unary`, which holds none outside a bracket: the grammar
+ * gives it no binary layer and no function.
  *
  * @type {(found: ModuleTokenWithMetadata | null, rounds: readonly _TailRound[]) => ModuleTokenWithMetadata | null}
  */
 const roundsIn = (found, rounds) => rounds.reduce((before, round) => {
     if (before !== null) { return before }
-    const [opChoice, v, ...lowerTails] = unmapped(round)
+    const [opChoice, , ...lowerTails] = unmapped(round)
     const [opTag, op] = unmapped(opChoice)
     return ownEntry(binaryOpTag, opTag) === 'in' ? tokenAt(op) : lowerTails.reduce(
-        (inner, list) => roundsIn(inner, /** @type {readonly _TailRound[]} */ (unmapped(list))), bareInAt(v))
+        (inner, list) => roundsIn(inner, /** @type {readonly _TailRound[]} */ (unmapped(list))),
+        /** @type {ModuleTokenWithMetadata | null} */ (null))
 }, found)
 
 /**
