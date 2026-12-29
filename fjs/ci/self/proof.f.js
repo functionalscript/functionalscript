@@ -7,6 +7,8 @@
 import { main, packageConsumer, websiteJob, repositoryWorkflow, websiteWorkflow, websitePath, personalNotesPath, personalNotesWorkflow, personalNotesJob } from './module.f.js'
 import { ciWorkflow, main as builtIn } from '../module.f.js'
 import { compare as irCompare, irSelfCompileJob, irSelfCompileJobId, prepare as irPrepare, writes as irWrites } from '../ir_self_compile/module.f.js'
+import { check as miriCheck, flags as miriFlags, install as miriInstall, miriJob, miriJobId } from '../miri/module.f.js'
+import { compare as irWasmCompare, irWasmSelfCompileJob, irWasmSelfCompileJobId, prepare as irWasmPrepare, writes as irWasmWrites } from '../ir_wasm_self_compile/module.f.js'
 import { compare, prepare, selfCompileJob, selfCompileJobId, writes } from '../self_compile/module.f.js'
 import { jobTimeout, selfCompileTimeout } from '../config/module.f.js'
 import { exitCode } from '../../effects/node/module.f.js'
@@ -56,7 +58,7 @@ export const proof = {
     sharedChecks: () => {
         const generated = unwrap(parseGitHubAction(unwrap(jsonParse(workflowOf(main())))))
         assertStructurallySame(generated, repositoryWorkflow)
-        const checks = ciWorkflow({ nodeExtra: () => [], sourceJobs: { [selfCompileJobId]: selfCompileJob, [irSelfCompileJobId]: irSelfCompileJob }, packageConsumer, smart: true })(true)
+        const checks = ciWorkflow({ nodeExtra: () => [], sourceJobs: { [selfCompileJobId]: selfCompileJob, [irSelfCompileJobId]: irSelfCompileJob, [irWasmSelfCompileJobId]: irWasmSelfCompileJob, [miriJobId]: miriJob }, packageConsumer, smart: true })(true)
         assertStructurallySame({ ...generated, jobs: checks.jobs }, checks)
         assertStructurallySame(Object.keys(generated.jobs), Object.keys(checks.jobs))
         for (const id of Object.keys(checks.jobs)) {
@@ -90,18 +92,37 @@ export const proof = {
         const node = assertNotNullish(generated.jobs.node)
         assert(!node.steps.some(step => step.run?.includes('first.f.js') === true || step.run?.includes('self-compile') === true))
         assertEq(node['timeout-minutes'], jobTimeout)
-        // The IR's compiler has a job of its own too: one cached check, no
-        // dependencies to install, and the limit of every job.
-        const ir = assertNotNullish(generated.jobs['ir-self-compile'])
-        const irRuns = ir.steps.map(step => step.run ?? '')
-        const irAt = irRuns.indexOf(irPrepare)
-        /** @type {readonly string[]} */
-        const irSteps = [irPrepare, ...irWrites.map(write => `mise exec -- ${write}`), irCompare]
-        assertStructurallySame(irRuns.slice(irAt, irAt + 7), [...irSteps, 'mise exec -- npm start ci report ir-self-compile'])
-        assert(ir.steps.slice(irAt, irAt + 6).every(step => step.if === "steps.init.outputs.hit-ir-self-compile != 'true'"))
-        assertEq(ir['timeout-minutes'], jobTimeout)
-        assertEq(ir['runs-on'], generated.jobs.node?.['runs-on'])
-        assertEq(Object.keys(generated.jobs).length, 16)
+        // The IR's compiler has two jobs of its own too, through C and
+        // through WebAssembly: each one cached check, no dependencies to
+        // install, and the limit of every job.
+        /** @type {readonly (readonly [id: string, prepare: string, writes: readonly string[], compare: string])[]} */
+        const irJobs = [
+            [irSelfCompileJobId, irPrepare, irWrites, irCompare],
+            [irWasmSelfCompileJobId, irWasmPrepare, irWasmWrites, irWasmCompare],
+        ]
+        for (const [id, first, work, last] of irJobs) {
+            const ir = assertNotNullish(entry(generated.jobs, id))
+            const irRuns = ir.steps.map(step => step.run ?? '')
+            const irAt = irRuns.indexOf(first)
+            /** @type {readonly string[]} */
+            const irSteps = [first, ...work.map(write => `mise exec -- ${write}`), last]
+            const irEnd = irAt + irSteps.length
+            assertStructurallySame(irRuns.slice(irAt, irEnd + 1), [...irSteps, `mise exec -- npm start ci report ${id}`])
+            assert(ir.steps.slice(irAt, irEnd).every(step => step.if === `steps.init.outputs.hit-${id} != 'true'`))
+            assertEq(ir['timeout-minutes'], jobTimeout)
+            assertEq(ir['runs-on'], generated.jobs.node?.['runs-on'])
+        }
+        // Miri has a job of its own as well: the nightly and the interpreted
+        // tests are one cached Rust check, reported once.
+        const miri = assertNotNullish(generated.jobs.miri)
+        const miriRuns = miri.steps.map(step => step.run ?? '')
+        const miriAt = miriRuns.indexOf(`mise exec -- ${miriInstall}`)
+        assertStructurallySame(miriRuns.slice(miriAt, miriAt + 3), [`mise exec -- ${miriInstall}`, `mise exec -- ${miriCheck}`, 'mise exec -- npm start ci report rust'])
+        assert(miri.steps.slice(miriAt, miriAt + 2).every(step => step.if === "steps.init.outputs.hit-rust != 'true'"))
+        assertStructurallySame(miri.steps.at(miriAt + 1)?.env, { MIRIFLAGS: miriFlags })
+        assertEq(miri['timeout-minutes'], jobTimeout)
+        assertEq(miri['runs-on'], generated.jobs.node?.['runs-on'])
+        assertEq(Object.keys(generated.jobs).length, 18)
         // every job but the lookup and the uncached tarball producer
         const ids = Object.keys(generated.jobs).filter(id => id !== 'lookup' && id !== packJobId)
         assertStructurallySame(Object.keys(generated.jobs.lookup?.outputs ?? {}), ids.map(id => `hit-${id}`))

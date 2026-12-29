@@ -387,7 +387,7 @@ module 6.0 MB, from 15.9 MB. `--inline-limit N` starts each function at
 ## Self-compile
 
 `--out FILE` saves the binary that the rounds made, and
-[compiler-wasm.run.mjs](compiler-wasm.run.mjs) runs it as the stable CLI:
+[run.mjs](../../../fjs/ir/host/js/run.mjs) runs it as the stable CLI:
 it instantiates the binary, runs its `init`, calls `main` with the CLI's
 options and runs the effect that `main` answers. A self-compile builds the
 compiler, has that binary compile `fjs/stable.f.js`, and compares the
@@ -395,10 +395,18 @@ output with the JavaScript compiler's, byte for byte:
 
 ```sh
 node doc/sasha-gil/ir/compiler-wasm.mjs --out compiler.wasm --cli fjs/stable.f.js
-node doc/sasha-gil/ir/compiler-wasm.run.mjs compiler.wasm compile fjs/stable.f.js wasm.f.js
+node fjs/ir/host/js/run.mjs compiler.wasm compile fjs/stable.f.js wasm.f.js
 node fjs/fjs.mjs compile fjs/stable.f.js js.f.js
 cmp wasm.f.js js.f.js
 ```
+
+On Node the runner sets two flags of V8, `--wasm-inlining-budget=60000` and
+`--wasm-inlining-factor=12` (5,000 and 3 by default), so that V8 inlines
+more of the binary's small functions. With them the compiler of
+`fjs/ir/build` built itself to C in 616.6 s and 639.0 s where it took
+683.1 s and 701.0 s without (2026-12-28, main 2a49bd1e, Node 26.15.1, the
+two on one core in turns, two cores), with the same output and 1.8 GB
+either way. In Bun and Deno it sets none.
 
 With `--trap-reasons` as well, the saved binary is a debug build: a trap of
 it, in `init`, `main` or a step of its effect, reads as its site,
@@ -452,3 +460,31 @@ the first self-compiles, in Bun and in V8, gave output byte-identical to
 Node's (1,258,404 bytes), from a tree that was this probe with D1 and the
 L1 member bodies, before they were on main. That output is not a binary
 fixpoint: building a compiler from it is the next bootstrap stage.
+
+### The IR compiler builds itself (2026-12-28)
+
+The stages above are of the CLI, whose output is JavaScript. The `build`
+command ([`fjs/ir/build`](../../../fjs/ir/build/module.f.js)) is a program
+of FunctionalScript too, so its binary can build itself to C and to
+WebAssembly:
+
+```sh
+ulimit -s unlimited
+node --stack-size=60000 fjs/ir/build/main.mjs build fjs/ir/build/main.f.js compiler.wasm --target wasm
+node --stack-size=60000 fjs/ir/host/js/run.mjs compiler.wasm build fjs/ir/build/main.f.js self.wasm --target wasm
+cmp compiler.wasm self.wasm
+```
+
+The two files are the same bytes, so the binary that runs is the fixed
+point of its own build. To C, without `--target`, the 75 files are those
+that Node writes. It holds on three configurations, one run each, all
+release builds with the default inline limit, on Node 26.15.1 and 4 cores:
+
+| Revision | Strings | Bytes | SHA-256 | To WASM | Peak |
+|---|---|---|---|---|---|
+| `858e5269ee` (#5074) | stock | 37,024,793 | `7d02425471e9448e0c3cf84334ce405d9b2e83dd20783a510dd336b873b8e734` | 1,159 s | 7.3 GB |
+| `main` `eb6adfe647` with step 8's part 3 | stock | 37,341,976 | `eef6d0c32620e584740f9247198056a6286d161fab9780312cb9c1a564b619ae` | 997 s | 7.4 GB |
+| the same | narrow | 37,001,686 | `6fc13e9f01b1a0ca68235fa43c65b9bababbe36232eeefff9d114c3898446887` | 990 s | 6.9 GB |
+
+The times are rough, since other work ran beside them. The runs were on
+V8 alone.

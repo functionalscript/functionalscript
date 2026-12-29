@@ -67,6 +67,11 @@
  *
  * - **A function hinted `never` is `noinline`**: the hint says that its body
  *   makes a caller slower, and a C compiler would weigh its size alone.
+ * - **A function of more than 100,000 characters of C is `FJSH_LARGE`**,
+ *   which asks clang to make it small. In the compiler's own C 236 of 7,565
+ *   functions are so large, and hold 57% of the text: clang spent half of a
+ *   link with LTO on copies of the runtime's functions in them, and they run
+ *   little. A build with a profile defines `FJSH_LARGE` as nothing.
  *
  * A function of the module is `static` unless the module exports it, and an
  * export keeps its name after `fjs_`, so a host calls `fjs_max`. The C
@@ -135,7 +140,7 @@
  *
  * @module
  *
- * @import { Checked, CheckedFn, Int, OpName, Param, SealedDef, Type, Typed, TypedArm } from '../types.ts'
+ * @import { Checked, CheckedFn, Int, OpName, Param, SealedDef, Type, Typed, TypedArm, WordTest } from '../types.ts'
  * @import { Result } from '../../types/result/types.ts'
  * @import { Ready } from '../pipeline/types.ts'
  * @import { OrderedMap } from '../../types/ordered_map/types.ts'
@@ -718,12 +723,17 @@ const calleeOf = (env, module, name) =>
 /** The env of the terms where `name` reads `local`. @type {(env: _Env, name: string, local: _Local) => _Env} */
 const scoped = (env, name, local) => ({ locals: bindName(name, local, env.locals), labels: env.labels, module: env.module, indent: env.indent })
 
+/** Whether the word `x` passes a test that its type declares. @type {(x: string) => (t: WordTest) => string} */
+const wordTest = x => ([, mask, value, equal]) => `(${x} & ${intLiteral('uint64_t', mask)}) ${equal ? '==' : '!='} ${intLiteral('uint64_t', value)}`
+
 /**
  * The value of a `match` of a sealed type: the operand in a local, named
  * `match`, where it is no `get`, which each arm's name reads, then its tag,
  * which the type's `kind` answers, in a local named for the operand,
  * `v.kind`, where an arm tests it, and an `if` chain whose last arm is the
- * `else`, each arm setting the match's locals.
+ * `else`, each arm setting the match's locals. Where the arms test one
+ * variant, and the type declares tests of its word for it, those tell it,
+ * and no tag is read.
  *
  * @type {(emitTerm: _EmitTerm, env: _Env, out: _Out, type: Type, operand: Typed, arms: readonly TypedArm[]) => _Code}
  */
@@ -731,7 +741,7 @@ const sealedMatch = (emitTerm, env, out, type, operand, arms) => {
     const [of, x] = operand
     // `term` hands this a `match` of a sealed type alone.
     assert(of[0] === 'sealed', of)
-    const { variants, kind } = definitionOf(env.module.sealed, of)
+    const { variants, kind, tests = [] } = definitionOf(env.module.sealed, of)
     const [head, vals] = emitTerm(env, out, operand)
     const [value] = live(vals)
     const named = x[0] === 'get' ? x[1] : 'match'
@@ -744,7 +754,9 @@ const sealedMatch = (emitTerm, env, out, type, operand, arms) => {
     const reader = calleeOf(env, of[1], assertNotNullish(kind))
     const [tagType] = ctypes(env.module.sealed, reader.result)
     const tag = localName(kept.next, `${named}.kind`)
-    const read = bind(env, kept, tag, tagType, `${reader.symbol}(${slot})`)
+    const asked = arms.slice(0, -1).flatMap(([vs]) => vs)
+    const words = asked.length > 1 ? [] : tests.filter(([v]) => v === asked[0])
+    const read = words.length > 0 ? kept : bind(env, kept, tag, tagType, `${reader.symbol}(${slot})`)
     const inner = deeper(env)
     // The arms' codes, the last first: each declares after the one before it.
     const bodies = arms.reduce(
@@ -759,7 +771,7 @@ const sealedMatch = (emitTerm, env, out, type, operand, arms) => {
     const names = namesOf(results)
     const tags = fromEntries(variants.map((v, j) => /** @type {const} */ ([v, j])))
     /** The test of an arm: its tag is one of the arm's variants. @type {(vs: readonly string[]) => string} */
-    const test = vs => vs.map(v => `${tag} == ${intLiteral(tagType, BigInt(assertNotNullish(lookup(v, tags))))}`).join(' || ')
+    const test = vs => words.length > 0 ? words.map(wordTest(slot)).join(' || ') : vs.map(v => `${tag} == ${intLiteral(tagType, BigInt(assertNotNullish(lookup(v, tags))))}`).join(' || ')
     const { indent } = env
     const chain = codes.reduce((/** @type {_Lines} */ stmts, code, k) => {
         const opens = k === 0 ? `if (${test(arms[0][0])}) {` : k === codes.length - 1 ? '} else {' : `} else if (${test(arms[Number(k)][0])}) {`
@@ -999,6 +1011,14 @@ const trapsDefined = linkage => [
 
 /** The helpers that the functions call. @type {readonly string[]} */
 const helpers = [
+    // gcc has no such attribute; a build with a profile defines it as nothing, since the profile tells what runs
+    '#ifndef FJSH_LARGE',
+    '#ifdef __clang__',
+    '#define FJSH_LARGE __attribute__((minsize))',
+    '#else',
+    '#define FJSH_LARGE',
+    '#endif',
+    '#endif',
     '__attribute__((unused)) static inline uint64_t fjsh_to_bits(double x) { uint64_t b; memcpy(&b, &x, sizeof b); return b; }',
     '__attribute__((unused)) static inline double fjsh_from_bits(uint64_t b) { double x; memcpy(&x, &b, sizeof x); return x; }',
     '__attribute__((unused)) static inline double fjsh_canon(double x) { return x != x ? fjsh_from_bits(UINT64_C(0x7ff8000000000000)) : x; }',
@@ -1186,14 +1206,18 @@ const noLabels = empty
 const blockText = (head, { stmts, decls }, last) =>
     toArray({ first: [`${head} {`], tail: forward(decls, forward(stmts, { first: last, tail: null })) }).flat().join('\n')
 
-/** A function's C text: its head, then its locals, its statements and its return. @type {(env: _Env, f: CheckedFn, head: string) => string} */
+/** The characters of C past which a function is a large one. @type {number} */
+const largeFunction = 100_000
+
+/** A function's C text: its head, after `FJSH_LARGE` where it is a large one, then its locals, its statements and its return. @type {(env: _Env, f: CheckedFn, head: string) => string} */
 const functionText = (env, f, head) => {
     const params = paramsOf(env.module.sealed, f)
     const locals = f.params.reduce((/** @type {RecentMap<_Local>} */ ls, [k, x], j) => bindName(k, [namesOf(params[Number(j)]), x], ls), noLocals)
     const [body, vals] = valueOf(term, { ...env, locals, labels: replace('return', /** @type {_Target} */ (['return', f.result]), noLabels) }, blank(0), f.body, f.result)
     // A `void` function ends with no `return`, and one whose body ends on no path tells C so.
-    return blockText(head, body, ctypes(env.module.sealed, f.result).length === 0 ? ['}']
+    const text = blockText(head, body, ctypes(env.module.sealed, f.result).length === 0 ? ['}']
         : [`    ${vals === null ? '__builtin_unreachable();' : returned(vals)}`, '}'])
+    return text.length > largeFunction ? `FJSH_LARGE ${text}` : text
 }
 
 /**

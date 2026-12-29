@@ -45,7 +45,7 @@
 
 import { resolveTogether } from '../../compiler/edag/together/module.f.js'
 import { errorLocation } from '../../compiler/parser/module.f.js'
-import { toFast } from '../../edag/to_fast/module.f.js'
+import { toFastParts } from '../../edag/to_fast/module.f.js'
 import { history, historyStep, ioError, mapStep, pureError, pureOk, resultStep, step } from '../../effects/module.f.js'
 import { error as errorLine, errorExit, exitStep, mkdir, parallel, writeChunks, writeFiles } from '../../effects/node/module.f.js'
 import { coded, writeChunked } from '../../media/wasm/binary/write/module.f.js'
@@ -66,13 +66,13 @@ import { emitWith } from '../wasm/module.f.js'
 // ── the arguments ─────────────────────────────────────────────────────────────
 
 /** How the command is called. */
-export const usage = /** @type {const} */ ('build <input.f.js> <output> [--target c|wasm] [--cli] [--checked] [--inline-limit N] [--budget N] [--units N]')
+export const usage = /** @type {const} */ ('build <input.f.js> <output> [--target c|wasm] [--cli] [--checked] [--strings stock|narrow] [--inline-limit N] [--budget N] [--units N]')
 
 /** The translation units of C where the arguments do not say. */
 const defaultUnits = /** @type {const} */ (64)
 
 /** What the options are where the arguments do not say. */
-const defaults = /** @type {const} */ ({ target: 'c', cli: false, checked: false, inlineLimit: 5_000, budget: null, units: null })
+export const defaults = /** @type {const} */ ({ target: 'c', cli: false, checked: false, strings: 'stock', inlineLimit: 5_000, budget: null, units: null })
 
 /** The options that take a number: the name of each, and the least it takes. @type {(name: string) => readonly ['inlineLimit' | 'budget' | 'units', number] | null} */
 const numeric = name => name === '--inline-limit' ? ['inlineLimit', 0]
@@ -96,6 +96,10 @@ export const optionsOf = args => {
         if (arg === '--target') {
             const target = args[Number(k + 1)]
             return target === 'c' || target === 'wasm' ? from(k + 2, { ...options, target }, paths) : error('--target takes c or wasm')
+        }
+        if (arg === '--strings') {
+            const strings = args[Number(k + 1)]
+            return strings === 'stock' || strings === 'narrow' ? from(k + 2, { ...options, strings }, paths) : error('--strings takes stock or narrow')
         }
         const option = numeric(arg)
         if (option === null) {
@@ -193,9 +197,9 @@ const graphOf = input => resultStep(resolveTogether(input), r =>
 const fastOf = ({ input, cli }) => {
     const said = errorLine('build: read')
     const read = step(said, () => graphOf(input))
-    return step(read, graph => stage('FAST', () => cli
-        ? okThen(entryOnly)(okThen(toFast)(withEntry(graph)))
-        : toFast(graph)))
+    const opened = step(read, graph => stage('FAST', () => okThen(toFastParts)(cli ? withEntry(graph) : ok(graph))))
+    const made = step(opened, ({ count, part, last }) => mapStep(parallel(part, count), last))
+    return cli ? step(made, fast => answerOf('FAST')(entryOnly(fast))) : made
 }
 
 /**
@@ -210,7 +214,7 @@ const fastOf = ({ input, cli }) => {
  * @param {Block} fast
  * @returns {(round: Round) => Effect<Write | Parallel, T, IoChannel>}
  */
-const rounds = ({ title, unit, most, release, checked, emitted: emittedOf }, { inlineLimit, budget: asked, checked: keeps }, runtime, fast) => {
+const rounds = ({ title, unit, most, release, checked, emitted: emittedOf }, { inlineLimit, budget: asked, checked: keeps, strings }, runtime, fast) => {
     const budget = asked ?? most
     // The chain of passes between the lowering and the emitter.
     const { plain, check: [checking, checker], typed, ready: [last, finish] } = splitChainOf(keeps ? checked : release)
@@ -224,7 +228,7 @@ const rounds = ({ title, unit, most, release, checked, emitted: emittedOf }, { i
     }
     /** @type {(round: Round) => Effect<Write | Parallel, T, IoChannel>} */
     const round = now => {
-        const lowered = stage('lower', () => lowerMade({}, { ...runtime, ...loweringOf(inlineLimit, now) })(fast))
+        const lowered = stage('lower', () => lowerMade({}, { ...runtime, ...(strings === 'stock' ? {} : { strings }), ...loweringOf(inlineLimit, now) })(fast))
         const emitted = step(lowered, ({ module, made }) => mapStep(emittedFrom(module), out => ({ ...out, made })))
         /** The output, or the round after this one. @type {(x: _Emitted<T> & Pick<_Made, 'made'>) => Effect<Write, readonly ['done', T] | readonly ['again', Round], IoChannel>} */
         const judge = ({ output, sizes, made }) => {
@@ -287,10 +291,8 @@ const directoryOf = c => {
     return [...files, ['Makefile', makefile(files.map(([name]) => name))]]
 }
 
-/** Builds what the arguments ask for. @type {NodeProgram} */
-export const build = ({ args }) => {
-    const [tag, options] = optionsOf(args)
-    if (tag === 'error') { return errorExit(options) }
+/** Builds the program that `options` name, for their target. @type {(options: Options) => Effect<NodeOp, void, IoChannel>} */
+export const written = options => {
     const { output, target, units } = options
     /** What the target makes of the program, with the line that says that it is written. @type {<T>(of: _Target<T>) => Effect<Write | Parallel | ReadWhole | ResolveFileModule, T, IoChannel>} */
     const madeBy = of => {
@@ -301,11 +303,17 @@ export const build = ({ args }) => {
         return mapStep(said, ([, x]) => x)
     }
     if (target === 'c') {
-        return exitStep(step(madeBy(cTarget(units ?? defaultUnits)), c =>
-            writeFiles(directoryOf(c).map(([name, text]) => /** @type {const} */ ([`${output}/${name}`, text])))))
+        return step(madeBy(cTarget(units ?? defaultUnits)), c =>
+            writeFiles(directoryOf(c).map(([name, text]) => /** @type {const} */ ([`${output}/${name}`, text]))))
     }
     const made = historyStep(history(madeBy(wasmTarget)), () => mkdir(parent(output), { recursive: true }))
-    return exitStep(step(made, ([, chunks]) => writeChunks(output, chunks)))
+    return step(made, ([, chunks]) => writeChunks(output, chunks))
+}
+
+/** Builds what the arguments ask for. @type {NodeProgram} */
+export const build = ({ args }) => {
+    const [tag, options] = optionsOf(args)
+    return tag === 'error' ? errorExit(options) : exitStep(written(options))
 }
 
 /** The commands of the IR's CLI. @type {DocumentedCommands<NodeOp>} */

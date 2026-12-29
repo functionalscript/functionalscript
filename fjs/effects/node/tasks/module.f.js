@@ -1,7 +1,7 @@
 /**
  * What `parallel` and `reach` of [`fjs/effects/node`](../module.f.js)
- * answer, computed one task after another: what a host does that has no
- * second thread or process to share the program's values with, and what any
+ * answer, computed one task after another: what a program does whose host
+ * has no second thread or process to share its values with, and what any
  * other host has to agree with.
  *
  * @module

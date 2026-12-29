@@ -7,9 +7,9 @@
 
 [`analysis`](../analysis/module.f.js) builds a table that merges structurally
 equal identity-free nodes within each scope; `identityAnalysis` retains source
-node identity. The latter uses [`sharing`](../sharing/module.f.js)'s
-`sharedNodesOf` for repeated source-object counts. Distinct equal allocations
-remain distinct, while two edges to the same allocation retain sharing.
+node identity. The latter marks a node as shared when its own walk meets it
+again in the same scope, which gives what [`sharing`](../sharing/module.f.js)'s
+`sharedNodesOf` counts there. Distinct equal allocations remain distinct, while two edges to the same allocation retain sharing.
 
 **Common output placement is implemented.** Every output path consumes
 [`to_fast`](../to_fast/README.md) and common

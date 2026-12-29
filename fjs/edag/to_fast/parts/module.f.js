@@ -49,10 +49,9 @@ export const eagerOperands = node => {
 /** Reads already have a stable invocation value. @type {(node: Node) => boolean} */
 export const isRead = node => ['arg', 'rest', 'frame', 'self', 'undefined'].includes(node[0])
 
-/** What the roots reach, themselves included; a binding stops traversal. @type {(children: _Children, stops: Ids) => (roots: readonly Operand[]) => Ids} */
-export const reachable = (children, stops) => roots => {
-    /** @type {Ids} */
-    let seen = null
+/** What the roots reach, themselves included, with what is `known` to be reached; a binding stops traversal. @type {(children: _Children, stops: Ids, known?: Ids) => (roots: readonly Operand[]) => Ids} */
+export const reachable = (children, stops, known = null) => roots => {
+    let seen = known
     let pending = pushAll(roots, null)
     while (pending !== null) {
         const { top: value, rest } = pending

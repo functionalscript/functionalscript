@@ -225,7 +225,7 @@ host import's refusal throws its own text (`fjs:l0 host: ...`).
   is named `trap_reason` (the checker refuses one). `--trap-reasons` makes
   a debug build: of the compiler in
   [compiler-wasm.mjs](./compiler-wasm.mjs), whose saved binary
-  [compiler-wasm.run.mjs](./compiler-wasm.run.mjs) runs with the same
+  [run.mjs](../../../fjs/ir/host/js/run.mjs) runs with the same
   texts, and of the programs in [benchmark.run.mjs](./benchmark.run.mjs).
 - **Why release builds store nothing** (Sasha, 2026-12-19): any
   instruction before a trap's `unreachable`, a `global.set` or a call of a
@@ -237,6 +237,49 @@ host import's refusal throws its own text (`fjs:l0 host: ...`).
   meta's address, so a trap site outside the Heap could not store a
   constant there. Reading the engine's stack (C3's option C) gives nothing
   on JavaScriptCore, which prints `at unknown` for a WASM frame.
+
+**R9. The units of a string** (Sasha, 2026-12-28).
+- **Out.** `host_units(s)` answers the address of the first of the
+  `host_units_length(s)` units of `s`, where they lie in the memory, good
+  for as long as the host's borrow of `s`. That address, and no other,
+  tells the width of every unit of `s`: at a multiple of 8 each is one
+  byte, a UTF-16 unit of at most `0xff`; at 4 past a multiple of 8 each is
+  a UTF-16 unit of two bytes, low byte first. It is not asked of the
+  address of a later unit, nor of the block's. A provider answers no other
+  address, and a host refuses any other before it reads or writes there,
+  whatever the count of the units.
+- **Why it holds.** The Heap interface promises that `alloc` answers a
+  multiple of 8, on every heap, in each path of its own, reuse and
+  recovery among them, and the pipeline lays a static block at one, past a
+  `data_base` that is one. A block's units start after its header: 8 bytes
+  for units of one byte, 4 for units of two. So the width is a fact of the
+  layout that the provider chose, and not of where a block happened to lie.
+- **Which strings.** An empty string and any other that a short box holds
+  are no block: a host decodes them from the bits and does not call
+  `host_units`. A block of no units, which a host may admit, has a count of
+  0, and its address tells a width that no unit is read by.
+- **One place.** Any names the rule, `hostUnitAt`
+  ([any](../../../fjs/ir/runtime/any/module.f.js)). The JavaScript host
+  asks it in its one reader of strings, and the C host in `fjs_units`.
+- **Which programs.** The stock strings answer units of two bytes alone. A
+  WebAssembly module whose strings may have units of one byte says so by a
+  fourth number in `fjs.layout`, 1. A host from before this rule takes
+  three numbers and refuses that module when it loads it. A host with this
+  rule reads the modules from before it, whose addresses are all at 4 past
+  a multiple of 8. The C host's files are written out with each program,
+  so a program and its C host are of one version.
+- **In.** `host_string(n)` answers a string whose units the host writes at
+  its `host_units`, always of two bytes, before the string is read. So that
+  address is 4 past a multiple of 8, for a string of no units too, and a
+  host refuses to write at another.
+- **A refusal is of a broken provider.** No program and no value of a user
+  leads to one. The JavaScript host throws, and writes no unit. It gives
+  back the values that the same admission finished, and the arrays and
+  objects it had begun, but not the string itself: `host_string` had
+  answered it, and a provider that answers such an address is not asked to
+  free it. The C host traps by `fjs_fail`, as at any failure of its own.
+- No reader allocates, so a read of a string neither fails for memory nor
+  moves it.
 
 ## 6. What the host still has that the contract leaves out
 

@@ -3,19 +3,19 @@
  * names, and the binding of terms that do something, in order, at any
  * depth of a record literal too.
  *
- * @import { Result } from '../../../types/result/types.ts'
- * @import { BindingId, Value } from '../../../js/ast/types.ts'
- * @import { Param, Term } from '../../types.ts'
+ * @import { Value } from '../../../js/ast/types.ts'
+ * @import { Lit, Param, Term } from '../../types.ts'
  * @import { _LoweredTerm, _Scope, _Wanted } from '../types.ts'
+ * @import { Given } from './types.ts'
  */
 
-import { assert, assertEq, assertNotNullish, assertStructurallySame } from '../../../asserts/module.f.js'
+import { assert, assertEq, assertNotNullish, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
 import { error, ok } from '../../../types/result/module.f.js'
 import { any, builder, l0 } from '../../l0/module.f.js'
 import { call, cast, constant, f64, false_, field, get, let_, lit, make, n, only, product, signature, true_ } from '../../module.f.js'
 import {
-    bindTerm, castCall, getOf, hasFunction, isPure, isSpread, l1Of, letIn, linking, okTyped, pure, refuse, settled, settledDeep, settledParts, signatureOf, standIn, standsFor,
-    lowerThen, typeAt, typeHint, values, wantedOf, withoutType,
+    bindTerm, bodyIn, castCall, depthHint, getOf, givenOf, hasFunction, inTurn, isPure, isSpread, knowing, l1Of, letIn, linking, okDeep, okTyped, passed, passes, passing, pastOf, pure, refuse, settled, settledDeep, settledParts, signatureOf, standIn, standsFor,
+    lowerThen, typeAt, typeHint, values, wantedOf, withPast, withoutType,
 } from './module.f.js'
 import { prepare } from '../../check/module.f.js'
 
@@ -41,7 +41,7 @@ const begun = call('Containers', 'begin_array', [n(0n)])
  * `'begun'` is {@link begun}, `'bad'` is refused, and any other string is
  * a term that does not type-check.
  *
- * @type {(scope: _Scope, v: Value) => Result<Term, string>}
+ * @type {(scope: _Scope, v: Value) => _LoweredTerm}
  */
 const lowerValue = (_, v) => typeof v === 'number' ? ok(n(BigInt(v)))
     : v === 'begun' ? ok(begun)
@@ -54,8 +54,14 @@ const empty = scopeOf([], [])
 /** That scope as a build has it: the type that came with a term is taken as it is. @type {_Scope} */
 const trusted = { ...empty, trusted: true }
 
-/** What `rest` reads, as a product: the terms in order. @type {(s: _Scope, xs: readonly Term[]) => Result<Term, string>} */
+/** What `rest` reads, as a product: the terms in order. @type {(s: _Scope, xs: readonly Term[]) => _LoweredTerm} */
 const made = (_, xs) => ok(make(xs.map((x, k) => [`f${k}`, x])))
+
+/** A literal of a float, as one term of its own type. @type {(v: number | string) => Lit} */
+const litF64 = v => ['lit', f64, v]
+
+/** What arguments that are such literals tell of a call. @type {(...vs: readonly (number | string)[]) => readonly Given[]} */
+const on = (...vs) => vs.map(v => [f64, litF64(v)])
 
 export const proof = {
     refuse: () => assertStructurallySame(refuse(empty)('no'), error('f: no')),
@@ -127,7 +133,7 @@ export const proof = {
         /** @type {_Wanted} */
         const wanted = [{ kind: 'loop', index: 2 }, [true, false]]
         /** @type {_LoweredTerm} */
-        const refused = ['error', 'no', wanted]
+        const refused = ['error', 'no', { wanted }]
         assertEq(wantedOf(refused), wanted)
         assertEq(wantedOf(error('no')), undefined)
         assertEq(wantedOf(ok(begun)), undefined)
@@ -137,6 +143,13 @@ export const proof = {
         // what is lowered around a term keeps its own type
         assertStructurallySame(lowerThen(/** @type {(x: Term) => _LoweredTerm} */ (x => okTyped(x, builder)))(okTyped(begun, f64)), okTyped(begun, builder))
         assertStructurallySame(lowerThen(/** @type {(x: Term) => _LoweredTerm} */ (x => ok(x)))(error('no')), error('no'))
+        // A depth beside the type, or with none; a refusal stays as it is.
+        assertEq(typeHint(okDeep(okTyped(begun, f64), 3)), f64)
+        assertEq(typeHint(okDeep(ok(begun), 3)), undefined)
+        assertEq(depthHint(okDeep(ok(begun), 3)), 3)
+        assertEq(depthHint(okTyped(begun, f64)), undefined)
+        assertEq(depthHint(error('no')), undefined)
+        assertStructurallySame(okDeep(error('no'), 3), error('no'))
         const [tag, x] = okTyped(begun, f64)
         assertEq(tag, 'ok')
         assertEq(x, begun)
@@ -151,6 +164,67 @@ export const proof = {
         assertStructurallySame(settled(() => okTyped(begun, f64), trusted, [0], (s, xs) => okTyped(xs[0], assertNotNullish(s.ir.locals[0])[1])), okTyped(begun, f64))
         assertStructurallySame(settled(() => okTyped(begun, f64), trusted, [0], (s, xs) => okTyped(xs[0], assertNotNullish(s.ir.locals[0])[1]), settledDeep), okTyped(begun, f64))
         assertStructurallySame(settledParts(() => okTyped(begun, f64), trusted, [0], (_, x) => ok(x), (s, parts) => okTyped(parts[0][1], assertNotNullish(s.ir.locals[0])[1])), okTyped(begun, f64))
+    },
+    // What the lowering found of the calls that pass the bound goes with a lowered term, whatever else goes with it, into the scope of the next.
+    past: () => {
+        /** @type {readonly Given[]} */
+        const one = [[any, null]]
+        /** @type {readonly Given[]} */
+        const two = [[any, null], [f64, litF64(1)]]
+        const past = passing(empty, 'f', one, builder)
+        const scope = /** @type {const} */ ({ ...empty, past })
+        const more = passing({ ...scope, past: passing(scope, 'g', two, any) }, 'f', two, f64)
+        const later = /** @type {const} */ ({ ...empty, past: more })
+        assertEq(passed(empty, 'f', one), null)
+        assert(!passes(empty, 'f') && passes({ ...empty, past }, 'f') && !passes({ ...empty, past }, 'g'))
+        assertStructurallySame([passed(scope, 'f', one), passed(scope, 'f', two), passed(scope, 'f', [[any, litF64(1)]]), passed(scope, 'g', one)], [builder, null, null, null])
+        assertStructurallySame([passed(later, 'f', one), passed(later, 'f', two), passed(later, 'g', two)], [builder, f64, any])
+        // Calls of one text, as those on 0 and -0, are told apart, and a string is no part of the text of the next argument.
+        const texts = passing({ ...empty, past: passing(empty, 'f', on(0), any) }, 'f', on(-0), f64)
+        assertStructurallySame([on(0), on(-0), on(1)].map(xs => passed({ ...empty, past: texts }, 'f', xs)), [any, f64, null])
+        assertEq(passed({ ...empty, past: passing(empty, 'f', on('a,b', 'c'), any) }, 'f', on('a', 'b,c')), null)
+        /** @type {readonly Given[]} */
+        const zero = [[any, ['constant', 'M', 'zero']]]
+        const constants = /** @type {const} */ ({ ...empty, past: passing(empty, 'f', zero, f64) })
+        assertStructurallySame([passed(constants, 'f', zero), passed(constants, 'f', [[any, ['constant', 'M', 'one']]])], [f64, null])
+        for (const r of [ok(begun), okTyped(begun, f64), okDeep(okTyped(begun, f64), 3), okDeep(ok(begun), 3)]) {
+            const carried = withPast(r, past)
+            assertEq(pastOf(r), undefined)
+            assertEq(withPast(r, undefined), r)
+            assertEq(pastOf(carried), past)
+            assertEq(typeHint(carried), typeHint(r))
+            assertEq(depthHint(carried), depthHint(r))
+            assertEq(pastOf(okDeep(carried, 5)), past)
+            assertEq(knowing(empty, r), empty)
+            assertEq(knowing(empty, carried).past, past)
+            assertEq(knowing(scope, carried), scope)
+        }
+        assertEq(pastOf(withPast(error('no'), past)), past)
+        // Each value is lowered with what the ones before it found, and the last says what all of them did.
+        /** @type {(s: _Scope, v: Value) => _LoweredTerm} */
+        const finding = (s, v) => withPast(ok(begun), passing(s, `${v}`, one, any))
+        const [rs, { past: found }] = inTurn(finding, empty, ['a', 'b'])
+        assertStructurallySame(rs.map(r => passed({ ...empty, past: pastOf(r) }, 'b', one)), [null, any])
+        assertStructurallySame(pastOf(values(finding, empty, ['a', 'b'])), found)
+        for (const r of [
+            settled(finding, empty, ['a', 'b'], (_, xs) => ok(make([['x', xs[0]]]))),
+            settledParts(finding, empty, ['a', 'b'], (_, x) => ok(x), (_, xs) => ok(xs[0][1])),
+            bindTerm({ ...empty, past: found }, begun, (_, name) => ok(get(name))),
+            letIn(empty, 'x', begun, builder, withPast(ok(get('x')), found)),
+            letIn(empty, 'x', begun, builder, withPast(okTyped(get('x'), builder), found)),
+        ]) { assertStructurallySame(pastOf(r), found) }
+    },
+    // What the arguments of a call tell of the body inlined on them: a local of its own or one that the call binds by its type, a literal and a constant by the term too.
+    given: () => {
+        const scope = scopeOf([['a', any], ['b', any]], [])
+        assertStructurallySame(givenOf(scope, [ok(get('b')), ok(begun), ok(get('a')), ok(lit(f64, 1))]), [[any, null], [builder, null], [any, null], [assertOk(typeAt(scope, lit(f64, 1), undefined)), lit(f64, 1)]])
+        // Not one local twice, a record or a boolean that does nothing, a refusal, or a term that the checker refuses.
+        for (const rs of [[ok(get('a')), ok(get('a'))], [ok(make([['x', get('a')]]))], [ok(true_)], [error('no')], [ok(get('missing'))]]) { assertEq(givenOf(scope, rs), null) }
+        const body = make([['x', get('#4')]])
+        assertEq(bodyIn(body, 3, 0), body)
+        assertEq(bodyIn(let_('#3', begun, let_('#4', begun, body)), 3, 2), body)
+        assertEq(bodyIn(let_('#3', begun, begun), 3, 2), null)
+        assertEq(bodyIn(let_('#4', begun, body), 3, 1), null)
     },
     // The last body of `let`s is asked for its type once, and each `let` around it has it; a `let` around a body that the checker refuses has none.
     lastBody: () => {
@@ -210,9 +284,9 @@ export const proof = {
     },
     // A spread is `spread` of its value, which may refuse it.
     settledParts: () => {
-        /** @type {(s: _Scope, x: Term) => Result<Term, string>} */
+        /** @type {(s: _Scope, x: Term) => _LoweredTerm} */
         const spread = (_, x) => x[0] === 'lit' && x[2] === 0n ? error('no spread') : ok(field(x, 'all'))
-        /** @type {(s: _Scope, parts: readonly (readonly [boolean, Term])[]) => Result<Term, string>} */
+        /** @type {(s: _Scope, parts: readonly (readonly [boolean, Term])[]) => _LoweredTerm} */
         const parts = (_, ps) => ok(make(ps.map(([many, x], k) => [`${many ? 'many' : 'one'}${k}`, x])))
         assertStructurallySame(settledParts(lowerValue, empty, [1, ['...', 2]], spread, parts), ok(make([['one0', n(1n)], ['many1', field(n(2n), 'all')]])))
         assertStructurallySame(settledParts(lowerValue, empty, [['...', 0]], spread, parts), error('no spread'))
@@ -222,7 +296,7 @@ export const proof = {
     castCall: () => {
         const wide = only(any, 'bigint', 'number')
         const scope = scopeOf([['a', wide], ['b', only(any, 'bigint')], ['c', any], ['x', f64]], [])
-        /** @type {(v: Value) => Result<Term, string>} */
+        /** @type {(v: Value) => _LoweredTerm} */
         const read = v => ok(get(/** @type {string} */ (v)))
         const big = only(any, 'bigint')
         assertStructurallySame(

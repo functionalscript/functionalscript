@@ -15,15 +15,17 @@
  * @import { _LoweredTerm, _LowerValue, _Scope } from '../types.ts'
  */
 
-import { assertEq, assertStructurallySame } from '../../../asserts/module.f.js'
+import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
 import { error, ok } from '../../../types/result/module.f.js'
 import { any, l0, string } from '../../l0/module.f.js'
 import { native } from '../../native/module.f.js'
-import { block, bool, br, call, constant, f64, f64c, false_, get, if_, let_, lit, loop, make, match, next, not, only, product, signature, true_, u } from '../../module.f.js'
-import { aligned, calledOf, choiceOf, condition, conditional, count, completes, exitTerm, framedRecord, holding, left, leftOf, loopTerm, loose, mayThrow, meaning, nameOf, nullishIs, outOf, recordsIn, stringIs, typeIn, unwrapped } from './module.f.js'
-import { okTyped, typeHint } from '../scope/module.f.js'
+import { block, bool, br, call, constant, f64, f64c, false_, field, get, if_, let_, lit, loop, make, match, next, not, only, product, signature, true_, u } from '../../module.f.js'
+import { aligned, alignedTyped, calledOf, choiceOf, condition, conditional, count, completes, depthAt, exitTerm, framedRecord, holding, left, leftOf, loopTerm, loose, mayThrow, meaning, nameOf, nullishIs, outOf, recordsIn, stringIs, typeIn, unwrapped } from './module.f.js'
+import { okDeep, okTyped, typeHint } from '../scope/module.f.js'
 import { proof as lowering } from '../proof.f.js'
-import { proof as programs } from '../program.proof.f.js'
+import { over, proof as programs } from '../program.proof.f.js'
+import { print } from '../../print/module.f.js'
+import { programRuntime } from '../stand_in.f.js'
 import { proof as lowered } from '../lowered.proof.f.js'
 import { proof as outlines } from '../outlines.proof.f.js'
 
@@ -133,6 +135,26 @@ export const proof = {
         const arms = aligned(scope, get('nope'), lit(f64c, 1))
         assertStructurallySame(arms, [get('nope'), lit(f64c, 1)])
     },
+    // In a program, the records of an `if`'s results that no one type holds meet field by field: a field of two types is boxed in both.
+    alignedResults: () => {
+        /** @type {(a: Term, b: Term) => Term} */
+        const pair = (a, b) => make([['0', a], ['1', b]])
+        const [x, y] = [pair(get('#3'), get('#1')), pair(get('#1'), get('#1'))]
+        /** @type {(r: Term, first: Term) => Term} */
+        const met = (r, first) => let_('#0', r, pair(first, field(get('#0'), '1')))
+        /** @type {(scope: _Scope, a: Term, b: Term) => readonly Term[]} */
+        const arms = (scope, a, b) => {
+            const [left, right] = alignedTyped(scope, a, b, undefined, undefined, true)
+            return [left, right]
+        }
+        assertStructurallySame(arms(linked, x, y), [met(x, call('Any', 'from_f64', [field(get('#0'), '0')])), met(y, field(get('#0'), '0'))])
+        // Records that one type holds, of a field that nothing boxes, and outside a program stay, and so do any other arms.
+        assertStructurallySame(arms(linked, x, x), [x, x])
+        const nested = pair(get('#4'), get('#1'))
+        assertStructurallySame(arms(linked, nested, y), [nested, y])
+        assertStructurallySame(arms({ ...linked, ir: { ...linked.ir, functions: [] } }, x, y), [x, y])
+        assertStructurallySame(aligned(linked, x, y), [x, y])
+    },
     // Arms boxed in a scope that does not import what boxes them have no type, and the `if` of them has none.
     unboxed: () => {
         /** @type {_Scope} */
@@ -143,6 +165,14 @@ export const proof = {
     // Outside a build the checker is asked too, and a type that is not its own is a defect of the lowering.
     throw: {
         typeIn: () => typeIn(linked, okTyped(get('#3'), bool)),
+        depthAt: () => depthAt(linked, okDeep(ok(get('#3')), 4), get('#3')),
+    },
+    // The depth after a term's locals is the one that came with it, which a build takes as it is, or the term's own.
+    depthAt: () => {
+        const x = let_('#4', get('#3'), get('#4'))
+        assertEq(depthAt(linked, ok(x), x), 5)
+        assertEq(depthAt(linked, okDeep(ok(x), 5), x), 5)
+        assertEq(depthAt(trusted, okDeep(ok(x), 7), x), 7)
     },
     typeIn: () => {
         assertStructurallySame(typeIn(linked, ok(get('#3'))), ok(f64))
@@ -190,6 +220,15 @@ export const proof = {
     // A term that no `br` leaves to the label stays as it is.
     left: () => {
         assertStructurallySame(left(scope, 'out', 'returns')(get('#1')), ok(get('#1')))
+        // In a program, exits that no type but `any` holds are boxed, each by its own type, and one that never is as it is.
+        assertStructurallySame(left(linked, 'out', 'returns')(if_(true_, br('out', true_), if_(false_, br('out', get('#3')), get('#1')))),
+            okTyped(block('out', any, if_(true_, br('out', call('Any', 'from_bool', [true_])), if_(false_, br('out', call('Any', 'from_f64', [get('#3')])), get('#1')))), any))
+        const both = if_(true_, br('out', true_), br('out', get('#3')))
+        assertStructurallySame(left(linked, 'out', 'returns')(both),
+            okTyped(block('out', any, if_(true_, br('out', call('Any', 'from_bool', [true_])), br('out', call('Any', 'from_f64', [get('#3')])))), any))
+        // A record boxes in no way here, and a module that links no L1 boxes nothing.
+        assertStructurallySame(left(linked, 'out', 'returns')(if_(true_, br('out', get('#4')), get('#1'))), error('f: returns give unit, any, which no one type holds'))
+        assertStructurallySame(left(scope, 'out', 'returns')(if_(true_, br('out', true_), lit(f64c, 1))), error('f: returns give bool, f64c, which no one type holds'))
     },
     // Exits and arms whose values the checker does not find are left as they are, with no type, for the checker to refuse.
     untyped: () => {
@@ -219,7 +258,7 @@ export const proof = {
         assertStructurallySame(floated[0] === 'ok' && floated[1][0] === 'loop' ? floated[1][2].map(([k, t]) => [k, t]) : null, [['#0', any]])
         // one whose `continue` names a parameter that is boxed already is refused as it was
         /** @type {_LoweredTerm} */
-        const named = ['error', 'no', [target, [true]]]
+        const named = ['error', 'no', { wanted: [target, [true]] }]
         assertStructurallySame(loopTerm(lowersTo(get('#3')), () => named, linked, { target, parameters: [7], initial: [0], results: [], body: yields(0) }, unboxed), named)
         // an argument of a fixed code that is no value
         assertStructurallySame(calledOf({ ...linked, ir: { ...linked.ir, functions: [...linked.ir.functions, ['#f0', signature([['#self', any], ['#a0', any]], any)]] } },
@@ -301,5 +340,12 @@ export const proof = {
         assertStructurallySame(meaning(scope, 1), ['local', '#1'])
         assertStructurallySame(meaning(scope, 2), ['local', '#outer'])
         assertEq(meaning(scope, 3), null)
+    },
+    // An operand that binds locals goes with their depth into the call of L1 that no number answers, and an operator of the
+    // IR that the checker's rule refuses is refused in its words.
+    operands: () => {
+        const p = print(assertOk(over({}, "export const f = a => [(a.b - a) + 'q', 'q' + (a.b - a)]", programRuntime)))
+        assert(p.includes('l1.add(') && p.includes('l1.subtract(#0, p0)'))
+        assert(assertError(over({}, 'export const f = a => 9223372036854775807n * 9223372036854775807n', programRuntime)).includes('needs more than one word'))
     },
 }

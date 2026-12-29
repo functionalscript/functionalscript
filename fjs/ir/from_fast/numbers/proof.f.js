@@ -12,6 +12,7 @@ import { error, ok } from '../../../types/result/module.f.js'
 import { any, l0, string } from '../../l0/module.f.js'
 import { native as rows } from '../../native/module.f.js'
 import { add, bool, call, constant, eq, f64, f64c, false_, get, if_, int, let_, lit, loop, lt, match, n, only, sealed, sub, trap, true_, u } from '../../module.f.js'
+import { pure } from '../scope/module.f.js'
 import {
     asAny, boolean, depthAfter, floats, inOrder, isAny, isFloat, numberOps, numbered, numberPath, numberRow, numeric, primitive, remainderRow, shiftRightRow, andRow, shiftLeftRow, bitwiseNotRow,
 } from './module.f.js'
@@ -151,26 +152,39 @@ export const proof = {
     numberPath: {
         // A float operand is read as it is; the `any` is matched, and a float answer is boxed.
         anyAndFloat: () => assertStructurallySame(
-            assertOk(withoutType(assertNotNullish(numberPath(asIs, scopeOf(0, [['a', any], ['b', f64c]]), [get('a'), get('b')], [any, f64c], native(add), slow)))),
+            assertOk(withoutType(assertNotNullish(numberPath(asIs, scopeOf(0, [['a', any], ['b', f64c]]), [get('a'), get('b')], [any, f64c], [0, 0], native(add), slow))[0])),
             matchOf(get('a'), 0, call('Any', 'from_f64', [add(get('#1'), get('b'))]), [get('a'), get('b')]),
         ),
         // Two values of `any`, each matched once; a boolean answer is not boxed.
         bothAny: () => assertStructurallySame(
-            assertOk(withoutType(assertNotNullish(numberPath(asIs, scopeOf(0, [['a', any], ['b', any]]), [get('a'), get('b')], [any, any], native(lt), slow)))),
+            assertOk(withoutType(assertNotNullish(numberPath(asIs, scopeOf(0, [['a', any], ['b', any]]), [get('a'), get('b')], [any, any], [0, 0], native(lt), slow))[0])),
             matchOf(get('a'), 0, matchOf(get('b'), 2, lt(get('#1'), get('#3')), [get('a'), get('b')]), [get('a'), get('b')]),
         ),
         // The new locals come after those an operand binds itself.
         afterOperand: () => {
             const x = let_('#4', get('a'), get('#4'))
-            assertStructurallySame(
-                assertOk(withoutType(assertNotNullish(numberPath(asIs, scopeOf(1, [['a', any], ['b', f64c]]), [x, get('b')], [any, f64c], native(add), slow)))),
-                matchOf(x, 5, call('Any', 'from_f64', [add(get('#6'), get('b'))]), [x, get('b')]),
-            )
+            const [r, depth] = assertNotNullish(numberPath(asIs, scopeOf(1, [['a', any], ['b', f64c]]), [x, get('b')], [any, f64c], [depthAfter(x), 0], native(add), slow))
+            assertStructurallySame(assertOk(withoutType(r)), matchOf(x, 5, call('Any', 'from_f64', [add(get('#6'), get('b'))]), [x, get('b')]))
+            assertEq(depth, 7)
+        },
+        // An operand that does something is bound around the match, with the type that came with it, and the depth after
+        // the whole term is read from the match alone. A refusal has the depth that the operands end at.
+        bound: () => {
+            const x = call('self', 'f', [])
+            const scope = scopeOf(1, [['b', f64c]])
+            /** @type {(scope: _Scope, y: Term, rest: (scope: _Scope, y: Term) => _LoweredTerm, known?: Type) => _LoweredTerm} */
+            const trusting = (s, y, rest, known) => pure({ ...s, trusted: true }, y, rest, known)
+            const [r, depth] = assertNotNullish(numberPath(trusting, scope, [x, get('b')], [any, f64c], [0, 0], native(add), slow))
+            assertStructurallySame(assertOk(withoutType(r)), let_('#1', x, matchOf(get('#1'), 2, call('Any', 'from_f64', [add(get('#3'), get('b'))]), [get('#1'), get('b')])))
+            assertEq(depth, depthAfter(assertOk(withoutType(r))))
+            const [refused, end] = assertNotNullish(numberPath(() => error('no'), scope, [x, get('b')], [any, f64c], [4, 0], native(add), slow))
+            assertEq(refused[0], 'error')
+            assertEq(end, 4)
         },
         // Floats alone, an `any` that holds only numbers, one that holds no number, or a boolean: L1's call alone.
         none: () => {
             /** @type {(ts: readonly Type[]) => unknown} */
-            const of = ts => numberPath(asIs, scopeOf(0, [['a', ts[0]], ['b', ts[1]]]), [get('a'), get('b')], ts, native(add), slow)
+            const of = ts => numberPath(asIs, scopeOf(0, [['a', ts[0]], ['b', ts[1]]]), [get('a'), get('b')], ts, [0, 0], native(add), slow)
             assertEq(of([f64c, f64]), null)
             assertEq(of([only(any, 'number'), f64c]), null)
             assertEq(of([only(any, 'string', 'bigint'), any]), null)

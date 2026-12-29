@@ -288,7 +288,7 @@ as a small library next to the generated code (`fjs/ir/c/host/`).
    its payload, and a continuation that is an IR function. The C host
    reads the command, performs it, admits the answer, calls the
    continuation through `any.host_call`, and gives back each step as
-   `compiler-wasm.run.mjs` does (one root per step, #4801). Only the
+   `fjs/ir/host/js/run.mjs` does (one root per step, #4801). Only the
    commands that the compile run uses are needed for M3. Those are
    file reads and writes, directory reads, module resolution and logging,
    to be counted from a JS run before the slice starts. Each is a small
@@ -483,7 +483,10 @@ ones that the compile of `fjs/stable.f.js` performs on Node, counted on
 29, `mkdir` and `writeFile` once), and `write`, `readFile` and `readdir`,
 which a CLI writes to its streams with and the proof uses; `all` runs its
 effects in turn. Each is a POSIX call and fails as Node's runner does, with
-Node's code and message (libuv's words for the common errors). A command
+Node's code and message (libuv's words for the common errors). On
+2026-12-28 the host gained the commands of `fjs-preview cas`: `readBytes`,
+`access`, `stat`, `rename`, `createExclusive`, `writeExclusive`, `now`,
+`randomInt`, `homedir` and a recursive `readdir`. A command
 that the host lacks fails the run rather than answer `NotImplemented`. A
 continuation is called through `any.host_call`, and each step gives back
 the one before it as soon as the next starts, as the WASM runner's steps do
@@ -549,6 +552,21 @@ for that. `make -j4 CC=clang` on the compiler's C went from 91 s to 67 s
 with LTO, and from 51 s to 31 s without, one run each. The program is as
 fast as before: 337 s against 344 s of processor time for its own build on
 one core, means of four runs each, side by side.
+
+Status of clang's time (2026-12-28): with LTO most of it went to copies of
+the runtime's small functions, `any_drop` above all, in the largest
+functions. 236 of the compiler's 7,565 functions have more than 100,000
+characters of C and 57% of the text, but 23% of what runs outside the
+runtime. The emitter marks such a function `FJSH_LARGE`, which is clang's
+`minsize`. `make -j4 CC=clang` went from 124 s to 92 s, means of two runs
+each in turn; without LTO it stays at 36 s. The program's own build is about
+2% slower, 236 s against 231 s, medians of four runs whose ranges overlap,
+and a small build 7%. `make pgo` leaves the mark out, since a profile tells
+what runs; it counts with a program built without LTO, and its link takes
+functions for hot calls three times larger than for others, not ten: 198 s
+in place of 249 s, one run each, for a program as fast. Making every
+function but the runtime's small saves more, a link of 29 s, but the
+program is 20% slower.
 
 Status of c7 (2026-12-22): M3 holds. The clang build above compiled
 `fjs/stable.f.js` in 100 min 35 s on one core, with the default stack, to
@@ -661,6 +679,23 @@ L1 is no longer parsed. The C host gained `rm`, which `writeFiles` performs
 where a write fails. Built through C, the
 command built itself again with no Node, to the same 70 files (2026-12-23,
 62 minutes, about 1.06 GB).
+
+`test` and `run` are `fjs t` and `fjs r` through the same path. A native
+program loads no module that was not compiled into it, so each command
+([`fjs/ir/build/run`](../../../fjs/ir/build/run/module.f.js)) writes a module
+that imports the proofs under the working directory, or the program to run,
+builds it as `build` does, compiles the C by `make` at `-O1` without LTO, and
+runs it. For that the C host performs `sandbox` and `catch`, `spawn` and
+`childWait`, and `availableParallelism`. A throw that `sandbox` or `catch`
+takes recovers the Heap to its top, which frees what no root holds, so the
+functions of the host that wait below it list what they own, and
+`fjs_thrown` holds that through the recover (`fjs_owned`, `host.h`). What is
+not as on Node: a module that throws as it is loaded ends the run, where
+Node reports one failed proof, and one that ends in a `throw` stops the
+command before the build; a module that exports no proof is not loaded, so a
+throw in the values of its constants does not show; a trap that is no throw, such as a stack
+overflow, ends it too; and a module that the compiler refuses stops the
+command.
 
 `--target wasm` writes a WebAssembly module in place of the directory: the
 bytes that `compiler-wasm.mjs --out` writes. The emitter gives each function

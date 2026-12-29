@@ -111,7 +111,7 @@
  *
  * @module
  *
- * @import { Admitted, ArgsReaders, Counting, HostReference, IrFunctions, Scope, ShortBits, StringEmit } from '../../l0/host/types.ts'
+ * @import { Admitted, ArgsReaders, HostReference, IrFunctions, Scope, ShortBits, StringEmit } from '../../l0/host/types.ts'
  * @import { CoreRows, CountingCore, HostInternals } from './types.ts'
  * @import { StringMap } from '../../../types/object/types.ts'
  * @import { Result } from '../../../types/result/types.ts'
@@ -125,13 +125,13 @@ import { limbsMost } from '../../runtime/bigint/module.f.js'
 import { error } from '../../../wasm/runtime/l1/error/module.f.js'
 import { DYN_REF, FALSE, KIND, NAN, NULL, STATIC_STRING, TRUE, UNDEFINED, isNumberBits, isRefBits, isShortBigintBits, shortBigintBits, shortBigintOf } from '../../runtime/box/module.f.js'
 import { IR_ARRAY, IR_OBJECT } from '../../runtime/containers/module.f.js'
-import { hostUnit } from '../../runtime/any/module.f.js'
+import { hostUnit, hostUnitAt } from '../../runtime/any/module.f.js'
 import { size } from '../../../types/map/module.f.js'
 import { begin, builders, cellOf, dropCell, dropOwned, dupCell, empty, hold, keep, live, newCell, ownKept, pin, recover, take } from './state/module.f.js'
 
 export { emitA, emitB }
 
-/** The bytes of a unit of a string in the memory, as Any's host contract gives them: this host's codec is of two. */
+/** The bytes of a unit of a string that this host writes, as Any's host contract gives them, and of one that it reads at an address of two-byte units. */
 const unitBytes = Number(hostUnit)
 
 /** The unit `k` of the `unitBytes`-wide units at `ptr`. @type {(bytes: DataView, ptr: number, k: number) => number} */
@@ -522,10 +522,13 @@ export const irReader = (readers, memory, read, drop, fns = null) => (b0, memo =
                 const ptr = r.host_units(b) >>> 0
                 const len = r.host_units_length(b) >>> 0
                 const bytes = new DataView(memory())
-                if (ptr < 0 || ptr + unitBytes * len > bytes.byteLength) { throw 'fjs:l0 host: units past the memory' }
+                const width = hostUnitAt(ptr)
+                if (width === null) { throw 'fjs:l0 host: units at an address that tells no width' }
+                if (ptr < 0 || ptr + width * len > bytes.byteLength) { throw 'fjs:l0 host: units past the memory' }
                 let out = ''
                 for (let k = 0; k < len; k += 0x1000) {
-                    out += String.fromCharCode(...Array.from({ length: Math.min(0x1000, len - k) }, (_, j) => unitAt(bytes, ptr, k + j)))
+                    const count = Math.min(0x1000, len - k)
+                    out += String.fromCharCode(...width === 1 ? new Uint8Array(bytes.buffer, ptr + k, count) : Array.from({ length: count }, (_, j) => unitAt(bytes, ptr, k + j)))
                 }
                 return out
             }
@@ -744,6 +747,8 @@ export const deepAdmitOf = (exports, own, drop, memory, ownIr = () => null, shor
         }
         const s = string(v.length)
         const ptr = Number(units(s)) >>> 0
+        // an admitted string has units of two bytes, whatever its count: what this host writes is of no other width
+        if (hostUnitAt(ptr) !== unitBytes) { throw 'fjs:l0 host: an admitted string whose units are not of two bytes' }
         const bytes = new DataView(memory.buffer)
         for (let k = 0; k < v.length; k += 1) { bytes.setUint16(ptr + unitBytes * k, v.charCodeAt(k), true) }
         return s

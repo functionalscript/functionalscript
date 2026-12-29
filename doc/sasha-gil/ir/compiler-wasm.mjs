@@ -53,7 +53,7 @@ const inlineLimit = limitAt < 0 ? startLimit : Number(process.argv[limitAt + 1])
 if (!(inlineLimit >= 0)) { throw new Error('--inline-limit takes a number of nodes, 0 or more') }
 const limited = limitAt < 0 ? process.argv : [...process.argv.slice(0, limitAt), ...process.argv.slice(limitAt + 2)]
 // `--out FILE`, anywhere among the arguments, saves the binary that the rounds made, which
-// compiler-wasm.run.mjs runs.
+// fjs/ir/host/js/run.mjs runs.
 const outAt = limited.indexOf('--out')
 const out = outAt < 0 ? undefined : limited[outAt + 1]
 if (outAt >= 0 && (out === undefined || out.startsWith('--'))) { throw new Error('--out takes the path of the file to write') }

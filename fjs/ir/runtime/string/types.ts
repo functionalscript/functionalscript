@@ -5,7 +5,7 @@
  * @module
  */
 
-import type { Module, Term } from '../../types.ts'
+import type { Module, StaticBlock, Term } from '../../types.ts'
 
 /** Sergey's scalar short-string encodings. */
 export type ShortTag =
@@ -69,6 +69,12 @@ export type Manifest = {
 }
 
 /**
+ * One form in which a new string's block is written, a part of {@link StringRep}: what makes the block, and
+ * what writes its length and its units.
+ */
+export type StringForm = Pick<StringRep, 'fresh' | 'writable' | 'setLength' | 'first' | 'bytes' | 'store' | 'copies' | 'staticCopies'>
+
+/**
  * How a long string lies in a block of the IR heap, as builders of terms
  * ([declared-shapes.md](../../../../doc/sasha-gil/ir/declared-shapes.md), decision 4).
  * A component that makes or reads a string's block writes it with these,
@@ -92,7 +98,16 @@ export type StringRep = {
      * The layout of a static block where it is not that of a block that `fresh` makes, which is `header`,
      * `lengthBytes` and `unit`: the literal encoding of the type takes it from here.
      */
-    readonly staticBlock?: { readonly header: bigint, readonly length: bigint, readonly unit: bigint }
+    readonly staticBlock?: StaticBlock
+    /**
+     * The form that takes less room and does not hold every string, where the record has one: `join` writes a
+     * string in it where every unit fits, and in the record's own form otherwise. Its `store` is of a unit
+     * that was read to fit. `fits` tells whether each unit of the string `s` of `len` units does, where
+     * `unitOf` reads one of them.
+     */
+    readonly thin?: StringForm & {
+        readonly fits: (s: Term, len: Term, unitOf: (i: Term) => Term) => Term
+    }
     /** Whether the bits `b` of a reference are a long string of the IR heap. */
     readonly isBlock: (b: Term) => Term
     /** Whether the bits `b` are a static string, whose block is the program's data. */
@@ -121,8 +136,9 @@ export type StringRep = {
     /** The same of the bits `b` of a static string, which {@link isStatic} takes: whether its units lie as `fresh`'s do. */
     readonly staticCopies: (b: Term) => Term
     /**
-     * The address at which a host reads the units of the long string of the bits `b`, two bytes each, low
-     * first, for as long as the string is: the Heap checks a block of its own by `held`, as `block` does.
+     * The address at which a host reads the units of the long string of the bits `b`, for as long as the
+     * string is: one byte each at a multiple of 8, and else two, low first (`hostUnitAt` of
+     * [any](../any/module.f.js)). The Heap checks a block of its own by `held`, as `block` does.
      */
     readonly hostUnits: (b: Term, held: Term) => Term
     /** The length in units of the block at `p`. */

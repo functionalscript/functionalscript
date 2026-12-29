@@ -6,11 +6,14 @@
  *
  * @module
  *
- * @import { BindingId, Block, Function as Fn, Loop, Value } from '../types.ts'
+ * @import { BindingId, Block, Exit, Function as Fn, FunctionTarget, Loop, LoopTarget, Statement, Value } from '../types.ts'
+ * @import { ById } from '../by_id/types.ts'
  * @import { Stack } from '../../../types/stack_walk/types.ts'
  */
 
-import { children, foldNodes } from '../control/module.f.js'
+import { assertNotNullish } from '../../../asserts/module.f.js'
+import { idFrom, idGet, idsOf } from '../by_id/module.f.js'
+import { children, foldNodes, mapBlocks, mapValues } from '../control/module.f.js'
 import { fromBottom, pushAll } from '../../../types/stack_walk/module.f.js'
 
 /** What a loop declares: its parameters, in its body, and its results, after it. @type {(loop: Loop) => readonly BindingId[]} */
@@ -140,6 +143,31 @@ export const pastNode = (next, node) => {
 }
 
 /**
+ * `f` folded over every node of a tree, the bodies of the functions it
+ * makes included, over an explicit stack, as `foldNodes` folds over the
+ * nodes of one body.
+ *
+ * @template A
+ * @param {(acc: A, node: Value | Block) => A} f
+ * @param {A} init
+ * @returns {(root: Value | Block) => A}
+ */
+export const foldTree = (f, init) => root => {
+    /** @type {Stack<Value | Block>} */
+    let pending = { top: root, rest: null }
+    let acc = init
+    while (pending !== null) {
+        /** @type {NonNullable<Stack<Value | Block>>} */
+        const { top: node, rest } = pending
+        pending = rest
+        acc = f(acc, node)
+        if (node instanceof Array && node[0] === 'function') { pending = { top: node[1].body, rest: pending } }
+        pending = pushAll(children(node), pending)
+    }
+    return acc
+}
+
+/**
  * The first number after every binding a tree declares or reads, the
  * functions it makes included, and no less than `0`: where a pass given
  * the tree starts numbering the bindings it makes, so that none has the
@@ -148,17 +176,78 @@ export const pastNode = (next, node) => {
  *
  * @type {(root: Value | Block) => number}
  */
-export const after = root => {
-    /** @type {Stack<Value | Block>} */
-    let pending = { top: root, rest: null }
-    let next = 0
-    while (pending !== null) {
-        /** @type {NonNullable<Stack<Value | Block>>} */
-        const { top: node, rest } = pending
-        pending = rest
-        next = pastNode(next, node)
-        if (node instanceof Array && node[0] === 'function') { pending = { top: node[1].body, rest: pending } }
-        pending = pushAll(children(node), pending)
+export const after = foldTree(pastNode, 0)
+
+/** The loops that a block's own statements and exit are. @type {(block: Block) => readonly Loop[]} */
+const loopsOf = ({ statements, exit }) => [
+    ...statements.flatMap(statement => statement[0] === 'loop' ? [statement[1]] : []),
+    ...exit[0] === 'loop' ? [exit[1]] : [],
+]
+
+/**
+ * The indices of the loops and the functions that a node itself is or
+ * holds: what `foldTree` collects for {@link renamed}.
+ *
+ * @type {(node: Value | Block) => readonly number[]}
+ */
+export const targetIndices = node => node === null || typeof node !== 'object' ? []
+    : !(node instanceof Array) ? loopsOf(node).map(loop => loop.target.index)
+    : node[0] === 'function' ? [node[1].target.index] : []
+
+/**
+ * A block with the bindings and the target indices that the two maps have
+ * renamed, where they are declared and where they are read, the functions
+ * it makes included: how a pass makes a copy that declares nothing the
+ * original does. The `text` of a function is what it was made from, and
+ * stays.
+ *
+ * @type {(bindings: ById<BindingId>, targets: ById<number>) => (block: Block) => Block}
+ */
+export const renamed = (bindings, targets) => {
+    /** @type {(id: BindingId) => BindingId} */
+    const name = id => idGet(bindings, id) ?? id
+    // A transfer names its loop by the target itself, so each has one target.
+    /** @type {ById<LoopTarget>} */
+    const loopTargets = idFrom(idsOf(targets).map(index => [index, { kind: 'loop', index: assertNotNullish(idGet(targets, index)) }]))
+    /** @type {(target: LoopTarget) => LoopTarget} */
+    const loopTarget = target => idGet(loopTargets, target.index) ?? target
+    /** @type {(target: FunctionTarget) => FunctionTarget} */
+    const functionTarget = target => {
+        const index = idGet(targets, target.index)
+        return index === undefined ? target : { ...target, index }
     }
-    return next
+    /** @type {(loop: Loop) => Loop} */
+    const loopOf = loop => ({
+        ...loop, target: loopTarget(loop.target), parameters: loop.parameters.map(name), results: loop.results.map(name),
+        ...loop.fold === undefined ? {} : { fold: { source: name(loop.fold.source), active: name(loop.fold.active), item: name(loop.fold.item) } },
+    })
+    /** @type {(id: BindingId | null) => BindingId | null} */
+    const nameOrNull = id => id === null ? null : name(id)
+    /** @type {(fn: Fn) => Fn} */
+    const functionOf = fn => ({
+        ...fn, ...fn.group === undefined ? {} : { group: fn.group.map(name) }, target: functionTarget(fn.target),
+        parameters: fn.parameters.map(name), rest: nameOrNull(fn.rest), self: nameOrNull(fn.self),
+        captures: fn.captures.map(({ binding, value }) => ({ binding: name(binding), value })),
+    })
+    /** @type {(statement: Statement) => Statement} */
+    const statementOf = statement => {
+        switch (statement[0]) {
+            case 'define': { return ['define', name(statement[1]), statement[2], statement[3]] }
+            case 'if': { return ['if', statement[1].map(name), statement[2], statement[3], statement[4]] }
+            case 'block': { return ['block', statement[1].map(name), statement[2]] }
+            default: { return ['loop', loopOf(statement[1])] }
+        }
+    }
+    /** @type {(exit: Exit) => Exit} */
+    const exitOf = exit => {
+        switch (exit[0]) {
+            case 'loop': { return ['loop', loopOf(exit[1])] }
+            case 'break': case 'continue': { return [exit[0], loopTarget(exit[1]), exit[2]] }
+            case 'return': { return ['return', functionTarget(exit[1]), exit[2]] }
+            default: { return exit }
+        }
+    }
+    const declarations = mapBlocks(({ statements, exit }) => ({ statements: statements.map(statementOf), exit: exitOf(exit) }))
+    const readings = mapValues(v => !(v instanceof Array) ? v : v[0] === 'ref' ? ['ref', name(v[1])] : v[0] === 'function' ? ['function', functionOf(v[1])] : v)
+    return block => declarations(readings(block))
 }

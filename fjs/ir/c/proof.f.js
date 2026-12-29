@@ -844,6 +844,15 @@ export const proof = {
         'void fjs_start(void) {',
         '}',
     ])),
+    // A match that asks for one variant reads the type's tests of the word for it, and calls no `kind`.
+    wordTests: () => {
+        const { defines } = modules.tagging
+        assert(defines !== undefined, modules.tagging)
+        const [name, cell] = defines.types[0]
+        const c = body({ ...modules.tagging, defines: { ...defines, types: [[name, { ...cell, tests: [['small', 1n, 0n, true], ['small', 6n, 6n, false]] }]] } })
+        assert(c.includes('if ((p0_v & UINT64_C(1)) == UINT64_C(0) || (p0_v & UINT64_C(6)) != UINT64_C(6)) {'), c)
+        assert(!c.includes('_kind'), c)
+    },
     kinds: () => assertEq(body(modules.kinds), lines([
         '__attribute__((const)) static uint32_t f0_kindOf(uint32_t p0_v);',
         '__attribute__((const)) uint32_t fjs_made(uint32_t p0_x);',
@@ -1786,6 +1795,20 @@ export const proof = {
         assert(first.includes('    fjsc_496_s496 = ') && second.startsWith('1(void) {\n    fjsc_497_s497 = '), text)
         assert(second.includes('    fjsc_996_s996 = ') && third.startsWith('2(void) {\n    fjsc_997_s997 = '), text)
         assert(third.endsWith('\n}\n\nvoid fjs_init(void) {\n    fjsp_0();\n    fjsp_1();\n    fjsp_2();\n}\n'), third)
+    },
+    // A function of more C than 100,000 characters asks clang to make it small, before its head; its prototype and a smaller one say nothing.
+    // The locals' long names make it large with few nested `let`s, each of which takes stack of the checker.
+    large: () => {
+        const long = 'x'.repeat(200)
+        /** @type {(count: number) => string} */
+        const sum = count => body({
+            imports: [],
+            functions: [['f', fn([['x', f64]], f64, x => generate(count, i => i).reduce((y, i) => let_(`t${i}_${long}`, add(x, x), y), x))]],
+            exports: ['f'],
+        })
+        const text = sum(400)
+        assert(text.length > 100_000 && text.startsWith('__attribute__((const)) double fjs_f(double p0_x);\n\nFJSH_LARGE double fjs_f(double p0_x) {\n'), text.slice(0, 200))
+        assert(!sum(150).includes('FJSH_LARGE'))
     },
     // The spaces before a line stop at 32, however deep the arm that it is in: a chain of arms has as many characters
     // more with each arm.

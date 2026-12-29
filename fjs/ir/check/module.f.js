@@ -105,7 +105,7 @@
  * @import { Split } from '../split/types.ts'
  * @import { Stack } from '../../types/stack_walk/types.ts'
  * @import { StringSet } from '../../types/string_set/types.ts'
- * @import { ArmOf, Brand, Call, Checked, CheckedFn, Code, ConstantOf, FunctionOf, Int, Interface, Module, Param, Prepared, Product, Scope, Sealed, SealedDef, Signature, Term, Type, Typed } from '../types.ts'
+ * @import { ArmOf, BlockLayout, Brand, Call, Checked, CheckedFn, Code, ConstantOf, FunctionOf, Int, Interface, Module, Param, Prepared, Product, Scope, Sealed, SealedDef, Signature, Term, Type, Typed } from '../types.ts'
  * @import { _CheckTerm, _Env, _Join, _Label } from './types.ts'
  */
 
@@ -129,7 +129,7 @@ import { count, isFloat, opType } from './operators/module.f.js'
 import { inOrder, kindCall, lateReads, unordered } from './order/module.f.js'
 import { hostRename, memory, ref } from '../l0/module.f.js'
 import { shortBigintPack, stringPack } from './pack/module.f.js'
-import { undeclared, unfree, unowned } from './known/module.f.js'
+import { undeclared, unfree, unowned, untestable } from './known/module.f.js'
 import { list, of as namesOf } from '../names/module.f.js'
 
 /** Locals of a function: names to types, without parameter modes. @type {(params: readonly Param[]) => OrderedMap<Type>} */
@@ -642,6 +642,14 @@ const targetMemory = env => at('Memory')(env.imports)?.instructions === true
  */
 const isSlotRead = (env, t, form) => t[0] === 'call' && t[3].length === 1
     && (t[1] === 'Memory' && t[2] === 'load64' && targetMemory(env) || rootOf(env, t[1], t[2]) === (form === 'load' ? 'parked' : 'unroot'))
+
+/**
+ * Whether a layout of a static block is one that the emitters write: a length of 4 or 8 bytes, first in a header
+ * of as many bytes, or of 8 where the length has 4, and a unit of 1 or 2 bytes.
+ *
+ * @type {(block: BlockLayout) => boolean}
+ */
+const laid = ({ header, length, unit }) => (length === 4n || length === 8n) && (header === length || header === 8n) && (unit === 1n || unit === 2n)
 
 /**
  * A store of a slot function that stores, typed: `Memory.store64(a,
@@ -1195,7 +1203,8 @@ const unkept = (env, t) => isNever(t) ? 'a constant of never holds no value' : u
  * `n` variants, a counted type names both of its counting functions: a
  * `dup` that borrows a value and answers one of the type, and a `drop` that
  * owns one and answers `unit`, only a counted type names copy variants,
- * each a variant of it, once, and a function that gives back a parameter
+ * each a variant of it, once, the tests that a type declares
+ * are well formed for it ({@link untestable}), and a function that gives back a parameter
  * owns it, and the parameter is of the type of its result, a function
  * that answers `never` may fail, and a function that counts on bits is
  * `dup` or `drop` over one word of bits, borrowed: `dup` as
@@ -1272,14 +1281,30 @@ const checkInterface = imports => ([name, iface]) => {
     // other header is one that they write, since nothing says what its bytes would hold.
     const unlaid = types.find(([, { literal }]) => {
         const block = literal?.encoding?.block
-        if (block === undefined) { return false }
-        const { header, length, unit } = block
-        return !((length === 4n || length === 8n) && (header === length || header === 8n) && (unit === 1n || unit === 2n))
+        return block !== undefined && !laid(block)
+    })
+    // A wide block is laid out as a block is, with wider units, and its mark is one bit of its count's word,
+    // which is of as many bytes as the block's own, so that one read of the word tells the two apart.
+    const unmarked = types.find(([, { literal }]) => {
+        const block = literal?.encoding?.block
+        const wide = block?.wide
+        return block !== undefined && laid(block) && wide !== undefined
+            && !(laid(wide) && wide.unit > block.unit && wide.length === block.length && wide.mark > 0n && (wide.mark & (wide.mark - 1n)) === 0n && wide.mark < (1n << (8n * wide.length)))
+    })
+    // A block holds at most a count of units that its count's word holds, below the mark of a wide block where
+    // there is one, so that no count reads as a block of the other layout.
+    const unbounded = types.find(([, { literal }]) => {
+        const block = literal?.encoding?.block
+        return block !== undefined && laid(block) && !(block.most >= 0n && block.most < (block.wide?.mark ?? (1n << (8n * block.length))))
     })
     const overlapping = types.find(([, { literal }]) => ((literal?.encoding?.staticTag ?? 0n) & literalAddress) !== 0n)
     const unmaking = types.find(([, { variants, literal }]) => literal !== undefined && !variants.includes(literal.variant))
     const uncounted = types.find(([, { dup, copy }]) => dup === undefined && copy !== undefined)
     const miscopied = types.find(([, { variants, copy = [] }]) => copy.some((v, k) => !variants.includes(v) || copy.indexOf(v) !== k))
+    const untested = types.map(([type, def]) => {
+        const why = untestable(def)
+        return why === null ? null : `${type}'s tests: ${why}`
+    }).find(x => x !== null)
     const miscounted = types.find(([type, { dup, drop }]) => dup !== undefined && drop !== undefined && !(takes(dup, type, false, ['sealed', name, type, null]) && takes(drop, type, true, unit)))
     const unreturned = functions.find(([, { params, result, returns }]) => returns !== undefined && !params.some(p => p[0] === returns && isOwn(p) && equal(p[1], result)))
     const silent = functions.find(([, { result, fails }]) => isNever(result) && fails !== true)
@@ -1311,9 +1336,12 @@ const checkInterface = imports => ([name, iface]) => {
         : wide !== undefined ? `${name}: ${wide[0]}'s static literal tag does not fit i64`
         : overlapping !== undefined ? `${name}: ${overlapping[0]}'s static literal tag overlaps the data address`
         : unlaid !== undefined ? `${name}: ${unlaid[0]}'s static literal block has a length of 4 or 8 bytes in a header of as many or of 8, and units of 1 or 2`
+        : unmarked !== undefined ? `${name}: ${unmarked[0]}'s wide static literal block is laid out as a block is, with wider units and a count of as many bytes, and its mark is one bit of the count's word`
+        : unbounded !== undefined ? `${name}: ${unbounded[0]}'s static literal block holds at most a count of units that its count's word holds, below its wide block's mark`
         : unmaking !== undefined ? `${name}: ${unmaking[0]}'s literals hold ${unmaking[1].literal?.variant}, which is none of its variants`
         : uncounted !== undefined ? `${name}: ${uncounted[0]} names copy variants, and only a counted type has them`
         : miscopied !== undefined ? `${name}: ${miscopied[0]}'s copy variants are its variants, each once`
+        : typeof untested === 'string' ? `${name}: ${untested}`
         : miscounted !== undefined ? `${name}: ${miscounted[0]}'s dup borrows a value of the type and answers one, and its drop owns one and answers unit`
         : unreturned !== undefined ? `${name}: ${unreturned[0]} gives back ${unreturned[1].returns}, which is no parameter that it owns of the type of its result`
         : silent !== undefined ? `${name}: ${silent[0]} answers never, so it fails, and it does not say that it may`
@@ -1724,8 +1752,10 @@ const misdefined = (m, own) => {
         const b = show(bits)
         const copies = copy ?? []
         const why = undeclared(d)
+        const untested = untestable(d)
         return literal?.module === own ? `${t}: the module that defines it does not make its literals`
             : why !== null ? `${t}'s shapes: ${why}`
+            : untested !== null ? `${t}'s tests: ${untested}`
             : (dup === undefined) !== (drop === undefined) ? `${t} names ${dup === undefined ? 'a drop and no dup' : 'a dup and no drop'}, and a counted type names both`
             : dup === undefined && copy !== undefined ? `${t} names copy variants, and only a counted type has them`
             : copies.some((v, k) => !variants.includes(v) || copies.indexOf(v) !== k) ? `${t}'s copy variants are its variants, each once`

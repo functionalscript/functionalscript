@@ -1,17 +1,24 @@
-/** @module */
-// Runs a compiler that compiler-wasm.mjs built and saved with `--out FILE`, as the stable CLI: from the
-// repository root, `node doc/sasha-gil/ir/compiler-wasm.run.mjs FILE ARGS...` instantiates the binary, runs its
-// `init`, calls `main` with the CLI's options and runs the effect that it answers, as `fjs/fjs.mjs ARGS...`
-// would. See compiler-wasm.md, "Self-compile". A binary saved with `--trap-reasons` too is a debug build: a trap
-// of it, in `init`, `main` or an effect's continuation, reads as its site, `where: reason` (host-contract.md R8);
-// a trap of a release build reads as the engine's.
+/**
+ * Runs a program of effects that was built into WebAssembly as a command: from the repository root,
+ * `node fjs/ir/host/js/run.mjs FILE ARGS...` instantiates the binary, runs its `init`, calls `main` with the
+ * CLI's options and runs the effect that it answers, as `fjs/effects/node/module.mjs` runs a program of
+ * JavaScript. The binary is what `fjs/ir/build --target wasm` writes, or the stable CLI that
+ * [compiler-wasm.mjs](../../../../doc/sasha-gil/ir/compiler-wasm.mjs) saves with `--out FILE`
+ * ([compiler-wasm.md](../../../../doc/sasha-gil/ir/compiler-wasm.md), "Self-compile"). A trap of a debug build, in
+ * `init`, `main` or an effect's continuation, reads as its site, `where: reason`
+ * ([host-contract.md](../../../../doc/sasha-gil/ir/host-contract.md) R8); a trap of a release build reads as the
+ * engine's.
+ *
+ * @module
+ */
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { exitCode } from '../../../fjs/effects/node/module.f.js'
-import { runNodeEffect } from '../../../fjs/effects/node/module.mjs'
-import { contractFactory, keepFunction } from '../../../fjs/ir/host/js/module.mjs'
-import { loadProgram } from '../../../fjs/ir/l0/host/load.mjs'
-import { toPosix } from '../../../fjs/path/module.f.js'
+import { setFlagsFromString } from 'node:v8'
+import { exitCode } from '../../../effects/node/module.f.js'
+import { runNodeEffect } from '../../../effects/node/module.mjs'
+import { contractFactory, keepFunction } from './module.mjs'
+import { loadProgram } from '../../l0/host/load.mjs'
+import { toPosix } from '../../../path/module.f.js'
 
 /**
  * The effect `e` of the binary, where each step gives back the step before it: a continuation is kept, so its
@@ -43,7 +50,12 @@ const stepped = (e, release) => {
 }
 
 const file = process.argv[2]
-if (file === undefined) { throw new Error('usage: node doc/sasha-gil/ir/compiler-wasm.run.mjs FILE ARGS...') }
+if (file === undefined) { throw new Error('usage: node fjs/ir/host/js/run.mjs FILE ARGS...') }
+const engine = 'Bun' in globalThis ? 'bun' : 'Deno' in globalThis ? 'deno' : 'node'
+// V8 inlines few of a large binary's many small functions by default. With more of them inlined, the compiler builds
+// itself about a tenth faster (compiler-wasm.md, "Self-compile"). V8 reads the flags when it compiles a function, so
+// they are set before the binary is.
+if (engine === 'node') { ['--wasm-inlining-budget=60000', '--wasm-inlining-factor=12'].forEach(flag => setFlagsFromString(flag)) }
 const start = performance.now()
 const compiled = new WebAssembly.Module(readFileSync(file))
 const compiledAt = performance.now()
@@ -57,8 +69,8 @@ const options = {
     args: process.argv.slice(3),
     env: { ...process.env },
     std: {},
-    packageRoot: toPosix(fileURLToPath(new URL('../../..', import.meta.url))),
-    engine: 'Bun' in globalThis ? 'bun' : 'Deno' in globalThis ? 'deno' : 'node',
+    packageRoot: toPosix(fileURLToPath(new URL('../../../..', import.meta.url))),
+    engine,
 }
 const input = host.own(options)
 const main = /** @type {(x: bigint) => bigint} */ (api.main)
@@ -67,7 +79,7 @@ const answer = (() => {
 })()
 host.drop(input)
 // The answer stays owned: the effect's continuations are borrowed from it.
-const effect = /** @type {ReturnType<import('../../../fjs/effects/node/types.ts').NodeProgram>} */ (host.take(answer))
+const effect = /** @type {ReturnType<import('../../../effects/node/types.ts').NodeProgram>} */ (host.take(answer))
 const code = await (async () => {
     try { return await runNodeEffect(stepped(effect, () => {})) } catch (e) { throw trapped(e) }
 })()

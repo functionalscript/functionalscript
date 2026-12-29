@@ -8,7 +8,7 @@
 import { assertEq, assertOk } from '../../../asserts/module.f.js'
 import { check, checkPlain } from '../../check/module.f.js'
 import { lifetime } from '../../lifetime/module.f.js'
-import { definedBy } from '../../module.f.js'
+import { call, definedBy, eq, if_, n } from '../../module.f.js'
 import { rep } from '../string/rep.f.js'
 import { arrayType, holdsOf, IR_ARRAY, IR_OBJECT, iface, isIrContainerTerm, modulesOf, most, objectType } from './module.f.js'
 import { checkedWithArrays, withArrays } from './stock.f.js'
@@ -19,12 +19,26 @@ export const proof = {
     // the layout of a static block is the record's where it says one: Any's module takes it into the encoding of
     // its literals, and with none the stock module is as it was
     staticBlock: () => {
-        const block = /** @type {const} */ ({ header: 8n, length: 4n, unit: 1n })
+        const block = /** @type {const} */ ({ header: 8n, length: 4n, unit: 1n, most: 0xFFFFn })
         const other = modulesOf({ ...rep, staticBlock: block })
         for (const m of [other.plain, other.checked]) {
             assertEq(m.defines?.types[0][1].literal?.encoding?.block, block)
         }
         assertEq(withArrays.defines?.types[0][1].literal?.encoding?.block.unit, 2n)
+    },
+    // A representation with a form that takes less room has `join` read whether every unit fits it, and write the
+    // string in that form or in its own; one with none, as the stock one, has the one `join_block` and no function
+    // more. The form here is the stock's own, and what fits it is a string whose first unit is `a`, or an empty one.
+    thin: () => {
+        /** The functions of `m`. @type {(m: import('../../types.ts').Module) => readonly string[]} */
+        const names = m => m.functions.map(([k]) => k)
+        const other = modulesOf({ ...rep, thin: { ...rep, fits: (s, len, unitOf) => if_(eq(len, n(0n)), eq(call('String', 'length', [s]), len), eq(unitOf(n(0n)), n(0x61n))) } })
+        for (const [m, stock] of /** @type {const} */ ([[other.plain, withArrays], [other.checked, checkedWithArrays]])) {
+            assertOk(checkPlain(m))
+            assertOk(check(assertOk(lifetime(m))))
+            assertEq(names(m).filter(k => !names(stock).includes(k)).join(), 'put_thin,join_thin,text_fits,items_fit,join_fit')
+            assertEq(m.exports.join(), stock.exports.join())
+        }
     },
     members: () => {
         const more = /** @type {const} */ ({ pairs: [], imports: [], functions: () => [], exports: [] })

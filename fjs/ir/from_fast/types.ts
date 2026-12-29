@@ -10,7 +10,8 @@
 import type { Error as ErrorResult, Ok, Result } from '../../types/result/types.ts'
 import type { BindingId, Block, Capture, Function as FastFunction, Item, LoopTarget, Statement, Value } from '../../js/ast/types.ts'
 import type { ConstantOf, Fn, Module, OpName, Scope, Term, Type } from '../types.ts'
-import type { D1Stats, Represented } from './d1/types.ts'
+import type { Represented, Stats as D1Stats } from './d1/bodies/types.ts'
+import type { Past } from './scope/types.ts'
 
 /**
  * What a binding of FAST stands for: a local of the IR, a term that does
@@ -134,6 +135,8 @@ export type _LowerRuntime = {
     readonly paged?: boolean
     /** Whether the heap has what a host takes that works in copies of the process, as the C host's effect runner does. */
     readonly copies?: boolean
+    /** The representation of long strings that the program is composed with ({@link import('./composition/types.ts').Options}). */
+    readonly strings?: 'stock' | 'narrow'
     readonly inlineLimit?: number | ((name: string) => number)
     readonly reuse?: _Reuse
     /**
@@ -241,23 +244,32 @@ export type _Scope = {
     readonly continued?: ((b: BindingId) => boolean) | undefined
     /** Whether the type that came with a lowered term is taken as it is (`_LowerRuntime['trusted']`). */
     readonly trusted?: boolean | undefined
+    /** What the lowering of the function has found, before the scope, of the calls that pass the program's bound (`withPast`). */
+    readonly past?: Past | undefined
 }
 
 /** The cast that a value does before anything else. */
 export type _FirstCast = (scope: _Scope, v: Item<Value>) => readonly [string, string] | 'nothing' | null
 
 /**
- * A lowered term, with its type in the scope that it was lowered in where
- * the lowering knows it, or why there is none. It is a type of its own,
- * not a `Result`, so that the checker of types tells a result that keeps
- * the type from one that drops it. A refused `continue` says which
- * parameters of its loop to widen.
+ * What was lowered, with what the lowering knows of it, or why there is none.
+ * It is a type of its own, not a `Result`, so that the checker of types tells
+ * a result that keeps what is known from one that drops it.
  */
-export type _LoweredTerm =
-    | Ok<Term>
-    | readonly ['ok', Term, Type]
+export type _LoweredOf<T> =
+    | Ok<T>
+    | readonly ['ok', T, _Told]
     | ErrorResult<string>
-    | readonly ['error', string, _Wanted]
+    | readonly ['error', string, _Refused]
+
+/** A lowered term. */
+export type _LoweredTerm = _LoweredOf<Term>
+
+/** What the lowering knows of a term that it made: its type in the scope that it was lowered in, the depth after every local that it binds, and what its lowering found of the calls that pass the program's bound (`withPast`). */
+export type _Told = { readonly type?: Type | undefined, readonly depth?: number | undefined, readonly past?: Past | undefined }
+
+/** What goes with a refusal: the parameters to widen that a refused `continue` names, and what the lowering found before it, as in `_Told`. */
+export type _Refused = { readonly wanted?: _Wanted | undefined, readonly past?: Past | undefined }
 
 /** The loop some of whose parameters a `continue` gives values that they do not hold, by its FAST target, and for each parameter whether it is one. */
 export type _Wanted = readonly [target: LoopTarget, places: readonly boolean[]]
@@ -283,3 +295,6 @@ export type _LowerStatement = (
     tail: _Tail,
     rest: (scope: _Scope) => _LoweredTerm,
 ) => _LoweredTerm
+
+/** The arguments of a call that are lowered already, each where it stands, in the call's own scope: `null` for one that is not. */
+export type _Arguments = readonly (_LoweredTerm | null)[]

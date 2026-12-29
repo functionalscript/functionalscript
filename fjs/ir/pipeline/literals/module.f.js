@@ -57,6 +57,9 @@ export const placeOf = ({ places }, t, s) => at(literalKey(t, s))(places)
 /** The `width` bytes of the number `x`, low first. @type {(width: number) => (x: number) => readonly number[]} */
 const lowFirst = width => x => [0, 1, 2, 3, 4, 5, 6, 7].slice(0, width).map(k => Math.floor(x / 2 ** (8 * k)) % 0x100)
 
+/** The `width` bytes of the word `x`, low first, each exact: a count with a mark may be past what a number holds. @type {(width: number) => (x: bigint) => readonly number[]} */
+const wordOf = width => x => [0n, 1n, 2n, 3n, 4n, 5n, 6n, 7n].slice(0, width).map(k => Number((x >> (8n * k)) & 0xFFn))
+
 /** The bytes of UTF-16 units, two each, low first. @type {(units: readonly number[]) => readonly number[]} */
 const bytesOf = units => units.flatMap(lowFirst(2))
 
@@ -80,18 +83,27 @@ export const literalsIn = m => {
         const { encoding, module: makerModule, member } = assertNotNullish(literal)
         const units = toArray(stringToList(spelling))
         const tag = encoding?.shortTags[Number(units.length)]
-        // a block of the encoding holds the literal where each unit is one that a unit's bytes hold: any other
-        // literal is the maker's, as every literal of a type with no encoding is
-        const width = Number(encoding?.block.unit ?? 2n)
-        const made = encoding === undefined || (tag === undefined && units.some(x => x >= 2 ** (8 * width)))
-        const block = !made && tag === undefined
+        // a block of the encoding holds the literal where each unit is one that a unit's bytes hold and its count
+        // is at most the encoding's most, which is the provider's, and which the checker takes below the wide
+        // block's mark; the wide block holds one that the block does not, by the same rule, with its mark in the
+        // count's word. Any other literal is the
+        // maker's, as every literal of a type with no encoding is
+        const wide = encoding?.block.wide
+        /** @type {(layout: import('../../types.ts').BlockLayout) => boolean} */
+        const holds = layout => units.every(x => x < 2 ** (8 * Number(layout.unit))) && BigInt(units.length) <= assertNotNullish(encoding).block.most
+        const layout = encoding === undefined || tag !== undefined ? null
+            : holds(encoding.block) ? { ...encoding.block, mark: 0n }
+            : wide !== undefined && holds(wide) ? wide
+            : null
+        const made = encoding === undefined || (tag === undefined && layout === null)
+        const block = layout !== null
         /** @type {readonly number[]} */
         const payload = made ? bytesOf(units)
             // the bytes of the header past its length are zero: the checker takes a header of the length's bytes or of 8
-            : tag === undefined ? [...lowFirst(Number(encoding.block.length))(units.length), ...lowFirst(Number(encoding.block.header - encoding.block.length))(0), ...units.flatMap(lowFirst(width))]
+            : layout !== null ? [...wordOf(Number(layout.length))(BigInt(units.length) | layout.mark), ...lowFirst(Number(layout.header - layout.length))(0), ...units.flatMap(lowFirst(Number(layout.unit)))]
             : []
         const bits = made ? null
-            : tag === undefined ? encoding.staticTag
+            : tag === undefined ? assertNotNullish(encoding).staticTag
             : units.reduce((box, x, k) => box | (BigInt(x) << (encoding.unitShift + BigInt(16 * k))), tag)
         /** @type {MakerOf} */
         const maker = { abi: assertNotNullish(at(makerModule)(interfaces)).abi, module: makerModule, member }

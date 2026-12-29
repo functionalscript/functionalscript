@@ -90,6 +90,7 @@ mod tests {
     /// times one it passes `*`, and plus one it is 16385. The step refuses it;
     /// with the digit zero it is the same number and passes.
     #[test]
+    #[cfg_attr(miri, ignore = "too slow under Miri")]
     fn mul_add_checks_its_sum() {
         let ones = pow2(1_048_575) + (pow2(1_048_575) - int(1));
         assert_eq!(ones.mul_add(&int(1), 0), ones);
@@ -106,6 +107,7 @@ mod tests {
     /// is one word, `2^1048513` is 16383, and their product is
     /// `2^1048575`. The operands are lopsided to keep the work small.
     #[test]
+    #[cfg_attr(miri, ignore = "too slow under Miri")]
     fn product_at_the_limit() {
         assert_eq!(pow2(62) * pow2(1_048_513), pow2(1_048_575));
         assert_eq!(-pow2(62) * pow2(1_048_513), -pow2(1_048_575));
@@ -117,6 +119,7 @@ mod tests {
     /// `2^64` (two words) times `2^1048575` (16384) is refused by the first,
     /// before anything is allocated.
     #[test]
+    #[cfg_attr(miri, ignore = "too slow under Miri")]
     fn product_past_the_limit() {
         assert_throws(|| pow2(63) * pow2(1_048_513), error::bigint_too_large());
         assert_throws(|| -pow2(63) * pow2(1_048_513), error::bigint_too_large());

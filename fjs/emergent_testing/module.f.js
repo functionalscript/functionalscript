@@ -19,7 +19,7 @@
  * @import { Effect, NotImplemented } from '../effects/types.ts'
  * @import { LoadedModule, LoadModuleOperations, ModuleMap } from '../dev/types.ts'
  * @import { TestFn, TestEntry, TestSet, Path, LeafReporter, Reporter, RunState, RunTotals, TestFailure, TestId, TestResult, Part, _ModuleLeaf, _TestAndPath } from './types.ts'
- * @import { All, Await, Env, IoChannel, NodeProgram, NodeProgramOptions, Program, Test, TestContext, Write, WriteConsoles } from '../effects/node/types.ts'
+ * @import { All, Await, IoChannel, NodeProgram, NodeProgramOptions, Program, Test, TestContext, Write } from '../effects/node/types.ts'
  * @import { Catch, Sandbox, SandboxResult } from '../effects/common/types.ts'
  */
 
@@ -32,8 +32,8 @@ import {
     unreadableThrownValue, walkStep,
 } from '../effects/module.f.js'
 import { isAuthored, loadDirectoryModuleMap, loadModuleMap } from '../dev/module.f.js'
-import { invert } from '../types/result/module.f.js'
-import { definedEntries } from '../types/object/module.f.js'
+import { invert, ok } from '../types/result/module.f.js'
+import { definedEntries, fromEntries } from '../types/object/module.f.js'
 import { concat } from '../types/list/module.f.js'
 import { isIdentifier, isInteger } from '../js/identifier/module.f.js'
 import { stringLiteral } from '../js/string_escape/module.f.js'
@@ -803,6 +803,19 @@ export const defaultReporter = options => {
  */
 export const main =
     options => testAll(defaultReporter(options), isAuthored)(options)
+
+/**
+ * The program that runs the `proof` exports `modules`, each by its module's
+ * path, as {@link main} runs the ones that it discovers. A program compiled
+ * with its proofs in it has no module to load, so it is given them.
+ *
+ * @type {(modules: readonly (readonly [string, unknown])[]) => NodeProgram}
+ */
+export const testModules = modules => options => {
+    /** @type {ModuleMap} */
+    const map = fromEntries(modules.map(([path, proof]) => [path, ok({ proof })]))
+    return exitCodeStep(runModuleMap(defaultReporter(options))(map))
+}
 
 /**
  * Entry point for external test frameworks (Node `--test`, Bun, Deno).

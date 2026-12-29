@@ -12,16 +12,51 @@
  */
 
 import { assertNotNullish } from '../../../asserts/module.f.js'
-import { mapOk, ok, okList, okThen } from '../../../types/result/module.f.js'
+import { error, mapOk, ok, okList, okThen } from '../../../types/result/module.f.js'
 import { typeOf } from '../../check/module.f.js'
 import { string } from '../../l0/module.f.js'
-import { field, lit, make, n } from '../../module.f.js'
+import { field, get, lit, make, n } from '../../module.f.js'
 import { asAny, isAny } from '../numbers/module.f.js'
+import { identity } from '../../../types/function/module.f.js'
 import { fromValues, values as setValues } from '../../../types/set/module.f.js'
 import { arrayBuilderOf, arrayBuilt, objectBuilderOf } from '../spread/module.f.js'
-import { isPure, isSpread, linking, refuse, settled, settledDeep, settledParts, withoutType } from '../scope/module.f.js'
+import { bindTerm, isPure, isSpread, knowing, linking, lowerThen, pastOf, refuse, settled, settledDeep, settledParts, values, withPast, withoutType } from '../scope/module.f.js'
 import { show } from '../../print/module.f.js'
 import { anyOf, boxedParts, boxes, nameOf, objectOfRecord, spreadBy, spreadObject, spreadRecords } from '../flow/module.f.js'
+
+/** The most items or properties that one term pushes, each push inside the next. */
+export const inRow = /** @type {const} */ (128)
+
+/** What one row of a level of {@link inRows} holds, where the level below it holds `size`. @type {(size: number, all: number) => number} */
+const sizeOf = (size, all) => size * inRow >= all ? size : sizeOf(size * inRow, all)
+
+/**
+ * A builder with what `row` pushes for each place from 0 up to `count`:
+ * at most {@link inRow} of them in one term, and past it a `let` for each
+ * row, whose value is the builder so far, and rows of rows the same way,
+ * where a pass that walks the terms goes as deep as a row for each such
+ * level and not as deep as the literal is long. A value that does
+ * something is bound inside its row. `row` is given the builder, the
+ * places that it pushes, `lo` up to `hi`, and what to make of the builder
+ * then: `seal` of it in the last row, and itself in any other.
+ *
+ * @type {(scope: _Scope, type: Type, begun: Term, seal: (b: Term) => Term, count: number, row: (s: _Scope, b: Term, lo: number, hi: number, last: (b: Term) => Term) => _LoweredTerm) => _LoweredTerm}
+ */
+export const inRows = (scope, type, begun, seal, count, row) => {
+    /** @type {(s: _Scope, b: Term, lo: number, hi: number) => _LoweredTerm} */
+    const level = (s, b, lo, hi) => {
+        if (hi - lo <= inRow) { return row(s, b, lo, hi, hi === count ? seal : identity) }
+        const size = sizeOf(inRow, hi - lo)
+        /** @type {(t: _Scope, c: Term, at: number) => _LoweredTerm} */
+        const from = (t, c, at) => {
+            if (at + size >= hi) { return level(t, c, at, hi) }
+            const x = level(t, c, at, at + size)
+            return x[0] === 'error' ? x : bindTerm(t, x[1], (u, name) => from(u, get(name), at + size), type)
+        }
+        return from(s, b, lo)
+    }
+    return level(scope, begun, 0, count)
+}
 
 // records
 
@@ -60,6 +95,18 @@ export const spreadArray = (lowerValue, scope, items, what) => settledParts(lowe
     return boxed[0] === 'error' ? boxed : ok(arrayBuilt(arrayBuilderOf(s.ir.imports), `S${s.depth}`, boxed[1]))
 })
 
+/** Whether a literal is a record, by its values `xs` as `s` has them, where `makes` says that one makes what it gives. @type {(s: _Scope, xs: readonly Term[], makes: (x: Term) => boolean) => Result<boolean, string>} */
+const isRecord = (s, xs, makes) => mapOk(/** @type {(types: readonly Type[]) => boolean} */ (types => {
+    if (types.every(isAny)) { return false }
+    // A record owns no value of `any`: where the literal makes one, such as an array, it is an object, of each other
+    // value boxed as `any`, unless one of them is no float or boolean.
+    const owns = types.some((t, i) => isAny(t) && makes(xs[Number(i)]))
+    return !(owns && types.every((t, i) => boxes(t, xs[Number(i)])))
+}))(okList(xs.map(x => typeOf(s.ir)(x))))
+
+/** Why `objectOf` builds no object of a literal whose values it has bound: the text stays in it, which makes a record then. */
+const asRecord = /** @type {const} */ ('an object literal that is a record')
+
 /**
  * An object literal built by Containers: each name:value as a
  * `push_property` of a string literal and a value of `any`. Where a value
@@ -81,32 +128,50 @@ const objectOf = (lowerValue, scope, entries) => {
     }))
     if (parsed[0] === 'error') { return parsed }
     const named = parsed[1]
-    // Peek each field as a sibling term (same scope): decide record vs Containers
-    // before `settled` binds any of them.
-    const peeked = okList(named.map(([, v]) => withoutType(lowerValue(scope, v))))
-    if (peeked[0] === 'error') { return peeked }
-    const typed = okList(peeked[1].map(x => typeOf(scope.ir)(x)))
-    if (typed[0] === 'error') { return typed }
-    // A record owns no value of `any`: where the literal makes one, such as an array, it is an object, of each other
-    // value boxed as `any`, unless one of them is no float or boolean.
-    const owns = typed[1].some((t, i) => isAny(t) && !isPure(peeked[1][Number(i)]))
-    const boxable = typed[1].every((t, i) => boxes(t, peeked[1][Number(i)]))
-    // D1: a literal that must be an object is one, made where it stands.
-    const d1 = linking(scope) && scope.represent?.(entries) === 'object'
-    if (typed[1].some(t => !isAny(t)) && !((owns || d1) && boxable)) {
-        return ok(make(named.map(([k], i) => /** @type {const} */ ([k, peeked[1][Number(i)]]))))
-    }
+    const vs = named.map(([, v]) => v)
+    /** The literal as a record of its values' terms. @type {(xs: readonly Term[]) => _LoweredTerm} */
+    const record = xs => ok(make(named.map(([k], i) => /** @type {const} */ ([k, xs[Number(i)]]))))
     // Bind each value that does something, at any depth of a record literal among them, before begin/push/seal, so
     // the builder stays linear between those calls. `seal` answers array|object; `begin_object` makes an object
     // alone, so narrow.
-    return settled(lowerValue, scope, named.map(([, v]) => v), (s, xs) => {
-        const how = objectBuilderOf(s.ir.imports)
-        const boxed = okList(xs.map(x => okThen(/** @type {(t: Type) => Result<Term, string>} */ (t => ok(assertNotNullish(asAny(t, x) ?? objectOfRecord(s, x)))))(typeOf(s.ir)(x))))
-        return mapOk(/** @type {(ys: readonly Term[]) => Term} */ (ys => how.seal(ys.reduce(
-            (b, x, i) => how.put(b, lit(string, named[Number(i)][0]), x),
-            how.begin(n(BigInt(ys.length))),
-        ), 'object')))(boxed)
-    }, settledDeep)
+    const how = objectBuilderOf(scope.ir.imports)
+    const begun = how.begin(n(BigInt(vs.length)))
+    /** @type {(b: Term) => Term} */
+    const sealed = b => how.seal(b, 'object')
+    /** The properties from the place `lo` on, of the values `xs`, pushed to the builder `b`, and what `last` makes of it; a value that no value of `any` boxes refuses it by `asRecord`. @type {(s: _Scope, xs: readonly Term[], b: Term, lo: number, last: (b: Term) => Term) => _LoweredTerm} */
+    const pushed = (s, xs, b, lo, last) => {
+        const boxed = okList(xs.map(x => okThen(/** @type {(t: Type) => Result<Term, string>} */ (t => {
+            const y = asAny(t, x) ?? objectOfRecord(s, x)
+            return y === null ? error(asRecord) : ok(y)
+        }))(typeOf(s.ir)(x))))
+        return mapOk(/** @type {(ys: readonly Term[]) => Term} */ (ys => last(ys.reduce((c, x, i) => how.put(c, lit(string, named[Number(lo + i)][0]), x), b))))(boxed)
+    }
+    // D1: a literal that must be an object is one, made where it stands, unless one of its values is one that no value
+    // of `any` boxes.
+    const d1 = linking(scope) && scope.represent?.(entries) === 'object'
+    // Nearly every literal of a program is an object, and one that holds another would lower it twice, and that one
+    // what it holds twice again, were its values lowered first to be told from a record's: they are told as they are
+    // bound, and those of a record alone, where one of them does something, are lowered again, each where it stands.
+    // A longer literal is built in rows, each of which binds its own values, so it is told first.
+    if (linking(scope) && vs.length <= inRow) {
+        const r = settled(lowerValue, scope, vs, (s, xs) => lowerThen(/** @type {(is: boolean) => _LoweredTerm} */ (is =>
+            !is ? pushed(s, xs, begun, 0, sealed) : s.ir === scope.ir ? record(xs) : error(asRecord)))(d1 ? ok(false) : isRecord(s, xs, x => x[0] === 'get' && !scope.ir.locals.some(([k]) => k === x[1]))), settledDeep)
+        if (r[0] === 'ok' || r[1] !== asRecord) { return r }
+        const xs = values(lowerValue, knowing(scope, r), vs)
+        return withPast(lowerThen(record)(xs), pastOf(xs))
+    }
+    const rows = () => inRows(scope, how.type, begun, sealed, vs.length, (u, built, lo, hi, last) =>
+        settled(lowerValue, u, vs.slice(lo, hi), (s, xs) => pushed(s, xs, built, lo, last), settledDeep))
+    if (d1) {
+        const object = rows()
+        if (object[0] === 'ok' || object[1] !== asRecord) { return object }
+    }
+    // Peek each field as a sibling term (same scope): decide record vs Containers
+    // before `settled` binds any of them.
+    const peeked = values(lowerValue, scope, vs)
+    if (peeked[0] === 'error') { return peeked }
+    const is = isRecord(scope, peeked[1], x => !isPure(x))
+    return is[0] === 'error' ? is : is[1] ? record(peeked[1]) : rows()
 }
 
 /**
@@ -160,7 +225,9 @@ export const fieldOf = (x, key) => {
  * where it stands as the arguments of a call are, so that each is a term
  * that does nothing, then `seal` of a `push` of each, in their order, onto
  * `begin_array` of their count. Nothing between `begin_array` and `seal`
- * traps or leaves, so the builder, which is linear, is never left behind.
+ * traps or leaves, so the builder is never left behind. A literal longer
+ * than {@link inRow} does so row by row ({@link inRows}): what an item of a
+ * later row throws leaves the builder behind, as it leaves any value.
  * An item is a value of `any`, or a float or boolean boxed as one. A
  * spread is `spreadArray`'s in a program, and refused elsewhere.
  *
@@ -175,17 +242,18 @@ export const arrayOf = (lowerValue, scope, items, build) => {
     if (vs.length !== items.length) {
         return linking(scope) ? spreadArray(lowerValue, scope, items, 'an item of an array') : no('a spread in an array literal is not in this slice')
     }
-    return settled(lowerValue, scope, vs, (s, xs) => {
+    /** The items as values of `any`, or why one is none; `lo` is the place of the first. @type {(s: _Scope, xs: readonly Term[], lo: number) => Result<readonly Term[], string>} */
+    const boxedIn = (s, xs, lo) => {
         // Each item is a term that does nothing, but a pure one, such as a read
         // of a field a record has not, may still not type-check.
         const typed = okList(xs.map(x => typeOf(s.ir)(x)))
-        if (typed[0] === 'error') { return typed }
-        const boxed = okList(typed[1].map((t, i) => {
+        return typed[0] === 'error' ? typed : okList(typed[1].map((t, i) => {
             const y = anyOf(s, t, xs[Number(i)])
-            return y === null ? no(`an item of an array is a value of any, and item ${i} is ${show(t)}`) : ok(y)
+            return y === null ? no(`an item of an array is a value of any, and item ${lo + i} is ${show(t)}`) : ok(y)
         }))
-        if (boxed[0] === 'error') { return boxed }
-        const how = arrayBuilderOf(s.ir.imports)
-        return ok(build?.(boxed[1]) ?? how.seal(boxed[1].reduce((b, x) => how.put(b, x), how.begin(n(BigInt(boxed[1].length)))), 'array'))
-    })
+    }
+    if (build !== undefined) { return settled(lowerValue, scope, vs, (s, xs) => mapOk(build)(boxedIn(s, xs, 0))) }
+    const how = arrayBuilderOf(scope.ir.imports)
+    return inRows(scope, how.type, how.begin(n(BigInt(vs.length))), b => how.seal(b, 'array'), vs.length, (u, built, lo, hi, last) =>
+        settled(lowerValue, u, vs.slice(lo, hi), (s, xs) => mapOk(/** @type {(ys: readonly Term[]) => Term} */ (ys => last(ys.reduce((b, x) => how.put(b, x), built))))(boxedIn(s, xs, lo))))
 }
