@@ -57,8 +57,8 @@ export const has =
      */
     cmp => value => set => find(cmp)(value)(set) === value
 
-/** @type {(s: string) => string} */
-const lengthPrefixed = s => `${s.length}:${s}`
+/** The string after its length, `3:abc`: strings written so, one after another, are the text of no other strings. @type {(s: string) => string} */
+export const lengthPrefixed = s => `${s.length}:${s}`
 
 /**
  * A canonical key for a set of strings: equal sets always produce the same
