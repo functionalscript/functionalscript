@@ -15,8 +15,8 @@ const normalizedHex = baseN(4n, '0123456789abcdef', c =>
 const base32 = baseN(5n, '0123456789abcdefghijklmnopqrstuv')
 
 // Forty digits, more than three words of either codec.
-const digits = '0123456789abcdeffedcba98765432100f1e2d3c'
-const digitsUint = 0x0123456789abcdeffedcba98765432100f1e2d3cn
+const digits = /** @type {const} */ ('0123456789abcdeffedcba98765432100f1e2d3c')
+const digitsUint = /** @type {const} */ (0x0123456789abcdeffedcba98765432100f1e2d3cn)
 
 /** Every number of the digits. */
 const counts = toArray(countdown(digits.length + 1))
