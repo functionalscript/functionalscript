@@ -212,8 +212,8 @@ expression, not a literal.
 ## The `__proto__` Key
 
 FunctionalScript has no prototype chains. In JavaScript, the property definitions
-`__proto__: v` and `"__proto__": v` have special semantics: they set the object's
-prototype instead of creating an own property.
+`__proto__: v` and `"__proto__": v` have special semantics: they can set the
+object's prototype, and never create an own property.
 
 FunctionalScript could only read them as ordinary properties, which is not what
 they mean in JavaScript, so it rejects them. A property named `__proto__` is
@@ -221,8 +221,8 @@ defined with a computed key or the [shorthand](#shorthand):
 
 | Source | JavaScript | FunctionalScript |
 |--------|------------|------------------|
-| `{ __proto__: v }` | sets the prototype | rejected |
-| `{ "__proto__": v }` | sets the prototype | rejected |
+| `{ __proto__: v }` | can set the prototype | rejected |
+| `{ "__proto__": v }` | can set the prototype | rejected |
 | `{ ["__proto__"]: v }` | an own property `__proto__` | the same |
 | `{ __proto__ }` | an own property `__proto__` | the same |
 
