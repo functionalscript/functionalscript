@@ -69,10 +69,10 @@
  * @module
  *
  * @import { Result } from '../../../types/result/types.ts'
- * @import { OrderedMap } from '../../../types/ordered_map/types.ts'
  * @import { List } from '../../../types/list/types.ts'
  * @import { Split } from '../../split/types.ts'
- * @import { Checked, ConstantOf, FunctionOf, Interface, LoopParamOf, Signature, Type, Typed, TypedArm } from '../../types.ts'
+ * @import { View } from '../../view/types.ts'
+ * @import { Checked, ConstantOf, FunctionOf, LoopParamOf, Type, Typed, TypedArm } from '../../types.ts'
  * @import { Names, Row } from '../../names/types.ts'
  * @import { RefMap } from '../../../types/ref_map/types.ts'
  * @import { _End, _Env, _Exits, _Label, _Local, _Mode, _Out, _Seq, _Value, _Walk, _Ways } from './private.ts'
@@ -83,8 +83,9 @@ import { error, ok, okList } from '../../../types/result/module.f.js'
 import { entry } from '../../../types/object/entry/module.f.js'
 import { at, empty, entries, fromEntries, remove, setReplace } from '../../../types/ordered_map/module.f.js'
 import { done, splitMap } from '../../split/module.f.js'
-import { equal, fieldName, interfacesOf, isCopy, isLocalName, isOwn, never } from '../../module.f.js'
+import { equal, fieldName, isLocalName, isOwn, never } from '../../module.f.js'
 import { among, changedBetween, either, has, holding, inOrder, list, newSince, none, noRow, of, put, rowOf, take, without } from '../../names/module.f.js'
+import { holds, moduleView, signatureOf } from '../../view/module.f.js'
 import { empty as noRefs } from '../../../types/ref_map/module.f.js'
 import { concat } from '../../../types/list/module.f.js'
 import { toArray } from '../../../types/list/alt/module.f.js'
@@ -161,11 +162,6 @@ const nameOf = (env, [, t]) => {
     const l = p === null ? undefined : at(p)(env.locals)
     return p !== null && l !== undefined && l !== null && l[0] === 'parts' ? partOf(p, t[2]) : null
 }
-
-/** Whether a value of a type holds a counted value: a sealed type that is not copy, or a product with a field that holds one. @type {(imports: OrderedMap<Interface>) => (t: Type) => boolean} */
-const holds = imports => t => t[0] === 'sealed'
-    ? !isCopy(assertNotNullish(assertNotNullish(at(t[1])(imports)).types.find(([k]) => k === t[2]))[1], t)
-    : t[0] === 'product' && t[1].some(([, x]) => holds(imports)(x))
 
 /** @type {(next: Row | null, value: _Value, exits: _Exits) => _Out} */
 const out = (next, value, exits) => ({ next, value, exits })
@@ -491,8 +487,7 @@ const leaving = (env, full, after, results, exits) => {
  * @type {(walk: _Walk, env: _Env, alive: Row, type: Type, mode: _Mode, module: string, name: string, args: readonly Typed[]) => Result<_Out, string>}
  */
 const callTerm = (walk, env, alive, type, mode, module, name, args) => {
-    const { params, lends } = module === 'self' ? assertNotNullish(at(name)(env.functions))
-        : assertNotNullish(assertNotNullish(at(module)(env.imports)).functions.find(([k]) => k === name))[1]
+    const { params, lends } = signatureOf(env, module, name)
     const full = module === 'self' ? name : `${module}.${name}`
     /** @type {readonly (readonly [Typed, _Mode])[]} */
     const items = args.map((x, k) => [x, isOwn(params[Number(k)]) ? 'take' : 'read'])
@@ -818,13 +813,13 @@ const returns = ['return']
  * A function: its body, from its `own` parameters, taken over by the
  * function's end.
  *
- * @type {(functions: OrderedMap<Signature>, imports: OrderedMap<Interface>) => (entry: readonly [string, FunctionOf<Typed>]) => Result<null, string>}
+ * @type {(view: View) => (entry: readonly [string, FunctionOf<Typed>]) => Result<null, string>}
  */
-const checkFn = (functions, imports) => ([name, { params, result, body, slot, lends }]) => {
+const checkFn = view => ([name, { params, result, body, slot, lends }]) => {
     /** @type {readonly (readonly [string, _Local])[]} */
-    const locals = params.map(p => [p[0], !holds(imports)(p[1]) ? ['plain'] : isOwn(p) ? ['own'] : ['borrow', none]])
+    const locals = params.map(p => [p[0], !holds(view.imports)(p[1]) ? ['plain'] : isOwn(p) ? ['own'] : ['borrow', none]])
     /** @type {_Env} */
-    const env = { name, result, functions, imports, locals: fromEntries(locals), labels: setReplace('return')(returns)(empty), slot: slot ?? null, lends: lends === true, ways: waysIn(noRefs, body)[1] }
+    const env = { name, result, ...view, locals: fromEntries(locals), labels: setReplace('return')(returns)(empty), slot: slot ?? null, lends: lends === true, ways: waysIn(noRefs, body)[1] }
     const odd = params.find(([k]) => !isLocalName(k))
     if (odd !== undefined) { return no(env, notLocal(odd[0])) }
     const r = walk(env, rowOf(locals.flatMap(([k, l]) => l[0] === 'own' ? [k] : [])), body, 'take')
@@ -835,11 +830,11 @@ const checkFn = (functions, imports) => ([name, { params, result, body, slot, le
  * A constant: its term, from no owned local, which gives the constant an
  * owned value where its type holds a sealed one.
  *
- * @type {(functions: OrderedMap<Signature>, imports: OrderedMap<Interface>) => (entry: readonly [string, ConstantOf<Typed>]) => Result<null, string>}
+ * @type {(view: View) => (entry: readonly [string, ConstantOf<Typed>]) => Result<null, string>}
  */
-const checkConstant = (functions, imports) => ([name, { type, value }]) => {
+const checkConstant = view => ([name, { type, value }]) => {
     /** @type {_Env} */
-    const env = { name, result: type, functions, imports, locals: empty, labels: empty, slot: null, lends: false, ways: waysIn(noRefs, value)[1] }
+    const env = { name, result: type, ...view, locals: empty, labels: empty, slot: null, lends: false, ways: waysIn(noRefs, value)[1] }
     const r = walk(env, noRow, value, 'take')
     return r[0] === 'error' ? r : end(env, assertNotNullish(r[1].next), r[1].value, 'the value is borrowed, and the constant would own it')
 }
@@ -852,10 +847,9 @@ const checkConstant = (functions, imports) => ([name, { type, value }]) => {
  * @type {(m: Checked) => Split<Result<null, string>>}
  */
 export const checkOwnedSplit = m => {
-    const functions = fromEntries(m.functions)
-    const imports = fromEntries(interfacesOf(m))
-    const constants = m.constants.map(checkConstant(functions, imports))
-    return splitMap(checkFn(functions, imports), m.functions, answers => {
+    const view = moduleView(m)
+    const constants = m.constants.map(checkConstant(view))
+    return splitMap(checkFn(view), m.functions, answers => {
         const failed = [...constants, ...answers].find(r => r[0] === 'error')
         return done(failed === undefined ? ok(null) : failed)
     })
