@@ -11,12 +11,12 @@
  * The grammar is read by the LL(1) backend resumed where the last token
  * ended ([`fjs/ebnf/ll1`](../../ebnf/ll1/README.md), "A token layer resumes
  * the parser"). A token's text is the input between where it began and
- * where it ended. The only node walks decide whether a block comment
- * closed or how a template chunk ended, both loops since their content
- * is right-recursive and may be long. A stack counts braces inside each
- * substitution, so its matching `}` resumes the chunk grammar and nested
- * templates resume the enclosing substitution after their tail. Each chunk
- * retains its exact source spelling alongside its cooked value.
+ * where it ended, so the grammar is scanned with no tree built, and how a
+ * comment or a template chunk ended is read from its text. A stack counts
+ * braces inside each substitution, so its matching `}` resumes the chunk
+ * grammar and nested templates resume the enclosing substitution after
+ * their tail. Each chunk retains its exact source spelling alongside its
+ * cooked value.
  *
  * What the grammar leaves to the fold above it: a run of whitespace and
  * newlines is one token, `nl` where the run holds a newline and anchored
@@ -52,14 +52,13 @@
  * @import { _Cursor, _Failure, _Kind, _Lexed, _Lexeme, _TemplateContext, _Templates, _EscapeDecode, _Trivia } from './private.ts'
  */
 import { assertNotNullish } from '../../asserts/module.f.js'
-import { items, variant } from '../../ebnf/ast/module.f.js'
-import { parser } from '../../ebnf/ll1/module.f.js'
+import { scanner } from '../../ebnf/ll1/module.f.js'
 import { lineTerminators, mergeTrivia, templateContinuation, token } from '../../ebnf/lib/js/module.f.js'
 import { isKeyword } from '../keywords/module.f.js'
 import { escapeToCodePoint } from '../string_escape/module.f.js'
 import {
-    asterisk, cr, lf, one,
-    reverseSolidus,
+    asterisk, cr, graveAccent, lf, one,
+    reverseSolidus, solidus, space, tilde,
     hexDigitValue, hexDigitsValue, isDigit,
     latinSmallLetterU,
 } from '../../text/ascii/module.f.js'
@@ -72,59 +71,44 @@ import { entry } from '../../types/object/entry/module.f.js'
 
 // -- layer 1: the grammar, one token at a time ------------------------------
 
-/** The parser of one token, built once: the grammar is analysed per module, not per parse. */
-const parseToken = parser(token)
-const parseTemplateContinuation = parser(templateContinuation)
+/** The scanner of one token, built once: the grammar is analysed per module, not per parse. */
+const scanToken = scanner(token)
+const scanTemplateContinuation = scanner(templateContinuation)
 
 /**
- * Whether a block comment's content, the node after its `/*`, reached the
- * `*​/` that closes it before the input ended. Each node is a `*` and what
- * follows it, or another symbol and more content, or the end: `end` after
- * a `*` is the close, `unterminated` the end of input. A loop, not a
- * recursion — the content nests one level per symbol.
+ * Whether a block comment's text reached the `*​/` that closes it before
+ * the input ended: the star of `/*​/` is the opening mark's own.
  *
- * @type {(content: unknown) => boolean}
+ * @type {(text: readonly number[]) => boolean}
  */
-const closed = content => {
-    let node = content
-    for (;;) {
-        const [tag, rest] = variant(node)
-        if (tag === 'end') { return true }
-        if (tag === 'unterminated') { return false }
-        node = items(rest)[1]
-    }
-}
-
-/** Whether a template chunk ended with a backtick rather than `${`. */
-/** @type {(content: unknown) => boolean} */
-const templateClosed = content => {
-    let node = content
-    for (;;) {
-        const [tag, rest] = variant(node)
-        if (tag === 'end') { return true }
-        if (tag === 'substitution') { return false }
-        node = items(rest)[1]
-    }
+const closed = text => {
+    const { length } = text
+    return length >= 4 && text[Number(length - 1)] === solidus && text[Number(length - 2)] === asterisk
 }
 
 /**
- * The kind of a token from its node, and whether it closed — which is a
- * question only for a block comment, `true` for every other token. The
- * `token` variant's tag is the kind but for `slash`, whose own tag says
- * which of its four it was.
+ * Whether a template chunk ended with a backtick rather than `${`. An
+ * escaped backtick never ends a chunk.
  *
- * @type {(node: unknown) => readonly [_Kind, boolean]}
+ * @type {(text: readonly number[]) => boolean}
  */
-const kindOf = node => {
-    const [tag, child] = variant(node)
-    if (tag === 'template') {
-        return [templateClosed(items(child)[1]) ? 'noSubstitutionTemplate' : 'templateHead', true]
-    }
+const templateClosed = text => text[Number(text.length - 1)] === graveAccent
+
+/**
+ * The kind of a token from the grammar's tag and its text, and whether it
+ * closed — which is a question only for a block comment, `true` for every
+ * other token. The `token` variant's tag is the kind but for `slash`, whose
+ * second symbol says which of its four it was, and a template, whose last
+ * symbol says whether a substitution follows.
+ *
+ * @type {(tag: string | null, text: readonly number[]) => readonly [_Kind, boolean]}
+ */
+const kindOf = (tag, text) => {
+    if (tag === 'template') { return [templateClosed(text) ? 'noSubstitutionTemplate' : 'templateHead', true] }
     if (tag !== 'slash') { return [/** @type {_Kind} */ (tag), true] }
-    const [sub, rest] = variant(items(child)[1])
-    switch (sub) {
-        case 'oneline': { return ['comment', true] }
-        case 'multiline': { return ['comment', closed(items(rest)[1])] }
+    switch (text[1]) {
+        case solidus: { return ['comment', true] }
+        case asterisk: { return ['comment', closed(text)] }
         default: { return ['operator', true] }
     }
 }
@@ -132,36 +116,34 @@ const kindOf = node => {
 /** The code points of ECMAScript's four line terminators. */
 const lineTerminatorCodePoints = lineTerminators.map(one)
 
-/**
- * The position past `cp`, `previous` the code point before it. A line
- * starts after each of ECMAScript's `LineTerminatorSequence`s, so at every
- * line terminator but the LF of a CRLF, which takes no column: its CR has
- * already started the line.
- *
- * @type {(metadata: TokenMetadata, previous: number | undefined, cp: number) => TokenMetadata}
- */
-const next = (metadata, previous, cp) => {
-    const { path, line, column } = metadata
-    if (cp === lf && previous === cr) { return metadata }
-    return lineTerminatorCodePoints.includes(cp)
-        ? { path, line: line + 1, column: 1 }
-        : { path, line, column: column + 1 }
-}
+/** Whether `cp` is one of them: none is a printable ASCII character, which most symbols are. @type {(cp: number) => boolean} */
+const isLineTerminator = cp => (cp < space || cp > tilde) && lineTerminatorCodePoints.includes(cp)
 
 /**
  * The position past `cp`, read from `metadata`, `previous` the code point
- * before `cp` — a CRLF may be split across two tokens.
+ * before `cp` — a CRLF may be split across two tokens. A line starts after
+ * each of ECMAScript's `LineTerminatorSequence`s, so at every line
+ * terminator but the LF of a CRLF, which takes no column: its CR has already
+ * started the line.
  *
  * @type {(metadata: TokenMetadata) => (previous: number | undefined) => (cp: readonly number[]) => TokenMetadata}
  */
-const advance = metadata => previous => cp => {
-    let at = metadata
+const advance = ({ path, line: startLine, column: startColumn }) => previous => cp => {
+    let line = startLine
+    let column = startColumn
     let before = previous
     for (const c of cp) {
-        at = next(at, before, c)
+        if (isLineTerminator(c)) {
+            if (c !== lf || before !== cr) {
+                line += 1
+                column = 1
+            }
+        } else {
+            column += 1
+        }
         before = c
     }
-    return at
+    return { path, line, column }
 }
 
 /**
@@ -176,7 +158,7 @@ const advance = metadata => previous => cp => {
 export const _positions = path => cp => {
     const start = { path, line: 1, column: 1 }
     /** @type {StateScan<number, _Cursor, TokenMetadata>} */
-    const step = (c, [metadata, previous]) => [metadata, [next(metadata, previous, c), c]]
+    const step = (c, [metadata, previous]) => [metadata, [advance(metadata)(previous)([c]), c]]
     return [...toArray(stateScan(step)(/** @type {_Cursor} */ ([start, undefined]))(cp)), advance(start)(undefined)(cp)]
 }
 
@@ -184,7 +166,7 @@ export const _positions = path => cp => {
 const innermost = templates => templates === null ? undefined : templates.first
 
 /**
- * Reads the whole input one token at a time, the parser resumed where the
+ * Reads the whole input one token at a time, the scan resumed where the
  * last token ended, until a token the grammar refuses. A token's text is
  * the input it spans, and its position is carried along rather than
  * attached to every code point.
@@ -192,7 +174,6 @@ const innermost = templates => templates === null ? undefined : templates.first
  * @type {(path: string) => (cp: readonly number[]) => _Lexed}
  */
 const lex = path => cp => {
-    const symbols = cp.map(symbol => ({ symbol, meta: null }))
     // the tokens read, the last first
     /** @type {List<_Lexeme>} */
     let lexemes = empty
@@ -205,7 +186,7 @@ const lex = path => cp => {
     while (pos < cp.length) {
         const active = innermost(templates)
         const continuation = active !== undefined && active.braces === 0 && cp[Number(pos)] === one('}')
-        const match = continuation ? parseTemplateContinuation(symbols, pos) : parseToken(symbols, pos)
+        const match = continuation ? scanTemplateContinuation(cp, pos) : scanToken(cp, pos)
         const previous = pos === 0 ? undefined : cp[Number(pos - 1)]
         if (match[0] === 'error') {
             /** @type {_Failure} */
@@ -216,11 +197,11 @@ const lex = path => cp => {
             }
             return { lexemes: toArray(lexemes).toReversed(), failure, final: advance(metadata)(previous)(cp.slice(pos)) }
         }
-        const [node, end] = match[1]
+        const [tag, end] = match[1]
         const text = cp.slice(pos, end)
         const [kind, ok] = continuation
-            ? /** @type {const} */ ([templateClosed(items(node)[1]) ? 'templateTail' : 'templateMiddle', true])
-            : kindOf(node)
+            ? /** @type {const} */ ([templateClosed(text) ? 'templateTail' : 'templateMiddle', true])
+            : kindOf(tag, text)
         if (kind === 'templateHead') {
             templates = { first: { braces: 0, start: metadata }, tail: templates }
         } else if (kind === 'templateTail' && templates !== null) {
@@ -347,38 +328,30 @@ const escapeDecodeStep = cp => decode => {
     }
 }
 
-/** @type {(source: readonly number[]) => _EscapeDecode} */
-const decodeEscapes = source => {
+/**
+ * The string that a quoted text spells, `null` where an escape in it is not
+ * valid. Most hold no escape and no CR, and spell themselves.
+ *
+ * @type {(source: readonly number[]) => string | null}
+ */
+const cooked = source => {
+    if (!source.includes(reverseSolidus) && !source.includes(cr)) { return codePointListToString(source) }
     /** @type {_EscapeDecode} */
     const start = { state: { kind: 'normal' }, value: empty, valid: true, previous: undefined }
-    return fold(escapeDecodeStep)(start)(source)
+    const { valid, value } = fold(escapeDecodeStep)(start)(source)
+    return valid ? codePointListToString(value) : null
 }
 
 /**
- * The token a word is: a string decoded, a word a keyword or an identifier,
- * a number a `number` or a `bigint` by its suffix, a comment its text
- * between the marks, an operator its own spelling.
+ * The token that is its own spelling: a word a keyword or an identifier, a
+ * number a `number` or a `bigint` by its suffix, a comment its text between
+ * the marks, an operator as it is written.
  *
- * @type {(lexeme: _Lexeme) => JsToken}
+ * @type {(kind: _Kind, text: readonly number[]) => JsToken}
  */
-const toJsToken = ({ kind, text }) => {
+const spelledToken = (kind, text) => {
     const value = codePointListToString(text)
     switch (kind) {
-        case 'string': {
-            const decoded = decodeEscapes(text.slice(1, -1))
-            return decoded.valid ? { kind: 'string', value: codePointListToString(decoded.value) }
-                : { kind: 'error', message: 'invalid token' }
-        }
-        case 'noSubstitutionTemplate':
-        case 'templateHead':
-        case 'templateMiddle':
-        case 'templateTail': {
-            const source = text.slice(1, kind === 'templateHead' || kind === 'templateMiddle' ? -2 : -1)
-            const decoded = decodeEscapes(source)
-            return decoded.valid
-                ? { kind, value: codePointListToString(decoded.value), source: codePointListToString(source) }
-                : { kind: 'error', message: 'invalid token' }
-        }
         case 'id': { return isKeyword(value) ? /** @type {JsToken} */ ({ kind: value }) : { kind: 'id', value } }
         case 'number': {
             return value.endsWith('n') ? { kind: 'bigint', value: BigInt(value.slice(0, -1).replaceAll('_', '')) } : { kind: 'number', value }
@@ -389,6 +362,31 @@ const toJsToken = ({ kind, text }) => {
                 : { kind: '//', value: value.slice(2) }
         }
         default: { return /** @type {JsToken} */ ({ kind: value }) }
+    }
+}
+
+/**
+ * The token a lexeme is: a string or a template chunk decoded, any other
+ * what it spells.
+ *
+ * @type {(lexeme: _Lexeme) => JsToken}
+ */
+const toJsToken = ({ kind, text }) => {
+    switch (kind) {
+        case 'string': {
+            const value = cooked(text.slice(1, -1))
+            return value === null ? { kind: 'error', message: 'invalid token' } : { kind: 'string', value }
+        }
+        case 'noSubstitutionTemplate':
+        case 'templateHead':
+        case 'templateMiddle':
+        case 'templateTail': {
+            const source = text.slice(1, kind === 'templateHead' || kind === 'templateMiddle' ? -2 : -1)
+            const value = cooked(source)
+            return value === null ? { kind: 'error', message: 'invalid token' }
+                : { kind, value, source: codePointListToString(source) }
+        }
+        default: { return spelledToken(kind, text) }
     }
 }
 

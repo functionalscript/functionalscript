@@ -1,5 +1,5 @@
 /**
- * A program linked as [`resolve`](../module.f.js) links it, its files parsed
+ * Programs linked as [`resolve`](../module.f.js) links one, their files parsed
  * and lowered at the same time where the host can.
  *
  * What depends on nothing of each other goes to one `parallel`: the text of
@@ -11,12 +11,12 @@
  * with it or with what it imports: a file that is not there or does not
  * parse, an import that a rule refuses, a cycle and a missing export leave
  * their module, and each that imports it, not made. The walk of
- * `resolveOver` then takes the program over the modules made, so what is
+ * `resolveOver` then takes each program over the modules made, so what is
  * left is read again in the walk's order, and the refusal is the walk's.
  *
  * @module
  *
- * @import { Effect } from '../../../effects/types.ts'
+ * @import { Effect, IoChannel } from '../../../effects/types.ts'
  * @import { Parallel, ReadWhole, ResolveFileModule } from '../../../effects/node/types.ts'
  * @import { Exp } from '../../../edag/types.ts'
  * @import { List } from '../../../types/list/types.ts'
@@ -44,10 +44,8 @@ const orNull = e => catchStep(e, () => pureOk(null))
 /** Larger first. @type {(a: { readonly size: number }, b: { readonly size: number }) => number} */
 const bySize = (a, b) => b.size - a.size
 
-/** `f` of each item, at the same time where the host can. @type {<A, B>(f: (item: A) => B, items: readonly A[], path: string) => Effect<Parallel, readonly B[], ParseError>} */
-const each = (f, items, path) => catchStep(
-    parallel(k => f(items[Number(k)]), items.length),
-    e => pureError(_fileError(path)(errorMessage(e))))
+/** `f` of each item, at the same time where the host can. @type {<A, B>(f: (item: A) => B, items: readonly A[]) => Effect<Parallel, readonly B[], IoChannel>} */
+const each = (f, items) => parallel(k => f(items[Number(k)]), items.length)
 
 /** A file's module, or `null` where its text is none. @type {(file: _File) => ResolvedModule | null} */
 const parsed = ({ source: { path }, chunks }) => {
@@ -84,18 +82,18 @@ const locate = ([{ source, size }, module]) => state => module === null ? pureOk
         next: imports.reduce((/** @type {List<_ImportSource>} */ tail, first) => ({ first, tail }), state.next),
     })
 
-/** Every file that `sources` reach, wave by wave. @type {(sources: readonly _Source[], met: _Met, path: string) => Effect<ReadWhole | ResolveFileModule | Parallel, _Met, ParseError>} */
-const gather = (sources, met, path) => {
+/** Every file that `sources` reach, wave by wave. @type {(sources: readonly _Source[], met: _Met) => Effect<ReadWhole | ResolveFileModule | Parallel, _Met, IoChannel>} */
+const gather = (sources, met) => {
     if (sources.length === 0) { return pureOk(met) }
     const read = foldStep(pureOk(sources), { met, files: null }, readOne)
     return step(read, ({ met, files }) => {
         const wave = toArray(files).toSorted(bySize)
-        return step(each(parsed, wave, path), modules => {
+        return step(each(parsed, wave), modules => {
             const located = foldStep(
                 pureOk(wave.map((file, k) => /** @type {const} */ ([file, modules[Number(k)]]))),
                 { modules: met.modules, next: null },
                 locate)
-            return step(located, ({ modules, next }) => gather(toArray(next), { ...met, modules }, path))
+            return step(located, ({ modules, next }) => gather(toArray(next), { ...met, modules }))
         })
     })
 }
@@ -118,8 +116,8 @@ const release = (state, id) => toArray(lookup(id, state.waiting.users)).reduce((
     return { waiting: { ...waiting, left: replace(name, left, waiting.left) }, ready: left === 0 ? { first: module, tail: ready } : ready }
 }, state)
 
-/** The modules made of `ready` and, round by round, of those that wait. @type {(ready: readonly _Parsed[], waiting: _Waiting, complete: _Linked, path: string) => Effect<Parallel, _Linked, ParseError>} */
-const link = (ready, waiting, complete, path) => {
+/** The modules made of `ready` and, round by round, of those that wait. @type {(ready: readonly _Parsed[], waiting: _Waiting, complete: _Linked) => Effect<Parallel, _Linked, IoChannel>} */
+const link = (ready, waiting, complete) => {
     const round = ready.toSorted(bySize).flatMap(({ source, module, imports }) => {
         const values = selected(complete, imports)
         return values === null ? [] : [{ source, module, chosen: values }]
@@ -130,18 +128,18 @@ const link = (ready, waiting, complete, path) => {
         const [tag, value] = _linking.module(source, chosen, module, null)
         return tag === 'error' ? null : value
     }
-    return step(each(made, round, path), modules => {
+    return step(each(made, round), modules => {
         const done = round.flatMap(({ source: { id } }, k) => {
             const module = modules[Number(k)]
             return module === null ? [] : [/** @type {const} */ ([id, module])]
         })
         const next = done.reduce((state, [id]) => release(state, id), { waiting, ready: /** @type {List<_Parsed>} */ (null) })
-        return link(toArray(next.ready), next.waiting, done.reduce((map, [id, module]) => replace(id, module, map), complete), path)
+        return link(toArray(next.ready), next.waiting, done.reduce((map, [id, module]) => replace(id, module, map), complete))
     })
 }
 
-/** Every module that the files met make, each after its imports. @type {(met: _Met, path: string) => Effect<Parallel, _Linked, ParseError>} */
-const linkAll = ({ modules, complete }, path) => {
+/** Every module that the files met make, each after its imports. @type {(met: _Met) => Effect<Parallel, _Linked, IoChannel>} */
+const linkAll = ({ modules, complete }) => {
     const all = toArray(modules).map(module => {
         const imports = module.imports.filter(({ id }) => lookup(id, complete) === null)
         return { module, imports }
@@ -152,7 +150,26 @@ const linkAll = ({ modules, complete }, path) => {
         left: replace(module.source.id, imports.length, left),
         users: imports.reduce((map, { id }) => replace(id, { first: module, tail: lookup(id, map) }, map), users),
     }), none)
-    return link(all.flatMap(({ module, imports }) => imports.length === 0 ? [module] : []), waiting, complete, path)
+    return link(all.flatMap(({ module, imports }) => imports.length === 0 ? [module] : []), waiting, complete)
+}
+
+/** The modules that `roots` reach, each made where nothing is wrong with it or with what it imports. @type {(roots: readonly _Source[]) => Effect<ReadWhole | ResolveFileModule | Parallel, _Linked, IoChannel>} */
+const linkedFrom = roots => step(gather(roots.filter(({ json }) => !json), { seen: noIds, modules: null, complete: empty }), linkAll)
+
+/** The source at `path` in front of `tail`, or `tail` where the host does not resolve it. @type {(path: string) => (tail: List<_Source>) => Effect<ResolveFileModule, List<_Source>, never>} */
+const rootOf = path => tail => mapStep(orNull(_rootSource(path)), first => first === null ? tail : { first, tail })
+
+/**
+ * The modules that the programs at `paths` reach, each made once, for
+ * `resolveOver` to take each of the programs over. A module that is refused,
+ * and each that imports it, is not among them, and neither is a path that
+ * names no file.
+ *
+ * @type {(paths: readonly string[]) => Effect<ReadWhole | ResolveFileModule | Parallel, _Linked, IoChannel>}
+ */
+export const linkTogether = paths => {
+    const roots = foldStep(pureOk(paths), null, rootOf)
+    return step(roots, list => linkedFrom(toArray(list)))
 }
 
 /**
@@ -162,7 +179,8 @@ const linkAll = ({ modules, complete }, path) => {
  * @type {(path: string) => Effect<ReadWhole | ResolveFileModule | Parallel, Exp, ParseError>}
  */
 export const resolveTogether = path => {
-    const met = step(_rootSource(path), root => gather(root.json ? [] : [root], { seen: noIds, modules: null, complete: empty }, path))
-    const linked = step(met, m => linkAll(m, path))
-    return mapStep(step(linked, complete => resolveOver(path, complete)), ([, program]) => program)
+    const linked = step(_rootSource(path), root =>
+        catchStep(linkedFrom([root]), e => pureError(_fileError(path)(errorMessage(e)))))
+    const resolved = step(linked, complete => resolveOver(path, complete))
+    return mapStep(resolved, ([, program]) => program)
 }

@@ -67,6 +67,11 @@
  *
  * - **A function hinted `never` is `noinline`**: the hint says that its body
  *   makes a caller slower, and a C compiler would weigh its size alone.
+ * - **A function of more than 100,000 characters of C is `FJSH_LARGE`**,
+ *   which asks clang to make it small. In the compiler's own C 236 of 7,565
+ *   functions are so large, and hold 57% of the text: clang spent half of a
+ *   link with LTO on copies of the runtime's functions in them, and they run
+ *   little. A build with a profile defines `FJSH_LARGE` as nothing.
  *
  * A function of the module is `static` unless the module exports it, and an
  * export keeps its name after `fjs_`, so a host calls `fjs_max`. The C
@@ -1006,6 +1011,14 @@ const trapsDefined = linkage => [
 
 /** The helpers that the functions call. @type {readonly string[]} */
 const helpers = [
+    // gcc has no such attribute; a build with a profile defines it as nothing, since the profile tells what runs
+    '#ifndef FJSH_LARGE',
+    '#ifdef __clang__',
+    '#define FJSH_LARGE __attribute__((minsize))',
+    '#else',
+    '#define FJSH_LARGE',
+    '#endif',
+    '#endif',
     '__attribute__((unused)) static inline uint64_t fjsh_to_bits(double x) { uint64_t b; memcpy(&b, &x, sizeof b); return b; }',
     '__attribute__((unused)) static inline double fjsh_from_bits(uint64_t b) { double x; memcpy(&x, &b, sizeof x); return x; }',
     '__attribute__((unused)) static inline double fjsh_canon(double x) { return x != x ? fjsh_from_bits(UINT64_C(0x7ff8000000000000)) : x; }',
@@ -1193,14 +1206,18 @@ const noLabels = empty
 const blockText = (head, { stmts, decls }, last) =>
     toArray({ first: [`${head} {`], tail: forward(decls, forward(stmts, { first: last, tail: null })) }).flat().join('\n')
 
-/** A function's C text: its head, then its locals, its statements and its return. @type {(env: _Env, f: CheckedFn, head: string) => string} */
+/** The characters of C past which a function is a large one. @type {number} */
+const largeFunction = 100_000
+
+/** A function's C text: its head, after `FJSH_LARGE` where it is a large one, then its locals, its statements and its return. @type {(env: _Env, f: CheckedFn, head: string) => string} */
 const functionText = (env, f, head) => {
     const params = paramsOf(env.module.sealed, f)
     const locals = f.params.reduce((/** @type {RecentMap<_Local>} */ ls, [k, x], j) => bindName(k, [namesOf(params[Number(j)]), x], ls), noLocals)
     const [body, vals] = valueOf(term, { ...env, locals, labels: replace('return', /** @type {_Target} */ (['return', f.result]), noLabels) }, blank(0), f.body, f.result)
     // A `void` function ends with no `return`, and one whose body ends on no path tells C so.
-    return blockText(head, body, ctypes(env.module.sealed, f.result).length === 0 ? ['}']
+    const text = blockText(head, body, ctypes(env.module.sealed, f.result).length === 0 ? ['}']
         : [`    ${vals === null ? '__builtin_unreachable();' : returned(vals)}`, '}'])
+    return text.length > largeFunction ? `FJSH_LARGE ${text}` : text
 }
 
 /**
