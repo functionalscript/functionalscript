@@ -159,9 +159,15 @@ const k = 'a';
 export default { [k]: 1 };
 ```
 
-The graph outputs write a key that is no constant string in brackets, as it was
-read: `{ [i]: 3 }`, `{ [0]: 1 }`. The value outputs write the key the value has:
-`{ "0": 1 }` ([output](../../command-line/output/README.md)).
+Inside a function body, the FunctionalScript output keeps a computed key in
+brackets unless it is a constant string. A value written by any output has string
+keys ([output](../../command-line/output/README.md)):
+
+| Source | In a function body | As a value |
+|--------|--------------------|------------|
+| `{ [0]: 1 }` | `{ [0]: 1 }` | `{ "0": 1 }` |
+| `{ ["a"]: 1 }` | `{ "a": 1 }` | `{ "a": 1 }` |
+| `{ [i]: 1 }` | `{ [i]: 1 }` | the key `i` converts to |
 
 ### Built-in Names as Keys
 
