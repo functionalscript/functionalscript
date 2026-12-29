@@ -1070,6 +1070,13 @@ export const proof = {
     },
     // A record that a closure's frame holds is built as its object where it is defined, where its fields do nothing;
     // else it stays a record, which the frame then refuses.
+    // A method of a table, whose frame holds the function of the module that it calls, calls it as a value: a record
+    // that two calls take is an object, once, where it stands.
+    tableRecords: () => {
+        const p = program('const g = (o, a) => [o.x, a]\nexport const t = { m: a => {\n const o = { x: 1 }\n return [g(o, 1), g(o, a)]\n} }')
+        assertEq(p.split('Any.object_of_1("x"').length, 2)
+        assertOk(over({}, 'const g = (o, a) => [o.x, a]\nexport const t = [a => () => {\n const o = { x: 1 }\n return [g(o, 1), g(o, a)]\n}]', programRuntime))
+    },
     framedRecords: () => {
         assertOk(over({}, 'export const f = a => {\n const r = { c: 1n, d: a.x === 1 }\n return () => r.c }', programRuntime))
         assertOk(over({}, 'export const f = a => {\n const r = { c: { e: a.x === 1 } }\n return () => r.c }', programRuntime))

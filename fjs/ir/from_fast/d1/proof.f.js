@@ -154,6 +154,36 @@ export const proof = /** @type {const} */ ({
         // a function that no one calls has no context: none of its literals is a site
         assertStructurallySame(proposals('const g = a => ({ x: a })\nexport const f = a => a'), [])
     },
+    // A function of the module that a table's method calls, which holds it in its frame, or that a call names by
+    // another name, is called as a value: what it is given is an object. A call that names it itself inlines it.
+    valued: () => {
+        /** @type {(t: string) => string} */
+        const pair = t => `const g = (o, a) => [o.x, a]\n${t}`
+        /** @type {(name: string) => string} */
+        const calls = name => `a => {\n const o = { x: 1 }\n return [${name}(o, 1), ${name}(o, a)]\n}`
+        assertStructurallySame(proposals(pair(`export const f = ${calls('g')}`), 1), ['product'])
+        assertStructurallySame(proposals(pair(`export const t = [${calls('g')}]`), 1), ['object (call-arg-boundary)'])
+        assertStructurallySame(proposals(pair(`export const t = [b => ${calls('g')}]`), 1), ['object (call-arg-boundary)'])
+        // `h`, another name of `g`, as an import of a linked module is of another module's export
+        /** @type {(callee: BindingId) => Block} */
+        const named = callee => {
+            const g = /** @type {const} */ ({ kind: 'function', index: 1 })
+            const f = /** @type {const} */ ({ kind: 'function', index: 2 })
+            return {
+                statements: [
+                    ['define', 1, ['function', { parameters: [3], rest: null, self: null, captures: [], target: g, body: { statements: [], exit: ['return', g, ['.', ['ref', 3], 'x']] } }], 'required'],
+                    ['define', 2, ['ref', 1], 'required'],
+                ],
+                exit: ['yield', [['object', [[':', 'f', ['function', {
+                    parameters: [], rest: null, self: null, captures: [{ binding: 4, value: ['ref', callee] }], target: f,
+                    body: { statements: [], exit: ['return', f, ['()', ['ref', 4], [['object', [[':', 'x', 1]]]]]] },
+                }]]]]]],
+            }
+        }
+        assertEq(represent(named(1)).stats.objects, 0)
+        assertEq(represent(named(2)).stats.objects, 1)
+        assertStructurallySame([1, 2].map(b => { const facts = factsOf(named(b), [], 1); return decide(facts, solve(facts, 100)).sites.map(x => x.proposed) }), [['product'], ['object']])
+    },
     // The facts of a program are the same on each run, ids included.
     stable: () => {
         /** @type {string} */

@@ -19,7 +19,10 @@
  * name. A function that it does not inline (an export, a function
  * that calls itself, a member of a group, a function used as a value) is
  * a boundary of `any`: what it is given and what it gives are sinks and
- * unknown values. Every unknown value is `⊤`, which never justifies a
+ * unknown values. A call that reaches a function which the lowering inlines
+ * elsewhere through another name of it, or from the frame of a function that
+ * a constant makes, is one of a value there (`valuedOf`): its arguments are
+ * sinks. Every unknown value is `⊤`, which never justifies a
  * product.
  *
  * @module
@@ -37,7 +40,7 @@ import { reverse } from '../../../types/list/module.f.js'
 import { union as sortedUnion } from '../../../types/sorted_set/module.f.js'
 import { cmp } from '../../../types/string/module.f.js'
 import { empty as emptyRefMap } from '../../../types/ref_map/module.f.js'
-import { calledFrom, defaultBudget, defaultDepth, exportsOf, kindOf, nestLimit, newIn } from './bodies/module.f.js'
+import { calledFrom, defaultBudget, defaultDepth, exportsOf, kindOf, nestLimit, newIn, valuedOf } from './bodies/module.f.js'
 
 /** The value that stands for everything the analysis does not know: no site ever justifies a product through it. @type {string} */
 export const top = '⊤'
@@ -212,6 +215,13 @@ export const factsOf = (module, exported, depth = 0) => {
         }
         return x
     }
+    const values = mapOf(valuedOf(module).map(b => /** @type {const} */ ([`${b}`, true])))
+    /** Whether a call of `b` is one of a value, through its aliases, as many as `root` takes. @type {(b: BindingId, k?: number) => boolean} */
+    const valued = (b, k = 0) => {
+        if (at(`${b}`)(values) !== null) { return true }
+        const next = at(`${b}`)(aliases)
+        return next !== null && k < 63 && valued(next, k + 1)
+    }
     const reads = mapOf(valueReads(module).map(b => /** @type {const} */ ([`${root(b)}`, true])))
     const anonymous = mapOf(anonymousValues(module).map(f => /** @type {const} */ ([functionKey(f), true])))
     const exportedSet = mapOf(exported.map(b => /** @type {const} */ ([`${b}`, true])))
@@ -385,6 +395,7 @@ export const factsOf = (module, exported, depth = 0) => {
             const inner = calledFrom(depth, ctx, literalOf(path))
             const plain = /** @type {readonly Value[]} */ (args)
             const given = plain.map((x, i) => value(x, `${path}.${i}`, fn, ctx))
+            const boxed = !literal && callee instanceof Array && callee[0] === 'ref' && valued(callee[1]) ? given.map(([n]) => sink(n, 'call-arg-boundary', `${path}: an argument of ${key} as a value`)) : []
             const p = f.parameters.length
             const params = f.parameters.map((b, i) => {
                 const a = given[Number(i)]
@@ -395,7 +406,7 @@ export const factsOf = (module, exported, depth = 0) => {
             // A function literal called where it stands captures what it reads here; its body is of the call's context.
             /** @type {readonly Fact[]} */
             const own = literal ? capturesOf(f, ctx, false) : []
-            return [resultNode(key, inner), [...given.flatMap(([, fs]) => fs), ...params, ...rest, ...restNode, ...own, demand(f, inner)]]
+            return [resultNode(key, inner), [...given.flatMap(([, fs]) => fs), ...boxed, ...params, ...rest, ...restNode, ...own, demand(f, inner)]]
         }
         // A static, such as `Object.is`, is a binding of the module that FAST defines and calls by its `ref`: an
         // unknown callee, whose arguments are sinks.
