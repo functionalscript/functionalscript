@@ -17,7 +17,7 @@ import { generate } from '../../types/array/module.f.js'
 import { any } from '../l0/module.f.js'
 import { lifetime } from '../lifetime/module.f.js'
 import {
-    add, block, bool, br, call, call_ref, codeOf, constant, f64, f64c, false_, field, fn, get, let_, lit, loop as repeat, make, match,
+    add, block, bool, br, call, call_ref, codeOf, constant, f64, f64c, false_, field, fn, get, int, let_, lit, loop as repeat, make, match,
     signature, trap, true_, trunc_sat, u,
 } from '../module.f.js'
 import { print } from '../print/module.f.js'
@@ -1070,6 +1070,15 @@ export const proof = {
     },
     // A record that a closure's frame holds is built as its object where it is defined, where its fields do nothing;
     // else it stays a record, which the frame then refuses.
+    // An integer of a range that a signature gives is the IR's in a program too, with a literal or another of one.
+    typedIntegers: () => {
+        const byte = /** @type {const} */ (['a', u(8)])
+        assertEq(print(withoutLinkedAny(assertOk(over({ f: signature([byte], u(9)) }, 'export const f = a => a + 1n', programRuntime)))).includes('add(a, 1)'), true)
+        assertOk(over({ f: signature([byte], int(-255n, 1n)) }, 'export const f = a => 1n - a', programRuntime))
+        assertOk(over({ f: signature([byte], u(16)) }, 'export const f = a => a * a', programRuntime))
+        assertOk(over({ f: signature([byte], u(8)) }, 'export const f = a => a / 2n', programRuntime))
+        assertOk(over({ f: signature([byte], int(-255n, 0n)) }, 'export const f = a => -a', programRuntime))
+    },
     // A method of a table, whose frame holds the function of the module that it calls, calls it as a value: a record
     // that two calls take is an object, once, where it stands.
     tableRecords: () => {
