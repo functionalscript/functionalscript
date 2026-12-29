@@ -228,14 +228,11 @@ defined with a computed key or the [shorthand](#shorthand):
 
 ### JSON and Modules Read the Key Differently
 
-`"__proto__"` is an ordinary data key in a JSON document, where `JSON.parse` makes
-it an own property, and a prototype assignment in a JavaScript module. It is the
-only text the two languages disagree about; every other JSON document denotes the
-same value in both.
+In a JSON document, `"__proto__"` is an ordinary key: `JSON.parse` makes it an own
+property. In a JavaScript module, the same text sets the prototype.
 
-Each language keeps its own reading, because each is right about itself. So
-`fjs compile` reads and writes the key differently in each language, and the
-extension of each file **named on the command line** picks the language:
+`fjs compile` follows each language, and the extension of each file **named on
+the command line** picks the language:
 
 ```sh
 fjs compile input.f.js output.data.js   # {["__proto__"]:1}
@@ -243,16 +240,14 @@ fjs compile input.f.js output.json      # {"__proto__":1}
 fjs compile input.json  output.data.js  # reads {"__proto__":1} as a property
 ```
 
-A JSON document therefore survives the loop `proto.json → a.data.js → out.json`
-byte for byte, each hop spelling the key its own language's way. The disagreement
-is about a *text*, not a value, so nothing is unreachable.
+A property named `__proto__` survives a conversion between the two:
+`proto.json → a.data.js → out.json` gives back the same value, with the key
+spelled the way each language needs:
 
-- **JavaScript output**: the bracketed form is what makes the module round-trip.
-  Of the keyed spellings it is the only one whose evaluation reproduces the
-  property, and the writer has no other, since the shorthand needs a binding named
-  `__proto__` to refer to and an output binds none.
-- **JSON output**: the plain key stays. `JSON.parse` has no prototype special
-  case, so JSON already round-trips, and the bracketed form is not JSON at all.
+- **JavaScript output** writes `["__proto__"]`: the only spelling that recreates
+  the property without a binding named `__proto__`.
+- **JSON output** writes `"__proto__"`: `JSON.parse` has no prototype rule, and
+  brackets are not JSON.
 
 ## Examples
 
