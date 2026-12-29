@@ -10,8 +10,9 @@
 import { assert, assertEq, assertNotNullish, assertOk, assertStructurallySame } from '../../../../asserts/module.f.js'
 import { check, checkPlain } from '../../../check/module.f.js'
 import { lifetime } from '../../../lifetime/module.f.js'
-import { add, and, call, equal, false_, get, if_, let_, n, ne, or } from '../../../module.f.js'
+import { add, and, call, equal, false_, get, if_, let_, n, ne, or, true_ } from '../../../module.f.js'
 import { hostUnitAt } from '../../any/module.f.js'
+import { blockTerm } from '../../box/module.f.js'
 import { modulesOf as arraysOf } from '../../containers/module.f.js'
 import { modulesOf as functionsOf } from '../../functions/module.f.js'
 import { withHeap as stockStrings } from '../heap.f.js'
@@ -44,8 +45,10 @@ export const proof = {
             call('Memory', 'load16', [or(p, n(4n))]),
             call('Memory', 'load8', [and(add(p, n(8n)), n(0xFFFF_FFFFn))])))
         assertStructurallySame(rep.copies(p), if_(stock.isBlock(p), ne(and(call('Memory', 'load32', [call('Heap', 'check', [p])]), n(0x8000_0000n)), n(0n)), false_))
-        // a static block is narrow: no copy of its memory writes the units of a new, wide block
-        assertStructurallySame(rep.staticCopies(p), false_)
+        // a static block may be of either form, and a copy of its memory writes the units of a new block of the same one
+        const isWide = ne(and(call('Memory', 'load32', [blockTerm(p)]), n(0x8000_0000n)), n(0n))
+        assertStructurallySame(rep.staticCopies(p), isWide)
+        assertStructurallySame(assertNotNullish(rep.thin).staticCopies(p), if_(isWide, false_, true_))
         // the head of a block is its count alone, under the count's bits
         assertStructurallySame(rep.head(p, (mask, head) => or(mask, head)), or(n(0x7FFF_FFFFn), rep.length(p)))
         // what makes and addresses a new block is the stock's
@@ -54,17 +57,17 @@ export const proof = {
         assertStructurallySame(rep.unitAt(p, k), stock.unitAt(p, k))
     },
     // both stages type String's module of the record, and it differs from the stock one in the functions that
-    // read a block's word or a unit, in `concat` and `substring`, and in its two functions more
+    // read a block's word or a unit, in `concat` and `substring`, and in its four functions more
     strings: () => {
         assertOk(checkPlain(withHeap))
         assertOk(check(assertOk(lifetime(withHeap))))
         assertEq(withHeap.exports.join(), stockStrings.exports.join())
-        assertEq(assertNotNullish(parts.functions).map(([name]) => name).join(), 'fits,fill')
+        assertEq(assertNotNullish(parts.functions).map(([name]) => name).join(), 'fits,fill,short_bytes,put_all')
         const differing = withHeap.functions.filter(([name, f]) => {
             const g = stockStrings.functions.find(([j]) => j === name)
             return g === undefined || !equal(f.body, g[1].body)
         }).map(([name]) => name)
-        assertEq(differing.join(), 'block_length,first_unit,unit_at,unit,concat,substring,fits,fill')
+        assertEq(differing.join(), 'block_length,first_unit,unit_at,unit,concat,substring,fits,fill,short_bytes,put_all')
     },
     // The hosts read the units of either form where they lie, and tell the width by the address: a block is at a
     // multiple of 8, and so are a narrow one's units, after 8 bytes, but not a wide one's, after 4.

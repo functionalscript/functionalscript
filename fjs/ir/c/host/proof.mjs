@@ -547,6 +547,16 @@ export const proof = {
             assert.equal(existsSync(join(dir, none)), false, cc)
         })
     },
+    // What a function throws comes back from `sandbox` and `catch` while the other steps keep their values, and children start, end and fail to start, as Node has it.
+    caught: async () => {
+        if (compilers.length === 0) { return }
+        const path = new URL('./caught.f.js', import.meta.url).href
+        const checked = await programOf(fileURLToPath(path))
+        builds(checked, [], cli, (exe, dir, cc) => {
+            const ran = spawnSync(exe, [], { encoding: 'utf8', cwd: dir })
+            assert.deepEqual([ran.status, ran.stdout, ran.stderr], onNode(path, [], dir), cc)
+        })
+    },
     // The home directory is `HOME`, an empty one too, with each backslash a slash, or else the system's, as Node has it.
     home: async () => {
         if (compilers.length === 0) { return }

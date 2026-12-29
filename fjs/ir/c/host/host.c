@@ -1,6 +1,7 @@
 /* The C host of a program that fjs/ir/c writes: see host.h. Its statics are `fjshost_`, which no export's name starts
  * with: an export of program.h is `fjs_` or `fjsx_`. */
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 #include "host.h"
 
@@ -88,14 +89,24 @@ static int fjshost_of_ir(uint64_t b) { return (b & UINT64_C(0xffffffff00000007))
 
 uint32_t fjs_root(uint64_t v) { return fjshost_of_heap(v) ? fjsx_heap_2e_root(v) : UINT32_MAX; }
 
+const fjs_owners *fjs_owned = NULL;
+
 int fjs_thrown(uint64_t *v) {
     if (fjsx_heap_2e_has_5f_thrown() == 0) { return 0; }
     uint64_t t = fjsx_heap_2e_take_5f_thrown();
+    const fjs_owners first = { &t, 1, fjs_owned };
+    size_t n = 0, k = 0;
+    for (const fjs_owners *o = &first; o != NULL; o = o->before) { n += o->n; }
+    uint32_t *roots = malloc(n * sizeof *roots);
+    if (roots == NULL) { fjs_fail("host: out of memory"); }
     /* The recover frees what no root holds, so a value of the heap waits in a root that no call owns. */
-    int held = fjshost_of_heap(t);
-    uint32_t h = held ? fjsx_heap_2e_hold(t) : 0;
+    for (const fjs_owners *o = &first; o != NULL; o = o->before) {
+        for (uint32_t j = 0; j < o->n; j++) { if (fjshost_of_heap(o->values[j])) { roots[k++] = fjsx_heap_2e_hold(o->values[j]); } }
+    }
     fjsx_heap_2e_recover_5f_to(0);
-    *v = held ? fjsx_heap_2e_unroot(h) : t;
+    while (k > 0) { fjsx_heap_2e_unroot(roots[--k]); }
+    free(roots);
+    *v = t;
     return 1;
 }
 

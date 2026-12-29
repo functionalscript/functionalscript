@@ -87,6 +87,7 @@ host.drop(input)
 |------------------------------------------|-----------------------------------------------------------------------|
 |[`types.ts`](./types.ts)                  |the data: types, terms, functions, modules, and the checker's answer   |
 |[`.`](./module.f.js)                     |the constructors, and the facts about types that the stages share      |
+|[`view`](./view/module.f.js)              |what a module says of its types and functions, looked up by name       |
 |[`check`](./check/module.f.js)           |the checker: a type for every term, or the module refused with a reason|
 |[`check/owned`](./check/owned/module.f.js)|the owned-stage check: each owned value consumed once on every path    |
 |[`lifetime`](./lifetime/module.f.js)      |the lifetime pass: a module's plain stage to its owned stage           |
@@ -100,6 +101,7 @@ host.drop(input)
 |[`wasm`](./wasm/module.f.js)             |the emitter, to the AST of [`fjs/media/wasm`](../media/wasm/README.md) |
 |[`c`](./c/module.f.js)                   |the C emitter, to the text of one translation unit or of several that compile at once (slices c1 to c3 and c6: every construct of the checked IR, the memory with guard pages, traps to the host), and its C host in [`c/host`](./c/host/host.h) (c4), with the effect runner of a CLI program, [`effects.h`](./c/host/effects.h), which shares pure work among [copies](./c/host/copies.h) of the process, and its `main` (c5), and [`build.mjs`](./c/host/build.mjs), which builds a program of several units (c6), and [`image.h`](./c/host/image.h), which keeps the constants of a program in its own file on Linux, made once by its build, so that a start reads them; [`c/known`](./c/known/module.f.js) and [`c/effects`](./c/effects/module.f.js) find what it tells the C compiler: constants whose value is known, and functions that only compute or only read|
 |[`build`](./build/module.f.js)           |the `build` command: a program and its imports to a directory of C with the C host and a `Makefile`, or with `--target wasm` to a WebAssembly module, by effects alone; `node fjs/ir/build/main.mjs build app.f.js out`, then `make -C out`; [`compiler.mjs`](./build/compiler.mjs) builds the command itself as a native program, with PGO|
+|[`build/run`](./build/run/module.f.js)   |the `test` and `run` commands, `fjs t` and `fjs r` with no JavaScript engine: each writes a module that imports the proofs under the working directory, or the program to run, builds it to C in `.fjs-ir`, compiles that by `make` and runs it; what the compiler refuses in one of the modules stops the command|
 |[`from_fast`](./from_fast/README.md)      |the lowering from normalized FAST, with the types from a table; its [linking chain](./from_fast/link/chain/module.f.js) names the steps that make a whole program of what it made |
 |[`l0`](./l0/module.f.js)                 |the interfaces of L0 as data, and `any`, the type that they seal       |
 |[`l0/host`](./l0/host/module.f.js)        |the `fjs:l0` imports as the L0 view's functions, over handles          |

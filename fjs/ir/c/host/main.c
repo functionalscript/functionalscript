@@ -46,6 +46,7 @@ static void *fjshost_body(void *stack) {
     static sigjmp_buf top;
     fjs_catch = &top;
     if (sigsetjmp(top, 1) != 0) {
+        fjs_owned = NULL;
         // a value that the program threw, as Node writes an uncaught one, else the trap's text
         uint64_t v;
         if (sigsetjmp(top, 1) == 0 && fjs_thrown(&v)) { fprintf(stderr, "fjs: uncaught "); fjs_write(stderr, v); fprintf(stderr, "\n"); }
