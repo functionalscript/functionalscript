@@ -52,7 +52,8 @@ const ended = (command, args) => {
 /**
  * Builds the module `text` in the directory of `name` and runs it with
  * `args`: the exit code of the program. The C is compiled for a program that
- * runs once: at `-O1`, without LTO, which takes longer than most such runs.
+ * runs once: at `-O1`, without LTO, which takes longer than most such runs, and without the
+ * image of its constants, which speeds up only the starts after the first.
  *
  * @type {(name: string, text: string, options: Parameters<NodeProgram>[0], args: readonly string[]) => Effect<NodeOp, number, IoChannel>}
  */
@@ -61,7 +62,7 @@ const executed = (name, text, { packageRoot }, args) => {
     const made = step(mkdir(output, { recursive: true }), () => writeUtf8File(input, text))
     const c = step(made, () => written({ ...defaults, input, output }))
     const jobs = step(c, () => availableParallelism())
-    const compiled = step(jobs, n => ended('make', ['-s', '-C', output, `-j${n}`, 'LTO=', 'CFLAGS=-O1']))
+    const compiled = step(jobs, n => ended('make', ['-s', '-C', output, `-j${n}`, 'LTO=', 'IMAGE=', 'CFLAGS=-O1']))
     return step(compiled, code => code !== 0 ? refused(`make: exit code ${code}`)
         // the program's package root is this command's, not the working directory
         : ended('env', [`FJS_PACKAGE_ROOT=${packageRoot}`, `${output}/program`, ...args]))

@@ -66,7 +66,7 @@ const entryOf = ({ root }, command) => {
 }
 
 /** @type {(command: string) => string} */
-const make = command => `make -s -C .fjs-ir/${command} -j3 LTO= CFLAGS=-O1`
+const make = command => `make -s -C .fjs-ir/${command} -j3 LTO= IMAGE= CFLAGS=-O1`
 
 /** @type {(command: string, packageRoot?: string) => string} */
 const program = (command, packageRoot = './') => `env FJS_PACKAGE_ROOT=${packageRoot} .fjs-ir/${command}/program`
