@@ -20,14 +20,17 @@
  * 6. `any` links Any's module, so that scalar operations and the heap's
  *    values are the program's own.
  * 7. `string` links String's heap path.
- * 8. `heap` links the Heap.
- * 9. `brackets` wraps each entry that a host calls in the Heap's `enter`
- *    and `leave`. It follows `heap`, whose functions it calls.
- * 10. `guardLate` guards each constant that a function may read before
+ * 8. `lendReads` marks L1's reads of a member as lending what they answer,
+ *    where Any's and String's functions that they answer from, both linked
+ *    by then, lend it.
+ * 9. `heap` links the Heap.
+ * 10. `brackets` wraps each entry that a host calls in the Heap's `enter`
+ *     and `leave`. It follows `heap`, whose functions it calls.
+ * 11. `guardLate` guards each constant that a function may read before
  *     `init` sets it.
- * 11. `inline` copies the calls that a hint asks for. It is after every
+ * 12. `inline` copies the calls that a hint asks for. It is after every
  *     step that links a module, so that it sees each body.
- * 12. `nameHost` names what the host gives as the contract does.
+ * 13. `nameHost` names what the host gives as the contract does.
  *
  * A module with no L1, linked alone ({@link aloneSteps}), has the steps
  * from `rootConstants` on, with no `guardLate`: a lowering with no L1
@@ -53,13 +56,15 @@ import { through } from '../../../pipeline/module.f.js'
 import { records } from '../../../records/module.f.js'
 import { literals } from '../../literals/module.f.js'
 import { whole } from '../../whole/module.f.js'
-import { link, linkAny, linkBrackets, linkHeap, linkString, nameHost, rootConstants } from '../module.f.js'
+import { lendReads, link, linkAny, linkBrackets, linkHeap, linkString, nameHost, rootConstants } from '../module.f.js'
 
-/** The steps that link the modules of the runtime, from Any on, and what follows them in every chain but `guardLate`. @type {(selected: Providers) => { readonly modules: readonly Step<Module>[], readonly last: readonly Step<Module>[] }} */
+/** The steps that link the modules of the runtime: those that hold values, then the Heap; and what follows them in every chain but `guardLate`. @type {(selected: Providers) => { readonly valueModules: readonly Step<Module>[], readonly heapModules: readonly Step<Module>[], readonly last: readonly Step<Module>[] }} */
 const shared = selected => ({
-    modules: [
+    valueModules: [
         ['any', linkAny(selected.any)],
         ['string', linkString(selected.string)],
+    ],
+    heapModules: [
         ['heap', linkHeap(selected.heap)],
         ['brackets', linkBrackets],
     ],
@@ -77,14 +82,16 @@ const shared = selected => ({
  * @type {(l1: Module, selected: Providers, arrays: boolean) => readonly Step<Module>[]}
  */
 export const programSteps = (l1, selected, arrays) => {
-    const { modules, last } = shared(selected)
+    const { valueModules, heapModules, last } = shared(selected)
     return [
         ['link', link(l1)],
         ['records', m => ok(records('l1.get')(m))],
         ['literals', m => ok(literals(m))],
         ['whole', m => ok(whole(m))],
         ['rootConstants', m => rootConstants(m, arrays)],
-        ...modules,
+        ...valueModules,
+        ['lendReads', m => ok(lendReads(m))],
+        ...heapModules,
         ['guardLate', guardLate],
         ...last,
     ]
@@ -92,10 +99,11 @@ export const programSteps = (l1, selected, arrays) => {
 
 /** The steps that link a module with no L1, alone: each of its constants that may hold a function or a block is rooted. @type {(selected: Providers) => readonly Step<Module>[]} */
 export const aloneSteps = selected => {
-    const { modules, last } = shared(selected)
+    const { valueModules, heapModules, last } = shared(selected)
     return [
         ['rootConstants', m => rootConstants(m, true)],
-        ...modules,
+        ...valueModules,
+        ...heapModules,
         ...last,
     ]
 }
