@@ -73,6 +73,13 @@ identifiers a binding may take, for every kind of binding: a `const`, a body
   | `Math` | a namespace of [static functions](../../built-ins/static-functions/README.md) |
   | `encodeURIComponent` | the global [function](../../built-ins/static-functions/README.md#uri-component-encoding) |
 
+- **Every other name JavaScript defines globally**, such as `Map`, `Date`,
+  `Promise`, `JSON`, `Error` or `isFinite`, is left unbound, so the word never
+  means anything but the built-in. A member keeps its name under another one:
+  `const { isFinite: finite } = Number`. The list is closed:
+  a global added by an edition after ECMAScript 2027 is an ordinary name.
+  `escape` and `unescape`, and what a host adds, `console` or `process`, are
+  ordinary names too.
 - **A word that is a keyword only in some position** is an ordinary name, as in
   JavaScript: `async`, `of`, `get`, `set`, `from`, `as`, and also `type` and
   `then`. `(from, then) => [from, then]` is a function.

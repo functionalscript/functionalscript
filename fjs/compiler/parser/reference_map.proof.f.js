@@ -47,8 +47,8 @@ export const proof = {
         expect(`export default () => {\n${source}return empty\n}\n`, "[\"{}\",[[\":\",\"default\",[\"=>\",0,[],[\"refMap\"]]]]]")
     },
     // Not the map: a function no `const` names, one a `let` names, a body
-    // a step away, a name that is a reserved word, and `WeakMap` where a
-    // scope binds the word. Each is an ordinary function.
+    // a step away, and a name that is a reserved word. Each is an ordinary
+    // function.
     ordinary: () => {
         const arrow = source.slice(source.indexOf('(key'))
         ordinary(`export default [${arrow}]\n`)
@@ -56,8 +56,11 @@ export const proof = {
         ordinary(`${source.replace('let next = 1n', 'let next = 2n')}export default empty\n`)
         ordinary(`${source.replaceAll('root', 'Number')}export default empty\n`)
         ordinary(`${source.replaceAll('root', 'if')}export default empty\n`)
-        ordinary(`const WeakMap = 1\n${source}export default empty\n`)
-        ordinary(`export default WeakMap => {\n${source}return empty\n}\n`)
+    },
+    // `WeakMap` in the body is the global: no scope may bind the word.
+    global: () => {
+        refused(`const WeakMap = 1\n${source}export default empty\n`, 'reserved word', 1, 7)
+        refused(`export default WeakMap => {\n${source}return empty\n}\n`, 'reserved word', 1, 16)
     },
     // The body is read by no ordinary resolution, so its statements are
     // held to JavaScript's line rules here: two on a line with no `;`
