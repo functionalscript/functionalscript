@@ -21,9 +21,6 @@ const host = {
 
 const view = moduleView({ imports: [['Host', host]], defines: { name: 'Own', types: [['cell', { variants: ['a'], kind: 'tag', carrier: 'i32' }]] }, functions: [['tag', signature([], u(1))], ['f', signature([], f64)]] })
 
-/** Whether a value of a type holds a counted value of the module. */
-const holdsIn = holds(view)
-
 export const proof = {
     // A type's definition, of an interface that the module imports or of the one that it defines.
     definitionOf: () => {
@@ -46,9 +43,9 @@ export const proof = {
     },
     // A product holds a counted value where a field does, at any depth.
     holds: () => {
-        assert(holdsIn(sealed('Host', 'any')))
-        assert(holdsIn(product([['x', f64], ['y', product([['z', sealed('Host', 'any')]])]])))
-        assert(!holdsIn(product([['x', f64], ['y', sealed('Host', 'flag')]])))
-        assert(!holdsIn(f64))
+        assert(holds(view, sealed('Host', 'any')))
+        assert(holds(view, product([['x', f64], ['y', product([['z', sealed('Host', 'any')]])]])))
+        assert(!holds(view, product([['x', f64], ['y', sealed('Host', 'flag')]])))
+        assert(!holds(view, f64))
     },
 }

@@ -45,9 +45,5 @@ export const signatureOf = ({ functions, imports }, module, name) =>
  */
 export const isCounted = (view, t) => t[0] === 'sealed' && !isCopy(definitionOf(view, t), t)
 
-/** Whether a value of a type holds a counted value: it is one, or a product with a field that holds one. @type {(view: View) => (t: Type) => boolean} */
-export const holds = view => {
-    /** @type {(t: Type) => boolean} */
-    const go = t => isCounted(view, t) || (t[0] === 'product' && t[1].some(([, x]) => go(x)))
-    return go
-}
+/** Whether a value of a type holds a counted value: it is one, or a product with a field that holds one. @type {(view: View, t: Type) => boolean} */
+export const holds = (view, t) => isCounted(view, t) || (t[0] === 'product' && t[1].some(([, x]) => holds(view, x)))

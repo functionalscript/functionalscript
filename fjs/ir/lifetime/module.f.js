@@ -478,7 +478,7 @@ const partOf = fieldName
  * @type {(env: _Env, x: string, t: Type, root: string, at: Term) => readonly (readonly [string, _Local])[]}
  */
 const partsOf = (env, x, t, root, at) => isCounted(env.view, t) ? [[x, ['own', t, [root, at]]]]
-    : t[0] === 'product' && holds(env.view)(t) ? [[x, ['parts', t[1].map(([k]) => k)]], ...t[1].flatMap(([k, f]) => partsOf(env, partOf(x, k), f, root, ['field', at, k]))]
+    : t[0] === 'product' && holds(env.view, t) ? [[x, ['parts', t[1].map(([k]) => k)]], ...t[1].flatMap(([k, f]) => partsOf(env, partOf(x, k), f, root, ['field', at, k]))]
     : [[x, ['plain']]]
 
 /**
@@ -530,7 +530,7 @@ const isLent = (env, [type, t]) => {
  */
 const localsOf = (env, x, e, lent) => {
     const [t] = e
-    return lent ? [[x, viewOf(env, e)]] : t[0] === 'product' && holds(env.view)(t) ? partsOf(env, x, t, x, ['get', x]) : [[x, bindingOf(env, t)]]
+    return lent ? [[x, viewOf(env, e)]] : t[0] === 'product' && holds(env.view, t) ? partsOf(env, x, t, x, ['get', x]) : [[x, bindingOf(env, t)]]
 }
 
 /** A scope with some locals more. @type {(env: _Env, locals: readonly (readonly [string, _Local])[]) => _Env} */
@@ -870,7 +870,7 @@ const named = (env, typed, n) => {
             // A product that is computed there and holds a counted value is bound to a local first, which owns
             // what the product does or borrows it, so that nothing that it holds is dropped before the field is
             // read, and what is left of it is dropped after.
-            if (pathOf(e[1]) === null && e[1][0] !== 'get' && holds(env.view)(e[0])) {
+            if (pathOf(e[1]) === null && e[1][0] !== 'get' && holds(env.view, e[0])) {
                 const [y, n2] = fresh(env.taken, n1)
                 return [[type, ['let', y, e, [type, ['field', [e[0], ['get', y]], t[2]]]]], n2, anyOf(exits)]
             }
@@ -1027,7 +1027,7 @@ const getStep = (env, type, x, term, mode, owned, live, n) => {
         }
         return ok({ term: ['make', toArray(fields)], owned: o, n: m })
     }
-    if (mode === 'read' || !holds(env.view)(type)) { return ok({ term, owned, n }) }
+    if (mode === 'read' || !holds(env.view, type)) { return ok({ term, owned, n }) }
     if (holding(owned, x) && !isLive(env, x, term, type, live)) { return ok({ term, owned: take(owned, x), n }) }
     assert(type[0] === 'sealed', type)
     const d = dupOf(env, type, term, x)
@@ -1145,7 +1145,7 @@ const matchStep = (go, env, mode, operand, arms, owned, live, n) => {
  */
 const loopStep = (go, env, mode, label, params, body, owned, live, n) => {
     // A parameter that is a product of a counted value would borrow its fields, which no term of this slice does.
-    const nested = params.find(([, x]) => x[0] === 'product' && holds(env.view)(x))
+    const nested = params.find(([, x]) => x[0] === 'product' && holds(env.view, x))
     if (nested !== undefined) { return no(env, `${nested[0]} of loop ${label} is a product that holds a sealed value: not in this slice`) }
     /** @type {readonly (readonly [Typed, _Mode])[]} */
     const items = params.map(([, , first]) => [first, 'take'])

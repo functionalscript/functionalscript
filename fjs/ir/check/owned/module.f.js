@@ -513,7 +513,7 @@ const callTerm = (walk, env, alive, type, mode, module, name, args) => {
     const gone = goneOf(results, after)
     return gone !== undefined ? no(env, `${full} borrows ${gone}, which an argument of the call consumes`)
         : equal(type, never) ? leaving(env, full, after, results, exits)
-        : !holds(env.view)(type) ? ok(out(after, plain, exits))
+        : !holds(env.view, type) ? ok(out(after, plain, exits))
         : lends === true ? ok(out(after, ['borrowed', rootsOfAll(results)], exits))
         : mode === 'read' ? no(env, `${full} answers an owned value that nothing takes over: bind it first`)
         : ok(out(after, owned, exits))
@@ -550,7 +550,7 @@ const callRefTerm = (walk, env, alive, type, mode, callee, args) => {
     const gone = goneOf(results, after)
     return gone !== undefined ? no(env, `call_ref borrows ${gone}, which an argument of the call consumes`)
         : equal(type, never) ? leaving(env, 'call_ref', after, results, exits)
-        : !holds(env.view)(type) ? ok(out(after, plain, exits))
+        : !holds(env.view, type) ? ok(out(after, plain, exits))
         : mode === 'read' ? no(env, `call_ref answers an owned value that nothing takes over: bind it first`)
         : ok(out(after, owned, exits))
 }
@@ -621,7 +621,7 @@ const matchTerm = (walk, env, alive, mode, operand, arms) => {
     const lent = localOf(value)
     const [of] = operand
     /** An arm's name borrows the operand, or is plain where the arm narrows it to copy variants. @type {(variants: readonly string[]) => _Local} */
-    const named = variants => of[0] === 'sealed' && !holds(env.view)(['sealed', of[1], of[2], variants]) ? ['plain'] : lent
+    const named = variants => of[0] === 'sealed' && !holds(env.view, ['sealed', of[1], of[2], variants]) ? ['plain'] : lent
     const bodies = okList(arms.map(([variants, binder, body]) => walk(binder === null ? env : { ...env, locals: setReplace(binder)(named(variants))(env.locals) }, next, body, mode)))
     if (bodies[0] === 'error') { return bodies }
     const j = join(bodies[1].flatMap(x => x.next === null ? [] : [/** @type {const} */ ([x.next, x.value])]))
@@ -660,7 +660,7 @@ const blockTerm = (walk, env, alive, mode, label, body) => {
 const loopTerm = (walk, env, alive, mode, label, params, body) => {
     const odd = params.find(([k]) => !isLocalName(k))
     if (odd !== undefined) { return no(env, notLocal(odd[0])) }
-    const nested = params.find(([, x]) => x[0] === 'product' && holds(env.view)(x))
+    const nested = params.find(([, x]) => x[0] === 'product' && holds(env.view, x))
     if (nested !== undefined) { return no(env, `${nested[0]} of loop ${label} is a product that holds a sealed value: not in this slice`) }
     /** @type {readonly (readonly [Typed, _Mode])[]} */
     const items = params.map(([, , first]) => [first, 'take'])
@@ -678,7 +678,7 @@ const loopTerm = (walk, env, alive, mode, label, params, body) => {
     const locals = params.map(([k, x], j) => {
         const v = results[Number(j)]
         // a copy first value of a counted parameter is owned by no one, so the loop may own it, and drop it as it would any
-        return [k, v[0] === 'plain' && holds(env.view)(x) ? ['own'] : localOf(v)]
+        return [k, v[0] === 'plain' && holds(env.view, x) ? ['own'] : localOf(v)]
     })
     const mine = locals.flatMap(([k, l]) => l[0] === 'own' ? [k] : [])
     const inner = labelled({ ...env, locals: locals.reduce((ls, [k, l]) => setReplace(k)(l)(ls), env.locals) }, label, ['loop', start, locals])
@@ -739,7 +739,7 @@ const repeat = (walk, env, alive, label, start, params, e) => {
 const end = (env, alive, value, lent = 'the result is borrowed, and its caller would own it') =>
     alive.size > 0 ? no(env, `${are(inOrder(alive))} left over`)
     : env.lends ? (value[0] === 'owned' ? no(env, 'the result is owned, and the function lends it: its caller would never drop it') : ok(null))
-    : holds(env.view)(env.result) && value[0] === 'borrowed' ? no(env, lent)
+    : holds(env.view, env.result) && value[0] === 'borrowed' ? no(env, lent)
     : ok(null)
 
 /**
@@ -780,7 +780,7 @@ const walk = (env, alive, [type, t], mode) => {
             const r = sequence(walk, env, alive, t[2].map(x => [x, 'read']))
             if (r[0] === 'error') { return r }
             // `seal` makes a value of the type that it names, which its context owns, as a call's result is
-            if (r[1].owned === null || !holds(env.view)(type)) { return ok(out(r[1].owned, plain, r[1].exits)) }
+            if (r[1].owned === null || !holds(env.view, type)) { return ok(out(r[1].owned, plain, r[1].exits)) }
             // but a slot function's lend seals the word that a slot holds, which the slot keeps owning (an op that holds a counted value is a seal)
             if (env.slot === 'lend' && isSlotRead(t[2][0])) { return ok(out(r[1].owned, rootless, r[1].exits)) }
             // and an address-free pack holds no block, so nobody owns it
@@ -797,7 +797,7 @@ const walk = (env, alive, [type, t], mode) => {
             const r = walk(env, alive, t[1], 'read')
             if (r[0] === 'error') { return r }
             const v = r[1].value
-            return ok(out(r[1].next, !holds(env.view)(type) ? plain : v[0] === 'product' ? assertNotNullish(v[1].find(([k]) => k === t[2]))[1] : v, r[1].exits))
+            return ok(out(r[1].next, !holds(env.view, type) ? plain : v[0] === 'product' ? assertNotNullish(v[1].find(([k]) => k === t[2]))[1] : v, r[1].exits))
         }
         case 'variant': {
             const r = walk(env, alive, t[3], 'read')
@@ -809,7 +809,7 @@ const walk = (env, alive, [type, t], mode) => {
         case 'br': { return brTerm(walk, env, alive, t[1], t[2]) }
         case 'trap': { return ok(out(null, plain, null)) }
         // A literal and a constant are borrows that lean on nothing, since nothing drops them.
-        default: { return ok(out(alive, holds(env.view)(type) ? rootless : plain, null)) }
+        default: { return ok(out(alive, holds(env.view, type) ? rootless : plain, null)) }
     }
 }
 
@@ -824,7 +824,7 @@ const returns = ['return']
  */
 const checkFn = view => ([name, { params, result, body, slot, lends }]) => {
     /** @type {readonly (readonly [string, _Local])[]} */
-    const locals = params.map(p => [p[0], !holds(view)(p[1]) ? ['plain'] : isOwn(p) ? ['own'] : ['borrow', none]])
+    const locals = params.map(p => [p[0], !holds(view, p[1]) ? ['plain'] : isOwn(p) ? ['own'] : ['borrow', none]])
     /** @type {_Env} */
     const env = { name, result, view, locals: fromEntries(locals), labels: setReplace('return')(returns)(empty), slot: slot ?? null, lends: lends === true, ways: waysIn(noRefs, body)[1] }
     const odd = params.find(([k]) => !isLocalName(k))
