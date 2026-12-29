@@ -70,6 +70,8 @@ const ran = (path, args, cwd, cc) => {
 
 /** Both commands on each of `runs`, in a directory with {@link files}, built by each of `ccs`. @type {(ccs: readonly string[], runs: readonly (readonly string[])[]) => void} */
 const same = (ccs, runs) => {
+    // nothing to compare with, and an absolute path is no specifier on Windows
+    if (ccs.length === 0) { return }
     const root = mkdtempSync(join(tmpdir(), 'fjs-ir-run-'))
     try {
         mkdirSync(join(root, 'sub'))
