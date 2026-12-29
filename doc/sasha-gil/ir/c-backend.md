@@ -553,6 +553,21 @@ with LTO, and from 51 s to 31 s without, one run each. The program is as
 fast as before: 337 s against 344 s of processor time for its own build on
 one core, means of four runs each, side by side.
 
+Status of clang's time (2026-12-28): with LTO most of it went to copies of
+the runtime's small functions, `any_drop` above all, in the largest
+functions. 236 of the compiler's 7,565 functions have more than 100,000
+characters of C and 57% of the text, but 23% of what runs outside the
+runtime. The emitter marks such a function `FJSH_LARGE`, which is clang's
+`minsize`. `make -j4 CC=clang` went from 124 s to 92 s, means of two runs
+each in turn; without LTO it stays at 36 s. The program's own build is about
+2% slower, 236 s against 231 s, medians of four runs whose ranges overlap,
+and a small build 7%. `make pgo` leaves the mark out, since a profile tells
+what runs; it counts with a program built without LTO, and its link takes
+functions for hot calls three times larger than for others, not ten: 198 s
+in place of 249 s, one run each, for a program as fast. Making every
+function but the runtime's small saves more, a link of 29 s, but the
+program is 20% slower.
+
 Status of c7 (2026-12-22): M3 holds. The clang build above compiled
 `fjs/stable.f.js` in 100 min 35 s on one core, with the default stack, to
 the same 1,271,515 bytes as Node (sha256 `c9512f82…`), on the first
