@@ -9,8 +9,8 @@ a bounded repeat is matched — and it is the mapping layer: a mapped rule's
 node is handed to its mapping as it comes into existence, and the mapping's
 result stands in its place.
 
-- `module.f.js` — `firstMap`, `parserRuleSet`, `parser`, `mapping`;
-- `types.ts` — `FirstMap`, `MatchResult`, `Parser`, `Mapping`,
+- `module.f.js` — `firstMap`, `parserRuleSet`, `parser`, `scanner`, `mapping`;
+- `types.ts` — `FirstMap`, `MatchResult`, `Parser`, `Scanner`, `Mapping`,
   `RewriteSet`, `Mappings`.
 
 ## What it does
@@ -315,6 +315,14 @@ output goes, none of which is the backend's business. The proof's
 left-factored grammar does. A symbol is checked where it is read for the
 same reason: a scan of the whole input before each match would be paid
 once per token.
+
+Such a layer reads a token's text from the input it spans, and then the tree
+is only made to be dropped: a node per symbol, and, under a rule that names
+itself last, a frame per symbol kept to the end of the token.
+`scanner(rule, greedy)` is the same machine with neither, over the symbols
+alone. It answers with the tag of the first variant's branch, which is what
+the token is, and the index the match stopped at, or the index it failed at.
+The proof's `scanner` holds the two to one answer.
 
 ## Matching without the JS call stack
 
