@@ -8,8 +8,9 @@ import { assert, assertEq, assertStructurallySame } from '../../asserts/module.f
 import { mask } from '../bigint/module.f.js'
 import { asBase, asNominal } from '../nominal/module.f.js'
 import { length, empty, uint, vec, lsb, msb, repeat, vec8, maxLength, maxLengthBytes, maxVecBytes, u8ListToVec, tryU8ListToVec, tryU8ListToVecMsb, u8List, u8ListToVecMsb, u8ListToVecChunksMsb, u8ListToMaxVecChunksMsb, u8ArrayMsb, chunkList, tailPaddedUintChunkList, fromSentinel, padLastBlockMsb, unpadMsb, bytesIn, bitsIn, wholeBytes, isWholeBytesIn, byteLength, isWholeBytes, unpack, unpackedUint, isVec } from './module.f.js'
-import { repeat as listRepeat } from '../list/module.f.js'
+import { flat, repeat as listRepeat } from '../list/module.f.js'
 import { toArray } from '../list/alt/module.f.js'
+import { generate } from '../array/generate/module.f.js'
 
 /** @type {(a: bigint) => Vec} */
 const unsafeVec = a => asNominal(a)
@@ -576,6 +577,8 @@ export const proof = {
             middle: () => u8ListToVecMsb([65, 300, 66]),
             neighbour: () => u8ListToVecMsb([64, 256]),
             try: () => tryU8ListToVec(msb)([256]),
+            // the byte that overflows is read, and refused as itself first
+            past: () => tryU8ListToVecMsb({ head: listRepeat(0x12)(maxVecBytes), tail: [256] }),
         },
     },
     u8ListToVecOverflow: {
@@ -607,6 +610,20 @@ export const proof = {
             assertEq(chunks.length, 2)
             assertEq(chunks[0], vec(16n)(0xababn))
             assertEq(chunks[1], vec(16n)(0xababn))
+        },
+        // every length around a word of six bytes, over a list of parts that
+        // end inside a word and inside a chunk
+        parts: () => {
+            for (let size = 0; size < 40; size += 1) {
+                const bytes = generate(size, i => i * 37 & 0xFF)
+                /** @type {List<number>} */
+                const list = flat([bytes.slice(0, 5), [], bytes.slice(5, 6), () => bytes.slice(6, 19), bytes.slice(19)])
+                const want = u8ListToVec(msb)(bytes)
+                assertEq(u8ListToVecMsb(list), want)
+                const chunks = toArray(u8ListToVecChunksMsb(7)(list))
+                assertEq(chunks.length, Math.ceil(size / 7))
+                assertEq(msb.listToVec(chunks), want)
+            }
         },
         empty: () => {
             assertEq(toArray(u8ListToVecChunksMsb(3)([])).length, 0)
