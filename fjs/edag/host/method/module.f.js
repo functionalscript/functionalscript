@@ -96,6 +96,19 @@ export const hasMethod = (receiver, key, runtime, invoke) => {
     return mapOk(f => f !== undefined || !_runtimeOnly.some(name => name === key))(callee(runtime, key, receiver, invoke))
 }
 
+/**
+ * The digits of a number or a bigint in a radix from 2 to 36, the same on
+ * every engine: an integer's are exact, where V8's own lose the low ones
+ * above `2 ** 53`, and a fraction with a radix other than ten is refused, as
+ * [the language says](../../../../spec/built-ins/member-functions/README.md).
+ *
+ * @type {(receiver: number | bigint, radix: number) => ValueResult}
+ */
+const digits = (receiver, radix) =>
+    typeof receiver === 'bigint' || radix === 10 || !Number.isFinite(receiver) ? ok(receiver.toString(radix))
+        : Number.isInteger(receiver) ? ok(BigInt(receiver).toString(radix))
+        : error(undefined)
+
 /** @type {(receiver: number | bigint, key: string, value: Value, invoke: Invoke) => ValueResult} */
 const numberMethod = (receiver, key, value, invoke) => {
     if (key === 'toString') {
@@ -103,7 +116,7 @@ const numberMethod = (receiver, key, value, invoke) => {
         const [kind, number] = result
         if (kind === 'error') { return result }
         const radix = toIntegerOrInfinity(number)
-        return radix < 2 || radix > 36 ? error(undefined) : ok(receiver.toString(radix))
+        return radix < 2 || radix > 36 ? error(undefined) : digits(receiver, radix)
     }
     // Only numbers have the three formatting methods.
     const number = /** @type {number} */ (receiver)
@@ -111,9 +124,9 @@ const numberMethod = (receiver, key, value, invoke) => {
         return ok(key === 'toFixed' ? number.toFixed() : key === 'toPrecision' ? number.toPrecision() : number.toExponential())
     }
     const result = toNumber(value, invoke)
-    const [kind, digits] = result
+    const [kind, places] = result
     if (kind === 'error') { return result }
-    const count = toIntegerOrInfinity(digits)
+    const count = toIntegerOrInfinity(places)
     if (key !== 'toFixed' && !Number.isFinite(number)) { return ok(String(number)) }
     if (count < (key === 'toPrecision' ? 1 : 0) || count > 100) { return error(undefined) }
     return ok(key === 'toFixed' ? number.toFixed(count) : key === 'toPrecision' ? number.toPrecision(count) : number.toExponential(count))
