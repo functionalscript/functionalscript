@@ -345,6 +345,65 @@ const statement = (tokens, i, word) => {
 
 const assignments = ['=', '+=', '-=', '*=', '/=', '%=', '**=', '<<=', '>>=', '>>>=', '&=', '^=', '|=', '&&=', '||=', '??=']
 
+/** The words that are a value, though JavaScript reserves them. */
+const literals = ['true', 'false', 'null']
+
+/** Whether the token at `i` is a name or a literal. @type {(tokens: _Tokens, i: number) => boolean} */
+const isOperand = (tokens, i) => {
+    const token = tokenAt(tokens, i)
+    if (token === undefined) { return false }
+    const word = wordAt(tokens, i)
+    return ['number', 'bigint', 'string'].includes(token.kind) || literals.includes(word) || token.kind === 'id' && !isKeyword(word)
+}
+
+/** Whether the token at `i` can end a value. @type {(tokens: _Tokens, i: number) => boolean} */
+const endsValue = (tokens, i) =>
+    isOperand(tokens, i) || [')', ']', '}', 'noSubstitutionTemplate', 'templateTail'].includes(wordAt(tokens, i))
+
+/** Whether the token at `i` can only begin a value where one has ended. @type {(tokens: _Tokens, i: number) => boolean} */
+const beginsValue = (tokens, i) =>
+    isOperand(tokens, i) || ['{', '...', 'noSubstitutionTemplate', 'templateHead'].includes(wordAt(tokens, i))
+
+/** Whether the `{` at `open` begins a block and not an object or a pattern. @type {(tokens: _Tokens, open: number) => boolean} */
+const isBlock = (tokens, open) => {
+    const before = wordAt(tokens, open - 1)
+    // `case 1: {`, whose `:` stands in the braces of a `switch`
+    return ['', ';', '{', '}', ')', '=>', 'else', 'do'].includes(before)
+        || before === ':' && wordAt(tokens, beforeGroup(tokens, enclosing(tokens, open))) === 'switch'
+}
+
+/** Whether the bracket at `open` holds items a `,` separates. @type {(tokens: _Tokens, open: number) => boolean} */
+const isSeparated = (tokens, open) => {
+    const before = wordAt(tokens, open - 1)
+    const afterValue = endsValue(tokens, open - 1)
+    switch (wordAt(tokens, open)) {
+        case '{': { return !isBlock(tokens, open) }
+        // an index holds one value, and so does a group
+        case '[': { return !afterValue }
+        case '(': { return afterValue || before === '?.' }
+        default: { return false }
+    }
+}
+
+const statementWords = ['break', 'const', 'continue', 'export', 'for', 'if', 'import', 'let', 'return', 'switch', 'throw', 'while']
+
+/** A `,`, a `:` or a `;` left out before the token at `i`, or a line that ends too early. @type {(tokens: _Tokens, i: number, word: string) => string | null} */
+const separator = (tokens, i, word) => {
+    if (word === '=>' && tokens[Number(i)].newline) { return '`=>` must be on the same line as the parameters before it' }
+    if (wordAt(tokens, i - 1) === 'return' && tokens[Number(i)].newline) { return 'the value must begin on the same line as `return`' }
+    if (!endsValue(tokens, i - 1)) { return null }
+    const open = enclosing(tokens, i)
+    const name = quoted(tokens[Number(i)].token)
+    const next = ['string', 'template'].includes(name) ? `a ${name}` : name
+    if (statementWords.includes(word) && (open === -1 || wordAt(tokens, open) === '{' && isBlock(tokens, open))) {
+        return `a \`;\` or a new line is missing before ${next}`
+    }
+    if (!beginsValue(tokens, i) || !isSeparated(tokens, open)) { return null }
+    // the key of an object has no value yet
+    const key = wordAt(tokens, open) === '{' && wordAt(tokens, open - 1) !== 'import' && ['{', ','].includes(wordAt(tokens, i - 2)) && isOperand(tokens, i - 1)
+    return `a \`,\`${key ? ' or a `:`' : ''} is missing before ${next}`
+}
+
 /** A value in a shape the language does not take. @type {(tokens: _Tokens, i: number, word: string) => string | null} */
 const expression = (tokens, i, word) => {
     const before = wordAt(tokens, i - 1)
@@ -406,6 +465,7 @@ const unexpectedToken = (text, tokens, i) => {
         ?? statement(tokens, i, word)
         ?? typeScript(tokens, i, word)
         ?? expression(tokens, i, word)
+        ?? separator(tokens, i, word)
         ?? (token.kind === 'id' ? entry(constructs, word) : undefined)
         ?? `unexpected ${quoted(token)}`
 }
