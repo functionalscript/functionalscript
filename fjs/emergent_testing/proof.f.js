@@ -16,7 +16,7 @@ import { fgGreen, fgRed, reset } from '../text/sgr/module.f.js'
 import {
     testAll, runEntries, zeroState, fmtPath, fmtImport, fmtResult, ghEscape,
     registerModule, parseTestSet,
-    addResult, defaultReporter, defaultTest, formatDuration, main, register, registerOne, testResult, text, zeroTotals,
+    addResult, defaultReporter, defaultTest, formatDuration, main, register, registerOne, testModules, testResult, text, zeroTotals,
 } from './module.f.js'
 import { run as mockRun, runAll } from '../effects/mock/module.f.js'
 import { isAuthored, isHostProof, shouldLoad } from '../dev/module.f.js'
@@ -27,6 +27,7 @@ import { error, ok, unwrap } from '../types/result/module.f.js'
 import { pureError, pureOk, step, unreadableThrownValue } from '../effects/module.f.js'
 import { nameOf } from '../types/object/name/module.f.js'
 import { last } from '../types/array/module.f.js'
+import { fromEntries } from '../types/object/module.f.js'
 import { cmp } from '../types/string/module.f.js'
 
 /**
@@ -311,6 +312,17 @@ const fmtResultProofs = /** @type {const} */ ({
         `a.f.mjs.proof(): ${fgRed}error${reset}, 2.0000 ms`,
     ),
 })
+
+/** A program with its proofs in it reports them as one that discovers them does. */
+export const compiledIn = () => {
+    const opts = options('.')
+    const modules = /** @type {const} */ ([['./a.proof.f.js', { x: ok0 }], ['./b.proof.f.js', { y: fail0 }]])
+    const [state, code] = virtualAt({})(testModules(modules)(opts))
+    const [expected, expectedCode] = virtualAt(fromEntries(modules.map(([k, proof]) => [k.slice('./'.length), () => ({ proof })])))(main(opts))
+    assertEq(state.stdout, expected.stdout)
+    assertStructurallySame(code, expectedCode)
+    assertStructurallySame(code, ['error', 1])
+}
 
 // the default (non-GitHub) reporter formats module/pass/summary lines on stdout
 export const defaultReporterOutput = () => {
@@ -1210,6 +1222,7 @@ export const proof = {
     throwExpectationUsesStructuralKeys,
     namedExports,
     defaultReporterOutput,
+    compiledIn,
     defaultReporterOutputLargeDuration,
     defaultReporterFailOutput,
     defaultReporterFailuresAtEnd,

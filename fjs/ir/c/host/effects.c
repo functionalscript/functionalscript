@@ -6,10 +6,13 @@
 #include <limits.h>
 #include <poll.h>
 #include <pwd.h>
+#include <sched.h>
+#include <signal.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/random.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
 #include "copies.h"
@@ -287,14 +290,20 @@ static uint64_t fjshost_io_error(const char *code, const char *message) {
     return fjshost_result("error", fjs_array(2, tagged));
 }
 
-/* The `IoError` of the errno `e` that `syscall` left, of the path `path` or, where it is NULL, of an open file, and of the path `to` where the call takes two. An errno that has no row ends the run. */
-static uint64_t fjshost_errno_error2(int e, const char *syscall, const char *path, const char *to) {
+/* The row of the errno `e` that `syscall` left. An errno that has none ends the run. */
+static size_t fjshost_errno_row(int e, const char *syscall) {
     size_t k = 0, count = sizeof fjshost_errnos / sizeof *fjshost_errnos;
     while (k < count && fjshost_errnos[k].number != e) { k++; }
     if (k == count) {
         fprintf(stderr, "effects: %s: %s\n", syscall, strerror(e));
         fjs_fail("effects: an error of the system that the C host has no name for");
     }
+    return k;
+}
+
+/* The `IoError` of the errno `e` that `syscall` left, of the path `path` or, where it is NULL, of an open file, and of the path `to` where the call takes two. */
+static uint64_t fjshost_errno_error2(int e, const char *syscall, const char *path, const char *to) {
+    size_t k = fjshost_errno_row(e, syscall);
     const char *code = fjshost_errnos[k].name, *text = fjshost_errnos[k].text;
     size_t n = strlen(code) + strlen(text) + strlen(syscall) + (path == NULL ? 0 : strlen(path)) + (to == NULL ? 0 : strlen(to)) + 24;
     char *m = malloc(n);
@@ -1075,28 +1084,226 @@ uint64_t fjshost_call(uint64_t f, uint64_t args) {
     return r;
 }
 
+// ── the children ──────────────────────────────────────────────────────────────
+
+/* The children that `spawn` started. A child of the program is the number of its row, so that a wait after the first answers what the first did. */
+static struct { pid_t pid; int ended, status; } *fjshost_children;
+static uint32_t fjshost_children_n, fjshost_children_cap;
+
+/* Becomes the program `argv[0]` in the directory `cwd`, with no input and no output where `quiet`, or writes the errno that stopped it to `said`. */
+static _Noreturn void fjshost_exec(char **argv, const char *cwd, int quiet, int said) {
+    int null = quiet ? open("/dev/null", O_RDWR) : 0;
+    if (null >= 0 && (!quiet || (dup2(null, 0) >= 0 && dup2(null, 1) >= 0 && dup2(null, 2) >= 0)) && (cwd == NULL || chdir(cwd) == 0)) {
+        // a handler ends with this program, but an ignored signal would stay ignored
+        signal(SIGPIPE, SIG_DFL);
+        execvp(argv[0], argv);
+    }
+    int e = errno;
+    (void)!write(said, &e, sizeof e);
+    _exit(127);
+}
+
+/* Starts `argv` as `fjshost_exec` says: 0 and its process in `*pid`, or the errno that stopped it. */
+static int fjshost_start(char **argv, const char *cwd, int quiet, pid_t *pid) {
+    int said[2];
+    // the end that the child writes closes as the child becomes the program, so that a read of no byte says that it runs
+    if (pipe(said) != 0) { return errno; }
+    fcntl(said[0], F_SETFD, FD_CLOEXEC);
+    fcntl(said[1], F_SETFD, FD_CLOEXEC);
+    *pid = fork();
+    if (*pid == 0) { fjshost_exec(argv, cwd, quiet, said[1]); }
+    int e = *pid < 0 ? errno : 0;
+    close(said[1]);
+    if (*pid > 0) {
+        ssize_t n;
+        do { n = read(said[0], &e, sizeof e); } while (n < 0 && errno == EINTR);
+        if (n != sizeof e) { e = 0; } else { while (waitpid(*pid, NULL, 0) < 0 && errno == EINTR) { } }
+    }
+    close(said[0]);
+    return e;
+}
+
+/* `spawn(command, args, { stdio, cwd? })`: a child on this process's terminal, or on none, once it runs; the error of one that cannot is Node's, `spawn command CODE`. */
+static uint64_t fjshost_command_spawn(uint64_t payload) {
+    static const char takes_args[] = "effects: spawn takes an array of arguments";
+    uint64_t args = fjshost_item(payload, 1), options = fjshost_item(payload, 2);
+    if (fjs_kind(args) != 2) { fjs_fail(takes_args); }
+    uint32_t n = fjsx_any_2e_length(args);
+    char **argv = malloc(((size_t)n + 2) * sizeof *argv);
+    if (argv == NULL) { fjs_fail("effects: out of memory"); }
+    argv[0] = fjshost_item_utf8(payload, 0, "effects: spawn takes a command");
+    for (uint32_t k = 0; k < n; k++) { argv[k + 1] = fjshost_item_utf8(args, k, takes_args); }
+    argv[n + 1] = NULL;
+    uint64_t stdio = fjshost_field(options, "stdio"), directory = fjshost_field(options, "cwd");
+    int quiet = fjshost_is(stdio, "ignore");
+    if (!quiet && !fjshost_is(stdio, "inherit")) { fjs_fail("effects: spawn takes a stdio of inherit or ignore"); }
+    char *cwd = directory == FJS_UNDEFINED ? NULL : fjshost_utf8(directory);
+    if (directory != FJS_UNDEFINED && cwd == NULL) { fjs_fail("effects: spawn takes a path as cwd"); }
+    fjsx_any_2e_forget(directory);
+    fjsx_any_2e_forget(stdio);
+    fjsx_any_2e_forget(options);
+    fjsx_any_2e_forget(args);
+    pid_t pid;
+    int e = fjshost_start(argv, cwd, quiet, &pid);
+    uint64_t r;
+    if (e != 0) {
+        const char *code = fjshost_errnos[fjshost_errno_row(e, "spawn")].name;
+        size_t size = strlen(argv[0]) + strlen(code) + 8;
+        char *m = malloc(size);
+        if (m == NULL) { fjs_fail("effects: out of memory"); }
+        snprintf(m, size, "spawn %s %s", argv[0], code);
+        r = fjshost_io_error(code, m);
+        free(m);
+    } else {
+        if (fjshost_children_n == fjshost_children_cap) {
+            fjshost_children_cap = fjshost_children_cap == 0 ? 8 : 2 * fjshost_children_cap;
+            fjshost_children = realloc(fjshost_children, fjshost_children_cap * sizeof *fjshost_children);
+            if (fjshost_children == NULL) { fjs_fail("effects: out of memory"); }
+        }
+        fjshost_children[fjshost_children_n].pid = pid;
+        fjshost_children[fjshost_children_n].ended = 0;
+        r = fjshost_ok(fjs_number(fjshost_children_n++));
+    }
+    for (uint32_t k = 0; k <= n; k++) { free(argv[k]); }
+    free(argv);
+    free(cwd);
+    return r;
+}
+
+/* The signals that end a process, by the names that Node has for them. */
+static const struct { int number; const char *name; } fjshost_signals[] = {
+    { SIGHUP, "SIGHUP" }, { SIGINT, "SIGINT" }, { SIGQUIT, "SIGQUIT" }, { SIGILL, "SIGILL" }, { SIGTRAP, "SIGTRAP" },
+    { SIGABRT, "SIGABRT" }, { SIGBUS, "SIGBUS" }, { SIGFPE, "SIGFPE" }, { SIGKILL, "SIGKILL" }, { SIGUSR1, "SIGUSR1" },
+    { SIGSEGV, "SIGSEGV" }, { SIGUSR2, "SIGUSR2" }, { SIGPIPE, "SIGPIPE" }, { SIGALRM, "SIGALRM" }, { SIGTERM, "SIGTERM" },
+    { SIGXCPU, "SIGXCPU" }, { SIGXFSZ, "SIGXFSZ" }, { SIGVTALRM, "SIGVTALRM" }, { SIGPROF, "SIGPROF" }, { SIGIO, "SIGIO" },
+    { SIGSYS, "SIGSYS" },
+};
+
+/* `childWait(child)`: how the child ended, `["exited", code]` or `["signaled", name]`. */
+static uint64_t fjshost_command_child_wait(uint64_t payload) {
+    static const char what[] = "effects: childWait takes a child that spawn answered";
+    double x = fjshost_item_number(payload, 0, what);
+    if (!(x >= 0 && x < fjshost_children_n)) { fjs_fail(what); }
+    uint32_t k = (uint32_t)x;
+    if (!fjshost_children[k].ended) {
+        while (waitpid(fjshost_children[k].pid, &fjshost_children[k].status, 0) < 0) {
+            if (errno != EINTR) { fjs_fail("effects: a child that cannot be waited for"); }
+        }
+        fjshost_children[k].ended = 1;
+    }
+    int status = fjshost_children[k].status;
+    if (WIFEXITED(status)) { return fjshost_ok(fjshost_result("exited", fjs_number(WEXITSTATUS(status)))); }
+    int s = WTERMSIG(status);
+    for (size_t j = 0; j < sizeof fjshost_signals / sizeof *fjshost_signals; j++) {
+        if (fjshost_signals[j].number == s) { return fjshost_ok(fjshost_result("signaled", fjs_string_ascii(fjshost_signals[j].name))); }
+    }
+    fjs_fail("effects: a signal that the C host has no name for");
+}
+
+/* `availableParallelism()`: the processors that this process may run on. */
+static uint64_t fjshost_command_available_parallelism(void) {
+#ifdef __linux__
+    cpu_set_t set;
+    if (sched_getaffinity(0, sizeof set, &set) == 0) { return fjshost_ok(fjs_number(CPU_COUNT(&set))); }
+#endif
+    long n = sysconf(_SC_NPROCESSORS_ONLN);
+    return fjshost_ok(fjs_number(n < 1 ? 1 : (double)n));
+}
+
+// ── the commands that run the program ─────────────────────────────────────────
+
+/* Gives up the owner at `v`, which `fjs_owned` may list. */
+static void fjshost_give_up(uint64_t *v) {
+    uint64_t x = *v;
+    *v = 0;
+    fjsx_any_2e_forget(x);
+}
+
+/* The milliseconds of a clock that only goes forward. */
+static double fjshost_clock(void) {
+    struct timespec t;
+    if (clock_gettime(CLOCK_MONOTONIC, &t) != 0) { fjs_fail("effects: no clock"); }
+    return (double)t.tv_sec * 1e3 + (double)t.tv_nsec / 1e6;
+}
+
+/*
+ * The function that is the item 0 of `payload`, called with no arguments:
+ * `["ok", its answer]`, or `["error", the value that it threw]`, and in
+ * `*ms` how long the call took. A trap that throws no value, which JavaScript
+ * has none of, is the outer catch point's, and ends the run.
+ */
+static uint64_t fjshost_guarded(uint64_t payload, double *ms) {
+    // the call borrows both; `fjs_owned` holds them past a throw, which a root of `fjshost_call`'s would not be given back after
+    uint64_t own[2] = { fjshost_item(payload, 0), 0 };
+    if (!fjs_is_function(own[0])) { fjs_fail("effects: a command that takes a function, with none"); }
+    own[1] = fjs_array(0, NULL);
+    const fjs_owners mine = { own, 2, fjs_owned };
+    sigjmp_buf *outer = fjs_catch, here;
+    uint64_t r;
+    fjs_owned = &mine;
+    double before = fjshost_clock();
+    if (sigsetjmp(here, 1) == 0) {
+        fjs_catch = &here;
+        uint64_t answer = fjsx_any_2e_host_5f_call(own[0], own[1]);
+        *ms = fjshost_clock() - before;
+        fjs_catch = outer;
+        r = fjshost_ok(answer);
+    } else {
+        *ms = fjshost_clock() - before;
+        fjs_catch = outer;
+        uint64_t v;
+        if (!fjs_thrown(&v)) { fjs_fail(fjs_trap_reason); }
+        r = fjshost_result("error", v);
+    }
+    fjs_owned = mine.before;
+    fjsx_any_2e_forget(own[1]);
+    fjsx_any_2e_forget(own[0]);
+    return r;
+}
+
+/* `sandbox(f)`: what `f` answers or throws, and how long it took. */
+static uint64_t fjshost_command_sandbox(uint64_t payload) {
+    const char *keys[2] = { "result", "duration" };
+    double ms;
+    uint64_t values[2] = { fjshost_guarded(payload, &ms), 0 };
+    values[1] = fjs_number(ms);
+    return fjshost_ok(fjs_object(2, keys, values));
+}
+
+/* `catch(f)`: what `f` answers or throws. */
+static uint64_t fjshost_command_catch(uint64_t payload) {
+    double ms;
+    return fjshost_ok(fjshost_guarded(payload, &ms));
+}
+
 static uint64_t fjshost_perform(uint64_t command, uint64_t payload);
 
-uint64_t fjs_run_effect(uint64_t e) {
+uint64_t fjs_run_effect(uint64_t effect) {
+    enum { E, COMMAND, PAYLOAD, CONTINUATION };
+    // what a throw that `sandbox` or `catch` takes must leave to the steps that wait for it
+    uint64_t own[4] = { effect, 0, 0, 0 };
+    const fjs_owners mine = { own, 4, fjs_owned };
+    fjs_owned = &mine;
     for (;;) {
-        if (fjs_is_function(e)) {
-            uint64_t r = fjshost_call(e, fjs_array(0, NULL));
-            fjsx_any_2e_forget(e);
+        if (fjs_is_function(own[E])) {
+            uint64_t r = fjshost_call(own[E], fjs_array(0, NULL));
+            fjs_owned = mine.before;
+            fjsx_any_2e_forget(own[E]);
             return r;
         }
-        uint64_t command = fjshost_field(e, "command");
-        uint64_t payload = fjshost_field(e, "payload");
-        uint64_t continuation = fjshost_field(e, "continuation");
-        if (!fjs_is_function(continuation)) { fjs_fail("effects: an effect that is neither a function nor a command"); }
-        uint64_t answer = fjshost_perform(command, payload);
-        fjsx_any_2e_forget(command);
-        fjsx_any_2e_forget(payload);
+        own[COMMAND] = fjshost_field(own[E], "command");
+        own[PAYLOAD] = fjshost_field(own[E], "payload");
+        own[CONTINUATION] = fjshost_field(own[E], "continuation");
+        if (!fjs_is_function(own[CONTINUATION])) { fjs_fail("effects: an effect that is neither a function nor a command"); }
+        uint64_t answer = fjshost_perform(own[COMMAND], own[PAYLOAD]);
+        fjshost_give_up(&own[COMMAND]);
+        fjshost_give_up(&own[PAYLOAD]);
         uint64_t args[1] = { answer };
-        uint64_t next = fjshost_call(continuation, fjs_array(1, args));
-        fjsx_any_2e_forget(continuation);
+        uint64_t next = fjshost_call(own[CONTINUATION], fjs_array(1, args));
+        fjshost_give_up(&own[CONTINUATION]);
         // the step before gives back what it held: one step lives at a time, as compiler-wasm.run.mjs's `stepped` (#4801)
-        fjsx_any_2e_forget(e);
-        e = next;
+        fjshost_give_up(&own[E]);
+        own[E] = next;
     }
 }
 
@@ -1105,7 +1312,13 @@ static uint64_t fjshost_command_all(uint64_t payload) {
     uint32_t n = fjsx_any_2e_length(payload);
     uint64_t *results = malloc((n + 1) * sizeof *results);
     if (results == NULL) { fjs_fail("effects: out of memory"); }
-    for (uint32_t k = 0; k < n; k++) { results[k] = fjs_run_effect(fjshost_item(payload, k)); }
+    fjs_owners mine = { results, 0, fjs_owned };
+    fjs_owned = &mine;
+    for (uint32_t k = 0; k < n; k++) {
+        results[k] = fjs_run_effect(fjshost_item(payload, k));
+        mine.n = k + 1;
+    }
+    fjs_owned = mine.before;
     uint64_t r = fjshost_ok(fjs_array(n, results));
     free(results);
     return r;
@@ -1163,6 +1376,11 @@ static uint64_t fjshost_perform(uint64_t command, uint64_t payload) {
     if (fjshost_is(command, "resolveFileModule")) { return fjshost_command_resolve(payload); }
     if (fjshost_is(command, "reach")) { return fjshost_command_reach(payload); }
     if (fjshost_is(command, "parallel")) { return fjshost_command_parallel(payload); }
+    if (fjshost_is(command, "sandbox")) { return fjshost_command_sandbox(payload); }
+    if (fjshost_is(command, "catch")) { return fjshost_command_catch(payload); }
+    if (fjshost_is(command, "spawn")) { return fjshost_command_spawn(payload); }
+    if (fjshost_is(command, "childWait")) { return fjshost_command_child_wait(payload); }
+    if (fjshost_is(command, "availableParallelism")) { return fjshost_command_available_parallelism(); }
     if (fjshost_is(command, "all")) { return fjshost_command_all(payload); }
     char *name = fjshost_utf8(command);
     fprintf(stderr, "effects: the command %s is not in the C host\n", name == NULL ? "(no string)" : name);
@@ -1181,6 +1399,13 @@ int fjs_exit_code(uint64_t result) {
     return (int)x;
 }
 
+/* A console of `std`: `{ isTTY: true }` for a terminal, else `{}`, as Node's stream has no `isTTY` then. */
+static uint64_t fjshost_console(int fd) {
+    const char *keys[1] = { "isTTY" };
+    uint64_t values[1] = { FJS_TRUE };
+    return fjs_object(isatty(fd) == 1 ? 1 : 0, keys, values);
+}
+
 uint64_t fjs_options(int argc, char **argv, char **envp, const char *package_root) {
     uint64_t *args = malloc(((size_t)argc + 1) * sizeof *args);
     if (args == NULL) { fjs_fail("effects: out of memory"); }
@@ -1196,8 +1421,10 @@ uint64_t fjs_options(int argc, char **argv, char **envp, const char *package_roo
         *eq = '=';
         b = fjsx_any_2e_object_5f_push(b, key, fjs_string_utf8(eq + 1));
     }
+    const char *streams[2] = { "stdout", "stderr" };
+    uint64_t consoles[2] = { fjshost_console(1), fjshost_console(2) };
     const char *keys[5] = { "args", "env", "std", "packageRoot", "engine" };
-    uint64_t values[5] = { fjs_array((uint32_t)argc, args), fjsx_any_2e_object_5f_seal(b), fjs_object(0, NULL, NULL), fjs_string_utf8(package_root), fjs_string_ascii("node") };
+    uint64_t values[5] = { fjs_array((uint32_t)argc, args), fjsx_any_2e_object_5f_seal(b), fjs_object(2, streams, consoles), fjs_string_utf8(package_root), fjs_string_ascii("node") };
     free(args);
     return fjs_object(5, keys, values);
 }

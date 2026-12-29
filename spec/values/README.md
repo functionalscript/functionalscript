@@ -1,41 +1,56 @@
 # Supported Value Types
 
-An expression is a data expression, a property access, a function, a call, an
-operator ([operators](../operators/README.md)) — a prefix `-` (negation), `~` (bitwise
-not), `!` (logical not) or `typeof`, a binary operator, `instanceof Array`
-or the conditional `?:` — the conversions `Number(exp)`
-([number conversion](../conversions/number/README.md)) and `String(exp)`
-([string conversion](../conversions/string/README.md)), or any of those in parentheses
-([grouping](../operators/grouping/README.md)).
+FunctionalScript supports primitive values, arrays, objects and functions. These
+values can be produced by expressions and referenced through
+[bindings](../bindings/README.md).
 
-|Value|Example|In JSON|
-|-----|-------|:-----:|
+|Value|Example|Representable in JSON|
+|-----|-------|:-------------------:|
 |`null`|`null`|✅|
 |boolean|`true`, `false`|✅|
-|number|`-42.5`, `3e2`|✅|
-|number, not JSON's|`NaN`, `Infinity`, `-Infinity`|❌|
+|number (finite)|`-42.5`, `3e2`|✅|
+|number (non-finite)|`NaN`, `Infinity`, `-Infinity`|❌|
 |string|`"hello"`|✅|
 |array|`[1, "a"]`|✅|
 |object|`{ "a": 1 }`|✅|
 |`bigint`|`34n`, `-34n`|❌|
 |`undefined`|`undefined`|❌|
 |function|`(x) => x + 1`|❌|
-|reference|`a`|❌|
 
-A reference is a name in scope — an `import`, a module or body `const`, or a
-function parameter — and denotes the value that name holds
-([shared values](../bindings/constants/README.md), [functions](../functions/README.md)). It is
-not a kind of value of its own: what a reference denotes is one of the types
-above, and what makes it worth writing is that two references can denote the
-*same* value.
+An array or an object is representable in JSON only when every value it holds
+is: `[1, NaN]` is not.
 
-The ❌ rows are what a module has and a JSON document does not, and every one
-of them but `reference` is also what a `.json` output cannot carry
-([output](../command-line/output/README.md)). A reference is not a value, so a `.json` output writes
-the value it denotes: `const a = [1]; export default { p: a };` is
-`{"p":[1]}`. What JSON cannot carry is the *sharing*: an object or an array
-the value reaches along more than one reference is written where each
-reference reaches it, as `JSON.stringify` writes it ([output](../command-line/output/README.md)).
+The ❌ rows are what a module has and a JSON document does not, and what a
+`.json` output cannot carry ([output](../command-line/output/README.md)).
+
+## References and Shared Values
+
+A reference is a name in scope, such as an `import`, a `const` or a function
+parameter, and denotes the value that name holds
+([shared values](../bindings/constants/README.md), [functions](../functions/README.md)).
+It is not a kind of value of its own: what makes it worth writing is that two
+references can denote the *same* value.
+
+A `.json` output writes the value each reference denotes. What JSON cannot carry
+is the sharing: an array or an object reached through more than one reference is
+written once for each, as `JSON.stringify` writes it:
+
+```js
+const a = [1];
+export default { p: a, q: a };
+```
+
+The JSON output has two copies:
+
+```json
+{"p":[1],"q":[1]}
+```
+
+The DataJS output keeps one:
+
+```js
+const $0=[1];export default {"p":$0,"q":$0};
+```
 
 ## Pages
 

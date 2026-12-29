@@ -9,22 +9,12 @@ The [README](../README.md) gives [`module.f.js`](../module.f.js) "the
 constructors, and the facts about types that the stages share". Several
 such facts are instead private to each stage that needs them, copied:
 
-- **A sealed type's definition.** `defIn` in
-  [`lifetime`](../lifetime/module.f.js) and `definition` in
-  [`wasm`](../wasm/module.f.js) are the same expression,
-
-  ```js
-  assertNotNullish(assertNotNullish(at(module)(imports)).types.find(([k]) => k === name))[1]
-  ```
-
-  [`check/owned`](../check/owned/module.f.js) writes it inline in
-  `holds`, and so does `linear` in [`inline`](../inline/module.f.js);
+- **A sealed type's definition** is in [`view`](../view/module.f.js), which
+  [`lifetime`](../lifetime/module.f.js) and
+  [`check/owned`](../check/owned/module.f.js) ask. `definition` in
+  [`wasm`](../wasm/module.f.js) and `linear` in
+  [`inline`](../inline/module.f.js) still search the interface's list, and
   [`check`](../check/module.f.js) has the `Result` form.
-- **A callee's signature.** `signatureOf` in `lifetime` and the opening
-  of `callTerm` in `check/owned` are identical — `self` from the
-  module's functions, anything else from the interface's.
-- **Whether a type holds a counted value**: `holds` in `check/owned`,
-  `counted` and `holds` in `lifetime`.
 - **Name sets as lists.** `minus`, `union` and `nothing` are verbatim in
   `check/owned` and in `lifetime`; `check` has a third `union`.
 - **`isFloat`** in `check` and in [`from_fast`](../from_fast/module.f.js),
@@ -45,10 +35,9 @@ and stays.
 
 ### Proposal
 
-`fjs/ir/module.f.js` exports `definitionOf(imports, t)`,
-`signatureOf(functions, imports, module, name)`, `holds(imports)(t)`,
-`isFloat`, `isNever` and `calleeName`, the asserting forms, for every
-stage after the checker. `minus` and `union` go beside `dedup` in
+The other stages ask [`view`](../view/module.f.js) for a sealed type's
+definition, and `fjs/ir/module.f.js` exports `isFloat`, `isNever` and
+`calleeName`, for every stage after the checker. `minus` and `union` go beside `dedup` in
 `fjs/types/array`, as the order-keeping set operations on a list.
 
 ### Drawbacks
