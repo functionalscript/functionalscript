@@ -47,6 +47,11 @@ export const proof = {
         ['export default void 0', '1:21 `void` is not supported; write `undefined`'],
         ['export const f = () => { try { return 1 } catch { return 2 } }', '1:26 `try` is not supported: a module cannot catch an error; return errors as values'],
         ['var a = 1', '1:1 `var` is not supported; use `const`, or `let` for a variable that changes'],
+        // read as a call and a block, and refused only after the body
+        ['const f = function (a) { return a; }; export default f;', `1:37 ${arrow}`],
+        ['const g = () => { const f = function g(a) { return a; }; return f; };', `1:56 ${arrow}`],
+        ['const f = function () { return 1; }, g = 2;', `1:36 ${arrow}`],
+        ['const f = class { };', `1:20 ${noClass}`],
         // a property may have the name of a construct
         ['export default { a: 1 }.function 2', '1:34 unexpected `2`'],
         ['export default { a: 1 }.void 2', '1:30 unexpected `2`'],
@@ -88,6 +93,7 @@ export const proof = {
         ['export const f = a => { for (x of a) { } return a }', '1:32 the loop variable must be declared, `for (const x of a)`'],
         ['export const f = () => { a: while (true) { return 1 } }', '1:27 labels are not supported; move the loop into a function and use `return`'],
         ['const a = 1;;', '1:13 an empty statement is not supported; remove the extra `;`'],
+        ['const f = x => { if (x) { return 1; }; return 2; };', '1:38 an empty statement is not supported; remove the extra `;`'],
         ['"use strict"', '1:1 `"use strict"` is not supported; remove it, a module is always strict'],
         ['export const f = o => { o.a; return o }', '1:25 this statement has no effect; write a call, an assignment or a declaration'],
         ['export const f = () => { "a".trim(); return 1 }', '1:26 unexpected string'],

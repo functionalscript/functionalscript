@@ -254,6 +254,15 @@ const headed = (tokens, i) => {
         : undefined
 }
 
+/**
+ * The construct whose body closed just before `i`: the grammar reads
+ * `const f = function (a) { … }` as a call and a block, and only refuses
+ * the `;` after it, which is not the mistake.
+ *
+ * @type {(tokens: _Tokens, i: number) => string | undefined}
+ */
+const closed = (tokens, i) => wordAt(tokens, i - 1) === '}' ? headed(tokens, enclosing(tokens, i - 1)) : undefined
+
 /** After `import` and `export`. @type {(tokens: _Tokens, i: number, word: string) => string | null} */
 const moduleItem = (tokens, i, word) => {
     const previous = wordAt(tokens, i - 1)
@@ -392,6 +401,7 @@ const unexpectedToken = (text, tokens, i) => {
     if (token.kind === 'error') { return lexical(sourceAt(text, at), token.message) }
     const word = wordAt(tokens, i)
     return headed(tokens, i)
+        ?? closed(tokens, i)
         ?? moduleItem(tokens, i, word)
         ?? statement(tokens, i, word)
         ?? typeScript(tokens, i, word)
