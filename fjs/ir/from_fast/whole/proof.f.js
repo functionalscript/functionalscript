@@ -38,8 +38,8 @@ const builtObject = properties => puts(n(BigInt(properties.length)), properties)
 /** An object of `properties`, made whole. @type {(properties: readonly (readonly [Term, Term])[]) => Term} */
 const madeObject = properties => call('Arrays', `object_of_${properties.length}`, properties.flat())
 
-/** `k` properties, named `a`, `b`, `c` and `d` in that order. @type {(k: number) => readonly (readonly [Term, Term])[]} */
-const properties = k => ['a', 'b', 'c', 'd'].slice(0, k).map((name, j) => /** @type {const} */ ([key(name), j === 1 ? x : none]))
+/** `k` properties, named `a`, `b` and so on in that order. @type {(k: number) => readonly (readonly [Term, Term])[]} */
+const properties = k => ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].slice(0, k).map((name, j) => /** @type {const} */ ([key(name), j === 1 ? x : none]))
 
 /** A module of the function `f` of `body`, and the constant `c` of `value` where it has one. @type {(body: Term, value?: Term) => Module} */
 const of = (body, value) => ({
@@ -59,7 +59,7 @@ const makes = (before, after) => {
 const items = k => wholes.slice(0, k).map(j => j === 1 ? x : none)
 
 export const proof = {
-    // Each length that the runtime makes whole, 1 to 4: the items in their order, as the arguments of the one call.
+    // Each length that the runtime makes whole, 1 to 8: the items in their order, as the arguments of the one call.
     lengths: () => {
         assert(wholes.every(k => makes(built(items(k)), made(items(k)))))
         assert(makes(built([x, none]), call('Arrays', 'array_of_2', [x, none])))
@@ -77,7 +77,7 @@ export const proof = {
     // builder is no `object_begin`. What it holds is made whole all the same.
     keptObjects: () => {
         /** @type {readonly (readonly [Term, Term])[]} */
-        const five = [...properties(4), /** @type {const} */ ([key('e'), none])]
+        const nine = [...properties(8), /** @type {const} */ ([key('i'), none])]
         /** @type {readonly Term[]} */
         const stays = [
             builtObject([[key('a'), x], [key('a'), none]]),
@@ -85,7 +85,7 @@ export const proof = {
             builtObject([[key('9a'), x], [key('b'), none]]),
             builtObject([[get('k'), x]]),
             builtObject([]),
-            builtObject(five),
+            builtObject(nine),
             puts(n(3n), properties(2)),
             puts(get('k'), properties(1)),
             call('Arrays', 'object_seal', [call('Arrays', 'object_push', [get('b'), key('a'), x])]),
@@ -121,12 +121,12 @@ export const proof = {
     // builder is no `array_begin`, and a call of another module or of another row.
     kept: () => {
         /** @type {readonly Term[]} */
-        const five = [none, none, none, none, none]
+        const nine = [...items(8), none]
         /** @type {readonly Term[]} */
         const stays = [
             built([]),
-            built(five),
-            built([...five, ...five]),
+            built(nine),
+            built([...nine, ...nine]),
             pushes(n(3n), [x]),
             pushes(get('k'), [x]),
             call('Arrays', 'array_seal', [call('Arrays', 'array_push', [get('b'), x])]),

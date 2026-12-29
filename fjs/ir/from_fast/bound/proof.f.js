@@ -2,7 +2,8 @@
  * Proofs of [the lifted helpers a program binds](./module.f.js): the names
  * of the code and of its value, the frame of that value, and the code of
  * `refMap`, of `slice`, of a variadic static, of a helper of two
- * parameters, and of a static whose answer is a float or a boolean.
+ * parameters, and of a static whose answer is a float or a boolean; and
+ * the code and the value of one that takes its arguments one by one.
  *
  * @import { Fn, Module, Signature } from '../../types.ts'
  */
@@ -12,7 +13,7 @@ import { any } from '../../l0/module.f.js'
 import { bool, f64, signature } from '../../module.f.js'
 import { print } from '../../print/module.f.js'
 import { nanvmArrays } from '../spread/module.f.js'
-import { helperCode, helperCodeOf, helperFrame, helperValueOf } from './module.f.js'
+import { helperArity, helperCode, helperCodeOf, helperFrame, helperValue, helperValueOf } from './module.f.js'
 
 /** The function `h` as text. @type {(f: Fn) => string} */
 const text = f => print(/** @type {Module} */ ({ imports: [], functions: [['h', f]], exports: [] }))
@@ -50,6 +51,28 @@ export const proof = /** @type {const} */ ({
         assert(is.includes('Any.from_bool'))
         const entry = text(helperCode('entry', ofAny(['o', 'k'], any), nanvmArrays))
         assert(entry.includes('l1.entry'))
+    },
+    // Where the module makes functions of fixed code, a helper takes its
+    // arguments one by one, and only a variadic static takes an array.
+    fixed: () => {
+        const two = ofAny(['a', 'b'], any)
+        assertEq(helperArity('refMap', two, true), 2)
+        assertEq(helperArity('slice', two, true), 3)
+        assertEq(helperArity('entry', two, true), 2)
+        assertEq(helperArity('entry', two, false), null)
+        assertEq(helperArity('Math.max', ofAny([], any), true), null)
+        const map = helperCode('refMap', two, nanvmArrays, true)
+        const entry = helperCode('entry', two, nanvmArrays, true)
+        const max = helperCode('Math.max', ofAny([], any), nanvmArrays, true)
+        assert([map, entry].every(f => !text(f).includes('#args')))
+        assert(text(entry).includes('#a1'))
+        assert(text(max).includes('#args'))
+        /** @type {(id: string, f: Fn) => string} */
+        const value = (id, f) => print(/** @type {Module} */ ({ imports: [], functions: [], constants: [['f', { type: any, value: helperValue(id, f, nanvmArrays) }]], exports: [] }))
+        assert(value('refMap', map).includes('Any.undefined'))
+        assert(!value('refMap', map).includes('Functions.make_function'))
+        assert(!value('entry', entry).includes('Functions.make_function'))
+        assert(value('Math.max', max).includes('Functions.make_function'))
     },
     throw: {
         unboxed: () => {

@@ -198,10 +198,12 @@ export const proof = {
         const held = valuesOf(readingOf(count))
         assert(held.slice(0, count).every(([k, v]) => v[0] === 'get' && v[1] === k))
         const arrays = held.slice(count)
+        /** `n` of the constants' names from the `k`th on. @type {(k: number, n: number) => readonly string[]} */
+        const namesFrom = (k, n) => generate(n, j => `#c${k + j}`)
         const last = arrays.length - 1
-        assertStructurallySame(arrays.slice(0, 2), [['#held0', holderOf(0, '#c0', '#c1', '#c2')], ['#held1', holderOf(1, '#c3', '#c4', '#c5')]])
-        // 2,050 constants, three to an array, leave one for the last
-        assertStructurallySame(arrays[Number(last)], [`#held${last}`, let_(`root.#held${last}`, holderOf(last, `#c${count - 1}`),
+        assertStructurallySame(arrays.slice(0, 2), [['#held0', holderOf(0, ...namesFrom(0, 7))], ['#held1', holderOf(1, ...namesFrom(7, 7))]])
+        // 2,050 constants, seven to an array, leave six for the last
+        assertStructurallySame(arrays[Number(last)], [`#held${last}`, let_(`root.#held${last}`, holderOf(last, ...namesFrom(count - 6, 6)),
             x => let_(`rooted.#held${last}`, call('Any', 'root_constant', [x]), () => x))])
         // each constant that a function reads is in one array
         assertStructurallySame(

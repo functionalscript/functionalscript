@@ -736,10 +736,10 @@ export const calling = (s, f, ft) => {
 }
 
 /** The most parameters of a function of fixed code (M4). */
-const mostFixed = arities.length - 1
+export const mostFixed = arities.length - 1
 
 /** Whether a module imports the `Arrays` rows of fixed code. @type {(imports: readonly (readonly [string, Interface])[]) => boolean} */
-const fixing = imports => imports.some(([k, i]) => k === 'Arrays' && i.functions.some(([name]) => name === 'call_0'))
+export const fixing = imports => imports.some(([k, i]) => k === 'Arrays' && i.functions.some(([name]) => name === 'call_0'))
 
 /**
  * The arity of the fixed code of a function `f` of `group` (M4): one whose code takes its arguments one by one, not as an
