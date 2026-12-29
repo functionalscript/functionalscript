@@ -8,9 +8,10 @@
 import { assertEq, assertError, assertOk } from '../../../asserts/module.f.js'
 import { any, l0, memory, string } from '../../l0/module.f.js'
 import {
-    add, block, bool, br, call, call_ref, code, codeOf, constant, f64, field, float, fn, get, if_, let_, lit, loop, lt, make, match, never, next, only, own, release, return_, seal, sealed, throw_, trap, true_,
+    add, block, bool, br, call, call_ref, codeOf, constant, f64, field, float, fn, get, if_, int, let_, lit, loop, lt, make, match, n, never, next, only, own, release, return_, seal, sealed, throw_, trap, true_,
     u, unit, unseal, variant, lends, slot,
 } from '../../module.f.js'
+import { EMPTY } from '../../runtime/box/module.f.js'
 import { check } from '../module.f.js'
 import { counting } from '../../testlib.f.js'
 import { generate } from '../../../types/array/generate/module.f.js'
@@ -95,6 +96,20 @@ const stranded = 'f: g: the argument of y may leave before the call takes that o
 
 /** A function `die` of no parameters that answers never. */
 const die = /** @type {const} */ (['die', fn([], never, trap('die'))])
+
+/** A counted type whose values are strings, sealed from their bits. */
+const box = sealed('C', 'cell')
+
+/** `counting`'s hooks over {@link box}, and `f`. @type {(f: Fn) => Module} */
+const packing = f => ({
+    imports: [],
+    defines: { name: 'C', types: [['cell', { variants: ['string'], kind: 'tag', carrier: 'i64', dup: 'dup', drop: 'drop', copy: [] }]] },
+    functions: [['tag', fn([['v', box]], int(0n, 0n), () => n(0n))], ...counting.functions.filter(([k]) => ['dup', 'drop'].includes(k)), ['f', f]],
+    exports: [],
+})
+
+/** The empty string's short box. */
+const emptyBox = seal(box, n(EMPTY))
 
 export const proof = {
     // What consumes each owned value once on every path.
@@ -262,6 +277,17 @@ export const proof = {
             fine(defining(fn([['b', u(64)]], cell, b => let_('x', seal(cell, b), x => call('self', 'eat', [x])))))
             assertEq(why(defining(fn([['b', u(64)]], cell, b => let_('x', seal(cell, b), x => let_('y', call('self', 'eat', [x]), () => call('self', 'eat', [x])))))), 'f: x is used after it was consumed')
             assertEq(why(defining(fn([['b', u(64)]], u(64), b => unseal(seal(cell, b))))), 'f: seal answers an owned value that nothing takes over: bind it first')
+        },
+        // A short box holds no block, so nothing owns one: it may be dropped, kept, only read, given twice, or lent.
+        pack: () => {
+            fine(packing(fn([], box, () => emptyBox)))
+            fine(packing(fn([], u(64), () => unseal(emptyBox))))
+            fine(packing(fn([], u(64), () => let_('x', emptyBox, x => unseal(x)))))
+            fine(packing(fn([], unit, () => let_('x', emptyBox, x => call('self', 'drop', [release(x)])))))
+            fine(packing(fn([], unit, () => let_('x', emptyBox, x => let_('d', call('self', 'drop', [release(x)]), () => call('self', 'drop', [release(x)]))))))
+            fine(packing(lends(fn([], box, () => emptyBox))))
+            // where one arm owns its value and the other gives a short box, both are taken over
+            fine(packing(fn([['b', bool], own('v', box)], box, (b, v) => if_(b, v, let_('d', call('self', 'drop', [release(v)]), () => emptyBox)))))
         },
         // A constant owns its value, which a borrow is not, and its term leaves nothing over.
         constantBorrowed: () => assertEq(why(withConstants([['a', { type: string, value: fromUnit(letterA) }], ['k', { type: string, value: self('a') }]])), 'k: the value is borrowed, and the constant would own it'),
