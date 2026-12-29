@@ -59,26 +59,28 @@ const pair = t => `const g = (o, a) => [o.x, a]\n${t}`
 /** A function that gives one record to two calls of `name`. @type {(name: string) => string} */
 const calls = name => `a => {\n const o = { x: 1 }\n return [${name}(o, 1), ${name}(o, a)]\n}`
 
+/** The function that {@link named} calls. */
+const calledTarget = /** @type {const} */ ({ kind: 'function', index: 1 })
+
+/** The function of {@link named} that calls it. */
+const callerTarget = /** @type {const} */ ({ kind: 'function', index: 2 })
+
 /**
  * A call of the function 1 through a capture of `callee`: itself, or 2, another
  * name of it, as an import of a linked module is of another module's export.
  *
  * @type {(callee: BindingId) => Block}
  */
-const named = callee => {
-    const g = /** @type {const} */ ({ kind: 'function', index: 1 })
-    const f = /** @type {const} */ ({ kind: 'function', index: 2 })
-    return {
-        statements: [
-            ['define', 1, ['function', { parameters: [3], rest: null, self: null, captures: [], target: g, body: { statements: [], exit: ['return', g, ['.', ['ref', 3], 'x']] } }], 'required'],
-            ['define', 2, ['ref', 1], 'required'],
-        ],
-        exit: ['yield', [['object', [[':', 'f', ['function', {
-            parameters: [], rest: null, self: null, captures: [{ binding: 4, value: ['ref', callee] }], target: f,
-            body: { statements: [], exit: ['return', f, ['()', ['ref', 4], [['object', [[':', 'x', 1]]]]]] },
-        }]]]]]],
-    }
-}
+const named = callee => ({
+    statements: [
+        ['define', 1, ['function', { parameters: [3], rest: null, self: null, captures: [], target: calledTarget, body: { statements: [], exit: ['return', calledTarget, ['.', ['ref', 3], 'x']] } }], 'required'],
+        ['define', 2, ['ref', 1], 'required'],
+    ],
+    exit: ['yield', [['object', [[':', 'f', ['function', {
+        parameters: [], rest: null, self: null, captures: [{ binding: 4, value: ['ref', callee] }], target: callerTarget,
+        body: { statements: [], exit: ['return', callerTarget, ['()', ['ref', 4], [['object', [[':', 'x', 1]]]]]] },
+    }]]]]]],
+})
 
 export const proof = /** @type {const} */ ({
     names: () => {

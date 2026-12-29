@@ -186,6 +186,9 @@ const framed = count => {
     return whole === undefined ? text.split('array_begin(')[1].split(')')[0] : whole.split('(')[0]
 }
 
+/** A parameter of an integer of a range. */
+const byte = /** @type {const} */ (['a', u(8)])
+
 export const proof = {
     // The originals of slice 11a, which the host proof runs against what the lowering makes of them.
     // A call of a method that L1 has an operation for is that operation of
@@ -1068,11 +1071,8 @@ export const proof = {
         assertEq(assertError(over({}, `${looped} const g = k => q.e\n return [g] }`, withoutD1)), frame)
         assertOk(over({}, `${looped} const g = k => q.e\n return g(1) }`, programRuntime))
     },
-    // A record that a closure's frame holds is built as its object where it is defined, where its fields do nothing;
-    // else it stays a record, which the frame then refuses.
     // An integer of a range that a signature gives is the IR's in a program too, with a literal or another of one.
     typedIntegers: () => {
-        const byte = /** @type {const} */ (['a', u(8)])
         assertEq(print(withoutLinkedAny(assertOk(over({ f: signature([byte], u(9)) }, 'export const f = a => a + 1n', programRuntime)))).includes('add(a, 1)'), true)
         assertOk(over({ f: signature([byte], int(-255n, 1n)) }, 'export const f = a => 1n - a', programRuntime))
         assertOk(over({ f: signature([byte], u(16)) }, 'export const f = a => a * a', programRuntime))
@@ -1086,6 +1086,8 @@ export const proof = {
         assertEq(p.split('Any.object_of_1("x"').length, 2)
         assertOk(over({}, 'const g = (o, a) => [o.x, a]\nexport const t = [a => () => {\n const o = { x: 1 }\n return [g(o, 1), g(o, a)]\n}]', programRuntime))
     },
+    // A record that a closure's frame holds is built as its object where it is defined, where its fields do nothing;
+    // else it stays a record, which the frame then refuses.
     framedRecords: () => {
         assertOk(over({}, 'export const f = a => {\n const r = { c: 1n, d: a.x === 1 }\n return () => r.c }', programRuntime))
         assertOk(over({}, 'export const f = a => {\n const r = { c: { e: a.x === 1 } }\n return () => r.c }', programRuntime))
