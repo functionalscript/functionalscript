@@ -27,3 +27,10 @@ by design at that comma, with `array hole`:
 The same comma in an array pattern skips an element
 ([destructuring](../../bindings/destructuring/README.md)), which is where the
 grammar reads it.
+
+### Spread Errors
+
+A spread of a value that is not iterable fails with `a spread of a value that is
+not iterable`, where JavaScript's `GetIterator` throws a `TypeError`. A
+FunctionalScript object cannot define `Symbol.iterator`, so no object is
+iterable. The `.rs` output spreads through `nanvm-lib`'s `get_iterator`.
