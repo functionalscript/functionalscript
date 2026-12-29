@@ -19,7 +19,7 @@ const literalsOf = (imports, spellings) => assertOk(ownedWasm({
     exports: [],
 })).literals
 
-/** L0 with an encoding for the literals of `any`, of blocks laid out as `block`: up to two units are short. @type {(block: { readonly header: bigint, readonly length: bigint, readonly unit: bigint }) => Module['imports']} */
+/** L0 with an encoding for the literals of `any`, of blocks laid out as `block`: up to two units are short. @type {(block: import('../../types.ts').StaticBlock) => Module['imports']} */
 const encodedAs = block => l0.map(([k, x]) => [k, k !== 'Any' ? x : {
     ...x,
     types: x.types.map(([t, d]) => [t, d.literal === undefined ? d : {
@@ -28,7 +28,7 @@ const encodedAs = block => l0.map(([k, x]) => [k, k !== 'Any' ? x : {
 }])
 
 /** The same with blocks as String's stock ones are. */
-const encoded = encodedAs({ header: 4n, length: 4n, unit: 2n })
+const encoded = encodedAs({ header: 4n, length: 4n, unit: 2n, most: 0xFFFFn })
 
 export const proof = {
     // A module with no string literal has an empty segment.
@@ -74,7 +74,7 @@ export const proof = {
     // UTF-16 units, as one of a type with no encoding, so a narrow block loses no unit of a string. The maker's
     // units stand at an even byte, also after a block of an odd count of bytes, so a host reads them as units.
     laid: () => {
-        const narrow = /** @type {const} */ ({ header: 8n, length: 8n, unit: 1n })
+        const narrow = /** @type {const} */ ({ header: 8n, length: 8n, unit: 1n, most: 0xFFFFn })
         const { list, bytes } = literalsOf(encodedAs(narrow), ['abc', 'ab\u0142', 'xy', 'de\u00ff'])
         assertStructurallySame(list.map(x => x.block), [true, false, false, true])
         assertStructurallySame(list.map(x => x.bits), [0x1_0000_0007n, null, 3n | (120n << 4n) | (121n << 20n), 0x1_0000_0007n])
@@ -89,11 +89,44 @@ export const proof = {
         assertEq(border.bytes.slice(12, 18).join(), [0xff, 0, 0, 1, 0xff, 0].join())
         assertEq(border.bytes.slice(18, 24).join(), [97, 0, 0, 0xd8, 98, 0].join())
         // a header of 8 bytes with a length of 4: the four bytes past the length are zero, and the units follow them
-        const slotted = literalsOf(encodedAs({ header: 8n, length: 4n, unit: 1n }), ['abc', 'defgh'])
+        const slotted = literalsOf(encodedAs({ header: 8n, length: 4n, unit: 1n, most: 0xFFFFn }), ['abc', 'defgh'])
         assertStructurallySame(slotted.list.map(x => x.offset), [0, 16])
         assertEq(slotted.bytes.join(), [3, 0, 0, 0, 0, 0, 0, 0, 97, 98, 99, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 100, 101, 102, 103, 104].join())
+        // An encoding with a wide block beside its block: a literal with a unit that fits no byte lies in a block
+        // of the wide layout, its count's word with the mark, and the maker makes none; a literal that fits is
+        // as it was. A count past the encoding's most, which is below the mark, is in neither, and is the maker's.
+        const two = encodedAs({ header: 8n, length: 4n, unit: 1n, most: 0xFFFFn, wide: { header: 4n, length: 4n, unit: 2n, mark: 0x8000_0000n } })
+        const both = literalsOf(two, ['abc', 'ab\u0142', 'xy', 'a\ud800b', '\u00ff\u00ff\u00ff'])
+        assertStructurallySame(both.list.map(x => x.block), [true, true, false, true, true])
+        assertStructurallySame(both.list.map(x => x.bits), [0x1_0000_0007n, 0x1_0000_0007n, 3n | (120n << 4n) | (121n << 20n), 0x1_0000_0007n, 0x1_0000_0007n])
+        assertStructurallySame(both.list.map(x => x.offset), [0, 16, 26, 32, 48])
+        assertEq(both.bytes.join(), [
+            3, 0, 0, 0, 0, 0, 0, 0, 97, 98, 99, 0, 0, 0, 0, 0,
+            3, 0, 0, 0x80, 97, 0, 98, 0, 0x42, 1, 0, 0, 0, 0, 0, 0,
+            3, 0, 0, 0x80, 97, 0, 0, 0xd8, 98, 0, 0, 0, 0, 0, 0, 0,
+            3, 0, 0, 0, 0, 0, 0, 0, 255, 255, 255,
+        ].join())
+        const marked = literalsOf(encodedAs({ header: 8n, length: 4n, unit: 1n, most: 3n, wide: { header: 4n, length: 4n, unit: 2n, mark: 4n } }), ['abc', 'abcd', 'ab\u0142', 'abc\u0142'])
+        assertStructurallySame(marked.list.map(x => x.block), [true, false, true, false])
+        assertStructurallySame(marked.list.map(x => x.offset), [0, 12, 24, 34])
+        assertEq(marked.bytes.slice(24, 34).join(), [3 | 4, 0, 0, 0, 97, 0, 98, 0, 0x42, 1].join())
+        // a count of 8 bytes whose mark is its highest bit: the word is past what a number holds exactly, and
+        // each of its bytes is written exactly, the mark in the last
+        const long = literalsOf(encodedAs({ header: 8n, length: 8n, unit: 1n, most: 0xFFFFn, wide: { header: 8n, length: 8n, unit: 2n, mark: 1n << 63n } }), ['abc', 'ab\u0142', 'abcde\u0142'])
+        assertStructurallySame(long.list.map(x => x.block), [true, true, true])
+        assertEq(long.bytes.join(), [
+            3, 0, 0, 0, 0, 0, 0, 0, 97, 98, 99, 0, 0, 0, 0, 0,
+            3, 0, 0, 0, 0, 0, 0, 0x80, 97, 0, 98, 0, 0x42, 1, 0, 0,
+            6, 0, 0, 0, 0, 0, 0, 0x80, 97, 0, 98, 0, 99, 0, 100, 0, 101, 0, 0x42, 1,
+        ].join())
+        // the most units of a block is the provider's, whatever its count's word could hold: a literal of one
+        // unit more is the maker's, in a block of either layout
+        for (const block of [{ header: 4n, length: 4n, unit: 2n, most: 4n }, { header: 8n, length: 4n, unit: 1n, most: 4n, wide: { header: 4n, length: 4n, unit: 2n, mark: 0x8000_0000n } }]) {
+            const bounded = literalsOf(encodedAs(block), ['abcd', 'abcde', 'abc\u0142', 'abcd\u0142'])
+            assertStructurallySame(bounded.list.map(x => x.block), [true, false, true, false])
+        }
         // the same literals in units of two bytes are blocks, the wide ones too
-        const wide = literalsOf(encodedAs({ header: 4n, length: 4n, unit: 2n }), ['abc', 'ab\u0142', 'xy', 'de\u00ff', 'a\ud800b'])
+        const wide = literalsOf(encodedAs({ header: 4n, length: 4n, unit: 2n, most: 0xFFFFn }), ['abc', 'ab\u0142', 'xy', 'de\u00ff', 'a\ud800b'])
         assertStructurallySame(wide.list.map(x => x.block), [true, true, false, true, true])
         assertEq(wide.bytes.slice(16, 26).join(), [3, 0, 0, 0, 97, 0, 98, 0, 0x42, 1].join())
         assertEq(wide.bytes.slice(48, 58).join(), [3, 0, 0, 0, 97, 0, 0, 0xd8, 98, 0].join())

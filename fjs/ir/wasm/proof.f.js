@@ -6,7 +6,7 @@
  * compute what their twins compute is [`proof.mjs`](./proof.mjs)'s, since
  * FunctionalScript runs no WebAssembly.
  *
- * @import { Int, Interface, Module, OpName, Param, Term, Type } from '../types.ts'
+ * @import { Int, Interface, Module, OpName, Param, StaticBlock, Term, Type } from '../types.ts'
  */
 
 import { assertEq, assertOk } from '../../asserts/module.f.js'
@@ -2211,21 +2211,28 @@ export const proof = {
     "",
     ].join('\n')),
     staticLiterals: () => {
-        /** @type {Module['imports']} */
-        const imports = l0.map(([name, iface]) => [name, name !== 'Any' ? iface : {
+        /** L0's interfaces, with long literals laid out as `block`. @type {(block: StaticBlock) => Module['imports']} */
+        const laid = block => l0.map(([name, iface]) => [name, name !== 'Any' ? iface : {
             ...iface,
             types: iface.types.map(([t, d]) => [t, d.literal === undefined ? d : {
-                ...d, literal: { ...d.literal, encoding: { carrier: 'i64', staticTag: 0x1_0000_0007n, shortTags: [1n, 2n, 3n], unitShift: 4n, block: { header: 4n, length: 4n, unit: 2n } } },
+                ...d, literal: { ...d.literal, encoding: { carrier: 'i64', staticTag: 0x1_0000_0007n, shortTags: [1n, 2n, 3n], unitShift: 4n, block } },
             }]),
         }])
         const result = emitted({
-            imports,
+            imports: laid({ header: 4n, length: 4n, unit: 2n, most: 0xFFFFn }),
             functions: ['xy', 'abc', 'defg'].map(text => [text, fn([], u(31), call('String', 'length', [lit(string, text)]))]),
             exports: [],
         })
         assertEq(result.data[0].bytes.join(), [3, 0, 0, 0, 97, 0, 98, 0, 99, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 100, 0, 101, 0, 102, 0, 103, 0].join())
         assertEq(result.functions[3].body.filter(([op]) => op === 'i64.const').map(x => x[1]).join(), [3n | (120n << 4n) | (121n << 20n), 0x1_0000_0007n, 0x1_0000_0007n].join())
         assertEq(result.functions[3].body.filter(([op]) => op === 'call').length, 0)
+        /** @type {(m: ReturnType<typeof emitted>) => string} */
+        const asked = ({ customs }) => toJson(customs.flatMap(({ content }) => content[0] === 'raw' && content[1] === 'fjs.layout' ? [content[2]] : []))
+        assertEq(asked(result), '[[28,0,0]]')
+        // units of one byte: the segment has them, and `fjs.layout` says so by a fourth number
+        const bytes = emitted({ imports: laid({ header: 8n, length: 4n, unit: 1n, most: 0xFFFFn }), functions: [['f', fn([], u(31), call('String', 'length', [lit(string, 'defg')]))]], exports: [] })
+        assertEq(bytes.data[0].bytes.join(), [4, 0, 0, 0, 0, 0, 0, 0, 100, 101, 102, 103].join())
+        assertEq(asked(bytes), '[[12,0,0,1]]')
     },
     // `fjs.layout` holds unsigned LEB128 numbers: the 136 bytes of 68 units take two.
     layout: () => {

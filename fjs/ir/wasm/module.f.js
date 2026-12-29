@@ -155,6 +155,7 @@
  * @import { _Bound, _Callee, _Code, _EmitTerm, _Env, _Local, _Target, _ValueOf } from './private.ts'
  * @import { Ready } from '../pipeline/types.ts'
  * @import { MakerOf } from '../pipeline/literals/types.ts'
+ * @import { Fields } from './layout/types.ts'
  * @import { Site } from './traps/types.ts'
  */
 
@@ -884,11 +885,12 @@ const callRefTypes = interfaces => collectTyped(([, t]) => t[0] === 'call_ref' &
  * makes the module
  * ([L0 design §5](../../../doc/sasha-gil/wasm/l0-design.md#5-memory-and-table-made-by-the-loader-imported-by-both-modules)),
  * the data segments' bytes, the scratch space's, which no literal needs,
- * and the table's entries, as [the codec](./layout/module.f.js) writes them.
+ * the table's entries, and the fewest bytes of a unit of its strings, as
+ * [the codec](./layout/module.f.js) writes them.
  *
- * @type {(data: number, scratch: number, entries: number) => Custom}
+ * @type {(...fields: Fields) => Custom}
  */
-const layout = (data, scratch, entries) => ({ after: 'data', content: ['raw', layoutName, encodeLayout([data, scratch, entries])] })
+const layout = (...fields) => ({ after: 'data', content: ['raw', layoutName, encodeLayout(fields)] })
 
 /** The value that a global of a constant holds until `init` sets it. @type {(t: ValType) => Instruction} */
 const zero = t => t === 'f64' ? ['f64.const', 0n] : t === 'i64' ? ['i64.const', 0n] : ['i32.const', 0]
@@ -1143,6 +1145,8 @@ export const emitWith = each => ({ profile, module: m, literals: prepared, codes
                 bytes.length,
                 needsWordScratch ? 8 : 0,
                 tableAbi === null ? 0 : referenced.length,
+                // a host reads a string's units where they lie, and one that knows no units of one byte must refuse the module
+                interfacesOf(m).some(([, { types }]) => types.some(([, { literal }]) => literal?.encoding?.block.unit === 1n)) ? 1 : 2,
             )]),
         ],
     }
