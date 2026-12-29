@@ -131,7 +131,10 @@ export const proof = {
         overlapping: () => assertStructurallySame(
             union(fromRange([0, 7]))(fromRange([5, 10])),
             fromRange([0, 10])),
-        identity: () => assertStructurallySame(union(digit)(empty), digit),
+        identity: () => {
+            assertStructurallySame(union(digit)(empty), digit)
+            assertStructurallySame(union(empty)(digit), digit)
+        },
         openTail: () => assertStructurallySame(union(nonNegative)(negative), full),
     },
     intersection: {
