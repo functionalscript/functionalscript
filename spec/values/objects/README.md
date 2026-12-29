@@ -14,8 +14,7 @@ key and associated with a value.
 An object:
 
 - may be empty;
-- may end with a trailing comma, like an array;
-- takes the last value when one key is written twice, as in JavaScript.
+- may end with a trailing comma, like an array.
 
 ## Shorthand
 
@@ -34,6 +33,29 @@ binding: `NaN`, `Infinity` and `undefined` are
 [reserved words](../numbers/README.md#nan-and-infinity) that denote a value and
 name no binding.
 
+## Property Order and Duplicate Keys
+
+An object's properties keep the order in which they were created, except that
+array-index keys (`"0"`, `"1"`, …) come first, in ascending order, as in
+JavaScript:
+
+```js
+export default { b: 1, 2: 1, a: 1, 1: 1 };
+```
+
+has the keys `1`, `2`, `b`, `a`.
+
+When a key appears again, whether written, computed or copied by a spread, the
+later value wins and the key keeps its first position. Different spellings of one
+key are one key:
+
+```js
+export default [{ x: 1, y: 2, x: 3 }, { 0x70: 'a', 112: 'b', "112": 'c' }];
+```
+
+is `[{ x: 3, y: 2 }, { "112": 'c' }]`. An earlier member's value is still
+evaluated even when a later key overwrites it.
+
 ## Object Spread
 
 A member may be a **spread**, `...` and any value, at any position and any number
@@ -48,14 +70,13 @@ export default [{ ...o, c: 3 }, { a: 0, ...o }, { ...o, a: 0 }, { ...'ab' }, { .
 The operand is evaluated in its place among the members, left to right. Its own
 enumerable string-keyed properties are copied in, in its own property order, as
 JavaScript's `CopyDataProperties` copies them. A copied key behaves as a written
-one: when it is already present, the later value wins and the key keeps its first
-position.
+one ([duplicate keys](#property-order-and-duplicate-keys)).
 
 What each value contributes agrees with JavaScript:
 
 | Operand | Contributes |
 |---------|-------------|
-| an object | its own properties: array-index keys first in ascending order, then the others in the order they were made |
+| an object | its own properties, in [property order](#property-order-and-duplicate-keys) |
 | an array | its elements, keyed `'0'`, `'1'`, … |
 | a string | one property per UTF-16 code unit, not per code point: `{ ...'😀' }` is `{ 0: '\ud83d', 1: '\ude00' }` |
 | anything else: `null`, `undefined`, a boolean, a number, a `bigint`, a function | nothing: `{ ...null }` is `{}` |
@@ -201,10 +222,6 @@ to string property names, as in JavaScript. Any number spelling may be a key:
 | `{ 0x70: 'a' }` | `"112"` |
 | `{ 1.50: 'a' }` | `"1.5"` |
 | `{ 1e3: 'a' }` | `"1000"` |
-
-The members keep their evaluation order and duplicate-key behavior:
-`{ 0x70: 'a', 112: 'b', "112": 'c' }` has one property, `"112": 'c'`. An earlier
-member's value is still evaluated even when a later key overwrites it.
 
 A negative key is written in computed form, `{ [-1]: true }`, since `-1` is an
 expression, not a literal.
