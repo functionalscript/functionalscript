@@ -154,45 +154,10 @@ here:
 !!1        // two logical nots
 ```
 
-## Negation in the Graph
-
-A negative number is an expression rather than a literal *in the syntax*. The
-graph is another matter: lowering folds a negation into a leaf when its operand
-lowers to a number or a `bigint`, since negating one is exact arithmetic. So the
-EDAG of `-1` is the leaf `-1`, not an operation.
-
-The operand is judged as lowered, not as written. These fold:
-
-- a numeric literal, `NaN` or `Infinity`;
-- a `const` holding a number or a `bigint`, a captured one included;
-- another folded negation, so this module's value is the leaf `1`:
-
-  ```js
-  const a = 1;
-  export default - -a;
-  ```
-
-  and its FunctionalScript output is `export default 1;`;
-- an import of a number or a `bigint`, where it lowers to that value: from a
-  module that computes nothing but its default export, as a JSON document does.
-
-These stay an operation:
-
-- an import from any other module, which lowers to that module's computation:
-  its statement sequence, or a read of its export object when the module exports
-  more than `default`;
-- a negation of a string, a boolean, `null`, `undefined` or a container, since
-  folding it would mean saying what that value converts to;
-- a negation of an access, a parameter or a call, whose value lowering does not
-  compute.
-
-No other operator folds, even over numbers: `~1` and `1 + 2` stay nodes, and
-`-1 * 2` multiplies the leaf `-1`.
-
 ## Negation in Value Outputs
 
-A `.json` or DataJS output computes a negation that survives lowering, using
-JavaScript's coercion rules. A `bigint` stays a `bigint`, any other primitive
+A `.json` or DataJS output computes a negation using JavaScript's coercion
+rules. A `bigint` stays a `bigint`, any other primitive
 converts to a number, and an array or an object first goes through
 `ToPrimitive`:
 
@@ -206,8 +171,7 @@ converts to a number, and an array or an object first goes through
 | `-{}` | `NaN` |
 
 Own `valueOf` or `toString` functions take part in that conversion and can fail.
-DataJS writes every result. The EDAG and FunctionalScript outputs keep an
-unfolded negation as code ([output](../../command-line/output/README.md)).
+DataJS writes every result.
 
 ## Examples
 
