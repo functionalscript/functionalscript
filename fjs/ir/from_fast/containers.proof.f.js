@@ -118,9 +118,9 @@ export const proof = {
             'f: an item of an array is a value of any, and item 0 is { a: u(32) }')
         // with no D1, a record that a function reads is the object that its literal is
         assertOk(over({}, "const c = { kind: 'function', index: 0 }\nexport const f = o => [c, o]", { ...programRuntime, d1: false }))
-        // a value that no value of `any` boxes is refused, as in a function
-        assertEq(assertError(over({}, 'const c = [{ a: (1n + 2n).x }]\nexport const f = o => [c, o]', programRuntime)),
-            'f: #c0: .x of int(3, 3) is not in this slice')
+        // what refuses a value that a constant holds refuses it, as in a function
+        assertEq(assertError(over({}, 'const c = [{ a: (2n ** 2n).x }]\nexport const f = o => [c, o]', programRuntime)),
+            'f: #c0: ** is not in this slice')
     },
     // A literal in a literal is lowered once at each level: twice at each would never end at this depth.
     deepObjects: () => {
