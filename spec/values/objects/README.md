@@ -8,6 +8,9 @@ export default {
 };
 ```
 
+An object is an immutable collection of properties, each identified by a string
+key and associated with a value.
+
 An object:
 
 - may be empty;
