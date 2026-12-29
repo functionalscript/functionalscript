@@ -9,8 +9,11 @@
  * @module
  */
 
+/** @type {readonly string[]} */
+const radixPrefixes = ['0x', '0X', '0o', '0O', '0b', '0B']
+
 /** Whether a trimmed text starts with the prefix of a radix. @type {(text: string) => boolean} */
-const hasRadix = text => text.startsWith('0') && ['x', 'X', 'o', 'O', 'b', 'B'].includes(text.charAt(1))
+const hasRadix = text => radixPrefixes.includes(text.slice(0, 2))
 
 /** `Number(text)`, correctly rounded. @type {(text: string) => number} */
 export const fromString = text => {
