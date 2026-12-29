@@ -22,13 +22,14 @@ import { exitTypes, joinTypes, typeOf } from '../../check/module.f.js'
 import { opType } from '../../check/operators/module.f.js'
 import { fits, ifType, loopType, withLabels, withLocals } from '../../check/scope/module.f.js'
 import { any, func, kinds, object, string } from '../../l0/module.f.js'
-import { block, bool, br, call, cast, collect, constant, eq, equal, exact, f64, false_, get, if_, let_, lit, loop, lt, make, match, n, ne, never, next, not, only, product, return_, someTerm, terms, throw_, true_, u, walked } from '../../module.f.js'
+import { block, bool, br, call, cast, collect, constant, eq, equal, exact, f64, false_, field, get, if_, let_, lit, loop, lt, make, match, n, ne, never, next, not, only, product, return_, someTerm, terms, throw_, true_, u, walked } from '../../module.f.js'
 import { asAny, boolean, depthAfter, isAny, isFloat, numbered, numberOps, numberPath, numeric } from '../numbers/module.f.js'
 import { bindTerm, casts, depthHint, getOf, inTurn, isPure, isSpread, knowing, l1Of, linking, lowerThen, okDeep, okTyped, pastOf, pure, refuse, settled, signatureOf, standsFor, typeAt, typeHint, values, wantedOf, withPast, withoutType } from '../scope/module.f.js'
 import { objectBuilderOf, objectBuilt } from '../spread/module.f.js'
 import { arities } from '../../runtime/containers/module.f.js'
 import { show } from '../../print/module.f.js'
 import { structurallySame } from '../../../types/object/structurally_same/module.f.js'
+import { leftLazy } from '../lazies/module.f.js'
 import { localOf } from '../view/module.f.js'
 import { empty as noRefs } from '../../../types/ref_map/module.f.js'
 
@@ -283,9 +284,14 @@ export const returned = (scope, x) => {
  * Each arm comes with its type in the scope, where the caller knows it, and
  * goes with the type of what it became, or `null` where that is not known.
  *
- * @type {(scope: _Scope, a: Term, b: Term, knownA?: Type, knownB?: Type) => readonly [Term, Term, Type | null, Type | null]}
+ * Where the arms are `results`, the records that the arms of an `if` of
+ * several results make of them, in a program, and no one type holds both,
+ * they meet field by field: each field whose two types no one type holds
+ * is boxed in both.
+ *
+ * @type {(scope: _Scope, a: Term, b: Term, knownA?: Type, knownB?: Type, results?: boolean) => readonly [Term, Term, Type | null, Type | null]}
  */
-export const alignedTyped = (scope, a, b, knownA, knownB) => {
+export const alignedTyped = (scope, a, b, knownA, knownB, results = false) => {
     // Leave an arm that typeOf cannot place yet under `scope.ir` (a nested
     // `br` to a loop label inside a non-transfer arm, as in a chain of
     // `if`s that ends in continue), and an arm that no `any` holds, as they
@@ -294,6 +300,23 @@ export const alignedTyped = (scope, a, b, knownA, knownB) => {
     const [tagA, ta] = typeAt(scope, a, knownA)
     const [tagB, tb] = typeAt(scope, b, knownB)
     if (tagA === 'error' || tagB === 'error') { return [a, b, null, null] }
+    if (results && linking(scope) && ta[0] === 'product' && tb[0] === 'product' && joinTypes(scope.ir)([ta, tb]) === null) {
+        const [fa, fb] = [ta[1], tb[1]]
+        // The results are the fields of both, in their order.
+        const apart = fa.map(([, t], j) => joinTypes(scope.ir)([t, fb[Number(j)][1]]) === null)
+        const name = `#${scope.depth}`
+        /** A record with the fields that the two do not share boxed, or `null` where one has no box. @type {(x: Term, fields: readonly (readonly [string, Type])[]) => Term | null} */
+        const met = (x, fields) => {
+            const made = fields.flatMap(([k, t], j) => {
+                const read = field(get(name), k)
+                const boxed = apart[Number(j)] ? asAny(t, read) : read
+                return boxed === null ? [] : [/** @type {const} */ ([k, boxed])]
+            })
+            return made.length !== fields.length ? null : let_(name, x, make(made))
+        }
+        const [left, right] = [met(a, fa), met(b, fb)]
+        return left === null || right === null ? [a, b, ta, tb] : [left, right, null, null]
+    }
     // In a program, arms of two other types, a float and a boolean, meet as `any` too.
     const both = linking(scope) && !equal(ta, tb)
     // A record literal that meets `any` is the object that JavaScript makes there.
@@ -313,10 +336,10 @@ export const aligned = (scope, a, b) => {
  * The `if` of a condition and two arms that do not transfer, aligned, with
  * its type where the arms' types tell it.
  *
- * @type {(scope: _Scope, cond: Term, x: Term, y: Term, knownX?: Type, knownY?: Type) => _LoweredTerm}
+ * @type {(scope: _Scope, cond: Term, x: Term, y: Term, knownX?: Type, knownY?: Type, results?: boolean) => _LoweredTerm}
  */
-export const conditional = (scope, cond, x, y, knownX, knownY) => {
-    const [left, right, tl, tr] = alignedTyped(scope, x, y, knownX, knownY)
+export const conditional = (scope, cond, x, y, knownX, knownY, results = false) => {
+    const [left, right, tl, tr] = alignedTyped(scope, x, y, knownX, knownY, results)
     return okTyped(if_(cond, left, right), tl === null || tr === null ? null : ifType(scope.ir)(cond, tl, tr))
 }
 
@@ -330,9 +353,9 @@ export const conditional = (scope, cond, x, y, knownX, knownY) => {
  *
  * Each arm is lowered in the scope that it is given.
  *
- * @type {(lowerValue: _LowerValue, scope: _Scope, c: Value, a: (s: _Scope) => _LoweredTerm, b: (s: _Scope) => _LoweredTerm) => _LoweredTerm}
+ * @type {(lowerValue: _LowerValue, scope: _Scope, c: Value, a: (s: _Scope) => _LoweredTerm, b: (s: _Scope) => _LoweredTerm, results?: boolean) => _LoweredTerm}
  */
-export const choiceOf = (lowerValue, scope, c, a, b) => {
+export const choiceOf = (lowerValue, scope, c, a, b, results = false) => {
     const test = lowerValue(scope, c)
     if (test[0] === 'error') { return test }
     const tested = knowing(scope, test)
@@ -353,7 +376,7 @@ export const choiceOf = (lowerValue, scope, c, a, b) => {
         const ty = typeAt(scope, y, typeHint(rb))
         return withPast(okTyped(if_(cond, x, y), tx[0] === 'error' || ty[0] === 'error' ? null : ifType(scope.ir)(cond, tx[1], ty[1])), past)
     }
-    return withPast(conditional(scope, cond, x, y, typeHint(ra), typeHint(rb)), past)
+    return withPast(conditional(scope, cond, x, y, typeHint(ra), typeHint(rb), results), past)
 }
 
 // loops and inlined functions
@@ -1442,7 +1465,7 @@ export const globals = (source, imports, wrapped, free, special) => {
         const op = s[0] === 'define' ? special(s[2]) : null
         /** @type {_Global} */
         const g = s[0] !== 'define' ? ['refused', `a module statement of the kind ${s[0]} is not in this slice`]
-            : s[3] === 'lazy' ? ['refused', 'a lazy definition is not in this slice']
+            : s[3] === 'lazy' ? ['refused', leftLazy]
             : s[2] instanceof Array && s[2][0] === 'function' ? ['function', s[2][1]]
             : aliases.includes(s[1]) || slots.some(([b]) => b === s[1]) ? ['args']
             : op ?? tabled(sourced(s[2])) ?? ['constant', s[2]]

@@ -14,6 +14,7 @@ import { print } from '../print/module.f.js'
 import { iface as arraysIface } from '../runtime/containers/module.f.js'
 import { errorTable } from './link/module.f.js'
 import { lower } from './module.f.js'
+import { leftLazy } from './lazies/module.f.js'
 import { inner, letter, only as onlyItem, pick } from './reads.f.js'
 import { l1Runtime, runtime, sourceOf } from './testlib.f.js'
 import { bigints, rethrow, sign, textLength } from './throws.f.js'
@@ -1054,7 +1055,14 @@ export const proof = {
         assertEq(ir(fa, module([], ['||', ['ref', a], 1])), ['fn f(a: f64) -> f64 =', '    if a then a else 1.0', '', 'export f', ''].join('\n'))
         assertEq(why(fa, module([], ['??', ['ref', a], 1])), 'f: null is a constant of Any, which a module lowered without the runtime does not import')
         assertEq(why(fa, module([], ['if', true, blk([], ['return', target, 's']), yields(1)])), noString)
-        assertEq(why(fa, module([['define', x, 1, 'lazy']], ['ref', x])), 'f: a lazy definition is not in this slice')
+        // A lazy definition is evaluated where it is first read (`lazies`).
+        assertEq(ir(fa, module([['define', x, ['+', ['ref', a], 1], 'lazy']], ['*', ['ref', x], ['ref', x]])), ['fn f(a: f64) -> f64 =', '    let #0 = add(a, 1.0)', '    mul(#0, #0)', '', 'export f', ''].join('\n'))
+        assertEq(why(fa, module([['define', x, 1, 'lazy']], ['?.', ['ref', a], ['Number', ['ref', x]]])), `f: ${leftLazy}`)
+        // What comes before the first reading stays before.
+        assertEq(ir(fa, module([['define', x, ['+', ['ref', a], 1], 'lazy']], ['+', ['block', blk([], ['return', target, 10])], ['ref', x]])), ['fn f(a: f64) -> f64 =', '    let #0 = return 10.0', '    let #1 = add(a, 1.0)', '    add(#0, #1)', '', 'export f', ''].join('\n'))
+        // A function that is not lowered refuses nothing.
+        const unread = /** @type {const} */ (['function', fun(blk([['define', x, 1, 'lazy']], ['return', target, ['?.', ['ref', a], ['Number', ['ref', x]]]]))])
+        assertEq(ir(fa, exporting([], ['yield', [['object', [[':', 'f', ['function', fun(yields(1))]], [':', 'g', unread]]]]])), ir(fa, module([], 1)))
         assertEq(why(fa, module([['if', [], true, yields(1), yields(1)]], 1)), 'f: a region that yields one value is not in this slice')
         // A statement of more than one result binds each, where its region yields, and goes on with what follows it.
         assertEq(ir(fa, module([['block', [x, t], blk([], ['yield', [1, ['ref', a]]])]], ['+', ['ref', x], ['ref', t]])), [
@@ -1111,8 +1119,12 @@ export const proof = {
         const reading = statements => exporting(statements, ['yield', [['object', [[':', 'f', ['function', fun(yields(['ref', x]), [{ binding: x, value: ['ref', x] }])]]]]]])
         assertEq(why(fa, reading([['if', [x], true, yields(1), yields(1)]])), 'f: a module statement of the kind if is not in this slice')
         assertEq(why(fa, reading([['loop', { target: loop, parameters: [], initial: [], results: [x], body: blk([], ['break', loop, [1]]) }]])), 'f: a module statement of the kind loop is not in this slice')
-        assertEq(why(fa, reading([['define', x, 1, 'lazy']])), 'f: a lazy definition is not in this slice')
-        assertEq(why(fa, exporting([['define', x, f, 'lazy']], ['yield', [['object', [[':', 'f', ['ref', x]]]]]])), 'f: a lazy definition is not in this slice')
+        assertEq(why(fa, exporting([['if', [x], true, yields(1), yields(1)]], ['yield', [['object', [[':', 'f', ['ref', x]]]]]])), 'f: a module statement of the kind if is not in this slice')
+        // The module's lazy definition, where the module first reads it.
+        assertEq(ir(fa, reading([['define', x, 1, 'lazy']])), ['const #c0: f64c =', '    1.0', '', 'fn f(a: f64) -> f64 =', '    self.#c0', '', 'export f', ''].join('\n'))
+        assertEq(ir(fa, exporting([['define', x, f, 'lazy']], ['yield', [['object', [[':', 'f', ['ref', x]]]]]])), ir(fa, module([], 1)))
+        // One the module's loop reads stays lazy.
+        assertEq(why(fa, reading([['define', x, 1, 'lazy'], ['loop', { target: loop, parameters: [], initial: [], results: [id(9)], body: blk([], ['break', loop, [['ref', x]]]) }]])), `f: ${leftLazy}`)
         // The normalization may put a block around an export, for the bindings that only it reads.
         assertEq(ir(fa, exporting([], ['yield', [['object', [[':', 'f', ['block', blk([['define', x, 1, 'required']], ['yield', [f]])]]]]]])), [
             'fn f(a: f64) -> f64 =',

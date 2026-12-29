@@ -107,6 +107,7 @@ import * as boxedLoopPrograms from './boxedloops.f.js'
 import * as bigIntOpsPrograms from './bigintops.f.js'
 import * as exportedPrograms from './exported.f.js'
 import * as tablePrograms from './tables.f.js'
+import * as lazyPrograms from './lazies.f.js'
 import * as bitPrograms from './bitops.f.js'
 import * as inPrograms from './inops.f.js'
 import * as toBigIntPrograms from './tobigint.f.js'
@@ -285,6 +286,8 @@ const fromBigIntOps = (debug = false) => assertOk(lifetime(fromText(new URL('./b
 const fromExported = (debug = false) => assertOk(lifetime(fromText(new URL('./exported.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 /** The program whose constants make functions that read the module. @type {(debug?: boolean) => Module} */
 const fromTables = (debug = false) => assertOk(lifetime(fromText(new URL('./tables.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+/** The programs whose FAST defines a value lazily, lowered as the programs are. @type {(debug?: boolean) => Module} */
+const fromLazies = (debug = false) => assertOk(lifetime(fromText(new URL('./lazies.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromGroups = (debug = false) => assertOk(lifetime(fromText(new URL('./groups.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 /** The function literals that are called where they are made, with no bound on inlining, or with `inlineLimit`. @type {(limit?: number, debug?: boolean) => Module} */
 const fromImmediate = (limit, debug = false) => assertOk(lifetime(fromText(new URL('./immediate.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(limit === undefined ? {} : { inlineLimit: limit }), ...(debug ? { debug: true } : {}) })))
@@ -1980,6 +1983,25 @@ export const proof = {
     // Loops whose parameter is an integer or a record of one, a value of any in a program, with release and debug heaps alike.
     boxedLoopsRun: () => runPrograms(fromBoxedLoops(), boxedLoopPrograms, ['counted', 'weighed', 'summed']),
     boxedLoopsRunDebug: () => runPrograms(fromBoxedLoops(true), boxedLoopPrograms, ['counted', 'weighed', 'summed']),
+    // Values that FAST defines lazily: each path evaluates what it reads once, an array that two variables hold is one
+    // array, a throw comes only on the path that reads, and the rounds of a long list take no stack; with release and
+    // debug heaps alike.
+    lazyRun: () => {
+        const lists = [
+            ['ab', '- cde', '- fghi', 'x', '- z'], ['ab', null], [], ['- a', '- bcd', 'q', '- bcde'], ['- a', '- bcd', '- q', '- r'], ['', '- r'],
+            ['x', 'x', 'x', '- a'], ['x', 'abc', 'q', 'zd'], ['x', 'q'], ['xd', 'x', 'd'],
+        ]
+        const long = Array.from({ length: 100_000 }, () => 'ab')
+        /** @type {StringMap<_Twin>} */
+        const twins = {
+            items: ([b]) => ({ any: lazyPrograms.items(held(b)) }),
+            shared: ([b]) => ({ any: lazyPrograms.shared(held(b)) }),
+            rounds: ([a, b]) => ({ any: lazyPrograms.rounds(held(a), held(b)) }),
+        }
+        const one = lists.map(any => [{ any }])
+        const inputs = { items: one, shared: one, rounds: [...[0, 1, 9].flatMap(a => lists.map(any => [{ any: a }, { any }])), [{ any: 200_000 }, { any: long }]] }
+        for (const debug of [false, true]) { run(fromLazies(debug), twins, inputs, ['items', 'shared', 'rounds']) }
+    },
     // Each frame of a stack that a loop's parameter of `any` holds is given back.
     boxedLoopsRelease: () => assertEq(grown(fromBoxedLoops(), 'framesNested', 3000), 0),
     // Arithmetic of bigint literals, with release and debug heaps alike.

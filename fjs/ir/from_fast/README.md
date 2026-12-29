@@ -497,6 +497,41 @@ the array of all of them, and the function's code takes its rest from it.
 C names the function `fjsx_value_2e_k`. An export that the table types has
 to be a function.
 
+### Lazy definitions
+
+Normalized FAST defines a value lazily where only some paths read it, and
+more than one place does: a `const` of an `else if` arm after an arm that
+leaves, which an early exit and two variables of a loop read. It is
+evaluated where it is first read, once. The IR has no such binding, so a
+pass over the FAST rewrites each away before the lowering
+([`lazies`](./lazies/module.f.js)): the first reading on a path takes a
+copy of the initializer, a reading after it reads that value, and an `if`
+whose arms differ hands on, as further results, the value and whether the
+arm evaluated it, which a reading after the `if` asks. Nothing is
+evaluated on a path that does not read it, and an array that the
+definition makes is one array. What stands before the first reading in
+its expression is evaluated before the copy, defined there where it is
+more than a reading, so a value that leaves the function still leaves it.
+Only a member that a chain reads before the arguments of its call is read
+after a copy that an argument takes, which a program cannot observe: a
+failure is one outcome
+([principle](../../../spec/principles/failure/README.md)).
+
+The pass leaves a body that it cannot rewrite as it is: one whose loop
+evaluates a lazy definition from outside it, one where a step after `?.`
+is first to evaluate it, and one whose readings take more copies than a
+function may hold. The lowering refuses a function that has such a
+definition where it lowers it, so a function that no export reads refuses
+nothing.
+
+A function whose tail calls the normalization made rounds of a loop keeps
+that where a lazy definition held the call: the copy in the loop's tail
+is a `continue`, so a long loop takes no stack.
+
+The arms of an `if` of several results make records of them, and in a
+program two such records that no one type holds meet field by field: a
+field of two types, a number and a value of `any`, is boxed in both.
+
 ### Spread and rest parameters
 
 In a program ([slice 11c](../todo/slices.md)), an array literal, an object
@@ -707,7 +742,9 @@ end of a function that is inlined, an entry of an object that is not a name
 and its value, such as a spread, a member read of anything but a name,
 an array's at a number, or sealed `any` where the table names `get`, a
 member read that goes on to a call, `?.` and `typeof`, all three outside a
-program, a `lazy` definition, a string, an array, `null`, `undefined` and
+program, a `lazy` definition that a loop's body or a step after `?.` is first
+to evaluate, or whose readings take more copies than a function may hold,
+a string, an array, `null`, `undefined` and
 `throw` in a module lowered without the runtime, a read of L1's error
 table as a value or at a computed key, another export of its module, an item of an array
 that is a number or a boolean, a spread in an array, an object or the
@@ -742,6 +779,10 @@ that leaves its function.
   refusals of slice 11a's untyped programs, apart from
   `program.proof.f.js` so that each file stays within the website's size
   limit.
+- [`lazies/proof.f.js`](./lazies/proof.f.js) holds what the pass over lazy
+  definitions makes of each form that reads one, and its refusals; the host
+  proof runs the programs of [`lazies.f.js`](./lazies.f.js) against the
+  functions themselves.
 - [`proof.mjs`](./proof.mjs) is a host proof. It reads
   [`sample.f.js`](./sample.f.js), 26 FunctionalScript functions of floats,
   booleans and `bigint`s, lowers them from their own text with the
