@@ -31,9 +31,10 @@ of the statements every block ends with:
 - a `return`;
 - a `throw`;
 - a [terminal unconditional loop](../loops/README.md#a-terminal-unconditional-loop);
-- a switch with a `default`, whose every branch ends so in turn.
+- a switch with a `default`, whose every branch ends so in turn;
+- a `break`, which leaves the switch. It may also stand in a nested conditional.
 
-So every case terminates, and none falls through into the next.
+So every case path ends explicitly, and none falls through into the next.
 
 ## Evaluation
 
@@ -51,12 +52,27 @@ So every case terminates, and none falls through into the next.
 
 | Switch | Outside loop bodies |
 |--------|---------------------|
-| with a `default` | the body's terminating statement: nothing follows it |
+| with a `default`, and no `break` that leaves it | the body's terminating statement: nothing after it runs |
 | without a `default` | the statements after it, up to and including the body's own terminator, run when no label matched, as the statements after a guard run when its condition is falsy |
+| with a `break` that leaves it | the statements after it also run after that `break`, with the outer variables as the case left them |
+
+```js
+export default (x, y) => {
+    switch (x) {
+        case 1: {
+            if (y) { break; }
+            return 3;
+        }
+    }
+    return 2;
+};
+```
+
+Called with `1` and `0` it returns `3`; with `1` and `1`, `2`.
 
 ## Sugar Over Conditionals
 
-The terminating form outside loop bodies is syntactic sugar, and adds no node:
+The terminating form outside loop bodies, with no `break`, is syntactic sugar, and adds no node:
 
 ```js
 switch (e) { case a: case b: B1  case c: B2 } rest
@@ -112,8 +128,8 @@ ones before it ([bodies and guards](../guards/README.md)).
 
 ## Inside Loop Bodies
 
-Inside loop bodies and their conditional arms, a case may instead finish with
-`break` or `continue`, also from a nested conditional:
+Inside loop bodies and their conditional arms, a case may also finish with
+`continue`, and with `break` as anywhere, also from a nested conditional:
 
 | Transfer | Effect |
 |----------|--------|
@@ -140,8 +156,6 @@ See [loops](../loops/README.md) for an executable example.
 - A `switch` directly at module level. Switches inside module loops use the
   loop-body rules above.
 - A brace-less single `return`, `case 1: return 1;`.
-- A `break` that continues with the statements after the switch, outside loop
-  bodies.
 - A label stacked with the `default`, admitted as the `default` whose block the
   label's test shares.
 - A switch with no case, or with a `default` alone, admitted as the block it

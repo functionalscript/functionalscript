@@ -160,7 +160,7 @@ read another way, each by name
   visible to every case and in its temporal dead zone for the ones before
   it, which is the statement's other known mistake; the braces make each
   block's scope its own, as a guard's is.
-- `break` and `continue` outside the admitted loop-body switch profile
+- `continue` outside a loop
   ([current switch forms](../control-flow/switch/README.md)).
 
 A case block is a block of JavaScript's own, so it may bind what the body
@@ -189,8 +189,7 @@ bind (`duplicate id`, `capture shadowed`), exactly as after a guard.
 
 - The form is narrow. A case written without braces, `case 'x': return
   v;`, which the standard modules also use, is refused until its follow-up
-  lands; so is a `break` that continues with the statements after the
-  `switch`, and a `switch` at module level.
+  lands; so is a `switch` at module level.
 - A `default` is required wherever a case block does not terminate on its
   own — a nested `switch` without `default` as the last statement of a
   block, as in `fjs/types/btree/find` — so a few standard modules change
@@ -260,12 +259,13 @@ transfers; its cost is a distinct switch break owner and explicit state joins.
 The [loop contract](../control-flow/loops/README.dev.md#design-approval) records
 the approval and source evidence.
 
+A `break` in a case is admitted outside loop bodies too, alone or in a nested
+conditional: the statements after the `switch` run next, with the outer values
+the case left.
+
 - A case without braces, `case 'x': return v;` and `case 'x': throw w;`:
   a block of one terminator, admitted where the block holds no `const`,
   which is where JavaScript's switch scope cannot bite.
-- `break` as a case block's terminator outside loop bodies: the arm is then the statements
-  after the `switch`, one shared graph with the alternate, and the
-  `switch` no longer needs a `default` to terminate the body.
 - A `switch` at the module level, the module being a function too, with
   the guard's own module-level follow-up.
 - A label stacked with the `default`, as the `default` with the label's
