@@ -37,7 +37,7 @@ iterated, each value it yields becoming one item, as JavaScript's
 |---------|--------|
 | an array | its elements, in index order |
 | a string | its code points, each a string of its own: `[...'😀']` is one item of two code units |
-| anything else: `null`, `undefined`, a boolean, a number, a `bigint`, an object, a function | nothing: the spread fails |
+| anything else: `null`, `undefined`, a boolean, a number, a `bigint`, an object, a function | evaluation fails |
 
 The last row is JavaScript's own: its `GetIterator` throws a `TypeError`, here
 `a spread of a value that is not iterable`. A FunctionalScript object cannot
