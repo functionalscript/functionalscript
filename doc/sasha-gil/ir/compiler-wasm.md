@@ -400,6 +400,14 @@ node fjs/fjs.mjs compile fjs/stable.f.js js.f.js
 cmp wasm.f.js js.f.js
 ```
 
+On Node the runner sets two flags of V8, `--wasm-inlining-budget=60000` and
+`--wasm-inlining-factor=12` (5,000 and 3 by default), so that V8 inlines
+more of the binary's small functions. With them the compiler of
+`fjs/ir/build` built itself to C in 616.6 s and 639.0 s where it took
+683.1 s and 701.0 s without (2026-12-28, main 2a49bd1e, Node 26.15.1, the
+two on one core in turns, two cores), with the same output and 1.8 GB
+either way. In Bun and Deno it sets none.
+
 With `--trap-reasons` as well, the saved binary is a debug build: a trap of
 it, in `init`, `main` or a step of its effect, reads as its site,
 `where: reason`, in both scripts ([host-contract.md
