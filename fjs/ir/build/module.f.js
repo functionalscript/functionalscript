@@ -77,7 +77,7 @@ export const usage = /** @type {const} */ ('build <input.f.js> <output> [--targe
 const defaultUnits = /** @type {const} */ (64)
 
 /** What the options are where the arguments do not say. */
-const defaults = /** @type {const} */ ({ target: 'c', cli: false, checked: false, strings: 'narrow', inlineLimit: 5_000, budget: null, units: null })
+export const defaults = /** @type {const} */ ({ target: 'c', cli: false, checked: false, strings: 'narrow', inlineLimit: 5_000, budget: null, units: null })
 
 /** The options that take a number: the name of each, and the least it takes. @type {(name: string) => readonly ['inlineLimit' | 'budget' | 'units', number] | null} */
 const numeric = name => name === '--inline-limit' ? ['inlineLimit', 0]
@@ -296,10 +296,8 @@ const directoryOf = c => {
     return [...files, ['Makefile', makefile(files.map(([name]) => name))]]
 }
 
-/** Builds what the arguments ask for. @type {NodeProgram} */
-export const build = ({ args }) => {
-    const [tag, options] = optionsOf(args)
-    if (tag === 'error') { return errorExit(options) }
+/** Builds the program that `options` name, for their target. @type {(options: Options) => Effect<NodeOp, void, IoChannel>} */
+export const written = options => {
     const { output, target, units } = options
     /** What the target makes of the program, with the line that says that it is written. @type {<T>(of: _Target<T>) => Effect<Write | Parallel | ReadWhole | ResolveFileModule, T, IoChannel>} */
     const madeBy = of => {
@@ -310,11 +308,17 @@ export const build = ({ args }) => {
         return mapStep(said, ([, x]) => x)
     }
     if (target === 'c') {
-        return exitStep(step(madeBy(cTarget(units ?? defaultUnits)), c =>
-            writeFiles(directoryOf(c).map(([name, text]) => /** @type {const} */ ([`${output}/${name}`, text])))))
+        return step(madeBy(cTarget(units ?? defaultUnits)), c =>
+            writeFiles(directoryOf(c).map(([name, text]) => /** @type {const} */ ([`${output}/${name}`, text]))))
     }
     const made = historyStep(history(madeBy(wasmTarget)), () => mkdir(parent(output), { recursive: true }))
-    return exitStep(step(made, ([, chunks]) => writeChunks(output, chunks)))
+    return step(made, ([, chunks]) => writeChunks(output, chunks))
+}
+
+/** Builds what the arguments ask for. @type {NodeProgram} */
+export const build = ({ args }) => {
+    const [tag, options] = optionsOf(args)
+    return tag === 'error' ? errorExit(options) : exitStep(written(options))
 }
 
 /** The commands of the IR's CLI. @type {DocumentedCommands<NodeOp>} */
