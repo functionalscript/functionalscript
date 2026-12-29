@@ -625,6 +625,14 @@ export const proof = {
                 assertEq(msb.listToVec(chunks), want)
             }
         },
+        // one long array in many short chunks: each takes its own bytes only,
+        // so this is linear and not a copy of the rest per chunk
+        long: () => {
+            const bytes = generate(20_000, i => i * 37 & 0xFF)
+            const chunks = toArray(u8ListToVecChunksMsb(1)(bytes))
+            assertEq(chunks.length, bytes.length)
+            assert(chunks.every((c, i) => c === vec8(BigInt(bytes[Number(i)]))))
+        },
         empty: () => {
             assertEq(toArray(u8ListToVecChunksMsb(3)([])).length, 0)
         },

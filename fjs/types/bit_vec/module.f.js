@@ -26,7 +26,7 @@
  * @import { List, Thunk } from '../list/types.ts'
  * @import { Monoid, Stack } from '../../common/monoid/types.ts'
  * @import { Nullable } from '../nullable/types.ts'
- * @import { BitOrder, PopFront, Reduce, Unpacked, Vec, _Base, _NormOp, _UnpackConcat, } from './types.ts'
+ * @import { BitOrder, PopFront, Reduce, Unpacked, Vec, _Base, _NormOp, _Place, _UnpackConcat, } from './types.ts'
  */
 
 import { bitLength, divUp, mask, maxLength as bigintMaxLength, roundUp8, xor } from '../bigint/module.f.js'
@@ -521,9 +521,19 @@ const wordLength = /** @type {const} */ (48n)
 /** Joins pieces listed last first into the `Vec` they make first to last, most significant first. */
 const joinReversed = unpackListToVec(lsb.unpackConcat)
 
+/** The start of a list. @type {(list: List<number>) => _Place} */
+const start = list => ({ part: [], index: 0, tail: list })
+
+/** The same place, at a byte, or `null` where the list has no more. @type {(place: _Place) => Nullable<_Place>} */
+const atByte = place => {
+    if (place.index < place.part.length) { return place }
+    const r = nextPart(place.tail)
+    return r === null ? null : { part: r.first, index: 0, tail: r.tail }
+}
+
 /**
- * Up to `limit` bytes from the front of a list as one `Vec`, most significant
- * first, how many there were, and the list after them.
+ * Up to `limit` bytes from a place in a list as one `Vec`, most significant
+ * first, how many there were, and the place after them.
  *
  * The bytes are read by parts and gathered six at a time into a `number`, so
  * a byte costs an integer operation and only a word is a piece to join. The
@@ -533,26 +543,23 @@ const joinReversed = unpackListToVec(lsb.unpackConcat)
  *
  * @throws If an item it reads is not a byte.
  *
- * @type {(limit: number, list: List<number>) => { readonly taken: number, readonly vec: Vec, readonly rest: List<number> }}
+ * @type {(limit: number, from: _Place) => { readonly taken: number, readonly vec: Vec, readonly rest: _Place }}
  */
-const gather = (limit, list) => {
-    let rest = list
+const gather = (limit, from) => {
+    let rest = from
     let taken = 0
     let word = 0
     let count = 0
     /** @type {List<Unpacked>} */
     let words = null
     while (taken < limit) {
-        const r = nextPart(rest)
-        rest = null
-        if (r === null) { break }
-        const { first, tail } = r
-        const room = limit - taken
-        const fits = first.length <= room
-        const part = fits ? first : first.slice(0, room)
-        rest = fits ? tail : { head: first.slice(room), tail }
-        taken += part.length
-        for (const b of part) {
+        const place = atByte(rest)
+        if (place === null) { break }
+        const { part, index, tail } = place
+        const end = Math.min(part.length, index + limit - taken)
+        rest = { part, index: end, tail }
+        taken += end - index
+        for (const b of index === 0 && end === part.length ? part : part.slice(index, end)) {
             assertByte(b)
             word = word * 0x100 + b
             count += 1
@@ -575,10 +582,10 @@ const gather = (limit, list) => {
  * @type {(list: List<number>) => Nullable<Vec>}
  */
 export const tryU8ListToVecMsb = list => {
-    const { vec, rest } = gather(maxVecBytes, list)
-    const more = nextPart(rest)
+    const { vec, rest } = gather(maxVecBytes, start(list))
+    const more = atByte(rest)
     if (more === null) { return vec }
-    assertByte(more.first[0])
+    assertByte(more.part[Number(more.index)])
     return null
 }
 
@@ -617,12 +624,12 @@ export const u8ListToVecChunksMsb = chunkBytes => {
     assert(
         Number.isInteger(chunkBytes) && chunkBytes >= 1 && chunkBytes <= maxVecBytes,
         ['not a chunk length', chunkBytes])
-    /** @type {(list: List<number>) => List<Vec>} */
-    const chunks = list => () => {
-        const { taken, vec, rest } = gather(chunkBytes, list)
+    /** @type {(from: _Place) => List<Vec>} */
+    const chunks = from => () => {
+        const { taken, vec, rest } = gather(chunkBytes, from)
         return taken === 0 ? null : { first: vec, tail: chunks(rest) }
     }
-    return chunks
+    return list => chunks(start(list))
 }
 
 /**
