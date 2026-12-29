@@ -352,18 +352,28 @@ const ownedWithin = (env, depth) => {
 
 /**
  * The locals that the value of a term is read from, where the value is a
- * counted one that a `let` borrows: a local is read from itself, a `match`
- * from what its arms that complete are, a name that an arm binds standing
- * for what the operand is read from, a `let` from what its body is, its
- * local standing for what its value is read from, and a term of any other
- * kind from all that it reads.
+ * counted one that a `let` borrows: a local is read from itself, and any
+ * other term from what {@link fromIn} finds, with which it is noted.
  *
  * @type {(env: _Env, x: Typed) => Names}
  */
 const lentFrom = (env, x) => {
-    const [, t] = x
+    if (x[1][0] === 'get') { return of([x[1][1]]) }
+    const [found] = env.free(x)
+    return found !== undefined ? /** @type {_Note} */ (found)[3] : none
+}
+
+/**
+ * {@link lentFrom} of a term of parts that reads `names`, each part noted
+ * before it: a `match` is read from what its arms that complete are, a name
+ * that an arm binds standing for what the operand is read from, a `let`
+ * from what its body is, its local standing for what its value is read
+ * from, and a term of any other kind from all that it reads.
+ *
+ * @type {(env: _Env, names: Names, x: Typed) => Names}
+ */
+const fromIn = (env, names, [, t]) => {
     switch (t[0]) {
-        case 'get': { return add(none, t[1]) }
         case 'match': {
             return t[2].reduce(
                 /** @type {(r: Names, arm: TypedArm) => Names} */
@@ -379,7 +389,7 @@ const lentFrom = (env, x) => {
             const from = lentFrom(env, t[3])
             return has(from, t[1]) ? either(without(from, t[1]), lentFrom(env, t[2])) : from
         }
-        default: { return free(env, x) }
+        default: { return names }
     }
 }
 
@@ -656,8 +666,8 @@ const freeOf = (rec, env, memo, [, t]) => {
 
 /**
  * The locals that a term reads, with how many times it reads each, and
- * every term of parts in it noted with both and with whether its value is
- * lent, so that each is found once
+ * every term of parts in it noted with both, with whether its value is
+ * lent and with what that is read from, so that each is found once
  * however often the pass asks. The scope is that of the term, since what
  * a read counts for is the local's to say.
  *
@@ -666,8 +676,9 @@ const freeOf = (rec, env, memo, [, t]) => {
 const freeIn = (env, memo, x) => {
     const [names, counts, m] = freeOf(freeIn, env, memo, x)
     if (isLeaf(x[1])) { return [names, counts, m] }
+    const noted = { ...env, free: m }
     /** @type {_Note} */
-    const note = [names, counts, lentIn({ ...env, free: m }, x)]
+    const note = [names, counts, lentIn(noted, x), fromIn(noted, names, x)]
     return [names, counts, m(x, note)[1]]
 }
 

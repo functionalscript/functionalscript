@@ -129,6 +129,19 @@ export const proof = {
         '    let $1 = Any.drop(v)',
         '    $0',
     ]),
+    // Through a chain of such terms too, each noted with what its value is read from.
+    chain: () => golden(module_([own('v', string)], u(31), let_('x', let_('y', let_('z', pick(get('v')), z => pick(z)), y => y), x => pair(get('v'), x))), [
+        'fn f(own v: any.only(string)) -> u(31) =',
+        '    let $0 =',
+        '        let x =',
+        '            let y =',
+        '                let z = pick(v)',
+        '                pick(z)',
+        '            y',
+        '        pair(Any.dup(v), Any.dup(x))',
+        '    let $1 = Any.drop(v)',
+        '    $0',
+    ]),
     // Where the local owns its value, that is dropped after the body, whose value is a copy then.
     afterOwned: () => golden(module_(abc, u(31), let_('x', let_('y', fromUnit(c), y => pick(y)), x => length(x))), [
         'fn f(a: any.only(string), b: bool, c: u(16)) -> u(31) =',

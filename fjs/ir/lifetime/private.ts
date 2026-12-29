@@ -100,8 +100,8 @@ export type _Env = {
     readonly since: number
 }
 
-/** What a term of parts is noted with: the locals that it reads, how many times it reads each, and whether its value is lent. */
-export type _Note = readonly [names: Names, counts: Counts, lent: boolean]
+/** What a term of parts is noted with: the locals that it reads, how many times it reads each, whether its value is lent, and the locals that a lent value is read from. */
+export type _Note = readonly [names: Names, counts: Counts, lent: boolean, from: Names]
 
 /**
  * What is read around a term. `after` counts each local by the reads of it
