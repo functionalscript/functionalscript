@@ -18,7 +18,7 @@
  *
  * @module
  *
- * @import { Accumulator, List } from '../../types/list/types.ts'
+ * @import { List } from '../../types/list/types.ts'
  * @import { Nullable } from '../../types/nullable/types.ts'
  * @import { Ast, Meta } from '../ast/types.ts'
  * @import { Parser, RewriteSet } from '../ll1/types.ts'
@@ -27,7 +27,7 @@
  */
 
 import { assert } from '../../asserts/module.f.js'
-import { tryFold } from '../../types/list/module.f.js'
+import { nextPart } from '../../types/list/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
 import { isByte } from '../../types/number/module.f.js'
 import { rangeEncode, remove, union } from '../module.f.js'
@@ -114,18 +114,6 @@ export const ascii = s => {
 }
 
 /**
- * Counting a list of bytes: one more per item, and the fold stops at an
- * item that is no byte.
- *
- * @type {Accumulator<number, number, number>}
- */
-const byteCount = {
-    init: 0,
-    update: (b, n) => isByte(b) ? n + 1 : null,
-    end: n => n,
-}
-
-/**
  * The length of a list of bytes, walked once and never held as an array,
  * so a list as long as a list can be is counted as it is; `null` where an
  * item is no byte, a hole included, since the walk meets a hole as
@@ -134,7 +122,19 @@ const byteCount = {
  *
  * @type {(input: List<number>) => Nullable<number>}
  */
-export const byteLength = tryFold(byteCount)
+export const byteLength = input => {
+    let count = 0
+    let rest = input
+    while (true) {
+        const part = nextPart(rest)
+        if (part === null) { return count }
+        for (const b of part.first) {
+            if (!isByte(b)) { return null }
+        }
+        count += part.first.length
+        rest = part.tail
+    }
+}
 
 /** Any one byte: the byte universe as a terminal. */
 export const byte = rangeEncode(0, 0xFF)

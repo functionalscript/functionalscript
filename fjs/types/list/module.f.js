@@ -95,6 +95,40 @@ export const next = head => {
     }
 }
 
+/**
+ * {@link next} by parts: the next items that are already one array, and what
+ * follows them, or `null` where the list has no more. A cell is a part of
+ * one item, and no part is empty. For a walk over long runs of small items,
+ * such as bytes: an array is read as it is, where {@link next} makes a cell
+ * and a thunk of every item of it.
+ *
+ * @type {<T>(list: List<T>) => Nullable<{ readonly first: readonly T[], readonly tail: List<T> }>}
+ */
+export const nextPart = list => {
+    /** @type {typeof list} */
+    let head = list
+    /** @type {typeof list} */
+    let tail = null
+    while (true) {
+        head = trampoline(head)
+        if (head instanceof Array) {
+            if (head.length !== 0) { return { first: head, tail } }
+            head = null
+        }
+        if (head !== null) {
+            if ('head' in head) {
+                tail = tail === null ? head.tail : { head: head.tail, tail }
+                head = head.head
+                continue
+            }
+            return { first: [head.first], tail: tail === null ? head.tail : { head: head.tail, tail } }
+        }
+        if (tail === null) { return null }
+        head = tail
+        tail = null
+    }
+}
+
 /** @type {<I, O>(f: (n: NonEmpty<I>) => List<O>) => (input: List<I>) => Thunk<O>} */
 const apply = f => input => () => {
     const n = next(input)
