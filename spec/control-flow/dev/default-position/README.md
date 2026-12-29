@@ -1,7 +1,7 @@
 # A `default` Before a `case` Is Refused
 
 **`default` is not FunctionalScript.** `switch (n) { default: … case 1: … }` is valid JavaScript, and
-`fjs compile` refuses it by design, with `unexpected token` at the `default`.
+`fjs compile` refuses it by design, with `` `default` must come last in a `switch`, after a `case` `` at the `default`.
 
 In a FunctionalScript `switch` every branch terminates, in `return` or `throw`, so where the `default` stands says nothing about what runs: JavaScript tries every `case` first wherever the `default` is written. The language keeps one spelling, the `default` last, so a reader finds it where it applies ([switch](../../switch/README.md)).
 
@@ -59,7 +59,7 @@ module: `one`. Its replacement is [`alternative.f.js`](./alternative.f.js), the 
 
 ### A Better Message
 
-Today `fjs compile` prints `unexpected token` at the refused token. The demo
+Today `fjs compile` prints `` `default` must come last in a `switch`, after a `case` `` at the refused token. The demo
 proposes what it should print instead: the reason at the same token, what
 JavaScript does there, and the allowed spelling, the line
 `alternative.f.js` writes, as `help`. The page compiles the alternative

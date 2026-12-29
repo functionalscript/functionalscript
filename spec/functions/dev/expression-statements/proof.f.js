@@ -8,7 +8,7 @@ export const proof = {
     refused: () => {
         const r = report(sample)
         assert(r[0] === 'error', 'st.expression is accepted')
-        assertEq(r[1][1], "sample.mjs:3:5 - error: unexpected token")
+        assertEq(r[1][1], "sample.mjs:3:5 - error: this statement has no effect; write a call, an assignment or a declaration")
     },
     alternative: () => assertEq(String(alternative), "1"),
     // The proposed message is at the refused token, and its fix is the alternative's line.

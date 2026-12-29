@@ -1291,6 +1291,9 @@ const normalizedBlock = (source, environment, context, next, retained = []) => {
         next: terminal.next }
 }
 
+/** Why a module that holds `==` or `!=` is refused. @type {(operator: string) => string} */
+export const looseEqualityRefusal = operator => `\`${operator}\` is not supported; use \`${operator}=\``
+
 /**
  * Import aliases share supplied graph identities. Required input definitions
  * keep unused or lazy-only module loads eager; graph construction removes
@@ -1318,7 +1321,7 @@ export const tryNormalize = (resolved, imports) => {
         writes: sourceWrites(resolved.body, fromEntries(scopes.map(scope => /** @type {const} */ ([scope.target, eventFacts(scope.events).writes])))) }
     const nodes = mapEntries(context.writes).map(([node]) => node)
     const equality = nodes.find(node => node instanceof Array && (node[0] === '==' || node[0] === '!='))
-    if (equality instanceof Array) { return error(`${equality[0]} AST-to-FAST conversion is not implemented`) }
+    if (equality instanceof Array) { return error(looseEqualityRefusal(equality[0])) }
     const normalized = normalizedBlock(resolved.body, environment, context, start + 2 * resolved.imports.length).block
     const prefix = parameters.flatMap((id, i) => representatives[Number(i)] === i ? [/** @type {Statement} */ (['define', established[Number(i)], reference(id), 'required'])] : [])
     return ok({ parameters, body: { statements: [...prefix, ...normalized.statements], exit: normalized.exit } })

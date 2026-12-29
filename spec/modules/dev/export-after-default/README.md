@@ -1,7 +1,7 @@
 # An Export After `export default` Is Refused
 
 **`export default 1; export const` is not FunctionalScript.** `export default 1; export const a = 2;` is valid JavaScript, and
-`fjs compile` refuses it by design, with `unexpected token` at the second `export`.
+`fjs compile` refuses it by design, with `` `export default` must be the last statement of the module `` at the second `export`.
 
 A module reads in one order: imports first, then constants, then `export default`, last. JavaScript lets the statements stand in any order; FunctionalScript keeps the one, so a reader finds the module's answer at its end ([module structure](../../README.md)).
 
@@ -47,7 +47,7 @@ module: `1`. Its replacement is [`alternative.f.js`](./alternative.f.js), the mo
 
 ### A Better Message
 
-Today `fjs compile` prints `unexpected token` at the refused token. The demo
+Today `fjs compile` prints `` `export default` must be the last statement of the module `` at the refused token. The demo
 proposes what it should print instead: the reason at the same token, what
 JavaScript does there, and the allowed spelling, the line
 `alternative.f.js` writes, as `help`. The page compiles the alternative

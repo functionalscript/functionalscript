@@ -9,14 +9,14 @@ export const proof = {
         const r = report(sample)
         assert(r[0] === 'error', 'mod.throw-position is accepted')
         assertEq(reportText(sample)(r[1]), [
-            'sample.mjs:2:1 - error: unexpected token',
+            'sample.mjs:2:1 - error: unexpected `export`',
             '2 | export default 2;',
             '  | ^',
         ].join('\n'))
         // The other order is refused at the `throw`.
         const after = report('export default 2;\nthrow 1;\n')
         assert(after[0] === 'error')
-        assertEq(after[1][1], 'sample.mjs:2:1 - error: unexpected token')
+        assertEq(after[1][1], 'sample.mjs:2:1 - error: `export default` must be the last statement of the module')
     },
     alternative: () => assertEq(alternative, 2),
     // The proposed message is at the `export`, and its fix is the alternative's line.

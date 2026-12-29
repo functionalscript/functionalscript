@@ -44,7 +44,7 @@ const isFunction = value => isArray(value) && (value[0] === '=>' || value[0] ===
 const convert = (copies, input) => {
     const value = untagUndefined(input)
     if (!isArray(value)) { return ok([copies, value]) }
-    if (isFunction(value)) { return error('callable materialization requires a target compile/load boundary') }
+    if (isFunction(value)) { return error('a function cannot be written as data; export data only, or compile to `.js` to keep functions') }
     const known = assoc(value)(copies)
     if (known !== null) { return ok([copies, known]) }
     const children = value[0] === '[]' ? value[1] : value[1].map(([, , child]) => child)

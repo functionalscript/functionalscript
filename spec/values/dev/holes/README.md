@@ -1,7 +1,7 @@
 # An Array Hole Is Refused
 
 **`[1, , 2]` is not FunctionalScript.** `[1, , 2]` is valid JavaScript, and
-`fjs compile` refuses it by design, with `array hole` at the comma.
+`fjs compile` refuses it by design, with `` an array cannot have an empty element; write `undefined` `` at the comma.
 
 In JavaScript `[1, , 2]` has a hole: an index with no element, which is not the same as an element holding `undefined`, since `1 in [1, , 2]` is `false` and `forEach` skips it. FunctionalScript arrays have no holes, so the empty slot is refused at its comma (`array hole`). The same comma in a pattern is an elision, and stays ([destructuring](../../../bindings/destructuring/README.md)).
 
@@ -45,7 +45,7 @@ module: `3`. Its replacement is [`alternative.f.js`](./alternative.f.js), the mo
 
 ### A Better Message
 
-Today `fjs compile` prints `array hole` at the refused token. The demo
+Today `fjs compile` prints `` an array cannot have an empty element; write `undefined` `` at the refused token. The demo
 proposes what it should print instead: the reason at the same token, what
 JavaScript does there, and the allowed spelling, the line
 `alternative.f.js` writes, as `help`. The page compiles the alternative

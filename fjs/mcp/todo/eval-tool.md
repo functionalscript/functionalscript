@@ -149,7 +149,7 @@ A named-only root projects to `undefined` for value output, as
 **A selected callable is refused before JSON serialization.** Memo returns
 represented functions, not host callables. `toData` refuses a callable anywhere
 in the selected graph with
-`callable materialization requires a target compile/load boundary`, the current
+``a function cannot be written as data; export data only, or compile to `.js` to keep functions``, the current
 JSON/DataJS output refusal pinned by `outputRefusal` in the transpiler proofs.
 The tool should use the same boundary. It needs no `CompileValue` operation or
 runtime callable materialization; functions used during initialization can

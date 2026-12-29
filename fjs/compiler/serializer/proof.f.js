@@ -297,9 +297,9 @@ export const proof = {
         for (const source of ['export default 1==1;', 'export default (a,x)=>a==x;', 'export default ()=>{return 1;const unused=2==2;};']) {
             const result = _sourceOf(source)
             assert(result[0] === 'error')
-            assertEq(result[1], '== AST-to-FAST conversion is not implemented')
+            assertEq(result[1], '`==` is not supported; use `===`')
             const html = htmlToString(demo.view(source))
-            assert(html.includes('== AST-to-FAST conversion is not implemented'), html)
+            assert(html.includes('`==` is not supported; use `===`'), html)
             assert(html.includes('data-result="error"'), html)
             assert(!html.includes('<svg'), html)
         }

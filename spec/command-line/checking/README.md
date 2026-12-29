@@ -10,9 +10,9 @@ With no arguments, `fjs compile` checks rather than compiles.
 
 An authored `.f.js` promises that the compiler of the same revision accepts it
 ([file types](../file-types/README.md)). `tsc` cannot keep that promise: it accepts
-source the compiler refuses, such as `let a = 1; export default a;`, which the
-compiler rejects at its first token, `1:1 - error: unexpected token`. This is the
-check that keeps it.
+source the compiler refuses, such as `var a = 1; export default a;`, which the
+compiler rejects at its first token with ``1:1 - error: `var` is not supported``
+and what to write instead. This is the check that keeps it.
 
 ## What It Reads
 

@@ -52,7 +52,7 @@ String(x).length   // a base
 
 `String` is reserved under the same global-name rule as `Number`. A module
 cannot bind it as a `const`, a parameter or an import, and it has no standalone
-value. These are compilation errors, with `reserved word`:
+value. These are compilation errors:
 
 ```js
 const f = String;
@@ -76,7 +76,7 @@ so `String()` and `String(x)` are all the call shapes it has.
 | `String()` | `""`, as in JavaScript |
 | `String(x)` | the conversion |
 | `String(a, b)`, `String(...a)` | refused by design at the word: `String takes one argument` |
-| `String?.(x)` | refused at the word: `reserved word`, as `Number?.(x)` is ([number conversion](../number/README.md)) |
+| `String?.(x)` | refused at the word, as `Number?.(x)` is ([number conversion](../number/README.md)) |
 | `a[String(x)]` | refused, as every other unrecognized computed key is: a key computed at run time requires `Number(...)` ([property access](../../property-access/README.md)) |
 
 ## Outputs

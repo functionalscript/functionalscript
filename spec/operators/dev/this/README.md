@@ -1,7 +1,7 @@
 # `this` Is Refused
 
 **`this` is not FunctionalScript.** `this` is valid JavaScript, and
-`fjs compile` refuses it by design, with `reserved word` at `this`.
+`fjs compile` refuses it by design, with `` `this` is not supported; pass the value as a parameter `` at `this`.
 
 JavaScript's `this` is an input a function receives from how it is called rather than from its arguments: `o.f()` passes `o`, `(0, o.f)()` passes `undefined`, and an arrow takes the `this` of the code around it, which at a module's top level is `undefined`. FunctionalScript keeps a function's inputs to its parameters, so the value a function reads is the value it was given, and `this` is refused by design.
 
@@ -49,7 +49,7 @@ not agree on what `this` is. Its replacement is [`alternative.f.js`](./alternati
 
 ### A Better Message
 
-Today `fjs compile` prints `reserved word` at the refused token. The demo
+Today `fjs compile` prints `` `this` is not supported; pass the value as a parameter `` at the refused token. The demo
 proposes what it should print instead: the reason at the same token, what
 JavaScript does there, and the allowed spelling, the line
 `alternative.f.js` writes, as `help`. The page compiles the alternative

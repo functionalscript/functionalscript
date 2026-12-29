@@ -78,7 +78,7 @@ const refusedSpecifier = (specifier, source, root) => {
     const value = run(files)('main.f.js')
     const graph = virtualAt(files)(resolve('main.f.js'))[1]
     assertStructurallySame(value, ['error', {
-        message: `unsupported import specifier "${specifier}": expected ./, ../, or /`,
+        message: `unsupported import specifier "${specifier}": expected ./, ../, or /; packages and Node.js modules cannot be imported by name`,
         metadata: null,
         path: 'main.f.js',
     }])
@@ -269,7 +269,7 @@ export const proof = {
             for (const value of ['x=>x', '[x=>x]', '{f:x=>x}']) {
                 const root = { main: [utf8(`export default ${value};`)] }
                 assertEq(represented(root, 'main')[0], 'ok')
-                const diagnostic = 'callable materialization requires a target compile/load boundary'
+                const diagnostic = 'a function cannot be written as data; export data only, or compile to `.js` to keep functions'
                 assertStructurallySame(virtualAt(root)(_transpileDefault(noRuntime)('main'))[1], ok(error(diagnostic)))
                 for (const output of ['output.json', 'output.data.js']) {
                     const [state, code] = virtualAt(root)(compile(nodeProgramOptions(['main', output])))
@@ -497,8 +497,8 @@ export const proof = {
         const cases = [
             [null, null, 'main.f.js', 'module resolution failed: missing module'],
             [imports, null, '/real/main.f.js', 'module resolution failed: missing module'],
-            ['export default [;', null, '/real/main.f.js:1:17', 'unexpected token'],
-            [imports, 'export default [;', '/real/dep.f.js:1:17', 'unexpected token'],
+            ['export default [;', null, '/real/main.f.js:1:17', 'unexpected `;`'],
+            [imports, 'export default [;', '/real/dep.f.js:1:17', 'unexpected `;`'],
             ['import value from "./%6dain.f.js"; export default value;', null, '/real/main.f.js', 'circular dependency'],
             ['import a from "./data.json" with { type: "json" }; import b from "./%64ata.json"; export default a;', '[[7]]', '/real/data.json', 'a JSON module needs the import attribute with { type: "json" }'],
         ]
@@ -636,7 +636,7 @@ export const proof = {
             const [state, code] = virtualAt(root)(compile(nodeProgramOptions(['input.f.js', output])))
             assertEq(exitCode(code), 1, state.stderr)
             assertEq(entry(state.root, output), undefined)
-            assertEq(state.stderr.trim(), 'input.f.js - error: unsupported import specifier "pkg": expected ./, ../, or /')
+            assertEq(state.stderr.trim(), 'input.f.js - error: unsupported import specifier "pkg": expected ./, ../, or /; packages and Node.js modules cannot be imported by name')
         }
     },
     escapedImportComponents: () => {
