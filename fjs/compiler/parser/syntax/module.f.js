@@ -1343,20 +1343,19 @@ const forAt = node => {
     const [first, , header, , block] = unmapped(node)
     const choice = unmapped(header)
     const [kind, branch] = choice
-    /** @type {readonly [For['initializer'], Ast<ForClassicTail, ModuleTokenWithMetadata, Out>]} */
+    // the third is the first `in` of the first clause that no bracket
+    // closes, for the fold to refuse: `for (x in o` is JavaScript's other
+    // loop, so its grammar admits no bare `in` there, whatever the clause
+    // goes on to be
+    /** @type {readonly [For['initializer'], Ast<ForClassicTail, ModuleTokenWithMetadata, Out>, ModuleTokenWithMetadata | null]} */
     let clauses
-    // the first `in` of the first clause that no bracket closes, for the
-    // fold to refuse: `for (x in o` is JavaScript's other loop, so its
-    // grammar admits no bare `in` there, whatever the clause goes on to be
-    /** @type {ModuleTokenWithMetadata | null} */
-    let bareIn = null
-    if (kind === 'empty') { clauses = [null, unmapped(branch)[1]] }
+    if (kind === 'empty') { clauses = [null, unmapped(branch)[1], null] }
     else if (kind === 'name') {
         const [initial, , tail] = unmapped(branch)
         const [, rest] = unmapped(initial)
         const [tag, assigned] = unmapped(rest)
-        bareIn = tag === 'assign' ? bareInAt(unmapped(assigned)[1]) : continuedIn(/** @type {Ast<ArrowOrRest, ModuleTokenWithMetadata, Out>} */ (rest))
-        clauses = [namedExpressionOf(unmapped(initial), true), tail]
+        const bareIn = tag === 'assign' ? bareInAt(unmapped(assigned)[1]) : continuedIn(/** @type {Ast<ArrowOrRest, ModuleTokenWithMetadata, Out>} */ (rest))
+        clauses = [namedExpressionOf(unmapped(initial), true), tail, bareIn]
     } else {
         const [keyword, target, continuation] = forDeclarationOf(choice)
         const [form, following] = unmapped(continuation)
@@ -1365,14 +1364,13 @@ const forAt = node => {
                 iterable: nodeAt(unmapped(following)[1]), block: loopBlockOf(unmapped(block)) }]
         }
         if (form === 'uninitialized') {
-            clauses = [['let', { start: keyword, semicolon: true, target, value: null }], unmapped(following)[1]]
+            clauses = [['let', { start: keyword, semicolon: true, target, value: null }], unmapped(following)[1], null]
         } else {
             const [, value, , tail] = unmapped(following)
-            bareIn = bareInAt(value)
-            clauses = [[kind, { start: keyword, semicolon: true, target, value: nodeAt(value) }], tail]
+            clauses = [[kind, { start: keyword, semicolon: true, target, value: nodeAt(value) }], tail, bareInAt(value)]
         }
     }
-    const [declaration, classic] = clauses
+    const [declaration, classic, bareIn] = clauses
     const [condition, , step] = unmapped(classic)
     const test = unmapped(condition)[0]
     const update = unmapped(step)[0]
