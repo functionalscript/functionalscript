@@ -25,7 +25,7 @@ export const proof = {
     // The steps of each chain, pinned: a step that a change loses or moves fails here.
     stages: {
         program: () => assertStructurallySame(stagesOf(programSteps(l1, selected, true)),
-            ['link', 'records', 'literals', 'whole', 'rootConstants', 'any', 'string', 'heap', 'brackets', 'guardLate', 'inline', 'nameHost']),
+            ['link', 'records', 'literals', 'whole', 'rootConstants', 'any', 'string', 'lendReads', 'heap', 'brackets', 'guardLate', 'inline', 'nameHost']),
         alone: () => assertStructurallySame(stagesOf(aloneSteps(selected)),
             ['rootConstants', 'any', 'string', 'heap', 'brackets', 'inline', 'nameHost']),
     },

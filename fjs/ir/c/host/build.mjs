@@ -75,6 +75,15 @@ const ltoFlags = (cc, jobs) => {
 }
 
 /**
+ * What the link with a profile takes: with one, clang by default takes ten
+ * times larger functions into each unit where a call is hot. Three times is
+ * as fast a program, and a third less time to link. Only `lld` is told.
+ *
+ * @type {readonly string[]}
+ */
+const profileLink = process.platform === 'darwin' ? [] : ['-Wl,-mllvm,-import-hot-multiplier=3']
+
+/**
  * Builds the program in `dir`: the time that each file took to compile, in
  * milliseconds, the longest first.
  *
@@ -86,10 +95,10 @@ export const build = async (dir, { cc = 'clang', out = join(dir, 'program'), job
     /** @type {readonly string[]} */
     const files = [...units, ...parts]
     const objects = files.map(x => join(dir, `${basename(x, '.c')}.${basename(cc)}.o`))
-    /** Compiles and links to `exe`, with `more` flags. @type {(exe: string, more: readonly string[]) => Promise<readonly (readonly [string, number])[]>} */
-    const make = async (exe, more) => {
+    /** Compiles and links to `exe`, with `more` flags, and `link` for the link alone, with LTO where `whole`. @type {(exe: string, more: readonly string[], link?: readonly string[], whole?: boolean) => Promise<readonly (readonly [string, number])[]>} */
+    const make = async (exe, more, link = [], whole = lto) => {
         /** @type {readonly string[]} */
-        const all = [...flags, ...(lto ? ltoFlags(cc, jobs) : []), ...more]
+        const all = [...flags, ...(whole ? ltoFlags(cc, jobs) : []), ...more]
         /** @type {(readonly [string, number])[]} */
         const times = []
         // Each worker takes the next file until none is left.
@@ -101,7 +110,7 @@ export const build = async (dir, { cc = 'clang', out = join(dir, 'program'), job
                 times.push([basename(file), performance.now() - start])
             }
         }))
-        await run(cc, [...all, ...objects, '-o', exe, '-lm', '-lpthread'])
+        await run(cc, [...all, ...link, ...objects, '-o', exe, '-lm', '-lpthread'])
         return times.sort(([, a], [, b]) => b - a)
     }
     if (pgo === undefined) { return make(out, []) }
@@ -111,14 +120,15 @@ export const build = async (dir, { cc = 'clang', out = join(dir, 'program'), job
     const counts = mkdtempSync(join(resolve(dir), 'pgo-'))
     try {
         const trained = join(counts, 'trained')
-        await make(trained, [`-fprofile-generate=${counts}`])
+        // clang counts before the link, so its counting program needs no LTO; a profile tells what runs, so no function is made small
+        await make(trained, ['-DFJSH_LARGE=', `-fprofile-generate=${counts}`], [], lto && !clang)
         // a copy of the process ends without writing what it counted
         const ran = spawnSync(trained, pgo, { encoding: 'utf8', env: { ...process.env, FJS_JOBS: '1' } })
         if (ran.status !== 0) { throw new Error(`the run that --pgo counts failed, ${ran.signal ?? ran.status}:\n${ran.stderr}`) }
-        if (merge === null) { return await make(out, [`-fprofile-use=${counts}`]) }
+        if (merge === null) { return await make(out, ['-DFJSH_LARGE=', `-fprofile-use=${counts}`]) }
         const merged = join(counts, 'merged.profdata')
         await run(merge, ['merge', '-o', merged, ...readdirSync(counts).filter(x => x.endsWith('.profraw')).map(x => join(counts, x))])
-        return await make(out, [`-fprofile-use=${merged}`])
+        return await make(out, ['-DFJSH_LARGE=', `-fprofile-use=${merged}`], lto ? profileLink : [])
     } finally {
         rmSync(counts, { recursive: true, force: true })
     }

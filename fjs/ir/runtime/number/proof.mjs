@@ -215,6 +215,11 @@ const toNumberCases = [
     ['1.00000000000000011102230246251565404236316680908203125', 1],
     ['1.00000000000000011102230246251565404236316680908203125' + '0'.repeat(800) + '1', 1.0000000000000002],
     ['1' + '0'.repeat(900) + 'e-900', 1],
+    // The midpoint above 2^53, and its neighbors past the 19th digit.
+    ['9007199254740993', 9_007_199_254_740_992],
+    ['9007199254740993.0000000000000000001', 9_007_199_254_740_994],
+    ['9007199254740992.9999999999999999999', 9_007_199_254_740_992],
+    ['9007199254740995', 9_007_199_254_740_996],
 ]
 
 /**
@@ -358,6 +363,16 @@ export const proof = {
             const box = stringOf(String(x))
             assertEq(stringToNumber(box), x)
             forget(box)
+        }
+        // Every power of ten that the parser scales by, and the ends of the 19 digits
+        // that it scales, with more digits after them and without.
+        for (let e = -345; e <= 310; e++) {
+            for (const digits of ['1', '9999999999999999999', '99999999999999999999', '10000000000000000001']) {
+                const text = `${digits}e${e}`
+                const box = stringOf(text)
+                assert(Object.is(stringToNumber(box), Number(text)), text)
+                forget(box)
+            }
         }
         for (const [text, want] of toNumberCases) {
             const box = stringOf(text)

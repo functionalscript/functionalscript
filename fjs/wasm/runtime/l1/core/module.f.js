@@ -281,6 +281,16 @@ const bigintPair = (x, y) => {
 const numbers = (a, b) => kind(a) === NUMBER && kind(b) === NUMBER
 
 /**
+ * Whether both operands are bigints: the second fast path of each
+ * arithmetic and relational operator, since a bigint too is its own
+ * primitive and its own numeric, so the native row answers what the
+ * general path would, without the conversions.
+ *
+ * @type {(a: unknown, b: unknown) => boolean}
+ */
+const bigints = (a, b) => kind(a) === BIGINT && kind(b) === BIGINT
+
+/**
  * Whether both operands are strings: the fast path of each relational
  * operator, which compares them by units as they are, since a string is
  * its own primitive.
@@ -299,6 +309,7 @@ const strings = (a, b) => kind(a) === STRING && kind(b) === STRING
 export const add = (a, b) => {
     if (numbers(a, b)) { return asNumber(a) + asNumber(b) }
     if (strings(a, b)) { return concat(a, b) }
+    if (bigints(a, b)) { return bigintAdd(a, b) }
     const pa = toPrimitive(a, false)
     const pb = toPrimitive(b, false)
     if (kind(pa) === STRING || kind(pb) === STRING) { return concat(toString(pa), toString(pb)) }
@@ -314,6 +325,7 @@ export const add = (a, b) => {
  */
 export const subtract = (a, b) => {
     if (numbers(a, b)) { return asNumber(a) - asNumber(b) }
+    if (bigints(a, b)) { return bigintSubtract(a, b) }
     const x = toNumeric(a)
     const y = toNumeric(b)
     return bigintPair(x, y) ? bigintSubtract(x, y) : asNumber(x) - asNumber(y)
@@ -326,6 +338,7 @@ export const subtract = (a, b) => {
  */
 export const multiply = (a, b) => {
     if (numbers(a, b)) { return asNumber(a) * asNumber(b) }
+    if (bigints(a, b)) { return bigintMultiply(a, b) }
     const x = toNumeric(a)
     const y = toNumeric(b)
     return bigintPair(x, y) ? bigintMultiply(x, y) : asNumber(x) * asNumber(y)
@@ -339,6 +352,7 @@ export const multiply = (a, b) => {
  */
 export const divide = (a, b) => {
     if (numbers(a, b)) { return asNumber(a) / asNumber(b) }
+    if (bigints(a, b)) { return bigintDivide(a, b) }
     const x = toNumeric(a)
     const y = toNumeric(b)
     return bigintPair(x, y) ? bigintDivide(x, y) : asNumber(x) / asNumber(y)
@@ -352,6 +366,7 @@ export const divide = (a, b) => {
  */
 export const remainder = (a, b) => {
     if (numbers(a, b)) { return numberRemainder(asNumber(a), asNumber(b)) }
+    if (bigints(a, b)) { return bigintRemainder(a, b) }
     const x = toNumeric(a)
     const y = toNumeric(b)
     return bigintPair(x, y) ? bigintRemainder(x, y) : numberRemainder(asNumber(x), asNumber(y))
@@ -399,6 +414,7 @@ export const exponentiate = (a, b) => {
  */
 export const shiftRight = (a, b) => {
     if (numbers(a, b)) { return numberShiftRight(asNumber(a), asNumber(b)) }
+    if (bigints(a, b)) { return bigintShiftRight(a, b) }
     const x = toNumeric(a)
     const y = toNumeric(b)
     return bigintPair(x, y) ? bigintShiftRight(x, y) : numberShiftRight(asNumber(x), asNumber(y))
@@ -412,6 +428,7 @@ export const shiftRight = (a, b) => {
  */
 export const bitwiseAnd = (a, b) => {
     if (numbers(a, b)) { return numberAnd(asNumber(a), asNumber(b)) }
+    if (bigints(a, b)) { return bigintAnd(a, b) }
     const x = toNumeric(a)
     const y = toNumeric(b)
     return bigintPair(x, y) ? bigintAnd(x, y) : numberAnd(asNumber(x), asNumber(y))
@@ -445,6 +462,7 @@ export const bigInt = v => {
  */
 export const bitwiseOr = (a, b) => {
     if (numbers(a, b)) { return numberOr(asNumber(a), asNumber(b)) }
+    if (bigints(a, b)) { return bigintOr(a, b) }
     const x = toNumeric(a)
     const y = toNumeric(b)
     return bigintPair(x, y) ? bigintOr(x, y) : numberOr(asNumber(x), asNumber(y))
@@ -458,6 +476,7 @@ export const bitwiseOr = (a, b) => {
  */
 export const bitwiseXor = (a, b) => {
     if (numbers(a, b)) { return numberXor(asNumber(a), asNumber(b)) }
+    if (bigints(a, b)) { return bigintXor(a, b) }
     const x = toNumeric(a)
     const y = toNumeric(b)
     return bigintPair(x, y) ? bigintXor(x, y) : numberXor(asNumber(x), asNumber(y))
@@ -472,6 +491,7 @@ export const bitwiseXor = (a, b) => {
  */
 export const shiftLeft = (a, b) => {
     if (numbers(a, b)) { return numberShiftLeft(asNumber(a), asNumber(b)) }
+    if (bigints(a, b)) { return bigintShiftRight(a, bigintNegate(b)) }
     const x = toNumeric(a)
     const y = toNumeric(b)
     return bigintPair(x, y) ? bigintShiftRight(x, bigintNegate(y)) : numberShiftLeft(asNumber(x), asNumber(y))
@@ -499,6 +519,7 @@ export const unsignedShiftRight = (a, b) => {
  */
 export const bitwiseNot = a => {
     if (kind(a) === NUMBER) { return numberXor(asNumber(a), -1) }
+    if (kind(a) === BIGINT) { return bigintNot(a) }
     const x = toNumeric(a)
     return kind(x) === BIGINT ? bigintNot(x) : numberXor(asNumber(x), -1)
 }
@@ -510,6 +531,7 @@ export const bitwiseNot = a => {
  */
 export const negate = a => {
     if (kind(a) === NUMBER) { return -asNumber(a) }
+    if (kind(a) === BIGINT) { return bigintNegate(a) }
     const x = toNumeric(a)
     return kind(x) === BIGINT ? bigintNegate(x) : -asNumber(x)
 }
@@ -545,6 +567,7 @@ const less = (a, b) => {
 export const lessThan = (a, b) => {
     if (numbers(a, b)) { return asNumber(a) < asNumber(b) }
     if (strings(a, b)) { return stringLess(a, b) }
+    if (bigints(a, b)) { return bigintLess(a, b) === 1 }
     const pa = toPrimitive(a, false)
     return less(pa, toPrimitive(b, false)) === 1
 }
@@ -557,6 +580,7 @@ export const lessThan = (a, b) => {
 export const greaterThan = (a, b) => {
     if (numbers(a, b)) { return asNumber(a) > asNumber(b) }
     if (strings(a, b)) { return stringLess(b, a) }
+    if (bigints(a, b)) { return bigintLess(b, a) === 1 }
     const pa = toPrimitive(a, false)
     return less(toPrimitive(b, false), pa) === 1
 }
@@ -569,6 +593,7 @@ export const greaterThan = (a, b) => {
 export const lessThanOrEqual = (a, b) => {
     if (numbers(a, b)) { return asNumber(a) <= asNumber(b) }
     if (strings(a, b)) { return !stringLess(b, a) }
+    if (bigints(a, b)) { return bigintLess(b, a) === 0 }
     const pa = toPrimitive(a, false)
     return less(toPrimitive(b, false), pa) === 0
 }
@@ -581,6 +606,7 @@ export const lessThanOrEqual = (a, b) => {
 export const greaterThanOrEqual = (a, b) => {
     if (numbers(a, b)) { return asNumber(a) >= asNumber(b) }
     if (strings(a, b)) { return !stringLess(a, b) }
+    if (bigints(a, b)) { return bigintLess(a, b) === 0 }
     const pa = toPrimitive(a, false)
     return less(pa, toPrimitive(b, false)) === 0
 }

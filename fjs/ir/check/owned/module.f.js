@@ -38,6 +38,10 @@
  *   so it needs no `dup` and no `drop`, and a parameter that owns its
  *   argument takes it. So is the name of an arm of a `match` that narrows
  *   its operand to copy variants.
+ * - **An address-free pack is plain** too: a short string or a short bigint
+ *   sealed from its bits ([`check/pack`](../pack/module.f.js)) holds no
+ *   block, so it is no leak where nothing drops it, a drop of it gives up
+ *   nothing, and a function that lends may answer it.
  * - **`release` takes its operand over**, as an `own` parameter does,
  *   and gives its bits, which are plain: the lifetime pass writes it in
  *   `self.drop(release(x))`, the drop of a counted type that the module
@@ -86,6 +90,7 @@ import { done, splitMap } from '../../split/module.f.js'
 import { equal, fieldName, isLocalName, isOwn, never } from '../../module.f.js'
 import { among, changedBetween, either, has, holding, inOrder, list, newSince, none, noRow, of, put, rowOf, take, without } from '../../names/module.f.js'
 import { holds, moduleView, signatureOf } from '../../view/module.f.js'
+import { shortBigintPack, stringPack } from '../pack/module.f.js'
 import { empty as noRefs } from '../../../types/ref_map/module.f.js'
 import { concat } from '../../../types/list/module.f.js'
 import { toArray } from '../../../types/list/alt/module.f.js'
@@ -778,6 +783,8 @@ const walk = (env, alive, [type, t], mode) => {
             if (r[1].owned === null || !holds(env.view)(type)) { return ok(out(r[1].owned, plain, r[1].exits)) }
             // but a slot function's lend seals the word that a slot holds, which the slot keeps owning (an op that holds a counted value is a seal)
             if (env.slot === 'lend' && isSlotRead(t[2][0])) { return ok(out(r[1].owned, rootless, r[1].exits)) }
+            // and an address-free pack holds no block, so nobody owns it
+            if (stringPack(t[2][0]) || shortBigintPack(t[2][0])) { return ok(out(r[1].owned, plain, r[1].exits)) }
             return mode === 'read' ? no(env, `${t[1]} answers an owned value that nothing takes over: bind it first`) : ok(out(r[1].owned, owned, r[1].exits))
         }
         case 'call': { return callTerm(walk, env, alive, type, mode, t[1], t[2], t[3]) }

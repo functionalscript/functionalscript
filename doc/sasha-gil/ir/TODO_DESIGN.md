@@ -190,7 +190,7 @@ The notes still say the answer is proposed.
 | An interface and its binding are not defined | interfaces as data in [`fjs/ir/l0`](../../../fjs/ir/l0/module.f.js), checked by the [checker](../../../fjs/ir/check/module.f.js); import form in the [emitter](../../../fjs/ir/wasm/module.f.js), with binding rule 3 for `push` | slice 3, [#3808](https://github.com/functionalscript/functionalscript/pull/3808); rule 3 in 6e, [#3887](https://github.com/functionalscript/functionalscript/pull/3887) |
 | A builder cannot be abandoned | the linear kind: Containers' `builder` names no `dup` or `drop`, and is sealed on every path; a throw or trap leaves it to the host's `recover` | 6e, [#3887](https://github.com/functionalscript/functionalscript/pull/3887); `recover` in 7a, [#3896](https://github.com/functionalscript/functionalscript/pull/3896) |
 | `dup` and `drop` have no signature | an interface names each counted type's `dup` and `drop`, the checker refuses one that does not borrow and answer the type, or own it and answer `unit`, and a `dup` answers its argument's type | 6a, [#3856](https://github.com/functionalscript/functionalscript/pull/3856) |
-| A lazy definition | the lowering refuses it: "a lazy definition is not in this slice" | slice 2, [#3807](https://github.com/functionalscript/functionalscript/pull/3807) |
+| A lazy definition | first refused (slice 2, [#3807](https://github.com/functionalscript/functionalscript/pull/3807)); now a pass over the FAST evaluates it where a path first reads it | [`fjs/ir/from_fast/lazies`](../../../fjs/ir/from_fast/lazies/module.f.js) |
 
 ## Words that mean two things
 
