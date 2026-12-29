@@ -152,8 +152,11 @@ export type _Pieces = {
     readonly tableValues: readonly string[]
     /** Each function's text, by its name. */
     readonly bodies: readonly (readonly [string, string])[]
-    /** The names of the functions hinted `units`, whose bodies every unit has. */
-    readonly shared: readonly string[]
+    /**
+     * The functions hinted `units`, whose bodies every unit has, by their names, where the module is emitted as units:
+     * with each the function of external linkage that calls it, where the module exports it.
+     */
+    readonly shared: readonly (readonly [string, readonly string[]])[]
     readonly start: string
     /** `fjs_init`, where the module has constants. */
     readonly init: readonly string[]
