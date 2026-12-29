@@ -9,7 +9,8 @@ import type { OrderedMap } from '../../../types/ordered_map/types.ts'
 import type { RefMap } from '../../../types/ref_map/types.ts'
 import type { Names, Row } from '../../names/types.ts'
 import type { Result } from '../../../types/result/types.ts'
-import type { Interface, Signature, Slot, Type, Typed } from '../../types.ts'
+import type { Slot, Type, Typed } from '../../types.ts'
+import type { View } from '../../view/types.ts'
 
 /**
  * A value as the check sees it: of a type that holds no sealed value; owned,
@@ -89,8 +90,7 @@ export type _Seq = {
 export type _Env = {
     readonly name: string
     readonly result: Type
-    readonly functions: OrderedMap<Signature>
-    readonly imports: OrderedMap<Interface>
+    readonly view: View
     readonly locals: OrderedMap<_Local>
     readonly labels: OrderedMap<_Label>
     /** The slot mark of the function whose body the term is in, `null` in any other function and in a constant. */
