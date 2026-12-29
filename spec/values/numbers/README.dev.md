@@ -56,7 +56,7 @@ These stay an operation:
 No other operator folds, even over numbers: `~1` and `1 + 2` stay nodes, and
 `-1 * 2` multiplies the leaf `-1`.
 
-The EDAG and FunctionalScript outputs keep an unfolded negation as code
+The EDAG output keeps an unfolded negation as code
 ([output](../../command-line/output/README.md)).
 
 ### History

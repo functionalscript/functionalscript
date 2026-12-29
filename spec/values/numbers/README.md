@@ -154,12 +154,11 @@ here:
 !!1        // two logical nots
 ```
 
-## Negation in Value Outputs
+### Negating Other Values
 
-A `.json` or DataJS output computes a negation using JavaScript's coercion
-rules. A `bigint` stays a `bigint`, any other primitive
-converts to a number, and an array or an object first goes through
-`ToPrimitive`:
+Unary minus converts its operand as JavaScript does: a `bigint` stays a
+`bigint`, any other primitive converts to a number, and an array or an object
+first goes through `ToPrimitive`:
 
 | Expression | Value |
 |------------|-------|
@@ -171,7 +170,6 @@ converts to a number, and an array or an object first goes through
 | `-{}` | `NaN` |
 
 Own `valueOf` or `toString` functions take part in that conversion and can fail.
-DataJS writes every result.
 
 ## Examples
 
