@@ -35,8 +35,8 @@ integers in the IR. The default runtime now covers the arithmetic rows. See the 
   and decimal digit removal rules. The ends are scaled by a power of ten in
   128 bits; where its error hides an end, this implementation uses exact decimal
   scaling in a bounded scratch buffer in place of the reference cached
-  multipliers. It trades extra arithmetic for a exact decimal
-  scaling shared with parsing. Normal powers of two above the smallest normal
+  multipliers. The parser uses the same powers and
+  the same exact scaling. Normal powers of two above the smallest normal
   have a closer lower neighbor. Even significands own midpoint ties.
   Round to the nearest admissible shortest decimal, breaking ties to
   even, then use ECMAScript notation. NaN and infinities are fixed text.
