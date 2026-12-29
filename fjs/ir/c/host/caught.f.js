@@ -56,8 +56,9 @@ const child = (command, args, cwd) => {
     const started = history(spawn(command, args, { stdio: 'inherit', ...(cwd === undefined ? {} : { cwd }) }))
     const waited = historyStep(started, childWait)
     // a second wait answers what the first did
-    const again = step(waited, ([first, c]) => mapStep(childWait(c), second => `${text(first)} ${text(second)}`))
-    return resultStep(again, r => pureOk(r[0] === 'ok' ? r[1] : errorMessage(r[1])))
+    const again = historyStep(waited, (_, c) => childWait(c))
+    const said = mapStep(again, ([second, first]) => `${text(first)} ${text(second)}`)
+    return resultStep(said, r => pureOk(r[0] === 'ok' ? r[1] : errorMessage(r[1])))
 }
 
 /** @type {NodeProgram} */
