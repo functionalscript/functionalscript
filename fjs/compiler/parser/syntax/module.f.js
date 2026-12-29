@@ -53,6 +53,7 @@ import { assignmentOperators, prefixLayer } from '../../ast/module.f.js'
 import { mapping, parser } from '../../../ebnf/ll1/module.f.js'
 import { entry as ownEntry, hasEntry } from '../../../types/object/entry/module.f.js'
 import { fromValues, has as setHas } from '../../../types/set/module.f.js'
+import { fromString } from '../../../types/number/from_string/module.f.js'
 import {
     arrayExpressionStatement, arrayStatementValue, statementContinuations, binaryOpTag, body, bodyNameStatement, constStatement, constructorCallee, newExpression, newExpressionStatement, module, eagerTail, importBinding, importBindings,
     importStatement, item, lastStatement, letStatement, elements, entries, entry, loopElse, loopStatement, member, moduleStatement, parameterNames, parenItems, symbolsOf, template, terminator, unary, unaryOperand, value, values,
@@ -300,7 +301,7 @@ export const _primitiveOf = ([tag, leaf]) => {
         case 'Infinity': { return Infinity }
         case 'number': {
             assert(token.kind === 'number')
-            return Number(token.value.replaceAll('_', ''))
+            return fromString(token.value.replaceAll('_', ''))
         }
         case 'string': {
             assert(token.kind === 'string')

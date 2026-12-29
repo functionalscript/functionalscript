@@ -21,6 +21,7 @@ import { identityAnalysis } from '../../analysis/module.f.js'
 import { arrow, isStatic, staticText } from '../../module.f.js'
 import { ownBodies } from '../../value/function/module.f.js'
 import { call } from '../call/module.f.js'
+import { toNumber as primitiveToNumber } from '../primitive/module.f.js'
 
 /**
  * The text of a function written out as EDAG, a reference map as the
@@ -114,9 +115,7 @@ export const toString = (value, invoke) => {
 /** Abstract ToNumber rejects bigint after ordinary conversion. @type {(value: Value, invoke: Invoke) => Result<number, Value>} */
 export const toNumber = (value, invoke) => {
     const result = toPrimitive(value, 'number', invoke)
-    if (result[0] === 'error') { return result }
-    const primitive = result[1]
-    return typeof primitive === 'bigint' ? error(undefined) : ok(Number(primitive))
+    return result[0] === 'error' ? result : primitiveToNumber(result[1])
 }
 
 /** ToIntegerOrInfinity of a number ToNumber has answered: truncated, with `NaN` and `-0` as `0`. @type {(value: number) => number} */
