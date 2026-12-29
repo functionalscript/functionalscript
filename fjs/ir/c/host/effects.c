@@ -5,9 +5,12 @@
 #include <fcntl.h>
 #include <limits.h>
 #include <poll.h>
+#include <pwd.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/random.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
 #include "copies.h"
 #include "effects.h"
@@ -18,6 +21,8 @@
 #define FJS_FALSE UINT64_C(0x7ff0000000000010)
 /* The most bytes of one `Vec`, fjs/types/bit_vec's `maxVecBytes`. */
 #define FJS_MAX_VEC_BYTES 131072
+/* The largest offset of a read, fjs/effects/node's `maxOffset`. */
+#define FJS_MAX_OFFSET 9007199254740991.0
 
 /* A growable run of bytes, which a command reads or a string's UTF-8 fills. */
 typedef struct { uint8_t *p; size_t n, cap; } fjshost_bytes;
@@ -282,8 +287,8 @@ static uint64_t fjshost_io_error(const char *code, const char *message) {
     return fjshost_result("error", fjs_array(2, tagged));
 }
 
-/* The `IoError` of the errno `e` that `syscall` left, of the path `path` or, where it is NULL, of an open file. An errno that has no row ends the run. */
-static uint64_t fjshost_errno_error(int e, const char *syscall, const char *path) {
+/* The `IoError` of the errno `e` that `syscall` left, of the path `path` or, where it is NULL, of an open file, and of the path `to` where the call takes two. An errno that has no row ends the run. */
+static uint64_t fjshost_errno_error2(int e, const char *syscall, const char *path, const char *to) {
     size_t k = 0, count = sizeof fjshost_errnos / sizeof *fjshost_errnos;
     while (k < count && fjshost_errnos[k].number != e) { k++; }
     if (k == count) {
@@ -291,15 +296,19 @@ static uint64_t fjshost_errno_error(int e, const char *syscall, const char *path
         fjs_fail("effects: an error of the system that the C host has no name for");
     }
     const char *code = fjshost_errnos[k].name, *text = fjshost_errnos[k].text;
-    size_t n = strlen(code) + strlen(text) + strlen(syscall) + (path == NULL ? 0 : strlen(path)) + 16;
+    size_t n = strlen(code) + strlen(text) + strlen(syscall) + (path == NULL ? 0 : strlen(path)) + (to == NULL ? 0 : strlen(to)) + 24;
     char *m = malloc(n);
     if (m == NULL) { fjs_fail("effects: out of memory"); }
     if (path == NULL) { snprintf(m, n, "%s: %s, %s", code, text, syscall); }
-    else { snprintf(m, n, "%s: %s, %s '%s'", code, text, syscall, path); }
+    else if (to == NULL) { snprintf(m, n, "%s: %s, %s '%s'", code, text, syscall, path); }
+    else { snprintf(m, n, "%s: %s, %s '%s' -> '%s'", code, text, syscall, path, to); }
     uint64_t r = fjshost_io_error(code, m);
     free(m);
     return r;
 }
+
+/* `fjshost_errno_error2` of a call that takes one path at most. */
+static uint64_t fjshost_errno_error(int e, const char *syscall, const char *path) { return fjshost_errno_error2(e, syscall, path, NULL); }
 
 /* An error with a message and no code, as `toIoError` makes of an `Error` that has none. */
 static uint64_t fjshost_message_error(const char *message) {
@@ -561,6 +570,138 @@ static uint64_t fjshost_command_rm(uint64_t payload) {
     return r;
 }
 
+/* `rename(src, dst)`: a file or a directory given another name, in place of a file that had it. */
+static uint64_t fjshost_command_rename(uint64_t payload) {
+    char *src = fjshost_item_utf8(payload, 0, "effects: rename takes a path"), *dst = fjshost_item_utf8(payload, 1, "effects: rename takes two paths");
+    uint64_t r = rename(src, dst) == 0 ? fjshost_ok(FJS_UNDEFINED) : fjshost_errno_error2(errno, "rename", src, dst);
+    free(dst);
+    free(src);
+    return r;
+}
+
+/* `access(path)`: whether something is at the path, as an error where nothing is. */
+static uint64_t fjshost_command_access(uint64_t payload) {
+    char *path = fjshost_item_utf8(payload, 0, "effects: access takes a path");
+    uint64_t r = access(path, F_OK) == 0 ? fjshost_ok(FJS_UNDEFINED) : fjshost_errno_error(errno, "access", path);
+    free(path);
+    return r;
+}
+
+/* `stat(path)`: the size and the kind of what the path names, a link followed. */
+static uint64_t fjshost_command_stat(uint64_t payload) {
+    char *path = fjshost_item_utf8(payload, 0, "effects: stat takes a path");
+    struct stat st;
+    uint64_t r;
+    if (stat(path, &st) != 0) {
+        r = fjshost_errno_error(errno, "stat", path);
+    } else {
+        const char *keys[3] = { "size", "isFile", "isDirectory" };
+        uint64_t values[3] = { fjs_number((double)st.st_size), S_ISREG(st.st_mode) ? FJS_TRUE : FJS_FALSE, S_ISDIR(st.st_mode) ? FJS_TRUE : FJS_FALSE };
+        r = fjshost_ok(fjs_object(3, keys, values));
+    }
+    free(path);
+    return r;
+}
+
+/*
+ * `readBytes(path, offset, size)`: the bytes at the offset, fewer than
+ * `size` only where the file ends. A window that Node's runner refuses ends
+ * the run: one that is no whole count of bytes, or past the bounds.
+ */
+static uint64_t fjshost_command_read_bytes(uint64_t payload) {
+    char *path = fjshost_item_utf8(payload, 0, "effects: readBytes takes a path");
+    double offset = fjshost_item_number(payload, 1, "effects: readBytes takes an offset"), size = fjshost_item_number(payload, 2, "effects: readBytes takes a size");
+    if (!(offset >= 0 && offset <= FJS_MAX_OFFSET) || offset != (double)(off_t)offset) { fjs_fail("effects: readBytes takes an offset of a whole count of bytes"); }
+    if (!(size >= 0 && size <= FJS_MAX_VEC_BYTES) || size != (double)(size_t)size) { fjs_fail("effects: readBytes takes a size of a whole count of bytes, no more than a Vec holds"); }
+    int fd = open(path, O_RDONLY);
+    uint64_t r;
+    if (fd < 0) { r = fjshost_errno_error(errno, "open", path); free(path); return r; }
+    free(path);
+    static uint8_t chunk[FJS_MAX_VEC_BYTES];
+    size_t n = 0, most = (size_t)size;
+    while (n < most) {
+        ssize_t got = pread(fd, chunk + n, most - n, (off_t)offset + (off_t)n);
+        if (got < 0) {
+            if (errno == EINTR) { continue; }
+            r = fjshost_errno_error(errno, "read", NULL);
+            close(fd);
+            return r;
+        }
+        if (got == 0) { break; }
+        n += (size_t)got;
+    }
+    return fjshost_close(fd) != 0 ? fjshost_errno_error(errno, "close", NULL) : fjshost_ok(fjshost_vec(chunk, n));
+}
+
+/* Opens a file to write that is not there yet, whatever has its name: Node's `wx`. */
+static int fjshost_open_exclusive(const char *path) { return open(path, O_WRONLY | O_CREAT | O_EXCL | O_TRUNC, 0666); }
+
+/* `createExclusive(path)`: an empty file made, refused where the name is taken. */
+static uint64_t fjshost_command_create_exclusive(uint64_t payload) {
+    char *path = fjshost_item_utf8(payload, 0, "effects: createExclusive takes a path");
+    int ok, fd = fjshost_open_exclusive(path);
+    uint64_t r = fd < 0 ? fjshost_errno_error(errno, "open", path) : fjshost_written(fd, 0, &ok);
+    free(path);
+    return r;
+}
+
+/* `writeExclusive(path, data)`: a file made of the bytes of each `Vec` of `data` through one open, refused where the name is taken. A write that fails removes the file; a close that fails leaves it, as Node's runner does. */
+static uint64_t fjshost_command_write_exclusive(uint64_t payload) {
+    char *path = fjshost_item_utf8(payload, 0, "effects: writeExclusive takes a path");
+    uint64_t data = fjshost_item(payload, 1);
+    if (fjs_kind(data) != 2) { fjs_fail("effects: writeExclusive takes an array of Vecs"); }
+    int fd = fjshost_open_exclusive(path);
+    uint64_t r;
+    if (fd < 0) {
+        r = fjshost_errno_error(errno, "open", path);
+    } else {
+        int failed = 0;
+        for (uint32_t k = 0, n = fjsx_any_2e_length(data); k < n && failed == 0; k++) {
+            uint64_t v = fjshost_item(data, k);
+            fjshost_bytes b = fjshost_vec_bytes(v);
+            fjsx_any_2e_forget(v);
+            if (fjshost_write_all(fd, b.p, b.n, -1) != 0) { failed = errno; }
+            free(b.p);
+        }
+        if (fjshost_close(fd) != 0) { r = fjshost_errno_error(errno, "close", NULL); }
+        else if (failed != 0) { unlink(path); r = fjshost_errno_error(failed, "write", NULL); }
+        else { r = fjshost_ok(FJS_UNDEFINED); }
+    }
+    fjsx_any_2e_forget(data);
+    free(path);
+    return r;
+}
+
+/* `now()`: the milliseconds since the epoch, a whole count, as `Date.now` has it. */
+static uint64_t fjshost_command_now(void) {
+    struct timespec t;
+    if (clock_gettime(CLOCK_REALTIME, &t) != 0) { fjs_fail("effects: no clock"); }
+    return fjshost_ok(fjs_number((double)((int64_t)t.tv_sec * 1000 + t.tv_nsec / 1000000)));
+}
+
+/* `randomInt()`: 32 bits of the system's secure generator. */
+static uint64_t fjshost_command_random_int(void) {
+    uint32_t x;
+    if (getentropy(&x, sizeof x) != 0) { fjs_fail("effects: no random bits"); }
+    return fjshost_ok(fjs_number(x));
+}
+
+/* `homedir()`: `HOME`, an empty one too, or else the directory that the system has for the user, as Node's `os.homedir`, with `\\` as `/`. */
+static uint64_t fjshost_command_homedir(void) {
+    const char *home = getenv("HOME");
+    if (home == NULL) {
+        const struct passwd *user = getpwuid(getuid());
+        if (user == NULL) { fjs_fail("effects: a user of no home directory"); }
+        home = user->pw_dir;
+    }
+    char *p = strdup(home);
+    if (p == NULL) { fjs_fail("effects: out of memory"); }
+    for (char *q = p; *q != 0; q++) { if (*q == '\\') { *q = '/'; } }
+    uint64_t r = fjshost_ok(fjs_string_utf8(p));
+    free(p);
+    return r;
+}
+
 /* The path `p`, whose first `base` bytes are its root, with its empty and dot segments folded: `..` leaves no root, and no slash ends it. */
 static char *fjshost_fold(const char *p, size_t base) {
     size_t n = strlen(p), o = base, k = base;
@@ -600,8 +741,8 @@ static char *fjshost_normalize(const char *path) {
     return r;
 }
 
-/* A directory's entry: its name, and whether it is a file and whether a directory, a link not followed. */
-typedef struct { char *name; int file, directory; } fjshost_dirent;
+/* A directory's entry: its name, and whether it is a file, a directory or a link, which is not followed. */
+typedef struct { char *name; int file, directory, link; } fjshost_dirent;
 
 /*
  * The order of Node's runner: that of the names' UTF-8, what is not
@@ -635,7 +776,7 @@ static unsigned char fjshost_entry_type(const char *path, const struct dirent *e
     struct stat st;
     if (lstat(full, &st) != 0) { fjs_fail("effects: readdir cannot tell the type of an entry"); }
     free(full);
-    return S_ISREG(st.st_mode) ? DT_REG : S_ISDIR(st.st_mode) ? DT_DIR : DT_UNKNOWN;
+    return S_ISREG(st.st_mode) ? DT_REG : S_ISDIR(st.st_mode) ? DT_DIR : S_ISLNK(st.st_mode) ? DT_LNK : DT_UNKNOWN;
 }
 
 /* The next entry of an open directory, or NULL: with errno 0 at its end, else the errno that stopped the read. */
@@ -644,56 +785,118 @@ static struct dirent *fjshost_next_entry(DIR *d) {
     return readdir(d);
 }
 
-/* `readdir(path, options)`: the entries of one directory, in the order of their names; `recursive` is refused. */
-static uint64_t fjshost_command_readdir(uint64_t payload) {
-    char *path = fjshost_item_utf8(payload, 0, "effects: readdir takes a path");
-    uint64_t options = fjshost_item(payload, 1);
-    uint64_t recursive = fjshost_field(options, "recursive");
-    fjsx_any_2e_forget(options);
-    if (recursive == FJS_TRUE) { fjs_fail("effects: a recursive readdir is not in the C host yet"); }
+/* Reads the entries of the directory `path` into `*entries`, `*n` of them, in the order of their names: 0, or the errno that stopped it, with nothing to free. */
+static int fjshost_entries(const char *path, fjshost_dirent **entries, size_t *n) {
+    *entries = NULL;
+    *n = 0;
     DIR *d = opendir(path);
-    uint64_t r;
-    if (d == NULL) { r = fjshost_errno_error(errno, "scandir", path); free(path); return r; }
-    fjshost_dirent *entries = NULL;
-    size_t n = 0, cap = 0;
+    if (d == NULL) { return errno; }
+    fjshost_dirent *list = NULL;
+    size_t count = 0, cap = 0;
     for (struct dirent *e = fjshost_next_entry(d); e != NULL; e = fjshost_next_entry(d)) {
         if (strcmp(e->d_name, ".") == 0 || strcmp(e->d_name, "..") == 0) { continue; }
         unsigned char type = fjshost_entry_type(path, e);
-        if (n == cap) {
+        if (count == cap) {
             cap = cap == 0 ? 16 : cap * 2;
-            entries = realloc(entries, cap * sizeof *entries);
-            if (entries == NULL) { fjs_fail("effects: out of memory"); }
+            list = realloc(list, cap * sizeof *list);
+            if (list == NULL) { fjs_fail("effects: out of memory"); }
         }
-        entries[n].name = strdup(e->d_name);
-        if (entries[n].name == NULL) { fjs_fail("effects: out of memory"); }
-        entries[n].file = type == DT_REG;
-        entries[n].directory = type == DT_DIR;
-        n++;
+        list[count].name = strdup(e->d_name);
+        if (list[count].name == NULL) { fjs_fail("effects: out of memory"); }
+        list[count].file = type == DT_REG;
+        list[count].directory = type == DT_DIR;
+        list[count].link = type == DT_LNK;
+        count++;
     }
     int failed = errno;
     closedir(d);
     if (failed != 0) {
-        for (size_t k = 0; k < n; k++) { free(entries[k].name); }
+        for (size_t k = 0; k < count; k++) { free(list[k].name); }
+        free(list);
+        return failed;
+    }
+    if (count > 0) { qsort(list, count, sizeof *list, fjshost_name_order); }
+    *entries = list;
+    *n = count;
+    return 0;
+}
+
+/* The path of the entry `name` of the directory `path`, as Node's recursive `readdir` joins the two: a slash between them unless `path` ends in one. */
+static char *fjshost_join(const char *path, const char *name) {
+    size_t n = strlen(path) + strlen(name) + 2;
+    char *joined = malloc(n);
+    if (joined == NULL) { fjs_fail("effects: out of memory"); }
+    snprintf(joined, n, path[strlen(path) - 1] == '/' ? "%s%s" : "%s/%s", path, name);
+    return joined;
+}
+
+/* Whether what the path `path` names, a link followed, is a directory. */
+static int fjshost_leads_to_directory(const char *path) {
+    struct stat st;
+    return stat(path, &st) == 0 && S_ISDIR(st.st_mode);
+}
+
+/*
+ * `readdir(path, { recursive? })`: the entries of a directory, in the order
+ * of their names, and, recursive, then those of the directories in it, one
+ * depth after another, which is the order of Node's runner
+ * (`_orderDirents`). Node reads what a link to a directory leads to as well,
+ * so a link to a directory above it is read until the system says `ELOOP`.
+ */
+static uint64_t fjshost_command_readdir(uint64_t payload) {
+    char *path = fjshost_item_utf8(payload, 0, "effects: readdir takes a path");
+    uint64_t options = fjshost_item(payload, 1);
+    int recursive = fjshost_field(options, "recursive") == FJS_TRUE;
+    fjsx_any_2e_forget(options);
+    // the directories to read, the ones before `next` read: each depth is met in the order in which it is read
+    char **directories = malloc(sizeof *directories);
+    if (directories == NULL) { fjs_fail("effects: out of memory"); }
+    directories[0] = path;
+    size_t next = 0, met = 1, room = 1, n = 0, cap = 0;
+    uint64_t *items = NULL;
+    int failed = 0;
+    while (failed == 0 && next < met) {
+        const char *directory = directories[next];
+        fjshost_dirent *entries;
+        size_t count;
+        failed = fjshost_entries(directory, &entries, &count);
+        if (failed != 0) { break; }
+        next++;
+        if (n + count > cap) {
+            cap = 2 * (n + count);
+            items = realloc(items, cap * sizeof *items);
+            if (items == NULL) { fjs_fail("effects: out of memory"); }
+        }
+        char *parent = fjshost_normalize(directory);
+        for (size_t k = 0; k < count; k++) {
+            const char *keys[4] = { "name", "parentPath", "isFile", "isDirectory" };
+            uint64_t values[4] = { fjs_string_utf8(entries[k].name), fjs_string_utf8(parent), entries[k].file ? FJS_TRUE : FJS_FALSE, entries[k].directory ? FJS_TRUE : FJS_FALSE };
+            items[n++] = fjs_object(4, keys, values);
+            char *below = recursive && (entries[k].directory || entries[k].link) ? fjshost_join(directory, entries[k].name) : NULL;
+            if (below != NULL && !entries[k].directory && !fjshost_leads_to_directory(below)) { free(below); below = NULL; }
+            if (below != NULL) {
+                if (met == room) {
+                    room *= 2;
+                    directories = realloc(directories, room * sizeof *directories);
+                    if (directories == NULL) { fjs_fail("effects: out of memory"); }
+                }
+                directories[met++] = below;
+            }
+            free(entries[k].name);
+        }
+        free(parent);
         free(entries);
-        r = fjshost_errno_error(failed, "scandir", path);
-        free(path);
-        return r;
     }
-    qsort(entries, n, sizeof *entries, fjshost_name_order);
-    char *parent = fjshost_normalize(path);
-    uint64_t *items = malloc((n + 1) * sizeof *items);
-    if (items == NULL) { fjs_fail("effects: out of memory"); }
-    for (size_t k = 0; k < n; k++) {
-        const char *keys[4] = { "name", "parentPath", "isFile", "isDirectory" };
-        uint64_t values[4] = { fjs_string_utf8(entries[k].name), fjs_string_utf8(parent), entries[k].file ? FJS_TRUE : FJS_FALSE, entries[k].directory ? FJS_TRUE : FJS_FALSE };
-        items[k] = fjs_object(4, keys, values);
-        free(entries[k].name);
+    uint64_t r;
+    if (failed != 0) {
+        r = fjshost_errno_error(failed, "scandir", directories[next]);
+        for (size_t k = 0; k < n; k++) { fjsx_any_2e_forget(items[k]); }
+    } else {
+        r = fjshost_ok(fjs_array((uint32_t)n, items));
     }
-    r = fjshost_ok(fjs_array((uint32_t)n, items));
+    for (size_t k = 0; k < met; k++) { free(directories[k]); }
+    free(directories);
     free(items);
-    free(entries);
-    free(parent);
-    free(path);
     return r;
 }
 
@@ -948,6 +1151,15 @@ static uint64_t fjshost_perform(uint64_t command, uint64_t payload) {
     if (fjshost_is(command, "writeBytes")) { return fjshost_command_write_bytes(payload); }
     if (fjshost_is(command, "rm")) { return fjshost_command_rm(payload); }
     if (fjshost_is(command, "mkdir")) { return fjshost_command_mkdir(payload); }
+    if (fjshost_is(command, "rename")) { return fjshost_command_rename(payload); }
+    if (fjshost_is(command, "access")) { return fjshost_command_access(payload); }
+    if (fjshost_is(command, "stat")) { return fjshost_command_stat(payload); }
+    if (fjshost_is(command, "readBytes")) { return fjshost_command_read_bytes(payload); }
+    if (fjshost_is(command, "createExclusive")) { return fjshost_command_create_exclusive(payload); }
+    if (fjshost_is(command, "writeExclusive")) { return fjshost_command_write_exclusive(payload); }
+    if (fjshost_is(command, "now")) { return fjshost_command_now(); }
+    if (fjshost_is(command, "randomInt")) { return fjshost_command_random_int(); }
+    if (fjshost_is(command, "homedir")) { return fjshost_command_homedir(); }
     if (fjshost_is(command, "resolveFileModule")) { return fjshost_command_resolve(payload); }
     if (fjshost_is(command, "reach")) { return fjshost_command_reach(payload); }
     if (fjshost_is(command, "parallel")) { return fjshost_command_parallel(payload); }

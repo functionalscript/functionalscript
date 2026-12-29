@@ -483,7 +483,10 @@ ones that the compile of `fjs/stable.f.js` performs on Node, counted on
 29, `mkdir` and `writeFile` once), and `write`, `readFile` and `readdir`,
 which a CLI writes to its streams with and the proof uses; `all` runs its
 effects in turn. Each is a POSIX call and fails as Node's runner does, with
-Node's code and message (libuv's words for the common errors). A command
+Node's code and message (libuv's words for the common errors). On
+2026-12-28 the host gained the commands of `fjs-preview cas`: `readBytes`,
+`access`, `stat`, `rename`, `createExclusive`, `writeExclusive`, `now`,
+`randomInt`, `homedir` and a recursive `readdir`. A command
 that the host lacks fails the run rather than answer `NotImplemented`. A
 continuation is called through `any.host_call`, and each step gives back
 the one before it as soon as the next starts, as the WASM runner's steps do
