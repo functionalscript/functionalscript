@@ -50,18 +50,32 @@ const ended = (command, args) => {
 }
 
 /**
+ * What `make` is told of the compiler, for a program that runs once: no LTO,
+ * which takes longer than most such runs, and the most optimization that adds
+ * little to the compiling, `-O2` of clang and `-O1` of another. `CC` in the
+ * environment picks the compiler, else it is clang where there is one, and
+ * else `cc`. `make` reads the `$(...)`, and its file sets `CLANG`.
+ *
+ * @type {(env: Parameters<NodeProgram>[0]['env']) => readonly string[]}
+ */
+const compiler = ({ CC }) => [
+    ...(CC === undefined ? ['CC=$(if $(shell command -v clang 2>/dev/null),clang,cc)'] : []),
+    'LTO=',
+    'CFLAGS=$(if $(CLANG),-O2,-O1)',
+]
+
+/**
  * Builds the module `text` in the directory of `name` and runs it with
- * `args`: the exit code of the program. The C is compiled for a program that
- * runs once: at `-O1`, without LTO, which takes longer than most such runs.
+ * `args`: the exit code of the program.
  *
  * @type {(name: string, text: string, options: Parameters<NodeProgram>[0], args: readonly string[]) => Effect<NodeOp, number, IoChannel>}
  */
-const executed = (name, text, { packageRoot }, args) => {
+const executed = (name, text, { packageRoot, env }, args) => {
     const output = `${directory}/${name}`, input = `${output}/entry.f.js`
     const made = step(mkdir(output, { recursive: true }), () => writeUtf8File(input, text))
     const c = step(made, () => written({ ...defaults, input, output }))
     const jobs = step(c, () => availableParallelism())
-    const compiled = step(jobs, n => ended('make', ['-s', '-C', output, `-j${n}`, 'LTO=', 'CFLAGS=-O1']))
+    const compiled = step(jobs, n => ended('make', ['-s', '-C', output, `-j${n}`, ...compiler(env)]))
     return step(compiled, code => code !== 0 ? refused(`make: exit code ${code}`)
         // the program's package root is this command's, not the working directory
         : ended('env', [`FJS_PACKAGE_ROOT=${packageRoot}`, `${output}/program`, ...args]))
@@ -141,7 +155,7 @@ export const commands = [
         description: 'Run the proofs under the working directory as a native program',
         usage: 'fjs-ir test',
         examples: ['fjs-ir test'],
-        note: 'Takes make and a C compiler, CC in the environment or cc. The program is built in .fjs-ir/test.',
+        note: 'Takes make and a C compiler: CC in the environment, or clang, or cc. The program is built in .fjs-ir/test.',
         docs: 'fjs/ir/README.md',
         handler: test,
     },
@@ -150,7 +164,7 @@ export const commands = [
         description: 'Run the `main` program or command table a FunctionalScript module exports, as a native program',
         usage: 'fjs-ir run <module> [args...]',
         examples: ['fjs-ir run ./fjs/website/module.f.js'],
-        note: 'Takes make and a C compiler, CC in the environment or cc. The program is built in .fjs-ir/run.',
+        note: 'Takes make and a C compiler: CC in the environment, or clang, or cc. The program is built in .fjs-ir/run.',
         docs: 'fjs/ir/README.md',
         handler: run,
     },
