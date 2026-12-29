@@ -10,7 +10,7 @@
 import { assert, assertEq, assertError, assertOk } from '../../asserts/module.f.js'
 import { generate } from '../../types/array/module.f.js'
 import { any } from '../l0/module.f.js'
-import { signature, u } from '../module.f.js'
+import { f64, signature, u } from '../module.f.js'
 import { print } from '../print/module.f.js'
 import { linkAlone, lower } from './module.f.js'
 import { programRuntime } from './stand_in.f.js'
@@ -69,6 +69,14 @@ export const proof = {
         const plain = print(assertOk(over({ f: signature([['v', any]], any) }, plainText, runtime)))
         assert(plain.includes('Arrays.array_begin(') && !plain.includes('Containers.begin_array('))
     },
+    // Outside a program, a literal of a value of `any` and a float is an object where it makes that value, and a record
+    // where it only reads it.
+    made: () => {
+        const made = print(assertOk(over({ f: signature([['v', any]], any) }, 'export const f = v => ({ a: [v], b: 1 })', runtime)))
+        assert(made.includes('Arrays.object_push('))
+        const read = print(assertOk(over({ f: signature([['v', any]], f64) }, 'export const f = v => { const r = { a: v, b: 1 }; return r.b }', runtime)))
+        assert(!read.includes('Arrays.object_push('))
+    },
     // A program makes its function values in the IR heap by default, through Any's module that holds them: a
     // closure's frame is the IR heap's array, which its code reads through Any's `frame`. No code is wrapped or
     // bracketed for a copy of the host's (S2): the host calls a function of the IR heap through `any.host_call` and
@@ -116,6 +124,9 @@ export const proof = {
         // one whose value no value of `any` boxes stays a record, which the array around it refuses
         assertEq(assertError(over({ f: signature([['a', u(32)]], any) }, 'export const f = a => [{ a }]', programRuntime)),
             'f: an item of an array is a value of any, and item 0 is { a: u(32) }')
+        // so does a literal longer than a row
+        assert(assertError(over({ f: signature([['a', u(32)]], any) }, `export const f = a => [{ a, ${generate(200, i => `k${i}: 1`).join(', ')} }]`, programRuntime))
+            .startsWith('f: an item of an array is a value of any, and item 0 is { a: u(32), '))
         // with no D1, a record that a function reads is the object that its literal is
         assertOk(over({}, "const c = { kind: 'function', index: 0 }\nexport const f = o => [c, o]", { ...programRuntime, d1: false }))
         // a value that no value of `any` boxes is refused, as in a function
