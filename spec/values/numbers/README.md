@@ -108,23 +108,16 @@ or shadow them, so each denotes its value wherever a value stands.
 
 ## One `NaN`
 
-**FunctionalScript has one `NaN`.** IEEE 754 gives a `NaN` a sign and a payload,
-and a JavaScript program can read them, through a typed array or a `DataView`,
-which FunctionalScript has none of. Nothing else tells two `NaN`s apart: every
-operator, coercion and comparison treats each the same, `Object.is` included, and
-each is written as the word `NaN`.
-
-So a `NaN`'s bits are not serializable data, hence not an observation and not a
-compatibility question ([principles](../../principles/compatibility/README.md)). Every `NaN` is
-the one value, and a writer may spell them all as one: the Rust writer spells
-each as the quiet `NaN` with an empty payload.
+FunctionalScript treats all `NaN` representations as a single value. The sign and
+payload of an IEEE 754 `NaN` are not observable in FunctionalScript: JavaScript
+reads them only through typed arrays and `DataView`, which FunctionalScript does
+not have.
 
 ## Negative Numbers
 
 The `-` is the **unary minus operator**, as a leading `+` is the
-[unary plus](../../operators/unary-plus/README.md) operator. `~` (bitwise not),
-`!` (logical not) and `typeof` are the other prefixes ([operators](../../operators/README.md)). None is
-part of the literal after it:
+[unary plus](../../operators/unary-plus/README.md) operator. Neither is part of
+the literal after it:
 
 ```js
 -42.5      // the negation of 42.5
@@ -144,14 +137,11 @@ What a prefix takes, and where one may stand next to `**`, follow JavaScript
 ([precedence](../../operators/precedence/README.md)): `2 ** -2` is `2 ** (-2)`.
 
 Two adjacent `-` characters are the decrement operator, so a negation of a
-negation is spaced or grouped. `~` and `!` have no such token, in JavaScript or
-here:
+negation is spaced or grouped:
 
 ```js
 - -1       // a negation of a negation
 -(-1)      // the same
-~~1        // two bitwise nots, the same as ~ ~1
-!!1        // two logical nots
 ```
 
 ### Negating Other Values

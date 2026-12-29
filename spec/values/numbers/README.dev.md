@@ -59,6 +59,16 @@ No other operator folds, even over numbers: `~1` and `1 + 2` stay nodes, and
 The EDAG output keeps an unfolded negation as code
 ([output](../../command-line/output/README.md)).
 
+### One `NaN`
+
+The public text says only that a `NaN`'s sign and payload are not observable.
+Every operator, coercion and comparison treats each `NaN` the same, `Object.is`
+included, and each is written as the word `NaN`. So a `NaN`'s bits are not
+serializable data, hence not an observation and not a compatibility question
+([principles](../../principles/compatibility/README.md)). A writer may spell
+every `NaN` as one: the Rust writer spells each as the quiet `NaN` with an empty
+payload.
+
 ### History
 
 The public text says only that `-`, `~`, `!` and `typeof` are the prefix operators. As first written:
