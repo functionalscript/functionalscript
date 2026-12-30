@@ -597,6 +597,24 @@ export const proof = {
             },
         },
     },
+    // Every length around a word of six bytes and around a block of 768, from
+    // bytes and back, against the conversions that take either bit order.
+    msbLengths: () => {
+        const bytes = generate(1700, i => i * 37 + (i >> 5) & 0xFF)
+        for (const n of [...generate(30, i => i), 95, 96, 97, 191, 193, 383, 385, 767, 768, 769, 773, 774, 1535, 1536, 1537, 1700]) {
+            const part = bytes.slice(0, n)
+            const v = u8ListToVec(msb)(part)
+            assertEq(u8ListToVecMsb(part), v, n)
+            assertStructurallySame(u8ArrayMsb(v), part, n)
+        }
+    },
+    // A partial last byte is padded wherever it falls in a word or a block.
+    msbPartial: () => {
+        for (const n of [1n, 7n, 9n, 47n, 49n, 95n, 97n, 763n, 769n, 6143n, 6145n, 6200n]) {
+            const v = vec(n)((1n << n) / 7n)
+            assertStructurallySame(u8ArrayMsb(v), toArray(u8List(msb)(v)), n)
+        }
+    },
     u8ListToVecChunksMsb: {
         cut: () => {
             const chunks = toArray(u8ListToVecChunksMsb(3)([1, 2, 3, 4, 5, 6, 7]))
