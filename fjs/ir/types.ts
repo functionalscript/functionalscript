@@ -196,6 +196,42 @@ export type TypedTerm =
     | Trap
     | Constant
 
+/** What an arm of either stage starts with: its variants, the name of the operand there, and its body. */
+export type ArmLike<T> = readonly [variants: readonly string[] | null, binder: string | null, body: T, ...rest: readonly unknown[]]
+
+/**
+ * A term over parts of the type `T` and arms of the type `A`: a
+ * {@link Term} is one over terms, and a {@link TypedTerm} one over typed
+ * terms, so what reads only the shape of a term is written once for both.
+ */
+export type NodeOf<T, A> =
+    | Lit
+    | Get
+    | readonly ['let', string, T, T]
+    | readonly ['op', OpName, readonly T[], target?: Int | Sealed | Code | Brand]
+    | readonly ['call', module: string, name: string, args: readonly T[]]
+    | CodeOf
+    | readonly ['call_ref', T, readonly T[]]
+    | readonly ['make', readonly (readonly [string, T])[]]
+    | readonly ['field', T, string]
+    | readonly ['variant', Type, string, T]
+    | readonly ['match', T, readonly A[]]
+    | readonly ['block', string, Type, T]
+    | readonly ['loop', string, readonly LoopParamOf<T>[], T]
+    | readonly ['br', string, T]
+    | Trap
+    | Constant
+
+/** What is written once for the nodes of both stages: the parts of a node, and a node with others. */
+export type Table<T, A> = {
+    /** The parts of a node, in their order. */
+    readonly parts: (t: NodeOf<T, A>) => readonly T[]
+    /** A node with other parts, in the same order, and all else as it is. */
+    readonly withParts: (t: NodeOf<T, A>, xs: readonly T[]) => NodeOf<T, A>
+    /** A node with `f` of each part, or the node itself where `f` answers each part itself. */
+    readonly mapParts: (f: (x: T) => T, t: NodeOf<T, A>) => NodeOf<T, A>
+}
+
 /**
  * A parameter: its name, its type, and whether the callee owns it. A missing
  * third part is a borrow, as every parameter was before this slice.

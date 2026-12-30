@@ -87,7 +87,7 @@ import { error, ok, okList } from '../../../types/result/module.f.js'
 import { entry } from '../../../types/object/entry/module.f.js'
 import { at, empty, entries, fromEntries, remove, setReplace } from '../../../types/ordered_map/module.f.js'
 import { done, splitMap } from '../../split/module.f.js'
-import { equal, fieldName, isLocalName, isOwn, never } from '../../module.f.js'
+import { equal, fieldName, inside, isLocalName, isOwn, never } from '../../module.f.js'
 import { among, changedBetween, either, has, holding, inOrder, list, newSince, none, noRow, of, put, rowOf, take, without } from '../../names/module.f.js'
 import { holds, moduleView, signatureOf } from '../../view/module.f.js'
 import { shortBigintPack, stringPack } from '../pack/module.f.js'
@@ -226,43 +226,21 @@ const orWays = (a, b) => a === stays ? b : b === stays ? a : { labels: either(a.
  */
 const waysIn = (memo, x) => {
     const [type, t] = x
-    /** @type {(ts: readonly Typed[]) => readonly [_Ways, RefMap]} */
-    const all = ts => {
-        let ways = stays
-        let m = memo
-        for (const y of ts) {
-            const [w, m1] = waysIn(m, y)
-            ways = orWays(ways, w)
-            m = m1
-        }
-        return [ways, m]
+    let ways = stays
+    let m = memo
+    for (const y of inside(t)) {
+        const [w, m1] = waysIn(m, y)
+        ways = orWays(ways, w)
+        m = m1
     }
-    /** @type {(found: readonly [_Ways, RefMap], own: _Ways) => readonly [_Ways, RefMap]} */
-    const noted = ([ways, m], own) => {
-        const w = orWays(ways, own)
-        // most terms are left by nothing, and a term that is not noted is one of those
-        return [w, w === stays ? m : m(x, w)[1]]
-    }
-    switch (t[0]) {
-        case 'let': { return noted(all([t[2], t[3]]), stays) }
-        case 'op': { return noted(all(t[2]), stays) }
-        case 'call': { return noted(all(t[3]), equal(type, never) ? thrown : stays) }
-        case 'call_ref': { return noted(all([t[1], ...t[2]]), equal(type, never) ? thrown : stays) }
-        case 'make': { return noted(all(t[1].map(([, y]) => y)), stays) }
-        case 'field': { return noted(all([t[1]]), stays) }
-        case 'variant': { return noted(all([t[3]]), stays) }
-        case 'match': { return noted(all([t[1], ...t[2].map(([, , body]) => body)]), stays) }
-        case 'block': {
-            const [ways, m] = all([t[3]])
-            return noted([ways === stays ? stays : { labels: without(ways.labels, t[1]), throws: ways.throws }, m], stays)
-        }
-        case 'loop': {
-            const [ways, m] = all([...t[2].map(([, , first]) => first), t[3]])
-            return noted([ways === stays ? stays : { labels: without(ways.labels, t[1]), throws: ways.throws }, m], stays)
-        }
-        case 'br': { return noted(all([t[2]]), { labels: of([t[1]]), throws: false }) }
-        default: { return [stays, memo] }
-    }
+    // a region ends the `br`s to its own label
+    const left = (t[0] === 'block' || t[0] === 'loop') && ways !== stays ? { labels: without(ways.labels, t[1]), throws: ways.throws } : ways
+    const own = t[0] === 'br' ? { labels: of([t[1]]), throws: false }
+        : (t[0] === 'call' || t[0] === 'call_ref') && equal(type, never) ? thrown
+        : stays
+    const all = orWays(left, own)
+    // most terms are left by nothing, and a term that is not noted is one of those
+    return [all, all === stays ? m : m(x, all)[1]]
 }
 
 /** How a term of the function may be left before it gives its value. @type {(env: _Env, x: Typed) => _Ways} */
