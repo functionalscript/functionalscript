@@ -20,11 +20,14 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(assertOk(toData(_evaluate(parsed(source)))), {
             default: [0x20_0000_0000_0000,0x20_0000_0000_0001n,-0,63],
         })
+        // Bun's own conversion misrounds this one
+        assertStructurallySame(assertOk(toData(_evaluate(parsed('export default 0o246753000506247372503;')))), { default: 3_007_665_723_068_511_700 })
         const overflow = `export default 0o${'7'.repeat(400)};`
         assertStructurallySame(assertOk(toData(_evaluate(parsed(overflow)))), { default: Infinity })
     },
     numericKeysUseTheirDecodedValue: () => {
         assertStructurallySame(assertOk(toData(_evaluate(parsed('export default {0o17:"octal"}[15];')))), { default: 'octal' })
+        assertStructurallySame(assertOk(toData(_evaluate(parsed('export default {0o246753000506247372503:"octal"}[3007665723068511700];')))), { default: 'octal' })
     },
     jsonAndDataJsKeepTheirOwnNumberGrammar: () => {
         assertError(parseJson('0o17'))
