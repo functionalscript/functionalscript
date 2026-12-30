@@ -3,6 +3,7 @@
 import type { BindingId, Block, Function as FastFunction, FunctionTarget, Loop, Value } from '../../js/ast/types.ts'
 import type { ById, Ids } from '../../js/ast/by_id/types.ts'
 import type { RefMap } from '../../types/ref_map/types.ts'
+import type { Established } from '../demand/types.ts'
 import type { List } from '../../types/list/types.ts'
 import type { Exp } from '../types.ts'
 import type { Environment, Lowered, Transfer } from './types.ts'
@@ -53,7 +54,7 @@ export type _Pending = { readonly failing: Ids; readonly diverging: Ids }
 export type _Demand = readonly ['enter' | 'work' | 'leave', BindingId]
 
 /** An anchor and the graph nodes established before it. */
-export type _Anchor = { readonly exp: Exp; readonly before: RefMap }
+export type _Anchor = { readonly exp: Exp; readonly before: Established }
 
 /** Definition dependencies before failure, and before divergence or an explicit throw. */
 export type OrderScope = {

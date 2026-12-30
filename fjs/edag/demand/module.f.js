@@ -6,13 +6,14 @@
  *
  * @module
  * @import { Exp, ExpOp, Items } from '../types.ts'
- * @import { DemandWalk, _Before, _Step, _Work } from './types.ts'
+ * @import { DemandWalk, Established, _Before, _Step, _Work } from './types.ts'
  * @import { RefMap } from '../../types/ref_map/types.ts'
  */
 
 import { isSpread } from '../../js/ast/module.f.js'
 import { eagerOperandsOf } from '../sharing/module.f.js'
 import { prepend } from '../../types/list/module.f.js'
+import { toArray } from '../../types/list/alt/module.f.js'
 import { empty } from '../../types/ref_map/module.f.js'
 
 /** Only graph-node references can name established computations. @type {(value: unknown) => (available: RefMap) => boolean} */
@@ -74,6 +75,39 @@ export const establish = (available, values) => {
     return available
 }
 
+/** Nothing established, over `closures`: what some values establish alone, an `Established` under each. @type {(closures: RefMap) => Established} */
+export const establishedNone = closures => ({ nodes: empty, size: 0, given: null, closures })
+
+/**
+ * {@link establish} over values established before. Establishing a value
+ * whose closure is known and larger than what is established starts from that
+ * closure and adds the other values to it: what is established is one set
+ * whatever order it is built in, and a graph that many modules import is
+ * then not walked again for each of them.
+ *
+ * @type {(established: Established, values: readonly Exp[]) => Established}
+ */
+export const establishOver = ({ nodes, size, given, closures }, added) => {
+    const all = added.reduce((/** @type {Established['given']} */ tail, first) => ({ first, tail }), given)
+    let pending = prepend(/** @type {readonly unknown[]} */ (added), null)
+    while (pending !== null) {
+        const { first: node, tail } = pending
+        pending = tail
+        if (!(node instanceof Array) || known(node)(nodes)) { continue }
+        const closure = /** @type {Established | undefined} */ (closures(node)[0])
+        if (closure !== undefined && closure.size > size) {
+            nodes = closure.nodes
+            size = closure.size
+            pending = prepend(/** @type {readonly unknown[]} */ (toArray(all)), null)
+            continue
+        }
+        nodes = nodes(node, true)[1]
+        size += 1
+        pending = prepend(eagerOperandsOf(node), pending)
+    }
+    return { nodes, size, given: all, closures }
+}
+
 /**
  * A requested suffix after already completed values.
  *
@@ -83,14 +117,15 @@ export const establish = (available, values) => {
  * meets no barrier, for the last one met none. That bounds a trial by the
  * graph's nodes times the requests, not by its paths.
  *
- * @type {(exp: Exp, required: readonly Exp[], index: number, available: RefMap, selected: readonly (readonly [Exp, boolean])[]) => boolean}
+ * @type {(exp: Exp, required: readonly Exp[], index: number, established: Established, selected: readonly (readonly [Exp, boolean])[]) => boolean}
  */
-const demandsFrom = (exp, required, index, available, selected) => {
+const demandsFrom = (exp, required, index, established, selected) => {
+    let available = established
     /** @type {_Work | null} */
     let pending = { first: [exp], tail: null }
     // each walked node's request index when its last walk began
     let walked = empty
-    while (index < required.length && known(required[Number(index)])(available)) { index += 1 }
+    while (index < required.length && known(required[Number(index)])(available.nodes)) { index += 1 }
     if (index === required.length) { return true }
     while (pending !== null) {
         const current = /** @type {_Work} */ (pending)
@@ -99,10 +134,10 @@ const demandsFrom = (exp, required, index, available, selected) => {
         if (first === null) { return false }
         const node = first[0]
         if (Object.is(node, required[Number(index)])) {
-            available = establish(available, [node])
-            while (index < required.length && known(required[Number(index)])(available)) { index += 1 }
+            available = establishOver(available, [node])
+            while (index < required.length && known(required[Number(index)])(available.nodes)) { index += 1 }
             if (index === required.length) { return true }
-        } else if (!known(node)(available) && node instanceof Array && walked(node)[0] !== index) {
+        } else if (!known(node)(available.nodes) && node instanceof Array && walked(node)[0] !== index) {
             walked = walked(node, index)[1]
             pending = prepend(prefix(node, selected), pending)
         }
@@ -126,7 +161,7 @@ const demandsFrom = (exp, required, index, available, selected) => {
 export const demandsInOrder = (exp, required, established = [], selected = []) => {
     if (required.length === 0) { return true }
     if (required.some(value => !(value instanceof Array))) { return false }
-    return demandsFrom(exp, required, 0, establish(empty, [...established, ...selected.map(([test]) => test)]), selected)
+    return demandsFrom(exp, required, 0, establishOver(establishedNone(empty), [...established, ...selected.map(([test]) => test)]), selected)
 }
 
 /**
@@ -134,7 +169,7 @@ export const demandsInOrder = (exp, required, established = [], selected = []) =
  * is established: demandsInOrder of one request, for a caller that keeps the
  * established nodes from one request to the next.
  *
- * @type {(exp: Exp, required: Exp, available: RefMap, selected?: readonly (readonly [Exp, boolean])[]) => boolean}
+ * @type {(exp: Exp, required: Exp, available: Established, selected?: readonly (readonly [Exp, boolean])[]) => boolean}
  */
 export const demandedAfter = (exp, required, available, selected = []) =>
     required instanceof Array && demandsFrom(exp, [required], 0, available, selected)
@@ -190,7 +225,7 @@ export const passed = ({ available, met, pending }, value) => {
  * newly matched values local. Primitive occurrences remain in the prefix
  * because they cannot name computations.
  *
- * @type {(exp: Exp, required: readonly Exp[], before: readonly RefMap[], selected?: readonly (readonly [Exp, boolean])[]) => number}
+ * @type {(exp: Exp, required: readonly Exp[], before: readonly Established[], selected?: readonly (readonly [Exp, boolean])[]) => number}
  */
 export const requiredPrefixLength = (exp, required, before, selected = []) => {
     let index = required.reduce((/** @type {number} */ start, value, at) => value instanceof Array ? start : at + 1, 0)
