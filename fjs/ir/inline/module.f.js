@@ -56,13 +56,13 @@
  * @import { _Expand, _Hooks, _Names, _Pass, _TypedNames, _Write, _Written } from './private.ts'
  */
 
-import { assertNotNullish } from '../../asserts/module.f.js'
 import { at, fromEntries } from '../../types/ordered_map/module.f.js'
 import { error, ok, okList } from '../../types/result/module.f.js'
 import { contains, fromValues } from '../../types/string_set/module.f.js'
 import { checkPlainSplit } from '../check/module.f.js'
+import { block, collectTyped, equal, freshName, get, inside, isOwn, leaves } from '../module.f.js'
 import { done, settleSplit, splitMap, splitOk } from '../split/module.f.js'
-import { block, collectTyped, equal, freshName, get, inside, interfacesOf, isCopy, isOwn, leaves } from '../module.f.js'
+import { definitionOf, isCounted, moduleView } from '../view/module.f.js'
 
 // names
 
@@ -313,13 +313,9 @@ export const inlineSplit = m => splitOk(({ functions, constants }) => {
     const inlined = name => at(name)(always)
     /** Whether the pass copies the function at each of its calls. @type {(name: string) => boolean} */
     const copied = name => inlined(name) !== null
-    const imports = interfacesOf(m)
+    const view = moduleView(m)
     /** Whether a type is a linear sealed type: one that names no `dup`, with a variant that is not copy. @type {(t: Type) => boolean} */
-    const linear = t => {
-        if (t[0] !== 'sealed') { return false }
-        const def = assertNotNullish(assertNotNullish(imports.find(([k]) => k === t[1]))[1].types.find(([k]) => k === t[2]))[1]
-        return def.dup === undefined && !isCopy(def, t)
-    }
+    const linear = t => isCounted(view, t) && definitionOf(view, t).dup === undefined
     const why = uncopied(inlined, linear)
     const late = constants.flatMap(([k, c]) => c.guarded === true ? [k] : [])
     /**

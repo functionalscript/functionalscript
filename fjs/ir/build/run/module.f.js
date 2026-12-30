@@ -51,8 +51,9 @@ const ended = (command, args) => {
 
 /**
  * What `make` is told of the compiler, for a program that runs once: no LTO,
- * which takes longer than most such runs, and the most optimization that adds
- * little to the compiling, `-O2` of clang and `-O1` of another. `CC` in the
+ * which takes longer than most such runs, no image of its constants, which
+ * speeds up only the starts after the first, and the most optimization that
+ * adds little to the compiling, `-O2` of clang and `-O1` of another. `CC` in the
  * environment picks the compiler, else it is clang where there is one, and
  * else `cc`. `make` reads the `$(...)`, and its file sets `CLANG`.
  *
@@ -61,6 +62,7 @@ const ended = (command, args) => {
 const compiler = ({ CC }) => [
     ...(CC === undefined ? ['CC=$(if $(shell command -v clang 2>/dev/null),clang,cc)'] : []),
     'LTO=',
+    'IMAGE=',
     'CFLAGS=$(if $(CLANG),-O2,-O1)',
 ]
 

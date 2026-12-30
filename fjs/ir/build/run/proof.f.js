@@ -67,7 +67,7 @@ const entryOf = ({ root }, command) => {
 
 /** @type {(command: string, cc?: string) => string} */
 const make = (command, cc = 'CC=$(if $(shell command -v clang 2>/dev/null),clang,cc) ') =>
-    `make -s -C .fjs-ir/${command} -j3 ${cc}LTO= CFLAGS=$(if $(CLANG),-O2,-O1)`
+    `make -s -C .fjs-ir/${command} -j3 ${cc}LTO= IMAGE= CFLAGS=$(if $(CLANG),-O2,-O1)`
 
 /** @type {(command: string, packageRoot?: string) => string} */
 const program = (command, packageRoot = './') => `env FJS_PACKAGE_ROOT=${packageRoot} .fjs-ir/${command}/program`

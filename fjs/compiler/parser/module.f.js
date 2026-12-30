@@ -40,6 +40,7 @@ import { blocks, isRefMap, isStructEq, names as boundNames } from './ref_map/mod
 import { isBinary, isUnary } from '../ast/module.f.js'
 import { helperLength, intrinsics, staticIds, staticPath } from '../../edag/module.f.js'
 import { entry, hasEntry } from '../../types/object/entry/module.f.js'
+import { fromString } from '../../types/number/from_string/module.f.js'
 import { _logArray as logArray, _logged as logged, _logMerged as logMerged, _logSince as logSince, _noLog as noLog, _withIds as withIds, _traced as traced, _completedTrace as completedTrace, _planOrigins as planOrigins, _declared as declared, _isVariable as isVariable, _initialized as initialized, _moduleScope as moduleScope, _regionScope as regionScope, _restoredScope as restoredScope } from './scope/module.f.js'
 
 // Match the exact emitted helper while ignoring token source positions.
@@ -358,7 +359,7 @@ const keyNamed = t => {
     const { token } = t
     switch (token.kind) {
         case 'string': { return token.value }
-        case 'number': { return Number(token.value.replaceAll('_', '')) }
+        case 'number': { return fromString(token.value.replaceAll('_', '')) }
         default: { return nameOf(t) }
     }
 }

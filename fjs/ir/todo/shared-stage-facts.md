@@ -10,11 +10,9 @@ constructors, and the facts about types that the stages share". Several
 such facts are instead private to each stage that needs them, copied:
 
 - **A sealed type's definition** is in [`view`](../view/module.f.js), which
-  [`lifetime`](../lifetime/module.f.js) and
-  [`check/owned`](../check/owned/module.f.js) ask. `definition` in
-  [`wasm`](../wasm/module.f.js) and `linear` in
-  [`inline`](../inline/module.f.js) still search the interface's list, and
-  [`check`](../check/module.f.js) has the `Result` form.
+  the lifetime and inline passes and the emitters ask. [`check`](../check/module.f.js) still
+  searches the interface's list for the `Result` form, and so does
+  [`check/order`](../check/order/module.f.js) for a type's kind.
 - **Name sets as lists.** `minus`, `union` and `nothing` are verbatim in
   `check/owned` and in `lifetime`; `check` has a third `union`.
 - **`isFloat`** in `check` and in [`from_fast`](../from_fast/module.f.js),
@@ -35,8 +33,8 @@ and stays.
 
 ### Proposal
 
-The other stages ask [`view`](../view/module.f.js) for a sealed type's
-definition, and `fjs/ir/module.f.js` exports `isFloat`, `isNever` and
+The checker reads the maps of [`view`](../view/module.f.js), and
+`fjs/ir/module.f.js` exports `isFloat`, `isNever` and
 `calleeName`, for every stage after the checker. `minus` and `union` go beside `dedup` in
 `fjs/types/array`, as the order-keeping set operations on a list.
 

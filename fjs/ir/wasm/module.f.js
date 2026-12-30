@@ -148,7 +148,7 @@
  * @module
  *
  * @import { BlockType, Custom, Export, Expr, Func, FuncType, Import, IndirectNameMap, Instruction, Locals, Module as WasmModule, ModuleOf, NameMap, ValType } from '../../media/wasm/types.ts'
- * @import { Code, ConstantOf, Int, Interface, OpName, Sealed, SealedDef, Signature, Type, Typed, TypedArm, WordTest } from '../types.ts'
+ * @import { Code, ConstantOf, Int, OpName, Sealed, Signature, Type, Typed, TypedArm, WordTest } from '../types.ts'
  * @import { List } from '../../types/list/types.ts'
  * @import { OrderedMap } from '../../types/ordered_map/types.ts'
  * @import { StringSet } from '../../types/string_set/types.ts'
@@ -157,6 +157,7 @@
  * @import { MakerOf } from '../pipeline/literals/types.ts'
  * @import { Fields } from './layout/types.ts'
  * @import { Site } from './traps/types.ts'
+ * @import { View } from '../view/types.ts'
  */
 
 import { assert, assertNotNullish } from '../../asserts/module.f.js'
@@ -169,13 +170,10 @@ import { encode as encodeTraps, name as trapsName } from './traps/module.f.js'
 import { reuseLocals } from './reuse/module.f.js'
 import { appended, choice, constantOf, passed } from './tidy/module.f.js'
 import { placeOf } from '../pipeline/literals/module.f.js'
+import { definitionOf, moduleView } from '../view/module.f.js'
 import { asInt, bool, brandWidth, collectTyped, compareIn, definedBy, equal, fits, i, int, interfacesOf, never, u } from '../module.f.js'
 
 // values
-
-/** A sealed type's definition in the interface that names it, which the checker found. @type {(interfaces: OrderedMap<Interface>, t: Sealed) => SealedDef} */
-const definition = (interfaces, [, module, name]) =>
-    assertNotNullish(assertNotNullish(at(module)(interfaces)).types.find(([k]) => k === name))[1]
 
 /**
 /** A function type's key. @type {(t: FuncType) => string} */
@@ -219,30 +217,30 @@ const scalars = (name, t) =>
     : t[0] === 'sum' && t[1].length === 0 ? []
     : [[name, t]]
 
-/** The WASM value of a scalar. A sealed type's is the one its interface names. A code value is an `i32` table index. A closed brand erases to its width. @type {(interfaces: OrderedMap<Interface>, t: Type) => ValType} */
-const scalar = (interfaces, t) =>
+/** The WASM value of a scalar. A sealed type's is the one its interface names. A code value is an `i32` table index. A closed brand erases to its width. @type {(view: View, t: Type) => ValType} */
+const scalar = (view, t) =>
     t[0] === 'int' ? (fits(32)(t) ? 'i32' : 'i64')
-    : t[0] === 'brand' ? scalar(interfaces, brandWidth(t))
+    : t[0] === 'brand' ? scalar(view, brandWidth(t))
     : t[0] === 'f64' || t[0] === 'f64c' ? 'f64'
-    : t[0] === 'sealed' ? definition(interfaces, t).carrier
+    : t[0] === 'sealed' ? definitionOf(view, t).carrier
     : t[0] === 'code' ? 'i32'
     : 'i32'
 
-/** The locals that hold a value of `t`, named for the parts they hold. @type {(interfaces: OrderedMap<Interface>, name: string, t: Type) => _Code['locals']} */
-const localsOf = (interfaces, name, t) => scalars(name, t).map(([k, x]) => [k, scalar(interfaces, x)])
+/** The locals that hold a value of `t`, named for the parts they hold. @type {(view: View, name: string, t: Type) => _Code['locals']} */
+const localsOf = (view, name, t) => scalars(name, t).map(([k, x]) => [k, scalar(view, x)])
 
-/** The WASM values that hold a value of `t`, in their order. @type {(interfaces: OrderedMap<Interface>, t: Type) => readonly ValType[]} */
-const carrier = (interfaces, t) => localsOf(interfaces, '', t).map(([, x]) => x)
+/** The WASM values that hold a value of `t`, in their order. @type {(view: View, t: Type) => readonly ValType[]} */
+const carrier = (view, t) => localsOf(view, '', t).map(([, x]) => x)
 
-/** The WASM type of a code value's call. @type {(interfaces: OrderedMap<Interface>, t: Code) => FuncType} */
-const codeType = (interfaces, [, params, result]) => ({
-    params: params.flatMap(([, x]) => carrier(interfaces, x)),
-    results: carrier(interfaces, result),
+/** The WASM type of a code value's call. @type {(view: View, t: Code) => FuncType} */
+const codeType = (view, [, params, result]) => ({
+    params: params.flatMap(([, x]) => carrier(view, x)),
+    results: carrier(view, result),
 })
 
 /** A block's type: no value, one, or the type of the type section that gives them all. @type {(env: _Env, t: Type) => BlockType} */
 const blockType = (env, t) => {
-    const c = carrier(env.interfaces, t)
+    const c = carrier(env.view, t)
     /** @type {FuncType} */
     const results = { params: [], results: c }
     return c.length === 0 ? null : c.length === 1 ? c[0] : assertNotNullish(at(typeKey(results))(env.types))
@@ -386,7 +384,7 @@ const widenAll = (env, from, to) => {
     const wide = scalars('', to)
     const each = scalars('', from).map(([, x], k) => widen(x, wide[Number(k)][1]))
     if (each.length < 2 || each.every(x => x.length === 0)) { return just(each.flat()) }
-    const kept = localsOf(env.interfaces, 'widen', from)
+    const kept = localsOf(env.view, 'widen', from)
     return {
         code: [...kept.map((_, k) => /** @type {Instruction} */ (['local.set', env.next + k])).toReversed(), ...each.flatMap((w, k) => [/** @type {Instruction} */ (['local.get', env.next + k]), ...w])],
         locals: kept,
@@ -516,7 +514,7 @@ const operator = (emitTerm, env, type, name, args) => {
     if (name === 'as') {
         return sequence(emitTerm, env, [[args[0], type]], [])
     }
-    if (name === 'seal') { return sequence(emitTerm, env, [[args[0], carrier(env.interfaces, type)[0] === 'i64' ? u(64) : u(32)]], []) }
+    if (name === 'seal') { return sequence(emitTerm, env, [[args[0], carrier(env.view, type)[0] === 'i64' ? u(64) : u(32)]], []) }
     const ints = args.flatMap(([t]) => {
         const i = asInt(t)
         return i === null ? [] : [i]
@@ -535,7 +533,7 @@ const operator = (emitTerm, env, type, name, args) => {
         return sequence(emitTerm, env, inWord(bits), [integer(name, bits, isSigned)])
     }
     // Integer ops answer an int (brands open for operands above); the result type is already that int.
-    const words = [/** @type {Int} */ (type), ...ints].map(t => carrier(env.interfaces, t)[0])
+    const words = [/** @type {Int} */ (type), ...ints].map(t => carrier(env.view, t)[0])
     // WASM reads an `i32` shift's count modulo 32, so a count that may reach 32 shifts an `i64`.
     const wideShift = (name === 'shl' || name === 'shr') && ints[1][2] >= 32n
     const bits = words.includes('i64') || wideShift ? 64 : 32
@@ -564,7 +562,7 @@ const trapped = (env, reason) => {
 const labelled = (env, label, target) => setReplace(label)(/** @type {const} */ ([env.depth, target]))(env.labels)
 
 /** The values on the stack, the last on top, each into its parameter's locals, from the parameter's first. @type {(env: _Env, slots: readonly (readonly [number, Type])[]) => Expr} */
-const setAll = (env, slots) => slots.flatMap(([slot, t]) => carrier(env.interfaces, t).map((_, k) => /** @type {Instruction} */ (['local.set', slot + k]))).toReversed()
+const setAll = (env, slots) => slots.flatMap(([slot, t]) => carrier(env.view, t).map((_, k) => /** @type {Instruction} */ (['local.set', slot + k]))).toReversed()
 
 /**
  * A field of a product: of a local, its own locals; of any other term, the
@@ -578,9 +576,9 @@ const fieldOf = (emitTerm, env, type, e, name) => {
     // The checker reads a field of a product only.
     assert(of[0] === 'product', of)
     const k = of[1].findIndex(([f]) => f === name)
-    const all = carrier(env.interfaces, of)
-    const start = of[1].slice(0, k).flatMap(([, f]) => carrier(env.interfaces, f)).length
-    const own = localsOf(env.interfaces, name, type)
+    const all = carrier(env.view, of)
+    const start = of[1].slice(0, k).flatMap(([, f]) => carrier(env.view, f)).length
+    const own = localsOf(env.view, name, type)
     if (x[0] === 'get') {
         const index = own.length === 0 ? 0 : assertNotNullish(at(x[1])(env.locals))[0]
         return just(own.map((_, j) => ['local.get', index + start + j]))
@@ -619,14 +617,14 @@ const wordTest = (slot, [, mask, value, same]) =>
 const sealedMatch = (emitTerm, env, type, operand, arms) => {
     const [of, x] = operand
     const sealed = /** @type {Sealed} */ (of)
-    const { variants, kind, tests: declared = [] } = definition(env.interfaces, sealed)
+    const { variants, kind, tests: declared = [] } = definitionOf(env.view, sealed)
     // The checker takes a `match` only of a sealed type that names its kind.
     const [kindIndex] = assertNotNullish(at(assertNotNullish(kind))(assertNotNullish(at(sealed[1])(env.imports))))
     const here = x[0] === 'get' ? assertNotNullish(at(x[1])(env.locals))[0] : null
     const c = here === null ? emitTerm(env, operand) : just([])
     const named = x[0] === 'get' ? x[1] : 'match'
     /** @type {_Code['locals']} */
-    const kept = here === null ? [[named, carrier(env.interfaces, of)[0]]] : []
+    const kept = here === null ? [[named, carrier(env.view, of)[0]]] : []
     const slot = here ?? env.next + c.locals.length
     const tests = arms.slice(0, -1).flatMap(([vs]) => vs).length
     /** @type {_Code['locals']} */
@@ -668,13 +666,13 @@ const term = (env, [type, t]) => {
             return just([['global.get', env.literalBase + assertNotNullish(placeOf(env.literals, type, v))]])
         }
         case 'get': {
-            const holds = carrier(env.interfaces, type)
+            const holds = carrier(env.view, type)
             const [index, bound, known] = holds.length === 0 ? [0, type, null] : assertNotNullish(at(t[1])(env.locals))
             return just(known !== null ? narrowed(bound, type).reduce(appended, [known]) : [...holds.map((_, k) => /** @type {Instruction} */ (['local.get', index + k])), ...narrowed(bound, type)])
         }
         case 'let': {
             const [, name, value, body] = t
-            const holds = localsOf(env.interfaces, name, value[0])
+            const holds = localsOf(env.view, name, value[0])
             /** The body, where the name reads `known` and takes no local of its own. @type {(known: _Local) => _Code} */
             const without = known => term({ ...env, locals: setReplace(name)(known)(env.locals) }, body)
             // A name of a local is that local: a `br` sets a loop's parameters only where it leaves every body that reads them.
@@ -711,7 +709,7 @@ const term = (env, [type, t]) => {
             const [k, param] = back
             const before = sequence(term, env, parts.slice(0, k + 1), [])
             const slot = env.next + before.locals.length
-            const kept = localsOf(env.interfaces, param, params[Number(k)])
+            const kept = localsOf(env.view, param, params[Number(k)])
             const rest = sequence(term, { ...env, next: slot + kept.length }, parts.slice(k + 1), [['call', index], ['local.get', slot]])
             return { code: [...before.code, ['local.tee', slot], ...rest.code], locals: [...before.locals, ...kept, ...rest.locals] }
         }
@@ -723,7 +721,7 @@ const term = (env, [type, t]) => {
             const [, callee, args] = t
             const of = callee[0]
             assert(of[0] === 'code', of)
-            const typeIndex = assertNotNullish(at(typeKey(codeType(env.interfaces, of)))(env.types))
+            const typeIndex = assertNotNullish(at(typeKey(codeType(env.view, of)))(env.types))
             // The checker and `terms` evaluate the callee first. Save its table index
             // so the arguments' effects cannot run before it, then push the index last.
             const before = sequence(term, env, [[callee, of]], [])
@@ -772,7 +770,7 @@ const term = (env, [type, t]) => {
         case 'loop': {
             const [, label, params, body] = t
             const firsts = sequence(term, env, params.map(([, x, first]) => /** @type {const} */ ([first, x])), [])
-            const own = params.map(([k, x]) => localsOf(env.interfaces, k, x))
+            const own = params.map(([k, x]) => localsOf(env.view, k, x))
             const base = env.next + firsts.locals.length
             /** @type {readonly (readonly [number, Type])[]} */
             const slots = params.map(([, x], j) => [base + own.slice(0, j).flat().length, x])
@@ -812,11 +810,11 @@ const term = (env, [type, t]) => {
  * The block types that a term needs in the type section: the results of
  * each `match`, `block` and `loop` in it that has more than one value.
  *
- * @type {(interfaces: OrderedMap<Interface>) => (x: Typed) => readonly FuncType[]}
+ * @type {(view: View) => (x: Typed) => readonly FuncType[]}
  */
-const blockTypes = interfaces => collectTyped(([type, t]) => {
+const blockTypes = view => collectTyped(([type, t]) => {
     if (t[0] !== 'match' && t[0] !== 'block' && t[0] !== 'loop') { return [] }
-    const results = carrier(interfaces, type)
+    const results = carrier(view, type)
     return results.length > 1 ? [{ params: [], results }] : []
 })
 
@@ -830,10 +828,10 @@ const runs = types => {
     }, none)
 }
 
-/** The WASM type of a function: a function that gives back a parameter answers nothing. @type {(interfaces: OrderedMap<Interface>, s: Signature) => FuncType} */
-const signature = (interfaces, { params, result, returns }) => ({
-    params: params.flatMap(([, t]) => carrier(interfaces, t)),
-    results: returns === undefined ? carrier(interfaces, result) : [],
+/** The WASM type of a function: a function that gives back a parameter answers nothing. @type {(view: View, s: Signature) => FuncType} */
+const signature = (view, { params, result, returns }) => ({
+    params: params.flatMap(([, t]) => carrier(view, t)),
+    results: returns === undefined ? carrier(view, result) : [],
 })
 
 /** A callee, by its index and its signature. @type {(index: number, s: Signature) => _Callee} */
@@ -870,15 +868,15 @@ const sitesOf = (guarded, where) => collectTyped(([, t]) =>
  * name: each that it calls, and the kind of each sealed type that a
  * `match` of it reads.
  *
- * @type {(interfaces: OrderedMap<Interface>) => (x: Typed) => readonly (readonly [string, string])[]}
+ * @type {(view: View) => (x: Typed) => readonly (readonly [string, string])[]}
  */
-const importsOf = interfaces => collectTyped(([, t]) =>
+const importsOf = view => collectTyped(([, t]) =>
     t[0] === 'call' && t[1] !== 'self' ? [/** @type {const} */ ([t[1], t[2]])]
-    : t[0] === 'match' && t[1][0][0] === 'sealed' ? [/** @type {const} */ ([t[1][0][1], assertNotNullish(definition(interfaces, /** @type {Sealed} */ (t[1][0])).kind)])]
+    : t[0] === 'match' && t[1][0][0] === 'sealed' ? [/** @type {const} */ ([t[1][0][1], assertNotNullish(definitionOf(view, /** @type {Sealed} */ (t[1][0])).kind)])]
     : [])
 
-/** The WASM types of the `call_ref`s in a typed term. @type {(interfaces: OrderedMap<Interface>) => (x: Typed) => readonly FuncType[]} */
-const callRefTypes = interfaces => collectTyped(([, t]) => t[0] === 'call_ref' && t[1][0][0] === 'code' ? [codeType(interfaces, t[1][0])] : [])
+/** The WASM types of the `call_ref`s in a typed term. @type {(view: View) => (x: Typed) => readonly FuncType[]} */
+const callRefTypes = view => collectTyped(([, t]) => t[0] === 'call_ref' && t[1][0][0] === 'code' ? [codeType(view, t[1][0])] : [])
 
 /**
  * The `fjs.layout` section: the sizes that the loader reserves before it
@@ -928,11 +926,11 @@ const makerKey = ({ abi, member }) => `${abi}\u0000${member}`
  */
 export const emitWith = each => ({ profile, module: m, literals: prepared, codes: table }, reuse = true, reasons = false) => {
     assert(profile.target === 'wasm', profile)
-    const interfaces = fromEntries(interfacesOf(m))
+    const view = moduleView(m)
     // An interface that says instructions is the target's, so it imports no function and no constant.
     const hosted = m.imports.filter(([, { instructions }]) => instructions !== true)
     const targets = m.imports.filter(([, { instructions }]) => instructions === true)
-    const reaches = importsOf(interfaces)
+    const reaches = importsOf(view)
     /**
      * A function of an interface is imported where the module reaches it: a call, or the kind of a sealed type that a match reads.
      *
@@ -946,7 +944,7 @@ export const emitWith = each => ({ profile, module: m, literals: prepared, codes
     // The literals, each once for its type and its spelling, and their segment, as the pipeline prepared them.
     const literals = prepared.list
     /** Each literal's maker with its WASM type: an address and a count of units to the carrier of the literal's type. */
-    const made = literals.map(({ type, maker }) => ({ ...maker, type: /** @type {FuncType} */ ({ params: ['i32', 'i32'], results: [definition(interfaces, type).carrier] }) }))
+    const made = literals.map(({ type, maker }) => ({ ...maker, type: /** @type {FuncType} */ ({ params: ['i32', 'i32'], results: [definitionOf(view, type).carrier] }) }))
     // The makers that start-up calls, each once, in the order of their first literals, and the place of each by its ABI and member.
     const { list: makers, places: makerIndex } = distinct(makerKey, made.filter((_, j) => literals[Number(j)].bits === null))
     // `data_base` comes from the ABI of the first function that makes a literal: L0's, `fjs:l0`, for a string.
@@ -964,12 +962,12 @@ export const emitWith = each => ({ profile, module: m, literals: prepared, codes
     const needsTable = referenced.length > 0 || callsRefs
     // The loader makes the table where the module imports an interface that a host binds, as it does the memory: a module that imports none hands no code to a host, and keeps a table of its own.
     const tableAbi = needsTable && hosted.length > 0 ? hosted[0][1].abi : null
-    const blocksOf = blockTypes(interfaces)
-    const refsOf = callRefTypes(interfaces)
+    const blocksOf = blockTypes(view)
+    const refsOf = callRefTypes(view)
     const signatures = [
-        ...imported.map(({ s }) => signature(interfaces, s)),
+        ...imported.map(({ s }) => signature(view, s)),
         ...makers.map(({ type }) => type),
-        ...m.functions.map(([, f]) => signature(interfaces, f)),
+        ...m.functions.map(([, f]) => signature(view, f)),
         ...init,
         ...start,
         ...m.functions.flatMap(([, f]) => blocksOf(f.body)),
@@ -1022,7 +1020,7 @@ export const emitWith = each => ({ profile, module: m, literals: prepared, codes
     ])))
     /** @type {_Env} */
     const base = {
-        locals: empty, labels: empty, depth: 0, next: 0, functions, imports, bound, interfaces, types: typePlaces, globals, codes: codeIndex, tableBase: tableAbi === null ? null : tableBase,
+        locals: empty, labels: empty, depth: 0, next: 0, functions, imports, bound, view, types: typePlaces, globals, codes: codeIndex, tableBase: tableAbi === null ? null : tableBase,
         ready: fromEntries(guarded.map((name, k) => /** @type {const} */ ([name, readyBase + k]))),
         where: '', sites: { codes: sites.codes, global: trapGlobal },
         literals: prepared, literalBase,
@@ -1094,7 +1092,7 @@ export const emitWith = each => ({ profile, module: m, literals: prepared, codes
             ...makers.map(({ abi, member }, k) => funcImport(abi, member, typeOf(imported.length + k))),
             ...(memoryAbi === null ? [] : [memoryImport(memoryAbi)]),
             ...(tableAbi === null ? [] : [tableImport(tableAbi, referenced.length)]),
-            ...importedConstants.map(({ abi, member, t }) => globalImport(abi, member, carrier(interfaces, t)[0])),
+            ...importedConstants.map(({ abi, member, t }) => globalImport(abi, member, carrier(view, t)[0])),
             ...(dataAbi === null ? [] : [globalImport(dataAbi, 'data_base', 'i32')]),
             ...(tableAbi === null ? [] : [globalImport(tableAbi, 'table_base', 'i32')]),
         ],
@@ -1106,8 +1104,8 @@ export const emitWith = each => ({ profile, module: m, literals: prepared, codes
         tables: needsTable && tableAbi === null ? [{ element: 'funcref', limits: { min: referenced.length, max: referenced.length } }] : [],
         memories: [],
         globals: [
-            ...literals.map(({ type }) => definition(interfaces, type).carrier),
-            ...constants.map(([, { type }]) => carrier(interfaces, type)[0]),
+            ...literals.map(({ type }) => definitionOf(view, type).carrier),
+            ...constants.map(([, { type }]) => carrier(view, type)[0]),
             ...guarded.map(() => /** @type {const} */ ('i32')),
             ...(trapGlobal === null ? [] : [/** @type {const} */ ('i32')]),
         ].map(t => ({ type: { type: t, mutable: true }, init: [zero(t)] })),
