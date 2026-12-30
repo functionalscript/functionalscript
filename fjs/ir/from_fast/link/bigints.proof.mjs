@@ -99,6 +99,8 @@ const text = [
     'export const strs = (u, a, b, c, d, k) => { const x = mk(u, a, b, c, d) * lift(u, k); return [String(x), String(-x), `${x}`] }',
     '/** @type {(a: any) => any} */',
     'export const str = a => [String(a), String(a + a - a)]',
+    '/** The text of `a` in a radix, and whether it is the string `t`. @type {(a: any, r: any, t: any) => any} */',
+    'export const radix = (a, r, t) => { const s = a.toString(r); return [s, s === t] }',
     '/** @type {(u: any, a: any, b: any, c: any, d: any, k: any) => any} */',
     'export const nums = (u, a, b, c, d, k) => { const x = mk(u, a, b, c, d) * lift(u, k); return [Number(x), Number(-x)] }',
     '/** @type {(u: any, a: any, b: any, c: any, d: any, e: any, f: any, g: any, h: any, s: any) => any} */',
@@ -297,6 +299,17 @@ export const proof = /** @type {const} */ ({
         assertEq(run('less', long, 1), false)
         assertEq(run('less', 1n, 'x'), false)
         assertEq(run('num', long), Number(long))
+        // the text in each radix: about the digits' ends, of a short box and of a long string, of a limb and of a word,
+        // and of enough limbs that the chunks of radix 24, the shortest, outnumber them by the most
+        for (let r = 2; r <= 36; r += 1) {
+            const q = BigInt(r)
+            for (const a of [0n, 1n, q - 1n, q, q * q - 1n, q * q, q ** 7n, 2n ** 32n - 1n, 2n ** 32n, most, most + 1n, 2n ** 64n - 1n, 2n ** 64n, q ** 40n - 1n, q ** 40n, 2n ** 3000n / 7n]) {
+                for (const x of [a, -a]) {
+                    const t = x.toString(r)
+                    assertEq(JSON.stringify(run('radix', x, r, t)), JSON.stringify([t, true]))
+                }
+            }
+        }
         // a bigint against a number, exactly, and against a string that `StringToBigInt` reads, in the IR with no
         // Native row (no-Rust 7d4): each order of each pair is JavaScript's
         assertEq(WebAssembly.Module.imports(compiled).filter(i => i.name === 'bigintLess').length, 0)
