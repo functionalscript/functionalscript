@@ -1,6 +1,6 @@
 # Where FunctionalScript differs from JavaScript
 
-**Status:** working note, December 29, 2026. It decides nothing and is no specification page. The entries that wait for Sergey's decision are marked **Waits for Sergey** and collected in [the last section](#10-decisions-this-list-is-waiting-for).
+**Status:** working note, December 29, 2026, with Sergey's decision on identity of December 30. It decides nothing and is no specification page. The entries that wait for Sergey's decision are marked **Waits for Sergey** and collected in [the last section](#10-decisions-this-list-is-waiting-for).
 
 **Checked on:** main `3a74094e91`, Node 26.15.1 (the pinned version), Bun 1.4.5 and `fjs compile` from that commit. The IR path to WebAssembly on the JavaScript host was run on `1cbe91bd59`, earlier the same day, and not repeated.
 
@@ -48,7 +48,7 @@ The Rust VM was **not run** for this note. What is said about it comes from the 
 
 ### 3.1 Two equal arrays or objects may be one
 
-- **Status:** approved, not published. **Waits for Sergey:** which rule 1.0 promises.
+- **Status:** decided on December 30, not published. Sergey keeps identity different from JavaScript's on purpose, in the content-addressable style, from the first release. What exactly a program is promised is not written yet, and neither are the pages that still promise JavaScript's result.
 - **Seen in:** code output. Not in value outputs, not in the IR.
 
 ```js
@@ -76,11 +76,11 @@ Every operation that compares references follows (`witnesses/identity-operations
 | `Object.is(mk(), mk())` | `false` | `true` |
 | `switch (mk()) { case a: … }` | `"other"` | `"same"` |
 
-**Who decided what.** Sergey approved the rule of [`value-identity.md`][vi] on [November 24][viok]: a `true` means equal content, and a `false` means nothing, even for `Object.is(x, x)`. The [output page][output] says the same for code outputs. The [compatibility page][compat] and the [specification's introduction][spec] still promise JavaScript's result, and the [to-do index][spectodo] says the existing rules apply "pending approval". Sergey was asked on December 29 which rule 1.0 promises: JavaScript's result in the JavaScript output, or the approved exception published. No answer is recorded yet.
+**Who decided what.** Sergey approved the rule of [`value-identity.md`][vi] on [November 24][viok]: a `true` means equal content, and a `false` means nothing, even for `Object.is(x, x)`. The [output page][output] says the same for code outputs. The [compatibility page][compat] and the [specification's introduction][spec] still promise JavaScript's result, and the [to-do index][spectodo] says the existing rules apply "pending approval". Sergey was asked on December 29 which rule 1.0 promises: JavaScript's result in the JavaScript output, or the approved exception published. On December 30 he chose the exception (told to Sasha, who recorded it here): identity in FunctionalScript differs from JavaScript's by design, as it will on a content-addressable VM, and it does so from the first release. This note does not say more than that. Whether equal content is always one object, or the answer is only left open as [`value-identity.md`][vi] has it, is for the pages that publish the rule.
 
 ### 3.2 The answer depends on a limit inside the optimizer
 
-- **Status:** undecided. It follows from 3.1, and no document mentions it. **Waits for Sergey** with 3.1.
+- **Status:** follows from 3.1, which is decided; no document mentions it. Whether it stays depends on the rule that gets published: if a `false` means nothing, this is permitted and should be said.
 - **Seen in:** code output.
 
 ```js
@@ -99,7 +99,7 @@ The longer loop passes the compiler's count of steps, so the function stays as w
 
 ### 3.3 A reference map finds a key it was never given
 
-- **Status:** undecided. The map's own page promises the opposite. **Waits for Sergey** with 3.1.
+- **Status:** follows from 3.1, which is decided. The map's own page still promises the opposite and has to change.
 - **Seen in:** code output.
 
 ```js
@@ -257,7 +257,7 @@ These are not results of an FJS program. They show when ordinary JavaScript impo
 
 ### 5.1 A caller that changes a result changes later results
 
-- **Status:** undecided. No page says what a host may do with a value it receives. **Waits for Sergey** with 3.1: the rule is needed only if sharing stays.
+- **Status:** undecided. No page says what a host may do with a value it receives. **Waits for Sergey:** sharing stays (3.1), so the rule is needed.
 
 ```js
 // witnesses/host-mutation.f.js
@@ -382,16 +382,19 @@ So that the list above can be read as complete for what was tried:
 
 | # | Decision | Entries | State |
 |---|---|---|---|
-| 1 | Identity in 1.0: JavaScript's result in the JavaScript output, or the approved exception published in the principles, the reference map page and the site | 3.1, 3.2, 3.3 | asked on December 29, no answer recorded |
-| 2 | Whether `fjs compile` writes the same file on every engine | 3.6, 3.8 | asked on December 29 for `**`; radix digits belong to the same answer |
-| 3 | Function text across all VMs | 3.5 | Sergey asked on December 24 for requirements first; [#4953][pr4953] waits on them |
-| 4 | What a host may do with a value it receives, and what it may pass in | 5.1, 5.2 | not asked yet; 5.1 follows from decision 1 |
+| 1 | Whether `fjs compile` writes the same file on every engine | 3.6, 3.8 | asked on December 29 for `**`; radix digits belong to the same answer |
+| 2 | Function text across all VMs | 3.5 | Sergey asked on December 24 for requirements first; [#4953][pr4953] waits on them |
+| 3 | What a host may do with a value it receives, and what it may pass in | 5.1, 5.2 | not asked yet; needed now that sharing stays |
+
+**Decided, to be published**
+
+- Identity (3.1, 3.2, 3.3): on December 30 Sergey chose identity that differs from JavaScript's, in the content-addressable style, from the first release. Left to do: state the exact promise, then bring the [compatibility page][compat], the [specification's introduction][spec], the [reference map page][refmap] and the site in line with it. [`value-identity.md`][vi] already lists these as open tasks.
 
 **Not waiting for a decision**
 
 - The `for` header (6.1) was a defect and is fixed by [#5120][pr5120].
 - Everything marked *specified* is decided. Whether to keep `toSorted`'s rule (3.9) is a [P4 task][sorted].
-- Where this list lives in the end: a page under `spec/principles`, once decisions 1 to 3 are made.
+- Where this list lives in the end: a page under `spec/principles`, once the decisions above are made.
 
 [compat]: ../../../spec/principles/compatibility/README.md
 [principles]: ../../../spec/principles/README.md
