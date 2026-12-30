@@ -8,7 +8,7 @@ export const proof = {
     refused: () => {
         const r = report(sample)
         assert(r[0] === 'error', 'st.switch-default is accepted')
-        assertEq(r[1][1], "sample.mjs:4:9 - error: unexpected token")
+        assertEq(r[1][1], "sample.mjs:4:9 - error: `default` must come last in a `switch`, after a `case`")
     },
     alternative: () => assertEq(String(alternative), "one"),
     // The proposed message is at the refused token, and its fix is the alternative's line.

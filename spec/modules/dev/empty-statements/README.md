@@ -1,7 +1,7 @@
 # An Empty Statement Is Refused
 
 **`;;` is not FunctionalScript.** `const a = 1;;` is valid JavaScript, and
-`fjs compile` refuses it by design, with `unexpected token` at the second `;`.
+`fjs compile` refuses it by design, with `` an empty statement is not supported; remove the extra `;` `` at the second `;`.
 
 JavaScript reads a stray `;` as an empty statement that does nothing. FunctionalScript has one terminator per statement, so `;;` is an error rather than a statement, and a stray `;` cannot hide a statement that was meant to be there ([module structure](../../README.md)).
 
@@ -47,7 +47,7 @@ module: `1`. Its replacement is [`alternative.f.js`](./alternative.f.js), the mo
 
 ### A Better Message
 
-Today `fjs compile` prints `unexpected token` at the refused token. The demo
+Today `fjs compile` prints `` an empty statement is not supported; remove the extra `;` `` at the refused token. The demo
 proposes what it should print instead: the reason at the same token, what
 JavaScript does there, and the allowed spelling, the line
 `alternative.f.js` writes, as `help`. The page compiles the alternative

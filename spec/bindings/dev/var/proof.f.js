@@ -8,7 +8,7 @@ export const proof = {
     refused: () => {
         const r = report(sample)
         assert(r[0] === 'error', 'st.var is accepted')
-        assertEq(r[1][1], "sample.mjs:1:1 - error: unexpected token")
+        assertEq(r[1][1], "sample.mjs:1:1 - error: `var` is not supported; use `const`, or `let` for a variable that changes")
     },
     alternative: () => assertEq(String(alternative), "1"),
     // The proposed message is at the refused token, and its fix is the alternative's line.

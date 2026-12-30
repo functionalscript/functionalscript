@@ -74,7 +74,7 @@ It stands only:
   unguarded. Each constant is desugared to its value
   ([static members](../../built-ins/static-functions/README.md#numeric-constants)).
 
-Anywhere else it is a compilation error, `reserved word`, each an admission of
+Anywhere else it is a compilation error, each an admission of
 its own:
 
 ```js
@@ -114,7 +114,7 @@ so `Number()` and `Number(x)` are all the call shapes it has.
 | `Number()` | `0`, as in JavaScript |
 | `Number(x)` | the conversion |
 | `Number(a, b)`, `Number(...a)` | refused by design: `Number takes one argument` |
-| `Number?.(x)` | refused at the word: `reserved word` |
+| `Number?.(x)` | refused at the word |
 
 A guard asks whether a value is nullish, and an operator is no value, so
 `Number?.(x)` asks nothing. JavaScript, whose `Number` is never nullish, reads

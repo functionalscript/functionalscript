@@ -50,7 +50,7 @@ export const proof = {
         assertEq(at({ 'module.f.js': 'export const' }).startsWith('module.f.js: '), true)
         assertEq(at({ 'module.f.js': "import a from './a.json' with { type: 'json' }\nexport const b = a\n" }), 'module.f.js: a JSON import is not in a bundle')
         assertEq(at({ 'module.f.js': "import { a } from './a.f.js'\nexport const b = a\n", 'a.f.js': 'export const c = 1\n' }), 'a.f.js: module has no a export')
-        assertEq(at({ 'module.f.js': 'export const f = (a, b) => a == b\n' }), 'module.f.js: == AST-to-FAST conversion is not implemented')
+        assertEq(at({ 'module.f.js': 'export const f = (a, b) => a == b\n' }), 'module.f.js: `==` is not supported; use `===`')
         assertEq(at({ 'module.f.js': "import { a } from './a.f.js'\nexport const b = a\n", 'a.f.js': 'export const' }).startsWith('a.f.js: '), true)
     },
 }

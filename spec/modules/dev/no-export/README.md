@@ -1,7 +1,7 @@
 # A Module With No Export Is Refused
 
 **`const a = 1;` is not FunctionalScript.** `const a = 1;` is valid JavaScript, and
-`fjs compile` refuses it by design, with `unexpected end` at the end of the module.
+`fjs compile` refuses it by design, with `` the module exports nothing; add `export default` or `export const` `` at the end of the module.
 
 A FunctionalScript module is a function of its imports, and what it answers is its exports. A module that exports nothing answers nothing anyone can read, and having no effects it can do nothing else, so a module needs at least one export ([module structure](../../README.md)).
 
@@ -51,7 +51,7 @@ module instead of the nonempty module this example demonstrates.
 
 ### A Better Message
 
-Today `fjs compile` prints `unexpected end` at the refused token. The demo
+Today `fjs compile` prints `` the module exports nothing; add `export default` or `export const` `` at the refused token. The demo
 proposes what it should print instead: the reason at the same token, what
 JavaScript does there, and the allowed spelling, the line
 `alternative.f.js` writes, as `help`. The page compiles the alternative

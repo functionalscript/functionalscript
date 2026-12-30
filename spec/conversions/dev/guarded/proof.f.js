@@ -8,7 +8,7 @@ export const proof = {
     refused: () => {
         const r = report(sample)
         assert(r[0] === 'error', 'op.guarded-conversion is accepted')
-        assertEq(r[1][1], "sample.mjs:1:16 - error: reserved word")
+        assertEq(r[1][1], "sample.mjs:1:16 - error: `Number` cannot be followed by `?.`; write it without the `?`")
     },
     alternative: () => assertEq(String(alternative), "1"),
     // The proposed message is at the refused token, and its fix is the alternative's line.

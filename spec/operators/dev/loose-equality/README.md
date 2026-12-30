@@ -1,6 +1,6 @@
 # Loose Equality Is Not Supported Yet
 
-`a == b` and `a != b` are parsed with JavaScript's equality precedence and left associativity, and `fjs compile` refuses a module that holds one, even where it is never reached, with `== AST-to-FAST conversion is not implemented`. Neither operator is rewritten to its strict counterpart.
+`a == b` and `a != b` are parsed with JavaScript's equality precedence and left associativity, and `fjs compile` refuses a module that holds one, even where it is never reached, with `` `==` is not supported; use `===` ``. Neither operator is rewritten to its strict counterpart.
 
 JavaScript's `==` and `!=` convert their operands before comparing them, by rules that depend on both types: `0 == ""` and `0 == "0"` are `true` while `"" == "0"` is `false`, and `null == undefined` is `true` while `null == 0` is `false`. A reader cannot tell what a comparison does without knowing both types, so accepting them in the syntax alone does not enable their execution. `===` and `!==` compare without converting, and a conversion that is meant is written, `Number(x)` or `String(x)`.
 
@@ -51,7 +51,7 @@ module: `true`. Its replacement is [`alternative.f.js`](./alternative.f.js), the
 
 ### A Better Message
 
-Today `fjs compile` prints `== AST-to-FAST conversion is not implemented`
+Today `fjs compile` prints `` `==` is not supported; use `===` ``
 for the module. The demo proposes additional guidance: the reason for the module, what
 JavaScript does there, and the allowed spelling, the line
 `alternative.f.js` writes, as `help`. The page compiles the alternative

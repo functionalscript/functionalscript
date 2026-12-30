@@ -22,8 +22,8 @@
  * page (`proof.mjs`) imports the sample and holds the stated answer to it.
  *
  * **It proposes the message the refusal should print.** The compiler's
- * message says where it stopped, `unexpected token`, not why or what to
- * write instead. Below it the page shows the message it proposes, in the
+ * message is one line, what is refused and what to write instead
+ * ([`../explain`](../explain/module.f.js)). Below it the page shows the message it proposes, in the
  * same shape, at the same token: the reason in a line, then the allowed
  * spelling, which `alternative.f.js` beside the sample writes whole. The
  * page compiles the alternative too and shows what JavaScript answers for

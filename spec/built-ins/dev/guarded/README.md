@@ -1,7 +1,7 @@
 # A Guarded Namespace Is Refused
 
 **`Object?.is` is not FunctionalScript.** `Object?.is` is valid JavaScript, and
-`fjs compile` refuses it by design, with `reserved word` at `Object`.
+`fjs compile` refuses it by design, with `` `Object` cannot be followed by `?.`; write it without the `?` `` at `Object`.
 
 `Object` is a namespace, not a value: the language reads `Object.is` and `Object.entries` as the static functions they name. A guard asks whether a value is `null` or `undefined`, and a namespace is never either, so `Object?.is` and `Object?.["is"]` are refused at the word. Guarding the function is a call of a value, and stays: `Object.is?.(a, b)` ([static functions](../../static-functions/README.md)).
 
@@ -45,7 +45,7 @@ module: `true`. Its replacement is [`alternative.f.js`](./alternative.f.js), the
 
 ### A Better Message
 
-Today `fjs compile` prints `reserved word` at the refused token. The demo
+Today `fjs compile` prints `` `Object` cannot be followed by `?.`; write it without the `?` `` at the refused token. The demo
 proposes what it should print instead: the reason at the same token, what
 JavaScript does there, and the allowed spelling, the line
 `alternative.f.js` writes, as `help`. The page compiles the alternative
