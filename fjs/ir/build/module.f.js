@@ -21,6 +21,11 @@
  * without the runtime's tests of its own data
  * ([`assume`](../assume/module.f.js)); `--checked` keeps them.
  *
+ * The long strings of the program are the narrow and wide ones
+ * ([`runtime/string/narrow`](../runtime/string/narrow/module.f.js)): a byte
+ * for each unit where every unit of a string fits one. `--strings stock`
+ * takes two bytes for each unit of every string.
+ *
  * Each stage is an effect of its own, which says its name on `stderr` before
  * it starts: a build of a large program takes long, and what a stage no
  * longer needs is given back between them.
@@ -72,7 +77,7 @@ export const usage = /** @type {const} */ ('build <input.f.js> <output> [--targe
 const defaultUnits = /** @type {const} */ (64)
 
 /** What the options are where the arguments do not say. */
-export const defaults = /** @type {const} */ ({ target: 'c', cli: false, checked: false, strings: 'stock', inlineLimit: 5_000, budget: null, units: null })
+export const defaults = /** @type {const} */ ({ target: 'c', cli: false, checked: false, strings: 'narrow', inlineLimit: 5_000, budget: null, units: null })
 
 /** The options that take a number: the name of each, and the least it takes. @type {(name: string) => readonly ['inlineLimit' | 'budget' | 'units', number] | null} */
 const numeric = name => name === '--inline-limit' ? ['inlineLimit', 0]
