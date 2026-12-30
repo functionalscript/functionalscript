@@ -6,7 +6,8 @@
 
 import type { OrderedMap } from '../../types/ordered_map/types.ts'
 import type { Result } from '../../types/result/types.ts'
-import type { Interface, Signature, Slot, Term, Type, Typed } from '../types.ts'
+import type { Slot, Term, Type, Typed } from '../types.ts'
+import type { View } from '../view/types.ts'
 
 /**
  * What a label names: a `block`, which a `br` leaves with a value of its
@@ -18,15 +19,14 @@ export type _Label = readonly ['block', Type] | readonly ['loop', readonly (read
 
 /**
  * The scope of a term: the name of its function or its constant, the locals
- * and labels it sees, the module's functions, the interfaces it imports,
- * and the types of the module's constants.
+ * and labels it sees, the view of the module's functions and the interfaces
+ * it imports, and the types of the module's constants.
  */
 export type _Env = {
     readonly name: string
     readonly locals: OrderedMap<Type>
     readonly labels: OrderedMap<_Label>
-    readonly functions: OrderedMap<Signature>
-    readonly imports: OrderedMap<Interface>
+    readonly view: View
     readonly constants: OrderedMap<Type>
     /** The name of the sealed types' interface that the module defines, or `null`. */
     readonly own: string | null

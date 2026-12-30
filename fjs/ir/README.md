@@ -87,7 +87,7 @@ host.drop(input)
 |------------------------------------------|-----------------------------------------------------------------------|
 |[`types.ts`](./types.ts)                  |the data: types, terms, functions, modules, and the checker's answer   |
 |[`.`](./module.f.js)                     |the constructors, and the facts about types that the stages share      |
-|[`view`](./view/module.f.js)              |what a module says of its types and functions, looked up by name       |
+|[`view`](./view/module.f.js)              |what a module says of its types, functions and constants, by name      |
 |[`check`](./check/module.f.js)           |the checker: a type for every term, or the module refused with a reason|
 |[`check/owned`](./check/owned/module.f.js)|the owned-stage check: each owned value consumed once on every path    |
 |[`lifetime`](./lifetime/module.f.js)      |the lifetime pass: a module's plain stage to its owned stage           |
