@@ -212,6 +212,16 @@ export const boolean = ts => ts.every(t => equal(t, bool))
 /** Whether operands are floats, which a native row of numbers takes. @type {(ts: readonly Type[]) => boolean} */
 export const floats = ts => ts.every(isFloat)
 
+/**
+ * Whether an operator of arithmetic of a program is the IR's, not L1's:
+ * floats, or integers of which one is of a range that the module's
+ * signatures give it, which no value of `any` boxes. Bigint literals alone
+ * are L1's: a range that the IR's answer has may be one that nothing boxes.
+ *
+ * @type {(ts: readonly Type[]) => boolean}
+ */
+export const arithmetic = ts => floats(ts) || (numeric(ts) && ts.some(t => t[0] === 'int' && t[1] !== t[2]))
+
 /** @type {(x: Term) => Term} */
 const positiveWord = x => eq(float(trunc_sat(int(1n, 0xffff_ffffn), x)), x)
 

@@ -62,7 +62,7 @@ resolved by the declared host environment's module-resolution rules:
 | Specifier | Resolves |
 |-----------|----------|
 | relative | against the importing module's identity |
-| bare | by the host's package or import-map rules |
+| bare | by the host's package or import-map rules; not supported yet by `fjs compile` |
 
 ### The Node Host Profile
 
@@ -71,7 +71,9 @@ The Node runner is the current supported host profile:
 - admitted file imports resolve against the importing file URL;
 - symlinks are canonicalized, and modules are reused by the resulting file URL
   identity;
-- imports use portable URL-path spellings beginning with `./`, `../` or `/`;
+- imports use portable URL-path spellings beginning with `./`, `../` or `/`, a
+  module of an installed package included:
+  `./node_modules/functionalscript/fjs/types/ref_map/module.f.js`;
 - encoded filename characters such as `%23` still work.
 
 This is the default Node file-module profile.

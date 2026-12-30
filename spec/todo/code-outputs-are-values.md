@@ -15,16 +15,10 @@ the graph writer gives it: an access left as an access, a spread left as a
 spread, a call left as a call. Each such example is now the text of the
 graph, which the command does not write for `.js` or `.rs`.
 
-The output contract and the command's overview are corrected. The pages
-that still say otherwise, found by their wording, are among:
-[modules](../modules/README.md),
-[Number conversion](../conversions/number/README.md),
-[static functions](../built-ins/static-functions/README.md),
-[objects](../values/objects/README.md),
-[arrays](../values/arrays/README.md),
-[optional chaining](../property-access/optional-chaining/README.md),
-[entries](../property-access/entries/README.md) and
-[destructuring](../bindings/destructuring/README.md).
+The output contract, the command's overview and the other pages are corrected.
+Two pages still say otherwise:
+[objects](../values/objects/README.md) and
+[arrays](../values/arrays/README.md).
 
 ### Proposal
 
@@ -35,10 +29,7 @@ reads an argument is not computed ahead.
 
 ### Tasks
 
-- [ ] Correct each page listed, and search the rest for "graph outputs".
-- [ ] Say on the [checking](../command-line/checking/README.md) page whether the
-      check of every `.f.js` evaluates what it checks. It links and does
-      not evaluate today.
+- [ ] Correct both pages listed.
 
 ### Related
 

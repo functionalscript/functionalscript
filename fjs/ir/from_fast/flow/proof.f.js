@@ -346,6 +346,6 @@ export const proof = {
     operands: () => {
         const p = print(assertOk(over({}, "export const f = a => [(a.b - a) + 'q', 'q' + (a.b - a)]", programRuntime)))
         assert(p.includes('l1.add(') && p.includes('l1.subtract(#0, p0)'))
-        assert(assertError(over({}, 'export const f = a => 9223372036854775807n * 9223372036854775807n', programRuntime)).includes('needs more than one word'))
+        assert(assertError(over({}, 'export const f = a => 0xffffffffffffffffn < -1n', programRuntime)).includes('needs more than one word'))
     },
 }

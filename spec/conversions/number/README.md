@@ -122,12 +122,13 @@ it as `Number(x)`.
 
 ## Outputs
 
-- **EDAG**: `['Number', exp]`, which graph outputs preserve and every executor
-  answers. The front end folds nothing: `Number("1")` reaches the graph as a
+- **EDAG**: `['Number', exp]`, which the graph output preserves and every
+  executor answers. The front end folds nothing: `Number("1")` reaches the graph as a
   node, as `~1` does. `Number()` reaches the graph as the literal `0`, folded as
   `-1` is.
-- **FunctionalScript writer**: spelled back as written, the operand an argument,
-  `Number(1+2)`.
+- **FunctionalScript writer**: the value where the module's initialization computes
+  it, `Number(1 + 2)` being `3`; in a function, over an argument, spelled back with
+  the operand an argument, `Number(1+$0)`.
 
 ## Examples
 

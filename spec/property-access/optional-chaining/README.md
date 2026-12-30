@@ -77,13 +77,12 @@ engine agrees with it:
 | `a.b?.(c)` | `['.', a, 'b', ['\|?.()', [c]]]`: the access's own step |
 | `a?.(c)` | `['?.()', a, [c]]`: the call node |
 
-The graph outputs write them:
+The graph output writes the nodes. The other outputs evaluate a chain the module's
+initialization reaches, and write its result. The code outputs keep one a function
+makes of its arguments:
 
 - **FunctionalScript**: as above, with a group where the region closed;
-- **EDAG**: as the nodes;
 - **Rust**: as the method chain `nanvm-lib` runs.
-
-Value outputs evaluate the chain and serialize its selected result.
 
 ## Examples
 
