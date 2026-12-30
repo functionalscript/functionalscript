@@ -74,6 +74,7 @@
  * @import { List } from '../../types/list/types.ts'
  * @import { Entry, OrderedMap } from '../../types/ordered_map/types.ts'
  * @import { StringSet } from '../../types/string_set/types.ts'
+ * @import { Split } from '../split/types.ts'
  * @import { Fn, Match, Module, Term, Type } from '../types.ts'
  * @import { _Env, _Fact, _Label, _Local, _Site, _Source, _Split } from './private.ts'
  */
@@ -85,6 +86,7 @@ import { at, entries, fromEntries, setReplace } from '../../types/ordered_map/mo
 import { contains, empty as noNames, fromValues as stringSet, set as add, values as names } from '../../types/string_set/module.f.js'
 import { any } from '../l0/module.f.js'
 import { collect, freshName } from '../module.f.js'
+import { done, settleSplit, splitMap } from '../split/module.f.js'
 
 /** @type {_Env} */
 const top = { locals: [], labels: [] }
@@ -906,9 +908,12 @@ const settled = get => {
  * functions: each function's body with the objects that it only reads back
  * split into locals.
  *
- * @type {(get: string) => (m: Module) => Module}
+ * @type {(get: string) => (m: Module) => Split<Module>}
  */
-export const records = get => m => ({
-    ...m,
-    functions: m.functions.map(([name, f]) => /** @type {const} */ ([name, settled(get)(f)])),
-})
+export const recordsSplit = get => {
+    const settledOf = settled(get)
+    return m => splitMap(([name, f]) => /** @type {const} */ ([name, settledOf(f)]), m.functions, functions => done({ ...m, functions }))
+}
+
+/** {@link recordsSplit}, one part after another. @type {(get: string) => (m: Module) => Module} */
+export const records = get => m => settleSplit(recordsSplit(get)(m))

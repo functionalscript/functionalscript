@@ -1958,16 +1958,19 @@ export const checkPlain = m => checkStage(m, false)
  * calls, each once: the ones to guard, so that the module checks. Any
  * other reason that the module does not check is its error.
  *
- * @type {(m: Module) => Result<readonly string[], string>}
+ * @type {(m: Module) => Split<Result<readonly string[], string>>}
  */
-export const lateConstants = m => {
+const lateConstantsSplit = m => {
     const declared = m.constants ?? []
-    const typed = checkStage({ ...m, constants: declared.map(([k, c]) => /** @type {const} */ ([k, { ...c, guarded: true }])) }, false)
-    if (typed[0] === 'error') { return typed }
-    const guarded = typed[1].constants.map(([k, c], j) => /** @type {const} */ ([k, declared[Number(j)][1].guarded === true ? c : { type: c.type, value: c.value }]))
-    const reads = lateReads(fromEntries(interfacesOf(m)), definedBy(m), givesCode(m.imports), guarded, typed[1].functions)
-    return ok(reads.map(([, c]) => c))
+    return splitOk(({ constants, functions }) => {
+        const guarded = constants.map(([k, c], j) => /** @type {const} */ ([k, declared[Number(j)][1].guarded === true ? c : { type: c.type, value: c.value }]))
+        const reads = lateReads(fromEntries(interfacesOf(m)), definedBy(m), givesCode(m.imports), guarded, functions)
+        return done(ok(reads.map(([, c]) => c)))
+    }, checkStageSplit({ ...m, constants: declared.map(([k, c]) => /** @type {const} */ ([k, { ...c, guarded: true }])) }, false))
 }
+
+/** {@link lateConstantsSplit}, one part after another. @type {(m: Module) => Result<readonly string[], string>} */
+export const lateConstants = m => settleSplit(lateConstantsSplit(m))
 
 /**
  * A module with each constant that `init` may read before it evaluates it
@@ -1975,15 +1978,18 @@ export const lateConstants = m => {
  * throws: a constant whose term calls a code value that no `code(f)`
  * resolves may run any function whose code the module takes.
  *
- * @type {(m: Module) => Result<Module, string>}
+ * @type {(m: Module) => Split<Result<Module, string>>}
  */
-export const guardLate = m => mapOk(late => {
+export const guardLateSplit = m => splitOk(late => {
     const names = fromValues(late)
-    return {
+    return done(ok({
         ...m,
         constants: (m.constants ?? []).map(([k, c]) => /** @type {const} */ ([k, contains(k)(names) ? { ...c, guarded: /** @type {const} */ (true) } : c])),
-    }
-})(lateConstants(m))
+    }))
+}, lateConstantsSplit(m))
+
+/** {@link guardLateSplit}, one part after another. @type {(m: Module) => Result<Module, string>} */
+export const guardLate = m => settleSplit(guardLateSplit(m))
 
 /** {@link checkPlain} in parts. @type {(m: Module) => Split<Result<Checked, string>>} */
 export const checkPlainSplit = m => checkStageSplit(m, false)

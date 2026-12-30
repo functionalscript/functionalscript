@@ -10,6 +10,8 @@
 import type { Error as ErrorResult, Ok, Result } from '../../types/result/types.ts'
 import type { BindingId, Block, Capture, Function as FastFunction, Item, LoopTarget, Statement, Value } from '../../js/ast/types.ts'
 import type { ConstantOf, Fn, Module, OpName, Scope, Term, Type } from '../types.ts'
+import type { OrderedMap } from '../../types/ordered_map/types.ts'
+import type { Split } from '../split/types.ts'
 import type { Represented, Stats as D1Stats } from './d1/bodies/types.ts'
 import type { Past } from './scope/types.ts'
 
@@ -163,6 +165,26 @@ export type _Made = {
     readonly made: readonly (readonly [string, Fn])[]
     /** What D1 decided for a program's object literals: absent for a module that is not a program. */
     readonly d1?: D1Stats
+}
+
+/** A program opened for its lowering: `task` lowers the function `k`, and `whole` makes the module of the functions that the tasks made, by their names, and of those that it lowers itself. */
+export type _Opened = {
+    readonly task: (k: number) => Result<_Reading<Fn>, string>
+    readonly whole: (given: OrderedMap<Result<_Reading<Fn>, string>>) => Split<Result<_Made, string>>
+}
+
+/**
+ * A module's lowering as a graph of `count` tasks: each answers a
+ * function, or `null`, and the tasks that it leads to; `roots` are the
+ * ones to begin with. `whole` makes the module of the answers, of which
+ * any may be missing, and `alone` makes it with no task.
+ */
+export type _Tasks = {
+    readonly count: number
+    readonly roots: readonly number[]
+    readonly task: (k: number) => readonly [Result<_Reading<Fn>, string> | null, readonly number[]]
+    readonly whole: (answers: readonly (Result<_Reading<Fn>, string> | null | undefined)[]) => Split<Result<_Made, string>>
+    readonly alone: () => Result<_Made, string>
 }
 
 /**

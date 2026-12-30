@@ -74,6 +74,10 @@ export const proof = {
             ['g', { params: [], result: any, body: c(2) }],
         ])
         assertEq(Object.is(boxed(assertNotNullish(m.constants)[1][1].value), -0), true)
+        // A function that boxes none beside one that does is as it was.
+        /** @type {Module['functions'][number]} */
+        const bare = ['h', { params: [], result: any, body: get('x') }]
+        assertEq(literals({ ...module, functions: [...module.functions, bare] }).functions[2][1], bare[1])
         // A module that boxes no number is as it was.
         /** @type {Module} */
         const plain = { ...module, functions: [['g', { params: [], result: any, body: get('x') }]] }
