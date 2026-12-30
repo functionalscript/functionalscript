@@ -1,7 +1,7 @@
 # `in` With a Computed Key Is Refused
 
 **`k in o` is not FunctionalScript.** `k in o`, with a key computed at run time, is valid JavaScript, and
-`fjs compile` refuses it by design, with `the left operand of in must be a string literal` at the `in`.
+`fjs compile` refuses it by design, with ``the left operand of `in` must be a string literal; for a computed key use the `hasEntry` helper (specification: property-access/entries)`` at the `in`.
 
 `"k" in o` is in the language ([`in`](../../in/README.md)): a string literal as the key, which the compiler reads and checks against the names a built-in prototype gives a value. A key it cannot read it cannot check, and JavaScript answers such a key from the prototype chain, which FunctionalScript does not have, so any left operand but a string literal is refused at the operator — a name, a number, an operator's result, an `in` of its own.
 
@@ -53,7 +53,7 @@ module: `true`. Its replacement is [`alternative.f.js`](./alternative.f.js), the
 
 ### A Better Message
 
-Today `fjs compile` prints `the left operand of in must be a string literal` at the operator. The demo
+Today `fjs compile` prints ``the left operand of `in` must be a string literal; for a computed key use the `hasEntry` helper (specification: property-access/entries)`` at the operator. The demo
 proposes what it should print instead: the reason at the same token, what
 JavaScript does there, and the allowed spelling, the line
 `alternative.f.js` writes, as `help`. The page compiles the alternative

@@ -55,7 +55,7 @@ export const proof = {
 
                 const diagnostic = assertError(assertOk(refused(marked)[1]))
                 const [state, failure] = refused(file)
-                assertEq(diagnostic, 'input.f.js - error: == AST-to-FAST conversion is not implemented')
+                assertEq(diagnostic, 'input.f.js:1:18 - error: `==` is not supported; use `===`')
                 assertEq(errorMessage(assertError(failure)), diagnostic)
                 assertEq(entry(state.root, path), undefined)
             }

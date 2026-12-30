@@ -52,7 +52,7 @@ A key computed at run time is `hasEntry`'s to test.
 
 The literal may not name a property a built-in prototype gives a value, such as
 `toString`, `push`, `__proto__` and the rest of that inventory. It is refused as
-the key of a read is, with `prohibited property name`.
+the key of a read is.
 
 The read's one exemption holds here too: `length`, which an array and a function
 own without enumerating it, is a key, and `"length" in []` is `true` as in

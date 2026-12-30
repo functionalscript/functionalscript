@@ -32,7 +32,7 @@ export const proof = {
     refusal: {
         // the main module's: the message, without its location
         main: () => {
-            assertStructurallySame(compiled('export default "\\x41";')('output.json'), ['error', 'unexpected token'])
+            assertStructurallySame(compiled('export default "\\x41";')('output.json'), ['error', 'a string is not closed, or holds an escape that is not supported'])
         },
         // a refusal with no place in the text is still the main module's
         initialization: () => {

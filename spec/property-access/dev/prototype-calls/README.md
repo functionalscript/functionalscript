@@ -1,7 +1,7 @@
 # A Prototype's Method Is Refused
 
 **`a.hasOwnProperty(k)` is not FunctionalScript.** `a.hasOwnProperty(k)` is valid JavaScript, and
-`fjs compile` refuses it by design, with `prohibited member function` at `hasOwnProperty`.
+`fjs compile` refuses it by design, with ``the method `hasOwnProperty` is not supported; use the `hasEntry` helper (specification: property-access/entries)`` at `hasOwnProperty`.
 
 Calling a method a built-in prototype defines, such as `o.hasOwnProperty(k)`, is refused: the method is found on the prototype chain, which FunctionalScript does not have, and an object can shadow it with an own entry of the same name. The built-ins the language admits are listed one by one, and these are not among them. Whether a value owns an entry is asked with the `hasEntry` helper ([entries](../../entries/README.md)).
 
@@ -49,7 +49,7 @@ module: `true`. Its replacement is [`alternative.f.js`](./alternative.f.js), the
 
 ### A Better Message
 
-Today `fjs compile` prints `prohibited member function` at the refused token. The demo
+Today `fjs compile` prints ``the method `hasOwnProperty` is not supported; use the `hasEntry` helper (specification: property-access/entries)`` at the refused token. The demo
 proposes what it should print instead: the reason at the same token, what
 JavaScript does there, and the allowed spelling, the line
 `alternative.f.js` writes, as `help`. The page compiles the alternative

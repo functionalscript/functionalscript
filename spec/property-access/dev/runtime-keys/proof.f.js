@@ -8,7 +8,7 @@ export const proof = {
     refused: () => {
         const r = report(sample)
         assert(r[0] === 'error', 'acc.runtime-key is accepted')
-        assertEq(r[1][1], "sample.mjs:2:24 - error: computed key is not Number(...)")
+        assertEq(r[1][1], "sample.mjs:2:24 - error: a computed key must be `Number(…)`: write `a[Number(i)]` for an index; for a string key use the `entry` helper (specification: property-access/entries)")
     },
     alternative: () => assertEq(String(alternative), "y"),
     // The proposed message is at the refused token, and its fix is the alternative's line.

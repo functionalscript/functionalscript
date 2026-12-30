@@ -59,7 +59,7 @@ computes calls and coercions:
 
 - An evaluated function, one nested in a selected array or object included, is
   refused by both data formats with
-  `callable materialization requires a target compile/load boundary`, and written
+  ``a function cannot be written as data; export data only, or compile to `.js` to keep functions``, and written
   by both code outputs.
 - A value output reports an initialization failure against its source module.
 

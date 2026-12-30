@@ -40,7 +40,7 @@ A failure while evaluating the operand propagates
 
 `Boolean` is reserved under the same global-name rule as the other conversions.
 A module cannot bind or shadow it, and the word has no standalone value. These
-are refused, with `reserved word`:
+are refused:
 
 ```js
 const convert = Boolean;
@@ -60,7 +60,7 @@ It takes zero or one plain operand.
 | `Boolean()` | `false`: the operand is `undefined` |
 | `Boolean(x)` | the conversion |
 | `Boolean(a, b)`, `Boolean(...a)` | refused at the word: `Boolean takes one argument` |
-| `Boolean?.(x)` | refused: `reserved word`, the operator is no value to guard |
+| `Boolean?.(x)` | refused: the operator is no value to guard |
 | `a[Boolean(x)]` | refused: a computed numeric key still requires `Number(...)` |
 
 This follows the conversion-operator arity rule rather than JavaScript's

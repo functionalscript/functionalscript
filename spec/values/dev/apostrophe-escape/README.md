@@ -1,7 +1,7 @@
 # `\'` in a Double-Quoted String Is Refused
 
 **`"\'"` is not FunctionalScript.** `"\'"` is valid JavaScript, and
-`fjs compile` refuses it by design, with `unexpected token` at the string.
+`fjs compile` refuses it by design, with `a string is not closed, or holds an escape that is not supported` at the string.
 
 A double-quoted string is a JSON string in FunctionalScript, so that a JSON document is a module's value as it stands, and JSON has no `\'` escape. JavaScript reads `"\'"` as `"'"`; FunctionalScript refuses the escape, and the apostrophe is written as itself, or escaped in a single-quoted string ([strings](../../strings/README.md)).
 
@@ -45,7 +45,7 @@ module: `'`. Its replacement is [`alternative.f.js`](./alternative.f.js), the mo
 
 ### A Better Message
 
-Today `fjs compile` prints `unexpected token` at the refused token. The demo
+Today `fjs compile` prints `a string is not closed, or holds an escape that is not supported` at the refused token. The demo
 proposes what it should print instead: the reason at the same token, what
 JavaScript does there, and the allowed spelling, the line
 `alternative.f.js` writes, as `help`. The page compiles the alternative

@@ -1,7 +1,7 @@
 # `var` Is Refused
 
 **`var` is not FunctionalScript.** `var a = 1` is valid JavaScript, and
-`fjs compile` refuses it by design, with `unexpected token` at `var`.
+`fjs compile` refuses it by design, with `` `var` is not supported; use `const`, or `let` for a variable that changes `` at `var`.
 
 A `var` is a variable: it can be assigned again, it is visible before its declaration as `undefined`, and its scope is the whole function rather than its block. FunctionalScript binds a name with `const`, or with `let` as a variable of its block, declared before it is read ([variables](../../variables/README.md)), so `var` is refused.
 
@@ -47,7 +47,7 @@ prints, the token it refuses, and what JavaScript answers for the same module.
 
 ### A Better Message
 
-Today `fjs compile` prints `unexpected token` at the refused token. The demo
+Today `fjs compile` prints `` `var` is not supported; use `const`, or `let` for a variable that changes `` at the refused token. The demo
 proposes what it should print instead: the reason at the same token, what
 JavaScript does there, and the allowed spelling, the line
 `alternative.f.js` writes, as `help`. The page compiles the alternative
