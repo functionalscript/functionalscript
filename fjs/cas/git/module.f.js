@@ -78,7 +78,7 @@ import { lastValue, tryEntries as configEntries } from '../../git/config/module.
 import { oidBytes as widthOf } from '../../git/format/module.f.js'
 import { write as writePayload } from '../../git/header/module.f.js'
 import { write as writeIdent } from '../../git/ident/module.f.js'
-import { write as writeLoose } from '../../git/loose/module.f.js'
+import { write as writeLoose, writeAs } from '../../git/loose/module.f.js'
 import { hexText, of, toHex } from '../../git/oid/module.f.js'
 import { isWholeName } from '../../git/refname/module.f.js'
 import { requiredName, tryResolve } from '../../git/refstore/module.f.js'
@@ -765,6 +765,7 @@ export const branchCas = (sha2, branch, author) => {
     const o = historyStep(named, () => opened(branch.dir))
     return mapStep(o, ([{ oidBytes, read, dirs }, name]) => {
         const write = writeLoose(objectsDir(branch.dir), oidBytes)
+        const writeBlob = writeAs(objectsDir(branch.dir), oidBytes)
         const idOf = of(oidBytes)
         const at = casAt(read, oidBytes)
         const place = placed(read, write, oidBytes)
@@ -787,10 +788,11 @@ export const branchCas = (sha2, branch, author) => {
             return step(commit, writeRef)
         }
         /**
-         * Six links, one per line and in the order they run: the payload
-         * gathered, the branch's head and tree read, the tree rebuilt around
-         * the blob's id, the blob written where the tree changed, and the
-         * commit written and the ref moved to it — or none of the last two,
+         * Seven links, one per line and in the order they run: the payload
+         * gathered, the branch's head and tree read, the blob's id hashed,
+         * once for the tree and for the write, the tree rebuilt around it,
+         * the blob written where the tree changed, and the commit written and
+         * the ref moved to it — or none of the last two,
          * where the tree stood. The tree decides before the blob is stored,
          * so content already under its key writes nothing, even where its
          * blob sits in a pack or a borrowed directory and no loose file of it
@@ -804,9 +806,10 @@ export const branchCas = (sha2, branch, author) => {
             const got = history(gathered(sha2, payload))
             const base = historyStep(got, () => head)
             const baseTree = historyStep(base, c => c === null ? pureOk(null) : treeOf(c))
-            const root = historyStep(baseTree, (t, _c, { key, chunks }) => place(t, components(key), idOf('blob', bytesOf(chunks))))
-            const blob = historyStep(root, (newTree, _t, _c, { chunks }) => newTree === null ? pureOk(null) : write('blob', bytesOf(chunks)))
-            return step(blob, ([, newTree, , c, { key }]) => newTree === null
+            const id = historyStep(baseTree, (_t, _c, { chunks }) => pureOk(idOf('blob', bytesOf(chunks))))
+            const root = historyStep(id, (blobId, t, _c, { key }) => place(t, components(key), blobId))
+            const blob = historyStep(root, (newTree, blobId, _t, _c, { chunks }) => newTree === null ? pureOk(null) : writeBlob(blobId, 'blob', bytesOf(chunks)))
+            return step(blob, ([, newTree, , , c, { key }]) => newTree === null
                 ? pureOk(key)
                 : mapStep(advanced(newTree, c, `cas: add ${vecToCBase32(key)}`), () => key))
         }

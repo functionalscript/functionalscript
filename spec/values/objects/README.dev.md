@@ -36,6 +36,9 @@ The rule that a module cannot read `o.__proto__`, and that there are no prototyp
 rather than drop the member the way `JSON.stringify` does
 ([output](../../command-line/output/README.md)).
 
+**BigInt literal keys.** A BigInt literal property name, such as `{ 1n: 1 }`, is
+not supported yet.
+
 **The `__proto__` key.** The two keyed spellings that set a prototype in
 JavaScript are valid JavaScript and refused by design, with
 `__proto__ requires the computed key form`:
