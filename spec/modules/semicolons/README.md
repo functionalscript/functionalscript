@@ -8,18 +8,48 @@ export default a
 ## Omitting the `;`
 
 Most statements end with a `;`. A `;` may be omitted where JavaScript's automatic
-semicolon insertion supplies one:
+semicolon insertion supplies one.
 
-- at the end of the input: `export default 5` at the end of a file is that
-  module;
-- before a `}`;
-- before a statement that begins on a new line: `const a = 1`, then
-  `export default a` on the next line.
+At the end of the input:
 
-A `while` block ends at its closing `}`, with no following `;`.
+```js
+export default 5
+```
 
-A newline is what ends a statement with an omitted `;`, so two statements on one
-line need the `;` between them, as in JavaScript. One `;` ends one statement.
+Before a `}`:
+
+```js
+const f = (x) => { return x }
+export default f(1);
+```
+
+Before a statement that begins on a new line:
+
+```js
+const a = 1
+export default a;
+```
+
+After the `)` that ends a `do…while`, even on the same line:
+
+```js
+let i = 0;
+do { i += 1 } while (i < 2) export default i;
+```
+
+A statement that ends with a block, a loop or a block statement, takes no `;` at
+all, so the next statement may follow on the same line:
+
+```js
+while (false) {} export default 1;
+```
+
+Any other two statements on one line need a `;` between them. One `;` ends one
+statement.
+
+```js
+const a = 1 export default a;   // error
+```
 
 A comment counts by the line it ends on: a line comment ends at a newline, and a
 block comment that holds one breaks the line, as JavaScript's `LineTerminator`
