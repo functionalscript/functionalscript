@@ -367,7 +367,7 @@ Each read reaches the graph as the node of its name, `['Object.is']` or
 - **Bodies:** the others, `Object.keys`, `Object.values`, `Object.fromEntries`,
   `Math.log2`, `Math.fround` and `Math.round` among them.
 
-The graph outputs write the node back:
+The code outputs write it back as the function it is:
 
 | Output | Writes |
 |--------|--------|

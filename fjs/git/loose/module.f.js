@@ -78,6 +78,36 @@ export const path = (od, id) => {
 }
 
 /**
+ * {@link write} of an object whose id its writer already has, so the bytes
+ * are not hashed for it once more. `id` must be the object's own: it names
+ * the file, and nothing here checks it.
+ *
+ * @throws If an item of `payload` is not a byte, as the envelope's writer throws.
+ *
+ * @type {(od: string, oidBytes: OidBytes) => (id: Oid, type: ObjectType, payload: Bytes) => Effect<ReadWhole | Mkdir | WriteExclusive | Rename | Rm | RandomInt, Oid, IoChannel>}
+ */
+export const writeAs = (od, oidBytes) => {
+    const idOf = of(oidBytes)
+    return (id, type, payload) => {
+        const at = path(od, id)
+        // Anything but the object at the path — no file, a stream that is no
+        // zlib stream, no object, bytes hashing to another id — is an object
+        // to write.
+        const there = catchStep(mapStep(tryRead(at), o => o !== null && idOf(o.type, o.payload) === id), () => pureOk(false))
+        return step(there, found => {
+            if (found) { return pureOk(id) }
+            const named = history(mapStep(random256, rnd => join(od, `tmp_obj_${vecToCBase32(rnd)}`)))
+            const made = historyStep(named, () => mkdir(parent(at), { recursive: true }))
+            const filled = historyStep(made, (_, tmp) => writeExclusive(tmp, toArray(u8ListToMaxVecChunksMsb(stored(writeEnvelope(type, payload))))))
+            return step(filled, ([, , tmp]) => {
+                const moved = compensateStep(rename(tmp, at), rm(tmp))
+                return mapStep(moved, () => id)
+            })
+        })
+    }
+}
+
+/**
  * Writes an object into the object directory `od`, as the loose file
  * Git stores one in — `<type> SP <size> NUL <payload>`, one zlib stream, at
  * `ab/<rest>` of its id below `od`, {@link path} — and answers the id. An
@@ -105,22 +135,6 @@ export const path = (od, id) => {
  */
 export const write = (od, oidBytes) => {
     const idOf = of(oidBytes)
-    return (type, payload) => {
-        const id = idOf(type, payload)
-        const at = path(od, id)
-        // Anything but the object at the path — no file, a stream that is no
-        // zlib stream, no object, bytes hashing to another id — is an object
-        // to write.
-        const there = catchStep(mapStep(tryRead(at), o => o !== null && idOf(o.type, o.payload) === id), () => pureOk(false))
-        return step(there, found => {
-            if (found) { return pureOk(id) }
-            const named = history(mapStep(random256, rnd => join(od, `tmp_obj_${vecToCBase32(rnd)}`)))
-            const made = historyStep(named, () => mkdir(parent(at), { recursive: true }))
-            const filled = historyStep(made, (_, tmp) => writeExclusive(tmp, toArray(u8ListToMaxVecChunksMsb(stored(writeEnvelope(type, payload))))))
-            return step(filled, ([, , tmp]) => {
-                const moved = compensateStep(rename(tmp, at), rm(tmp))
-                return mapStep(moved, () => id)
-            })
-        })
-    }
+    const put = writeAs(od, oidBytes)
+    return (type, payload) => put(idOf(type, payload), type, payload)
 }

@@ -16,13 +16,13 @@ export default [base, extra];
 | variable | `let name = expression;` or `let name;` (initially `undefined`) |
 | assignment | `name = expression;` |
 | call statement | `name(expression);` |
-| loop | `while (condition) { statements }` |
+| loop | `while (condition) { statements }`, and `do…while`, `for` and `for…of` ([module-level loops](../loops/README.md)) |
+| block | `{ statements }` |
 | named export | `export const name = expression;` |
 | default export | `export default expression;` |
 | throw | `throw expression;` |
 
-A statement begins with `import`, `const`, `let`, `while`, `export` or `throw`, or
-with the name of an assignment or a call statement. Assignments and call
+Assignments and call
 statements stand wherever a `const` does
 ([variables](../../bindings/variables/README.md),
 [call statements](../../functions/call-statements/README.md)). More forms land as

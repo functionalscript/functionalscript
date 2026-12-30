@@ -1,10 +1,11 @@
 /** Ordered demands retain eager work, lazy selection and established identity.
  * @import { Exp } from '../types.ts'
  * @import { RefMap } from '../../types/ref_map/types.ts'
+ * @import { Established } from './types.ts'
  */
 
 import { assertEq } from '../../asserts/module.f.js'
-import { demandWalk, demandedAfter, demandedIn, demandsInOrder, passed, establish, requiredPrefixLength as prefixLength } from './module.f.js'
+import { demandWalk, demandedAfter, demandedIn, demandsInOrder, passed, establish, establishOver, establishedNone, requiredPrefixLength as prefixLength } from './module.f.js'
 import { empty } from '../../types/ref_map/module.f.js'
 import { generate } from '../../types/array/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
@@ -14,8 +15,11 @@ const first = /** @type {const} */ (['.', null, 'first'])
 const second = /** @type {const} */ (['.', null, 'second'])
 const fn = /** @type {const} */ (['=>', 0, [], 0])
 
-/** What is established before `value`, and with it. @type {(value: Exp, before: RefMap) => readonly [RefMap, RefMap]} */
-const establishNext = (value, before) => [before, establish(before, [value])]
+/** What `values` establish, no closure known. @type {(values: readonly Exp[]) => Established} */
+const after = values => establishOver(establishedNone(empty), values)
+
+/** What is established before `value`, and with it. @type {(value: Exp, before: Established) => readonly [Established, Established]} */
+const establishNext = (value, before) => [before, establishOver(before, [value])]
 
 /**
  * {@link prefixLength} where what is established before each required value is `established`, the tests of `selected`
@@ -24,7 +28,7 @@ const establishNext = (value, before) => [before, establish(before, [value])]
  * @type {(exp: Exp, required: readonly Exp[], established?: readonly Exp[], selected?: readonly (readonly [Exp, boolean])[]) => number}
  */
 const requiredPrefixLength = (exp, required, established = [], selected = []) => {
-    const base = establish(empty, [...established, ...selected.map(([test]) => test)])
+    const base = after([...established, ...selected.map(([test]) => test)])
     const before = toArray(stateScan(establishNext)(base)(required))
     return prefixLength(exp, required, before, selected)
 }
@@ -39,25 +43,26 @@ export const proof = /** @type {const} */ ({
         assertEq(demandsInOrder(0, [first]), false)
     },
     oneRequestAfterEstablishedNodes: () => {
-        const available = establish(empty, [first])
+        const available = after([first])
         for (const exp of /** @type {readonly Exp[]} */ ([['[]', [first, second]], ['[]', [second, first]], second, ['()', first, [second]]])) {
             for (const required of /** @type {readonly Exp[]} */ ([first, second, fn, 0])) {
-                assertEq(demandedAfter(exp, required, empty), demandsInOrder(exp, [required]))
+                assertEq(demandedAfter(exp, required, after([])), demandsInOrder(exp, [required]))
                 assertEq(demandedAfter(exp, required, available), demandsInOrder(exp, [required], [first]))
             }
         }
-        assertEq(demandedAfter(['[]', [first, second]], second, empty), false)
+        assertEq(demandedAfter(['[]', [first, second]], second, after([])), false)
         assertEq(demandedAfter(['[]', [first, second]], second, available), true)
     },
     // one walk answers each request as a walk of its own does, whatever was asked before
     requestsOfOneWalk: () => {
-        for (const available of [empty, establish(empty, [first])]) {
+        for (const values of /** @type {readonly (readonly Exp[])[]} */ ([[], [first]])) {
+            const available = establish(empty, values)
             for (const exp of /** @type {readonly Exp[]} */ ([['[]', [first, second]], ['[]', [second, first]], second, ['()', first, [second]], ['[]', [['()', first, []], second]]])) {
                 let walk = demandWalk(exp, available)
                 for (const required of /** @type {readonly Exp[]} */ ([second, fn, first, 0, second, first])) {
-                    const [demanded, after] = demandedIn(walk, required)
-                    walk = after
-                    assertEq(demanded, demandedAfter(exp, required, available))
+                    const [demanded, further] = demandedIn(walk, required)
+                    walk = further
+                    assertEq(demanded, demandedAfter(exp, required, after(values)))
                 }
             }
         }
@@ -83,8 +88,30 @@ export const proof = /** @type {const} */ ({
                     if (!demanded) { continue }
                     const next = passed(further, value)
                     for (const required of [first, second, fn, holder]) {
-                        assertEq(demandedIn(next, required)[0], demandedAfter(exp, required, establish(empty, [value])))
+                        assertEq(demandedIn(next, required)[0], demandedAfter(exp, required, after([value])))
                     }
+                }
+            }
+        }
+    },
+    // known closures change how the established set is built and not what is in it
+    knownClosures: () => {
+        /** @type {(count: number, last: Exp) => Exp} */
+        const chain = (count, last) => count === 0 ? last : chain(count - 1, ['!', last])
+        const [small, large, own] = [chain(2, first), chain(9, first), chain(3, second)]
+        const nodes = [first, second, fn, small, large, own, ...generate(9, k => chain(k, first))]
+        /** @type {readonly Exp[]} */
+        const roots = [small, 0, large, ['[]', [large, own]], ['&&', own, small], large]
+        const closures = [small, large].reduce((/** @type {RefMap} */ map, value) => value instanceof Array ? map(value, after([value]))[1] : map, empty)
+        for (const from of roots.map((_, index) => index)) {
+            const values = [...roots.slice(from), ...roots.slice(0, from)]
+            const plain = after(values)
+            const known = values.reduce((/** @type {Established} */ all, value) => establishOver(all, [value]), establishedNone(closures))
+            for (const all of [known, establishOver(establishedNone(closures), values)]) {
+                assertEq(all.size, plain.size)
+                for (const node of [...nodes, ...values]) {
+                    if (!(node instanceof Array)) { continue }
+                    assertEq(all.nodes(node)[0], plain.nodes(node)[0])
                 }
             }
         }

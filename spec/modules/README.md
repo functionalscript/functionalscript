@@ -3,13 +3,14 @@
 ```js
 import base from "./base.f.js";    // imports first
 
-const extra = { "debug": true };   // then constants
+const extra = { "debug": true };   // then the other statements
 
 export default [base, extra];      // optional, at most one, last
 ```
 
-A module is a sequence of statements: imports first, then constants, then an
-optional default export. The compiler reads it as one function of its imports.
+A module is a sequence of [statements](./statements/README.md): imports first, then
+constants, variables, loops and the rest, then an optional default export. The
+compiler reads it as one function of its imports.
 
 ## Pages
 

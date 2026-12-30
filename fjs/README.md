@@ -10,8 +10,10 @@ deno run npm:functionalscript help
 bunx functionalscript help
 ```
 
-Browse the [website CLI reference](https://functionalscript.functionalscript.workers.dev/cli/)
-for commands, aliases and copyable examples.
+Browse the [website CLI reference](https://functionalscript.com/specification/cli/)
+for commands, aliases and copyable examples. Under Deno, `compile` reads and
+writes files, so it asks for
+`deno run --allow-read --allow-write npm:functionalscript compile`.
 
 ## `fjs compile` — compiling a module
 
@@ -27,8 +29,8 @@ suffix first:
 |`.json`|a tree, a shared value written where each reference reaches it, refusing a value JSON cannot spell — `undefined`, a `bigint`, `NaN`, an infinity, a function — rather than approximate it|
 |`.edag.data.js`, `.edag.data.mjs`|the program's [EDAG](edag/README.md), the graph of what it computes, as a DataJS document|
 |`.data.js`, `.data.mjs`|the value as a [DataJS](../spec/datajs/README.md) module, sharing preserved by naming reused values as `const`s|
-|any other `.js` or `.mjs`|the program as a FunctionalScript module, written from the graph rather than the value, so it holds a function too|
-|`.rs`|a generated Rust module calling the `nanvm-lib` API|
+|any other `.js` or `.mjs`|the module initialized, as a FunctionalScript module: each constant the value it was given, each function kept|
+|`.rs`|the module initialized, as a generated Rust module calling the `nanvm-lib` API|
 
 The JavaScript names are nested rather than disjoint — a DataJS document is a
 JavaScript module, and so is the EDAG's — so the longest suffix is what picks
@@ -45,9 +47,9 @@ fjs compile
 ```
 
 With no arguments the command is a check: every `.f.js` under the current
-directory is compiled the same way and nothing is written, so an authored
-`.f.js` — the extension that promises the current compiler accepts it — is
-held to that promise. Each refused file is reported as a compile of it would
+directory is read and linked with its imports, and nothing is evaluated or
+written, so an authored `.f.js` — the extension that promises the current
+compiler accepts it — is held to that promise. Each refused file is reported as a compile of it would
 report it, then a count: `.f.js: 3 checked, 2 refused` and exit `1`, or
 `.f.js: 3 checked` and exit `0`. CI runs it once per revision
 ([spec: checking every `.f.js`](../spec/command-line/checking/README.md)).

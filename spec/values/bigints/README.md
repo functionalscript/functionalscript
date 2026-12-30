@@ -4,6 +4,9 @@
 export default [0n, 34n, -34n];
 ```
 
+A `bigint` represents an integer of arbitrary precision, with the same semantics
+as JavaScript's `BigInt`. Unlike a number, it holds every integer exactly.
+
 A `bigint` is written as a number's integer part, `0` or digits not starting with
 `0`, followed directly by a lowercase `n`:
 
@@ -53,7 +56,10 @@ rules as [numbers](../numbers/README.md#numeric-separators):
 
 ## Outputs
 
-Every output writes a `bigint` in decimal: `0x10n` exactly as `16n`.
+A `bigint`'s spelling does not affect its value: `0x10n` and `16n` are the same
+`bigint`. The FunctionalScript, DataJS and EDAG outputs write it in decimal, as
+`16n`; the Rust output writes its sign and 64-bit words. JSON output does not
+support `bigint` values.
 
 ## Examples
 

@@ -22,6 +22,10 @@ The NUL example is [`serializer/names`'s `_name`](../../../fjs/compiler/serializ
 
 ### Implementation
 
+- The EDAG of `` `hello ${a}!` ``, with `A` the lowered expression for `a`, is
+  `['+', ['+', 'hello ', ['String', A]], '!']`.
+- Skipping empty pieces of text preserves every conversion.
+
 This uses the existing shared lexer and cooked-value decoder, without a new AST or FAST node.
 
 ### Approval

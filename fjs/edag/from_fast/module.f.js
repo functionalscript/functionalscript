@@ -14,6 +14,7 @@
  * @import { List } from '../../types/list/types.ts'
  * @import { ById, Ids } from '../../js/ast/by_id/types.ts'
  * @import { Stack } from '../../types/stack_walk/types.ts'
+ * @import { RefMap } from '../../types/ref_map/types.ts'
  */
 
 import { assert, assertNotNullish } from '../../asserts/module.f.js'
@@ -38,16 +39,20 @@ import { bind, call, done, fresh, runFrom } from '../../js/ast/task/module.f.js'
 import { after } from '../../js/ast/unique/module.f.js'
 import { step } from '../../common/monoid/module.f.js'
 import { maxLength } from '../../types/function/length/module.f.js'
-import { demandedAfter, demandsInOrder, establish, requiredPrefixLength } from '../demand/module.f.js'
+import { demandedAfter, demandsInOrder, establishOver, establishedNone, requiredPrefixLength } from '../demand/module.f.js'
 import { arrow, member } from '../module.f.js'
 
 /** @type {(exp: Exp) => Lowered} */
 const plain = exp => ({ exp, anchors: [] })
 
-/** Retain the required prefix before the result's naturally demanded suffix. @type {(value: Lowered, established?: readonly Exp[], selected?: readonly (readonly [Exp, boolean])[]) => Exp} */
-export const anchored = (value, established = [], selected = []) => {
+/**
+ * Retain the required prefix before the result's naturally demanded suffix.
+ * `closures` holds what some of the values are known to establish.
+ * @type {(value: Lowered, established?: readonly Exp[], selected?: readonly (readonly [Exp, boolean])[], closures?: RefMap) => Exp}
+ */
+export const anchored = (value, established = [], selected = [], closures = noNodes) => {
     if (value.anchors.length === 0) { return value.exp }
-    const base = establish(noNodes, [...established, ...selected.map(([test]) => test)])
+    const base = establishOver(establishedNone(closures), [...established, ...selected.map(([test]) => test)])
     /** @type {Stack<_Anchor>} */
     let held = null
     for (const exp of value.anchors) {
@@ -55,7 +60,7 @@ export const anchored = (value, established = [], selected = []) => {
         // A following required root can own the preceding suffix before the
         // final result proves whether that root itself needs an anchor.
         while (held !== null && demandedAfter(exp, held.top.exp, held.top.before, selected)) { held = held.rest }
-        held = { top: { exp, before: held === null ? base : establish(held.top.before, [held.top.exp]) }, rest: held }
+        held = { top: { exp, before: held === null ? base : establishOver(held.top.before, [held.top.exp]) }, rest: held }
     }
     const kept = fromBottom(held)
     const anchors = kept.map(({ exp }) => exp)
@@ -1005,5 +1010,9 @@ export const lowerBlock = (block, environment = [], transfer) => runFrom(bind(no
     return bind(completeBlockTransfersTask(memoized), normalized => blockTask(normalized, contextFor(['block', normalized], environment, transfer, true)))
 }), startOf(block, environment))[0]
 
-/** The graph at a normalized FAST block's result boundary. @type {(block: Block, environment?: Environment) => Exp} */
-export const fromFast = (block, environment = []) => anchored(lowerBlock(block, environment))
+/**
+ * The graph at a normalized FAST block's result boundary. `closures` holds
+ * what some values of the environment are known to establish.
+ * @type {(block: Block, environment?: Environment, closures?: RefMap) => Exp}
+ */
+export const fromFast = (block, environment = [], closures = noNodes) => anchored(lowerBlock(block, environment), [], [], closures)

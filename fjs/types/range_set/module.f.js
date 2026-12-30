@@ -4,15 +4,13 @@
  *
  * @module
  *
- * @import { Reduce } from '../function/operator/types.ts'
+ * @import { List } from '../list/types.ts'
  * @import { RangeSet } from './types.ts'
  */
 
 import { assert } from '../../asserts/module.f.js'
 import { bsearch } from '../function/compare/module.f.js'
 import { toArray } from '../list/alt/module.f.js'
-import { cmp } from '../number/module.f.js'
-import { merge } from '../sorted_list/module.f.js'
 
 /**
  * The empty set, the identity of `union`.
@@ -136,43 +134,52 @@ export const contains = s => {
  */
 export const complement = s => s[0] === -Infinity ? s.slice(1) : [-Infinity, ...s]
 
-const mergeSorted = merge(cmp)
-
 /**
- * Membership in the result of `op`, at one point.
+ * Every binary operation is one sweep of the boundaries of both sets in
+ * their order, since membership on either side — and so `op` of the two —
+ * can only change at one of them. A boundary is written where the answer
+ * differs from the one below it, which is exactly what makes the result
+ * canonical: a boundary that toggles nothing is never written.
  *
- * @type {(op: Reduce<boolean>) => (a: RangeSet) => (b: RangeSet) => (v: number) => boolean}
- */
-const mergeMember = op => a => b => {
-    const inA = contains(a)
-    const inB = contains(b)
-    return v => op(inA(v))(inB(v))
-}
-
-/**
- * Every binary operation is one sweep of the boundaries of both sets, since
- * membership on either side — and so `op` of the two — can only change at one
- * of them. A candidate survives when membership below it differs from
- * membership at it, which is exactly what makes the result canonical: a
- * boundary that toggles nothing is never written.
- *
- * `op(false)(false)` must be `false`. Below every boundary of both sides a
+ * `op(false, false)` must be `false`. Below every boundary of both sides a
  * valid set is off, and a result that is on there has no first boundary to say
  * so.
  *
- * @type {(op: Reduce<boolean>) => (a: RangeSet) => (b: RangeSet) => RangeSet}
+ * @type {(op: (a: boolean, b: boolean) => boolean) => (a: RangeSet) => (b: RangeSet) => RangeSet}
  */
 const mergeWith = op => a => b => {
-    const member = mergeMember(op)(a)(b)
-    return toArray(mergeSorted(a)(b))
-        .filter((v, i, all) => member(v) !== (i !== 0 && member(all[Number(i - 1)])))
+    const { length: aLength } = a
+    const { length: bLength } = b
+    let i = 0
+    let j = 0
+    let on = false
+    /** The boundaries written, the last one first. @type {List<number>} */
+    let written = null
+    while (i < aLength || j < bLength) {
+        const v = j === bLength || i < aLength && a[Number(i)] < b[Number(j)] ? a[Number(i)] : b[Number(j)]
+        // A side is on past an odd number of its boundaries.
+        if (i < aLength && a[Number(i)] === v) { i = i + 1 }
+        if (j < bLength && b[Number(j)] === v) { j = j + 1 }
+        const now = op(i % 2 === 1, j % 2 === 1)
+        if (now !== on) {
+            written = { first: v, tail: written }
+            on = now
+        }
+    }
+    return toArray(written).toReversed()
 }
 
-/** @type {(a: RangeSet) => (b: RangeSet) => RangeSet} */
-export const union = mergeWith(a => b => a || b)
+const unionOf = mergeWith((a, b) => a || b)
+
+/**
+ * The union, which is the other set where one is empty.
+ *
+ * @type {(a: RangeSet) => (b: RangeSet) => RangeSet}
+ */
+export const union = a => b => a.length === 0 ? b : b.length === 0 ? a : unionOf(a)(b)
 
 /** @type {(a: RangeSet) => (b: RangeSet) => RangeSet} */
-export const intersection = mergeWith(a => b => a && b)
+export const intersection = mergeWith((a, b) => a && b)
 
 /** @type {(a: RangeSet) => (b: RangeSet) => RangeSet} */
-export const difference = mergeWith(a => b => a && !b)
+export const difference = mergeWith((a, b) => a && !b)

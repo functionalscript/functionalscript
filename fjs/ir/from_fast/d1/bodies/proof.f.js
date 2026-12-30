@@ -76,6 +76,8 @@ const texts = [
     'export const f = (a, b) => (a === b ? { p: { q: { r: { s: { t: { u: 1 } } } } }, k: 1 } : { p: { q: { r: { s: { t: { u: 2 } } } } }, k: "s" }).p.q.r.s.t.u',
     'export const f = a => {\n const o = { x: a }\n const g = () => o\n return [g().x, g().x]\n}',
     'const g = a => ({ x: a })\nexport const f = a => a',
+    'const g = (o, a) => [o.x, a]\nexport const t = { m: a => {\n const o = { x: 1 }\n return [g(o, 1), g(o, a)]\n} }',
+    'const g = (o, a) => [o.x, a]\nconst t = [a => () => {\n const o = { x: 1 }\n return [g(o, 1), g(o, a)]\n}]\nexport const f = a => t[0](a)()',
     'export const f = (a, b) => {\n const i = { y: 1 }\n const o = a === b ? { x: 1 } : { x: b ? i : a }\n return [o.x, i.y]\n}',
     "export const f = a => {\n const o = { b: true, n: 1n, z: null, u: undefined, s: \"s\" }\n return o.b\n}",
     "export const f = a => {\n const o = { x: a }\n const p = o\n return [p]\n}",

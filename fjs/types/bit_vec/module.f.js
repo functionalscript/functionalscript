@@ -26,12 +26,12 @@
  * @import { List, Thunk } from '../list/types.ts'
  * @import { Monoid, Stack } from '../../common/monoid/types.ts'
  * @import { Nullable } from '../nullable/types.ts'
- * @import { BitOrder, PopFront, Reduce, Unpacked, Vec, _Base, _NormOp, _UnpackConcat, } from './types.ts'
+ * @import { BitOrder, PopFront, Reduce, Unpacked, Vec, _Base, _NormOp, _Place, _UnpackConcat, } from './types.ts'
  */
 
 import { bitLength, divUp, mask, maxLength as bigintMaxLength, roundUp8, xor } from '../bigint/module.f.js'
 import { compose, flip, identity } from '../function/module.f.js'
-import { flatMap, map, next, run } from '../list/module.f.js'
+import { flatMap, map, nextPart, run } from '../list/module.f.js'
 import { nextStep, doneStep } from '../function/operator/module.f.js'
 import { toArray } from '../list/alt/module.f.js'
 import { generate } from '../array/generate/module.f.js'
@@ -40,7 +40,7 @@ import { asBase, asNominal } from '../nominal/module.f.js'
 import { collect, repeat as mRepeat, step } from '../../common/monoid/module.f.js'
 import { cmp, max, min } from '../function/compare/module.f.js'
 import { mapUnwrap } from '../nullable/module.f.js'
-import { assert } from '../../asserts/module.f.js'
+import { assert, assertNotNullish } from '../../asserts/module.f.js'
 
 /**
  * Maximum length of a bit vector in bits (1_048_576 = 0x10_0000).
@@ -269,6 +269,9 @@ const op = norm => op => lift2(au => bu => {
 
 const unpackEmpty = /** @type {const} */{ length: 0n, uint: 0n }
 
+/** @type {(b: number) => void} */
+const assertByte = b => assert(isByte(b), ['not a byte', b])
+
 /**
  * The element-to-`Unpacked` maps the two {@link mappedListToVec} instances
  * differ by. Neither depends on a bit order, so both are bound once here
@@ -286,7 +289,7 @@ const unpackEmpty = /** @type {const} */{ length: 0n, uint: 0n }
  * @type {(_: number) => Unpacked}
  */
 const u8ToUnpacked = b => {
-    assert(isByte(b), ['not a byte', b])
+    assertByte(b)
     return { length: 8n, uint: BigInt(b) }
 }
 
@@ -509,6 +512,68 @@ export const tryU8ListToVec = mappedListToVec(u8ToUnpacked)
 export const u8ListToVec = bo =>
     mapUnwrap(tryU8ListToVec(bo))
 
+/** The bytes gathered into one `number` on the way to a `Vec`: as many as it holds exactly. */
+const wordBytesCount = /** @type {const} */ (6)
+
+/** {@link wordBytesCount} in bits. */
+const wordLength = /** @type {const} */ (48n)
+
+/** Joins pieces listed last first into the `Vec` they make first to last, most significant first. */
+const joinReversed = unpackListToVec(lsb.unpackConcat)
+
+/** The start of a list. @type {(list: List<number>) => _Place} */
+const start = list => ({ part: [], index: 0, tail: list })
+
+/** The same place, at a byte, or `null` where the list has no more. @type {(place: _Place) => Nullable<_Place>} */
+const atByte = place => {
+    if (place.index < place.part.length) { return place }
+    const r = nextPart(place.tail)
+    return r === null ? null : { part: r.first, index: 0, tail: r.tail }
+}
+
+/**
+ * Up to `limit` bytes from a place in a list as one `Vec`, most significant
+ * first, how many there were, and the place after them.
+ *
+ * The bytes are read by parts and gathered six at a time into a `number`, so
+ * a byte costs an integer operation and only a word is a piece to join. The
+ * pieces are listed in reverse, last first, and never turned: the last piece
+ * is the least significant in the most significant byte first order, so the
+ * reversed list joined least significant first is the same `Vec`.
+ *
+ * @throws If an item it reads is not a byte.
+ *
+ * @type {(limit: number, from: _Place) => { readonly taken: number, readonly vec: Vec, readonly rest: _Place }}
+ */
+const gather = (limit, from) => {
+    let rest = from
+    let taken = 0
+    let word = 0
+    let count = 0
+    /** @type {List<Unpacked>} */
+    let words = null
+    while (taken < limit) {
+        const place = atByte(rest)
+        if (place === null) { break }
+        const { part, index, tail } = place
+        const end = Math.min(part.length, index + limit - taken)
+        rest = { part, index: end, tail }
+        taken += end - index
+        for (const b of index === 0 && end === part.length ? part : part.slice(index, end)) {
+            assertByte(b)
+            word = word * 0x100 + b
+            count += 1
+            if (count === wordBytesCount) {
+                words = { first: { length: wordLength, uint: BigInt(word) }, tail: words }
+                word = 0
+                count = 0
+            }
+        }
+    }
+    const pieces = count === 0 ? words : { first: { length: BigInt(count * 8), uint: BigInt(word) }, tail: words }
+    return { taken, vec: assertNotNullish(joinReversed(pieces)), rest }
+}
+
 /**
  * `tryU8ListToVec(msb)`: a vector from its bytes, most significant first — the
  * byte order of every byte-oriented format in this repository — or `null` when
@@ -516,7 +581,13 @@ export const u8ListToVec = bo =>
  *
  * @type {(list: List<number>) => Nullable<Vec>}
  */
-export const tryU8ListToVecMsb = tryU8ListToVec(msb)
+export const tryU8ListToVecMsb = list => {
+    const { vec, rest } = gather(maxVecBytes, start(list))
+    const more = atByte(rest)
+    if (more === null) { return vec }
+    assertByte(more.part[Number(more.index)])
+    return null
+}
 
 /**
  * `u8ListToVec(msb)`: {@link tryU8ListToVecMsb}, throwing where it answers
@@ -527,9 +598,6 @@ export const tryU8ListToVecMsb = tryU8ListToVec(msb)
  * @type {(list: List<number>) => Vec}
  */
 export const u8ListToVecMsb = mapUnwrap(tryU8ListToVecMsb)
-
-/** `u8ListToVec(lsb)`, bound once for {@link u8ListToVecChunksMsb}. */
-const u8ListToVecLsb = u8ListToVec(lsb)
 
 /**
  * A byte list as the `Vec`s it takes to hold it, `chunkBytes` at a time and
@@ -547,11 +615,6 @@ const u8ListToVecLsb = u8ListToVec(lsb)
  * a chunk over a list dropped over a list would walk every byte before it,
  * once per chunk, which is quadratic in the list.
  *
- * A chunk is gathered in reverse, last byte first, onto a list that is never
- * reversed: the last byte is the least significant in the most significant
- * byte first order, so the reversed list read least significant first is the
- * same `Vec`.
- *
  * @throws If `chunkBytes` is not a whole number from 1 to {@link maxLengthBytes};
  * and when a chunk is read, if one of its items is not a byte.
  *
@@ -561,24 +624,12 @@ export const u8ListToVecChunksMsb = chunkBytes => {
     assert(
         Number.isInteger(chunkBytes) && chunkBytes >= 1 && chunkBytes <= maxVecBytes,
         ['not a chunk length', chunkBytes])
-    /** @type {(list: List<number>) => List<Vec>} */
-    const chunks = list => () => {
-        let rest = list
-        let taken = 0
-        /** @type {List<number>} */
-        let gathered = null
-        while (taken < chunkBytes) {
-            const r = next(rest)
-            if (r === null) { break }
-            gathered = { first: r.first, tail: gathered }
-            rest = r.tail
-            taken += 1
-        }
-        return taken === 0
-            ? null
-            : { first: u8ListToVecLsb(gathered), tail: chunks(rest) }
+    /** @type {(from: _Place) => List<Vec>} */
+    const chunks = from => () => {
+        const { taken, vec, rest } = gather(chunkBytes, from)
+        return taken === 0 ? null : { first: vec, tail: chunks(rest) }
     }
-    return chunks
+    return list => chunks(start(list))
 }
 
 /**

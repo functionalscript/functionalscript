@@ -46,6 +46,17 @@ uint32_t fjs_root(uint64_t v);
  * trap's text, as Node's import of the module throws it.
  */
 int fjs_thrown(uint64_t *v);
+/*
+ * The values that a function of the host owns while it calls the program,
+ * `n` of them at `values`, and the functions that called it, by `before`.
+ * The recover of `fjs_thrown` frees what no root holds, so it holds these:
+ * a host that catches a throw and goes on lists what its frames own in
+ * `fjs_owned`, and a catch point sets that back to what it was when the
+ * point was set, since the frames past it are gone. A value there that is
+ * given up is 0 from then on.
+ */
+typedef struct fjs_owners { uint64_t *values; uint32_t n; const struct fjs_owners *before; } fjs_owners;
+extern const fjs_owners *fjs_owned;
 void fjs_write(FILE *out, uint64_t v);
 /* The kind of a value: 0 where it is none of the IR's, else Any's `host_kind` (1 a string, short ones too, 2 an array, 3 an object, 5 a long bigint), and 13 for a function of the IR heap. */
 uint32_t fjs_kind(uint64_t v);
