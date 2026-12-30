@@ -183,7 +183,7 @@ const canonicalJobs = (sourceExtra = []) => ({
 /** Jobs shared by workflow generation and successful-check initialization.
  * @type {(setup: Setup) => (rust: boolean) => Jobs}
  */
-export const ciJobs = ({ nodeExtra, sourceExtra, sourceJobs, mergeQueueOnly = [], smart, packageConsumer }) => rust => ({
+export const ciJobs = ({ nodeExtra, sourceExtra, sourceJobs, mergeQueueOnly = [], smart, packageConsumer, packageNodes }) => rust => ({
     ...miseJobs({
         ...Object.fromEntries(os.flatMap(o =>
             architecture.map(a => platformJob(rust, nodeExtra(o, a), mergeQueueOnly.includes(o))(o)(a)))),
@@ -192,7 +192,7 @@ export const ciJobs = ({ nodeExtra, sourceExtra, sourceJobs, mergeQueueOnly = []
         cov: coverageJob(smart === true),
     }, rust),
     // Test the tarball outside the checkout and the producer's toolchain.
-    [packageJobId]: packageJob(packageConsumer),
+    [packageJobId]: packageJob(packageConsumer, packageNodes),
 })
 
 /**
