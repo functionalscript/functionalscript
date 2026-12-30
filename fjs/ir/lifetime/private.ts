@@ -98,6 +98,8 @@ export type _Env = {
     readonly next: number
     /** The number of the first binding that is dropped before the value of the term is given on: those before it outlive the value. */
     readonly since: number
+    /** The parameters of the function's loops that borrow their values, as [the choice](./lending/module.f.js) of them says. */
+    readonly lending: Names
 }
 
 /** What a term of parts is noted with: the locals that it reads, how many times it reads each, whether its value is lent, and the locals that a lent value is read from. */

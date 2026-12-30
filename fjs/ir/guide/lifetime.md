@@ -66,7 +66,10 @@ rejoin. A branch leaving a region has a different cleanup point.
 `brStep` preserves the outgoing value and releases owners in the scopes
 it leaves before transferring control. In a loop, outer owners are lent
 to the region. The loop owns its parameters, as the
-[trimStart walkthrough](./semantics.md) illustrates.
+[trimStart walkthrough](./semantics.md) illustrates. A parameter that
+only ever takes borrows which outlive the loop borrows instead, so a
+walk down a tree copies no node: [`lentLoops`](../lifetime/lending/module.f.js)
+chooses those before the pass, and the owned checker judges the choice.
 
 A trap abandons the path. There is no continuation on which to append
 a release. A nonreturning call can still require cleanup *before* the

@@ -102,7 +102,12 @@ export type _Context = {
     readonly represent?: Represented['of'] | undefined
     /** Whether the type that came with a lowered term is taken as it is (`_LowerRuntime['trusted']`). */
     readonly trusted: boolean
+    /** What the functions lowered before found of the calls that pass the bound on inlining. */
+    readonly past?: Past | undefined
 }
+
+/** What the functions of a program lowered so far found of the calls that pass the bound on inlining, `limit`. */
+export type _Held = { readonly limit: number | undefined, readonly past: Past | undefined }
 
 /**
  * A program's bound on inlining: a call of a function of the module that
