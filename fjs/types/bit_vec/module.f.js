@@ -757,6 +757,8 @@ export const chunkList = vecMappedChunkList(pack)
 
 const chunkListMsb = chunkList(msb)
 
+const { listToVec, popFront } = msb
+
 /**
  * The bits of a list of `Vec`s cut anew, `chunkBytes` whole bytes at a time and
  * the last chunk shorter, most significant first: {@link u8ListToVecChunksMsb}
@@ -783,13 +785,13 @@ export const vecChunksMsb = chunkBytes => {
         let rest = list
         while (true) {
             const node = next(rest)
-            if (node === null) { return need === bits ? null : [msb.listToVec(reverse(held))] }
+            if (node === null) { return need === bits ? null : [listToVec(reverse(held))] }
             const { first, tail } = node
             const len = length(first)
             if (len >= need) {
-                const [uint, after] = msb.popFront(need)(first)
+                const [uint, after] = popFront(need)(first)
                 return {
-                    first: msb.listToVec(reverse({ first: vec(need)(uint), tail: held })),
+                    first: listToVec(reverse({ first: vec(need)(uint), tail: held })),
                     tail: chunks(concat(cut(after))(tail)),
                 }
             }

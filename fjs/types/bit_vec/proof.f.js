@@ -620,7 +620,7 @@ export const proof = {
         // hold them: shorter than a chunk, longer than a few, or empty.
         cuts: () => {
             const bytes = generate(100, i => i * 11 & 0xFF)
-            const all = [1, 3, 7, 50, 99, 100, 101]
+            const all = /** @type {const} */ ([1, 3, 7, 50, 99, 100, 101])
             for (const from of all) {
                 const pieces = toArray(u8ListToVecChunksMsb(from)(bytes))
                 for (const to of all) {
