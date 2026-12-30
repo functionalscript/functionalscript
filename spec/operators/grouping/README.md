@@ -64,7 +64,7 @@ associativity as in JavaScript ([precedence](../precedence/README.md)):
 ## Prefixes
 
 A group bounds how far a prefix reaches too, since `-` binds looser than a step
-([unary minus](../../values/README.md)). JavaScript reads each the same way:
+([unary minus](../../values/numbers/README.md#negative-numbers)). JavaScript reads each the same way:
 
 ```js
 (-1).x    // the access on the negation

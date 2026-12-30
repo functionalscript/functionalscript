@@ -32,6 +32,8 @@ export type Known = readonly ['named', FastFunction] | readonly ['capture', numb
 export type Names = {
     /** The binding that a binding names, through its aliases. */
     readonly root: (b: BindingId) => BindingId
+    /** Whether the lowering calls the function that a binding names as a value, each argument one of `any`. */
+    readonly valued: (b: BindingId) => boolean
     readonly named: ById<FastFunction>
     readonly known: ById<Known>
     /** The keys of the functions that the lowering does not inline because they are values. */

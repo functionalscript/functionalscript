@@ -5,7 +5,7 @@ const f = (a, b) => a + b;
 export default [f.length];
 ```
 
-A function is written by the graph outputs ([output](../../command-line/output/README.md)):
+A function is written by the code and graph outputs ([output](../../command-line/output/README.md)):
 
 | Output | A function in the selected result |
 |--------|-----------------------------------|

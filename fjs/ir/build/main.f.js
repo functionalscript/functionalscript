@@ -9,6 +9,7 @@
 
 import { dispatch } from '../../cli/module.f.js'
 import { commands } from './module.f.js'
+import { commands as runCommands } from './run/module.f.js'
 
 /** @type {NodeProgram} */
-export const main = options => dispatch(commands)(options)
+export const main = options => dispatch([...commands, ...runCommands])(options)

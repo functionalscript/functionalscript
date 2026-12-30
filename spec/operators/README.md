@@ -4,7 +4,7 @@
 export default 1 + 2 * 3;
 ```
 
-Beyond unary `-` ([supported value types](../values/README.md)), the language
+Beyond unary `-` ([negative numbers](../values/numbers/README.md#negative-numbers)), the language
 has these operators. `==` and `!=` are not supported yet: the compiler refuses
 them.
 

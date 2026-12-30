@@ -138,6 +138,9 @@ export const h = a => {
             const text = `${helpers}export const f = (a, b) => ${body}`
             for (const limit of [0, 12]) { assertEq(trusted(text, limit), bounded(text, limit)) }
         }
+        // Object literals in one another, each lowered once: were one lowered twice, and so each in it, 24 would never end.
+        const deep = generate(24, i => i).reduce(s => `{ b: [a], a: ${s} }`, 'a')
+        assert(trusted(`export const f = a => (${deep})`, 40).includes('begin_object'))
         // Functions that each call the one before twice, so that measuring each call would double the work with each more.
         const chain = generate(60, i => `const f${i} = x => ${i === 0 ? '[x]' : `x > ${i} ? f${i - 1}(x) : f${i - 1}([x, ${i}])`}\n`).join('')
         assert(trusted(`${chain}export const f = a => f59(a)`, 40).includes('#o'))

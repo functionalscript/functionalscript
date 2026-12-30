@@ -669,7 +669,8 @@ Eight parts, each a commit of its own.
    block of the heap is marked. `concat` and `substring` read the units
    that they are to write and make a narrow block where all fit, so what
    the program makes with them is canonical; Number's, BigInt's and
-   `join`'s results are wide, since `fresh` is. A byte is stored through
+   `join`'s results are wide, since `fresh` is (`join`'s no more, see
+   "The narrow form made fast" below). A byte is stored through
    `Memory.store8`, which takes a `u(8)`, after a test that the unit is
    one, so the checker itself refuses a narrow store with no test.
 4. **The root chooses by a name.** `compose(options)` takes `strings:
@@ -822,6 +823,50 @@ little memory, copies at each read, and keeps all of that machinery.
 Measured on a C program that writes 3,000 texts of 32k units to a file
 and keeps them all: its peak is 113 MB, against 209 with the stock
 strings. With the wide copy it was 309.
+
+### The narrow form made fast (2026-12-28)
+
+As built for step 8, the narrow strings were a witness: they compared
+and copied unit by unit, and `join` always made a wide block. Measured,
+that cost up to 27 times the stock's time on long strings, and saved 3%
+of the peak memory of the compiler's own build, since the strings alive
+at the peak are large joined texts. After step 8 was closed, and with
+the stock terms unchanged:
+
+- **Comparisons.** Two blocks with the same first word have the same
+  count and the same form, so `alike` compares their bytes eight at a
+  time, and the last eight over some that were read, so no load passes
+  the units. `before` passes over the same bytes of two blocks of one
+  form eight at a time. Blocks of two forms are read unit by unit, as
+  before.
+- **Copies.** `concat` and `substring` copy a block of the form that
+  they write with one `copy`. A narrow block and a short box of 7-bit
+  or 6-bit units need no reading to tell that they fit a byte.
+- **`join`.** A record may have a second form, `thin`, that takes less
+  room and does not hold every string: how its block is made and
+  written (`StringForm`, a part of the record that the record itself
+  is one of), and `fits`, which tells whether a string's units all fit.
+  Containers builds `put_text` and `join_block` from a form, once for
+  the record and once for `thin`; `join_fit` reads the items first and
+  picks. The stock record has no `thin`, and Containers no function
+  more for it.
+
+A narrow store is still the one checked store: every byte goes through
+the test that the unit is one, or is copied from a narrow block. What
+stays wide: a string that the host admits, and Number's and BigInt's
+digits.
+
+Measured on 2026-12-28, with the hosts reading a string where it lies,
+each pair of programs from one source and side by side. The compiler's
+own build by the C program (gcc, link-time optimization, one core, three
+runs of each, the same output) takes 237 s of processor time with the
+stock strings and 240 with the narrow ones, by the medians, and the runs
+of one program differ by 9 s. Its peak is 1,503 MB and 1,199. On loads of
+one operation each in C, over Latin texts, the time is 0.6 to 1.1 of the
+stock's: long comparisons 0.7, `join` 1.1, building many short texts
+1.1. Over texts with a unit past a byte it is 0.9 to 1.3, `concat` of
+short texts the slowest. The narrow strings stay a choice
+(`--strings narrow`), and the stock ones the default.
 
 ## Step 5, as built in part
 

@@ -384,6 +384,24 @@ export const proof = /** @type {const} */ ({
         assertEq(state.stdout, '')
         assert(state.stderr !== '')
     },
+    withoutParallel: () => {
+        // A host that does not perform `parallel` visits the same files, each
+        // read when it is met, and gives the same report and graph.
+        /** @type {readonly Dir[]} */
+        const roots = [sources, { ...sources, 'bad.f.js': [utf8('import a from "./module.f.js"; export default ;')] }]
+        for (const root of roots) {
+            const run = partialRun(nodeCommands)({
+                ...virtualOperationMap,
+                parallel: () => state => [state, error(ioError({ message: 'no parallel' }))],
+            })
+            const [state, result] = run({ ...emptyState, root })(main(defaultNodeProgramOptions))
+            const [expected, expectedResult] = execute(root)
+            assertEq(exitCode(result), exitCode(expectedResult))
+            assertEq(state.stdout, expected.stdout)
+            assertEq(state.stderr, expected.stderr)
+            assertStructurallySame(state.root, expected.root)
+        }
+    },
     entryResolutionFailure: () => {
         const run = partialRun(nodeCommands)({
             ...virtualOperationMap,
