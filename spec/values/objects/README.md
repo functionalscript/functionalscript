@@ -8,11 +8,13 @@ export default {
 };
 ```
 
+An object is an immutable collection of properties, each identified by a string
+key and associated with a value.
+
 An object:
 
 - may be empty;
-- may end with a trailing comma, like an array;
-- takes the last value when one key is written twice, as in JavaScript.
+- may end with a trailing comma, like an array.
 
 ## Shorthand
 
@@ -31,6 +33,29 @@ binding: `NaN`, `Infinity` and `undefined` are
 [reserved words](../numbers/README.md#nan-and-infinity) that denote a value and
 name no binding.
 
+## Property Order and Duplicate Keys
+
+An object's properties keep the order in which they were created, except that
+array-index keys (`"0"`, `"1"`, …) come first, in ascending order, as in
+JavaScript:
+
+```js
+export default { b: 1, 2: 1, a: 1, 1: 1 };
+```
+
+has the keys `1`, `2`, `b`, `a`.
+
+When a key appears again, whether written, computed or copied by a spread, the
+later value wins and the key keeps its first position. Different spellings of one
+key are one key:
+
+```js
+export default [{ x: 1, y: 2, x: 3 }, { 0x70: 'a', 112: 'b', "112": 'c' }];
+```
+
+is `[{ x: 3, y: 2 }, { "112": 'c' }]`. An earlier member's value is still
+evaluated even when a later key overwrites it.
+
 ## Object Spread
 
 A member may be a **spread**, `...` and any value, at any position and any number
@@ -45,14 +70,13 @@ export default [{ ...o, c: 3 }, { a: 0, ...o }, { ...o, a: 0 }, { ...'ab' }, { .
 The operand is evaluated in its place among the members, left to right. Its own
 enumerable string-keyed properties are copied in, in its own property order, as
 JavaScript's `CopyDataProperties` copies them. A copied key behaves as a written
-one: when it is already present, the later value wins and the key keeps its first
-position.
+one ([duplicate keys](#property-order-and-duplicate-keys)).
 
 What each value contributes agrees with JavaScript:
 
 | Operand | Contributes |
 |---------|-------------|
-| an object | its own properties: array-index keys first in ascending order, then the others in the order they were made |
+| an object | its own properties, in [property order](#property-order-and-duplicate-keys) |
 | an array | its elements, keyed `'0'`, `'1'`, … |
 | a string | one property per UTF-16 code unit, not per code point: `{ ...'😀' }` is `{ 0: '\ud83d', 1: '\ude00' }` |
 | anything else: `null`, `undefined`, a boolean, a number, a `bigint`, a function | nothing: `{ ...null }` is `{}` |
@@ -63,8 +87,13 @@ The two spreads read a string differently, in JavaScript and here:
 So, unlike an [array's spread](../arrays/README.md#spread), copying these
 properties never throws; evaluating the operand still may.
 
-A function contributes nothing: `export default { ...(() => 1) };` writes `{}` as
-JSON and `export default {};` as DataJS.
+A function contributes nothing:
+
+```js
+export default { ...(() => 1) };
+```
+
+writes `{}` as JSON and `export default {};` as DataJS.
 
 A copied `__proto__` key is an ordinary own property, as JavaScript's
 `CreateDataProperty` makes it: `{ ...{ ['__proto__']: 1 } }` owns a property
@@ -143,13 +172,23 @@ export default (i) => ({ [k]: 1, [k + 'b']: 2, [i]: 3 });
 ```
 
 A computed key that is a constant is that constant: `{ ["a"]: 1 }` and
-`{ a: 1 }` are the same literal, and so is
-`const k = 'a'; export default { [k]: 1 };`, `k` being the literal it is bound
-to.
+`{ a: 1 }` are the same literal, and so is this one, `k` being the literal it is
+bound to:
 
-The graph outputs write a key that is no constant string in brackets, as it was
-read: `{ [i]: 3 }`, `{ [0]: 1 }`. The value outputs write the key the value has:
-`{ "0": 1 }` ([output](../../command-line/output/README.md)).
+```js
+const k = 'a';
+export default { [k]: 1 };
+```
+
+Inside a function body, the FunctionalScript output keeps a computed key in
+brackets unless it is a constant string. A value written by any output has string
+keys ([output](../../command-line/output/README.md)):
+
+| Source | In a function body | As a value |
+|--------|--------------------|------------|
+| `{ [0]: 1 }` | `{ [0]: 1 }` | `{ "0": 1 }` |
+| `{ ["a"]: 1 }` | `{ "a": 1 }` | `{ "a": 1 }` |
+| `{ [i]: 1 }` | `{ [i]: 1 }` | the key `i` converts to |
 
 ### Built-in Names as Keys
 
@@ -158,57 +197,59 @@ A key may be any name, one a built-in prototype gives a value included:
 properties, as in JavaScript, whichever spelling each key takes. `__proto__` is
 the one key with a rule of its own ([below](#the-__proto__-key)).
 
+### Reserved Names as Keys
+
+Reserved names such as `NaN`, `Infinity` and `undefined` may be used as property
+names, and after a `.` in a property access, as in JavaScript:
+
+```js
+export default { NaN: 1, Infinity: 2, undefined: 3 };
+```
+
+`-Infinity` cannot be used as an unquoted property name, because it is an
+expression, not an identifier. Use a string literal or a computed property key
+instead: `{ '-Infinity': 1 }` or `{ [-Infinity]: 1 }`, both with the key
+`"-Infinity"`.
+
 ### Number Literal Keys
 
-A Number literal property name uses the same lowering as its computed form:
-`{ 0x70: 'a' }` is `{ [0x70]: 'a' }`.
+Numeric literal keys are equivalent to their computed forms: `{ 0x70: 'a' }` is
+`{ [0x70]: 'a' }`. During object construction, their numeric values are converted
+to string property names, as in JavaScript. Any number spelling may be a key:
 
-- The literal's numeric value, `112`, remains the key operand in FAST and EDAG;
-  object construction converts it to the property name `"112"`.
-- Decimal, hexadecimal, binary, exponent and numeric separator forms use the same
-  number reader as a value.
-- Graph outputs may write the key in brackets; value outputs write `"112"`.
+| Source | Property name |
+|--------|---------------|
+| `{ 0x70: 'a' }` | `"112"` |
+| `{ 1.50: 'a' }` | `"1.5"` |
+| `{ 1e3: 'a' }` | `"1000"` |
 
-The members keep their evaluation order and duplicate-key behavior:
-`{ 0x70: 'a', 112: 'b', "112": 'c' }` has one property, `"112": 'c'`. An earlier
-member's value is still evaluated even when a later key overwrites it.
-
-A BigInt literal property name is not supported yet. A signed key uses the
-computed form: `{ [-1]: true }`.
+A negative key is written in computed form, `{ [-1]: true }`, since `-1` is an
+expression, not a literal.
 
 ## The `__proto__` Key
 
-A property named `__proto__` is written in brackets, or as the shorthand:
+FunctionalScript has no prototype chains. In JavaScript, the property definitions
+`__proto__: v` and `"__proto__": v` have special semantics: they can set the
+object's prototype, and never create an own property.
 
-```js
-export default { ["__proto__"]: 1 };
-```
+FunctionalScript could only read them as ordinary properties, which is not what
+they mean in JavaScript, so it rejects them. A property named `__proto__` is
+defined with a computed key or the [shorthand](#shorthand):
 
-The [shorthand](#shorthand) `{ __proto__ }` denotes the same own property, as it
-does in JavaScript, where the prototype rule names the keyed spellings alone.
-
-In JavaScript the other two keyed spellings mean something else: they set the
-prototype and make no own property.
-
-```js
-{ __proto__: v }      // sets [[Prototype]]; no own property
-{ "__proto__": v }    // sets [[Prototype]]; no own property
-{ ["__proto__"]: v }  // an ordinary own property named "__proto__"
-```
-
-FunctionalScript has no prototype chains at run time, so the bracketed spelling
-is the one keyed spelling it reads.
+| Source | JavaScript | FunctionalScript |
+|--------|------------|------------------|
+| `{ __proto__: v }` | can set the prototype | rejected |
+| `{ "__proto__": v }` | can set the prototype | rejected |
+| `{ ["__proto__"]: v }` | an own property `__proto__` | the same |
+| `{ __proto__ }` | an own property `__proto__` | the same |
 
 ### JSON and Modules Read the Key Differently
 
-`"__proto__"` is an ordinary data key in a JSON document, where `JSON.parse` makes
-it an own property, and a prototype assignment in a JavaScript module. It is the
-only text the two languages disagree about; every other JSON document denotes the
-same value in both.
+In a JSON document, `"__proto__"` is an ordinary key: `JSON.parse` makes it an own
+property. In a JavaScript module, the same text sets the prototype.
 
-Each language keeps its own reading, because each is right about itself. So
-`fjs compile` reads and writes the key differently in each language, and the
-extension of each file **named on the command line** picks the language:
+`fjs compile` follows each language, and the extension of each file **named on
+the command line** picks the language:
 
 ```sh
 fjs compile input.f.js output.data.js   # {["__proto__"]:1}
@@ -216,16 +257,14 @@ fjs compile input.f.js output.json      # {"__proto__":1}
 fjs compile input.json  output.data.js  # reads {"__proto__":1} as a property
 ```
 
-A JSON document therefore survives the loop `proto.json → a.data.js → out.json`
-byte for byte, each hop spelling the key its own language's way. The disagreement
-is about a *text*, not a value, so nothing is unreachable.
+A property named `__proto__` survives a conversion between the two:
+`proto.json → a.data.js → out.json` gives back the same value, with the key
+spelled the way each language needs:
 
-- **JavaScript output**: the bracketed form is what makes the module round-trip.
-  Of the keyed spellings it is the only one whose evaluation reproduces the
-  property, and the writer has no other, since the shorthand needs a binding named
-  `__proto__` to refer to and an output binds none.
-- **JSON output**: the plain key stays. `JSON.parse` has no prototype special
-  case, so JSON already round-trips, and the bracketed form is not JSON at all.
+- **JavaScript output** writes `["__proto__"]`: the only spelling that recreates
+  the property without a binding named `__proto__`.
+- **JSON output** writes `"__proto__"`: `JSON.parse` has no prototype rule, and
+  brackets are not JSON.
 
 ## Examples
 

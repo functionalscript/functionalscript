@@ -8,6 +8,8 @@ export default [
 ];
 ```
 
+An array is an ordered, immutable collection of values, indexed from zero.
+
 An array:
 
 - may be empty;
@@ -35,12 +37,11 @@ iterated, each value it yields becoming one item, as JavaScript's
 |---------|--------|
 | an array | its elements, in index order |
 | a string | its code points, each a string of its own: `[...'😀']` is one item of two code units |
-| anything else: `null`, `undefined`, a boolean, a number, a `bigint`, an object, a function | nothing: the spread fails |
+| anything else: `null`, `undefined`, a boolean, a number, a `bigint`, an object, a function | evaluation fails |
 
-The last row is JavaScript's own: its `GetIterator` throws a `TypeError`, here
-`a spread of a value that is not iterable`. A FunctionalScript object cannot
-define `Symbol.iterator`, so no object is iterable here, and none is in
-JavaScript either.
+Arrays and strings are the only iterable values in FunctionalScript, so they are
+the only spread operands. Spreading any other value fails, as it does in
+JavaScript.
 
 A call's arguments take a spread the same way
 ([functions](../../functions/README.md)). An object literal takes a spread too,
@@ -62,17 +63,17 @@ With `const a = [1]` in its place, it shares nothing.
 
 ### Outputs
 
-The value outputs write the array the spread made. The graph outputs write the
-spread itself:
+Inside a function body, the graph outputs keep a spread as written. A value
+written by any output is the array the spread made:
 
 | Output | What it writes |
 |--------|----------------|
-| `.js`, `.f.js` | the spread, `[0, ...a]` |
+| `.js`, `.f.js` | in a function body, the spread, `[0, ...a]` |
 | EDAG | its `['...', exp]` item |
-| `.rs` | the spread, through `nanvm-lib`'s `get_iterator` |
+| `.rs` | the spread |
 
-A constant spread is not folded, so `[...[1, 2]]` is a different graph from
-`[1, 2]`, as `1 + 1` is from `2`.
+Inside a function body, a constant spread is not folded, so `[...[1, 2]]` is a
+different graph from `[1, 2]`, as `1 + 1` is from `2`.
 
 ## Examples
 

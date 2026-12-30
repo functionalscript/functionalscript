@@ -15,8 +15,9 @@ export default (...c) => hasEntry(escapes, c[0]) ? entry(escapes, c[0]) : c[0];
 
 A key computed at run time is read by the **`entry` helper** and tested by the
 **`hasEntry` helper**: the two functions above. A module writes them under any
-three names each, or imports them from `fjs/types/object/entry`, which spells
-them once.
+three names each, or imports them from the `functionalscript` package by a
+relative path, such as
+`./node_modules/functionalscript/fjs/types/object/entry/module.f.js`.
 
 ## `entry`
 
@@ -111,8 +112,8 @@ Once recognized, each helper is a function like any other:
 
 The node is the language's one read of a property by a name it computes:
 
-- `Object` is no value a module can name, and its namespace admits `is` and
-  `entries` alone, the second listing every entry rather than reading one
+- `Object` is no value a module can name, and none of its functions, `is`,
+  `entries`, `keys`, `values` and `fromEntries`, reads one entry
   ([built-in static functions](../../built-ins/static-functions/README.md));
 - `a[i]` stays unread ([computed keys](../computed-keys/README.md)).
 
