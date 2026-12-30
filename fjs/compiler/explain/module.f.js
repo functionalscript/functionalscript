@@ -78,7 +78,7 @@ const words = {
     this: '`this` is not supported; pass the value as a parameter',
 }
 
-/** The members of `Number` the parser reads as the numbers they are, beside `staticIds`. */
+/** The members of `Number` the parser reads as the numbers they are, beside `staticIds`. @type {readonly string[]} */
 const constants = ['MAX_SAFE_INTEGER', 'MIN_SAFE_INTEGER', 'MAX_VALUE', 'MIN_VALUE']
 
 /** The members of a built-in namespace a newcomer reaches for first. @type {StringMap<string>} */
@@ -123,7 +123,7 @@ const globals = {
     window: environment,
 }
 
-/** The built-in names called to convert a value. */
+/** The built-in names called to convert a value. @type {readonly string[]} */
 const conversions = ['BigInt', 'Boolean', 'Number', 'String']
 
 const immutable = 'values cannot be changed; '
@@ -190,8 +190,10 @@ const quoted = token => {
     }
 }
 
+/** @type {readonly string[]} */
 const openers = ['(', '[', '{', 'templateHead']
 
+/** @type {readonly string[]} */
 const closers = [')', ']', '}', 'templateTail']
 
 /** The brackets open before the token at `end`, the innermost first. @type {(tokens: _Tokens, end: number) => List<number>} */
@@ -343,9 +345,10 @@ const statement = (tokens, i, word) => {
     return ['if', 'switch'].includes(word) ? `\`${word}\` is supported only inside a function; use \`a ? b : c\` here` : null
 }
 
+/** @type {readonly string[]} */
 const assignments = ['=', '+=', '-=', '*=', '/=', '%=', '**=', '<<=', '>>=', '>>>=', '&=', '^=', '|=', '&&=', '||=', '??=']
 
-/** The words that are a value, though JavaScript reserves them. */
+/** The words that are a value, though JavaScript reserves them. @type {readonly string[]} */
 const literals = ['true', 'false', 'null']
 
 /** Whether the token at `i` is a name or a literal. @type {(tokens: _Tokens, i: number) => boolean} */
@@ -385,6 +388,7 @@ const isSeparated = (tokens, open) => {
     }
 }
 
+/** The words that begin a statement. @type {readonly string[]} */
 const statementWords = ['break', 'const', 'continue', 'export', 'for', 'if', 'import', 'let', 'return', 'switch', 'throw', 'while']
 
 /** A `,`, a `:` or a `;` left out before the token at `i`, or a line that ends too early. @type {(tokens: _Tokens, i: number, word: string) => string | null} */
