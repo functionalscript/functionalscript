@@ -14,12 +14,10 @@ literal in `compress`:
 
 ```js
 // sha1
-const words = u => generate(16, i => u >> BigInt(15 - i) * wordLength & m)
+const words = u => generate(16, i => Number(u >> BigInt(15 - i) * wordLength & m))
 // sha2, inside framingInit
-const at = u => i => (u >> (i << logBitLen)) & m
-const compress = i => u => {
-    const a = at(u)
-    return compressV16(...i)([a(15n), a(14n), a(13n), a(12n), a(11n), a(10n), a(9n), a(8n), a(7n), a(6n), a(5n), a(4n), a(3n), a(2n), a(1n), a(0n)])
+const at = i => word(u >> (i << logBitLen) & m)
+let w = [at(15n), at(14n), at(13n), at(12n), at(11n), at(10n), at(9n), at(8n), at(7n), at(6n), at(5n), at(4n), at(3n), at(2n), at(1n), at(0n)]
 ```
 
 Same contract, two spellings; a correction to the masking or the word
@@ -30,8 +28,9 @@ order is made twice.
 `toWords = wordLength => count => u => readonly bigint[]` beside
 `fromWords`, written once with `generate` from
 [`fjs/types/array/generate`](../../../types/array/generate/module.f.js).
-`sha1`'s `words` is `toWords(wordLength)(16)`; `framingInit`'s `compress`
-is `compressV16(...i)(toWords(bitLength)(16)(u))`, and `at` goes. One
+`sha1`'s `words` is `toWords(wordLength)(16)`, each made a `number`; the
+first `w` of `framingInit`'s `compress` is `toWords(bitLength)(16)(u)`,
+each made a word of its width by `word`, and `at` goes. One
 proof entry pins the round trip with `fromWords`.
 
 ### Tasks
