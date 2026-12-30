@@ -5,6 +5,7 @@
  * @module
  */
 
+import type { Established } from '../../edag/demand/types.ts'
 import type { Exp } from '../../edag/types.ts'
 import type { AstImport } from '../ast/types.ts'
 import type { OrderedMap } from '../../types/ordered_map/types.ts'
@@ -35,7 +36,16 @@ export type _Resolved = {
     readonly path: string | null
     /** What its imports selected: where its own nodes end and other modules' begin. */
     readonly imports: readonly Exp[]
+    /**
+     * What the module's evaluation establishes, whichever export of it is
+     * selected, over what each value that this module or one before it
+     * imports does; `null` where the link keeps none.
+     */
+    readonly established: Established | null
 }
+
+/** What an import selected, and the module it is of. */
+export type _Selected = { readonly value: Exp, readonly module: _Resolved }
 
 /**
  * The modules linked so far, each under its identity: what one link hands

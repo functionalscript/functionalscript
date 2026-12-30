@@ -45,6 +45,17 @@ operator here is left-associative.
 a ? b : c ? d : e    // a ? b : (c ? d : e)
 ```
 
+## Repeated Prefixes
+
+Prefixes nest. A negation of a negation needs a space or a group, since `--` is
+the decrement operator ([negative numbers](../../values/numbers/README.md#negative-numbers)),
+but `~` and `!` have no two-character token, in JavaScript or here:
+
+```js
+~~1   // two bitwise nots, the same as ~ ~1
+!!1   // two logical nots
+```
+
 ## A Prefix Before `**` Is Refused
 
 A prefix immediately before `**` is refused, matching JavaScript exactly. It is

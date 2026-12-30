@@ -86,8 +86,8 @@ return r; // (0 + n) * 2
 ### A Variable Is a Sequence of Values, Not a Cell
 
 Each assignment establishes a fresh immutable value, and a read is a read of the
-latest. No node of the graph holds a variable, so the graph outputs write the
-values: `let r = 0; r = r + n; return r;` is the graph `n + 0` is.
+latest. No node of the graph holds a variable, so every output writes the
+values: `let r = 0; r = r + n; return r;` is the graph `0 + n` is.
 
 - A terminating guard never rejoins its returning arm.
 - A [conditional join](../../control-flow/guards/README.md#normally-completing-conditionals)

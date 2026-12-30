@@ -317,7 +317,7 @@ export const proof = {
     bitRows: () => {
         const { exports } = new WebAssembly.Instance(compiled, {})
         /** @type {readonly number[]} */
-        const operands = [0, -0, 1, -1, 1.9, -1.9, 5, 31, 32, 33, -33, 2 ** 31, 2 ** 31 - 1, -(2 ** 31), 2 ** 32 - 1, 2 ** 32, 2 ** 32 + 5, -(2 ** 32) - 3, 2 ** 53, 1e300, NaN, Infinity, -Infinity]
+        const operands = [0, -0, 1, -1, 1.9, -1.9, 5, 31, 32, 33, -33, 2 ** 31, 2 ** 31 - 1, -(2 ** 31), 2 ** 32 - 1, 2 ** 32, 2 ** 32 + 5, -(2 ** 32) - 3, 2 ** 53, 2 ** 53 - 1, -(2 ** 53) + 1, 2 ** 53 + 2, -(2 ** 32) * 5, 2 ** 40 + 0.5, -(2 ** 52) - 0.5, 0.5, -0.5, 5e-324, 65_521, 0x100_0000, -7, 1e300, NaN, Infinity, -Infinity]
         /** @type {readonly (readonly [string, (a: number, b: number) => number])[]} */
         const ops = [['numberRemainder', (a, b) => a % b], ['numberShiftRight', (a, b) => a >> b], ['numberAnd', (a, b) => a & b], ['numberOr', (a, b) => a | b], ['numberXor', (a, b) => a ^ b], ['numberShiftLeft', (a, b) => a << b], ['numberUnsignedShiftRight', (a, b) => a >>> b]]
         for (const [name, js] of ops) {

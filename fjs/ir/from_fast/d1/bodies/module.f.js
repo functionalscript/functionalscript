@@ -34,6 +34,7 @@ import { cmp } from '../../../../types/number/module.f.js'
 import { lookup, replace } from '../../../../types/ordered_map/module.f.js'
 import { empty as emptyRefMap } from '../../../../types/ref_map/module.f.js'
 import { union as sortedUnion } from '../../../../types/sorted_set/module.f.js'
+import { flat, unwrapped } from '../../flow/module.f.js'
 
 /** What a map of bindings has for `b`, or `null`. @type {<T>(map: ById<T>, b: BindingId) => T | null} */
 const idAt = (map, b) => {
@@ -113,11 +114,41 @@ const walk = (found, x, place) => {
     return all
 }
 
+/** The functions in a part of FAST, but those that another function of it defines. @type {(x: unknown) => readonly FastFunction[]} */
+const outermost = x => isFunction(x) ? [x[1]] : !isObject(x) ? [] : (x instanceof Array ? x : Object.values(/** @type {object} */ (x))).flatMap(outermost)
+
+/** The bindings that a `define` of a part of FAST makes other names of a binding. @type {(x: unknown) => readonly BindingId[]} */
+const renames = x => !isObject(x) ? []
+    : x instanceof Array && x[0] === 'define' && x.length === 4 && isRef(x[2]) ? [x[1]]
+    : (x instanceof Array ? x : Object.values(/** @type {object} */ (x))).flatMap(renames)
+
+/**
+ * The bindings through which the lowering calls a function of the module as
+ * a value, each argument one of `any`, though it inlines the function where
+ * a call names it itself: another name of it, as a linked module's import
+ * is, and a capture of a function that a constant of the module makes, a
+ * method in a table say, which is an item of that function's frame.
+ *
+ * @type {(module: Block) => readonly BindingId[]}
+ */
+export const valuedOf = module => {
+    const { statements, exit } = module
+    const exported = (exit[0] === 'yield' ? exit[1] : [])
+        .flatMap(v => v instanceof Array && v[0] === 'object' ? v[1].map(e => e[0] === '...' ? e[1] : e[2]) : [v])
+        .map(unwrapped)
+    // The module's statements, those of the blocks around a value among them, as the lowering reads them.
+    const own = [...statements, ...exported.flatMap(([around]) => around)].flatMap(flat)
+    const constants = [...own.map(x => x[0] === 'define' ? x[2] : x), ...exported.map(([, v]) => v)].filter(v => !isFunction(v))
+    const framed = constants.flatMap(outermost).flatMap(f => f.captures.map(({ binding }) => binding))
+    return [...renames([own, exported]), ...framed]
+}
+
 /**
  * The names of a module: the function that each binding names, through
  * its aliases (`root`); each capture's number and value, by its binding;
  * the functions that the lowering does not inline because they are values
- * (`escaping`); the bindings that the module itself defines; and every
+ * (`escaping`); whether a binding reaches its function through one of
+ * {@link valuedOf} (`valued`); the bindings that the module itself defines; and every
  * function, by its key.
  *
  * @type {(module: Block, exported: readonly BindingId[]) => Names}
@@ -144,6 +175,13 @@ export const namesOf = (module, exported) => {
         }
         return x
     }
+    const values = valuedOf(module).reduce((m, b) => idSet(m, b, true), /** @type {ById<boolean>} */ (null))
+    /** Through as many aliases as `root` takes. @type {(b: BindingId, k?: number) => boolean} */
+    const valued = (b, k = 0) => {
+        if (idAt(values, b) !== null) { return true }
+        const next = idAt(aliases, b)
+        return next !== null && k < 63 && valued(next, k + 1)
+    }
     const anonymous = found.reduce((m, x) => x[0] === 'value' ? replace(keyOf(x[1]), true, m) : m, /** @type {OrderedMap<boolean>} */ (null))
     /** `m` with the function that the binding `b` defines, if it defines one. @type {(m: OrderedMap<boolean>, b: BindingId) => OrderedMap<boolean>} */
     const escaped = (m, b) => {
@@ -153,7 +191,7 @@ export const namesOf = (module, exported) => {
     // A function whose binding is exported, or read as a value through its aliases, is a value.
     const escaping = exported.reduce(escaped, found.reduce((m, x) => x[0] === 'read' ? escaped(m, root(x[1])) : m, anonymous))
     const defined = module.statements.reduce((m, x) => x[0] === 'define' ? idSet(m, x[1], true) : m, /** @type {ById<boolean>} */ (null))
-    return { root, named, known, escaping, defined, functions, captures: captures.length }
+    return { root, valued, named, known, escaping, defined, functions, captures: captures.length }
 }
 
 // ── the body of a function ────────────────────────────────────────────────────
@@ -257,7 +295,7 @@ const bodyOf = (st, boundary) => {
  * @type {(names: Names, outer: ById<Local> | null) => Reader}
  */
 const reader = (names, outer) => {
-    const { root, named, known, escaping, defined } = names
+    const { root, valued, named, known, escaping, defined } = names
     /** @type {(f: FastFunction) => boolean} */
     const inlined = f => f.self === null && f.group === undefined && lookup(keyOf(f), escaping) === null
     /** @type {(st: Reading, f: Fact) => Reading} */
@@ -434,12 +472,13 @@ const reader = (names, outer) => {
         const literal = callee instanceof Array && callee[0] === 'function'
         const f = literal ? callee[1] : callee instanceof Array && callee[0] === 'ref' ? idAt(named, root(callee[1])) : null
         if (f !== null && (literal || inlined(f)) && f.self === null && f.group === undefined && !args.some(x => x instanceof Array && x[0] === '...')) {
+            const asValue = !literal && callee instanceof Array && callee[0] === 'ref' && valued(callee[1])
             let s = st
             /** @type {Chain<Local>} */
             let given = null
             for (const x of args) {
                 const [n, s1] = value(s, /** @type {Value} */ (x))
-                s = s1
+                s = asValue ? sink(s1, n, 'call-arg-boundary') : s1
                 given = { first: n, tail: given }
             }
             const all = array(given)
