@@ -1687,12 +1687,12 @@
           "if": "steps.init.outputs.hit-rust != 'true'"
         },
         {
-          "run": "mise exec -- rustup toolchain install nightly-2026-12-28 --profile minimal --component miri --component rust-src",
+          "run": "mise exec -- rustup toolchain install nightly-2026-12-29 --profile minimal --component miri --component rust-src",
           "shell": "bash",
           "if": "steps.init.outputs.hit-rust != 'true'"
         },
         {
-          "run": "mise exec -- cargo +nightly-2026-12-28 miri test -p nanvm-lib",
+          "run": "mise exec -- cargo +nightly-2026-12-29 miri test -p nanvm-lib",
           "env": {
             "MIRIFLAGS": "-Zmiri-no-extra-rounding-error"
           },
