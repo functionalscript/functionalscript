@@ -300,7 +300,7 @@ For `const helper = x => x + 1; export const inc = helper;` the source gives `in
 
 ### 6.1 The compiler accepts a module that is not JavaScript
 
-- **Status:** defect, with the fix in review: [#5120][pr5120]. It breaks the first guarantee, that every accepted module is valid JavaScript. With the fix the compiler refuses the bare `in` at the operator with "in must be parenthesized in a for initializer"; the parenthesized form compiles as before.
+- **Status:** defect, fixed on December 30 by [#5120][pr5120]. It broke the first guarantee, that every accepted module is valid JavaScript. Since the fix the compiler refuses the bare `in` at the operator with "in must be parenthesized in a for initializer"; the parenthesized form compiles as before. The table shows the commit this note was checked on, which is before the fix.
 
 ```js
 // witnesses/for-init-in.f.js
@@ -389,7 +389,7 @@ So that the list above can be read as complete for what was tried:
 
 **Not waiting for a decision**
 
-- The `for` header (6.1) is a defect with its fix in review, [#5120][pr5120].
+- The `for` header (6.1) was a defect and is fixed by [#5120][pr5120].
 - Everything marked *specified* is decided. Whether to keep `toSorted`'s rule (3.9) is a [P4 task][sorted].
 - Where this list lives in the end: a page under `spec/principles`, once decisions 1 to 3 are made.
 

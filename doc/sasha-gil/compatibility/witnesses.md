@@ -4,7 +4,8 @@ The programs behind [the list of differences from JavaScript](./README.md),
 each whole, with the calls made on it and what every executor printed on main
 `3a74094e91` with Node 26.15.1 and Bun 1.4.5. Nothing here is part of the build: the
 programs are kept as text so that the check of every authored `.f.js` does
-not read them, since one of them is the defect of entry 6.1.
+not read them: one of them is the defect of entry 6.1, which the compiler
+refuses since #5120, after the commit these results are from.
 
 ## Running one
 
