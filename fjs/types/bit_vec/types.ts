@@ -46,6 +46,17 @@ export type _Base = {
     readonly unpackConcatUint: (a: Unpacked) => (b: Unpacked) => bigint
 }
 
+/**
+ * Where a walk over a list of bytes stands: a part of the list, how many of its
+ * bytes are read, and the list after it. A place inside a part is a number, so
+ * a long array cut into short pieces is not copied for what is left of it.
+ */
+export type _Place = {
+    readonly part: readonly number[]
+    readonly index: number
+    readonly tail: List<number>
+}
+
 export type Reduce = OpReduce<Vec>
 
 export type PopFront<T> = (len: bigint) => (u: T) => readonly [bigint, T]

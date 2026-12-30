@@ -363,8 +363,22 @@ export const functionsOf = rep => (_block) => [
                                                             let_('m3', if_(eq(m2, n(0n)), n(0n), call('self', 'rem_sub', [m2, uy])), m3 =>
                                                                 call('self', 'rem_norm', [sx, e2, m3])))))))))))))))))],
 
+    // `%` of two finite nonzero floats that are not both integers of 32 bits.
+    // By 1, which is how a floor asks for the fraction, it is what the
+    // truncation leaves, exact since both have the same exponent or a smaller
+    // one; of two integers of 53 bits it is one division; the rest is rem_finite,
+    // a loop over the exponents between them. A zero has the sign of `a`.
+    ['rem_wide', fn([['a', f64], ['b', f64]], f64, (a, b) =>
+        if_(eq(b, lit(f64, 1)),
+            let_('r', sub(a, call('self', 'truncFinite', [a])), r => if_(eq(r, lit(f64, 0)), signedZero(a), r)),
+            exact(int(0n, SAFE_MAG), abs(a), 'ia', ia =>
+                exact(int(1n, SAFE_MAG), abs(b), 'ib', ib =>
+                    let_('r', float(rem(ia, ib)), r => if_(lt(a, lit(f64, 0)), neg(r), r)),
+                    call('self', 'rem_finite', [a, b])),
+                call('self', 'rem_finite', [a, b]))))],
+
     // `%` of two floats: JavaScript specials, then one division where both
-    // are positive integers of 32 bits, as most are, and else rem_finite.
+    // are positive integers of 32 bits, as most are, and else rem_wide.
     ['numberRemainder', fn([['a', f64], ['b', f64]], f64, (a, b) =>
         if_(ne(a, a), bits(NAN_BITS),
             if_(ne(b, b), bits(NAN_BITS),
@@ -374,8 +388,8 @@ export const functionsOf = rep => (_block) => [
                             if_(eq(a, lit(f64, 0)), a,
                                 exact(u(32), a, 'ia', ia =>
                                     exact(int(1n, U32), b, 'ib', ib => float(rem(ia, ib)),
-                                        call('self', 'rem_finite', [a, b])),
-                                    call('self', 'rem_finite', [a, b])))))))))],
+                                        call('self', 'rem_wide', [a, b])),
+                                    call('self', 'rem_wide', [a, b])))))))))],
 
     // Truncate a finite float toward zero by clearing fractional mantissa bits.
     ['truncFinite', fn([['x', f64]], f64, x =>
