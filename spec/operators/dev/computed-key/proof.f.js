@@ -8,7 +8,7 @@ export const proof = {
     refused: () => {
         const r = report(sample)
         assert(r[0] === 'error', 'op.in is accepted')
-        assertEq(r[1][1], 'sample.mjs:2:18 - error: the left operand of in must be a string literal')
+        assertEq(r[1][1], 'sample.mjs:2:18 - error: the left operand of `in` must be a string literal; for a computed key use the `hasEntry` helper (specification: property-access/entries)')
     },
     alternative: () => assertEq(String(alternative), 'true'),
     // The proposed message is at the refused token, and its fix is the alternative's line.

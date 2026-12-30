@@ -52,7 +52,7 @@ A key computed at run time is `hasEntry`'s to test.
 
 The literal may not name a property a built-in prototype gives a value, such as
 `toString`, `push`, `__proto__` and the rest of that inventory. It is refused as
-the key of a read is, with `prohibited property name`.
+the key of a read is.
 
 The read's one exemption holds here too: `length`, which an array and a function
 own without enumerating it, is a key, and `"length" in []` is `true` as in
@@ -96,6 +96,11 @@ parameter, while `{ in: 1 }` and `a.in` are a key and a property name as in
 JavaScript.
 
 `for (k in o)` is a different grammar, a statement the language does not have.
+Because JavaScript reads `for (x in` as that statement, its grammar admits no
+`in` in the first clause of a `for (…; …; …)` header outside a bracket, and
+neither does this language
+([loops](../../control-flow/loops/README.md#the-header)): there the operator is
+written in parentheses.
 
 ## Outputs
 

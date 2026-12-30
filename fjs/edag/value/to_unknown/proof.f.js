@@ -126,7 +126,7 @@ export const proof = {
             ['{}', [[':', 'before', 1], [':', 'nested', ['[]', [func]]]]],
         ]
         for (const value of values) {
-            assertEq(assertError(toData(value)), 'callable materialization requires a target compile/load boundary')
+            assertEq(assertError(toData(value)), 'a function cannot be written as data; export data only, or compile to `.js` to keep functions')
         }
     },
     dataNeedsNoRuntime: () => {

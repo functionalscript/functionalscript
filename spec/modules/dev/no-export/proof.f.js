@@ -8,7 +8,7 @@ export const proof = {
     refused: () => {
         const r = report(sample)
         assert(r[0] === 'error', 'mod.no-export is accepted')
-        assertEq(r[1][1], "sample.mjs:2:1 - error: unexpected end")
+        assertEq(r[1][1], "sample.mjs:2:1 - error: the module exports nothing; add `export default` or `export const`")
     },
     alternative: () => assertEq(String(alternative), "1"),
     // The proposed message is at the refused token, and its fix is the alternative's line.

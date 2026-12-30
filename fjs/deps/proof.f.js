@@ -113,7 +113,7 @@ export const proof = /** @type {const} */ ({
     dependencyTextPreservesImportFailures: () => {
         const source = { id: '/module.f.mjs', path: '/diagnostics/module.f.mjs', json: false }
         for (const [specifier, expected] of [
-            ['package', 'unsupported import specifier "package": expected ./, ../, or /'],
+            ['package', 'unsupported import specifier "package": expected ./, ../, or /; packages and Node.js modules cannot be imported by name'],
             ['./bad%zz.f.js', 'invalid module specifier: ./bad%zz.f.js'],
         ]) {
             const [, result] = resolveOnly(emptyState)(dependenciesFromSource(source,

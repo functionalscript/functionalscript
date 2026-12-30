@@ -1088,7 +1088,7 @@ export const proof = {
         runtime: () => assertStructurallySame(assertOk(runDemo("export default 'abc'.startsWith('a')")),
             ['export default {"default":true};', 'export default {"default":true};']),
         // A function has no data form, and the page says why.
-        callable: () => assert(assertOk(runDemo('export default x => x'))[0].startsWith('(callable'), 'a function is not data'),
+        callable: () => assert(assertOk(runDemo('export default x => x'))[0].startsWith('(a function cannot be written as data'), 'a function is not data'),
         // Source the parser refuses is refused before any graph exists.
         refused: () => {
             assertEq(assertError(runDemo('export default (')), 'unexpected end')

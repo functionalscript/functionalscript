@@ -9,7 +9,7 @@ export const proof = {
         const r = report(sample)
         assert(r[0] === 'error', 'mod.import-after-export is accepted')
         assertEq(reportText(sample)(r[1]), [
-            'sample.mjs:2:1 - error: unexpected token',
+            'sample.mjs:2:1 - error: imports must come before all other statements',
             '2 | import b from "./a.f.js";',
             '  | ^',
         ].join('\n'))

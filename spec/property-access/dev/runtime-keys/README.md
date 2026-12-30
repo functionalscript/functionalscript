@@ -1,7 +1,7 @@
 # A Key Computed at Run Time Is Refused
 
 **`a[i]` is not FunctionalScript.** `a[i]` is valid JavaScript, and
-`fjs compile` refuses it by design, with `computed key is not Number(...)` at `i`.
+`fjs compile` refuses it by design, with ``a computed key must be `Number(…)`: write `a[Number(i)]` for an index; for a string key use the `entry` helper (specification: property-access/entries)`` at `i`.
 
 In JavaScript `a[i]` reads whatever key `i` names, and the key may name anything the value inherits: `a["constructor"]`, `a["__proto__"]`, `a["push"]`. The compiler cannot see which, so a bracket read with a key computed at run time is refused. Where the key is an index, `a[Number(i)]` says so and reads an element; for a key of any type, the `entry` helper reads an own entry ([entries](../../entries/README.md)).
 
@@ -49,7 +49,7 @@ module: `y`. Its replacement is [`alternative.f.js`](./alternative.f.js), the mo
 
 ### A Better Message
 
-Today `fjs compile` prints `computed key is not Number(...)` at the refused token. The demo
+Today `fjs compile` prints ``a computed key must be `Number(…)`: write `a[Number(i)]` for an index; for a string key use the `entry` helper (specification: property-access/entries)`` at the refused token. The demo
 proposes what it should print instead: the reason at the same token, what
 JavaScript does there, and the allowed spelling, the line
 `alternative.f.js` writes, as `help`. The page compiles the alternative

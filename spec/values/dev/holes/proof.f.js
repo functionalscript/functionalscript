@@ -8,7 +8,7 @@ export const proof = {
     refused: () => {
         const r = report(sample)
         assert(r[0] === 'error', 'lit.array-hole is accepted')
-        assertEq(r[1][1], "sample.mjs:1:20 - error: array hole")
+        assertEq(r[1][1], "sample.mjs:1:20 - error: an array cannot have an empty element; write `undefined`")
     },
     alternative: () => assertEq(String(alternative), "3"),
     // The proposed message is at the refused token, and its fix is the alternative's line.

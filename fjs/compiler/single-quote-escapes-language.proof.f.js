@@ -55,7 +55,7 @@ export const proof = /** @type {const} */ ({
     },
     doubleQuotedAndTemplateChunksRemainRestricted: () => {
         for (const source of ['export default "\\x41";', 'export default "\\v";', 'export default `\\q`;']) {
-            assertEq(moduleRefused(source).includes('unexpected token'), true, source)
+            assertEq(moduleRefused(source).includes('is not closed, or holds an escape that is not supported'), true, source)
         }
     },
 })

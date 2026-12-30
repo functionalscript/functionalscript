@@ -96,8 +96,7 @@ An access with a constant key stays as it is: `a.b`, `a[0]`, `a["b"]`. Two
 constants are the exceptions. A name a built-in prototype gives a value —
 `toString`, `constructor`, `push` and the rest
 [`fjs/js/prototype`](../fjs/js/prototype/module.f.js) lists, `length`
-aside — is refused as a constant key in either spelling
-(`prohibited property name`), even where the object owns the property:
+aside — is refused as a constant key in either spelling, even where the object owns the property:
 `const o = { toString: 1 }` followed by `o.toString` does not compile. Where
 the module reads an own property of such a name, `entry(o, "toString")`,
 below, reads it. And a numeric literal that overflows, `a[1e400]`, passes
@@ -105,7 +104,7 @@ the check but names a key the FunctionalScript output refuses to write
 (`a number key no literal reads back`); write the string it is,
 `a["Infinity"]`, which JavaScript reads as the same key.
 
-A key the module computes, `a[i]`, is refused (`computed key is not Number(...)`),
+A key the module computes, `a[i]`, is refused,
 because the compiler does not know the key's type, and the type decides what
 JavaScript would find
 ([property access](../spec/property-access/README.md)). The rewrite says
@@ -234,7 +233,7 @@ which is what the built-in answers, value for value — a non-number is
 is `NaN`, and both zeros and every integral number beyond the safe range
 are `true`. `Number.isSafeInteger`'s is the same within the inclusive
 bound `2^53 - 1` on either side, as the built-in is. The namespace's value properties,
-`Number.MAX_SAFE_INTEGER` among them, are not admitted (`reserved word`),
+`Number.MAX_SAFE_INTEGER` among them, are not admitted,
 and the bound is written as the number it is.
 
 ## 3. `Number.isNaN`
@@ -246,7 +245,7 @@ coercion, which is what `Number.isNaN` answers.
 
 It is not what the **global** `isNaN` answers, which converts first —
 `isNaN("x")` is `true` in JavaScript, `isNaN(undefined)` too — and the
-global stays refused (`const not found`), a decision of its own. A bare
+global stays refused, a decision of its own. A bare
 `isNaN(x)` in a module being converted is therefore no `Number.isNaN(x)`:
 on a value that is already a number it is `Number.isNaN(x)`; on anything
 else the conversion changed the value there, so the module checks what it
@@ -366,7 +365,7 @@ const sign = v => v < 0 || isNegativeZero(v) ? 1n : 0n       // accepted
 are admitted as well and kept as written, including namespace destructuring
 such as `const { values } = Object`. Keys and values project native entries
 through the common runtime. Other members, such as `Object.assign`, remain
-refused at the word (`reserved word`) until admitted on their own.
+refused at the word until admitted on their own.
 
 ## 7. A body that ends without `return`
 

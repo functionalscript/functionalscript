@@ -1,7 +1,7 @@
 # `eval` Is Refused
 
 **`eval` is not FunctionalScript.** `eval("1")` is valid JavaScript, and
-`fjs compile` refuses it by design, with `reserved word` at `eval`.
+`fjs compile` refuses it by design, with `` `eval` is not supported; write the code itself `` at `eval`.
 
 `eval` runs source text it receives at run time. That text is no part of the module the compiler reads, so nothing about it can be checked before it runs: not that it is FunctionalScript, not what it reads, not that it is pure. The built-ins register never admits it.
 
@@ -45,7 +45,7 @@ module: `2`. Its replacement is [`alternative.f.js`](./alternative.f.js), the mo
 
 ### A Better Message
 
-Today `fjs compile` prints `reserved word` at the refused token. The demo
+Today `fjs compile` prints `` `eval` is not supported; write the code itself `` at the refused token. The demo
 proposes what it should print instead: the reason at the same token, what
 JavaScript does there, and the allowed spelling, the line
 `alternative.f.js` writes, as `help`. The page compiles the alternative

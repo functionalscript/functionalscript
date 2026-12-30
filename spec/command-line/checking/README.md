@@ -11,8 +11,8 @@ With no arguments, `fjs compile` checks rather than compiles.
 An authored `.f.js` promises that the compiler of the same revision accepts it
 ([file types](../file-types/README.md)). `tsc` cannot keep that promise: it accepts
 source the compiler refuses, such as `export function f() { return 1; }`, which
-the compiler rejects at the `function`, `1:8 - error: unexpected token`. This is the
-check that keeps it.
+the compiler rejects at the `function`, ``1:8 - error: `function` is not supported``
+and what to write instead. This is the check that keeps it.
 
 ## What It Reads
 

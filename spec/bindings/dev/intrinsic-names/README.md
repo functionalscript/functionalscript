@@ -1,7 +1,7 @@
 # Binding a Built-in's Name Is Refused
 
 **`const String` is not FunctionalScript.** `const String = 1` is valid JavaScript, and
-`fjs compile` refuses it by design, with `reserved word` at `String`.
+`fjs compile` refuses it by design, with `` `String` is a reserved name; choose another one `` at `String`.
 
 `Array`, `Number`, `Object` and `String` name built-ins the language recognizes: `Number(x)` is a conversion and `Object.is` a static function. A module that binds one of these names would make the same text mean something else, so the names are reserved: binding one, or reading one as a value (`export default String`), is refused.
 
@@ -46,7 +46,7 @@ prints, the token it refuses, and what JavaScript answers for the same module.
 
 ### A Better Message
 
-Today `fjs compile` prints `reserved word` at the refused token. The demo
+Today `fjs compile` prints `` `String` is a reserved name; choose another one `` at the refused token. The demo
 proposes what it should print instead: the reason at the same token, what
 JavaScript does there, and the allowed spelling, the line
 `alternative.f.js` writes, as `help`. The page compiles the alternative

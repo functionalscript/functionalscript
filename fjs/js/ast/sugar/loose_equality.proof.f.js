@@ -18,8 +18,8 @@ export const proof = /** @type {const} */ ({
         ]) {
             for (const operator of ['==', '!=']) {
                 const ast = assertOk(parse('equality.f.js')(source.replaceAll('==', operator)))
-                assertEq(assertError(tryNormalize(ast, [])), `${operator} AST-to-FAST conversion is not implemented`)
-                assertEq(assertError(tryUnresolved(ast)), `${operator} AST-to-FAST conversion is not implemented`)
+                assertEq(assertError(tryNormalize(ast, [])), `\`${operator}\` is not supported; use \`${operator}=\``)
+                assertEq(assertError(tryUnresolved(ast)), `\`${operator}\` is not supported; use \`${operator}=\``)
             }
         }
     },

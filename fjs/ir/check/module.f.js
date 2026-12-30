@@ -1784,8 +1784,8 @@ const callees = collect(t => t[0] === 'call' && t[1] === 'self' ? [t[2]] : [])
  * @type {(m: Module) => string | null}
  */
 const misinlined = m => {
-    const strange = m.functions.find(([, { inline }]) => inline !== undefined && inline !== 'always' && inline !== 'never')
-    if (strange !== undefined) { return `${strange[0]}: an inline hint is always or never, not ${/** @type {unknown} */ (strange[1].inline)}` }
+    const strange = m.functions.find(([, { inline }]) => inline !== undefined && inline !== 'always' && inline !== 'never' && inline !== 'units')
+    if (strange !== undefined) { return `${strange[0]}: an inline hint is always, never or units, not ${/** @type {unknown} */ (strange[1].inline)}` }
     const always = m.functions.flatMap(([k, f]) => f.inline === 'always' ? [/** @type {const} */ ([k, f])] : [])
     const kinds = (m.defines?.types ?? []).map(([, { kind }]) => kind)
     const values = [...m.functions.flatMap(([, f]) => codes(f.body)), ...(m.constants ?? []).flatMap(([, c]) => codes(c.value))]

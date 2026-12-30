@@ -49,7 +49,7 @@
 
 import { array, func } from '../../l0/module.f.js'
 import {
-    add, and, assumed, bool, call, call_ref, code, code_at, code_bits, constant, eq, false_, fn, if_, le, lends, let_, loop, lt, make, misuse, n, next, not, only, or, own, seal, shl, shr, slot,
+    add, and, assumed, bool, call, call_ref, code, code_at, code_bits, constant, eq, false_, fn, hint, if_, le, lends, let_, loop, lt, make, misuse, n, next, not, only, or, own, seal, shl, shr, slot,
     int, sub, trap, true_, never, u, unit, unseal,
 } from '../../module.f.js'
 import { any, heapModules } from '../any/module.f.js'
@@ -233,10 +233,10 @@ const functionsOf = block => [
     // `#self`, a function that this module made, and by the place of one of its captures, so a host's function, which
     // has no frame a program reads, and an index past the frame are assumed away: a debug build tests both.
     // The item is lent: the function keeps it while the caller uses it.
-    ['frame', lends(fn([['self', func], ['i', index]], any, (f, i_) => if_(isIrFunctionTerm(unseal(f)),
+    ['frame', hint({ inline: 'units' }, lends(fn([['self', func], ['i', index]], any, (f, i_) => if_(isIrFunctionTerm(unseal(f)),
         let_('p', call('Heap', 'check', [block(unseal(f))]), p => sizes(p, count =>
             let_('at', add(i_, n(before)), at => if_(lt(at, count), call('self', 'load_lend', [slotOf(p, at)]), assumed('not an index'))))),
-        assumed('not a value'))))],
+        assumed('not a value')))))],
     ['text', fn([['f', func]], text, f => if_(isIrFunctionTerm(unseal(f)),
         let_('p', call('Heap', 'check', [block(unseal(f))]), p => call('self', 'load_text', [slotOf(p, n(0n))])),
         call('Functions', 'text', [f])))],

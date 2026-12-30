@@ -52,9 +52,9 @@ String(x).length   // a base
 
 `String` is reserved under the same global-name rule as `Number`. A module
 cannot bind it as a `const`, a parameter or an import, and it has no standalone
-value: `const f = String;` is a compilation error, `reserved word`. It stands in
-two places, the conversion and the namespace of
-[`String.fromCharCode`](../../built-ins/static-functions/README.md):
+value: `const f = String;` is a compilation error, which says to write the
+function `x => String(x)`. It stands in two places, the conversion and the
+namespace of [`String.fromCharCode`](../../built-ins/static-functions/README.md):
 `String.fromCharCode(65)` is `"A"`.
 
 A key or property name remains ordinary: `{ String: 1 }.String` is `1`.
@@ -74,7 +74,7 @@ so `String()` and `String(x)` are all the call shapes it has.
 | `String()` | `""`, as in JavaScript |
 | `String(x)` | the conversion |
 | `String(a, b)`, `String(...a)` | refused by design at the word: `String takes one argument` |
-| `String?.(x)` | refused at the word: `reserved word`, as `Number?.(x)` is ([number conversion](../number/README.md)) |
+| `String?.(x)` | refused at the word, as `Number?.(x)` is ([number conversion](../number/README.md)) |
 | `a[String(x)]` | refused, as every other unrecognized computed key is: a key computed at run time requires `Number(...)` ([property access](../../property-access/README.md)) |
 
 ## Outputs
