@@ -944,8 +944,8 @@ export const proof = {
         assertEq(print({ ...owned, imports: [] }), [
             'fn f(a: any) -> any =',
             '    let #0 =',
-            '        loop L0 (#0: any = Any.dup(a), #1: f64 = 0.0)',
-            '            if lt(#1, 3.0) then br L0 { #0: #0, #1: add(#1, 1.0) } else { 0: #0, 1: #1 }',
+            '        loop L0 (#0: any = a, #1: f64 = 0.0)',
+            '            if lt(#1, 3.0) then br L0 { #0: #0, #1: add(#1, 1.0) } else { 0: Any.dup(#0), 1: #1 }',
             '    let #1 = #0.0',
             '    let #2 = #0.1',
             '    #1',
