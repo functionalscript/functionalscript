@@ -261,9 +261,9 @@ export const withHeapOf = (rep, made = {}) => {
             // The string of one unit, a short box: L0's `from_unit` in the IR, so no string of the host's is made
             // (no-Rust 7e5). The box holds no block, so it is lent: a caller that only reads it drops nothing.
             ['from_unit', lends(fn([['c', u(16)]], string, c => short(call('self', 'unit_of', [c]))))],
-            ['length', fn([['s', string]], index, s => let_('b', unseal(s), b =>
+            ['length', hint({ inline: 'units' }, fn([['s', string]], index, s => let_('b', unseal(s), b =>
                 if_(isShortBits(b), byTag(b, tag => n(BigInt(allTags.indexOf(tag))), assumed('not a value')),
-                    if_(rep.isBlock(b), call('self', 'block_length', [checked(b)]), assumed('not a value')))))],
+                    if_(rep.isBlock(b), call('self', 'block_length', [checked(b)]), assumed('not a value'))))))],
             // Marked extractor: short / load16 / L0 arms all brand; export is CodeUnit.
             ['unit', extractsCodeUnits(fn([['s', string], ['i', index]], codeUnit, (s, i) => let_('b', unseal(s), b =>
                 if_(isShortBits(b), byTag(b, tag => unitOfTag(tag, b, i), assumed('not a value')),
