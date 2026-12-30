@@ -14,15 +14,18 @@
  * @module
  *
  * @import { Nullable } from '../../types/nullable/types.ts'
+ * @import { List } from '../../types/list/types.ts'
+ * @import { Vec } from '../../types/bit_vec/types.ts'
  * @import { Bytes, ObjectType } from '../types.ts'
  * @import { Envelope } from './types.ts'
  */
 
-import { assertNotNullish } from '../../asserts/module.f.js'
+import { assert, assertNotNullish } from '../../asserts/module.f.js'
 import { ascii, byteLength, byteParser, not, symbols, symbolsOf } from '../../ebnf/byte/module.f.js'
 import { range, repeatFrom1, set } from '../../ebnf/module.f.js'
 import { decimalValue, isCanonicalDigits } from '../../text/ascii/module.f.js'
-import { concat, drop, sameItems, take } from '../../types/list/module.f.js'
+import { byteLength as vecByteLength, isWholeBytes, u8ListToVecMsb } from '../../types/bit_vec/module.f.js'
+import { concat, drop, fold, sameItems, take } from '../../types/list/module.f.js'
 
 const maxSize = BigInt(Number.MAX_SAFE_INTEGER)
 
@@ -154,6 +157,9 @@ export const tryRead = input => {
     return length(payload) === e.size ? { type: e.type, payload } : null
 }
 
+/** The envelope of `size` bytes, ahead of them. @type {(type: ObjectType, size: number | bigint) => readonly number[]} */
+const header = (type, size) => ascii(`${type} ${size}\u0000`)
+
 /**
  * An object's bytes: the envelope, then the payload. What Git hashes for
  * the object's id, and what it stores inflated. The payload is counted,
@@ -164,4 +170,23 @@ export const tryRead = input => {
  * @type {(type: ObjectType, payload: Bytes) => Bytes}
  */
 export const write = (type, payload) =>
-    concat(ascii(`${type} ${length(payload)}\u0000`))(payload)
+    concat(header(type, length(payload)))(payload)
+
+/** The bytes in `Vec`s of whole bytes. @type {(chunks: List<Vec>) => bigint} */
+const bytesInAll = fold((/** @type {Vec} */ v) => (/** @type {bigint} */ n) => {
+    assert(isWholeBytes(v), ['not whole bytes', v])
+    return n + vecByteLength(v)
+})(0n)
+
+/**
+ * {@link write} of a payload that is in `Vec`s, such as the chunks a file is
+ * read in: the envelope is one `Vec` ahead of them, and no byte of the
+ * payload is made a list item. The list is walked twice, for the size and by
+ * the consumer.
+ *
+ * @throws If a `Vec` is not whole bytes.
+ *
+ * @type {(type: ObjectType, payload: List<Vec>) => List<Vec>}
+ */
+export const writeVecs = (type, payload) =>
+    ({ first: u8ListToVecMsb(header(type, bytesInAll(payload))), tail: payload })

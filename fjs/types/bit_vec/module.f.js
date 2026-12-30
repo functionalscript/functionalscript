@@ -31,7 +31,7 @@
 
 import { bitLength, divUp, divUp8, mask, maxLength as bigintMaxLength, roundUp8, xor } from '../bigint/module.f.js'
 import { compose, flip, identity } from '../function/module.f.js'
-import { flatMap, map, nextPart, run } from '../list/module.f.js'
+import { concat, flatMap, map, next, nextPart, reverse, run } from '../list/module.f.js'
 import { nextStep, doneStep } from '../function/operator/module.f.js'
 import { toArray } from '../list/alt/module.f.js'
 import { generate } from '../array/generate/module.f.js'
@@ -644,6 +644,11 @@ export const tryU8ListToVecMsb = list => {
  */
 export const u8ListToVecMsb = mapUnwrap(tryU8ListToVecMsb)
 
+/** @type {(chunkBytes: number) => void} */
+const assertChunkBytes = chunkBytes => assert(
+    Number.isInteger(chunkBytes) && chunkBytes >= 1 && chunkBytes <= maxVecBytes,
+    ['not a chunk length', chunkBytes])
+
 /**
  * A byte list as the `Vec`s it takes to hold it, `chunkBytes` at a time and
  * the last one shorter, made as a consumer asks for them: one chunk is held
@@ -666,9 +671,7 @@ export const u8ListToVecMsb = mapUnwrap(tryU8ListToVecMsb)
  * @type {(chunkBytes: number) => (list: List<number>) => List<Vec>}
  */
 export const u8ListToVecChunksMsb = chunkBytes => {
-    assert(
-        Number.isInteger(chunkBytes) && chunkBytes >= 1 && chunkBytes <= maxVecBytes,
-        ['not a chunk length', chunkBytes])
+    assertChunkBytes(chunkBytes)
     /** @type {(from: _Place) => List<Vec>} */
     const chunks = from => () => {
         const { taken, vec, rest } = gather(chunkBytes, from)
@@ -751,6 +754,57 @@ const vecMappedChunkList = mappedChunkList(unpack)
  * @type {(bo: BitOrder) => (n: bigint) => (v: Vec) => Thunk<Vec>}
  */
 export const chunkList = vecMappedChunkList(pack)
+
+const chunkListMsb = chunkList(msb)
+
+const { listToVec, popFront } = msb
+
+/**
+ * The bits of a list of `Vec`s cut anew, `chunkBytes` whole bytes at a time and
+ * the last chunk shorter, most significant first: {@link u8ListToVecChunksMsb}
+ * for a caller whose bytes are in `Vec`s already, which makes no list of them.
+ * The chunks are made as a consumer asks for them. No bits, no chunks.
+ *
+ * What is short of a chunk is held as the pieces it came in and joined once,
+ * and a `Vec` longer than a chunk is cut by halves, so neither many short
+ * `Vec`s nor many chunks of a long one are copied over and over.
+ *
+ * @throws If `chunkBytes` is not a whole number from 1 to {@link maxLengthBytes}.
+ *
+ * @type {(chunkBytes: number) => (list: List<Vec>) => List<Vec>}
+ */
+export const vecChunksMsb = chunkBytes => {
+    assertChunkBytes(chunkBytes)
+    const bits = bitsIn(BigInt(chunkBytes))
+    const cut = chunkListMsb(bits)
+    /** @type {(list: List<Vec>) => List<Vec>} */
+    const chunks = list => () => {
+        /** The pieces short of a chunk, the last first. @type {List<Vec>} */
+        let held = null
+        let need = bits
+        let rest = list
+        while (true) {
+            const node = next(rest)
+            if (node === null) { return need === bits ? null : [listToVec(reverse(held))] }
+            const { first, tail } = node
+            const len = length(first)
+            if (len >= need) {
+                const [uint, after] = popFront(need)(first)
+                return {
+                    first: listToVec(reverse({ first: vec(need)(uint), tail: held })),
+                    tail: chunks(concat(cut(after))(tail)),
+                }
+            }
+            held = { first, tail: held }
+            need -= len
+            rest = tail
+        }
+    }
+    return chunks
+}
+
+/** {@link vecChunksMsb} at {@link maxVecBytes}: the fewest `Vec`s that hold the bits. */
+export const maxVecChunksMsb = vecChunksMsb(maxVecBytes)
 
 /**
  * The unsigned value of an `n`-bit chunk. A chunk shorter than `n` is
