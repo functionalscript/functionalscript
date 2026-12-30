@@ -52,17 +52,15 @@ String(x).length   // a base
 
 `String` is reserved under the same global-name rule as `Number`. A module
 cannot bind it as a `const`, a parameter or an import, and it has no standalone
-value. These are compilation errors, with `reserved word`:
-
-```js
-const f = String;
-String.fromCharCode(65)
-```
+value: `const f = String;` is a compilation error, `reserved word`. It stands in
+two places, the conversion and the namespace of
+[`String.fromCharCode`](../../built-ins/static-functions/README.md):
+`String.fromCharCode(65)` is `"A"`.
 
 A key or property name remains ordinary: `{ String: 1 }.String` is `1`.
 
 Reserving the word lets every `String(x)` denote the conversion without
-resolving a scope, and keeps future namespace members from changing the meaning
+resolving a scope, and keeps namespace members from changing the meaning
 of existing bindings.
 
 ## Call Shapes

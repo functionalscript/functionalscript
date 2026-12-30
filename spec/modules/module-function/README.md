@@ -39,8 +39,9 @@ Such a module fails at every load and exports nothing:
 
 - a module that imports it fails to load too, as one importing a module that
   reads `null.x` at load does;
-- the graph outputs write it, as they write a module holding
-  `const c = null.x;`, since they evaluate none of it;
+- the graph output writes it, as it writes a module holding
+  `const c = null.x;`, since it evaluates none of it;
+- the code outputs write a `throw` of what it failed with;
 - the value outputs evaluate it, and fail as they fail on that module
   ([output](../../command-line/output/README.md)).
 

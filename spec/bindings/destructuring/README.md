@@ -42,13 +42,14 @@ A trailing comma is allowed, except after a rest element.
 ## A Pattern Is Sugar Over Reads
 
 A pattern is sugar over reads the language has, and that is its whole semantics.
-The graph outputs write the reads, as a guard is written as its conditional
+The graph output writes the reads, and so does a code output in a function that
+makes them of its arguments, as a guard is written as its conditional
 ([functions](../../functions/README.md)):
 
 | Pattern | Written as |
 |---------|------------|
-| `const [c, d] = v;` | `const $0=[...v];const c=$0[0];const d=$0[1];` |
-| `const [, b] = v;` | `const $0=[...v];const b=$0[1];` |
+| `const [c, d] = v;` | `const $0=v instanceof Array?v:[...v];`, then `$0[0]` and `$0[1]` |
+| `const [, b] = v;` | `(v instanceof Array?v:[...v])[1]` |
 
 Every read is established whether or not a name reads it, as every `const` is
 ([shared values](../constants/README.md)): `const { a: { b } } = {};` throws at
