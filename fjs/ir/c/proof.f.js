@@ -11,7 +11,7 @@
 
 import { assert, assertEq, assertError, assertOk } from '../../asserts/module.f.js'
 import { generate } from '../../types/array/generate/module.f.js'
-import { add, call, f64, fn, get, hint, if_, let_, lit, lt, signature, u } from '../module.f.js'
+import { add, call, f64, fn, get, hint, if_, let_, lit, lt, signature, u, make, unit } from '../module.f.js'
 import { hosted, made, modules } from './testlib.f.js'
 import { cChecked, ownedReadyOf, wasmChecked } from '../pipeline/module.f.js'
 import { emit, emitUnits, header, isUnitName, memoryPrelude, prelude } from './module.f.js'
@@ -1816,6 +1816,31 @@ export const proof = {
         const [[, header2], [, owner2]] = assertOk(emitUnits(ready(modules.hinted), false, 2)).files
         assert(header2.includes('\n__attribute__((unused)) static const double fjsc_1_half = 0.5;\n') && header2.includes('\nextern double fjsc_7_sum;\n'), header2)
         assert(!owner2.includes('fjsc_1_half = ') && owner2.includes('\ndouble fjsc_7_sum = 0;\n'), owner2)
+        // A function hinted `units` is a static one of the header, and the host links to one of its own unit that calls it.
+        const everywhere = ready({
+            imports: [],
+            functions: [
+                ['twice', hint({ inline: 'units' }, fn([['x', f64]], f64, x => add(x, x)))],
+                ['same', fn([['x', f64]], f64, x => call('self', 'twice', [x]))],
+                ['inner', hint({ inline: 'units' }, fn([['x', f64]], f64, x => x))],
+                ['none', hint({ inline: 'units' }, fn([], unit, () => make([])))],
+            ],
+            exports: ['same', 'twice', 'none'],
+        })
+        const [[, header3], , [, unit3]] = assertOk(emitUnits(everywhere, false, 1)).files
+        assert(header3.includes('\nstatic inline double f0_twice(double p0_x) {\n    return (p0_x + p0_x);\n}\n'), header3)
+        assertEq(unit3, [
+            '#include "program.internal.h"',
+            '',
+            'double fjs_twice(double p0_x) {\n    return f0_twice(p0_x);\n}',
+            '',
+            'double fjs_same(double p0_x) {\n    double v0_twice;\n    v0_twice = f0_twice(p0_x);\n    return v0_twice;\n}',
+            '',
+            'void fjs_none(void) {\n    f3_none();\n}',
+            '',
+        ].join('\n'))
+        // One unit has no other to give it to, so there the hint says nothing.
+        assert(assertOk(emit(everywhere)).includes('\ndouble fjs_twice(double p0_x) {\n    return (p0_x + p0_x);\n}\n'))
         // A module of no function has no unit of functions.
         assertEq(assertOk(emitUnits(ready({ imports: [], functions: [], exports: [] }), false, 3)).files.length, 2)
     },

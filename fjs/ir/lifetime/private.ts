@@ -86,7 +86,7 @@ export type _Env = {
     readonly frames: _Frame | null
     /** The region that each label in scope names. */
     readonly labels: OrderedMap<_Frame>
-    /** Each term of the function, noted with the locals that it reads and with how many times it reads each. */
+    /** Each term of parts of the function with its {@link _Note}. */
     readonly free: RefMap
     /** Each borrow in scope of a few owners, with them: a name is bound once in a function. */
     readonly aliased: OrderedMap<readonly string[]>
@@ -99,6 +99,9 @@ export type _Env = {
     /** The number of the first binding that is dropped before the value of the term is given on: those before it outlive the value. */
     readonly since: number
 }
+
+/** What a term of parts is noted with: the locals that it reads, how many times it reads each, whether its value is lent, and the locals that a lent value is read from. */
+export type _Note = readonly [names: Names, counts: Counts, lent: boolean, from: Names]
 
 /**
  * What is read around a term. `after` counts each local by the reads of it

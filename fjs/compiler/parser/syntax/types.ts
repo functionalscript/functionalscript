@@ -147,6 +147,11 @@ export type LoopBlock = readonly ['block', readonly LoopStatement[]]
 export type For = {
     readonly start: ModuleTokenWithMetadata
     readonly initializer: NamedStatement | readonly ['let', Let] | null
+    /**
+     * The first `in` operator the initializer holds outside every bracket,
+     * which JavaScript's grammar forbids there and the fold refuses.
+     */
+    readonly bareIn: ModuleTokenWithMetadata | null
     readonly condition: Node
     readonly step: NamedStatement | null
     readonly block: LoopBlock
@@ -522,8 +527,8 @@ export type Parameter = BindingTarget
  * through its own mapping.
  */
 export type Out =
-    | { readonly id: 'value', readonly node: Node, readonly first: ModuleTokenWithMetadata, readonly target: PlainBindingTarget }
-    | { readonly id: 'paren', readonly node: Node, readonly first: ModuleTokenWithMetadata }
+    | { readonly id: 'value', readonly node: Node, readonly first: ModuleTokenWithMetadata, readonly target: PlainBindingTarget, readonly bareIn: ModuleTokenWithMetadata | null }
+    | { readonly id: 'paren', readonly node: Node, readonly first: ModuleTokenWithMetadata, readonly bareIn: ModuleTokenWithMetadata | null }
     | { readonly id: 'parameters', readonly fixed: List<Parameter>, readonly rest: ModuleTokenWithMetadata | null }
     // what follows `(` value `,`, read both ways until the `)` decides:
     // the parameters, and the comma's operands with the first token no

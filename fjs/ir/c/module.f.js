@@ -1308,6 +1308,17 @@ const headOf = (sealed, symbol, f) => {
     return `${result} ${symbol}(${list})`
 }
 
+/**
+ * The function `symbol` of external linkage that calls `target`, of the type
+ * of `f`: what the host links to where each unit has its own `target`.
+ *
+ * @type {(sealed: _Sealed, target: string, symbol: string, f: CheckedFn) => string}
+ */
+const forwardText = (sealed, target, symbol, f) => {
+    const answers = ctypes(sealed, f.result).length !== 0
+    return `${headOf(sealed, symbol, f)} {\n    ${answers ? 'return ' : ''}${target}(${paramsOf(sealed, f).flat().map(([x]) => x).join(', ')});\n}`
+}
+
 /** The names of the scalars of a constant, after `prefix`: one for each. @type {(prefix: string, name: string, t: Type) => readonly string[]} */
 const constantNames = (prefix, name, t) => scalars(name, t).map(([x]) => `${prefix}${sanitize(x)}`)
 
@@ -1409,8 +1420,11 @@ const piecesOf = (ready, debug, linkage) => {
     /** @type {_Sealed} */
     const sealed = fromEntries(interfaces.map(([name, x]) => /** @type {const} */ ([name, fromEntries(x.types)])))
     const exported = fromEntries(m.exports.map(x => /** @type {const} */ ([x, true])))
+    // Whether each unit has the function: where there are units, those hinted so.
+    /** @type {(f: CheckedFn) => boolean} */
+    const everywhere = f => linkage === '' && f.inline === 'units'
     const own = fromEntries(m.functions.map(([name, f], k) => /** @type {const} */ ([name, /** @type {_Callee} */ ({
-        symbol: at(name)(exported) !== null ? exportName(name) : `f${k}_${sanitize(name)}`,
+        symbol: at(name)(exported) !== null && !everywhere(f) ? exportName(name) : `f${k}_${sanitize(name)}`,
         params: f.params.map(([, x]) => x),
         local: sanitize(name),
         result: f.result,
@@ -1492,7 +1506,7 @@ const piecesOf = (ready, debug, linkage) => {
         { numbered: /** @type {OrderedMap<number>} */ (empty), count: 0 })
     const byType = literalsByType(literals.literals)
     const effects = effectsOf(m, debug, name => lookup(name, known) !== null, ([type, t]) => t[0] === 'lit' && typeof t[2] === 'string' && assertNotNullish(literalOf(byType, type, t[2])).bits !== null)
-    const heads = m.functions.map(([name, f]) => `${lookup(name, exported) !== null ? '' : linkage}${headOf(sealed, assertNotNullish(lookup(name, own)).symbol, f)}`)
+    const heads = m.functions.map(([name, f]) => `${everywhere(f) ? 'static inline ' : lookup(name, exported) !== null ? '' : linkage}${headOf(sealed, assertNotNullish(lookup(name, own)).symbol, f)}`)
     const prototypes = m.functions.map(([name, { inline }], k) => {
         const effect = at(name)(effects)
         /** @type {readonly string[]} */
@@ -1520,6 +1534,7 @@ const piecesOf = (ready, debug, linkage) => {
         },
     }
     return splitMap(([name, f], k) => /** @type {const} */ ([name, functionText({ ...env, module: { ...env.module, where: name } }, f, heads[Number(k)])]), m.functions, bodies => done(ok({
+        shared: m.functions.flatMap(([name, f]) => everywhere(f) ? [/** @type {const} */ ([name, lookup(name, exported) === null ? [] : [forwardText(sealed, assertNotNullish(lookup(name, own)).symbol, exportName(name), f)]])] : []),
         memory, externs, known: fixed, state, data, prototypes, tableDecls, tableValues, bodies,
         start: memory ? startText(made, bytes) : 'void fjs_start(void) {\n}',
         init: m.constants.length === 0 ? [] : [initText(env, m.constants, known)],
@@ -1598,7 +1613,11 @@ const runsOf = (sizes, count) => {
 }
 
 /** The files of {@link emitUnits} and the size of each function, of a module's pieces. @type {(pieces: _Pieces, debug: boolean, count: number) => { readonly files: readonly (readonly [string, string])[], readonly sizes: readonly (readonly [string, number])[] }} */
-const unitsOf = ({ memory, externs, known, state, data, prototypes, tableDecls, tableValues, bodies, start, init, image }, debug, count) => {
+const unitsOf = ({ memory, externs, known, state, data, prototypes, tableDecls, tableValues, bodies, shared: inlined, start, init, image }, debug, count) => {
+    // A function that every unit has is `static inline` in the header, since it calls the header's other `static`
+    // functions, which C lets no inline function of external linkage do. Its own unit has what the host links to,
+    // where the module exports it.
+    const everywhere = fromEntries(inlined)
     const shared = [
         '#ifndef FJS_PROGRAM_INTERNAL_H',
         '#define FJS_PROGRAM_INTERNAL_H',
@@ -1611,6 +1630,7 @@ const unitsOf = ({ memory, externs, known, state, data, prototypes, tableDecls, 
         ...prototypes,
         'void fjs_start(void);',
         ...(init.length === 0 ? [] : ['void fjs_init(void);']),
+        ...bodies.flatMap(([name, x]) => at(name)(everywhere) !== null ? ['', x] : []),
         '',
         '#endif',
         '',
@@ -1630,7 +1650,7 @@ const unitsOf = ({ memory, externs, known, state, data, prototypes, tableDecls, 
     const ends = runsOf(sizes.map(([, n]) => n), count)
     const units = ends.map((end, k) => /** @type {const} */ ([
         `program.${k + 1}.c`,
-        [`#include "${sharedHeader}"`, '', bodies.slice(k === 0 ? 0 : ends[Number(k - 1)], end).map(([, x]) => x).join('\n\n'), ''].join('\n'),
+        [`#include "${sharedHeader}"`, '', bodies.slice(k === 0 ? 0 : ends[Number(k - 1)], end).flatMap(([name, x]) => at(name)(everywhere) ?? [x]).join('\n\n'), ''].join('\n'),
     ]))
     return { files: [[sharedHeader, shared], ['program.c', owner], ...units], sizes }
 }
@@ -1643,8 +1663,8 @@ export const emitUnitsSplit = (ready, debug, count) => splitOk(pieces => done(ok
  * units, so that a C compiler compiles them at once: the shared header,
  * `program.internal.h`, which declares the state, the table, each
  * function, `fjs_start` and `fjs_init`, and has the helpers, which each unit
- * gets a copy of; `program.c`, which owns the state: the statics, the table,
- * the data segment, `fjs_start` and `fjs_init`; and up to `count` units of the functions, `program.1.c` and
+ * gets a copy of, and the bodies of the functions hinted `units`;
+ * `program.c`, which owns the state: the statics, the table, the data segment, `fjs_start` and `fjs_init`; and up to `count` units of the functions, `program.1.c` and
  * on, in the module's order, of about the same bytes of C each. Each file
  * comes as its name and its text, and each function with the length of its
  * C, by its name, so that a driver can tell which ones a C compiler takes

@@ -22,7 +22,8 @@
  * @import { List } from '../../../types/list/types.ts'
  * @import { ParseError, ResolvedModule } from '../../parser/types.ts'
  * @import { _ImportSource, _Source } from '../../source/types.ts'
- * @import { _Linked, _Resolved } from '../types.ts'
+ * @import { _Linked, _Resolved, _Selected } from '../types.ts'
+ * @import { RefMap } from '../../../types/ref_map/types.ts'
  * @import { _Parsed, _Waiting } from './types.ts'
  */
 
@@ -32,9 +33,10 @@ import { errorMessage } from '../../../effects/node/module.f.js'
 import { toArray } from '../../../types/list/alt/module.f.js'
 import { entry } from '../../../types/object/entry/module.f.js'
 import { empty, lookup, replace } from '../../../types/ordered_map/module.f.js'
+import { empty as noClosures } from '../../../types/ref_map/module.f.js'
 import { _attributeError, _fileError, _parseJson, _rootSource, parse } from '../../source/module.f.js'
 import { _bySize, _each, _gather, _orNull, _rootSources } from '../../source/together/module.f.js'
-import { _linking, resolveOver } from '../module.f.js'
+import { _evaluated, _linkedModule, _linking, _withSelected, resolveOver } from '../module.f.js'
 
 /** A module's text parsed, or `null` where it does not parse. @type {(source: _Source, text: string) => ResolvedModule | null} */
 const parsed = ({ path }, text) => {
@@ -49,13 +51,14 @@ const readDocument = ({ id, path }) => complete => mapStep(_orNull(_parseJson(pa
 /** Every module and document that sources reach, wave by wave. */
 const gather = _gather(parsed)
 
-/** What each import of a module selects, or `null` where one selects nothing. @type {(complete: _Linked, imports: readonly _ImportSource[]) => readonly Exp[] | null} */
+/** What each import of a module selects, or `null` where one selects nothing. @type {(complete: _Linked, imports: readonly _ImportSource[]) => readonly _Selected[] | null} */
 const selected = (complete, imports) => {
     const values = imports.map(source => {
         const module = _attributeError(source) === null ? lookup(source.id, complete) : null
-        return module === null ? undefined : _linking.select(module, /** @type {string | null} */ (entry(source, 'name')))
+        const value = module === null ? undefined : _linking.select(module, /** @type {string | null} */ (entry(source, 'name')))
+        return module === null || value === undefined ? null : { module, value }
     })
-    return values.some(x => x === undefined) ? null : /** @type {readonly Exp[]} */ (values)
+    return values.some(x => x === null) ? null : /** @type {readonly _Selected[]} */ (values)
 }
 
 /** The modules that wait for the identity `id` no longer do; those that wait for none come to `ready`. @type {(state: { readonly waiting: _Waiting, readonly ready: List<_Parsed> }, id: string) => { readonly waiting: _Waiting, readonly ready: List<_Parsed> }} */
@@ -65,25 +68,35 @@ const release = (state, id) => toArray(lookup(id, state.waiting.users)).reduce((
     return { waiting: { ...waiting, left: replace(name, left, waiting.left) }, ready: left === 0 ? { first: module, tail: ready } : ready }
 }, state)
 
-/** The modules made of `ready` and, round by round, of those that wait. @type {(ready: readonly _Parsed[], waiting: _Waiting, complete: _Linked) => Effect<Parallel, _Linked, IoChannel>} */
-const link = (ready, waiting, complete) => {
+/**
+ * The modules made of `ready` and, round by round, of those that wait. What
+ * the values that a round imports establish is added to `closures` before
+ * it, so its tasks find it and none walks a graph that it imports. The tasks
+ * cannot answer it, since it holds reference maps, so it is computed here,
+ * between the rounds, and only of a module that another waits for.
+ *
+ * @type {(ready: readonly _Parsed[], waiting: _Waiting, complete: _Linked, closures: RefMap) => Effect<Parallel, _Linked, IoChannel>}
+ */
+const link = (ready, waiting, complete, closures) => {
     const round = ready.toSorted(_bySize).flatMap(({ source, module, imports }) => {
         const values = selected(complete, imports)
         return values === null ? [] : [{ source, module, chosen: values }]
     })
     if (round.length === 0) { return pureOk(complete) }
+    const known = round.reduce((map, { chosen }) => chosen.reduce(_withSelected, map), closures)
     /** @type {(item: typeof round[number]) => _Resolved | null} */
     const made = ({ source, module, chosen }) => {
-        const [tag, value] = _linking.module(source, chosen, module, null)
+        const [tag, value] = _linkedModule(source, chosen.map(({ value }) => value), module, known)
         return tag === 'error' ? null : value
     }
     return step(_each(made, round), modules => {
         const done = round.flatMap(({ source: { id } }, k) => {
             const module = modules[Number(k)]
-            return module === null ? [] : [/** @type {const} */ ([id, module])]
+            return module === null ? []
+                : [/** @type {const} */ ([id, lookup(id, waiting.users) === null ? module : _evaluated(known, module)])]
         })
         const next = done.reduce((state, [id]) => release(state, id), { waiting, ready: /** @type {List<_Parsed>} */ (null) })
-        return link(toArray(next.ready), next.waiting, done.reduce((map, [id, module]) => replace(id, module, map), complete))
+        return link(toArray(next.ready), next.waiting, done.reduce((map, [id, module]) => replace(id, module, map), complete), known)
     })
 }
 
@@ -99,7 +112,7 @@ const linkAll = (modules, complete) => {
         left: replace(module.source.id, imports.length, left),
         users: imports.reduce((map, { id }) => replace(id, { first: module, tail: lookup(id, map) }, map), users),
     }), none)
-    return link(all.flatMap(({ module, imports }) => imports.length === 0 ? [module] : []), waiting, complete)
+    return link(all.flatMap(({ module, imports }) => imports.length === 0 ? [module] : []), waiting, complete, noClosures)
 }
 
 /** The modules that `roots` reach, each made where nothing is wrong with it or with what it imports. @type {(roots: readonly _Source[]) => Effect<ReadWhole | ResolveFileModule | Parallel, _Linked, IoChannel>} */

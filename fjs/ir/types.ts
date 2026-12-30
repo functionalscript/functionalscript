@@ -270,8 +270,11 @@ export type Root = 'park' | 'parked' | 'unroot'
  * such functions alone, on one read as a value, and on the `kind` of a
  * type that the module defines, which the emitter calls in each `match`.
  * A type's `dup` and `drop` hinted `always` are copied by the emitter.
+ * `units` is for the C emitter alone: a small function called from all over
+ * a program, whose body each C translation unit then has, so that a C
+ * compiler may inline it with no link-time optimization.
  */
-export type Inline = 'always' | 'never'
+export type Inline = 'always' | 'never' | 'units'
 
 /** The hints of a function, each named by what it is about: `inline` for now. */
 export type Hints = {

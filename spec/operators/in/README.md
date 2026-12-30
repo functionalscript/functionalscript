@@ -96,6 +96,11 @@ parameter, while `{ in: 1 }` and `a.in` are a key and a property name as in
 JavaScript.
 
 `for (k in o)` is a different grammar, a statement the language does not have.
+Because JavaScript reads `for (x in` as that statement, its grammar admits no
+`in` in the first clause of a `for (…; …; …)` header outside a bracket, and
+neither does this language
+([loops](../../control-flow/loops/README.md#the-header)): there the operator is
+written in parentheses.
 
 ## Outputs
 

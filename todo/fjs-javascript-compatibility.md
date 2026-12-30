@@ -327,6 +327,9 @@ randomness and external mutation.
 - [x] **P1:** refuse a `toString` radix in `nanvm-lib` rather than answer in
       radix ten, until the radix is implemented
       ([member functions](../nanvm/lib/todo/member-functions.md)).
+- [x] **P1:** refuse an `in` that no bracket closes in the first clause of a
+      `for (…; …; …)` header, a syntax error in JavaScript that the compiler
+      accepted ([loops](../spec/control-flow/loops/README.md#the-header)).
 - [ ] **P1:** compare the operator grammar's refusals with a native
       JavaScript engine's syntax and early errors, and extend that gate to
       the logical/nullish operators and parameter syntax.

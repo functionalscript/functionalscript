@@ -8,17 +8,20 @@
  * @import { Result } from '../../types/result/types.ts'
  * @import { Exp } from '../../edag/types.ts'
  * @import { AstImport } from '../ast/types.ts'
- * @import { _Load } from '../source/types.ts'
+ * @import { _Load, _Source } from '../source/types.ts'
  * @import { ParseError, ResolvedModule } from '../parser/types.ts'
  * @import { Effect } from '../../effects/types.ts'
  * @import { ReadWhole, ResolveFileModule } from '../../effects/node/types.ts'
- * @import { _Linked, _Resolved, Unresolved } from './types.ts'
+ * @import { _Linked, _Resolved, _Selected, Unresolved } from './types.ts'
  * @import { List } from '../../types/list/types.ts'
+ * @import { RefMap } from '../../types/ref_map/types.ts'
  * @import { PersistentMap } from '../../types/map/types.ts'
  */
 
 import { tryNormalize } from '../../js/ast/sugar/module.f.js'
 import { fromFast } from '../../edag/from_fast/module.f.js'
+import { establishOver, establishedNone } from '../../edag/demand/module.f.js'
+import { empty as noClosures } from '../../types/ref_map/module.f.js'
 import { _fileError, _jsonModule, _program, _programOver } from '../source/module.f.js'
 import { pureOk } from '../../effects/module.f.js'
 import { error, mapOk, ok, unwrap } from '../../types/result/module.f.js'
@@ -41,13 +44,14 @@ const parameter = (imported, i) => {
 
 /**
  * Source expansion supplies explicit immutable bindings and required roots;
- * graph construction consumes those normalized FAST values.
+ * graph construction consumes those normalized FAST values. `closures` holds
+ * what some of the imports are known to establish.
  *
- * @type {(imports: readonly Exp[]) => (module: ResolvedModule) => Result<Exp, string>}
+ * @type {(imports: readonly Exp[], closures?: RefMap) => (module: ResolvedModule) => Result<Exp, string>}
  */
-const lowered = imports => module => {
+const lowered = (imports, closures = noClosures) => module => {
     const fast = tryNormalize(module, imports)
-    return fast[0] === 'error' ? fast : ok(fromFast(fast[1].body, fast[1].parameters.map((id, i) => [id, imports[Number(i)]])))
+    return fast[0] === 'error' ? fast : ok(fromFast(fast[1].body, fast[1].parameters.map((id, i) => [id, imports[Number(i)]]), closures))
 }
 
 /** @type {(imports: readonly AstImport[]) => (edag: Exp) => Unresolved} */
@@ -163,7 +167,19 @@ const resolved = (edag, path = null, imports = []) => ({
     bindings: _moduleExports(edag).map(([, key, value]) => [key, key === 'default' ? _defaultExport(edag) : namedExport(edag, value)]),
     path,
     imports,
+    established: null,
 })
+
+/**
+ * A parsed module lowered over what its imports select. `closures` holds
+ * what some of that is known to establish.
+ *
+ * @type {(source: _Source, imports: readonly Exp[], module: ResolvedModule, closures?: RefMap) => Result<_Resolved, ParseError>}
+ */
+export const _linkedModule = ({ path }, imports, module, closures = noClosures) => {
+    const loweredModule = lowered(imports, closures)(module)
+    return loweredModule[0] === 'error' ? error(_fileError(path)(loweredModule[1])) : ok(resolved(loweredModule[1], path, imports))
+}
 
 /**
  * What the linker makes of a module: its EDAG, lowered over the EDAGs its
@@ -181,9 +197,45 @@ const resolved = (edag, path = null, imports = []) => ({
 export const _linking = {
     json: value => resolved(_jsonModule(value)),
     select: ({ exports, bindings }, name) => name === null ? exports : bindings.find(([key]) => key === name)?.[1],
-    module: ({ path }, imports, module) => {
-        const loweredModule = lowered(imports)(module)
-        return loweredModule[0] === 'error' ? error(_fileError(path)(loweredModule[1])) : ok(resolved(loweredModule[1], path, imports))
+    module: (source, imports, module) => _linkedModule(source, imports, module),
+}
+
+/** The closures a module's link goes on from. @type {(previous: _Resolved | null) => RefMap} */
+const closuresOf = previous => previous?.established?.closures ?? noClosures
+
+/** The module with what its evaluation establishes. @type {(closures: RefMap, module: _Resolved) => _Resolved} */
+export const _evaluated = (closures, module) => ({ ...module, established: establishOver(establishedNone(closures), computations(module.exports)) })
+
+/**
+ * The closures with that of a selected value. Selecting an export evaluates
+ * the module, so the closure is what that establishes and the nodes that
+ * select the value.
+ *
+ * @type {(closures: RefMap, selected: _Selected) => RefMap}
+ */
+export const _withSelected = (closures, { value, module: { established } }) => value instanceof Array && closures(value)[0] === undefined
+    ? closures(value, establishOver(established ?? establishedNone(closures), [value]))[1]
+    : closures
+
+/**
+ * {@link _linking} that hands on from module to module what each imported
+ * value establishes, so that linking a module walks its own nodes and not
+ * again the graphs it imports. The modules it makes are the same but for
+ * `established`. That holds reference maps, which a task's answer cannot, so
+ * this is for modules linked one after another; `./together` computes the
+ * same between its rounds.
+ *
+ * @type {_Load<_Resolved, _Selected, ParseError>}
+ */
+const linkingInTurn = {
+    json: (value, previous) => _evaluated(closuresOf(previous), _linking.json(value, null)),
+    select: (module, name) => {
+        const value = _linking.select(module, name)
+        return value === undefined ? undefined : { value, module }
+    },
+    module: (source, imports, module, previous) => {
+        const closures = imports.reduce(_withSelected, closuresOf(previous))
+        return mapOk(/** @type {(module: _Resolved) => _Resolved} */ (made => _evaluated(closures, made)))(_linkedModule(source, imports.map(({ value }) => value), module, closures))
     },
 }
 
@@ -203,7 +255,7 @@ export const _linking = {
  *
  * @type {(path: string) => Effect<ReadWhole | ResolveFileModule, Exp, ParseError>}
  */
-export const resolve = _program(pureOk(_linking), ({ exports }) => exports)
+export const resolve = _program(pureOk(linkingInTurn), ({ exports }) => exports)
 
 /**
  * {@link resolve} over the modules earlier links completed, answering the
@@ -218,7 +270,7 @@ export const resolve = _program(pureOk(_linking), ({ exports }) => exports)
  *
  * @type {(path: string, linked: _Linked) => Effect<ReadWhole | ResolveFileModule, readonly [_Linked, Exp], ParseError>}
  */
-export const resolveOver = _programOver(pureOk(_linking), ({ exports }) => exports)
+export const resolveOver = _programOver(pureOk(linkingInTurn), ({ exports }) => exports)
 
 /**
  * Whether the module made `node`: it is reached from the module's exports,
