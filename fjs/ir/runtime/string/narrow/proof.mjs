@@ -8,7 +8,7 @@
  * ones, those of the debug builds, which count their live blocks, among
  * them, and with the assume pass too: a string that the host admits is wide; a `concat` and a
  * `substring` whose units all fit a byte are narrow, whatever forms they
- * read, and wide with one unit that does not; and the length, each unit,
+ * read, as is a `join`, and wide with one unit that does not; and the length, each unit,
  * `===`, `<` and an object's key are those of the units, across the forms,
  * as JavaScript's are of the same texts. A host reads the units of either
  * form where they lie.
@@ -217,6 +217,29 @@ const steps = (heapModule, arrayModule, stringModule, trusting, reuses) => {
         formed(own(s.concat(byConcat[i], wide[3])), text + texts[3])
         formed(own(s.concat(byConcat[11], bySubstring[i])), texts[11] + text)
     })
+    // `join` is narrow where every unit of the items and of the separator fits a byte, whatever forms they are of,
+    // and wide with one unit that does not, in an item, first or last, or in the separator
+    {
+        const [nine, tenth] = [own(admitted('separator')), own(admitted('separato\u0100'))]
+        /** @type {readonly (readonly [string, bigint])[]} */
+        const separators = [['', short('')], [', ', short(', ')], ['\u0100', short('\u0100')], ['separator', nine], ['separator', own(s.concat(nine, short('')))], ['separato\u0100', tenth]]
+        const boxes = ['', 'a', '\u0100', 'ab'].map(t => /** @type {const} */ ([t, short(t)]))
+        texts.forEach((text, i) => {
+            const j = (i + 1) % texts.length
+            /** @type {readonly (readonly (readonly [string, bigint])[])[]} */
+            const lists = [
+                [[text, wide[i]], [text, byConcat[i]], [text, bySubstring[i]]],
+                [[text, byConcat[i]], boxes[1], [texts[j], bySubstring[j]], boxes[0]],
+                [boxes[3], [text, wide[i]], boxes[2]],
+                [[text, bySubstring[i]]],
+            ]
+            for (const list of lists) {
+                const parts = a.array_seal(list.reduce((b, [, v]) => a.array_push(b, isIrStringBits(v) ? a.keep(v) : v), a.array_begin(list.length)))
+                for (const [text_, separator] of separators) { formed(own(a.join(parts, separator)), list.map(([t]) => t).join(text_)) }
+                a.forget(parts)
+            }
+        })
+    }
     // a block that lies where a longer one was, whose bytes past its units are so not its own: a wide one after a
     // wide one of the highest units, and a narrow one after a narrow one of the highest bytes
     const dirtyWide = texts.map(text => { a.forget(admitted('\uffff'.repeat(text.length + 4))); return own(admitted(text)) })
@@ -240,7 +263,7 @@ const steps = (heapModule, arrayModule, stringModule, trusting, reuses) => {
         texts.forEach((_, i) => forms.forEach(f => assertEq(a.find(o, f[i]), keys.indexOf(i))))
         a.forget(o)
     })
-    // a static literal is narrow, with a byte for each unit, so `join` writes its units one by one into its wide block
+    // `join` copies a static literal, which is narrow here, whole into its own narrow block
     {
         const p = memory.grow(1) * 0x1_0000
         const text = /** @type {const} */ ('literal')
@@ -248,8 +271,115 @@ const steps = (heapModule, arrayModule, stringModule, trusting, reuses) => {
         unitsOf(text).forEach((u, k) => view().setUint8(p + 8 + k, u))
         const literal = BigInt.asIntN(64, STATIC_STRING | BigInt(p))
         const parts = a.array_seal([literal, short('x'), literal].reduce((b, v) => a.array_push(b, v), a.array_begin(3)))
-        assertEq(textOf(own(a.join(parts, literal))), [text, 'x', text].join(text))
+        formed(own(a.join(parts, literal)), [text, 'x', text].join(text))
         a.forget(parts)
+    }
+    // Every block of these has bytes of its own past its units, up to the next multiple of 8.
+    {
+        /** `v`, with `byte` in each byte of its block past its units. @type {(v: bigint, byte: number) => bigint} */
+        const dirtied = (v, byte) => {
+            if (!isIrStringBits(v)) { return v }
+            const [w, p] = word(v)
+            const end = w >= 0x8000_0000 ? p + 4 + 2 * (w - 0x8000_0000) : p + 8 + w
+            for (let k = end; k % 8 !== 0; k = k + 1) { view().setUint8(k, byte) }
+            return v
+        }
+        // A literal whose units end where the memory does, 20 bytes of them: no comparison loads past them.
+        {
+            const text = /** @type {const} */ ('abcdefghi\u0100')
+            const others = [text, 'abcdefghi\u0101', `${text}j`, 'abcdefghi'].map(t => /** @type {const} */ ([t, own(admitted(t))]))
+            memory.grow(1)
+            const p = memory.buffer.byteLength - 24
+            view().setUint32(p, (0x8000_0000 | text.length) >>> 0, true)
+            unitsOf(text).forEach((u, k) => view().setUint16(p + 4 + 2 * k, u, true))
+            const last = BigInt.asIntN(64, STATIC_STRING | BigInt(p))
+            for (const [t, v] of others) {
+                assertEq(a.stringEqual(last, v), text === t ? 1 : 0)
+                assertEq(a.stringBefore(last, v), text < t ? 1 : 0)
+                assertEq(a.stringBefore(v, last), t < text ? 1 : 0)
+            }
+        }
+        let free = memory.grow(1) * 0x1_0000
+        /** A static literal of `text`, narrow where every unit fits a byte. @type {(text: string) => bigint} */
+        const literal = text => {
+            const p = free
+            const units = unitsOf(text)
+            free = free + 8 * Math.ceil((8 + 2 * text.length) / 8)
+            for (let k = p; k < free; k = k + 1) { view().setUint8(k, 0x33) }
+            view().setUint32(p, fits(text) ? text.length : (0x8000_0000 | text.length) >>> 0, true)
+            units.forEach((u, k) => fits(text) ? view().setUint8(p + 8 + k, u) : view().setUint16(p + 4 + 2 * k, u, true))
+            return BigInt.asIntN(64, STATIC_STRING | BigInt(p))
+        }
+        /** The block, narrow where every unit fits a byte, that `substring` makes of `text`, or a short box. @type {(text: string) => bigint} */
+        const made = text => own(s.substring(own(admitted(`<${text}>`)), 1, 1 + text.length))
+        /** `text` in each way that a string of its units may lie. @type {(text: string) => readonly bigint[]} */
+        const waysOf = text => {
+            const box = pack(unitsOf(text))
+            return [
+                dirtied(made(text), 0x55), dirtied(made(text), 0xaa), dirtied(own(admitted(text)), 0x55), dirtied(own(admitted(text)), 0xaa),
+                literal(text), ...(box[0] === 'ok' ? [short(text)] : []),
+            ]
+        }
+        const alphabet = /** @type {const} */ ('abcdefghijklmnopqrstuvwxy')
+        /** @type {(x: string, xs: readonly bigint[], y: string, ys: readonly bigint[]) => void} */
+        const compared = (x, xs, y, ys) => xs.forEach(vx => ys.forEach(vy => {
+            assertEq(a.stringEqual(vx, vy), x === y ? 1 : 0)
+            assertEq(a.stringBefore(vx, vy), x < y ? 1 : 0)
+            assertEq(a.stringBefore(vy, vx), y < x ? 1 : 0)
+        }))
+        // Texts of less than eight bytes of units, of as many, of a few more and of a multiple, in both forms: each
+        // against itself, against a text that differs from it at one place, whichever, and against each prefix. After
+        // the unit that is greater come lower ones, and a unit past a byte has a low byte of 0, so the order of the
+        // bytes read as one number would be another.
+        const whole = [1, 2, 3, 4, 5, 7, 8, 9, 12, 15, 16, 17, 24, 25].map(length => {
+            const text = alphabet.slice(0, length)
+            return /** @type {const} */ ([text, waysOf(text)])
+        })
+        for (const [x, xs] of whole) {
+            for (const [y, ys] of whole) { compared(x, xs, y, ys) }
+            for (let k = 0; k < x.length; k = k + 1) {
+                for (const greater of ['z', '\u0100']) {
+                    const y = `${x.slice(0, k)}${greater}${'A'.repeat(x.length - k - 1)}`
+                    compared(x, xs, y, waysOf(y))
+                }
+            }
+        }
+        // two wide blocks that hold a unit past a byte, and so are both wide when the program makes them
+        for (const length of [3, 4, 5, 8, 9]) {
+            const x = `\u0100${alphabet.slice(1, length)}`
+            const xs = waysOf(x)
+            compared(x, xs, x, waysOf(x))
+            for (let k = 1; k < length; k = k + 1) {
+                const y = `${x.slice(0, k)}\u0200${'A'.repeat(length - k - 1)}`
+                compared(x, xs, y, waysOf(y))
+            }
+            compared(x, xs, `${x}a`, waysOf(`${x}a`))
+        }
+        // `substring` from every place to every place, of a block of each form and of a literal of each
+        for (const text of [alphabet, `${alphabet.slice(0, 12)}\u0100${alphabet.slice(13)}`]) {
+            for (const v of waysOf(text)) {
+                for (let from = 0; from <= text.length; from = from + 1) {
+                    for (let to = from; to <= text.length; to = to + 1) {
+                        const part = own(s.substring(v, from, to))
+                        // the whole of a string is the string itself
+                        if (to - from < text.length) { formed(part, text.slice(from, to)) } else { assertEq(textOf(part), text) }
+                    }
+                }
+            }
+        }
+        // `concat` and `join` of a short box of each kind and of literals of both forms
+        const pieces = ['', 'a', '\u0100', 'ab', 'a\u0100', 'abc', '\u00ff\u00fe\u00fd', 'a\u0100c', 'abcd', 'abcde', 'abcdef', 'abcdefg', 'abcdefgh']
+            .map(text => /** @type {const} */ ([text, short(text)]))
+            .concat(['a literal', 'a literal \u0100'].map(text => /** @type {const} */ ([text, literal(text)])))
+        for (const [x, vx] of pieces) {
+            for (const [y, vy] of pieces) {
+                const both = own(s.concat(vx, vy))
+                if (x !== '' && y !== '') { formed(both, x + y) } else { assertEq(textOf(both), x + y) }
+                const parts = a.array_seal([vx, vy, vx].reduce((b, v) => a.array_push(b, v), a.array_begin(3)))
+                for (const [z, vz] of pieces) { formed(own(a.join(parts, vz)), [x, y, x].join(z)) }
+                a.forget(parts)
+            }
+        }
     }
     // The word and the count are two things at the border too, with no block of that size: a forged word of the
     // most units, wide and narrow, reads as that count, and one unit more is no value, which a checked build

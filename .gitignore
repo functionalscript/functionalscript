@@ -153,3 +153,6 @@ index.html
 
 # Local dependency graph exported by fjs deps
 _deps.json
+
+# What `fjs-ir test` and `fjs-ir run` build
+.fjs-ir/

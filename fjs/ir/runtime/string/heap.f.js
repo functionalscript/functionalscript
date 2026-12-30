@@ -40,7 +40,7 @@
 import { assertOk } from '../../../asserts/module.f.js'
 import { memory, ref, string } from '../../l0/module.f.js'
 import {
-    add, and, assumed, call, codeUnit, code_unit_of, eq, extractsCodeUnits, false_, fn, hint, if_, int, le, let_, loop, lt, make, misuse, n, next, or, seal, shl, shr, sub,
+    add, and, assumed, call, codeUnit, code_unit_of, eq, extractsCodeUnits, false_, fn, hint, if_, int, le, lends, let_, loop, lt, make, misuse, n, next, or, seal, shl, shr, sub,
     trap, u, unit, unseal,
 } from '../../module.f.js'
 import { definesOf, hookNames, hostKinds, stringNibbles, withHeap as anyWithHeap, wordTests } from '../any/module.f.js'
@@ -78,6 +78,20 @@ const memoryOf = (name, args) => call('Memory', name, args)
 
 /** The address `offset` bytes past `base`, which the mask keeps a `u(32)`. @type {(base: Term, offset: Term) => Term} */
 const past = (base, offset) => and(add(base, offset), n(0xFFFF_FFFFn))
+
+/**
+ * The stores at `to` of the units of a short box of `tag`, from its
+ * {@link fields}, in their order: `store` writes one of them, and each
+ * takes `size` bytes. `fields` lists the tags in the order of `allTags`.
+ *
+ * @type {(size: bigint, store: StringRep['store']) => (to: Term, b: Term, tag: ShortTag) => Term}
+ */
+export const storesOf = (size, store) => (to, b, tag) => {
+    const [, shifts, mask, of] = fields[Number(allTags.indexOf(tag))]
+    return shifts.reduceRight(
+        (rest, shift, k) => let_(`unit${k}`, store(k === 0 ? to : past(to, n(size * BigInt(k))), of(and(shr(b, n(shift)), n(mask)))), () => rest),
+        make([]))
+}
 
 /** The string whose box is the bits `b`. @type {(b: Term) => Term} */
 const boxed = b => seal(string, b)
@@ -167,20 +181,6 @@ export const withHeapOf = (rep, made = {}) => {
                 let_('units', write(unitsOf(q)), () => s))))
 
     /**
-     * The stores at `to` of the units of a short box of `tag`, from its
-     * {@link fields}, in their order. `fields` lists the tags in the order of
-     * `allTags`.
-     *
-     * @type {(to: Term, b: Term, tag: ShortTag) => Term}
-     */
-    const stores = (to, b, tag) => {
-        const [, shifts, mask, of] = fields[Number(allTags.indexOf(tag))]
-        return shifts.reduceRight(
-            (rest, shift, k) => let_(`unit${k}`, rep.store(k === 0 ? to : past(to, n(rep.unit * BigInt(k))), of(and(shr(b, n(shift)), n(mask)))), () => rest),
-            make([]))
-    }
-
-    /**
      * `concat` of two strings of the IR: an empty one answers the other,
      * two of one unit each a short box, and any other two a new block of both
      * strings' units, where a block holds them.
@@ -252,15 +252,15 @@ export const withHeapOf = (rep, made = {}) => {
                     code_unit_of(rep.unitOf(checked(b), i)))))],
             // The stores of a short box's units at `to`, each tag's own.
             ['short_store', fn([['to', address], ['b', u(64)]], unit, (to, b) =>
-                byTag(b, tag => stores(to, b, tag), assumed('not a value')))],
+                byTag(b, tag => storesOf(rep.unit, rep.store)(to, b, tag), assumed('not a value')))],
             // The units of a string of form 0 or 1 at `to`: a block's by one `copy`, a short box's by their stores.
             ['put', fn([['to', address], ['b', u(64)], ['f', form], ['len', blockLength]], unit, (to, b, f, len) =>
                 if_(eq(f, n(1n)), memoryOf('copy', [to, unitsOf(checked(b)), rep.bytes(len)]), call('self', 'short_store', [to, b])))],
             // A unit as it is a code unit: every 16-bit unit is one (no-Rust 7e5).
             ['unit_of', extractsCodeUnits(fn([['c', u(16)]], codeUnit, c => code_unit_of(c)))],
             // The string of one unit, a short box: L0's `from_unit` in the IR, so no string of the host's is made
-            // (no-Rust 7e5).
-            ['from_unit', fn([['c', u(16)]], string, c => short(call('self', 'unit_of', [c])))],
+            // (no-Rust 7e5). The box holds no block, so it is lent: a caller that only reads it drops nothing.
+            ['from_unit', lends(fn([['c', u(16)]], string, c => short(call('self', 'unit_of', [c]))))],
             ['length', fn([['s', string]], index, s => let_('b', unseal(s), b =>
                 if_(isShortBits(b), byTag(b, tag => n(BigInt(allTags.indexOf(tag))), assumed('not a value')),
                     if_(rep.isBlock(b), call('self', 'block_length', [checked(b)]), assumed('not a value')))))],

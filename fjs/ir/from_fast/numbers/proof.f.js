@@ -14,7 +14,7 @@ import { native as rows } from '../../native/module.f.js'
 import { add, bool, call, constant, eq, f64, f64c, false_, get, if_, int, let_, lit, loop, lt, match, n, only, sealed, sub, trap, true_, u } from '../../module.f.js'
 import { pure } from '../scope/module.f.js'
 import {
-    asAny, boolean, depthAfter, floats, inOrder, isAny, isFloat, numberOps, numbered, numberPath, numberRow, numeric, primitive, remainderRow, shiftRightRow, andRow, shiftLeftRow, bitwiseNotRow,
+    arithmetic, asAny, boolean, depthAfter, floats, inOrder, isAny, isFloat, numberOps, numbered, numberPath, numberRow, numeric, primitive, remainderRow, shiftRightRow, andRow, shiftLeftRow, bitwiseNotRow,
 } from './module.f.js'
 import { withoutType } from '../scope/module.f.js'
 
@@ -93,6 +93,10 @@ export const proof = {
         assertEq(boolean([bool, f64]), false)
         assertEq(floats([f64, f64c]), true)
         assertEq(floats([u(8)]), false)
+        assertEq(arithmetic([f64, f64c]), true)
+        assertEq(arithmetic([u(8), int(1n, 1n)]), true)
+        assertEq(arithmetic([int(1n, 1n), int(2n, 2n)]), false)
+        assertEq(arithmetic([u(8), f64]), false)
         assertStructurallySame(assertOk(inOrder(sub)([get('a'), get('b')])), sub(get('a'), get('b')))
     },
     // `>>` and `&` test both operands against their ranges, and take the IR's operator or the native row.

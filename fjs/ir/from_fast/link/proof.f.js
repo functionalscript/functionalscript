@@ -13,7 +13,7 @@ import { generate } from '../../../types/array/module.f.js'
 import { assert, assertEq, assertError, assertNotNullish, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
 import { checkPlain } from '../../check/module.f.js'
 import {
-    add, as, block, bool, br, call, call_ref, codeOf, codeUnit, constant, f64, f64c, field, fn, get, i, let_, lit, loop, make, match, never, only, own, signature, trap, true_, trunc_sat, u, unit, variant,
+    add, as, block, bool, br, call, call_ref, codeOf, codeUnit, constant, f64, f64c, field, fn, get, lends, let_, lit, loop, make, match, only, signature, trap, true_, trunc_sat, u, unit, variant,
 } from '../../module.f.js'
 import { any, func, l0, memory, ref, string, units } from '../../l0/module.f.js'
 import { checkedWithHeap, withHeap as anyWithHeap } from '../../runtime/any/module.f.js'
@@ -25,7 +25,7 @@ import { module as stringModule } from '../../runtime/string/ir.f.js'
 import { sourceOf } from '../testlib.f.js'
 import { holding, ledger } from '../../testlib.f.js'
 import {
-    bracketBodyName, bracketCodeName, errorTable, link, linkAny, linkBrackets, linkHeap, linkString, linkedAnyHostNames, linkedAnyName, linkedHeapHostNames, linkedHeapName, linkedName, linkedStringName, nameHost, ownRoots, rootConstants, uses,
+    bracketBodyName, bracketCodeName, errorTable, lendReads, link, linkAny, linkBrackets, linkHeap, linkString, linkedAnyHostNames, linkedAnyName, linkedHeapHostNames, linkedHeapName, linkedName, linkedStringName, nameHost, ownRoots, rootConstants, uses,
 } from './module.f.js'
 
 /**
@@ -65,6 +65,15 @@ const valuesOf = m => assertNotNullish(assertOk(rootConstants(m)).constants).map
 /** The array `j` that holds the constants `names` and the array before it. @type {(j: number, ...names: readonly string[]) => Term} */
 const holderOf = (j, ...names) => call('Arrays', `array_of_${names.length + (j === 0 ? 0 : 1)}`,
     [...names, ...(j === 0 ? [] : [`#held${j - 1}`])].map(k => constant('self', k)))
+
+/** A function of a value, which answers it. */
+const same = fn([['a', any]], any, a => a)
+
+/** The functions that lend in the program of `functions`, once its reads do. @type {(functions: Module['functions']) => string} */
+const lending = functions => lendReads({ imports: l0, functions, exports: [] }).functions.flatMap(([k, f]) => f.lends === true ? [k] : []).join(' ')
+
+/** L1's reads of a member, and two functions that are none. @type {Module['functions']} */
+const reads = [['l1.get', same], ['l1.getOther', same], ['l1.at', same], ['f', same]]
 
 export const proof = {
     linkedName: () => assertEq(linkedName('add'), 'l1.add'),
@@ -885,6 +894,15 @@ export const proof = {
         })
         assertEq(bare.imports[0]?.[1].abi, 'fjs:host')
         assertEq(bare.constants?.length, 0)
+    },
+    // L1's reads of a member lend where what they answer from lends, and each stays as it was over any other runtime.
+    lendReads: () => {
+        assertEq(lending([...reads, ['any.item', lends(same)]]), 'l1.get l1.getOther any.item')
+        assertEq(lending([...reads, ['any.item', lends(same)], ['string.from_unit', lends(same)]]), 'l1.get l1.getOther any.item string.from_unit')
+        // an owned item, an owned string of one unit, and no item linked
+        assertEq(lending([...reads, ['any.item', same]]), '')
+        assertEq(lending([...reads, ['any.item', lends(same)], ['string.from_unit', same]]), 'any.item')
+        assertEq(lending(reads), '')
     },
     errorTable: () => {
         assertStructurallySame(assertOk(errorTable(fast("export const error = { a: 'TypeError: a', b: 'RangeError: b' }"))), [['a', 'TypeError: a'], ['b', 'RangeError: b']])

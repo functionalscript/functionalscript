@@ -680,6 +680,23 @@ where a write fails. Built through C, the
 command built itself again with no Node, to the same 70 files (2026-12-23,
 62 minutes, about 1.06 GB).
 
+`test` and `run` are `fjs t` and `fjs r` through the same path. A native
+program loads no module that was not compiled into it, so each command
+([`fjs/ir/build/run`](../../../fjs/ir/build/run/module.f.js)) writes a module
+that imports the proofs under the working directory, or the program to run,
+builds it as `build` does, compiles the C by `make` without LTO, by clang at
+`-O2` where there is one and else by `cc` at `-O1`, and runs it. For that the C host performs `sandbox` and `catch`, `spawn` and
+`childWait`, and `availableParallelism`. A throw that `sandbox` or `catch`
+takes recovers the Heap to its top, which frees what no root holds, so the
+functions of the host that wait below it list what they own, and
+`fjs_thrown` holds that through the recover (`fjs_owned`, `host.h`). What is
+not as on Node: a module that throws as it is loaded ends the run, where
+Node reports one failed proof, and one that ends in a `throw` stops the
+command before the build; a module that exports no proof is not loaded, so a
+throw in the values of its constants does not show; a trap that is no throw, such as a stack
+overflow, ends it too; and a module that the compiler refuses stops the
+command.
+
 `--target wasm` writes a WebAssembly module in place of the directory: the
 bytes that `compiler-wasm.mjs --out` writes. The emitter gives each function
 to the binary writer as soon as it is emitted, and the writer keeps it as bit

@@ -33,3 +33,8 @@ export const asValues = o => {
     const apply = f => f(o, 1)
     return [k === Object.keys, k.length, m.length, Object.is.length, String.fromCharCode.length, apply(Number.isInteger), apply(Math.min), k(o)]
 }
+
+const { abs, sqrt } = Math
+
+/** The operators of the IR under another name, called and read as values. @type {(a: any) => readonly unknown[]} */
+export const renamed = a => [abs(a), [a].map(abs), [a].map(sqrt), abs === Math.abs, { abs }.abs(a)]
