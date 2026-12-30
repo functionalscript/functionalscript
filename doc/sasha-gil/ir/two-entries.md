@@ -169,7 +169,8 @@ A search in an array became slower in C, 8.4 to 13.7 ms; why was not looked for.
 ## Open questions
 
 1. **Curried functions.** `a => b => …` answers a function after its first call,
-   and by rule 3 that function is general. Most of our library is curried. A
+   and by rule 3 that function is general. Of the exported functions written
+   as arrows, 433 of 2,595 are curried, and 78 of 238 under `fjs/types`. A
    typed entry could take all the arguments of a full call at once.
 2. **What counts as cheap**, and whether the author may say so.
 3. **A condition with both parts**, as `b > 0 && isSorted(xs)`: check the cheap
