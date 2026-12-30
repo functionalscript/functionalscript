@@ -5,7 +5,7 @@
  * @import { Transducer } from '../function/operator/types.ts'
  */
 
-import { length, append, concat, prepend, countdown, cycle, drop, dropWhile, entries, every, filter, find, flat, flatMap, fromArray, map, next, reduce, reverse, scan, some, someBy, none, includes, take, takeWhile, zip, first, filterMap, findMap, isEmpty, sameItems, intersperse, mergeAdjacent, tryFold, repeat, transduce, run, fromAccumulator } from './module.f.js'
+import { length, append, concat, prepend, countdown, cycle, drop, dropWhile, entries, every, filter, find, flat, flatMap, fromArray, map, next, nextPart, reduce, reverse, scan, some, someBy, none, includes, take, takeWhile, zip, first, filterMap, findMap, isEmpty, sameItems, intersperse, mergeAdjacent, tryFold, repeat, transduce, run, fromAccumulator } from './module.f.js'
 import { toArray } from './alt/module.f.js'
 import { stringifySorted } from '../../media/json/module.f.js'
 import { addition, reduceToScan, nextStep, doneStep } from '../function/operator/module.f.js'
@@ -42,6 +42,27 @@ const countdownTest = () => {
 const flatTest = () => {
     const result = str(flat([[1, 2, 3], [4, 5], [6], [], [7, 8, 9]]))
     assertEq(result, '[1,2,3,4,5,6,7,8,9]')
+}
+
+/** Arrays come whole, cells one by one, and nothing empty comes. */
+const nextPartTest = () => {
+    /** @type {List<number>} */
+    const list = { head: { head: [], tail: () => [1, 2] }, tail: { head: { first: 3, tail: [4] }, tail: { head: null, tail: { first: 5, tail: null } } } }
+    /** @type {readonly (readonly number[])[]} */
+    let parts = []
+    /** @type {List<number>} */
+    let rest = list
+    while (true) {
+        /** @type {ReturnType<typeof nextPart<number>>} */
+        const part = nextPart(rest)
+        if (part === null) { break }
+        parts = [...parts, part.first]
+        rest = part.tail
+    }
+    assertStructurallySame(parts, [[1, 2], [3], [4], [5]])
+    assertEq(nextPart(null), null)
+    assertEq(nextPart([]), null)
+    assertEq(nextPart({ head: [], tail: () => null }), null)
 }
 
 const concatTest = () => {
@@ -427,6 +448,7 @@ export const proof = {
     cycle: cycleTest,
     countdown: countdownTest,
     flat: flatTest,
+    nextPart: nextPartTest,
     concat: concatTest,
     // with nothing after it, the first list is the answer itself
     concatNothing: () => {
