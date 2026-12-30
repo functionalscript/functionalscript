@@ -26,6 +26,7 @@
  * @import { Effect } from '../../effects/types.ts'
  * @import { Nullable } from '../../types/nullable/types.ts'
  * @import { Envelope } from '../object/types.ts'
+ * @import { Vec } from '../../types/bit_vec/types.ts'
  * @import { Bytes, ObjectType, Oid, OidBytes } from '../types.ts'
  */
 
@@ -33,11 +34,11 @@ import { vecToCBase32 } from '../../basen/cbase32/module.f.js'
 import { catchStep, compensateStep, history, historyStep, mapStep, pureOk, refuse, step } from '../../effects/module.f.js'
 import { mkdir, random256, readWhole, rename, rm, writeExclusive } from '../../effects/node/module.f.js'
 import { join, parent, under } from '../../path/module.f.js'
-import { u8ListToMaxVecChunksMsb } from '../../types/bit_vec/module.f.js'
+import { maxVecChunksMsb, u8ListToMaxVecChunksMsb } from '../../types/bit_vec/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
 import { stored } from '../../zlib/stored/module.f.js'
 import { bytesOf, inflateWithin } from '../inflater/module.f.js'
-import { tryLength, tryRead as readEnvelope, write as writeEnvelope } from '../object/module.f.js'
+import { tryLength, tryRead as readEnvelope, writeVecs } from '../object/module.f.js'
 import { hexText, of } from '../oid/module.f.js'
 
 /**
@@ -80,11 +81,12 @@ export const path = (od, id) => {
 /**
  * {@link write} of an object whose id its writer already has, so the bytes
  * are not hashed for it once more. `id` must be the object's own: it names
- * the file, and nothing here checks it.
+ * the file, and nothing here checks it. The payload is `Vec`s of whole bytes,
+ * as a file is read in and written out, and no list of its bytes is made.
  *
- * @throws If an item of `payload` is not a byte, as the envelope's writer throws.
+ * @throws If a `Vec` of `payload` is not whole bytes, as the envelope's writer throws.
  *
- * @type {(od: string, oidBytes: OidBytes) => (id: Oid, type: ObjectType, payload: Bytes) => Effect<ReadWhole | Mkdir | WriteExclusive | Rename | Rm | RandomInt, Oid, IoChannel>}
+ * @type {(od: string, oidBytes: OidBytes) => (id: Oid, type: ObjectType, payload: readonly Vec[]) => Effect<ReadWhole | Mkdir | WriteExclusive | Rename | Rm | RandomInt, Oid, IoChannel>}
  */
 export const writeAs = (od, oidBytes) => {
     const idOf = of(oidBytes)
@@ -98,7 +100,7 @@ export const writeAs = (od, oidBytes) => {
             if (found) { return pureOk(id) }
             const named = history(mapStep(random256, rnd => join(od, `tmp_obj_${vecToCBase32(rnd)}`)))
             const made = historyStep(named, () => mkdir(parent(at), { recursive: true }))
-            const filled = historyStep(made, (_, tmp) => writeExclusive(tmp, toArray(u8ListToMaxVecChunksMsb(stored(writeEnvelope(type, payload))))))
+            const filled = historyStep(made, (_, tmp) => writeExclusive(tmp, toArray(maxVecChunksMsb(stored(writeVecs(type, payload))))))
             return step(filled, ([, , tmp]) => {
                 const moved = compensateStep(rename(tmp, at), rm(tmp))
                 return mapStep(moved, () => id)
@@ -136,5 +138,5 @@ export const writeAs = (od, oidBytes) => {
 export const write = (od, oidBytes) => {
     const idOf = of(oidBytes)
     const put = writeAs(od, oidBytes)
-    return (type, payload) => put(idOf(type, payload), type, payload)
+    return (type, payload) => put(idOf(type, payload), type, toArray(u8ListToMaxVecChunksMsb(payload)))
 }

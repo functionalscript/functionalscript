@@ -7,7 +7,7 @@
 import { assert, assertEq, assertStructurallySame } from '../../asserts/module.f.js'
 import { mask } from '../bigint/module.f.js'
 import { asBase, asNominal } from '../nominal/module.f.js'
-import { length, empty, uint, vec, lsb, msb, repeat, vec8, maxLength, maxLengthBytes, maxVecBytes, u8ListToVec, tryU8ListToVec, tryU8ListToVecMsb, u8List, u8ListToVecMsb, u8ListToVecChunksMsb, u8ListToMaxVecChunksMsb, u8ArrayMsb, chunkList, tailPaddedUintChunkList, fromSentinel, padLastBlockMsb, unpadMsb, bytesIn, bitsIn, wholeBytes, isWholeBytesIn, byteLength, isWholeBytes, unpack, unpackedUint, isVec } from './module.f.js'
+import { length, empty, uint, vec, lsb, msb, repeat, vec8, maxLength, maxLengthBytes, maxVecBytes, u8ListToVec, tryU8ListToVec, tryU8ListToVecMsb, u8List, u8ListToVecMsb, u8ListToVecChunksMsb, u8ListToMaxVecChunksMsb, vecChunksMsb, maxVecChunksMsb, u8ArrayMsb, chunkList, tailPaddedUintChunkList, fromSentinel, padLastBlockMsb, unpadMsb, bytesIn, bitsIn, wholeBytes, isWholeBytesIn, byteLength, isWholeBytes, unpack, unpackedUint, isVec } from './module.f.js'
 import { flat, repeat as listRepeat } from '../list/module.f.js'
 import { toArray } from '../list/alt/module.f.js'
 import { generate } from '../array/generate/module.f.js'
@@ -614,6 +614,45 @@ export const proof = {
             const v = vec(n)((1n << n) / 7n)
             assertStructurallySame(u8ArrayMsb(v), toArray(u8List(msb)(v)), n)
         }
+    },
+    vecChunksMsb: {
+        // The chunks are the ones the same bytes are cut into, whatever `Vec`s
+        // hold them: shorter than a chunk, longer than a few, or empty.
+        cuts: () => {
+            const bytes = generate(100, i => i * 11 & 0xFF)
+            const all = [1, 3, 7, 50, 99, 100, 101]
+            for (const from of all) {
+                const pieces = toArray(u8ListToVecChunksMsb(from)(bytes))
+                for (const to of all) {
+                    const expected = toArray(u8ListToVecChunksMsb(to)(bytes))
+                    assertStructurallySame(toArray(vecChunksMsb(to)(pieces)), expected, [from, to])
+                    assertStructurallySame(toArray(vecChunksMsb(to)(pieces.flatMap(p => [empty, p, empty]))), expected, [from, to])
+                }
+            }
+        },
+        empty: () => {
+            assertEq(toArray(vecChunksMsb(3)([])).length, 0)
+            assertEq(toArray(vecChunksMsb(3)([empty, empty])).length, 0)
+        },
+        // Bits that are no whole bytes are cut where they fall.
+        bits: () => {
+            assertStructurallySame(toArray(vecChunksMsb(1)([vec(4n)(0xAn), vec(5n)(0x16n)])), [vec(8n)(0xABn), vec(1n)(0n)])
+        },
+        max: () => {
+            const chunks = toArray(maxVecChunksMsb([vec8(1n), repeat(maxLengthBytes)(vec8(2n))]))
+            assertStructurallySame(chunks.map(byteLength), [maxLengthBytes, 1n])
+        },
+        // One chunk is read at a time.
+        lazy: () => {
+            const list = vecChunksMsb(1)({ first: vec8(5n), tail: () => { throw 'read' } })
+            assert(typeof list === 'function')
+            const node = list()
+            assert(node !== null && 'first' in node && node.first === vec8(5n))
+        },
+        throw: {
+            zero: () => { vecChunksMsb(0) },
+            overMax: () => { vecChunksMsb(maxVecBytes + 1) },
+        },
     },
     u8ListToVecChunksMsb: {
         cut: () => {
