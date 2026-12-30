@@ -22,8 +22,8 @@ export default [base, extra];
 | loop | `while (condition) { statements }`, `do…while`, `for` and `for…of` | [module-level loops](../loops/README.md) |
 | block | `{ statements }` |  |
 | named export | `export const name = expression;` | [exporting](../exports/README.md) |
-| default export | `export default expression;` | [exporting](../exports/README.md) |
-| throw | `throw expression;` | [failure semantics](../../principles/failure/README.md) |
+| default export | `export default expression;`, the last statement | [exporting](../exports/README.md) |
+| throw | `throw expression;`, the last statement when at the top level | [a module that ends in `throw`](../module-function/README.md#a-module-that-ends-in-throw) |
 
 ## Reference
 
