@@ -26,8 +26,21 @@ import { put } from '../../../types/btree/set/module.f.js'
 import { remove as btreeRemove } from '../../../types/btree/remove/module.f.js'
 import { toArray } from '../../../types/list/alt/module.f.js'
 
-/** The order of an identity and that of an entry, whatever it maps to. @type {(id: BindingId, entry: readonly [BindingId, any]) => Sign} */
-const cmpId = (id, [other]) => id < other ? -1 : id > other ? 1 : 0
+/**
+ * The order of an identity and that of an entry, whatever it maps to. `NaN`,
+ * which `<` and `>` place nowhere, comes after every other number: were it
+ * taken for equal to each, it would replace the entry of another identity.
+ *
+ * @type {(id: BindingId, entry: readonly [BindingId, any]) => Sign}
+ */
+const cmpId = (id, [other]) =>
+    id < other ? -1
+    : id > other ? 1
+    : id === other ? 0
+    // one of them is `NaN` at least
+    : other === other ? 1
+    : id === id ? -1
+    : 0
 
 /** {@link cmpId} for a search that takes its key first. @type {(id: BindingId) => (entry: readonly [BindingId, any]) => Sign} */
 const byId = id => entry => cmpId(id, entry)

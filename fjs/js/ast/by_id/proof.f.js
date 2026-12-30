@@ -38,4 +38,17 @@ const sets = () => {
     assertEq(idHas(ids, 4), false)
 }
 
-export const proof = /** @type {const} */ ({ emptyMap, lookup, persistent, undefinedValue, sets })
+/** `NaN` is an identity as any other: it takes the place of none. */
+const notANumber = () => {
+    const map = idFrom([[1, 'a'], [2, 'b'], [3, 'c']])
+    assertEq(idHas(map, NaN), false)
+    assertStructurallySame(idsOf(idRemove(map, NaN)), [1, 2, 3])
+    const more = idSet(map, NaN, 'x')
+    assertEq(idGet(more, 2), 'b')
+    assertEq(idGet(more, NaN), 'x')
+    assertStructurallySame(idsOf(idSet(more, NaN, 'y')), [1, 2, 3, NaN])
+    assertStructurallySame(idsOf(idSet(more, 4, 'd')), [1, 2, 3, 4, NaN])
+    assertStructurallySame(idsOf(idRemove(more, NaN)), [1, 2, 3])
+}
+
+export const proof = /** @type {const} */ ({ emptyMap, lookup, persistent, undefinedValue, notANumber, sets })
