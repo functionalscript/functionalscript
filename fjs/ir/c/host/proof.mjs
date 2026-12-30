@@ -135,7 +135,7 @@ const shorts = ['', 'a', '\u00e9\u4e2d', 'abc', 'abcd', 'abcde', 'abcdef', 'abcd
 })
 
 /** The host's files beside `host.c` of a CLI program. @type {readonly string[]} */
-const cli = ['host.c', 'effects.c', 'copies.c', 'main.c']
+const cli = ['host.c', 'effects.c', 'copies.c', 'image.c', 'main.c']
 
 /** The runtime that a program lowers over, L1 lowered in it, as the benchmark's programs are. */
 const runtimeOf = () => {
@@ -709,6 +709,51 @@ export const proof = {
         const [none, narrow] = /** @type {const} */ (['host: units at an address that tells no width', 'host: an admitted string whose units are not of two bytes'])
         const expected = [1, 2, 3, 4, 5, 6, 7].flatMap(at => [0, 1, 2, 3].map(k => `${at} ${k}: ${at !== 4 ? none : k < 2 ? 'taken' : narrow}\n`)).join('')
         for (const out of runs(program(echoing), forgedDriver, [])) { assert.equal(out, expected) }
+    },
+    // A program that keeps its constants starts with them as its file has them, and one whose constants throw keeps none.
+    image: () => {
+        if (compilers.length === 0 || process.platform !== 'linux') { return }
+        const kept = program([
+            '/** @type {(n: number) => string} */',
+            "const text = n => n === 0 ? '' : 'constant ' + text(n - 1)",
+            'const held = [text(3), { power: 3n ** 100n, f: x => x + text(1) }]',
+            '/** @type {(o: any) => any} */',
+            "export const main = o => ({ command: 'writeUtf8File', payload: ['out', [held[0], held[1].f(held[1].power), ...o.args].join()], continuation: r => () => ['ok', 0] })",
+            '',
+        ].join('\n'))
+        const expected = `constant constant constant ,${3n ** 100n}constant ,x`
+        builds(kept, [], cli, (exe, dir, cc) => {
+            const image = join(dir, `${cc}.image`)
+            /** @type {(file: string) => readonly [number | null, string, string]} */
+            const ran = file => {
+                const out = join(dir, 'out')
+                rmSync(out, { force: true })
+                const { status, stderr } = spawnSync(file, ['x'], { encoding: 'utf8', cwd: dir })
+                return [status, existsSync(out) ? readFileSync(out, 'utf8') : '', stderr]
+            }
+            assert.deepEqual(ran(exe), [0, expected, ''], cc)
+            /** @type {(from: string, to: string) => number | null} */
+            const keep = (from, to) => spawnSync(from, [], { env: { ...process.env, FJS_IMAGE: to } }).status
+            assert.equal(keep(exe, image), 0, cc)
+            assert.deepEqual(ran(image), [0, expected, ''], cc)
+            // the constants are the file's: other bytes there are another constant
+            const bytes = readFileSync(image)
+            const units = Buffer.from('constant constant constant ', 'utf16le')
+            const at = bytes.lastIndexOf(units)
+            assert.ok(at > readFileSync(exe).length, cc)
+            Buffer.from('CONSTANT', 'utf16le').copy(bytes, at)
+            writeFileSync(`${image}.other`, bytes, { mode: 0o755 })
+            assert.deepEqual(ran(`${image}.other`), [0, expected.replace('constant', 'CONSTANT'), ''], cc)
+            // a file cut short has no image, and makes its constants
+            writeFileSync(`${image}.cut`, readFileSync(image).subarray(0, -1), { mode: 0o755 })
+            assert.deepEqual(ran(`${image}.cut`), [0, expected, ''], cc)
+            assert.equal(keep(exe, join(dir, 'none', 'x')), 1, cc)
+        })
+        const throws = program(`${throwing}export const main = o => () => ['ok', 0]\n`)
+        builds(throws, [], cli, (exe, dir, cc) => {
+            const { status } = spawnSync(exe, [], { env: { ...process.env, FJS_IMAGE: join(dir, 'image') } })
+            assert.deepEqual([status, existsSync(join(dir, 'image'))], [1, false], cc)
+        })
     },
     // What a module constant throws while `fjs_init` runs is the value, as Node's import throws it, not a bare trap.
     initThrow: () => {

@@ -47,6 +47,38 @@ const same = fn([['x', f64]], f64, x => x)
 
 
 
+/**
+ * The functions that save and load the state of a module with a memory, after what stands before them: each static, as
+ * `type name`.
+ *
+ * @type {(...state: readonly (readonly [type: string, name: string])[]) => readonly string[]}
+ */
+const image = (...state) => [
+    '',
+    'struct fjss_state {',
+    ...state.map(([t, x]) => `    ${t} ${x};`),
+    '};',
+    '',
+    'uint32_t fjss_size(void) {',
+    '    return sizeof(struct fjss_state);',
+    '}',
+    '',
+    'uint32_t fjss_save(uint8_t *to) {',
+    '    struct fjss_state s;',
+    '    memset(&s, 0, sizeof s);',
+    ...state.map(([, x]) => `    s.${x} = ${x};`),
+    '    memcpy(to, &s, sizeof s);',
+    '    return fjsm_pages;',
+    '}',
+    '',
+    'void fjss_load(uint32_t pages, const uint8_t *from) {',
+    '    fjsm_reserve(pages);',
+    '    struct fjss_state s;',
+    '    memcpy(&s, from, sizeof s);',
+    ...state.map(([, x]) => `    ${x} = s.${x};`),
+    '}',
+]
+
 export const proof = {
     samples: () => assertEq(body(modules.samples), lines([
         '__attribute__((const)) double fjs_max(double p0_a, double p1_b);',
@@ -1150,7 +1182,7 @@ export const proof = {
         const h = assertOk(header(ready(modules.guarded)))
         assert(h.includes('\nvoid fjs_start(void);\nvoid fjs_init(void);\ndouble fjs_readJ(void);\ndouble fjs_readK(void);\n') && !h.includes('fjs_memory_base') && !h.includes('one'), h)
         const memory = assertOk(header(ready(modules.outside)))
-        assert(memory.includes('\nvoid fjs_start(void);\nuint8_t *fjs_memory_base(void);\nuint32_t fjs_read8(uint32_t p0_a);'), memory)
+        assert(memory.includes('\nvoid fjs_start(void);\nuint8_t *fjs_memory_base(void);\nuint32_t fjss_size(void);\nuint32_t fjss_save(uint8_t *to);\nvoid fjss_load(uint32_t pages, const uint8_t *from);\nuint32_t fjs_read8(uint32_t p0_a);'), memory)
         assertError(header(ready({ imports: [], functions: [['start', same]], exports: ['start'] })))
         // What the host gives, each once: the functions and the constant of `Host`, `Log`'s function, and the maker of `made`'s literal.
         const given = assertOk(header(ready(hosted)))
@@ -1376,6 +1408,7 @@ export const proof = {
         'void fjs_start(void) {',
         '    fjsm_reserve(UINT32_C(1));',
         '}',
+        ...image(),
     ])),
     outside: () => assertEq(body(modules.outside), lines([
         '__attribute__((pure)) uint32_t fjs_read8(uint32_t p0_a);',
@@ -1417,6 +1450,7 @@ export const proof = {
         'void fjs_start(void) {',
         '    fjsm_reserve(UINT32_C(1));',
         '}',
+        ...image(),
     ])),
     packed: () => assertEq(body(modules.packed), lines([
         'extern uint64_t fjsi_9_fjs_3a_l0_make(uint32_t p0_p, uint32_t p1_n);',
@@ -1471,6 +1505,7 @@ export const proof = {
         '    fjsm_reserve(UINT32_C(1));',
         '    memcpy(fjsm_memory + 256, fjsd_data, 48);',
         '}',
+        ...image(),
     ])),
     // A function hinted `never` is no C compiler's to copy into a caller, beside what its prototype says of its effect.
     never: () => {
@@ -1701,6 +1736,7 @@ export const proof = {
         '    fjsc_8_later = 2.0;',
         '    fjsr_8_later = 1;',
         '}',
+        ...image(['double', 'fjsc_5_minus'], ['double', 'fjsc_6_left'], ['double', 'fjsc_7_sum'], ['double', 'fjsc_8_later'], ['uint32_t', 'fjsr_8_later']),
     ])),
     made: () => assertEq(body(made), lines([
         'extern uint64_t fjsi_11_test_3a_str_make(uint32_t p0_p, uint32_t p1_n);',
@@ -1724,6 +1760,7 @@ export const proof = {
         '    memcpy(fjsm_memory + 256, fjsd_data, 4);',
         '    fjsl_0 = fjsi_11_test_3a_str_make(UINT32_C(256), UINT32_C(2));',
         '}',
+        ...image(['uint64_t', 'fjsl_0']),
     ])),
     // The units are told from the headers, the objects and any other file of a directory.
     isUnitName: () => {
@@ -1764,6 +1801,7 @@ export const proof = {
             '    memcpy(fjsm_memory + 256, fjsd_data, 4);',
             '    fjsl_0 = fjsi_11_test_3a_str_make(UINT32_C(256), UINT32_C(2));',
             '}',
+            ...image(['uint64_t', 'fjsl_0']),
         ])), owner)
         assertEq(first, lines(['#include "program.internal.h"', '', 'uint64_t fjs_hi(void) {', '    return fjsl_0;', '}']))
         // The table and the constants are the owner's, and the functions, cut in runs, are those of one unit, in order.

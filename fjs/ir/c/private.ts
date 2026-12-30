@@ -158,4 +158,6 @@ export type _Pieces = {
     readonly start: string
     /** `fjs_init`, where the module has constants. */
     readonly init: readonly string[]
+    /** The functions that save and load the state, where the module has a memory. */
+    readonly image: readonly string[]
 }
