@@ -95,8 +95,5 @@ written once.
 - [A term's children, stated once](../../todo/term-children-once.md):
   `withTerms` would shorten the one walker that remains, and its
   `binders` is this module's `bound`.
-- [The facts the IR's stages share](../../todo/shared-stage-facts.md):
-  `linear` in `inline` looks a sealed type's definition up as `defIn`
-  does.
 - [Inline decisions from a profile](../../todo/inline-decisions.md):
   feeds `inlined`, which both passes read and which stays as it is.

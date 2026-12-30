@@ -6,7 +6,8 @@
 
 import type { OrderedMap } from '../../types/ordered_map/types.ts'
 import type { Expr, Instruction, ValType } from '../../media/wasm/types.ts'
-import type { Interface, Type, Typed } from '../types.ts'
+import type { Type, Typed } from '../types.ts'
+import type { View } from '../view/types.ts'
 import type { Literals } from '../pipeline/literals/types.ts'
 
 /**
@@ -41,7 +42,7 @@ export type _Local = readonly [local: number, type: Type, known: Instruction | n
  * the term stands, the first local that no term before it took, the
  * module's functions, the functions of each interface that it imports
  * from a host, those that the target binds with instructions, by their
- * interface, the interfaces, which give its sealed types their carriers, the
+ * interface, the module's view, which gives its sealed types their carriers, the
  * module's type section, which gives a block of more than one value its
  * type, the global of each constant, by its module, `self` for the
  * module's own, and its name, the table index of each function that a
@@ -58,7 +59,7 @@ export type _Env = {
     readonly functions: OrderedMap<_Callee>
     readonly imports: OrderedMap<OrderedMap<_Callee>>
     readonly bound: OrderedMap<OrderedMap<_Bound>>
-    readonly interfaces: OrderedMap<Interface>
+    readonly view: View
     readonly types: OrderedMap<number>
     readonly globals: OrderedMap<OrderedMap<number>>
     readonly codes: OrderedMap<number>
