@@ -7,7 +7,7 @@
  *
  * @module
  *
- * @import { Signature } from '../types.ts'
+ * @import { Interface, Signature } from '../types.ts'
  */
 
 import { any, array, container } from '../l0/module.f.js'
@@ -26,13 +26,13 @@ export const l1Runtime = importedL1Runtime
 export const l1Whole = importedL1Whole
 
 /** The runtime that `strings.f.js` is lowered over: the specifiers by which a module of this directory imports the L0 view and L1's native rows. */
-export const stringsRuntime = { l0: '../../wasm/runtime/l0/module.f.js', native: '../../wasm/runtime/l1/native/module.f.js' }
+export const stringsRuntime = { l0: '../../wasm/runtime/l0/module.f.js', native: '../../wasm/runtime/l1/native/module.f.js', arrays: importedRuntime.arrays }
 
 /**
  * The runtime that `throws.f.js` is lowered over: that of `strings.f.js`,
  * and L1's error table, by the specifier of a module of this directory.
  *
- * @type {(table: readonly (readonly [string, string])[]) => { readonly l0: string, readonly native: string, readonly errors: { readonly specifier: string, readonly table: readonly (readonly [string, string])[] } }}
+ * @type {(table: readonly (readonly [string, string])[]) => { readonly l0: string, readonly native: string, readonly arrays: Interface, readonly errors: { readonly specifier: string, readonly table: readonly (readonly [string, string])[] } }}
  */
 export const throwsRuntime = table => ({ ...stringsRuntime, errors: { specifier: '../../wasm/runtime/l1/error/module.f.js', table } })
 

@@ -15,6 +15,7 @@ import { error, mapOk } from '../../../../types/result/module.f.js'
 import { tryUnresolved } from '../../../../compiler/edag/module.f.js'
 import { parse } from '../../../../compiler/transpiler/module.f.js'
 import { toFast } from '../../../../edag/to_fast/module.f.js'
+import { iface as arrays } from '../../../runtime/containers/module.f.js'
 import { bundle } from '../../bundle/module.f.js'
 
 /**
@@ -35,8 +36,8 @@ export const sourceOf = text => {
     return mapOk(/** @type {(fast: Block) => { readonly fast: Block, readonly imports: readonly AstImport[] }} */ (fast => ({ fast, imports })))(toFast(edag))
 }
 
-/** The runtime that L1 is lowered over: the specifiers by which it imports the L0 view and its native rows. */
-export const runtime = /** @type {const} */ ({ l0: '../l0/module.f.js', native: './native/module.f.js' })
+/** The runtime that L1 is lowered over: the specifiers by which it imports the L0 view and its native rows, and the interface of the runtime's containers. */
+export const runtime = /** @type {const} */ ({ l0: '../l0/module.f.js', native: './native/module.f.js', arrays })
 
 /** The specifier by which L1 imports its error table. */
 export const errorsSpecifier = /** @type {const} */ ('./error/module.f.js')

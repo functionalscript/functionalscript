@@ -62,7 +62,7 @@ export const proof = /** @type {const} */ ({
         assertEq(assertError(over({}, 'const h = x => ({ a: 1 }).b\nexport const f = a => h(a)', { ...programRuntime, inlineLimit: 0 })), 'f: { a: f64c } has no field b')
         // A function that calls itself, one with a rest parameter, and a module with no runtime have no such IR function.
         assert(!bounded('const r = (...xs) => xs\nexport const f = a => r(a)', 0).includes('#o'))
-        assert(!print(assertOk(over({}, `${twice}export const f = a => twice(a)`, { l0: programRuntime.l0, native: programRuntime.native, inlineLimit: 0 }))).includes('#o'))
+        assert(!print(assertOk(over({}, `${twice}export const f = a => twice(a)`, { l0: programRuntime.l0, native: programRuntime.native, arrays: programRuntime.arrays, inlineLimit: 0 }))).includes('#o'))
     },
     // The arguments of a call past the bound are lowered once for the call inlined and for the one of its IR function.
     arguments: () => {

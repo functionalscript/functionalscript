@@ -55,7 +55,6 @@ import { lengthRead } from './reads/module.f.js'
 import { arrayBuilderOf } from './spread/module.f.js'
 import { bindTerm, getOf, hasFunction, inTurn, isPure, knowing, l1Of, linking, lowerThen, pastOf, refuse, settled, standIn, typeHint, values, withPast, withoutType } from './scope/module.f.js'
 import { compose } from './composition/module.f.js'
-import { iface as arraysIface } from '../runtime/containers/module.f.js'
 import { linkedName, uses } from './link/module.f.js'
 import { aloneSteps, linkedBy, linkedSplit, programSteps } from './link/chain/module.f.js'
 import { done as settledAs, settleSplit, splitOk, splitThen } from '../split/module.f.js'
@@ -66,7 +65,7 @@ import { idEntry, idFrom, idGet, idHas, idSet, idsWith } from '../../js/ast/by_i
 import { closuresOf, member } from './group/module.f.js'
 import { guarded, guardedMethod, sourceRead, unstep } from './guard/module.f.js'
 import { arrayOf, fieldOf, objectLiteral } from './containers/module.f.js'
-import { globals, binary, boxedFor, builtOf, codeParams, fixedOf, fixing, madeOf, comparable, condition, conditional, count, indexed, mayThrow, meaning, nullishIs, objectOfRecord, memberOf, ofConstant, pickedOf, same, sameTerm, stringIs, unary, unwrapped, viaL1 } from './flow/module.f.js'
+import { globals, binary, boxedFor, builtOf, codeParams, fixedOf, madeOf, comparable, condition, conditional, count, indexed, mayThrow, meaning, nullishIs, objectOfRecord, memberOf, ofConstant, pickedOf, same, sameTerm, stringIs, unary, unwrapped, viaL1 } from './flow/module.f.js'
 import { boundHelpers, helperBodies, specialOf } from './bind/module.f.js'
 import { helperCode, helperCodeOf, helperValue, helperValueOf } from './bound/module.f.js'
 import { choice, block } from './inlining/module.f.js'
@@ -768,13 +767,13 @@ const lowerTasks = (signatures, runtime, plain) => ({ statements, exit }, import
     const closureBy = refsOf(closures)
     /** @type {(f: FastFunction) => _Closure | null} */
     const closureOf = f => /** @type {_Closure | undefined} */ (closureBy(f)[0]) ?? null
-    const interfaces = runtime === null ? [] : [...l0, /** @type {const} */ (['Native', native]), /** @type {const} */ (['Arrays', arraysIface])]
+    const interfaces = runtime === null ? [] : [...l0, /** @type {const} */ (['Native', native]), /** @type {const} */ (['Arrays', runtime.arrays])]
     // The helpers that L1 has a body for, each with its lifted code and one value that `init` makes.
     /** @type {readonly (readonly [string, Fn])[]} */
     const helpersBound = l1 === null ? [] : boundHelpers.flatMap(id => {
         const bodies = helperBodies(id).map(k => l1.functions.find(([x]) => x === k)?.[1])
         const body = bodies[0]
-        return body === undefined || bodies.some(f => f === undefined) ? [] : [/** @type {const} */ ([id, helperCode(id, body, arrayBuilderOf(interfaces), fixing(interfaces))])]
+        return body === undefined || bodies.some(f => f === undefined) ? [] : [/** @type {const} */ ([id, helperCode(id, body, arrayBuilderOf(interfaces), interfaces)])]
     })
     // A function of a program that is a function of the IR has a direct call target and, where a term reads it as a
     // value, the one constant that holds its value, as each other function of the module does.

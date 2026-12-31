@@ -5,7 +5,7 @@
  *
  * @module
  *
- * @import { Signature } from '../../types.ts'
+ * @import { Interface, Signature } from '../../types.ts'
  * @import { StringMap } from '../../../types/object/types.ts'
  * @import { _Tables } from '../types.ts'
  */
@@ -35,7 +35,7 @@ export const caseTables = /** @type {const} */ ([
  * case tables, the error table, which [`errorTable`](../link/module.f.js)
  * reads from the table's text, and the {@link caseTables}.
  *
- * @type {(table: readonly (readonly [string, string])[]) => { readonly l0: string, readonly native: string, readonly errors: { readonly specifier: string, readonly table: readonly (readonly [string, string])[] }, readonly tables: { readonly specifier: string, readonly table: _Tables } }}
+ * @type {(table: readonly (readonly [string, string])[]) => { readonly l0: string, readonly native: string, readonly arrays: Interface, readonly errors: { readonly specifier: string, readonly table: readonly (readonly [string, string])[] }, readonly tables: { readonly specifier: string, readonly table: _Tables } }}
  */
 export const l1Runtime = table => ({ ...runtime, errors: { specifier: errorsSpecifier, table }, tables: { specifier: tablesSpecifier, table: caseTables } })
 
