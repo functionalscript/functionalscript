@@ -22,6 +22,8 @@ and the correctness of the checker itself. They do not establish
 that a frontend preserves its source language's semantics, that a
 function terminates, or that a runtime hook implements its promised
 resource operation correctly.
+The [list of what is trusted](../../../doc/sasha-gil/ir/trusted.md)
+names each such condition and the evidence for it.
 
 ## Inspect the transformation
 
