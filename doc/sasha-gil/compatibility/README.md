@@ -181,15 +181,15 @@ ECMAScript leaves the result approximate. The compiler takes `**` from the engin
 
 ### 3.8 Digits of `toString` with a radix
 
-- **Status:** specified for the Rust VM, in [member functions][members] ("Native execution has these limits"). For the compiler it is a note only: [`engine-defined-radix-digits.md`][radix], open. **Waits for Sergey** with 3.6: it is the same question.
-- **Seen in:** between engines, and in what the compiler writes.
+- **Status:** specified for the Rust VM, in [member functions][members] ("Native execution has these limits"). The compiler now follows the same page. **Waits for Sergey** with 3.6: it is the same question, and until he answers the compiler follows our recommendation.
+- **Seen in:** between engines, and inside one code output.
 
 | Expression | Node | Bun |
 |---|---|---|
 | `(1e21).toString(7)` | `"5135235413265003022600000"` | `"5135235413265003022550266"` |
 | `(2 ** 70).toString(3)` | ends in `…111000000000000` | ends in `…110200210100021` |
 
-Bun's digits are exact; V8 rounds. The compiler answers with the digits of the engine it runs on and writes them into the output, so the same two effects as in 3.6 follow. The specification says a fraction with a radix other than ten is refused, but `fjs compile` accepts `(0.1).toString(3)` and writes the engine's digits.
+Bun's digits are exact; V8 rounds. The compiler's own digits are exact, and it refuses a fraction with a radix other than ten, so the file it writes is the same on every engine. A call that stays in a function uses the engine's digits, a fraction's among them.
 
 ### 3.9 `toSorted` with an inconsistent comparator
 
@@ -415,7 +415,6 @@ So that the list above can be read as complete for what was tried:
 [viok]: https://github.com/functionalscript/functionalscript/pull/4111#issuecomment-7135356529
 [refused]: ../../../spec/todo/refused-constructs.md
 [tracker]: ../../../todo/fjs-javascript-compatibility.md
-[radix]: ../../../fjs/edag/host/method/todo/engine-defined-radix-digits.md
 [sorted]: ../../../fjs/js/prototype/todo/to-sorted-inconsistent-comparator.md
 [hostc]: ../ir/host-contract.md
 [irref]: ../ir/refusals.md
