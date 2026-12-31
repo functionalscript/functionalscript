@@ -52,7 +52,7 @@ export const proof = {
         const { steps: pinned } = packageJob(undefined)
         assertStructurallySame(steps.slice(0, pinned.length), pinned)
         const rest = steps.slice(pinned.length)
-        const install = 'npm install --engine-strict "packed@file:$(echo *.tgz)"'
+        const install = /** @type {const} */ ('npm install --engine-strict "packed@file:$(echo *.tgz)"')
         assertStructurallySame(
             rest.map(step => step.run ?? entry(step, 'with')?.['node-version']),
             ['1.2.3', install, 'one', 'two', '4.5.6', install, 'one', 'two', node])
