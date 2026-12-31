@@ -103,7 +103,8 @@ the `refusals.*.mjs` files are typed and pass it.
 
 ## Current priorities (2026-12-28)
 
-Status checked against `main` at `0a1160cb` on 2026-12-28. Maintain
+Status checked against `main` at `0a1160cb` on 2026-12-28; the narrow
+strings of step 8 at `0c594236` on 2026-12-31. Maintain
 open PRs and their review/CI gates before extending the implementation.
 
 - The C backend and the shared [pass pipeline](./pass-pipeline.md) are
@@ -115,12 +116,16 @@ open PRs and their review/CI gates before extending the implementation.
   is partial, steps 6–7 are merged. The known-bits rule still supplements
   the old pack rule. Steps 3 (switch the checker) and 4 (remove brands)
   remain gated; see [their evidence and obligations](./declared-shapes-gates.md).
-- Step 8: parts 1–2 ([#5060](https://github.com/functionalscript/functionalscript/pull/5060),
-  [#5065](https://github.com/functionalscript/functionalscript/pull/5065))
-  are merged. Direct host reading in part 3
-  ([#5084](https://github.com/functionalscript/functionalscript/pull/5084))
-  is open. Narrow execution, later optimization and a separate default
-  change are not all landed. See [the narrow-string task](../../../fjs/ir/todo/one-byte-strings.md).
+- Step 8 is merged: the narrow record and the root that chooses it
+  ([#5060](https://github.com/functionalscript/functionalscript/pull/5060),
+  [#5065](https://github.com/functionalscript/functionalscript/pull/5065)),
+  the hosts' direct reading
+  ([#5084](https://github.com/functionalscript/functionalscript/pull/5084)),
+  the faster narrow form
+  ([#5113](https://github.com/functionalscript/functionalscript/pull/5113))
+  and the narrow strings as the default of `build`
+  ([#5128](https://github.com/functionalscript/functionalscript/pull/5128));
+  `--strings stock` keeps the stock ones. See [the narrow-string task](../../../fjs/ir/todo/one-byte-strings.md).
 - The runtime-without-Rust milestone is reached; the FJS compiler built
   through WASM already ran the compiler with byte-identical output to
   Node in the 2026-12-19 milestone. Retiring the old Rust L0 host does not

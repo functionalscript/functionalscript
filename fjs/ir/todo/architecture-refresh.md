@@ -14,8 +14,9 @@ runtime-composition and narrow-string tasks, and records the open
 The source audit is not an implementation approval for steps 3–4.
 The C/WASM milestone and lowering changes in #5089 and #5088 have
 landed since that audit; the index was refreshed at `0a1160cb`. The host
-contract and emission changes in #5084 remain open. Coordinate the index
-with the arena note in #5092. A full guide and TODO audit remains open.
+contract and emission changes in #5084, the narrow default in #5128 and
+the arena note in #5092 have landed too, and the narrow-string text was
+updated for them at `0c594236` on 2026-12-31. A full guide and TODO audit remains open.
 
 ### Tasks
 

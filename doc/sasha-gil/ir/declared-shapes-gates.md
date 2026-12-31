@@ -5,7 +5,7 @@ Review checkpoint, 2026-12-28, against
 This is a source audit and a plan for executable evidence, not a design
 change or authorization to switch the checker. The owner-approved
 [decisions and gates](./declared-shapes.md#brands) stand. Step 8 is
-independent of the two gates; an open narrow-string PR is not their proof.
+independent of the two gates; the narrow strings' landing is not their proof.
 
 ## What is established at this revision
 
@@ -25,7 +25,9 @@ independent of the two gates; an open narrow-string PR is not their proof.
   authority and ownership checks.
 - Claims (#5027), parameterized String (#5041), static literal layout
   (#5049), and the first two narrow-string parts (#5060, #5065) are in
-  main. #5084 is open. These changes do not remove the old pack rule.
+  main. The rest of step 8 (#5084, #5113, #5128) landed after this
+  revision and is not audited here. None of these changes removes the
+  old pack rule.
 
 ### Address-freedom and canonicality are distinct
 

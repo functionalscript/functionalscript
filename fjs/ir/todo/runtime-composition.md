@@ -23,8 +23,9 @@ claims (#5027), `StringRep` (#5041), and static string layout (#5049)
 are merged. This is partial C3, not the completion of generic checking
 or provider compatibility. The legacy pack rule remains; steps 3–4 are
 [gated separately](../../../doc/sasha-gil/ir/declared-shapes-gates.md).
-Narrow-provider parts 1–2 (#5060, #5065) are merged; the host change
-(#5084) is open. C2 remaining, C4 and C5 need their own evidence.
+The narrow provider (#5060, #5065), the hosts' direct reading (#5084)
+and the narrow default of `build` (#5128) are merged; the last two landed
+after `2a49bd1e`. C2 remaining, C4 and C5 need their own evidence.
 
 The static-versus-dynamic UTF-16 witness below is not marked done here:
 verify the executable coverage on the current tree before adding a

@@ -1,7 +1,7 @@
 ## Long strings of 8-bit units, as an experiment
 
 **Priority:** P3
-**Status:** wip
+**Status:** implemented
 
 ### Problem
 
@@ -13,31 +13,35 @@ then spends half of its block on zero bytes, and `concat`, `substring` and
 each copy move twice the bytes that it needs. V8 keeps such strings in one
 byte per unit, as its one-byte strings.
 
-### Current implementation and pending contract (2026-12-28)
+### Current implementation (2026-12-31)
 
-This task is now step 8 of
-[declared shapes](../../../doc/sasha-gil/ir/declared-shapes.md).
-At `main` `2a49bd1e`, the first two parts are merged
+This task became step 8 of
+[declared shapes](../../../doc/sasha-gil/ir/declared-shapes.md), which
+holds the design, the reviews and the measurements. All of it is merged:
+the narrow record and the root that chooses it
 ([#5060](https://github.com/functionalscript/functionalscript/pull/5060),
-[#5065](https://github.com/functionalscript/functionalscript/pull/5065)).
-The direct-read host contract is in open
-[#5084](https://github.com/functionalscript/functionalscript/pull/5084).
+[#5065](https://github.com/functionalscript/functionalscript/pull/5065)),
+the hosts' direct reading
+([#5084](https://github.com/functionalscript/functionalscript/pull/5084)),
+comparisons and copies by blocks with a narrow `join`
+([#5113](https://github.com/functionalscript/functionalscript/pull/5113))
+and the default
+([#5128](https://github.com/functionalscript/functionalscript/pull/5128)).
 It replaces the earlier proposal below; do not build the widening-copy
 or low-nibble experiment from that text.
 
-The pending layout uses bit 31 of the length word to identify the
-wide case, with an 8-byte narrow header and a 4-byte wide header.
-Blocks are 8-aligned. `host_units` names the first unit (not the
-block): the address modulo 8 is 0 for one-byte units, 4 for two-byte
-units. Host admission remains wide. Each unit is a UTF-16 code unit,
-including unpaired surrogates. There is no retained wide twin or
-extra ownership edge. The new WASM layout indication must accompany
-narrow-capable builds even without static narrow strings.
+Bit 31 of the length word identifies the wide case, with an 8-byte narrow
+header and a 4-byte wide header. Blocks are 8-aligned. `host_units` names
+the first unit (not the block): the address modulo 8 is 0 for one-byte
+units, 4 for two-byte units. Host admission remains wide. Each unit is a
+UTF-16 code unit, including unpaired surrogates. There is no retained wide
+twin or extra ownership edge. A WebAssembly module with narrow strings
+adds a fourth number to its `fjs.layout`, so an older host refuses it.
 
-The part 3 configuration is opt-in. A default change to the build
-command was agreed as a separate change, preserving `--strings stock`;
-do not describe that default as already shipped. Preserve stock output
-and the nine short layouts throughout.
+`build` takes the narrow strings by default, and `--strings stock` asks
+for the stock ones, whose output is unchanged. A composition made without
+the command (`compose({})`) stays stock. The nine short layouts are the
+same in both.
 
 ### Original proposal (historical, superseded)
 
@@ -60,15 +64,14 @@ linked and measured ([heap.md](./heap.md)).
       layout (declared-shapes steps 6–7).
 - [x] Land the step 8 header/provider and composition-root slices
       (#5060, #5065).
-- [ ] Finish review of the direct-read ABI, with alignment, admission,
-      loader compatibility, lifetime, recovery, memory growth and
-      UTF-16 boundary witnesses (#5084).
-- [ ] Complete the remaining step 8 work and scoped proofs, coverage,
-      CI and compiler-through-C/WASM self-build comparisons.
-- [ ] Measure memory and runtime against stock, on the same inputs,
-      including the host-read case. Record configuration and revision.
-- [ ] Review the separately agreed default-selection PR; retain the
-      stock switch and stock byte identity.
+- [x] Land the hosts' direct reading, with its layout number and its
+      host proofs (#5084).
+- [x] Compare the compiler's self-build through C and WASM, with the
+      stock and the narrow strings (#5084, #5113).
+- [x] Measure memory and runtime against stock, the host-read case
+      included ([the numbers](../../../doc/sasha-gil/ir/declared-shapes.md)).
+- [x] Make the narrow strings the default of `build`, with the stock
+      switch and the stock output kept (#5128).
 
 ### Related
 
