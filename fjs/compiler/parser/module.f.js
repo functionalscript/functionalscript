@@ -31,7 +31,7 @@ import { assert, assertNotNullish, assertOk } from '../../asserts/module.f.js'
 import { analyzeBindings, tryFoldSource } from '../../js/ast/module.f.js'
 import { planPattern, sourceBinding } from '../../js/ast/sugar/pattern/module.f.js'
 import { maxLength } from '../../types/function/length/module.f.js'
-import { isKeyword, isReservedGlobal } from '../../js/keywords/module.f.js'
+import { isBindable, isKeyword, isReservedGlobal } from '../../js/keywords/module.f.js'
 import { prohibitedAccess } from '../../js/prototype/module.f.js'
 import { tokenize } from '../tokenizer/module.f.js'
 import { stringToList } from '../../text/utf16/module.f.js'
@@ -274,6 +274,19 @@ const tooManyParameters = foldError(`more than ${maxLength} fixed parameters`)
 const identifierOf = name => {
     const word = nameOf(name)
     return isKeyword(word) || isReservedGlobal(word) ? error(reservedWord(name)) : ok(word)
+}
+
+/**
+ * The word a binding takes, {@link identifierOf} for a name being bound: a
+ * global the language does not admit, `Map` or `Promise`, is refused here and
+ * only here, so that a read of one stays `const not found`
+ * ([spec: global names](../../../spec/todo/2365-global-names.md)).
+ *
+ * @type {(name: ModuleTokenWithMetadata) => Result<string, ParseError>}
+ */
+const boundWord = name => {
+    const word = nameOf(name)
+    return isBindable(word) ? ok(word) : error(reservedWord(name))
 }
 
 /**
@@ -1105,7 +1118,7 @@ const parameterBindings = (bound, plan, initialize) => ({
  * @type {(env: _Env) => (name: ModuleTokenWithMetadata) => Result<string, ParseError>}
  */
 const bindable = env => name => {
-    const [tag, word] = identifierOf(name)
+    const [tag, word] = boundWord(name)
     if (tag === 'error') { return error(word) }
     return at(word)(env) === null ? ok(word) : error(duplicateId(name))
 }
@@ -1125,7 +1138,7 @@ const bindable = env => name => {
  * @type {(scope: _Scope) => (name: ModuleTokenWithMetadata) => Result<string, ParseError>}
  */
 const bodyBindable = scope => name => {
-    const [tag, word] = identifierOf(name)
+    const [tag, word] = boundWord(name)
     if (tag === 'error') { return error(word) }
     const refs = [scope.names, ...toArray(scope.enclosing)].flatMap(env => {
         const ref = at(word)(env)
@@ -1442,7 +1455,7 @@ const intrinsicFunction = ([, list, body]) => {
     const tokens = fixed.flatMap(p => p[0] === 'name' ? [p[1]] : [])
     if (tokens.length !== fixed.length) { return null }
     const names = tokens.map(nameOf)
-    if (names.some((name, i) => names.indexOf(name) !== i) || names.some(word => isKeyword(word) || isReservedGlobal(word))) { return null }
+    if (names.some((name, i) => names.indexOf(name) !== i) || !names.every(isBindable)) { return null }
     const [receiver, ...rest] = names
     if (!isRef(callee[1], receiver) || !items.every((item, k) => isRef(item, rest[Number(k)]))) { return null }
     /** @type {ValueIntrinsic} */
@@ -1480,7 +1493,7 @@ const entryFunction = ([, list, body]) => {
     const b = nameOf(q[1])
     const x = nameOf(declaration.target[1])
     const names = [a, b, x]
-    if (names.some((name, i) => names.indexOf(name) !== i) || names.some(word => isKeyword(word) || isReservedGlobal(word))) { return null }
+    if (names.some((name, i) => names.indexOf(name) !== i) || !names.every(isBindable)) { return null }
     if (!isDescriptorOf(declaration.value, a, b)) { return null }
     const has = isHasEntryOf(assertNotNullish(returned.value), x)
     if (!has && !isEntryOf(assertNotNullish(returned.value), x)) { return null }
@@ -1496,17 +1509,17 @@ const entryFunction = ([, list, body]) => {
  * ([reference map](../../../spec/built-ins/reference-map/README.md)): the canonical body of
  * [`./ref_map`](./ref_map/module.f.js) under any names, as the whole
  * initializer of a `const`, whose name the body reads as itself.
- * `WeakMap` is the global only where no scope binds the word. `null` for
+ * `WeakMap` is the global, since no scope may bind the word. `null` for
  * ordinary source resolution where the shape or the names differ; `new`
  * and the rest are then refused in the usual way. A body that is the map
  * is still held to JavaScript's line rules, statement by statement, since
  * no ordinary resolution will read it.
  *
- * @type {(scope: _Scope, node: Extract<Node, readonly ['=>', ParameterList, Node]>, self: _Self | null) => Result<ValueRefMap, ParseError> | null}
+ * @type {(node: Extract<Node, readonly ['=>', ParameterList, Node]>, self: _Self | null) => Result<ValueRefMap, ParseError> | null}
  */
-const refMapFunction = (scope, node, self) => {
-    if (self === null || self[2] || !isRefMap(node, self[0]) || resolve(scope, 'WeakMap') !== null) { return null }
-    if (boundNames(node).map(nameOf).some(word => isKeyword(word) || isReservedGlobal(word))) { return null }
+const refMapFunction = (node, self) => {
+    if (self === null || self[2] || !isRefMap(node, self[0])) { return null }
+    if (!boundNames(node).map(nameOf).every(isBindable)) { return null }
     for (const block of blocks(node)) {
         for (let index = 0; index < block.length; index += 1) {
             const [tag, statement] = block[Number(index)]
@@ -1594,7 +1607,7 @@ const entered = (stack, scope, node, self) => {
     if (entryResult !== null) { return [stack, entryResult[0] === 'ok' ? templateScope(scope, node) : scope, entryResult] }
     const intrinsic = intrinsicFunction(node)
     if (intrinsic !== null) { return [stack, templateScope(scope, node), ok(intrinsic)] }
-    const refMap = refMapFunction(scope, node, self)
+    const refMap = refMapFunction(node, self)
     if (refMap !== null) { return [stack, refMap[0] === 'ok' ? refMapScope(scope, node, assertNotNullish(self)) : scope, refMap] }
     const [tag, bound] = functionScope(node[1])
     if (tag === 'error') { return [stack, scope, error(bound)] }

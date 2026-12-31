@@ -36,6 +36,8 @@ Valid JavaScript, refused by design:
   `encodeURIComponent` as names** (reserved under
   [global names](../../todo/2365-global-names.md); the list is `reservedGlobals` in
   [`fjs/js/keywords`](../../../fjs/js/keywords/module.f.js)).
+- **Every other ECMAScript global as a name,** `const Map = 1`, although the
+  language admits none of them; the list is `unadmittedGlobals` beside it.
 - **`then` as an export's name,** and only there
   ([exporting a value](../../modules/exports/README.md)).
 - **A name read before its declaration.** An ordinary function that only refers
