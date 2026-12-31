@@ -265,8 +265,7 @@ on NaNVM, the same as the uncurried one.
       `throw` of what it failed with; never the graph in its place. A
       caller whose subject is the writer or the VM asks for the graph: the
       NaNVM harness, the demos and the proofs of the writers.
-- [ ] Correct the specification pages that still call them graph outputs
-      ([`code-outputs-are-values.md`](../../../spec/todo/code-outputs-are-values.md)).
+- [x] Correct the specification pages that still call them graph outputs.
 - [x] Merge captures holding one value.
 - [ ] Write the whole compiler as FunctionalScript and as Rust from its
       value, and record what each writer refuses, if anything.
