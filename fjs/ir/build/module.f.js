@@ -234,7 +234,8 @@ const rounds = ({ title, unit, most, release, checked, emitted: emittedOf }, { i
     /** @type {(round: Round) => Effect<Write | Parallel | Reach, T, IoChannel>} */
     const round = now => {
         const opened = stage('lower', () => lowerParts({ ...runtime, ...(strings === 'stock' ? {} : { strings }), ...loweringOf(inlineLimit, now) })(fast))
-        const assembled = step(opened, ({ task, roots, count, whole }) => step(reach(task, roots, count), answers => together(whole(answers))))
+        const reached = historyStep(history(opened), ({ task, roots, count }) => reach(task, roots, count))
+        const assembled = step(reached, ([answers, { whole }]) => together(whole(answers)))
         const lowered = step(assembled, answerOf('lower'))
         const emitted = step(lowered, ({ module, made }) => mapStep(emittedFrom(module), out => ({ ...out, made })))
         /** The output, or the round after this one. @type {(x: _Emitted<T> & Pick<_Made, 'made'>) => Effect<Write, readonly ['done', T] | readonly ['again', Round], IoChannel>} */
