@@ -111,8 +111,15 @@ const owned = ['owned']
 /** No owned local. @type {readonly string[]} */
 const nothing = []
 
-/** Whether a term reads a word of the target's memory, as a slot function's lend seals it. @type {(t: Typed) => boolean} */
-const isSlotRead = ([, t]) => t[0] === 'call' && t[1] === 'Memory' && t[2] === 'load64'
+/**
+ * Whether a term reads a word of the target's memory, as a slot function's
+ * lend seals it: a call of an interface of the target's instructions. The
+ * checker took the seal, so the call is the read of a slot, whatever the
+ * target names it.
+ *
+ * @type {(view: View, t: Typed) => boolean}
+ */
+const isSlotRead = ({ imports }, [, t]) => t[0] === 'call' && at(t[1])(imports)?.of.instructions === true
 
 /** The owned locals that a value leans on: a borrow's, a product's fields', and none for any other value. @type {(v: _Value) => Names} */
 const rootsOf = v => v[0] === 'borrowed' ? v[1] : v[0] === 'product' ? v[1].reduce((r, [, x]) => either(r, rootsOf(x)), none) : none
@@ -760,7 +767,7 @@ const walk = (env, alive, [type, t], mode) => {
             // `seal` makes a value of the type that it names, which its context owns, as a call's result is
             if (r[1].owned === null || !holds(env.view, type)) { return ok(out(r[1].owned, plain, r[1].exits)) }
             // but a slot function's lend seals the word that a slot holds, which the slot keeps owning (an op that holds a counted value is a seal)
-            if (env.slot === 'lend' && isSlotRead(t[2][0])) { return ok(out(r[1].owned, rootless, r[1].exits)) }
+            if (env.slot === 'lend' && isSlotRead(env.view, t[2][0])) { return ok(out(r[1].owned, rootless, r[1].exits)) }
             // and an address-free pack holds no block, so nobody owns it
             if (stringPack(t[2][0]) || shortBigintPack(t[2][0])) { return ok(out(r[1].owned, plain, r[1].exits)) }
             return mode === 'read' ? no(env, `${t[1]} answers an owned value that nothing takes over: bind it first`) : ok(out(r[1].owned, owned, r[1].exits))

@@ -153,7 +153,6 @@ export const known = [
     'check/pack/module.f.js: SHORT_MOST from runtime/box/module.f.js, disciplines from runtime',
     'check/pack/module.f.js: fields from runtime/string/ir.f.js, disciplines from runtime',
     'check/pack/module.f.js: patterns from runtime/string/short.f.js, disciplines from runtime',
-    'records/module.f.js: any from l0/module.f.js, passes from runtime',
 ]
 
 /** Whether a file is a module that the boundaries judge: authored FunctionalScript that is no proof and no test library. @type {(path: string) => boolean} */
