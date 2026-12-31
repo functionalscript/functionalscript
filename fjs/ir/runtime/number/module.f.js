@@ -26,7 +26,7 @@ import { assertOk } from '../../../asserts/module.f.js'
 import { abs as magnitude, bitLength } from '../../../types/bigint/module.f.js'
 import { string } from '../../l0/module.f.js'
 import {
-    abs, add, and, bool, call, canon, code_unit_of, div, eq, exact, f64, field, float, fn, from_bits, if_, int, le, let_, lit, loop, lt, make, misuse, mul, n, ne, neg, next, not, or, rem, seal, shl, shr, sqrt, sub, to_bits, trunc_sat, u, xor,
+    abs, add, and, bool, call, canon, code_unit_of, div, eq, exact, f64, field, float, fn, from_bits, hint, if_, int, le, let_, lit, loop, lt, make, misuse, mul, n, ne, neg, next, not, or, rem, seal, shl, shr, sqrt, sub, to_bits, trunc_sat, u, xor,
     false_, true_,
 } from '../../module.f.js'
 import { pack } from '../string/short.f.js'
@@ -160,7 +160,7 @@ const pair = (e, m) => make([['e', e], ['m', m]])
  *
  * @type {(w: Term) => Term}
  */
-const i32Float = w => if_(lt(w, n(BIT31)), float(w), sub(float(w), lit(f64, TWO32)))
+const i32Float = w => let_('word', w, x => if_(lt(x, n(BIT31)), float(x), sub(float(x), lit(f64, TWO32))))
 
 /**
  * `e - 1` for a loop counter of {@link exp}: refuse the lower bound so the
@@ -400,14 +400,20 @@ export const functionsOf = rep => (_block) => [
                         let_('fb', if_(lt(f, n(1n)), misuse('not a value'), if_(lt(n(52n), f), misuse('not a value'), f)), fb =>
                             from_bits(and(b, xor(sub(shl(n(1n), fb), n(1n)), n(0xFFFF_FFFF_FFFF_FFFFn)))))))))))],
 
-    // ECMAScript ToUint32: an integer of 32 bits as it is; non-finite → 0; else trunc toward zero, rem 2^32, lift negatives.
-    ['toUint32', fn([['x', f64]], u(32), x =>
-        exact(u(32), x, 'ix', ix => ix,
-            if_(ne(x, x), n(0n),
-                if_(isInf(x), n(0n),
-                    let_('t', call('self', 'truncFinite', [x]), t =>
-                        let_('r', call('self', 'numberRemainder', [t, lit(f64, TWO32)]), r =>
-                            trunc_sat(u(32), if_(lt(r, lit(f64, 0)), add(r, lit(f64, TWO32)), r))))))))],
+    // ToUint32 of NaN, an infinity, or a float past 2^53, which is an integer already.
+    ['wide_uint32', fn([['x', f64]], u(32), x =>
+        if_(ne(x, x), n(0n),
+            if_(isInf(x), n(0n),
+                let_('r', call('self', 'numberRemainder', [x, lit(f64, TWO32)]), r =>
+                    trunc_sat(u(32), if_(lt(r, lit(f64, 0)), add(r, lit(f64, TWO32)), r))))))],
+
+    // ECMAScript ToUint32: up to 2^53 the low word of the truncated magnitude, negated for a
+    // negative float, else wide_uint32.
+    ['toUint32', hint({ inline: 'units' }, fn([['x', f64]], u(32), x =>
+        if_(le(abs(x), lit(f64, 0x20_0000_0000_0000)),
+            let_('m', and(trunc_sat(int(0n, SAFE_MAG), abs(x)), n(U32)), m =>
+                if_(lt(x, lit(f64, 0)), and(sub(n(0x1_0000_0000n), m), n(U32)), m)),
+            call('self', 'wide_uint32', [x]))))],
 
     // `>>`: ToInt32(a) arithmetic-shifted by ToUint32(b) & 31.
     ['numberShiftRight', fn([['a', f64], ['b', f64]], f64, (a, b) =>
@@ -421,29 +427,29 @@ export const functionsOf = rep => (_block) => [
                                     i32Float(or(logic, fill))))))))))],
 
     // `&`: ToInt32(a) & ToInt32(b), as a float.
-    ['numberAnd', fn([['a', f64], ['b', f64]], f64, (a, b) =>
-        i32Float(and(call('self', 'toUint32', [a]), call('self', 'toUint32', [b]))))],
+    ['numberAnd', hint({ inline: 'units' }, fn([['a', f64], ['b', f64]], f64, (a, b) =>
+        i32Float(and(call('self', 'toUint32', [a]), call('self', 'toUint32', [b])))))],
 
     // `|`: ToInt32(a) | ToInt32(b), as a float.
-    ['numberOr', fn([['a', f64], ['b', f64]], f64, (a, b) =>
-        i32Float(or(call('self', 'toUint32', [a]), call('self', 'toUint32', [b]))))],
+    ['numberOr', hint({ inline: 'units' }, fn([['a', f64], ['b', f64]], f64, (a, b) =>
+        i32Float(or(call('self', 'toUint32', [a]), call('self', 'toUint32', [b])))))],
 
     // `^`: ToInt32(a) ^ ToInt32(b), as a float; `~a` is `a ^ -1`.
-    ['numberXor', fn([['a', f64], ['b', f64]], f64, (a, b) =>
-        i32Float(xor(call('self', 'toUint32', [a]), call('self', 'toUint32', [b]))))],
+    ['numberXor', hint({ inline: 'units' }, fn([['a', f64], ['b', f64]], f64, (a, b) =>
+        i32Float(xor(call('self', 'toUint32', [a]), call('self', 'toUint32', [b])))))],
 
     // `<<`: ToInt32(a) shifted left by ToUint32(b) & 31, wrapped to 32 bits.
-    ['numberShiftLeft', fn([['a', f64], ['b', f64]], f64, (a, b) =>
+    ['numberShiftLeft', hint({ inline: 'units' }, fn([['a', f64], ['b', f64]], f64, (a, b) =>
         let_('lx', call('self', 'toUint32', [a]), x =>
             let_('ls', and(call('self', 'toUint32', [b]), n(31n)), s =>
-                i32Float(and(shl(x, s), n(U32))))))],
+                i32Float(and(shl(x, s), n(U32)))))))],
 
     // `Math.sqrt`: WASM's `f64.sqrt`, correctly rounded as ECMAScript's is.
     ['numberSqrt', fn([['a', f64]], f64, a => sqrt(a))],
 
     // `>>>`: ToUint32(a) shifted right by ToUint32(b) & 31, with zeros, a float of 32 unsigned bits.
-    ['numberUnsignedShiftRight', fn([['a', f64], ['b', f64]], f64, (a, b) =>
-        float(shr(call('self', 'toUint32', [a]), and(call('self', 'toUint32', [b]), n(31n)))))],
+    ['numberUnsignedShiftRight', hint({ inline: 'units' }, fn([['a', f64], ['b', f64]], f64, (a, b) =>
+        float(shr(call('self', 'toUint32', [a]), and(call('self', 'toUint32', [b]), n(31n))))))],
 
     // `dec_digits`, `dec_put`, `dec_string` and `digit_unit` are bigint's
     // (`../bigint/module.f.js`): Any's module composes both lists into one.
