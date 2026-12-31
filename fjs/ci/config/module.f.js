@@ -26,6 +26,13 @@ export const deno = '2.9.10'
 
 export const node = /** @type {const} */ ('26.15.1')
 
+/**
+ * The other Node releases the packed CLI is run on: the oldest one that
+ * `engines.node` of `package.json` admits, then the latest of the line between
+ * it and {@link node}.
+ */
+export const consumerNodes = /** @type {const} */ (['22.1.0', '24.24.0'])
+
 export const typescript = /** @type {const} */({
     version: '7.1.2',
 })

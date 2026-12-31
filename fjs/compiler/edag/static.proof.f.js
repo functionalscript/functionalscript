@@ -218,7 +218,7 @@ export const proof = {
         expectEdag(compile('const { isInteger } = Number; export default [isInteger, Number["isFinite"]];').edag, ['[]', [['Number.isInteger'], ['Number.isFinite']]])
         /** @type {HostObject} */
         const numbers = { static: described(['=>', 1, [{ 'Number.isNaN': described(['=>', 1, [], ['typeof', ['arg', 0]]]) }], ['()', ['entry'], [['frame', 0], ['arg', 0]]]]) }
-        const typed = memo(assertOk(analysis(compile('const { isNaN } = Number; export default [isNaN("x"), Number.isNaN(1)];').edag)))
+        const typed = memo(assertOk(analysis(compile('const { isNaN: f } = Number; export default [f("x"), Number.isNaN(1)];').edag)))
         assertStructurallySame(assertOk(toData(unwrap(typed({ args: [], runtime: numbers })))), ['string', 'number'])
         assertEq(assertError(typed({ args: [], runtime })), 'no binding for the static Number.isNaN')
     },

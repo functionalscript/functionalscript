@@ -50,7 +50,7 @@ representation need not have this same restriction.
 
 ## What is checked where
 
-- [sameShape](../../../fjs/ir/check/module.f.js#L1393) compares parameter
+- [sameShape](../../../fjs/ir/check/binding/module.f.js) compares parameter
   count, ordered types, ownership modes and result type. It ignores
   parameter spelling. It sees the module names inside sealed types.
   Both ownership substitutions and the differently named type are
@@ -86,7 +86,7 @@ ordinary returning export.
 ```js
 import { assert, assertOk } from './fjs/asserts/module.f.js'
 import { call, fn, own, sealed, signature, u, unit } from './fjs/ir/module.f.js'
-import { sameShape } from './fjs/ir/check/module.f.js'
+import { sameShape } from './fjs/ir/check/binding/module.f.js'
 import { token } from './fjs/ir/testlib.f.js'
 import { lifetime } from './fjs/ir/lifetime/module.f.js'
 import { compiledOf, definingLedger, thrown } from './fjs/ir/wasm/proof.mjs'

@@ -99,6 +99,7 @@ describes:
 | `acc.proto-key` | `{ __proto__: 1 }` | design ([`__proto__`](../values/objects/README.md#the-__proto__-key); page: [A `__proto__:` Key Is Refused](../values/dev/proto-key/README.md)) |
 | `acc.property-assignment` | `a.b = 1` | open (related: [mutability](../design/mutability.md)) |
 | `name.literal-word` | `const NaN = 1`, `const undefined = 1`, `const Infinity = 1` | design ([literal words](./2445-literal-words-as-references.md); page: [Binding a Literal Word Is Refused](../bindings/dev/literal-words/README.md)) |
+| `name.global` | `const Map = 1`, `(Error) => 1`, `const { isFinite } = Number` | design ([global names](./2365-global-names.md): a name ECMAScript defines globally is never bound; the list is closed for 1.x) |
 | `name.intrinsic` | `const String = 1`, `export default String`, `export default Object` | design ([built-ins](./2360-built-in.md); [global names](./2365-global-names.md) reserves `Array`, `Number`, `Object` and `String` with no standalone value; page: [Binding a Built-in's Name Is Refused](../bindings/dev/intrinsic-names/README.md)) |
 | `name.unbound` | `zzz`, `JSON`, `globalThis`, `Promise` | design; an unadmitted global stays refused after [global names](./2365-global-names.md), which only improves the diagnostic (page: [A Global Is Refused](../bindings/dev/globals/README.md)) |
 | `name.forward-reference` | `export const a = b; export const b = 1;` | an eager read before initialization is refused ([constant declarations](../bindings/constants/README.md)) |
