@@ -119,6 +119,7 @@ host.drop(input)
 |[`guide`](./guide/README.md)             |how to read Code IR: a tour of the pipeline                            |
 |[`todo`](./todo/)                        |the open tasks of this directory                                       |
 |`bridge-b1`, `ownership-b1`, `packed-v1`, `encoded-v2`, `providers-v3`|experiments on representation and composition, which no other module imports; their notes are in [the index](../../doc/sasha-gil/ir/README.md#research-and-experiment-notes)|
+|[`boundaries`](./boundaries/module.f.js)|which aspect each folder is of, and the imports that cross a boundary|
 
 ## The language
 
