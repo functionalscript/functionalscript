@@ -6,7 +6,8 @@
  */
 
 import { assert, assertEq, assertNotNullish, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
-import { check, sameShape } from '../check/module.f.js'
+import { check } from '../check/module.f.js'
+import { sameShape } from '../check/binding/module.f.js'
 import { lifetime } from '../lifetime/module.f.js'
 import { call, f64, fn, let_, own, sealed, signature, unit } from '../module.f.js'
 import { ledger, token } from '../testlib.f.js'
