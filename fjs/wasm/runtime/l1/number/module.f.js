@@ -11,8 +11,7 @@ import {
     substring, unit,
 } from '../../l0/module.f.js'
 import {
-    bigintAdd, bigintDivide, bigintEquals, bigintLess, bigintMultiply, bigintNegate, bigintRemainder, bigintSubtract,
-    bigintToNumber, bigintToString, numberToBigInt, numberToString,
+    bigintAdd, bigintDivide, bigintLess, bigintMultiply, bigintToString, numberToBigInt, numberToString,
 } from '../native/module.f.js'
 import { error } from '../error/module.f.js'
 import {
@@ -133,7 +132,7 @@ const exponentText = e => concat(e < 0 ? 'e-' : 'e+', numberToString(e < 0 ? -e 
  */
 const significant = (x, p) => {
     const e = decimalExponent(x)
-    const n = bigintToString(roundedTimesTen(x, p - 1 - e))
+    const n = bigintToString(roundedTimesTen(x, p - 1 - e), 10)
     // Rounding up to `10 ** p` adds a digit: that is `10 ** (e + 1)` to `p` digits.
     return length(n) > p ? [substring(n, 0, p), e + 1] : [n, e]
 }
@@ -209,7 +208,7 @@ export const toFixedMethod = (o, args) => {
     const x = v < 0 ? -v : v
     const sign = v < 0 ? '-' : ''
     if (x >= 1e21) { return concat(sign, numberToString(x)) }
-    const n = x === 0 ? '0' : bigintToString(roundedTimesTen(x, f))
+    const n = x === 0 ? '0' : bigintToString(roundedTimesTen(x, f), 10)
     const m = length(n) <= f ? concat(zeros(f + 1 - length(n)), n) : n
     return concat(sign, pointAfter(m, length(m) - f))
 }
@@ -370,17 +369,6 @@ const radixText = (v, r) => {
 }
 
 /**
- * A bigint's digits in radix `r`, before `acc`, of a positive one.
- *
- * @type {(b: unknown, r: unknown, acc: string) => string}
- */
-const bigintDigits = (b, r, acc) => {
-    const s = concat(digitOf(bigintToNumber(bigintRemainder(b, r))), acc)
-    const next = bigintDivide(b, r)
-    return bigintLess(bigintSubtract(r, r), next) === 1 ? bigintDigits(next, r, s) : s
-}
-
-/**
  * `o.toString(radix)`: a number's or a bigint's text in the radix, `10`
  * where it is `undefined`, or the `RangeError` of a radix out of `2` to
  * `36`; a string itself; a boolean's, an array's and a function's text,
@@ -394,11 +382,6 @@ export const toStringMethod = (o, args) => {
     if (k !== NUMBER && k !== BIGINT) { return toString(o) }
     const r = kind(_argumentOf(args, 0)) === UNDEFINED ? 10 : _positionOf(args, 0)
     if (r < 2 || r > 36) { throw error.invalidRadix }
-    if (r === 10) { return toString(o) }
-    if (k === NUMBER) { return radixText(asNumber(o), r) }
-    const zero = bigintSubtract(o, o)
-    if (bigintEquals(o, zero)) { return '0' }
-    const negative = bigintLess(o, zero) === 1
-    const digits = bigintDigits(negative ? bigintNegate(o) : o, numberToBigInt(r), '')
-    return negative ? concat('-', digits) : digits
+    if (k === BIGINT) { return bigintToString(o, r) }
+    return r === 10 ? toString(o) : radixText(asNumber(o), r)
 }
