@@ -6,7 +6,7 @@ import { assert, assertEq } from '../asserts/module.f.js'
 import { generate } from '../types/array/generate/module.f.js'
 import {
     abs, add, as, asInt, assumed, block, brandOfName, brandWidth, binders, collect, collectTyped, bool, br, call, call_ref, cast, code, code_at, code_bits, codeOf, codeUnit, code_unit_of, compareIn, constant, div, eq, equal, exact, extractsCodeUnits, f64, f64c, false_, field, fits, float, fn,
-    fieldName, freshName, get, hint, i, id6, id6_of, if_, inside, int, isCopy, isLocalName, isOwn, isWithin, le, leaves, lends, let_, lit, loop, lt, make, mapTerms, mapTyped, mayFail, match, misuse, mul, n, ne, neg, never, next, not, only, own, return_,
+    fieldName, freshName, get, hint, i, id6, id6_of, if_, inside, int, isCopy, isLocalName, isOwn, isWithin, le, leaves, lends, let_, lit, loop, lt, make, mapTerms, mapTyped, mayFail, match, misuse, mul, n, ne, neg, never, next, not, only, own, plainOf, product, return_,
     definedBy, interfacesOf, release, sameBlock, seal, rootMark, sealed, signature, slot, sqrt, sub, terms, throw_, trap, true_, trunc_sat, u, unit, unit7, unit7_of, unseal, variant, someTerm, walked, withTerms,
 } from './module.f.js'
 
@@ -197,6 +197,26 @@ export const proof = {
         const kept = br('l', get('x'))
         assert(equal(walked((t, was) => was === kept ? t : was)(kept), kept))
         assertEq(walked((_, was) => was === kept ? get('it') : was)(block('l', f64, kept))[0], 'block')
+    },
+    // The plain form of a typed term drops the types, but an operator's target, and writes an arm's variants as the term wrote them.
+    plainOf: () => {
+        const x = get('x')
+        /** @type {Typed} */
+        const tx = [f64, ['get', 'x']]
+        const host = sealed('Host', 'h')
+        /** @type {readonly (readonly [Typed, Term])[]} */
+        const forms = [
+            [tx, x],
+            [[u(8), ['op', 'trunc_sat', [tx]]], trunc_sat(u(8), x)],
+            [[host, ['op', 'seal', [tx]]], seal(host, x)],
+            [[code([], f64), ['op', 'code_at', [tx]]], code_at(code([], f64), x)],
+            [[u(16), ['op', 'as', [tx]]], as(u(16), x)],
+            [[f64, ['op', 'add', [tx, tx]]], add(x, x)],
+            [[f64, ['match', tx, [[['a'], 'b', tx, null], [['c'], null, tx, ['c', 'd']]]]], match(x, [[null, 'b', x], [['c', 'd'], null, x]])],
+            [[f64, ['let', 'y', tx, [f64, ['call', 'self', 'f', [tx]]]]], let_('y', x, call('self', 'f', [x]))],
+            [[f64, ['loop', 'l', [['i', f64, tx]], [never, ['br', 'l', [product([['i', f64]]), ['make', [['i', tx]]]]]]]], loop('l', [['i', f64, x]], br('l', make([['i', x]])))],
+        ]
+        assert(forms.every(([typed, plain]) => equal(plainOf(typed), plain)))
     },
     // The terms that a term holds, in their order, and the typed terms in the same places of a typed term.
     parts: () => {

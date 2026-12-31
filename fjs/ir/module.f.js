@@ -672,6 +672,31 @@ export const mapTyped = (f, x) => {
     return t === x[1] ? x : [x[0], t]
 }
 
+/** A typed term with other typed terms in it, as {@link inside} orders them, and all else as it is. @type {(t: TypedTerm, xs: readonly Typed[]) => TypedTerm} */
+export const withInside = /** @type {(t: TypedTerm, xs: readonly Typed[]) => TypedTerm} */ (/** @type {unknown} */ (typed.withParts))
+
+/** The operators that a term writes with a type, which the typed term has as its own. @type {readonly OpName[]} */
+const targeted = ['trunc_sat', 'seal', 'code_at', 'as']
+
+/**
+ * The plain stage's form of a typed term: with no types but those that the
+ * term writes, an operator's target among them, and each arm of a `match`
+ * with the variants that the term names in place of those that reach it.
+ *
+ * @type {(x: Typed) => Term}
+ */
+export const plainOf = ([type, t]) => {
+    switch (t[0]) {
+        case 'op': {
+            const xs = t[2].map(plainOf)
+            return targeted.includes(t[1]) ? ['op', t[1], xs, /** @type {Int | Sealed | Code | Brand} */ (type)] : ['op', t[1], xs]
+        }
+        case 'match': { return ['match', plainOf(t[1]), t[2].map(([, binder, body, written]) => [written, binder, plainOf(body)])] }
+        // Any other node is of one shape in both stages.
+        default: { return withTerms(/** @type {Term} */ (/** @type {unknown} */ (t)), inside(t).map(plainOf)) }
+    }
+}
+
 /**
  * The names of the locals that a node binds itself, in their order: a
  * `let`'s, those of a `match`'s arms and a loop's parameters.
