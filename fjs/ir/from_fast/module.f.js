@@ -73,9 +73,9 @@ import { closuresOf, groupFrame, member } from './group/module.f.js'
 import { answered, calledOnce } from './fresh/module.f.js'
 import { guarded, guardedMethod, guardedSource, sourceRead, unstep } from './guard/module.f.js'
 import { arrayOf, fieldOf, objectLiteral, spreadArray } from './containers/module.f.js'
-import { anyOf, boxedParts, globals, binary, bind, bindAll, boxedFor, breaks, calleeOf, calling, choiceOf, builtOf, codeParams, fixedCall, fixedOf, madeOf, comparable, completes, condition, conditional, count, exceeds, exitTerm, firstCast, framedRecord, holding, indexed, leftOf, local, loopTerm, loose, mayThrow, meaning, narrow, nullishIs, objectOfRecord, outlinedCall, calledOf, memberOf, ofConstant, pickedOf, readsLocal, recordsIn, same, sameTerm, sequence, stringIs, typeIn, unary, unwrapped, viaL1, yieldsNone } from './flow/module.f.js'
-import { boundHelpers, boundStatics, helperBodies, helperLength } from './bind/module.f.js'
-import { helperCode, helperCodeOf, helperFrame, helperValueOf } from './bound/module.f.js'
+import { anyOf, boxedParts, globals, binary, bind, bindAll, boxedFor, breaks, calleeOf, calling, choiceOf, builtOf, codeParams, fixedCall, fixedOf, fixing, madeOf, comparable, completes, condition, conditional, count, exceeds, exitTerm, firstCast, framedRecord, holding, indexed, leftOf, local, loopTerm, loose, mayThrow, meaning, narrow, nullishIs, objectOfRecord, outlinedCall, calledOf, memberOf, ofConstant, pickedOf, readsLocal, recordsIn, same, sameTerm, sequence, stringIs, typeIn, unary, unwrapped, viaL1, yieldsNone } from './flow/module.f.js'
+import { boundHelpers, boundStatics, helperBodies } from './bind/module.f.js'
+import { helperCode, helperCodeOf, helperValue, helperValueOf } from './bound/module.f.js'
 
 /** The static functions that are operators of the IR. @type {(id: string) => OpName | null} */
 const staticOp = id => id === 'Math.sqrt' ? 'sqrt' : id === 'Math.abs' ? 'abs' : null
@@ -1641,7 +1641,7 @@ const lowerLoops = (signatures, runtime, plain) => ({ statements, exit }, import
     const helpersBound = l1 === null ? [] : boundHelpers.flatMap(id => {
         const bodies = helperBodies(id).map(k => l1.functions.find(([x]) => x === k)?.[1])
         const body = bodies[0]
-        return body === undefined || bodies.some(f => f === undefined) ? [] : [/** @type {const} */ ([id, helperCode(id, body, arrayBuilderOf(interfaces))])]
+        return body === undefined || bodies.some(f => f === undefined) ? [] : [/** @type {const} */ ([id, helperCode(id, body, arrayBuilderOf(interfaces), fixing(interfaces))])]
     })
     // A function of a program that is a function of the IR has a direct call target and, where a term reads it as a
     // value, the one constant that holds its value, as each other function of the module does.
@@ -1689,7 +1689,7 @@ const lowerLoops = (signatures, runtime, plain) => ({ statements, exit }, import
             ...[...own, ...outlines].map(([key, , s]) => /** @type {const} */ ([key, s])),
             ...(l1 === null ? [] : l1.functions.map(([k, f]) => /** @type {const} */ ([linkedName(k), signature(f.params, f.result)]))),
             ...closures.map(([f, { code, group }]) => /** @type {const} */ ([code, signature(codeParams(fixedOf(interfaces, f, group)), any)])),
-            ...helpersBound.map(([id]) => /** @type {const} */ ([helperCodeOf(id), signature([['#self', func], ['#args', array]], any)])),
+            ...helpersBound.map(([id, f]) => /** @type {const} */ ([helperCodeOf(id), signature(f.params, any)])),
         ],
         imports: interfaces,
         closureOf, functionOf,
@@ -1707,9 +1707,9 @@ const lowerLoops = (signatures, runtime, plain) => ({ statements, exit }, import
         type: func,
         value: madeOf(fixedOf(interfaces, f, group), codeOf(code), frames.seal(frames.begin(n(0n)), 'array'), n(BigInt(lengthOf(f)))),
     }])])
-    const helperConstants = helpersBound.map(([id]) => /** @type {const} */ ([helperValueOf(id), {
+    const helperConstants = helpersBound.map(([id, f]) => /** @type {const} */ ([helperValueOf(id), {
         type: func,
-        value: call('Functions', 'make_function', [codeOf(helperCodeOf(id)), helperFrame(id, frames), n(helperLength(id)), constant('Any', 'undefined')]),
+        value: helperValue(id, f, frames),
     }]))
     const sharedTypes = [...sharedConstants, ...helperConstants].map(([name, { type }]) => /** @type {const} */ ([name, type]))
     /** What every term sees over a view of the checker's, whose constants the term may read. @type {(prepared: Prepared) => typeof ir & Pick<_Context, 'constants' | 'prepared'>} */
