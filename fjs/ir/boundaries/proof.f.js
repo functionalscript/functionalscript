@@ -36,6 +36,10 @@ export const proof = {
         assertEq(resolve('check/module.f.js', '../l0/module.f.js'), 'l0/module.f.js')
         assertEq(resolve('check/module.f.js', '../../types/result/module.f.js'), null)
         assertEq(resolve('module.f.js', '../../../x.f.js'), null)
+        // as the compiler reads it: encoded dots are dots, and a way out and back leads where it leads
+        assertEq(resolve('check/module.f.js', './%2e%2e/l0/module.f.js'), 'l0/module.f.js')
+        assertEq(resolve('check/module.f.js', '../../ir/l0/module.f.js'), 'l0/module.f.js')
+        assertEq(resolve('check/module.f.js', 'node:fs'), null)
     },
     // an aspect imports itself and what it may, and each other import is a line
     crossings: () => {

@@ -19,7 +19,7 @@ import { _parseModule } from '../../compiler/source/module.f.js'
 import { allFiles } from '../../dev/module.f.js'
 import { catchStep, mapStep, pureError, step } from '../../effects/module.f.js'
 import { allOk, errorMessage } from '../../effects/node/module.f.js'
-import { normalize } from '../../path/module.f.js'
+import { resolve as resolveImport } from '../../path/import/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 import { at, fromEntries } from '../../types/ordered_map/module.f.js'
 
@@ -92,15 +92,19 @@ export const areaOf = path => {
     return parts.length > 2 && at(two)(aspects) !== null ? two : parts[0]
 }
 
+/** Where the modules lie in the repository, so that a specifier that leaves the folder and comes back is read too. */
+const base = 'fjs/ir/'
+
 /**
  * The path under `fjs/ir` that a module at `path` names by a relative
- * `specifier`, or `null` where the specifier leaves `fjs/ir`.
+ * `specifier`, read as the compiler reads an import, or `null` where the
+ * specifier leads out of `fjs/ir`.
  *
  * @type {(path: string, specifier: string) => string | null}
  */
 export const resolve = (path, specifier) => {
-    const to = normalize(`${path}/../${specifier}`)
-    return to.startsWith('../') ? null : to
+    const to = resolveImport(`${base}${path}`)(specifier)
+    return to !== null && to.startsWith(base) ? to.slice(base.length) : null
 }
 
 /**
