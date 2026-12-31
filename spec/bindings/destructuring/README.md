@@ -135,8 +135,9 @@ string properties.
   `renamed`. Numeric literal keys are their string property names.
 - **The copy keeps** property enumeration order, entries whose value is
   `undefined`, and the identities of copied values.
-- **Identity:** repeated reads of `rest` read the same object; another evaluation
-  creates a distinct object, even when empty.
+- **Identity:** repeated reads of `rest` read the same object; whether another
+  evaluation makes a distinct one is the executor's to choose
+  ([object identity](../../principles/identity/README.md)).
 - **Order:** ordinary bindings and their defaults run before the copy, and the
   copy reads the original source even if a default reassigns the source variable.
 - **The target** is an identifier, last, with no default or trailing comma. Unlike
