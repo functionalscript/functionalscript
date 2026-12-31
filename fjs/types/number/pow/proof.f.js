@@ -4,7 +4,7 @@ import { pow } from './module.f.js'
 /** `x ** y` is `z`, bit for bit. @type {(row: readonly [number, number, number]) => void} */
 const answers = ([x, y, z]) => { assertEq(Object.is(pow(x, y), z), true, [x, y, pow(x, y), z]) }
 
-export const proof = {
+export const proof = /** @type {const} */ ({
     // Each case that the specification fixes.
     specified: () => {
         for (const x of [0, -0, 1, -1, 0.5, 1e300, Infinity, -Infinity, NaN]) {
@@ -131,4 +131,4 @@ export const proof = {
             [2 ** -215, 5, 0], [3 * 2 ** -215, 5, 122 * 5e-324], [5 * 2 ** -215, 5, 1562 * 5e-324],
         ])) { answers(row) }
     },
-}
+})

@@ -22,28 +22,28 @@ import { bitsOf, fromBits } from '../module.f.js'
  * `2 ** -53` and a power in range has `|y * ln(x)|` under 746, so `y`
  * magnifies the error of `ln(x)` by less than `2 ** 63`.
  */
-const point = 192n
+const point = /** @type {const} */ (192n)
 
-/** `1` in fixed point. */
+/** `1` in fixed point. @type {bigint} */
 const one = 0x1_00000000_00000000_00000000_00000000_00000000_00000000n
 
 /** `ln(2)` in fixed point. */
-const ln2 = 0xb17217f7_d1cf79ab_c9e3b398_03f2f6af_40f34326_7298b62dn
+const ln2 = /** @type {const} */ (0xb17217f7_d1cf79ab_c9e3b398_03f2f6af_40f34326_7298b62dn)
 
 /** The low bits of a result that are error, dropped before its one rounding. */
-const error = 72n
+const error = /** @type {const} */ (72n)
 
 /** Half of the lowest bit above those. */
-const halfError = 0x80_0000_0000_0000_0000n
+const halfError = /** @type {const} */ (0x80_0000_0000_0000_0000n)
 
 /** The bits of a significand after its first one. */
-const fraction = 52n
+const fraction = /** @type {const} */ (52n)
 
 /** The bits that the rounding drops: those of `point` that are neither `error` nor `fraction`. */
-const extra = 68n
+const extra = /** @type {const} */ (68n)
 
 /** The halvings of the argument of `exp`, each undone by a square. */
-const halvings = 8n
+const halvings = /** @type {const} */ (8n)
 
 /**
  * `ln(a / b)` in fixed point, for positive integers whose ratio is near 1:
