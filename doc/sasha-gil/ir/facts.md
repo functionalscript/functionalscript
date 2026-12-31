@@ -61,7 +61,8 @@ is a test.
    in the eDSL) sees a local as a value that the predicate holds for,
    where the test is a call of the predicate on that local. This is one
    more case of the single narrowing rule of the checker
-   (`fjs/ir/check/narrowing`), beside the kind, the count and the text.
+   (`fjs/ir/check/narrowing`, a module of the local branch of refined
+   types, not on `main`), beside the kind, the count and the text.
    There is no new term: the test is a plain call, so no pass has to be
    trusted to expand it. A plain `if_` narrows nothing.
 2. **Carried.** A value keeps its facts through a `let`, a parameter, a
@@ -123,6 +124,9 @@ model below the whole list is one row:
 merge: self.isSorted, sampled: the laws of fjs/types/sorted_list/spec.f.js, checked by running
 ```
 
+The file that this reason names, `spec.f.js`, holds the laws of the local
+contracts prototype and is not on `main` either.
+
 The list is computed, not kept by hand. A build can print it, and a proof
 that pins it turns a new point of trust into a changed line in a pull
 request. The steps of the method show in it: a row goes from `trusted` to
@@ -160,7 +164,7 @@ a sorted list, and a real `merge`.
   that names a function which is no predicate, or does not exist.
 - The model runs as WASM on the counting host: 9 answers are right and no
   cell is left alive. A fact changes no emitted code.
-- All 1,782 proofs of `fjs/ir` pass. The changed modules compile as
+- All 1,785 proofs of `fjs/ir` pass. The changed modules compile as
   FunctionalScript and are clean under `tsc`. Line coverage of the changed
   modules is full; one branch in `refined` and one in `check` are not
   covered yet.
