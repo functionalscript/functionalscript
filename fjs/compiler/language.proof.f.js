@@ -9,7 +9,7 @@
  */
 
 import { exitCode } from '../effects/node/module.f.js'
-import { noRuntime, transpile } from './transpiler/module.f.js'
+import { initializationFailed, noRuntime, transpile } from './transpiler/module.f.js'
 import { virtualAt, emptyState, nodeProgramOptions } from '../effects/node/virtual/module.f.js'
 
 import { utf8 } from '../text/module.f.js'
@@ -139,20 +139,20 @@ export const proof = {
             // unevenness, which the tokenizer keeps rather than smooths. The
             // sign composes with it: `-1n.x` is `-(1n.x)`, so `NaN`
             assertEq(compileSource('export default [1n.x, -1n.x, -1n];')('output.data.js'), 'export default [undefined,NaN,-1n];')
-            assertEq(moduleRefused('export default null.x;'), 'input.f.js - error: module initialization failed')
+            assertEq(moduleRefused('export default null.x;'), `input.f.js - error: ${initializationFailed}`)
             assertEq(compileSource('const s = "ab"; export default [s[0], s["1"], s.length];')('output.json'), '["a","b",2]')
             assertEq(compileSource('const a = { b: 1 }; export default [a.c, a.b.x];')('output.data.js'), 'export default [undefined,undefined];')
             assertEq(moduleRefused('const a = { b: 1 }; export default a.toString;'), 'input.f.js:1:38 - error: `toString` cannot be read as a property, since JavaScript defines it on built-in values; call it, `a.toString(…)`, or read your own property with the `entry` helper (specification: property-access/entries)')
             assertEq(compileSource('const n = 1; const b = true; const g = 2n; export default [n.x, b.x, g.x];')('output.data.js'), 'export default [undefined,undefined,undefined];')
         },
         failure: () => {
-            assertEq(moduleRefused('const a = null; export default a.x;'), 'input.f.js - error: module initialization failed')
-            assertEq(moduleRefused('const a = { b: 1 }; export default a.c.d;'), 'input.f.js - error: module initialization failed')
+            assertEq(moduleRefused('const a = null; export default a.x;'), `input.f.js - error: ${initializationFailed}`)
+            assertEq(moduleRefused('const a = { b: 1 }; export default a.c.d;'), `input.f.js - error: ${initializationFailed}`)
         },
         // a failure with no token names the file it is in: an imported
         // module's body, a missing import, a cycle met at an import
         failureInImport: () => {
-            assertEq(stderrOf({ ...importing, 'm.f.js': [utf8('const n = null; export default n.a;')] }), 'm.f.js - error: module initialization failed')
+            assertEq(stderrOf({ ...importing, 'm.f.js': [utf8('const n = null; export default n.a;')] }), `m.f.js - error: ${initializationFailed}`)
             assertEq(stderrOf(importing), 'm.f.js - error: file not found')
             assertEq(stderrOf({ ...importing, 'm.f.js': [utf8('import i from "./input.f.js"; export default [i];')] }), 'input.f.js - error: circular dependency')
             assertEq(stderrOf({ ...importing, 'm.f.js': [utf8('export default @')] }), 'm.f.js:1:16-17 - error: unexpected character `@`')
@@ -391,7 +391,7 @@ export const proof = {
             assertEq(compileSource('export default -[];')('output.data.js'), 'export default -0;')
             assertEq(compileSource('export default -[1];')('output.json'), '-1')
             assertEq(compileSource('export default -{};')('output.data.js'), 'export default NaN;')
-            assertEq(moduleRefused('export default -{toString:1};'), 'input.f.js - error: module initialization failed')
+            assertEq(moduleRefused('export default -{toString:1};'), `input.f.js - error: ${initializationFailed}`)
             assertEq(compileSource('const a = []; export default -a;')('output.data.js'), 'export default -0;')
             assertEq(compileSource('export default -[1];')('output.edag.data.js'), 'export default ["{}",[[":","default",["-",["[]",[1]]]]]];')
         },
@@ -421,7 +421,7 @@ export const proof = {
         },
         failure: () => {
             for (const operand of ['{ toString: 1 }', '{ toString: () => ({}), valueOf: () => [] }', '{ toString: () => { throw "boom"; }, valueOf: () => 1 }']) {
-                assertEq(moduleRefused(`export default String(${operand});`), 'input.f.js - error: module initialization failed')
+                assertEq(moduleRefused(`export default String(${operand});`), `input.f.js - error: ${initializationFailed}`)
             }
         },
         // Function text is EDAG-derived code; it does not embed captures.
@@ -520,7 +520,7 @@ export const proof = {
                 '`${null.x}${(() => { throw "later"; })()}`',
                 '`${{ toString: () => { throw "conversion"; } }}${null.x}`',
             ]) {
-                assertEq(moduleRefused(`export default ${expression};`), 'input.f.js - error: module initialization failed', expression)
+                assertEq(moduleRefused(`export default ${expression};`), `input.f.js - error: ${initializationFailed}`, expression)
             }
         },
         lazySkippedFailures: () => {
@@ -773,9 +773,9 @@ export const proof = {
         // `GetIterator` fails for every value but an array and a string.
         notIterable: () => {
             for (const operand of ['null', 'undefined', 'true', '1', '1n', '{}', '{ length: 1 }']) {
-                assertEq(moduleRefused(`export default [...${operand}];`), 'input.f.js - error: module initialization failed')
+                assertEq(moduleRefused(`export default [...${operand}];`), `input.f.js - error: ${initializationFailed}`)
             }
-            assertEq(moduleRefused('export default [...(() => 1)];'), 'input.f.js - error: module initialization failed')
+            assertEq(moduleRefused('export default [...(() => 1)];'), `input.f.js - error: ${initializationFailed}`)
         },
         // `...` before nothing, or before another `...`, is no item
         malformed: () => {
@@ -927,8 +927,8 @@ export const proof = {
         // `f(6)` fails below as JavaScript's does
         lazy: () => {
             assertEq(compileSource('const f = (a = null.x) => a; export default f(1);')('output.json'), '1')
-            assertEq(moduleRefused('const f = (a = null.x) => a; export default f();'), 'input.f.js - error: module initialization failed')
-            assertEq(moduleRefused('const f = (a, b = null.x) => a === 5 ? b : a; export default f(6);'), 'input.f.js - error: module initialization failed')
+            assertEq(moduleRefused('const f = (a = null.x) => a; export default f();'), `input.f.js - error: ${initializationFailed}`)
+            assertEq(moduleRefused('const f = (a, b = null.x) => a === 5 ? b : a; export default f(6);'), `input.f.js - error: ${initializationFailed}`)
             assertEq(compileSource('const f = (a, b = null.x) => a === 5 ? b : a; export default f(6, 1);')('output.json'), '6')
             assertEq(compileSource('export default (a, b = null.x) => a === 5 ? b : a;')('output.js'), 'export default ($0,$1=undefined)=>{const $2=$1===undefined?null.x:$1;return $0===5?$2:$0;};')
         },
@@ -977,11 +977,11 @@ export const proof = {
         assertEq(compileSource('const a = []; throw 1;')('output.js'), 'throw 1;')
         assertEq(graphSource('const a = []; throw 1;')('output.js'), 'const $0=[];throw 1;')
         assertEq(compileSource('throw "boom";')('output.edag.data.js'), 'export default ["throw","boom"];')
-        assertEq(moduleRefused('throw "boom";'), 'input.f.js - error: module initialization failed')
-        assertEq(jsonRefused('export const a = [1]; throw a;'), 'input.f.js - error: module initialization failed')
+        assertEq(moduleRefused('throw "boom";'), `input.f.js - error: ${initializationFailed}`)
+        assertEq(jsonRefused('export const a = [1]; throw a;'), `input.f.js - error: ${initializationFailed}`)
         assert(graphSource('throw "boom";')('output.rs').includes('    static LITERAL_0: StaticString = { static UNITS: [u8; 4] = *b"boom"; ascii(&UNITS) };\n    Any::throw(String::from_static(&LITERAL_0).to_any())\n'))
         assert(graphSource('export default () => { throw 1; };')('output.rs').includes('{ Any::throw(f64_any(0x3ff0000000000000)) }'))
-        assertEq(stderrOf({ 'input.f.js': [utf8('import d from "./dep.f.js"; export default d;')], 'dep.f.js': [utf8('throw 1;')] }), 'dep.f.js - error: module initialization failed')
+        assertEq(stderrOf({ 'input.f.js': [utf8('import d from "./dep.f.js"; export default d;')], 'dep.f.js': [utf8('throw 1;')] }), `dep.f.js - error: ${initializationFailed}`)
     },
     /**
      * **The side-by-side page is the compiler's regression table.** For each

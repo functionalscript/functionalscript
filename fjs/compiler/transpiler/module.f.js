@@ -52,6 +52,13 @@ export const parse = sourceParse
  */
 const steps = /** @type {number} */ (100_000)
 
+/**
+ * What a module that fails as it is evaluated is refused with. The
+ * interpreter knows neither the place nor, for a failure of the language,
+ * the reason. The module is JavaScript, so running it tells both.
+ */
+export const initializationFailed = 'module initialization failed: evaluating it throws; run the file as JavaScript, such as with `node`, to see where and why'
+
 /** The values precomputed up to a module, or none before the first. @type {(previous: readonly [HostObject, RefMap] | null) => RefMap} */
 const answered = previous => previous === null ? none : previous[1]
 
@@ -76,7 +83,7 @@ const interpreting = runtime => ({
         const [kind, value] = memo(assertOk(identityAnalysis(graph)))({ args: imports, runtime })
         // What a module throws is as much its result as what it exports.
         const [done, result] = precomputeOver(runtime, steps)(answered(previous), value)
-        if (kind === 'error') { return error({ message: 'module initialization failed', metadata: null, path, thrown: toEdag(result) }) }
+        if (kind === 'error') { return error({ message: initializationFailed, metadata: null, path, thrown: toEdag(result) }) }
         return ok([/** @type {HostObject} */ (result), done])
     },
 })

@@ -12,7 +12,7 @@
 import { exitCode, readUtf8File, nodeCommands } from '../effects/node/module.f.js'
 import { runtime as embeddedRuntime, runtimeGraph } from './embedded_runtime/module.f.js'
 import { compileWithRuntime, compileFile, packageRuntime, outputText, noRuntime, runtimeSource, _compileMarked, _stringifyTree } from './module.f.js'
-import { transpile } from './transpiler/module.f.js'
+import { initializationFailed, transpile } from './transpiler/module.f.js'
 import { parse } from './source/module.f.js'
 import { errorMessage, ioError } from '../effects/module.f.js'
 import { resolve, unresolved } from './edag/module.f.js'
@@ -102,7 +102,7 @@ export const evaluate = source => {
     const [tag, value] = parse('')(source)
     if (tag === 'error') { return ['error', value.message] }
     const result = read(memo(unwrap(analysis(unresolved(value).edag)))({ args: [] }), 'default')
-    return result[0] === 'error' ? ['error', 'module initialization failed'] : toData(result[1])
+    return result[0] === 'error' ? ['error', initializationFailed] : toData(result[1])
 }
 
 /**
@@ -467,7 +467,7 @@ export const proof = {
             assertEq(exitCode(sourceCode), 0, source.stderr)
             assertStructurallySame(evaluate(readOutput(source.root, 'output.f.js')), ['ok', []])
             assertEq(stderrOf({ ...root, 'dep.f.js': [utf8('export const x=7;')] }), 'dep.f.js - error: module has no default export')
-            assertEq(stderrOf({ ...root, 'dep.f.js': [utf8('export const bad=null.x; export default 7;')] }), 'dep.f.js - error: module initialization failed')
+            assertEq(stderrOf({ ...root, 'dep.f.js': [utf8('export const bad=null.x; export default 7;')] }), `dep.f.js - error: ${initializationFailed}`)
             const [defined, definedCode] = virtualAt({ ...root, 'dep.f.js': [utf8('export const x=1; export default undefined;')] })(compile(nodeProgramOptions(['input.f.js', 'output.data.js'])))
             assertEq(exitCode(definedCode), 0, defined.stderr)
             assertEq(readOutput(defined.root, 'output.data.js'), 'export default undefined;')
@@ -710,7 +710,7 @@ export const proof = {
         const [state, result] = virtualAt(root)(compileFile(embeddedRuntime)('input.f.js', 'output.json'))
         unwrap(result)
         assertEq(readOutput(state.root, 'output.json'), '[2,3]')
-        assertEq(jsonRefused('export const unused = null.x; export default 7;'), 'input.f.js - error: module initialization failed')
+        assertEq(jsonRefused('export const unused = null.x; export default 7;'), `input.f.js - error: ${initializationFailed}`)
     },
     outputRoute: {
         // one module, every route it has a spelling in
@@ -1100,7 +1100,7 @@ export const proof = {
         // it runs
         unevaluated: () => {
             assertEq(fjsRoundTrip('const n = null; const check = n.x; export default 1;'), 'const $0=null.x;export default 1;')
-            assertEq(moduleRefused('const n = null; const check = n.x; export default 1;'), 'input.f.js - error: module initialization failed')
+            assertEq(moduleRefused('const n = null; const check = n.x; export default 1;'), `input.f.js - error: ${initializationFailed}`)
         },
         // Imported evaluation sequences use the same ordered declaration
         // writer needed when a mixed module's default is selected.
@@ -1211,7 +1211,7 @@ export const proof = {
         anchored: () => {
             assertEq(compileSource('const a = []; export default 1;')('output.edag.data.js'), 'export default [",",[["[]",[]],["{}",[[":","default",1]]]]];')
             assertEq(compileSource('const n = null; const check = n.x; export default 1;')('output.edag.data.js'), 'export default [",",[[".",null,"x"],["{}",[[":","default",1]]]]];')
-            assertEq(moduleRefused('const n = null; const check = n.x; export default 1;'), 'input.f.js - error: module initialization failed')
+            assertEq(moduleRefused('const n = null; const check = n.x; export default 1;'), `input.f.js - error: ${initializationFailed}`)
         },
         // a function is written as its EDAG: its arguments one node, hoisted
         // where the body reaches them twice, and two functions sharing none;
@@ -1261,8 +1261,8 @@ export const proof = {
             assertEq(moduleRefused('export default [1, 2].at;'), 'input.f.js:1:23 - error: `at` cannot be read as a property, since JavaScript defines it on built-in values; call it, `a.at(…)`, or read your own property with the `entry` helper (specification: property-access/entries)')
             assertEq(moduleRefused('export default [1, 2].push(0);'), 'input.f.js:1:23 - error: the method `push` is not supported; values cannot be changed; write `[...a, x]`')
             // Calling a number fails during initialization.
-            assertEq(moduleRefused('export default [1][0](2);'), 'input.f.js - error: module initialization failed')
-            assertEq(jsonRefused('export default [1][0](2);'), 'input.f.js - error: module initialization failed')
+            assertEq(moduleRefused('export default [1][0](2);'), `input.f.js - error: ${initializationFailed}`)
+            assertEq(jsonRefused('export default [1][0](2);'), `input.f.js - error: ${initializationFailed}`)
             // the writer spells both forms: the plain call, and the method
             // call on its access
             assertEq(fjsRoundTrip('const f = (...a) => 1; export default f(1);'), 'const $0=()=>1;export default $0(1);')
@@ -1279,7 +1279,7 @@ export const proof = {
             assertEq(compileSource(`${o}export default [(a?.b)?.d?.(1), a?.b.d?.(1).length, (a?.b.d)(2)];`)('output.data.js'), 'export default [[1],1,[2]];')
             assertEq(compileSource('const a = [1]; export default [a?.at(0), a?.length, a?.[0], a?.["length"]];')('output.data.js'), 'export default [1,1,1,1];')
             // a group ends the region: `.c` of `undefined` throws
-            assertEq(moduleRefused('const n = null; export default (n?.b).c;'), 'input.f.js - error: module initialization failed')
+            assertEq(moduleRefused('const n = null; export default (n?.b).c;'), `input.f.js - error: ${initializationFailed}`)
             assertEq(compileSource('const n = null; export default n?.b.c;')('output.edag.data.js'), 'export default ["{}",[[":","default",["?.",null,"b",["|.","c"]]]]];')
             assertEq(compileSource('const f = (...x) => x; export default f?.(1).length;')('output.edag.data.js'), 'export default ["{}",[[":","default",["?.()",["=>",0,[],["rest"]],[1],["|.","length"]]]]];')
             // Later callees keep their initialization inside their array item.
@@ -1634,7 +1634,7 @@ export const proof = {
             // a dependency's initialization failure names the file
             const throwing = nextDemo(nextDemo(demo.init, { kind: 'input', name: 'compiler', value: 'import b from "./b.f.js";\nexport default b;' }),
                 { kind: 'input', name: 'file:b.f.js', value: 'export default 1 + undefined.x;' })
-            assertEq(throwing.panes[0][1], 'b.f.js - error: module initialization failed')
+            assertEq(throwing.panes[0][1], `b.f.js - error: ${initializationFailed}`)
             // `../` in a file a rooted import reached reads from the root: its box opens
             const upward = nextDemo(nextDemo(demo.init, { kind: 'input', name: 'compiler', value: 'import a from "/a.f.js";\nexport default a;' }),
                 { kind: 'input', name: 'file:a.f.js', value: 'import x from "../x.f.js";\nexport default x;' })
