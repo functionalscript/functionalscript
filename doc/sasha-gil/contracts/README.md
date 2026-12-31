@@ -22,6 +22,7 @@ translation to Lean has been started.
 | [format.md](./format.md) | The tags, what a spec may say, how a module with specs is loaded and checked, how `tsc` checks the specs, and what the prototype does not do |
 | [trial-small-modules.md](./trial-small-modules.md) | 2026-12-27: contracts on 18 functions of `bigint`, `sorted_list` and `range_map`; three findings, one of them the bug fixed by #5062 |
 | [btree.md](./btree.md) | 2026-12-28: contracts on every function of the B-tree, 24 functions and 61 specs, checked on all trees of up to three levels; what that establishes and what it does not |
+| [nan-keys.md](./nan-keys.md) | 2026-12-30: `NaN` as a key of an ordered map: what it breaks, why the code stays as it is, and the two ways to state a contract |
 | [lean-input.md](./lean-input.md) | Which form of a program a translation to Lean should read: EDAG, FAST or IR. A recommendation, not a decision |
 | [sources-tool.md](./sources-tool.md) | The prototype's code: the reader of the tags, the load hook, the runner and the demo page |
 | [sources-btree.md](./sources-btree.md) | The B-tree's specs, its enumerated inputs, and the tags added to each function |
