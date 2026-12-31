@@ -1,7 +1,8 @@
 # What a type guarantees
 
-**Status, 2026-12-31.** Proposed. This is stage 1 of the plan for types and
-contracts, which the owner agreed to start; the owner has not read this text.
+**Status, 2026-12-31.** Proposed, with the owner's first answers to its
+three questions ([below](#the-owners-answers)). This is stage 1 of the plan
+for types and contracts.
 It builds on [two-entries.md](./two-entries.md), whose scheme is agreed, and
 on refined-types.md
 ([#5167](https://github.com/functionalscript/functionalscript/pull/5167)),
@@ -166,7 +167,23 @@ the work were told.
    The mark should be data that only the compiler writes, not a name that
    a source may also spell.
 
-## Open questions
+## The owner's answers
+
+Given on 2026-12-31, each "for now", so each may be revisited.
+
+1. **Four grounds, and these names:** rather yes. The owner reads them as
+   steps of a method: a fact is first trusted, then sampled, then proven,
+   and the code and the contract stay as they are while the ground changes.
+   "Tested" is not a step between the last two: it is as sound as a proof,
+   and is paid for at every run.
+2. **A sampled fact lives in the IR with a mark of its own:** yes.
+3. **A checking build's walk does not make a fact tested:** yes. A *walk*
+   here is a check whose cost grows with the data, as reading every item
+   of a list to see that it is sorted; only a checking build makes one at
+   the JavaScript entry. The ground of a statement is the one that it has
+   in a normal build.
+
+The questions as they were asked:
 
 How other systems answer the same questions is in
 [type-guarantees-compared.md](./type-guarantees-compared.md).
