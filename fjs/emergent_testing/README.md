@@ -61,14 +61,13 @@ Three terms are used precisely throughout this document:
 The built-in emergent testing runner can run without adding FunctionalScript to
 `package.json` or `deno.json`:
 
-- Node: `npx npm:functionalscript test`
-- Deno: `deno run -A npm:functionalscript test`
-- Bun: `bunx functionalscript test`
+- Node: `npx --package=functionalscript fjs-preview test`
+- Deno: `deno run -A npm:functionalscript/fjs-preview test`
+- Bun: `bunx --package functionalscript fjs-preview test`
 
 Pin a specific package version by adding it after the package name, for example
-`npx npm:functionalscript@0.29.0 test`,
-`deno run -A npm:functionalscript@0.29.0 test`, or
-`bunx functionalscript@0.29.0 test`.
+`npx --package=functionalscript@0.62.0 fjs-preview test`. `fjs-preview` is in
+the package from 0.62.0 on.
 
 This only applies to the built-in runner. External runners still need
 FunctionalScript installed so the entry file can import
@@ -91,13 +90,13 @@ deno install npm:functionalscript
 
 ## Running proofs
 
-### `fjs test` (built-in runner)
+### `fjs-preview test` (built-in runner)
 
 FunctionalScript's own runner discovers authored FJS proof modules automatically — no
 entry file required:
 
 ```sh
-fjs test
+fjs-preview test
 ```
 
 ### Selecting FJS or host JS with a native runner

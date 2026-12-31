@@ -266,6 +266,8 @@ The last one fails if someone changed a price and did not rebuild
 | JavaScript | FunctionalScript |
 |------------|------------------|
 | `function f(x) { … }` | `const f = x => …` |
+| `if (x) return y;`, `for (…) f(x);` | braces around every body: `if (x) { return y; }` |
+| `i++` | `i += 1` |
 | `a.push(x)`, `a.sort()`, `o.x = 1` | a new value: `[...a, x]`, `a.toSorted()`, `{ ...o, x: 1 }` |
 | `a == b` | `a === b` |
 | `a[i]` | `a[Number(i)]` |
