@@ -14,11 +14,17 @@
  *
  * @module
  *
+ * @import { StringSet } from '../../../types/string_set/types.ts'
+ * @import { Split } from '../../split/types.ts'
  * @import { ConstantOf, Module, Term } from '../../types.ts'
  */
 
+import { toArray } from '../../../types/list/alt/module.f.js'
+import { stateScan } from '../../../types/list/module.f.js'
+import { contains, empty, set } from '../../../types/string_set/module.f.js'
 import { any, string } from '../../l0/module.f.js'
 import { call, constant, f64c, lit, only } from '../../module.f.js'
+import { done, settleSplit, splitMap } from '../../split/module.f.js'
 import { isFloat } from '../numbers/module.f.js'
 
 /**
@@ -151,27 +157,52 @@ export const replaceBy = name => {
 /** {@link replaceBy} with the names of {@link nameOf}. */
 export const replace = replaceBy(nameOf)
 
+/** Whether a number or a bigint is met for the first time, as `Object.is` tells them apart, and those met with it. @type {(v: number | bigint, seen: StringSet) => readonly [boolean, StringSet]} */
+const isFirst = (v, seen) => {
+    const key = typeof v === 'bigint' ? `${v}n` : Object.is(v, -0) ? '-0' : `${v}`
+    return [!contains(key)(seen), set(key)(seen)]
+}
+
+/** No number. @type {readonly (number | bigint)[]} */
+const none = []
+
 /**
  * The module with each number that its functions box made once, as a
  * constant before its own, which may read none of them. The constants are
  * named by {@link prefixOf} the module's own, so none is named as one of them.
  *
- * @type {(m: Module) => Module}
+ * Its work is in parts: the numbers that each function boxes, then each
+ * function that boxes one written over the numbers of all.
+ *
+ * @type {(m: Module) => Split<Module>}
  */
-export const literals = m => {
-    /** @type {readonly (number | bigint)[]} */
-    const start = []
+export const literalsSplit = m => {
     const name = namedBy(prefixOf((m.constants ?? []).map(([n]) => n)))
     const walk = replaceBy(name)
-    const [functions, numbers] = m.functions.reduce(
-        /** @type {(acc: readonly [Module['functions'], readonly (number | bigint)[]], f: Module['functions'][number]) => readonly [Module['functions'], readonly (number | bigint)[]]} */
-        ([done, ns], [name, f]) => {
-            const [body, next] = walk(ns, f.body)
-            return [[...done, [name, { ...f, body }]], next]
-        },
-        [[], start])
-    if (numbers.length === 0) { return m }
-    /** @type {NonNullable<Module['constants']>} */
-    const made = numbers.map((v, k) => [name(k), constantOf(v)])
-    return { ...m, constants: [...made, ...(m.constants ?? [])], functions }
+    /** The numbers that a function boxes, in their order. @type {(entry: Module['functions'][number]) => readonly (number | bigint)[]} */
+    const numbersOf = ([, f]) => {
+        const [, numbers] = walk(none, f.body)
+        return numbers
+    }
+    /** The module, of the numbers that each of its functions boxes. @type {(each: readonly (readonly (number | bigint)[])[]) => Split<Module>} */
+    const boxing = each => {
+        const all = each.flatMap(numbers => numbers)
+        const firsts = toArray(stateScan(isFirst)(empty)(all))
+        const numbers = all.filter((_, k) => firsts[Number(k)])
+        if (numbers.length === 0) { return done(m) }
+        /** @type {NonNullable<Module['constants']>} */
+        const made = numbers.map((v, k) => [name(k), constantOf(v)])
+        /** The function `j` with its numbers read from their constants. @type {(entry: Module['functions'][number], j: number) => Module['functions'][number]} */
+        const reading = (entry, j) => {
+            if (each[Number(j)].length === 0) { return entry }
+            const [k, f] = entry
+            const [body] = walk(numbers, f.body)
+            return [k, { ...f, body }]
+        }
+        return splitMap(reading, m.functions, functions => done({ ...m, constants: [...made, ...(m.constants ?? [])], functions }))
+    }
+    return splitMap(numbersOf, m.functions, boxing)
 }
+
+/** {@link literalsSplit}, one part after another. @type {(m: Module) => Module} */
+export const literals = m => settleSplit(literalsSplit(m))

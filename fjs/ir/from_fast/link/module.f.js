@@ -22,6 +22,7 @@
  *
  * @module
  *
+ * @import { Split } from '../../split/types.ts'
  * @import { Block } from '../../../js/ast/types.ts'
  * @import { Result } from '../../../types/result/types.ts'
  * @import { ConstantOf, Fn, Module, Param, SealedDef, Term, Type } from '../../types.ts'
@@ -29,6 +30,7 @@
  * @import { _Pending } from './private.ts'
  */
 
+import { done, settleSplit, splitMap, splitOk } from '../../split/module.f.js'
 import { array, hostRename } from '../../l0/module.f.js'
 import { wholes } from '../../runtime/containers/module.f.js'
 import { generate } from '../../../types/array/module.f.js'
@@ -37,7 +39,7 @@ import { stateScan } from '../../../types/list/module.f.js'
 import { sameShapes } from '../../check/known/module.f.js'
 import { at, fromEntries } from '../../../types/ordered_map/module.f.js'
 import { error, ok } from '../../../types/result/module.f.js'
-import { contains, empty as emptySet, fromValues, set } from '../../../types/string_set/module.f.js'
+import { contains, empty as emptySet, fromValues, set, values as setValues } from '../../../types/string_set/module.f.js'
 import {
     as, call, collect, constant, definedBy, fn, get, lends, let_, sameBlock, u, walked,
 } from '../../module.f.js'
@@ -101,7 +103,7 @@ export const uses = collect(t => t[0] === 'call' && t[1] === 'self' ? [t[2]] : t
  * constant of the program may read one. A name of the program's own that is
  * one of the reached linked names is refused.
  *
- * @type {(linker: Linker) => (runtime: Module, program: Module) => Result<Pick<Module, 'constants' | 'functions'>, string>}
+ * @type {(linker: Linker) => (runtime: Module, program: Module) => Split<Result<Pick<Module, 'constants' | 'functions'>, string>>}
  */
 const merged = ({ prefix, redirect, roots, rename = (_, name) => name }) => (runtime, program) => {
     const runtimeConstants = runtime.constants ?? []
@@ -115,61 +117,69 @@ const merged = ({ prefix, redirect, roots, rename = (_, name) => name }) => (run
     const linkedFunctions = runtime.functions.map(([k, f]) => [prefix(k), { ...f, body: own(f.body) }])
     /** @type {readonly (readonly [string, ConstantOf<Term>])[]} */
     const linkedConstants = runtimeConstants.map(([k, c]) => [prefix(k), { type: c.type, value: own(c.value) }])
-    /** @type {readonly (readonly [string, Fn])[]} */
-    const functions = program.functions.map(([k, f]) => [k, { ...f, body: taken(f.body) }])
-    /** @type {readonly (readonly [string, ConstantOf<Term>])[]} */
-    const constants = (program.constants ?? []).map(([k, c]) => [k, { type: c.type, value: taken(c.value) }])
-    // What the runtime links under each name, a function's body or a constant's value, by the name. The body stands
-    // last, so it is the one found where a function and a constant have one name.
-    const bodies = fromEntries([
-        ...linkedConstants.map(([k, c]) => /** @type {const} */ ([k, c.value])),
-        ...linkedFunctions.map(([k, f]) => /** @type {const} */ ([k, f.body])),
-    ])
-    /** @type {(name: string) => readonly string[]} */
-    const usesOf = name => {
-        const x = at(name)(bodies)
-        return x === null ? [] : uses(x)
-    }
-    // The names that the program reaches, as a set, from a stack of the lists of names still to read: a program
-    // names the runtime at each of its calls, so neither a list of all of them nor of those reached is searched.
-    /** @type {_Pending} */
-    const pending = {
-        names: [
-            ...roots.map(prefix),
-            ...functions.flatMap(([, f]) => uses(f.body)),
-            ...constants.flatMap(([, c]) => uses(c.value)),
-        ],
-        k: 0,
-        next: null,
-    }
-    /** The names reached and the stack after the name on top of it is read. @type {(reached: StringSet, top: _Pending) => readonly [StringSet, _Pending | null]} */
-    const read = (reached, { names: list, k, next }) => {
-        if (k === list.length) { return [reached, next] }
-        const x = list[Number(k)]
+    /** The program that links what its functions reach, of each of them redirected, with the names that it uses. @type {(redirected: readonly (readonly [readonly [string, Fn], readonly string[]])[]) => Split<Result<Pick<Module, 'constants' | 'functions'>, string>>} */
+    const linkedWith = redirected => {
+        const functions = redirected.map(([f]) => f)
+        /** @type {readonly (readonly [string, ConstantOf<Term>])[]} */
+        const constants = (program.constants ?? []).map(([k, c]) => [k, { type: c.type, value: taken(c.value) }])
+        // What the runtime links under each name, a function's body or a constant's value, by the name. The body stands
+        // last, so it is the one found where a function and a constant have one name.
+        const bodies = fromEntries([
+            ...linkedConstants.map(([k, c]) => /** @type {const} */ ([k, c.value])),
+            ...linkedFunctions.map(([k, f]) => /** @type {const} */ ([k, f.body])),
+        ])
+        /** @type {(name: string) => readonly string[]} */
+        const usesOf = name => {
+            const x = at(name)(bodies)
+            return x === null ? [] : uses(x)
+        }
+        // The names that the program reaches, as a set, from a stack of the lists of names still to read: a program
+        // names the runtime at each of its calls, so neither a list of all of them nor of those reached is searched.
         /** @type {_Pending} */
-        const here = { names: list, k: k + 1, next }
-        return contains(x)(reached) ? [reached, here] : [set(x)(reached), { names: usesOf(x), k: 0, next: here }]
+        const pending = {
+            names: [
+                ...roots.map(prefix),
+                ...redirected.flatMap(([, names]) => names),
+                ...constants.flatMap(([, c]) => uses(c.value)),
+            ],
+            k: 0,
+            next: null,
+        }
+        /** The names reached and the stack after the name on top of it is read. @type {(reached: StringSet, top: _Pending) => readonly [StringSet, _Pending | null]} */
+        const read = (reached, { names: list, k, next }) => {
+            if (k === list.length) { return [reached, next] }
+            const x = list[Number(k)]
+            /** @type {_Pending} */
+            const here = { names: list, k: k + 1, next }
+            return contains(x)(reached) ? [reached, here] : [set(x)(reached), { names: usesOf(x), k: 0, next: here }]
+        }
+        /** @type {StringSet} */
+        let reached = emptySet
+        /** @type {_Pending | null} */
+        let top = pending
+        while (top !== null) {
+            /** @type {readonly [StringSet, _Pending | null]} */
+            const [more, next] = read(reached, top)
+            reached = more
+            top = next
+        }
+        const all = reached
+        /** @type {(name: string) => boolean} */
+        const kept = name => contains(name)(all)
+        /** @type {(name: string) => boolean} */
+        const linked = name => kept(name) && at(name)(bodies) !== null
+        const collide = [...functions, ...constants].find(([x]) => linked(x))
+        return done(collide !== undefined ? error(`${collide[0]} is already a function or constant of the program`) : ok({
+            constants: [...linkedConstants.filter(([x]) => kept(x)), ...constants],
+            functions: [...functions, ...linkedFunctions.filter(([x]) => kept(x))],
+        }))
     }
-    /** @type {StringSet} */
-    let reached = emptySet
-    /** @type {_Pending | null} */
-    let top = pending
-    while (top !== null) {
-        /** @type {readonly [StringSet, _Pending | null]} */
-        const [more, next] = read(reached, top)
-        reached = more
-        top = next
+    /** A function of the program redirected, with the names that it uses, each once. @type {(entry: readonly [string, Fn]) => readonly [readonly [string, Fn], readonly string[]]} */
+    const redirectedOf = ([k, f]) => {
+        const body = taken(f.body)
+        return [[k, { ...f, body }], toArray(setValues(fromValues(uses(body))))]
     }
-    const all = reached
-    /** @type {(name: string) => boolean} */
-    const kept = name => contains(name)(all)
-    /** @type {(name: string) => boolean} */
-    const linked = name => kept(name) && at(name)(bodies) !== null
-    const collide = [...functions, ...constants].find(([x]) => linked(x))
-    return collide !== undefined ? error(`${collide[0]} is already a function or constant of the program`) : ok({
-        constants: [...linkedConstants.filter(([x]) => kept(x)), ...constants],
-        functions: [...functions, ...linkedFunctions.filter(([x]) => kept(x))],
-    })
+    return splitMap(redirectedOf, program.functions, linkedWith)
 }
 
 /** The name of a function or a constant of L1 in a program that links it: `l1.add`, `l1.#c0`. @type {(name: string) => string} */
@@ -188,18 +198,22 @@ export const linkedName = name => `l1.${name}`
  * 7d3; always since S2); a program that imports others than L1 does, or that has its own
  * function or constant of a reached linked name, is refused.
  *
- * @type {(l1: Module) => (program: Module) => Result<Module, string>}
+ * @type {(l1: Module) => (program: Module) => Split<Result<Module, string>>}
  */
-export const link = l1 => program => {
+export const linkSplit = l1 => program => {
     // `Arrays` is a program's and L1's (no-Rust 7d3; always since S2); an L1 lowered without it, built by hand,
     // builds NaNVM's arrays. L1 with `Arrays` and a program without is refused.
     const all = program.imports.map(([k]) => k).join(' ')
     const names = program.imports.flatMap(([k]) => k === 'Arrays' ? [] : [k]).join(' ')
     const l1Names = l1.imports.map(([k]) => k).join(' ')
-    if (l1Names !== all && l1Names !== names) { return error(`L1 imports ${l1Names}, and the program ${all}`) }
-    const m = merged({ prefix: linkedName, redirect: () => false, roots: [] })(l1, program)
-    return m[0] === 'error' ? m : ok({ imports: program.imports, ...m[1], exports: program.exports })
+    if (l1Names !== all && l1Names !== names) { return done(error(`L1 imports ${l1Names}, and the program ${all}`)) }
+    return splitOk(
+        m => done(ok({ imports: program.imports, ...m, exports: program.exports })),
+        merged({ prefix: linkedName, redirect: () => false, roots: [] })(l1, program))
 }
+
+/** {@link linkSplit}, one part after another. @type {(l1: Module) => (program: Module) => Result<Module, string>} */
+export const link = l1 => program => settleSplit(linkSplit(l1)(program))
 
 /**
  * L0's Containers' functions that take an array or an object, which Any's
@@ -276,35 +290,35 @@ export const sameEncoding = (a, b) => {
  * holds arrays, since the host and the brackets take each such name for
  * Any's own.
  *
- * @type {(any: Module) => (program: Module) => Result<Module, string>}
+ * @type {(any: Module) => (program: Module) => Split<Result<Module, string>>}
  */
-export const linkAny = any => program => {
+export const linkAnySplit = any => program => {
     const own = definedBy(program)
-    if (own !== null) { return error(`the program already defines ${own}`) }
-    if (any.defines === undefined) { return error('Any has no defines') }
+    if (own !== null) { return done(error(`the program already defines ${own}`)) }
+    if (any.defines === undefined) { return done(error('Any has no defines')) }
     const anyImport = program.imports.find(([k]) => k === 'Any')
-    if (anyImport === undefined) { return error('the program imports no Any') }
+    if (anyImport === undefined) { return done(error('the program imports no Any')) }
     // The linked module's literals are laid out as Any's own definition says. A program whose view of Any says
     // another encoding of them was written for another layout, so it is refused and not relaid.
     const relaid = anyImport[1].types.find(([type, { literal }]) => literal?.encoding !== undefined
         && !sameEncoding(literal.encoding, any.defines?.types.find(([k]) => k === type)?.[1].literal?.encoding))
-    if (relaid !== undefined) { return error(`the program's Any encodes the literals of ${relaid[0]} otherwise than the Any that it is linked with`) }
+    if (relaid !== undefined) { return done(error(`the program's Any encodes the literals of ${relaid[0]} otherwise than the Any that it is linked with`)) }
     // So with the shapes of its words: a program that declares none is of any Any, and one that declares them is of
     // an Any that declares the same, in whatever order.
     const reshaped = anyImport[1].types.find(([type, { shapes }]) => {
         const theirs = any.defines?.types.find(([k]) => k === type)?.[1].shapes
         return shapes !== undefined && (theirs === undefined || !sameShapes(shapes, theirs))
     })
-    if (reshaped !== undefined) { return error(`the program's Any declares other shapes of ${reshaped[0]} than the Any that it is linked with`) }
+    if (reshaped !== undefined) { return done(error(`the program's Any declares other shapes of ${reshaped[0]} than the Any that it is linked with`)) }
     // A program that builds arrays of the IR heap calls them through `Arrays`, which only an Any that holds them has.
     const holdsArrays = any.exports.includes('array_begin')
-    if (!holdsArrays && program.imports.find(([k]) => k === 'Arrays') !== undefined) { return error('the program imports Arrays, and Any holds no arrays') }
+    if (!holdsArrays && program.imports.find(([k]) => k === 'Arrays') !== undefined) { return done(error('the program imports Arrays, and Any holds no arrays')) }
     // The host and `linkBrackets` know Any's own functions by their prefix where Any holds arrays.
     const prefixed = holdsArrays ? [...program.functions, ...(program.constants ?? [])].find(([k]) => k.startsWith(linkedAnyName(''))) : undefined
-    if (prefixed !== undefined) { return error(`${prefixed[0]} is named as Any's linked functions are, which a program may not be where Any holds arrays`) }
+    if (prefixed !== undefined) { return done(error(`${prefixed[0]} is named as Any's linked functions are, which a program may not be where Any holds arrays`)) }
     const withoutAny = program.imports.filter(([k]) => k !== 'Any' && k !== 'Arrays')
     const refImport = any.imports.find(([k]) => k === 'Ref')
-    if (refImport === undefined) { return error('Any imports no Ref') }
+    if (refImport === undefined) { return done(error('Any imports no Ref')) }
     // Imports that Any needs and the program does not yet have: Ref, and Heap
     // where Any's hooks count references into the IR heap (H3a / H3d).
     // L1's native rows only where the program imports them: Any's bigint rows, which call them, are reached only from
@@ -339,26 +353,32 @@ export const linkAny = any => program => {
     // `make_function` and each `fixed_begin_p`, whose `code_bits` lets `call`'s `code_at` type its code (ir-functions code_at rule).
     /** @type {readonly string[]} */
     const roots = [...hooks, ...holdsArrays ? ['ir_object', 'forget', 'length', 'host_kind', 'host_units', 'host_units_length', 'host_raw_item', 'host_raw_key', 'host_string', 'host_dup', 'array_begin', 'array_push', 'array_seal', 'object_begin', 'object_push', 'object_seal', 'big_alloc', 'big_finish', 'host_big_count', 'host_big_sign', 'host_big_limbs'] : [], ...holdsFunctions ? ['make_function', 'fixed_begin_0', 'fixed_begin_1', 'fixed_begin_2', 'fixed_begin_3', 'host_call', 'function_length', 'host_frame_length', 'host_frame_item'] : []]
-    const m = merged({ prefix: linkedAnyName, redirect, rename, roots })(any, program)
-    if (m[0] === 'error') { return m }
-    /** @type {NonNullable<Module['defines']>} */
-    const defines = {
-        name: /** @type {string} */ (definedBy(any)),
-        types: any.defines.types.map(([type, d]) => /** @type {const} */ ([type, {
-            ...d,
-            ...(d.kind === undefined ? {} : { kind: linkedAnyName(d.kind) }),
-            ...(d.dup === undefined ? {} : { dup: linkedAnyName(d.dup) }),
-            ...(d.drop === undefined ? {} : { drop: linkedAnyName(d.drop) }),
-        }])),
+    const { types } = any.defines
+    /** The program with what it links of Any. @type {(m: Pick<Module, 'constants' | 'functions'>) => Split<Result<Module, string>>} */
+    const joined = m => {
+        /** @type {NonNullable<Module['defines']>} */
+        const defines = {
+            name: /** @type {string} */ (definedBy(any)),
+            types: types.map(([type, d]) => /** @type {const} */ ([type, {
+                ...d,
+                ...(d.kind === undefined ? {} : { kind: linkedAnyName(d.kind) }),
+                ...(d.dup === undefined ? {} : { dup: linkedAnyName(d.dup) }),
+                ...(d.drop === undefined ? {} : { drop: linkedAnyName(d.drop) }),
+            }])),
+        }
+        // Host admission of a plain object needs WASM exports, as linkHeap exports the brackets:
+        // `ir_object` to copy at entry, and `forget` to drop a borrowed IR object the host still owns.
+        const hostObjects = holdsArrays
+            ? [...linkedAnyHostNames, ...linkedAnyEntryNames].filter(name => m.functions.find(([k]) => k === name) !== undefined
+                && !program.exports.includes(name))
+            : []
+        return done(ok({ imports, defines, ...m, exports: [...program.exports, ...hostObjects] }))
     }
-    // Host admission of a plain object needs WASM exports, as linkHeap exports the brackets:
-    // `ir_object` to copy at entry, and `forget` to drop a borrowed IR object the host still owns.
-    const hostObjects = holdsArrays
-        ? [...linkedAnyHostNames, ...linkedAnyEntryNames].filter(name => m[1].functions.find(([k]) => k === name) !== undefined
-            && !program.exports.includes(name))
-        : []
-    return ok({ imports, defines, ...m[1], exports: [...program.exports, ...hostObjects] })
+    return splitOk(joined, merged({ prefix: linkedAnyName, redirect, rename, roots })(any, program))
 }
+
+/** {@link linkAnySplit}, one part after another. @type {(any: Module) => (program: Module) => Result<Module, string>} */
+export const linkAny = any => program => settleSplit(linkAnySplit(any)(program))
 
 /**
  * Whether a constant's type may hold a block of the IR heap, a long string
@@ -494,45 +514,50 @@ const stringOps = ['length', 'unit', 'concat', 'substring', 'from_unit']
  * L0 call edge keeps a plain `u(16)` — no implicit brand erasure
  * ([addressless.md](../../../../doc/sasha-gil/ir/addressless.md) A3).
  *
- * @type {(stringModule: Module) => (program: Module) => Result<Module, string>}
+ * @type {(stringModule: Module) => (program: Module) => Split<Result<Module, string>>}
  */
-export const linkString = stringModule => program => {
-    if (definedBy(program) !== 'Any') { return error('the program does not define Any') }
+export const linkStringSplit = stringModule => program => {
+    if (definedBy(program) !== 'Any') { return done(error('the program does not define Any')) }
     if (program.imports.find(([k]) => k === 'String') === undefined) {
-        return error('the program imports no String')
+        return done(error('the program imports no String'))
     }
     // Heap String bodies call Heap.alloc; after linkAny(withHeap) the
     // program already imports Heap. Refuse a missing import — do not
     // inspect Any's hook bodies (matched modules arrive by construction).
     if (stringModule.imports.find(([k]) => k === 'Heap') !== undefined
         && program.imports.find(([k]) => k === 'Heap') === undefined) {
-        return error('the program imports no Heap')
+        return done(error('the program imports no Heap'))
     }
     const redirected = stringOps.filter(name => stringModule.exports.includes(name))
-    const m = merged({
+    /** The program with what it links of String. @type {(m: Pick<Module, 'constants' | 'functions'>) => Split<Result<Module, string>>} */
+    const joined = m => {
+        // String-module imports the program lacks (Memory, Units, Metrics, …):
+        // keep the program's entry when present, otherwise take the module's.
+        const fromString = stringModule.imports.filter(([k]) =>
+            program.imports.find(([j]) => j === k) === undefined)
+        /** @type {Module['imports']} */
+        const imports = [...fromString, ...program.imports]
+        const unitName = linkedStringName('unit')
+        // Open CodeUnit → u(16) only on the linked unit the program reached.
+        const functions = m.functions.map(([name, f]) => name !== unitName ? /** @type {const} */ ([name, f])
+            : /** @type {const} */ ([name, { ...f, result: u(16), body: as(u(16), f.body) }]))
+        return done(ok({
+            imports,
+            defines: /** @type {NonNullable<Module['defines']>} */ (program.defines),
+            ...m,
+            functions,
+            exports: program.exports,
+        }))
+    }
+    return splitOk(joined, merged({
         prefix: linkedStringName,
         redirect: (module, name, use) => module === 'String' && use === 'call' && redirected.includes(name),
         roots: [],
-    })(stringModule, program)
-    if (m[0] === 'error') { return m }
-    // String-module imports the program lacks (Memory, Units, Metrics, …):
-    // keep the program's entry when present, otherwise take the module's.
-    const fromString = stringModule.imports.filter(([k]) =>
-        program.imports.find(([j]) => j === k) === undefined)
-    /** @type {Module['imports']} */
-    const imports = [...fromString, ...program.imports]
-    const unitName = linkedStringName('unit')
-    // Open CodeUnit → u(16) only on the linked unit the program reached.
-    const functions = m[1].functions.map(([name, f]) => name !== unitName ? /** @type {const} */ ([name, f])
-        : /** @type {const} */ ([name, { ...f, result: u(16), body: as(u(16), f.body) }]))
-    return ok({
-        imports,
-        defines: /** @type {NonNullable<Module['defines']>} */ (program.defines),
-        ...m[1],
-        functions,
-        exports: program.exports,
-    })
+    })(stringModule, program))
 }
+
+/** {@link linkStringSplit}, one part after another. @type {(stringModule: Module) => (program: Module) => Result<Module, string>} */
+export const linkString = stringModule => program => settleSplit(linkStringSplit(stringModule)(program))
 
 /** L1's reads of a member, whose answer the container that they read keeps. */
 const l1Reads = fromValues(['get', 'getOther'].map(linkedName))
@@ -600,12 +625,12 @@ const isFirst = ([use, name], seen) => {
  * a host that works in copies of the process has those functions kept and
  * exported too.
  *
- * @type {(heapModule: Module) => (program: Module) => Result<Module, string>}
+ * @type {(heapModule: Module) => (program: Module) => Split<Result<Module, string>>}
  */
-export const linkHeap = heapModule => program => {
-    if (definedBy(program) !== 'Any') { return error('the program does not define Any') }
+export const linkHeapSplit = heapModule => program => {
+    if (definedBy(program) !== 'Any') { return done(error('the program does not define Any')) }
     if (program.imports.find(([k]) => k === 'Heap') === undefined) {
-        return error('the program imports no Heap')
+        return done(error('the program imports no Heap'))
     }
     const arenaFns = heapModule.functions.map(([k]) => k)
     const arenaConsts = (heapModule.constants ?? []).map(([k]) => k)
@@ -616,68 +641,77 @@ export const linkHeap = heapModule => program => {
     /** @type {(t: Term) => readonly (readonly ['call' | 'constant', string])[]} */
     const heapUse = t => (t[0] === 'call' || t[0] === 'constant') && t[1] === 'Heap' ? [[t[0], t[2]]] : []
     const heapUses = collect(heapUse)
-    const raw = [
-        ...program.functions.flatMap(([, f]) => heapUses(f.body)),
-        ...(program.constants ?? []).flatMap(([, c]) => heapUses(c.value)),
-    ]
-    // Each use once, in the order of its first: a program has a use at each of its calls of the heap.
-    const firsts = toArray(stateScan(isFirst)(emptySet)(raw))
-    const needed = raw.filter((_, k) => firsts[Number(k)])
-    const missing = needed.find(([use, name]) =>
-        !(use === 'constant' ? arenaConsts.includes(name) : arenaFns.includes(name)))
-    if (missing !== undefined) {
-        const [use, name] = missing
-        return error(use === 'constant'
-            ? `the Heap arena has no constant ${name}`
-            : `the Heap arena has no ${name}`)
+    /** The program linked, of what each of its functions uses of the Heap. @type {(found: readonly (readonly (readonly ['call' | 'constant', string])[])[]) => Split<Result<Module, string>>} */
+    const linkedWith = found => {
+        const raw = [
+            ...found.flatMap(x => x),
+            ...(program.constants ?? []).flatMap(([, c]) => heapUses(c.value)),
+        ]
+        // Each use once, in the order of its first: a program has a use at each of its calls of the heap.
+        const firsts = toArray(stateScan(isFirst)(emptySet)(raw))
+        const needed = raw.filter((_, k) => firsts[Number(k)])
+        const missing = needed.find(([use, name]) =>
+            !(use === 'constant' ? arenaConsts.includes(name) : arenaFns.includes(name)))
+        if (missing !== undefined) {
+            const [use, name] = missing
+            return done(error(use === 'constant'
+                ? `the Heap arena has no constant ${name}`
+                : `the Heap arena has no ${name}`))
+        }
+        const copying = heapCopyNames.filter(name => heapModule.exports.includes(name))
+        // The host brackets and every crossing's copy rely on these, whether or not the program names them: an arena
+        // without one would link with no error, and its crossings would copy unchecked.
+        const absent = [...heapKeptNames, 'check'].find(name => !arenaFns.includes(name))
+        if (absent !== undefined) { return done(error(`the Heap arena has no ${absent}`)) }
+        const withoutHeap = program.imports.filter(([k]) => k !== 'Heap')
+        // Arena imports the program lacks (Memory, Metrics, …): keep the
+        // program's entry when present, otherwise take the arena's.
+        const fromArena = heapModule.imports.filter(([k]) =>
+            withoutHeap.find(([j]) => j === k) === undefined)
+        /** @type {Module['imports']} */
+        const imports = [...fromArena, ...withoutHeap]
+        /** The program with what it links of the arena. @type {(m: Pick<Module, 'constants' | 'functions'>) => Split<Result<Module, string>>} */
+        const joined = m => {
+            // The Heap interface's alloc counts new; the arena bodies do not carry that
+            // mark (standalone proofs call alloc for raw addresses). Once the arena's
+            // alloc is linked, a seal of a counted string may take its bits, so the
+            // flag moves with it. A program function already named `heap.alloc` that
+            // stayed because Heap.alloc was never reached must not get the mark.
+            const alloc = linkedHeapName('alloc')
+            const allocReached = needed.some(([use, name]) => use === 'call' && name === 'alloc')
+            /** @type {Module['functions']} */
+            const functions = !allocReached ? m.functions
+                : m.functions.map(([k, f]) => k === alloc
+                    ? /** @type {const} */ ([k, { ...f, counts: /** @type {const} */ ('new') }])
+                    : /** @type {const} */ ([k, f]))
+            // The host calls depth, recover_to, and the root ops. enter, leave,
+            // note_throw, recover, and park stay linked and unexported (C4).
+            /** @type {readonly string[]} */
+            const hostHeap = [...linkedHeapHostNames, ...copying.map(linkedHeapName)]
+                .filter(name => functions.find(([k]) => k === name) !== undefined
+                    && !program.exports.includes(name))
+            return done(ok({
+                imports,
+                defines: /** @type {NonNullable<Module['defines']>} */ (program.defines),
+                ...m,
+                functions,
+                exports: [...program.exports, ...hostHeap],
+            }))
+        }
+        return splitOk(joined, merged({
+            prefix: linkedHeapName,
+            redirect: module => module === 'Heap',
+            // Host brackets call these beside NaNVM enter/leave/recover; keep
+            // them even when the program body never names Heap.root/enter, and
+            // `check`, which a crossing's copy of an IR string reads through.
+            roots: [...heapKeptNames, 'check', ...copying],
+        })(heapModule, program))
     }
-    const copying = heapCopyNames.filter(name => heapModule.exports.includes(name))
-    // The host brackets and every crossing's copy rely on these, whether or not the program names them: an arena
-    // without one would link with no error, and its crossings would copy unchecked.
-    const absent = [...heapKeptNames, 'check'].find(name => !arenaFns.includes(name))
-    if (absent !== undefined) { return error(`the Heap arena has no ${absent}`) }
-    const withoutHeap = program.imports.filter(([k]) => k !== 'Heap')
-    // Arena imports the program lacks (Memory, Metrics, …): keep the
-    // program's entry when present, otherwise take the arena's.
-    const fromArena = heapModule.imports.filter(([k]) =>
-        withoutHeap.find(([j]) => j === k) === undefined)
-    /** @type {Module['imports']} */
-    const imports = [...fromArena, ...withoutHeap]
-    const m = merged({
-        prefix: linkedHeapName,
-        redirect: module => module === 'Heap',
-        // Host brackets call these beside NaNVM enter/leave/recover; keep
-        // them even when the program body never names Heap.root/enter, and
-        // `check`, which a crossing's copy of an IR string reads through.
-        roots: [...heapKeptNames, 'check', ...copying],
-    })(heapModule, program)
-    if (m[0] === 'error') { return m }
-    // The Heap interface's alloc counts new; the arena bodies do not carry that
-    // mark (standalone proofs call alloc for raw addresses). Once the arena's
-    // alloc is linked, a seal of a counted string may take its bits, so the
-    // flag moves with it. A program function already named `heap.alloc` that
-    // stayed because Heap.alloc was never reached must not get the mark.
-    const alloc = linkedHeapName('alloc')
-    const allocReached = needed.some(([use, name]) => use === 'call' && name === 'alloc')
-    /** @type {Module['functions']} */
-    const functions = !allocReached ? m[1].functions
-        : m[1].functions.map(([k, f]) => k === alloc
-            ? /** @type {const} */ ([k, { ...f, counts: /** @type {const} */ ('new') }])
-            : /** @type {const} */ ([k, f]))
-    // The host calls depth, recover_to, and the root ops. enter, leave,
-    // note_throw, recover, and park stay linked and unexported (C4).
-    /** @type {readonly string[]} */
-    const hostHeap = [...linkedHeapHostNames, ...copying.map(linkedHeapName)]
-        .filter(name => functions.find(([k]) => k === name) !== undefined
-            && !program.exports.includes(name))
-    return ok({
-        imports,
-        defines: /** @type {NonNullable<Module['defines']>} */ (program.defines),
-        ...m[1],
-        functions,
-        exports: [...program.exports, ...hostHeap],
-    })
+    return splitMap(([, f]) => heapUses(f.body), program.functions, linkedWith)
 }
+
+/** {@link linkHeapSplit}, one part after another. @type {(heapModule: Module) => (program: Module) => Result<Module, string>} */
+export const linkHeap = heapModule => program => settleSplit(linkHeapSplit(heapModule)(program))
 
 /**
  * Whether `module.name` makes a function of the host's: L0's
@@ -736,58 +770,69 @@ const bracketed = (params, result, target) =>
  * in `leave`, since an entry's result may be a block of the IR heap that
  * only a local holds until the host reads it.
  *
- * @type {(program: Module) => Result<Module, string>}
+ * @type {(program: Module) => Split<Result<Module, string>>}
  */
-export const linkBrackets = program => {
+export const linkBracketsSplit = program => {
     const has = (/** @type {string} */ name) => program.functions.some(([k]) => k === name)
-    if (!has(linkedHeapName('enter')) || !has(linkedHeapName('leave'))) { return ok(program) }
+    if (!has(linkedHeapName('enter')) || !has(linkedHeapName('leave'))) { return done(ok(program)) }
     /** @type {readonly string[]} */
     const hostOnly = [...linkedAnyHostNames, ...linkedHeapHostNames, ...heapCopyNames.map(linkedHeapName)]
     const entries = program.exports.filter(k => !hostOnly.includes(k) && has(k))
     const constantsOf = program.constants ?? []
     const toBody = renamed((module, name, use) =>
         module === 'self' && (use === 'call' || use === 'code') && entries.includes(name) ? bracketBodyName(name) : null)
-    const functions = program.functions.map(([k, f]) => /** @type {const} */ ([k, { ...f, body: toBody(f.body) }]))
-    const constants = constantsOf.map(([k, c]) => /** @type {const} */ ([k, { ...c, value: toBody(c.value) }]))
-    // the code of an export is already its body's (`toBody`), and its bracketed entry is the export itself (Codex P2
-    // on #4564)
-    /** The export whose body `c` is, or `null`. @type {(c: string) => string | null} */
-    const exportOf = c => entries.find(k => bracketBodyName(k) === c) ?? null
-    /** The entry that the host calls for the code `c`. @type {(c: string) => string} */
-    const hostEntry = c => exportOf(c) ?? bracketCodeName(c)
-    const handed = [...functions.flatMap(([, f]) => hostCodes(f.body)), ...constants.flatMap(([, c]) => hostCodes(c.value))]
-        .filter(c => exportOf(c) === null)
-    const codes = handed.filter((c, i) => handed.indexOf(c) === i)
-    const names = [...entries.map(bracketBodyName), ...codes.map(bracketCodeName)]
-    const collide = [...program.functions, ...constantsOf].find(([k]) => names.includes(k))
-    if (collide !== undefined) { return error(`${collide[0]} is already a function or constant of the program`) }
-    /** @type {(t: Term) => Term} */
-    const toEntry = walked(t => {
-        if (t[0] !== 'call') { return t }
-        const [, module, name, args] = t
-        if (isHostMake(module, name) && args[0]?.[0] === 'code') {
-            return call(module, name, [['code', hostEntry(args[0][1])], ...args.slice(1)])
-        }
-        return t
-    })
-    const absent = codes.find(c => !has(c))
-    if (absent !== undefined) { return error(`${absent}: a code that the host calls is no function of the program`) }
-    const moved = functions.flatMap(([k, f]) => {
-        const body = { ...f, body: toEntry(f.body) }
-        return entries.includes(k)
-            ? [/** @type {const} */ ([bracketBodyName(k), body]), /** @type {const} */ ([k, bracketed(f.params, f.result, bracketBodyName(k))])]
-            : [/** @type {const} */ ([k, body])]
-    })
-    const codeEntries = codes.map(c => {
-        const f = /** @type {NonNullable<ReturnType<typeof program.functions.find>>} */ (program.functions.find(([k]) => k === c))
-        return /** @type {const} */ ([bracketCodeName(c), bracketed(f[1].params, f[1].result, c)])
-    })
-    return ok({
-        ...program,
-        constants: constants.map(([k, c]) => /** @type {const} */ ([k, { ...c, value: toEntry(c.value) }])),
-        functions: [...moved, ...codeEntries],
-    })
+    /** The program with its entries, of its functions, each with the codes that it hands the host. @type {(written: readonly (readonly [readonly [string, Fn], readonly string[]])[]) => Split<Result<Module, string>>} */
+    const bracketedOf = written => {
+        const constants = constantsOf.map(([k, c]) => /** @type {const} */ ([k, { ...c, value: toBody(c.value) }]))
+        // the code of an export is already its body's (`toBody`), and its bracketed entry is the export itself (Codex P2
+        // on #4564)
+        /** The export whose body `c` is, or `null`. @type {(c: string) => string | null} */
+        const exportOf = c => entries.find(k => bracketBodyName(k) === c) ?? null
+        /** The entry that the host calls for the code `c`. @type {(c: string) => string} */
+        const hostEntry = c => exportOf(c) ?? bracketCodeName(c)
+        const handed = [...written.flatMap(([, codes]) => codes), ...constants.flatMap(([, c]) => hostCodes(c.value))]
+            .filter(c => exportOf(c) === null)
+        const codes = handed.filter((c, i) => handed.indexOf(c) === i)
+        const names = [...entries.map(bracketBodyName), ...codes.map(bracketCodeName)]
+        const collide = [...program.functions, ...constantsOf].find(([k]) => names.includes(k))
+        if (collide !== undefined) { return done(error(`${collide[0]} is already a function or constant of the program`)) }
+        /** @type {(t: Term) => Term} */
+        const toEntry = walked(t => {
+            if (t[0] !== 'call') { return t }
+            const [, module, name, args] = t
+            if (isHostMake(module, name) && args[0]?.[0] === 'code') {
+                return call(module, name, [['code', hostEntry(args[0][1])], ...args.slice(1)])
+            }
+            return t
+        })
+        const absent = codes.find(c => !has(c))
+        if (absent !== undefined) { return done(error(`${absent}: a code that the host calls is no function of the program`)) }
+        const moved = written.flatMap(([[k, f], makes]) => {
+            const body = makes.length === 0 ? f : { ...f, body: toEntry(f.body) }
+            return entries.includes(k)
+                ? [/** @type {const} */ ([bracketBodyName(k), body]), /** @type {const} */ ([k, bracketed(f.params, f.result, bracketBodyName(k))])]
+                : [/** @type {const} */ ([k, body])]
+        })
+        const codeEntries = codes.map(c => {
+            const f = /** @type {NonNullable<ReturnType<typeof program.functions.find>>} */ (program.functions.find(([k]) => k === c))
+            return /** @type {const} */ ([bracketCodeName(c), bracketed(f[1].params, f[1].result, c)])
+        })
+        return done(ok({
+            ...program,
+            constants: constants.map(([k, c]) => /** @type {const} */ ([k, { ...c, value: toEntry(c.value) }])),
+            functions: [...moved, ...codeEntries],
+        }))
+    }
+    /** A function of the program that calls the bodies of its entries, with the codes that it hands the host. @type {(entry: readonly [string, Fn]) => readonly [readonly [string, Fn], readonly string[]]} */
+    const writtenOf = ([k, f]) => {
+        const body = toBody(f.body)
+        return [[k, { ...f, body }], hostCodes(body)]
+    }
+    return splitMap(writtenOf, program.functions, bracketedOf)
 }
+
+/** {@link linkBracketsSplit}, one part after another. @type {(program: Module) => Result<Module, string>} */
+export const linkBrackets = program => settleSplit(linkBracketsSplit(program))
 
 /** The import name of a host function of a linked program. @type {(module: string, name: string) => string} */
 const hostRow = (module, name) => hostRename.find(([m, n]) => m === module && n === name)?.[2] ?? name
