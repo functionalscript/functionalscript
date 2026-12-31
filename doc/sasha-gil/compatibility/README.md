@@ -149,7 +149,7 @@ Built-ins agree everywhere they compile: `function max() { [native code] }`.
 
 ### 3.6 `**` of two numbers
 
-- **Status:** **Waits for Sergey** for the compiler: whether `fjs compile` writes the same file on every engine. Note only until then. Decided for the IR: the platform's `pow` (Sasha, December 22, [host contract][hostc]). No specification page says that `**` is approximate.
+- **Status:** **Waits for Sergey** for the compiler: whether `fjs compile` writes the same file on every engine. Until he answers, the compiler follows our recommendation, which is that it does. Decided for the IR: the platform's `pow` (Sasha, December 22, [host contract][hostc]). No specification page says that `**` is approximate.
 - **Seen in:** between engines, and inside one code output.
 
 ```js
@@ -165,10 +165,7 @@ export default [power(1.1), lg(47.62)];
 | source, Bun | `2.593742460100002` | `2.593742460100002` |
 | code output made on Node, run on Bun | `2.5937424601000023` | `2.593742460100002` |
 
-ECMAScript leaves the result approximate. The compiler takes `**` from the engine it runs on, so:
-
-- one compiled module gives two answers for one call when it runs on another engine;
-- `fjs compile` writes different files on Node and on Bun: `export default 2.5937424601000023` against `2.593742460100002`.
+ECMAScript leaves the result approximate. The compiler evaluates `**` with [its own body][pow], the number nearest to the exact power, so the file it writes is the same on every engine. A `**` that stays in a function uses the engine's, so one compiled module gives two answers for one call when it runs on another engine.
 
 `10 ** 308` is `1e+308` on Node and `1.0000000000000006e+308` on Bun. Sergey was asked on December 29 whether `fjs compile` must write the same file on every engine. No answer is recorded yet.
 
@@ -419,6 +416,7 @@ So that the list above can be read as complete for what was tried:
 [sorted]: ../../../fjs/js/prototype/todo/to-sorted-inconsistent-comparator.md
 [hostc]: ../ir/host-contract.md
 [irref]: ../ir/refusals.md
+[pow]: ../../../fjs/types/number/pow/module.f.js
 [pr4953]: https://github.com/functionalscript/functionalscript/pull/4953
 [pr5120]: https://github.com/functionalscript/functionalscript/pull/5120
 [manifesto]: ../../plan/manifesto.md
