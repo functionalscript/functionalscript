@@ -210,15 +210,15 @@ export const proof = {
         // order where two are refused, a leaf before a container before the
         // container's own
         refused: () => {
-            assertEq(jsonRefused(undefined), 'no JSON spelling for undefined')
-            assertEq(jsonRefused([1, undefined]), 'no JSON spelling for undefined')
-            assertEq(jsonRefused({ a: undefined }), 'no JSON spelling for undefined')
-            assertEq(jsonRefused(42n), 'no JSON spelling for 42n')
-            assertEq(jsonRefused([NaN]), 'no JSON spelling for NaN')
-            assertEq(jsonRefused({ a: -Infinity }), 'no JSON spelling for -Infinity')
-            assertEq(jsonRefused([undefined, [1n]]), 'no JSON spelling for undefined')
-            assertEq(jsonRefused([[1n], undefined]), 'no JSON spelling for 1n')
-            assertEq(jsonRefused({ a: { b: 1n }, c: undefined }), 'no JSON spelling for 1n')
+            assertEq(jsonRefused(undefined), 'JSON cannot hold undefined; use `null`, or leave the property out')
+            assertEq(jsonRefused([1, undefined]), 'JSON cannot hold undefined; use `null`, or leave the property out')
+            assertEq(jsonRefused({ a: undefined }), 'JSON cannot hold undefined; use `null`, or leave the property out')
+            assertEq(jsonRefused(42n), 'JSON cannot hold 42n; convert it with `Number(…)` or `String(…)`')
+            assertEq(jsonRefused([NaN]), 'JSON cannot hold NaN; use `null` or a string')
+            assertEq(jsonRefused({ a: -Infinity }), 'JSON cannot hold -Infinity; use `null` or a string')
+            assertEq(jsonRefused([undefined, [1n]]), 'JSON cannot hold undefined; use `null`, or leave the property out')
+            assertEq(jsonRefused([[1n], undefined]), 'JSON cannot hold 1n; convert it with `Number(…)` or `String(…)`')
+            assertEq(jsonRefused({ a: { b: 1n }, c: undefined }), 'JSON cannot hold 1n; convert it with `Number(…)` or `String(…)`')
             // Functions remain refused through the JSON entry point too.
             assertEq(jsonRefused(() => 1), 'a function is not a DataJS value')
             assertEq(jsonRefused({ a: { b: () => 1 } }), 'a function is not a DataJS value')
@@ -230,9 +230,9 @@ export const proof = {
         // doublings before a refused sibling are not unfolded first. Neither
         // would return within the proof's lifetime over the tree.
         refusedOverTheGraph: () => {
-            assertEq(jsonRefused(doubled(undefined, 40)), 'no JSON spelling for undefined')
-            assertEq(jsonRefused([doubled(1, 22), undefined]), 'no JSON spelling for undefined')
-            assertEq(jsonRefused({ a: doubled(1, 22), b: 2n, c: undefined }), 'no JSON spelling for 2n')
+            assertEq(jsonRefused(doubled(undefined, 40)), 'JSON cannot hold undefined; use `null`, or leave the property out')
+            assertEq(jsonRefused([doubled(1, 22), undefined]), 'JSON cannot hold undefined; use `null`, or leave the property out')
+            assertEq(jsonRefused({ a: doubled(1, 22), b: 2n, c: undefined }), 'JSON cannot hold 2n; convert it with `Number(…)` or `String(…)`')
         },
     },
     // The document denotes the graph it was written from, sharing included.

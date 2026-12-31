@@ -1225,7 +1225,12 @@ export const spreadObject = (lowerValue, scope, entries) => {
 }
 
 /** What is left of `left` once each array among the parts of `x` takes one, below 0 once the parts pass it. @type {(left: number, x: unknown) => number} */
-const nodesLeft = (left, x) => left < 0 || !(x instanceof Array) ? left : x.reduce((l, y) => nodesLeft(l, y), left - 1)
+const nodesLeft = (left, x) => {
+    if (left < 0 || !(x instanceof Array)) { return left }
+    let l = left - 1
+    for (const y of x) { l = nodesLeft(l, y) }
+    return l
+}
 
 /**
  * Whether a term has more than `limit` nodes, each array among its parts

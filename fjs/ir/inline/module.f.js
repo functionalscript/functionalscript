@@ -55,12 +55,12 @@
  * @import { _Expand, _Hooks, _Names, _Pass, _TypedNames, _Write, _Written } from './private.ts'
  */
 
-import { assertNotNullish } from '../../asserts/module.f.js'
 import { at, fromEntries } from '../../types/ordered_map/module.f.js'
 import { error, ok } from '../../types/result/module.f.js'
 import { contains, fromValues } from '../../types/string_set/module.f.js'
 import { checkPlain } from '../check/module.f.js'
-import { block, collectTyped, equal, freshName, get, inside, interfacesOf, isCopy, isOwn, leaves } from '../module.f.js'
+import { block, collectTyped, equal, freshName, get, inside, isOwn, leaves } from '../module.f.js'
+import { definitionOf, isCounted, moduleView } from '../view/module.f.js'
 
 // names
 
@@ -314,13 +314,9 @@ export const inline = m => {
     const inlined = name => at(name)(always)
     /** Whether the pass copies the function at each of its calls. @type {(name: string) => boolean} */
     const copied = name => inlined(name) !== null
-    const imports = interfacesOf(m)
+    const view = moduleView(m)
     /** Whether a type is a linear sealed type: one that names no `dup`, with a variant that is not copy. @type {(t: Type) => boolean} */
-    const linear = t => {
-        if (t[0] !== 'sealed') { return false }
-        const def = assertNotNullish(assertNotNullish(imports.find(([k]) => k === t[1]))[1].types.find(([k]) => k === t[2]))[1]
-        return def.dup === undefined && !isCopy(def, t)
-    }
+    const linear = t => isCounted(view, t) && definitionOf(view, t).dup === undefined
     // Only what the module keeps is written, with the copies that it holds: a function inlined everywhere goes, unread.
     const kept = functions.filter(([k]) => !copied(k) || m.exports.includes(k))
     const why = [...kept.map(([, f]) => f.body), ...constants.map(([, c]) => c.value)].map(uncopied(inlined, linear)).find(x => x !== null)

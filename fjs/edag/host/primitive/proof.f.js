@@ -15,6 +15,8 @@ export const proof = /** @type {const} */ ({
     unary: () => {
         same(assertOk(unary['+']('2')), 2)
         same(assertOk(unary['+'](undefined)), NaN)
+        // Bun's own conversion of this one answers 3453997556048239600
+        same(assertOk(unary['+']('0x2fef107a27529ad0')), 3_453_997_556_048_239_000)
         same(assertOk(unary['+'](null)), 0)
         same(assertError(unary['+'](1n)), undefined)
         same(assertOk(unary['-'](0)), -0)
@@ -91,6 +93,8 @@ export const proof = /** @type {const} */ ({
             [undefined, undefined, false, false, false, false],
             [NaN, NaN, false, false, false, false],
             [1n, 'x', false, false, false, false],
+            ['0x2fef107a27529ad0', 3_453_997_556_048_239_000, false, true, false, true],
+            [3_453_997_556_048_239_000, '0x2fef107a27529ad0', false, true, false, true],
         ]
         for (const [a, b, lt, le, gt, ge] of cases) {
             assertEq(assertOk(relational['<'](a, b)), lt)

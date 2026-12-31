@@ -32,8 +32,8 @@
  *   on whose item is the value by `===`, or -1, as a float.
  * - **`stringToNumber` takes a string and answers a float**, the number its
  *   text spells, and **`stringToBigInt`** the bigint, of which a program's
- *   bigint literal is made (which may fail past NaNVM's size limit). **`bigintToString` takes a bigint and answers an owned
- *   string**, its decimal spelling. Both join with L1's coercions.
+ *   bigint literal is made (which may fail past NaNVM's size limit). **`bigintToString` takes a bigint and an integral
+ *   radix from 2 to 36, as a float, and answers an owned string**, its spelling in the radix. Both join with L1's coercions.
  * - **Bigint arithmetic** takes and answers bigints: `bigintAdd`,
  *   `bigintSubtract`, `bigintMultiply`, `bigintShiftRight`, `bigintAnd`,
  *   `bigintOr`, `bigintXor` and `bigintNot` (which may fail past NaNVM's size limit),
@@ -86,7 +86,7 @@ export const native = {
         ['stringBefore', signature([['a', string], ['b', string]], bool)],
         ['arrayIndexOf', signature([['a', array], ['x', sought], ['from', f64]], f64)],
         ['stringToBigInt', mayFail(signature([['s', string]], bigint))],
-        ['bigintToString', signature([['b', bigint]], string)],
+        ['bigintToString', signature([['b', bigint], ['r', f64]], string)],
         ['bigintAdd', mayFail(signature(big2, bigint))],
         ['bigintSubtract', mayFail(signature(big2, bigint))],
         ['bigintMultiply', mayFail(signature(big2, bigint))],

@@ -13,7 +13,9 @@ const isUnit = name => name.endsWith('.c')
 /**
  * The `Makefile` for the files `names`. `make` builds `program`, with the
  * units optimized together (LTO); `make LTO=` leaves that out, `CC` picks
- * the compiler, gcc or clang, and `CFLAGS` replaces `-O2`. `make pgo
+ * the compiler, gcc or clang, and `CFLAGS` replaces `-O2`. On Linux the
+ * program then runs once, to keep its constants in its own file
+ * ([image.h](../image.h)); `make IMAGE=` leaves that out. `make pgo
  * PGO_ARGS='...'` builds a program that counts what it runs, runs it with
  * those arguments, and builds `program` again, optimized for that.
  *
@@ -27,6 +29,10 @@ export const makefile = names => [
     '# Where the memory of the program begins, a constant that x86-64 has room for in each access: Linux keeps the 4 GiB from',
     '# 1 GiB on free. `make BASE=` lets the system pick a place, as elsewhere, and as the address sanitizer needs.',
     'BASE = $(if $(filter Linux-x86_64,$(shell uname -s)-$(shell uname -m)),-DFJSM_BASE=0x40000000)',
+    '# Whether the program keeps its constants, made once here, at the end of its file, in place of making them at each start',
+    '# (image.h): on Linux. `make IMAGE=` leaves that out, as a build for another machine does by itself, since the program does',
+    '# not run here.',
+    'IMAGE = $(filter Linux,$(shell uname -s))',
     '# What the build that counts and the one after it add, which `pgo` sets.',
     'PROFILE =',
     'comma := ,',
@@ -39,6 +45,7 @@ export const makefile = names => [
     '',
     'program: $(OBJECTS)',
     '\t$(CC) $(FLAGS) $(PROFILE_LINK) $(OBJECTS) -o $@ -lm -lpthread',
+    '\t$(if $(IMAGE),if FJS_IMAGE=$@.image ./$@ 2>/dev/null; then mv $@.image $@; else rm -f $@.image; fi)',
     '',
     '%.o: %.c $(HEADERS)',
     '\t$(CC) -std=gnu11 -ffp-contract=off -w $(BASE) $(FLAGS) -I. -c $< -o $@',

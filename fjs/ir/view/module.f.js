@@ -16,7 +16,7 @@
  */
 
 import { assertNotNullish } from '../../asserts/module.f.js'
-import { at, fromEntries } from '../../types/ordered_map/module.f.js'
+import { fromEntries, lookup } from '../../types/ordered_map/module.f.js'
 import { interfacesOf, isCopy } from '../module.f.js'
 
 /** What an interface says of its types and its functions, by their names. @type {(i: Interface) => InterfaceView} */
@@ -29,11 +29,11 @@ export const moduleView = m => ({
 })
 
 /** What the interface of a sealed type says of it. @type {(view: View, t: Sealed) => SealedDef} */
-export const definitionOf = ({ imports }, [, module, name]) => assertNotNullish(at(name)(assertNotNullish(at(module)(imports)).definitions))
+export const definitionOf = ({ imports }, [, module, name]) => assertNotNullish(lookup(name, assertNotNullish(lookup(module, imports)).definitions))
 
 /** The signature of a function that a call names, `self` for one of the module's own. @type {(view: View, module: string, name: string) => Signature} */
 export const signatureOf = ({ functions, imports }, module, name) =>
-    assertNotNullish(at(name)(module === 'self' ? functions : assertNotNullish(at(module)(imports)).signatures))
+    assertNotNullish(lookup(name, module === 'self' ? functions : assertNotNullish(lookup(module, imports)).signatures))
 
 /**
  * Whether a type is counted: sealed, and not copy, so that a value of it is

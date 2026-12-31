@@ -61,7 +61,7 @@ export const proof = {
         const shared = unwrap(tryParse('const $0=[1];export default {"a":$0,"b":$0};'))
         assertEq(unwrap(tryJsonStringify(shared)), '{"a":[1],"b":[1]}')
         assertEq(concat(unwrap(tryJsonSerialize(shared))), '{"a":[1],"b":[1]}')
-        assertEq(tryJsonStringify(graph)[1], 'no JSON spelling for 1n')
+        assertEq(tryJsonStringify(graph)[1], 'JSON cannot hold 1n; convert it with `Number(…)` or `String(…)`')
     },
     // Each side refuses rather than approximating.
     refused: {

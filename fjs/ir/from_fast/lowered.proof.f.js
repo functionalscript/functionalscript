@@ -13,6 +13,16 @@ import { definedBy, f64, signature } from '../module.f.js'
 import { programRuntime } from './stand_in.f.js'
 import { anyTwo, only, over, ownGet, program, refusedProgram } from './program.proof.f.js'
 
+/** The text of the constant `k` of a module, which holds the bigint `digits`. @type {(k: number, digits: string) => string} */
+const big = (k, digits) => [
+    `const #n${k}: any.only(bigint) =`,
+    `    let root.#n${k} = Any.stringToBigInt("${digits}")`,
+    `    let rooted.#n${k} = Any.root_constant(root.#n${k})`,
+    `    root.#n${k}`,
+    '',
+    '',
+].join('\n')
+
 export const proof = {
     // Slice 11a: an untyped program, each export of `any` alone, whose
     // operators of `any` call L1, which links into the same module.
@@ -98,11 +108,11 @@ export const proof = {
             '',
         ].join('\n'))
         // `String` and a template literal of a bigint literal are L1's `toString` of its value.
-        assertEq(program('export const f = () => String(1n)'), 'fn f() -> any =\n    l1.toString(Any.stringToBigInt("1"))\n\nfn l1.toString(v: any) -> any =\n    v\n\nexport f\n')
+        assertEq(program('export const f = () => String(1n)'), big(0, '1') + 'fn f() -> any =\n    l1.toString(self.#n0)\n\nfn l1.toString(v: any) -> any =\n    v\n\nexport f\n')
         // A bigint wider than ±2^53 is L1's to convert, which rounds it.
-        assertEq(program('export const f = () => Number(9007199254740993n)'), [
+        assertEq(program('export const f = () => Number(9007199254740993n)'), big(0, '9007199254740993') + [
             'fn f() -> any =',
-            '    let #i0.x = l1.number(Any.stringToBigInt("9007199254740993"))',
+            '    let #i0.x = l1.number(self.#n0)',
             '    seal(any.only(number), to_bits(canon(#i0.x)))',
             '',
             'fn l1.number(v: any) -> f64 =',
@@ -867,35 +877,37 @@ export const proof = {
             'export f',
             '',
         ].join('\n'))
-        // A bigint literal in a program is a value of `any` that L1's native row makes of its decimal text, a wide one and a negative one too.
-        assertEq(program('export const f = () => 1n'), [
+        // A bigint literal in a program is a constant of the module, a value of `any` that L1's native row makes of its decimal text once, a wide one and a negative one too.
+        assertEq(program('export const f = () => 1n'), big(0, '1') + [
             'fn f() -> any =',
-            '    Any.stringToBigInt("1")',
+            '    self.#n0',
             '',
             'export f',
             '',
         ].join('\n'))
-        assertEq(program('export const f = () => [-18446744073709551616n, -1n]'), [
+        assertEq(program('export const f = () => [-18446744073709551616n, -1n]'), big(0, '-18446744073709551616') + big(1, '-1') + [
             'fn f() -> any =',
-            '    let #0 = Any.stringToBigInt("-18446744073709551616")',
-            '    Any.array_of_2(#0, Any.stringToBigInt("-1"))',
+            '    let #0 = self.#n0',
+            '    Any.array_of_2(#0, self.#n1)',
             '',
             'export f',
             '',
         ].join('\n'))
         // Arithmetic of bigint literals is L1's, as of any other bigint: the IR's answer would be of a range that `any` boxes in no way.
-        assertEq(program('export const f = () => (1n + 2n)').includes('l1.add(Any.stringToBigInt("1"), Any.stringToBigInt("2"))'), true)
+        assertEq(program('export const f = () => (1n + 2n)').includes('l1.add(self.#n0, self.#n1)'), true)
         assertOk(over({}, 'const abs = a => a >= 0n ? a : -a\nexport const f = () => [abs(10n), abs(-10n)]', programRuntime))
         // a constant's read stays where it is boxed, so the constant and its `init`, which may throw, are kept
-        assertEq(program('const k = null.length ? 3n : 3n\nexport const f = a => [k, ...a]').includes('if eq(self.#c0, 3) then Any.stringToBigInt("3") else Any.stringToBigInt("3")'), true)
-        // Two equal bigint arms merge as one integer type, and each arm is boxed where it answers.
-        assertEq(program('export const f = a => a ? 1n : 1n').split('Any.stringToBigInt("1")').length, 3)
+        assertEq(program('const k = null.length ? 3n : 3n\nexport const f = a => [k, ...a]').includes('if eq(self.#c0, 3) then self.#n0 else self.#n0'), true)
+        // Two equal bigint arms merge as one integer type, and each arm reads the one constant.
+        const arms = program('export const f = a => a ? 1n : 1n')
+        assertEq(arms.split('Any.stringToBigInt("1")').length, 2)
+        assertEq(arms.split('self.#n0').length, 3)
         // A constant that `init` computes is read as itself, so a throw in it is kept.
         assertEq(program('export const g = () => { throw "x" }\nconst k = g()\nexport const f = () => [k]').includes('self.#c0'), true)
         // A constant of a bigint literal is read as the literal, which is boxed, and the negation of a sum is L1's.
-        assertEq(program('const k = 1n\nexport const f = () => [k]'), [
+        assertEq(program('const k = 1n\nexport const f = () => [k]'), big(0, '1') + [
             'fn f() -> any =',
-            '    Any.array_of_1(Any.stringToBigInt("1"))',
+            '    Any.array_of_1(self.#n0)',
             '',
             'export f',
             '',
@@ -905,9 +917,9 @@ export const proof = {
         assertEq(refusedProgram('export const f = a => ({ a: 1 }).b'), 'f: { a: f64c } has no field b')
         assertEq(refusedProgram('export const f = a => ({ a: 1 }).b ? a : 1'), 'f: { a: f64c } has no field b')
         assertEq(refusedProgram('export const g = a => a\nexport const f = a => g(({ a: 1 }).b)'), 'f: { a: f64c } has no field b')
-        assertEq(program('export const g = a => a\nexport const f = a => g(1n)'), [
+        assertEq(program('export const g = a => a\nexport const f = a => g(1n)'), big(0, '1') + [
             'fn f(p0: any) -> any =',
-            '    g(Any.stringToBigInt("1"))',
+            '    g(self.#n0)',
             '',
             'fn g(p0: any) -> any =',
             '    p0',

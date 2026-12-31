@@ -451,7 +451,7 @@ export const proof = {
         values: () => {
             assertEq(compileSource('export const a=5; export default 7;')('output.json'), '7')
             assertEq(compileSource('export const a=5;')('output.data.js'), 'export default undefined;')
-            assertEq(jsonRefused('export const a=5;'), 'output.json - error: no JSON spelling for undefined')
+            assertEq(jsonRefused('export const a=5;'), 'output.json - error: the module has no `export default`, or it is `undefined`, which JSON cannot hold')
             assertEq(compileSource('export const a=[]; export default a;')('output.json'), '[]')
             assertEq(compileSource('const x=[]; export const a=[x,x]; export default 7;')('output.json'), '7')
             assertEq(compileSource('export const a=[]; export default [a,a];')('output.json'), '[[],[]]')
@@ -1539,7 +1539,7 @@ export const proof = {
             assert(refused.includes('Refused:</p><pre data-result="error">unexpected end: the `{` at 1:16 is not closed</pre>'), refused)
             assert(!refused.includes(' - error:'), refused)
             const unsupported = htmlToString(demo.view(nextDemo(demo.init, { kind: 'input', name: 'compiler', value: 'export default undefined;' })))
-            assert(unsupported.includes('Refused:</p><pre data-result="error">no JSON spelling for undefined</pre>'), unsupported)
+            assert(unsupported.includes('Refused:</p><pre data-result="error">the module has no `export default`, or it is `undefined`, which JSON cannot hold</pre>'), unsupported)
             assert(!unsupported.includes(' - error:'), unsupported)
         },
         caughtFailures: () => {
@@ -1629,8 +1629,8 @@ export const proof = {
             assertEq(textOfResult(nextDemo(inLib, { kind: 'input', name: 'file:lib', value: 'x' }).panes[0]), '7')
             // an output's refusal reads as before, whatever the program's files are named
             const undefinedOut = nextDemo(demo.init, { kind: 'input', name: 'compiler', value: 'export default undefined;' })
-            assertEq(undefinedOut.panes[0][1], 'no JSON spelling for undefined')
-            assertEq(nextDemo(undefinedOut, { kind: 'input', name: 'file:output.json', value: 'x' }).panes[0][1], 'no JSON spelling for undefined')
+            assertEq(undefinedOut.panes[0][1], 'the module has no `export default`, or it is `undefined`, which JSON cannot hold')
+            assertEq(nextDemo(undefinedOut, { kind: 'input', name: 'file:output.json', value: 'x' }).panes[0][1], 'the module has no `export default`, or it is `undefined`, which JSON cannot hold')
             // a dependency's initialization failure names the file
             const throwing = nextDemo(nextDemo(demo.init, { kind: 'input', name: 'compiler', value: 'import b from "./b.f.js";\nexport default b;' }),
                 { kind: 'input', name: 'file:b.f.js', value: 'export default 1 + undefined.x;' })

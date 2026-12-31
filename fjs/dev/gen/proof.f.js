@@ -111,7 +111,7 @@ const root = {
             },
             'fjsrs': { 'module.f.js': [utf8('export const main = () => 0;')] },
         },
-        'ir': { 'c': { 'host': Object.fromEntries(['host.h', 'effects.h', 'copies.h', 'host.c', 'effects.c', 'copies.c', 'main.c'].map(name => [name, [utf8(name)]])) } },
+        'ir': { 'c': { 'host': Object.fromEntries(['host.h', 'effects.h', 'copies.h', 'image.h', 'host.c', 'effects.c', 'copies.c', 'image.c', 'main.c'].map(name => [name, [utf8(name)]])) } },
         'wasm': { 'runtime': { 'l1': { 'module.f.js': [utf8('export const f = v => v')], 'error': { 'module.f.js': [utf8("export const error = { a: 'A' }")] }, 'case': { 'ucd': {
             'UnicodeData.txt': [utf8('0041;A;Lu;0;L;;;;;N;;;;0061;\n0061;a;Ll;0;L;;;;;N;;;0041;;0041\n')],
             'SpecialCasing.txt': [utf8('# SpecialCasing-17.0.0.txt\n00DF; 00DF; 0053 0073; 0053 0053;\n')],
