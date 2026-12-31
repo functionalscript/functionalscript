@@ -168,6 +168,9 @@ the work were told.
 
 ## Open questions
 
+How other systems answer the same questions is in
+[type-guarantees-compared.md](./type-guarantees-compared.md).
+
 1. **Four grounds, and these names?** A fifth was considered and dropped:
    "built so" is proven, given the relations of the interface.
 2. **Where a sampled fact lives in the IR** (finding 1): a shape of its
