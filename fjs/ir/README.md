@@ -310,7 +310,7 @@ it calls itself or, in a program, passes the size that
 `runtime.inlineLimit` sets, if it is given. A function used as a value is
 lifted to a function of its own, with a frame of what it captures. An
 analysis named
-[D1](./from_fast/d1/module.f.js) decides which object literals of a program
+[D1](./from_fast/d1/bodies/module.f.js) decides which object literals of a program
 may stay products and which must be objects.
 
 A program is then linked, by
