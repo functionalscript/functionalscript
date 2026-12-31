@@ -14,9 +14,29 @@ import type { NextStep, Transducer } from '../../types/function/operator/types.t
 export type V8 = FixedArray<8, bigint>
 
 /**
- * 16-word SHA-2 message schedule chunk.
+ * 16-word SHA-2 message schedule chunk, of words `W`.
  */
-export type V16 = FixedArray<16, bigint>
+export type V16<W> = FixedArray<16, W>
+
+/**
+ * The words that a SHA-2 compression works on: `2 ** logBitLen` bits each,
+ * held as `W`, `number` or `bigint`. The hash value and the block are
+ * `bigint`s whichever it is.
+ *
+ * `t1` and `t2` are the two sums of a round, from the state's words, the
+ * round's constant and its message word, and `wi` the next word of the
+ * schedule; see RFC 6234 sections 5 and 6. `add` and `wi` answer an
+ * unsigned word; `t1` and `t2` answer what `add` takes, a sum not wrapped yet.
+ */
+export type Words<W> = {
+    readonly logBitLen: bigint
+    readonly word: (x: bigint) => W
+    readonly uint: (x: W) => bigint
+    readonly add: (x: W, y: W) => W
+    readonly t1: (e: W, f: W, g: W, h: W, k: W, w: W) => W
+    readonly t2: (a: W, b: W, c: W) => W
+    readonly wi: (a0: W, a1: W, a2: W, a3: W) => W
+}
 
 /**
  * The state of a hash built on the Merkle–Damgård framing SHA-1 and

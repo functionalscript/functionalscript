@@ -108,9 +108,9 @@ The body reads its own name, so that a read of the empty map answers the
 empty map, which is why only a `const` declaration can be it. `WeakMap`, the
 captured `let` and the assignments are admitted in this function alone: a
 function that departs from it by a step is an ordinary one, in which `new` is
-refused as everywhere. `WeakMap` is no reserved
-word, so where a scope binds it the function is an ordinary one too. The
-mutation is not observable.
+refused as everywhere. No scope may bind `WeakMap`
+([names](../../bindings/constants/README.md#names)), so the word is always the
+global. The mutation is not observable.
 
 Once recognized it is a function like any other: a value of `length` `2`,
 `typeof` `"function"`, a new one wherever the declaration is written, and

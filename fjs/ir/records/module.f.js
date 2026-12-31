@@ -74,6 +74,7 @@
  * @import { List } from '../../types/list/types.ts'
  * @import { Entry, OrderedMap } from '../../types/ordered_map/types.ts'
  * @import { StringSet } from '../../types/string_set/types.ts'
+ * @import { Split } from '../split/types.ts'
  * @import { Fn, Match, Module, Term, Type } from '../types.ts'
  * @import { _Env, _Fact, _Label, _Local, _Site, _Source, _Split } from './private.ts'
  */
@@ -84,7 +85,8 @@ import { concat, map, reverse } from '../../types/list/module.f.js'
 import { at, entries, fromEntries, setReplace } from '../../types/ordered_map/module.f.js'
 import { contains, empty as noNames, fromValues as stringSet, set as add, values as names } from '../../types/string_set/module.f.js'
 import { any } from '../l0/module.f.js'
-import { collect, freshName } from '../module.f.js'
+import { binders, collect, freshName } from '../module.f.js'
+import { done, settleSplit, splitMap } from '../split/module.f.js'
 
 /** @type {_Env} */
 const top = { locals: [], labels: [] }
@@ -238,11 +240,8 @@ const movable = widens => values => values.filter(x => {
 /** A key or a name as a part of a new name: `\\`, `.` and `/` escaped. @type {(k: string) => string} */
 const escape = k => k.replaceAll('\\', '\\\\').replaceAll('.', '\\.').replaceAll('/', '\\/')
 
-/** The names that a term binds. @type {(t: Term) => readonly string[]} */
-const binders = collect(t => t[0] === 'let' ? [t[1]]
-    : t[0] === 'loop' ? t[2].map(([k]) => k)
-    : t[0] === 'match' ? t[2].flatMap(([, binder]) => binder === null ? [] : [binder])
-    : [])
+/** The names of the locals that a term binds. @type {(t: Term) => readonly string[]} */
+const bound = collect(binders)
 
 /** The keys of an object. @type {(site: _Site) => readonly string[]} */
 const keysOf = site => site.map(([k]) => k)
@@ -872,7 +871,7 @@ const once = (get, widens) => f => {
     const params = f.params.map(([k]) => /** @type {_Fact} */ (['local', `param/${k}`, 'other']))
     const split = solve([...params, ...fs, ...from.map(s => /** @type {_Fact} */ (['escape', s]))])
     if (split.locals.length === 0 && split.reads.length === 0) { return f }
-    const existing = [...f.params.map(([k]) => k), ...binders(f.body)]
+    const existing = [...f.params.map(([k]) => k), ...bound(f.body)]
     // `return` is always open; each wrap also avoids labels inside its term
     const taken = [...labelsOf(f.body), 'return']
     // parameters of full `any` already answer get; do not wrap their gets
@@ -906,9 +905,12 @@ const settled = get => {
  * functions: each function's body with the objects that it only reads back
  * split into locals.
  *
- * @type {(get: string) => (m: Module) => Module}
+ * @type {(get: string) => (m: Module) => Split<Module>}
  */
-export const records = get => m => ({
-    ...m,
-    functions: m.functions.map(([name, f]) => /** @type {const} */ ([name, settled(get)(f)])),
-})
+export const recordsSplit = get => {
+    const settledOf = settled(get)
+    return m => splitMap(([name, f]) => /** @type {const} */ ([name, settledOf(f)]), m.functions, functions => done({ ...m, functions }))
+}
+
+/** {@link recordsSplit}, one part after another. @type {(get: string) => (m: Module) => Module} */
+export const records = get => m => settleSplit(recordsSplit(get)(m))

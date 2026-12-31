@@ -940,8 +940,9 @@ const toPrecisionCases = [
 /**
  * `toString()` on every type, a function's the writer's text and so a
  * `host` case (see `FunctionValue`). A radix on a number or a bigint is read from `2` to
- * `36`; the digits of a fraction in another radix stay a `rust` gap, since
- * ECMAScript leaves them to the engine.
+ * `36`; ECMAScript leaves the digits to the engine, so what every executor
+ * of the language answers is a `host` case where an engine may differ: an
+ * integer above `2 ** 53` is exact, and a fraction is refused.
  *
  * @type {readonly MethodCase[]}
  */
@@ -966,7 +967,8 @@ const toStringCases = [
     { name: 'radixOne', args: [255, 1], expected: throws },
     { name: 'radixThirtySeven', args: [255, 37], expected: throws },
     { name: 'radixOutOfRangeOnNan', args: [NaN, 37], expected: throws },
-    { name: 'radixFraction', args: [0.5, 2], expected: '0.1', rust: 'the digits of a fraction in another radix are the engine\'s' },
+    { name: 'radixExactInteger', args: [1e21, 36], expected: '5v1j4f4ds79m9s', host: 'V8 loses the low digits' },
+    { name: 'radixFraction', args: [0.5, 2], expected: throws, host: 'an engine answers digits of its own' },
     { name: 'bigintRadix', args: [255n, 16], expected: 'ff' },
     { name: 'bigintNegativeRadix', args: [-255n, 36], expected: '-73' },
     { name: 'bigintRadixTen', args: [10n, undefined], expected: '10' },

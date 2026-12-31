@@ -80,11 +80,12 @@ Fixes discovered while preparing a release belong in their own pull request.
 Before merging:
 
 - [ ] CI is green.
-- [ ] `package.json`'s `engines.node`, the root `package-lock.json` engine
-      metadata and `.node-version` all equal the exact `node` pin in
-      [`fjs/ci/config/module.f.js`](../fjs/ci/config/module.f.js), and the
-      generated publishing workflow uses that pin. These gate what ships: a
-      mismatch is fixed first, in its own pull request, through
+- [ ] `.node-version` equals the exact `node` pin in
+      [`fjs/ci/config/module.f.js`](../fjs/ci/config/module.f.js), the generated
+      publishing workflow uses that pin, and `package.json`'s `engines.node`,
+      copied to the root `package-lock.json`, is a range that includes it.
+      These gate what ships: a mismatch is fixed first, in its own pull request,
+      through
       [the version-update acceptance procedure](../fjs/ci/update-versions.md).
 - [ ] For a regular release, every urgent release-line fix is present in `main`,
       adapted if necessary so upgrading preserves it; urgent-fix pull requests

@@ -33,6 +33,7 @@
 
 import { at, fromEntries } from '../../types/ordered_map/module.f.js'
 import { testsKind } from '../check/order/module.f.js'
+import { mapTyped } from '../module.f.js'
 import { done, settleSplit, splitMap } from '../split/module.f.js'
 
 /** The operators that only compute: none traps, and none gives a value up. @type {readonly OpName[]} */
@@ -55,13 +56,10 @@ const without = guarded => {
         switch (t[0]) {
             case 'lit': case 'get': { return [x, true] }
             case 'constant': { return [x, t[1] !== 'self' || at(t[2])(guarded) === null] }
-            case 'let': { return [[type, ['let', t[1], term(t[2]), term(t[3])]], false] }
             case 'op': {
                 const args = t[2].map(f)
                 return [[type, ['op', t[1], args.map(([a]) => a)]], computing.includes(t[1]) && args.every(([, c]) => c)]
             }
-            case 'call': { return [[type, ['call', t[1], t[2], t[3].map(term)]], false] }
-            case 'call_ref': { return [[type, ['call_ref', term(t[1]), t[2].map(term)]], false] }
             case 'make': {
                 const fields = t[1].map(([k, v]) => /** @type {const} */ ([k, f(v)]))
                 return [[type, ['make', fields.map(([k, [v]]) => /** @type {const} */ ([k, v]))]], fields.every(([, [, c]]) => c)]
@@ -88,10 +86,7 @@ const without = guarded => {
                     pure && arms.every(([, , [, a]]) => a),
                 ]
             }
-            case 'block': { return [[type, ['block', t[1], t[2], term(t[3])]], false] }
-            case 'loop': { return [[type, ['loop', t[1], t[2].map(([k, p, first]) => /** @type {const} */ ([k, p, term(first)])), term(t[3])]], false] }
-            case 'br': { return [[type, ['br', t[1], term(t[2])]], false] }
-            default: { return [x, false] }
+            default: { return [mapTyped(term, x), false] }
         }
     }
     /** @type {(x: Typed) => Typed} */

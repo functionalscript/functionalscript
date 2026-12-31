@@ -11,10 +11,11 @@
  */
 
 import { assertNotNullish } from '../../../asserts/module.f.js'
-import { any, array, func } from '../../l0/module.f.js'
+import { any } from '../../l0/module.f.js'
 import { call, codeOf, constant, eq, fn, get, if_, let_, lt, n } from '../../module.f.js'
 import { asAny } from '../numbers/module.f.js'
-import { boundStatics, helperBodies } from '../bind/module.f.js'
+import { boundStatics, helperBodies, helperLength } from '../bind/module.f.js'
+import { builtOf, codeParams, mostFixed } from '../flow/module.f.js'
 
 /** The lifted code of a helper that a program binds. @type {(id: string) => string} */
 export const helperCodeOf = id => `#helper.${id}`
@@ -22,8 +23,24 @@ export const helperCodeOf = id => `#helper.${id}`
 /** The module's constant that holds a bound helper's one function value. @type {(id: string) => string} */
 export const helperValueOf = id => `#helper.${id}.value`
 
-/** The item `j` of a lifted code's `#args`, or `undefined` past its length, as a closure's code reads a parameter. @type {(j: bigint) => Term} */
-const argOf = j => {
+/**
+ * How many parameters the code of a bound helper takes one by one, as a
+ * closure's fixed code does (M4), so that a call makes no array of them, or
+ * `null` where it takes them as one array: a variadic static, and each
+ * helper of a module that makes no function of fixed code. `refMap`'s
+ * `value` of `undefined` is no value, so its code does not ask whether one
+ * was given.
+ *
+ * @type {(id: string, body: Signature, fixed: boolean) => number | null}
+ */
+export const helperArity = (id, body, fixed) => {
+    const count = id === 'refMap' ? 2 : id === 'slice' ? 3 : body.params.length
+    return fixed && count <= mostFixed && boundStatics.find(([k]) => k === id)?.[3] !== true ? count : null
+}
+
+/** The argument `j` of a lifted code of `p` parameters, fixed, or else the item of its `#args`, or `undefined` past its length, as a closure's code reads a parameter. @type {(p: number | null) => (j: bigint) => Term} */
+const argOf = p => j => {
+    if (p !== null) { return get(`#a${j}`) }
     const args = get('#args')
     return if_(lt(n(j), call('Containers', 'length', [args])), call('Containers', 'item', [args, n(j)]), constant('Any', 'undefined'))
 }
@@ -47,22 +64,21 @@ export const helperFrame = (id, how) => how.seal(id === 'refMap' ? how.put(how.b
  * throws. A map's frame holds its trie, which holds its keys, so a key's
  * address is no other key's while the map lives (Sasha, 2026-12-15).
  *
- * @type {(how: ArrayBuilder) => Fn}
+ * @type {(how: ArrayBuilder, p: number | null) => Fn}
  */
-const refMapCode = how => {
+const refMapCode = (how, p) => {
+    const arg = argOf(p)
+    const code = codeOf(helperCodeOf('refMap'))
     const self = get('#self')
-    return fn([['#self', func], ['#args', array]], any,
+    return fn(codeParams(p), any,
         let_('#root', call('Functions', 'frame', [self, n(0n)]), root =>
-            let_('#key', argOf(0n), key =>
-                let_('#value', argOf(1n), v =>
+            let_('#key', arg(0n), key =>
+                let_('#value', arg(1n), v =>
                     let_('#old', call('self', 'l1.refMapRead', [root, key]), old =>
                         let_('#map', if_(eq(call('Any', 'kind', [v]), n(0n)), self,
-                            call('Functions', 'make_function', [
-                                codeOf(helperCodeOf('refMap')),
-                                how.seal(how.put(how.begin(n(1n)), call('self', 'l1.refMapWrite', [root, key, v])), 'array'),
-                                n(2n),
-                                constant('Any', 'undefined'),
-                            ])), map =>
+                            let_('#trie', call('self', 'l1.refMapWrite', [root, key, v]), trie => p !== null
+                                ? builtOf(p, code, n(2n))([trie])
+                                : call('Functions', 'make_function', [code, how.seal(how.put(how.begin(n(1n)), trie), 'array'), n(2n), constant('Any', 'undefined')]))), map =>
                             how.seal(how.put(how.put(how.begin(n(2n)), old), map), 'array')))))))
 }
 
@@ -74,19 +90,39 @@ const refMapCode = how => {
  * `end` as an array for `slice`, and L1's answer, boxed as `any`; `refMap`'s
  * is {@link refMapCode}. The L1 body is the first of {@link helperBodies}.
  *
- * @type {(id: string, body: Signature, how: ArrayBuilder) => Fn}
+ * `fixed` says whether the module makes functions of fixed code, whose
+ * arguments the code then takes one by one ({@link helperArity}).
+ *
+ * @type {(id: string, body: Signature, how: ArrayBuilder, fixed?: boolean) => Fn}
  */
-export const helperCode = (id, body, how) => {
-    if (id === 'refMap') { return refMapCode(how) }
+export const helperCode = (id, body, how, fixed = false) => {
+    const p = helperArity(id, body, fixed)
+    if (id === 'refMap') { return refMapCode(how, p) }
+    const arg = argOf(p)
     const bound = boundStatics.find(([k]) => k === id)
     // `sliceMethod` takes the receiver and exactly `start` and `end` as one
     // array, `undefined` where the call omitted one, as the helper
     // `(s, start, end) => s.slice(start, end)` calls the method; a variadic
     // static takes every argument as one array.
     const args = id === 'slice'
-        ? [argOf(0n), how.seal(how.put(how.put(how.begin(n(2n)), argOf(1n)), argOf(2n)), 'array')]
+        ? [arg(0n), how.seal(how.put(how.put(how.begin(n(2n)), arg(1n)), arg(2n)), 'array')]
         : bound?.[3] === true ? [get('#args')]
-        : body.params.map((_, j) => argOf(BigInt(j)))
+        : body.params.map((_, j) => arg(BigInt(j)))
     const name = assertNotNullish(helperBodies(id)[0])
-    return fn([['#self', func], ['#args', array]], any, assertNotNullish(asAny(body.result, call('self', `l1.${name}`, args))))
+    return fn(codeParams(p), any, assertNotNullish(asAny(body.result, call('self', `l1.${name}`, args))))
+}
+
+/**
+ * The one function value of a bound helper of the code `f` that
+ * {@link helperCode} made: of {@link helperFrame}, built by `how`, or in
+ * place where the code is fixed.
+ *
+ * @type {(id: string, f: Fn, how: ArrayBuilder) => Term}
+ */
+export const helperValue = (id, f, how) => {
+    const code = codeOf(helperCodeOf(id))
+    const length = n(helperLength(id))
+    return f.params.some(([name]) => name === '#args')
+        ? call('Functions', 'make_function', [code, helperFrame(id, how), length, constant('Any', 'undefined')])
+        : builtOf(f.params.length - 1, code, length)(id === 'refMap' ? [constant('Any', 'undefined')] : [])
 }

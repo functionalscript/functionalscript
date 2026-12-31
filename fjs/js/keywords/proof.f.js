@@ -5,7 +5,7 @@
  */
 
 import { assertEq } from '../../asserts/module.f.js'
-import { isKeyword, isReservedGlobal, keywords, literalGlobals, literalWords, reservedGlobals, reservedWords } from './module.f.js'
+import { isBindable, isKeyword, isReservedGlobal, keywords, literalGlobals, literalWords, reservedGlobals, reservedWords, unadmittedGlobals } from './module.f.js'
 
 export const proof = {
     // `keywords` is derived from the four groups; what the derivation does
@@ -60,5 +60,17 @@ export const proof = {
         assertEq(reservedGlobals.some(isKeyword), false)
         assertEq(reservedGlobals.every(isReservedGlobal), true)
         assertEq([...keywords, 'array', 'boolean', 'BOOLEAN', 'math', 'MATH', 'number', 'NUMBER', 'string', 'STRING', 'Map', 'constructor', 'x', ''].some(isReservedGlobal), false)
+    },
+    // The globals the language does not admit are a list of their own, sorted
+    // and each once, sharing no name with the others.
+    unadmittedGlobals: () => {
+        assertEq(unadmittedGlobals.every((w, i) => i === 0 || unadmittedGlobals[Number(i - 1)] < w), true)
+        assertEq(unadmittedGlobals.some(w => isKeyword(w) || isReservedGlobal(w)), false)
+    },
+    // Annex B's two functions and a host's own globals are names like any
+    // other, and so are the words JavaScript gives a value's prototype.
+    isBindable: () => {
+        assertEq([...keywords, ...reservedGlobals, ...unadmittedGlobals].some(isBindable), false)
+        assertEq(['escape', 'unescape', 'console', 'process', 'fetch', 'map', 'name', 'constructor', 'x'].every(isBindable), true)
     },
 }
