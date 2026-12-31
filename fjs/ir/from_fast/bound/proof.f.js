@@ -21,6 +21,9 @@ const text = f => print(/** @type {Module} */ ({ imports: [], functions: [['h', 
 /** A signature of the given `any` parameters and `result`. @type {(params: readonly string[], result: Signature['result']) => Signature} */
 const ofAny = (params, result) => signature(params.map(k => /** @type {const} */ ([k, any])), result)
 
+/** The value of the bound helper `id` of the code `f` as text. @type {(id: string, f: Fn) => string} */
+const value = (id, f) => print(/** @type {Module} */ ({ imports: [], functions: [], constants: [['f', { type: any, value: helperValue(id, f, nanvmArrays) }]], exports: [] }))
+
 export const proof = /** @type {const} */ ({
     names: () => {
         assertEq(helperCodeOf('slice'), '#helper.slice')
@@ -67,8 +70,6 @@ export const proof = /** @type {const} */ ({
         assert([map, entry].every(f => !text(f).includes('#args')))
         assert(text(entry).includes('#a1'))
         assert(text(max).includes('#args'))
-        /** @type {(id: string, f: Fn) => string} */
-        const value = (id, f) => print(/** @type {Module} */ ({ imports: [], functions: [], constants: [['f', { type: any, value: helperValue(id, f, nanvmArrays) }]], exports: [] }))
         assert(value('refMap', map).includes('Any.undefined'))
         assert(!value('refMap', map).includes('Functions.make_function'))
         assert(!value('entry', entry).includes('Functions.make_function'))
