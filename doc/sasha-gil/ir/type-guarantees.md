@@ -156,6 +156,11 @@ the work were told.
    that it wrote (a `match` on a function that the interface marks as a
    test), then the pass leaves the base: a wrong expansion is a refusal,
    as a mistake of the lifetime pass is today.
+   The local prototype was built this way the same day: `refine` is the
+   first stage and writes plain tests, and the checker narrows by a rule of
+   its own. What that rule still believes is the interface: the relations
+   on signatures and the `kind` of a sealed type (finding 3, and B5 of
+   trusted.md).
 3. **A relation on a signature is a declaration.** Choice 3 of
    refined-types.md moves the rules from names in the checker to relations
    in the interface, which removes one trust (a name) and states another
