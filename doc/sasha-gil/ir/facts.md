@@ -57,11 +57,13 @@ is a test.
 
 ## Where a fact comes from
 
-1. **Tested.** An arm of `true` after a call of a predicate on a local sees
-   that local as a value that the predicate holds for. This is the rule
-   that already narrows a range after `lt(i, n)`; a `not` turns the arms.
-   There is no new term: the test is a plain call, written before the
-   checker runs, so no pass has to be trusted to expand it.
+1. **Tested.** The arm of `true` of a test that asks to be told (`when`
+   in the eDSL) sees a local as a value that the predicate holds for,
+   where the test is a call of the predicate on that local. This is one
+   more case of the single narrowing rule of the checker
+   (`fjs/ir/check/narrowing`), beside the kind, the count and the text.
+   There is no new term: the test is a plain call, so no pass has to be
+   trusted to expand it. A plain `if_` narrows nothing.
 2. **Carried.** A value keeps its facts through a `let`, a parameter, a
    result. Two arms of a branch keep a fact that both have, on the weaker
    of the two grounds, and lose a fact that only one has.
@@ -147,10 +149,10 @@ in the IR: the predicate `isSorted`, a search `has` that is right only for
 a sorted list, and a real `merge`.
 
 - 11 proofs through the whole chain of stages. Taken: a call after the
-  test, after `not` of the test, with a value that holds where a promise
+  test, with a value that holds where a promise
   is asked for, and the join of two arms.
 - Refused, each with the expected message: a call with no test; a call in
-  the arm of `false`; a test of another value; a sampled value where a
+  the arm of `false`; after a plain `if_`; a test of another value; a sampled value where a
   proof is asked for; a trusted one where sampled is asked for; `merge`'s
   answer where a proof is asked for; `merge` of a trusted list where
   sampled is asked for; a body that does not give what its result says; a
@@ -158,7 +160,7 @@ a sorted list, and a real `merge`.
   that names a function which is no predicate, or does not exist.
 - The model runs as WASM on the counting host: 9 answers are right and no
   cell is left alive. A fact changes no emitted code.
-- All 1,756 proofs of `fjs/ir` pass. The changed modules compile as
+- All 1,782 proofs of `fjs/ir` pass. The changed modules compile as
   FunctionalScript and are clean under `tsc`. Line coverage of the changed
   modules is full; one branch in `refined` and one in `check` are not
   covered yet.
