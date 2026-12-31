@@ -28,10 +28,8 @@ steps 3–4 evidence see [declared-shapes-gates.md](./declared-shapes-gates.md).
 | The WASM and C emitters | A literal is 16-bit units above `unitShift`, or a length-prefixed UTF-16 block. |
 | The JS host | Imports `box`, `string/short`, `bigint` and `containers`. |
 
-So the 8-bit strings of
-[one-byte-strings.md](../../../fjs/ir/todo/one-byte-strings.md) would
-change String, Containers, BigInt, Any, the checker, both emitters and
-the host.
+So the 8-bit strings of [step 8](#steps) would change String,
+Containers, BigInt, Any, the checker, both emitters and the host.
 
 ## Part 1. The seal rule
 
@@ -992,7 +990,7 @@ Review of a design or an earlier revision is not a landing decision.
 | 8 | merged, #5060, #5065, #5084 | pass: architecture, F1 to F4 closed; the hosts' reading of narrow units in place, the narrow form made fast and the default accepted on 2026-12-28 | nothing; the narrow strings are the default of `build` |
 
 The hosts read one or two bytes per UTF-16 unit directly, with no
-retained wide copy. See [the task](../../../fjs/ir/todo/one-byte-strings.md).
+retained wide copy.
 Step 8 does not discharge the independent gates of steps 3–4.
 
 ## Related

@@ -283,7 +283,8 @@ separately; none replaces another. Provisional order (measurements decide):
    inline hints for Any scalars (sumTo -40% measured), the drop-hook design
    (sumToAny -50%), inline-decisions.md (PGO).
 4. String representation and heap layout: short-strings.md S5 (measure the
-   decode share first), one-byte-strings.md, line-heap.md.
+   decode share first), one byte per unit ([declared-shapes.md, step 8](./declared-shapes.md#steps)),
+   line-heap.md.
 Target: the gap to plain JS on readFields/shortOps/repeat/sort. A lever whose
 code touches a file S2 has not finished with waits for that S2 step; a lever
 on a file S2 does not touch may go ahead once Sasha picks it. Do not

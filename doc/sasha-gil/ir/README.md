@@ -126,7 +126,7 @@ open PRs and their review/CI gates before extending the implementation.
   ([#5113](https://github.com/functionalscript/functionalscript/pull/5113))
   and the narrow strings as the default of `build`
   ([#5128](https://github.com/functionalscript/functionalscript/pull/5128));
-  `--strings stock` keeps the stock ones. See [the narrow-string task](../../../fjs/ir/todo/one-byte-strings.md).
+  `--strings stock` keeps the stock ones. See [step 8](./declared-shapes.md#steps).
 - The runtime-without-Rust milestone is reached; the FJS compiler built
   through WASM already ran the compiler with byte-identical output to
   Node in the 2026-12-19 milestone. Retiring the old Rust L0 host does not
