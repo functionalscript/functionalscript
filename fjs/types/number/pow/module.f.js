@@ -25,10 +25,10 @@ import { bitsOf, fromBits } from '../module.f.js'
 const point = /** @type {const} */ (192n)
 
 /** `1` in fixed point. @type {bigint} */
-const one = 0x1_00000000_00000000_00000000_00000000_00000000_00000000n
+const one = 0x1_0000_0000_0000_0000_0000_0000_0000_0000_0000_0000_0000_0000n
 
 /** `ln(2)` in fixed point. */
-const ln2 = /** @type {const} */ (0xb17217f7_d1cf79ab_c9e3b398_03f2f6af_40f34326_7298b62dn)
+const ln2 = /** @type {const} */ (0xb172_17f7_d1cf_79ab_c9e3_b398_03f2_f6af_40f3_4326_7298_b62dn)
 
 /** The low bits of a result that are error, dropped before its one rounding. */
 const error = /** @type {const} */ (72n)
