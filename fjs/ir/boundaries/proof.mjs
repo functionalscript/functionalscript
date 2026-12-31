@@ -14,11 +14,13 @@
 import { fileURLToPath } from 'node:url'
 import { assertEq, assertOk } from '../../asserts/module.f.js'
 import { runNodeEffect } from '../../effects/node/module.mjs'
+import { toPosix } from '../../path/module.f.js'
 import { crossings, known, sources } from './module.f.js'
 
 export const proof = {
     tree: async () => {
-        const root = fileURLToPath(new URL('..', import.meta.url)).replace(/[\\/]$/, '').replaceAll('\\', '/')
+        // the URL of a directory ends with a separator, and so does its path
+        const root = toPosix(fileURLToPath(new URL('..', import.meta.url))).slice(0, -1)
         const found = crossings(assertOk(await runNodeEffect(sources(root))))
         assertEq(found.toSorted().join('\n'), known.toSorted().join('\n'))
     },

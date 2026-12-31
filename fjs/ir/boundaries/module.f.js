@@ -19,6 +19,7 @@ import { _parseModule } from '../../compiler/source/module.f.js'
 import { allFiles } from '../../dev/module.f.js'
 import { catchStep, mapStep, pureError, step } from '../../effects/module.f.js'
 import { allOk, errorMessage } from '../../effects/node/module.f.js'
+import { normalize } from '../../path/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 import { at, fromEntries } from '../../types/ordered_map/module.f.js'
 
@@ -98,13 +99,8 @@ export const areaOf = path => {
  * @type {(path: string, specifier: string) => string | null}
  */
 export const resolve = (path, specifier) => {
-    const here = path.split('/').slice(0, -1)
-    const to = specifier.split('/').reduce(/** @type {(at: readonly string[] | null, part: string) => readonly string[] | null} */ ((at, part) =>
-        at === null || part === '.' ? at
-        : part !== '..' ? [...at, part]
-        : at.length === 0 ? null
-        : at.slice(0, -1)), /** @type {readonly string[] | null} */ (here))
-    return to === null ? null : to.join('/')
+    const to = normalize(`${path}/../${specifier}`)
+    return to.startsWith('../') ? null : to
 }
 
 /**
