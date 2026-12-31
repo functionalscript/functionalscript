@@ -166,6 +166,8 @@ export const proof = {
         ['export default Date.now()', '1:16 `Date` is not supported: a module cannot read the clock; pass the time in as an argument'],
         ['export default b', '1:16 `b` is not defined here; declare or import it before this use'],
         ['const Math = 1; export default 1', '1:7 `Math` is a reserved name; choose another one'],
+        ['export default (Error) => 1', '1:17 `Error` is a reserved name; choose another one'],
+        ['const { isFinite } = Number; export default 1', '1:9 `isFinite` is a reserved name; choose another one'],
         ['export default Array.isArray([])', '1:16 `Array.isArray` is not supported; write `a instanceof Array`'],
         ['export default String.raw', '1:16 `String.raw` is not supported; `String` supports fromCharCode'],
         ['export default Number.EPSILON', '1:16 `Number.EPSILON` is not supported; `Number` supports isInteger, isSafeInteger, isNaN, isFinite, MAX_SAFE_INTEGER, MIN_SAFE_INTEGER, MAX_VALUE, MIN_VALUE'],

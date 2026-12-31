@@ -90,6 +90,36 @@ export const literalWords = /** @type {const} */ ([
  */
 export const reservedGlobals = /** @type {const} */ (['Array', 'BigInt', 'Boolean', 'Math', 'Number', 'Object', 'String', 'encodeURIComponent'])
 
+/**
+ * The other names JavaScript defines globally, none of which the language
+ * admits yet: a module may not bind one, so that a reader who knows
+ * JavaScript is never misled by the word. Reading one is an unbound name, as
+ * reading any name nothing binds is.
+ *
+ * The list is the global object's names in ECMAScript 2026 (ECMA-262 §19) and
+ * the four finished for ECMAScript 2027 (`AsyncDisposableStack`,
+ * `DisposableStack`, `SuppressedError` and `Temporal`), with `Intl` and
+ * `WebAssembly`, which
+ * [built-ins](../../../spec/todo/2360-built-in.md) lists. Annex B's `escape` and
+ * `unescape` are left to modules, and so is what a host adds, `console` or
+ * `process`.
+ *
+ * The list is closed for 1.x: a name added here refuses a module that binds
+ * it. A global of a later edition is admitted as JavaScript has it, the
+ * module's own binding shadowing it.
+ */
+export const unadmittedGlobals = /** @type {const} */ ([
+    'AggregateError', 'ArrayBuffer', 'AsyncDisposableStack', 'Atomics', 'BigInt64Array',
+    'BigUint64Array', 'DataView', 'Date', 'DisposableStack', 'Error', 'EvalError',
+    'FinalizationRegistry', 'Float16Array', 'Float32Array', 'Float64Array', 'Function',
+    'Int16Array', 'Int32Array', 'Int8Array', 'Intl', 'Iterator', 'JSON', 'Map', 'Promise', 'Proxy',
+    'RangeError', 'ReferenceError', 'Reflect', 'RegExp', 'Set', 'SharedArrayBuffer',
+    'SuppressedError', 'Symbol', 'SyntaxError', 'Temporal', 'TypeError', 'URIError', 'Uint16Array',
+    'Uint32Array', 'Uint8Array', 'Uint8ClampedArray', 'WeakMap', 'WeakRef', 'WeakSet',
+    'WebAssembly', 'decodeURI', 'decodeURIComponent', 'encodeURI', 'globalThis', 'isFinite',
+    'isNaN', 'parseFloat', 'parseInt',
+])
+
 /** The four groups in declaration order, each name once. */
 const groups = [...reservedWords, ...strictModeReservedWords, ...restrictedNames, ...literalGlobals]
 
@@ -120,3 +150,13 @@ export const isKeyword = word => /** @type {readonly string[]} */ (keywords).inc
  * @type {(word: string) => boolean}
  */
 export const isReservedGlobal = word => /** @type {readonly string[]} */ (reservedGlobals).includes(word)
+
+/**
+ * Whether a module may bind the word: no keyword, and no name JavaScript
+ * defines globally, admitted ({@link reservedGlobals}) or not
+ * ({@link unadmittedGlobals}).
+ *
+ * @type {(word: string) => boolean}
+ */
+export const isBindable = word =>
+    !isKeyword(word) && !isReservedGlobal(word) && !(/** @type {readonly string[]} */ (unadmittedGlobals)).includes(word)

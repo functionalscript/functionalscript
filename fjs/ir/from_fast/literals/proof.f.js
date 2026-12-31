@@ -87,6 +87,10 @@ export const proof = {
             ['g', { params: [], result: any, body: c(2) }],
         ])
         assertEq(Object.is(boxed(assertNotNullish(m.constants)[1][1].value), -0), true)
+        // A function that boxes none beside one that does is as it was.
+        /** @type {Module['functions'][number]} */
+        const bare = ['h', { params: [], result: any, body: get('x') }]
+        assertEq(literals({ ...module, functions: [...module.functions, bare] }).functions[2][1], bare[1])
         // A bigint is a constant of its own, beside the number of the same value.
         const both = literals({ imports: [], functions: [['g', { params: [], result: any, body: call('self', 'g', [box(1), big('1'), big('1')]) }]], exports: [] })
         assertStructurallySame(both.constants, [[nameOf(0), { type: number, value: box(1) }], [nameOf(1), { type: only(any, 'bigint'), value: big('1') }]])

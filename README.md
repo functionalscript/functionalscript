@@ -24,13 +24,44 @@ Learn more about
 
 ## Getting Started
 
-Install FunctionalScript via npm:
+You need Node.js 22.1 or newer. In an empty folder, run:
 
 ```bash
-npm install -g functionalscript
+npm init -y
+npm pkg set type=module
+npm install --save-dev functionalscript@latest
 ```
 
-or run the CLI without installing it, with `npx functionalscript help` for stable or `npx --package=functionalscript fjs-preview help` for preview.
+`type=module` makes Node.js load `.js` files as ES modules, which every
+FunctionalScript module is. Save this as `cart.f.js`:
+
+```js
+/** @type {(items: readonly { price: number, count: number }[]) => number} */
+export const total = items => items.reduce((sum, { price, count }) => sum + price * count, 0);
+
+export default total([{ price: 3, count: 2 }, { price: 5, count: 1 }]);
+```
+
+JavaScript imports it with no build step, `import { total } from "./cart.f.js"`,
+and `fjs` computes its default export:
+
+```bash
+npx fjs compile cart.f.js cart.json  # writes 11
+npx fjs compile                      # checks every .f.js file, writes nothing
+```
+
+- **The compiler is the check.** Node.js runs a `.f.js` file whether or not the
+  compiler accepts it, so run `npx fjs compile` in CI.
+- **Types** are JSDoc comments, checked by TypeScript with `allowJs` and
+  `checkJs`; `fjs` does not check them.
+
+[The website](https://functionalscript.com/#getting-started) goes on from here:
+an example with types, a refusal and CI, and a table of what to write instead of
+the JavaScript that FunctionalScript leaves out.
+
+The commands below are written `fjs …`; in this folder, run them as `npx fjs …`.
+Without installing, run `npx functionalscript@latest help` for the stable CLI or
+`npx --package=functionalscript@latest fjs-preview help` for preview.
 
 ### Compiling a module
 

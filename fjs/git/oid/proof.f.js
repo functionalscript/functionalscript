@@ -3,11 +3,11 @@
  */
 
 import { assertEq, assertStructurallySame } from '../../asserts/module.f.js'
-import { empty, length, maxLengthBytes, vec, u8ArrayMsb } from '../../types/bit_vec/module.f.js'
+import { empty, length, maxLengthBytes, u8ListToVecChunksMsb, vec, u8ArrayMsb } from '../../types/bit_vec/module.f.js'
 import { cycle, take } from '../../types/list/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
 import { commitPayload, latin1, mergePayload, modesTree, rootTree, sha256Commit, sha256Tree, tagPayload, undefinedByte } from '../testlib.f.js'
-import { digestOf, hexText, isOidOf, of, ofWidth, oidAt, toHex, tryFromHex, tryFromHexOf } from './module.f.js'
+import { digestOf, hexText, isOidOf, of, ofVecs, ofWidth, oidAt, toHex, tryFromHex, tryFromHexOf } from './module.f.js'
 import { generate } from '../../types/array/module.f.js'
 
 /** @type {(hex: string) => readonly number[]} */
@@ -38,6 +38,15 @@ export const proof = {
         assertEq(low !== null && hexText(low), '0f' + '00'.repeat(19))
         // and it is the string of what `toHex` lists, so the two cannot drift
         assertEq(id !== null && hexText(id), id !== null && hex(id))
+    },
+    // A payload in `Vec`s has the id of the same payload in bytes, wherever they meet.
+    ofVecs: () => {
+        const payload = generate(1000, i => i * 7 & 0xFF)
+        for (const n of [1, 64, 999, 1000]) {
+            assertEq(ofVecs(20)('blob', u8ListToVecChunksMsb(n)(payload)), of20('blob', payload), n)
+            assertEq(ofVecs(32)('tree', u8ListToVecChunksMsb(n)(payload)), of32('tree', payload), n)
+        }
+        assertEq(ofVecs(20)('blob', []), of20('blob', []))
     },
     // A 20-byte id and a 32-byte one, and back to the same text.
     widths: () => {
@@ -146,6 +155,7 @@ export const proof = {
         // `digestOf` hands its bytes to the hash as they are, with no `write`
         // to check them first: `300` would hash as `44`.
         notAByteInDigest: () => digestOf(20)([300]),
+        partialByteInVecs: () => ofVecs(20)('blob', [vec(9n)(1n)]),
         // A one-bit `Vec` is no id: spelled, it would pad to `80` and read
         // back as a byte.
         notWholeBytes: () => toHex(vec(1n)(1n)),

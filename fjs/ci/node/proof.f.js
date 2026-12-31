@@ -45,6 +45,22 @@ export const proof = {
         assert(consumer.steps.every(step => !step.uses?.startsWith('actions/checkout@') && !step.uses?.startsWith('jdx/mise-action@')))
         assert(consumer.steps.some(step => step.run === 'npx tsc'))
     },
+    // Each other Node installs and runs the package after the whole check of
+    // the pinned one, which comes back for the steps that cache the success.
+    otherNodes: () => {
+        const { steps } = packageJob(undefined, { versions: ['1.2.3', '4.5.6'], commands: ['one', 'two'] })
+        const { steps: pinned } = packageJob(undefined)
+        assertStructurallySame(steps.slice(0, pinned.length), pinned)
+        const rest = steps.slice(pinned.length)
+        const install = /** @type {const} */ ('npm install --engine-strict "packed@file:$(echo *.tgz)"')
+        assertStructurallySame(
+            rest.map(step => step.run ?? entry(step, 'with')?.['node-version']),
+            ['1.2.3', install, 'one', 'two', '4.5.6', install, 'one', 'two', node])
+        for (const step of rest) {
+            assertEq(step['working-directory'], step.run === undefined ? undefined : '${{ runner.temp }}/consumer')
+            if (step.run === undefined) { assertStructurallySame(step, { ...pinned[0], with: { 'package-manager-cache': 'false', 'node-version': assertNotNullish(entry(step, 'with'))['node-version'] } }) }
+        }
+    },
     producer: () => {
         assertEq(packJobId, 'pack')
         assertStructurallySame(packJob.steps.map(step => step.uses ?? step.run), [

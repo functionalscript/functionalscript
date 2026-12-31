@@ -4,7 +4,7 @@
  * @import { Effect } from '../../effects/types.ts'
  */
 
-import { main, packageConsumer, websiteJob, repositoryWorkflow, websiteWorkflow, websitePath, personalNotesPath, personalNotesWorkflow, personalNotesJob } from './module.f.js'
+import { main, packageConsumer, packageNodes, websiteJob, repositoryWorkflow, websiteWorkflow, websitePath, personalNotesPath, personalNotesWorkflow, personalNotesJob } from './module.f.js'
 import { ciWorkflow, main as builtIn } from '../module.f.js'
 import { compare as irCompare, irSelfCompileJob, irSelfCompileJobId, prepare as irPrepare, writes as irWrites } from '../ir_self_compile/module.f.js'
 import { check as miriCheck, flags as miriFlags, install as miriInstall, miriJob, miriJobId } from '../miri/module.f.js'
@@ -58,7 +58,7 @@ export const proof = {
     sharedChecks: () => {
         const generated = unwrap(parseGitHubAction(unwrap(jsonParse(workflowOf(main())))))
         assertStructurallySame(generated, repositoryWorkflow)
-        const checks = ciWorkflow({ nodeExtra: () => [], sourceJobs: { [selfCompileJobId]: selfCompileJob, [irSelfCompileJobId]: irSelfCompileJob, [irWasmSelfCompileJobId]: irWasmSelfCompileJob, [miriJobId]: miriJob }, packageConsumer, smart: true })(true)
+        const checks = ciWorkflow({ nodeExtra: () => [], sourceJobs: { [selfCompileJobId]: selfCompileJob, [irSelfCompileJobId]: irSelfCompileJob, [irWasmSelfCompileJobId]: irWasmSelfCompileJob, [miriJobId]: miriJob }, packageConsumer, packageNodes, smart: true })(true)
         assertStructurallySame({ ...generated, jobs: checks.jobs }, checks)
         assertStructurallySame(Object.keys(generated.jobs), Object.keys(checks.jobs))
         for (const id of Object.keys(checks.jobs)) {

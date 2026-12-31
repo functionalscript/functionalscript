@@ -90,6 +90,8 @@ host.drop(input)
 |[`view`](./view/module.f.js)              |what a module says of its types, functions and constants, by name      |
 |[`check`](./check/module.f.js)           |the checker: a type for every term, or the module refused with a reason|
 |[`check/owned`](./check/owned/module.f.js)|the owned-stage check: each owned value consumed once on every path    |
+|[`check/binding`](./check/binding/module.f.js)|the agreement of a module's imports with what binds them             |
+|[`check/hints`](./check/hints/module.f.js)|the rules of the inline hints                                          |
 |[`lifetime`](./lifetime/module.f.js)      |the lifetime pass: a module's plain stage to its owned stage           |
 |[`split`](./split/module.f.js)           |work in parts as data, one part of a run of functions, for a host that does several at once|
 |[`print`](./print/module.f.js)           |the IR as text, for review and golden proofs                           |
@@ -119,6 +121,7 @@ host.drop(input)
 |[`guide`](./guide/README.md)             |how to read Code IR: a tour of the pipeline                            |
 |[`todo`](./todo/)                        |the open tasks of this directory                                       |
 |`bridge-b1`, `ownership-b1`, `packed-v1`, `encoded-v2`, `providers-v3`|experiments on representation and composition, which no other module imports; their notes are in [the index](../../doc/sasha-gil/ir/README.md#research-and-experiment-notes)|
+|[`boundaries`](./boundaries/module.f.js)|which aspect each folder is of, and the imports that cross a boundary|
 
 ## The language
 

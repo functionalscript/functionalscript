@@ -1,5 +1,5 @@
 import { assert, assertEq, assertStructurallySame } from '../../asserts/module.f.js'
-import { actions, bun, deno, images, jobTimeout, miri, node, rust, selfCompileTimeout, spidermonkey, typescript, wasmer, wasmPlatformTimeout, wasmtime } from './module.f.js'
+import { actions, bun, consumerNodes, deno, images, jobTimeout, miri, node, rust, selfCompileTimeout, spidermonkey, typescript, wasmer, wasmPlatformTimeout, wasmtime } from './module.f.js'
 import { dedup } from '../../types/array/module.f.js'
 
 export const proof = /** @type {const} */ ({
@@ -13,7 +13,7 @@ export const proof = /** @type {const} */ ({
         assertEq(dedup(runners).length, runners.length)
     },
     versionPins: () => {
-        for (const version of /** @type {const} */ ([bun, deno, node, rust, spidermonkey.version, typescript.version, wasmer, wasmtime])) {
+        for (const version of /** @type {const} */ ([bun, ...consumerNodes, deno, node, rust, spidermonkey.version, typescript.version, wasmer, wasmtime])) {
             const parts = version.split('.')
             assertEq(parts.length, 3)
             assert(parts.every(part => part.length !== 0 && Number.isSafeInteger(Number(part)) && Number(part) >= 0))

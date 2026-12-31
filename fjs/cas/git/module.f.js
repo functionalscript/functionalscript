@@ -79,7 +79,7 @@ import { oidBytes as widthOf } from '../../git/format/module.f.js'
 import { write as writePayload } from '../../git/header/module.f.js'
 import { write as writeIdent } from '../../git/ident/module.f.js'
 import { write as writeLoose, writeAs } from '../../git/loose/module.f.js'
-import { hexText, of, toHex } from '../../git/oid/module.f.js'
+import { hexText, ofVecs, toHex } from '../../git/oid/module.f.js'
 import { isWholeName } from '../../git/refname/module.f.js'
 import { requiredName, tryResolve } from '../../git/refstore/module.f.js'
 import { tryWrite } from '../../git/refstore/write/module.f.js'
@@ -88,8 +88,8 @@ import { compare, tryRead as readTree, validate, write as writeTree } from '../.
 import { join, parent, under } from '../../path/module.f.js'
 import { codePointListToString } from '../../text/utf16/module.f.js'
 import { stringToU8List } from '../../text/utf8/module.f.js'
-import { u8ListMsb, u8ListToMaxVecChunksMsb } from '../../types/bit_vec/module.f.js'
-import { concat, flat, map, sameItems } from '../../types/list/module.f.js'
+import { u8ListToMaxVecChunksMsb } from '../../types/bit_vec/module.f.js'
+import { concat, sameItems } from '../../types/list/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
 import { toOption } from '../../types/nullable/module.f.js'
 import { fromStateFold } from '../../types/function/operator/module.f.js'
@@ -766,7 +766,7 @@ export const branchCas = (sha2, branch, author) => {
     return mapStep(o, ([{ oidBytes, read, dirs }, name]) => {
         const write = writeLoose(objectsDir(branch.dir), oidBytes)
         const writeBlob = writeAs(objectsDir(branch.dir), oidBytes)
-        const idOf = of(oidBytes)
+        const idOf = ofVecs(oidBytes)
         const at = casAt(read, oidBytes)
         const place = placed(read, write, oidBytes)
         const treeOf = treeOfCommit(read, oidBytes, ref)
@@ -775,8 +775,6 @@ export const branchCas = (sha2, branch, author) => {
         const head = headOf(dirs, oidBytes, ref, name)
         /** That commit's tree, or `null` for the empty one. */
         const tree = step(head, c => c === null ? pureOk(null) : treeOf(c))
-        /** The bytes of a blob, from the chunks gathered: what is hashed for its id and written. @type {(chunks: readonly Vec[]) => Bytes} */
-        const bytesOf = chunks => flat(map(u8ListMsb)(chunks))
         /**
          * One commit of `tree` on `parent` with `message`, at the time it is
          * written, and the ref moved to it.
@@ -806,9 +804,9 @@ export const branchCas = (sha2, branch, author) => {
             const got = history(gathered(sha2, payload))
             const base = historyStep(got, () => head)
             const baseTree = historyStep(base, c => c === null ? pureOk(null) : treeOf(c))
-            const id = historyStep(baseTree, (_t, _c, { chunks }) => pureOk(idOf('blob', bytesOf(chunks))))
+            const id = historyStep(baseTree, (_t, _c, { chunks }) => pureOk(idOf('blob', chunks)))
             const root = historyStep(id, (blobId, t, _c, { key }) => place(t, components(key), blobId))
-            const blob = historyStep(root, (newTree, blobId, _t, _c, { chunks }) => newTree === null ? pureOk(null) : writeBlob(blobId, 'blob', bytesOf(chunks)))
+            const blob = historyStep(root, (newTree, blobId, _t, _c, { chunks }) => newTree === null ? pureOk(null) : writeBlob(blobId, 'blob', chunks))
             return step(blob, ([, newTree, , , c, { key }]) => newTree === null
                 ? pureOk(key)
                 : mapStep(advanced(newTree, c, `cas: add ${vecToCBase32(key)}`), () => key))

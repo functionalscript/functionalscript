@@ -18,10 +18,11 @@
  * @module
  *
  * @import { List } from '../../types/list/types.ts'
+ * @import { Vec } from '../../types/bit_vec/types.ts'
  */
 
-import { byteLength, u8ArrayMsb, u8ListMsb, u8ListToVecChunksMsb } from '../../types/bit_vec/module.f.js'
-import { flat, run } from '../../types/list/module.f.js'
+import { byteLength, u8ListToVecMsb, vecChunksMsb } from '../../types/bit_vec/module.f.js'
+import { run } from '../../types/list/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
 import { adler32 } from '../adler32/module.f.js'
 
@@ -29,39 +30,37 @@ import { adler32 } from '../adler32/module.f.js'
 const blockBytes = /** @type {const} */ (0xffff)
 
 /** The bytes in blocks of as many as a block holds, the last one shorter. */
-const blocksOf = u8ListToVecChunksMsb(blockBytes)
+const blocksOf = vecChunksMsb(blockBytes)
 
 /**
  * The zlib header: CM 8, CINFO 7, FLEVEL fastest, FCHECK making the pair a
  * multiple of 31.
- *
- * @type {readonly number[]}
  */
-const header = [0x78, 0x01]
+const header = u8ListToVecMsb([0x78, 0x01])
 
 /**
  * A stored block's header: its final flag, then `LEN` and its one's complement
  * `NLEN`, each little-endian.
  *
- * @type {(final: boolean, len: number) => readonly number[]}
+ * @type {(final: boolean, len: number) => Vec}
  */
-const blockHeader = (final, len) => [final ? 1 : 0, len & 0xff, len >> 8, ~len & 0xff, ~len >> 8 & 0xff]
+const blockHeader = (final, len) => u8ListToVecMsb([final ? 1 : 0, len & 0xff, len >> 8, ~len & 0xff, ~len >> 8 & 0xff])
 
 /**
- * `bytes` as a zlib stream of stored blocks. The bytes are walked twice, once
- * into blocks and once for the checksum, and held as blocks meanwhile; a
- * stream the inflater reads back to the same bytes, as its proof shows.
+ * The bytes of a list of `Vec`s as a zlib stream of stored blocks, itself in
+ * `Vec`s: the headers and the checksum are short ones between the blocks. The
+ * bytes are cut into blocks and held so; a stream the inflater reads back to
+ * the same bytes, as its proof shows.
  *
- * @throws If an item of `bytes` is not a byte.
+ * @throws If `chunks` are not whole bytes in all.
  *
- * @type {(bytes: List<number>) => List<number>}
+ * @type {(chunks: List<Vec>) => readonly Vec[]}
  */
-export const stored = bytes => {
-    const blocks = toArray(blocksOf(bytes))
+export const stored = chunks => {
+    const blocks = toArray(blocksOf(chunks))
     const last = blocks.length - 1
     const body = blocks.length === 0
         ? [blockHeader(true, 0)]
-        : blocks.flatMap((block, i) => [blockHeader(i === last, Number(byteLength(block))), u8ListMsb(block)])
-    const checksum = u8ArrayMsb(run(adler32)(blocks))
-    return flat([header, ...body, checksum])
+        : blocks.flatMap((block, i) => [blockHeader(i === last, Number(byteLength(block))), block])
+    return [header, ...body, run(adler32)(blocks)]
 }
