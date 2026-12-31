@@ -65,7 +65,7 @@ export const refuse = scope => {
  *
  * @type {(scope: Depth) => OrderedMap<Signature> | undefined}
  */
-const functionsMap = ({ ir: { functions, prepared } }) => prepared !== undefined && prepared.of[0] === functions ? prepared.functions : undefined
+const functionsMap = ({ ir: { functions, prepared } }) => prepared !== undefined && prepared.of[0] === functions ? prepared.view.functions : undefined
 
 /** The signature of the scope's function `name`, or `undefined` where it has none. @type {(scope: Depth, name: string) => Signature | undefined} */
 export const signatureOf = (scope, name) => {
