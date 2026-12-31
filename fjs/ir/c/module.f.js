@@ -163,7 +163,7 @@ import { concat } from '../../types/list/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
 import { done, settleSplit, splitMap, splitOk } from '../split/module.f.js'
 import { definitionOf, moduleView } from '../view/module.f.js'
-import { asInt, compareIn, definedBy, equal, fits, i, never, u } from '../module.f.js'
+import { asInt, compareIn, definedBy, fits, i, isNever, u } from '../module.f.js'
 import { effectsOf } from './effects/module.f.js'
 import { knownOf } from './known/module.f.js'
 
@@ -182,9 +182,6 @@ const wordType = t => {
     // A sum is its tag, and a code value its index in the table.
     return t[0] === 'f64' || t[0] === 'f64c' ? 'double' : 'uint32_t'
 }
-
-/** Whether a type is `never`, so that a term of it does not complete. @type {(t: Type) => boolean} */
-const isNever = t => equal(t, never)
 
 /**
  * The C type of a scalar: a sealed value's is its carrier's word, which the

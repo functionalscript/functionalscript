@@ -87,7 +87,7 @@ import { error, ok, okList } from '../../../types/result/module.f.js'
 import { entry } from '../../../types/object/entry/module.f.js'
 import { at, empty, entries, fromEntries, remove, setReplace } from '../../../types/ordered_map/module.f.js'
 import { done, splitMap } from '../../split/module.f.js'
-import { equal, fieldName, inside, isLocalName, isOwn, never } from '../../module.f.js'
+import { fieldName, inside, isLocalName, isNever, isOwn } from '../../module.f.js'
 import { among, changedBetween, either, has, holding, inOrder, list, newSince, none, noRow, of, put, rowOf, take, without } from '../../names/module.f.js'
 import { holds, moduleView, signatureOf } from '../../view/module.f.js'
 import { shortBigintPack, stringPack } from '../pack/module.f.js'
@@ -236,7 +236,7 @@ const waysIn = (memo, x) => {
     // a region ends the `br`s to its own label
     const left = (t[0] === 'block' || t[0] === 'loop') && ways !== stays ? { labels: without(ways.labels, t[1]), throws: ways.throws } : ways
     const own = t[0] === 'br' ? { labels: of([t[1]]), throws: false }
-        : (t[0] === 'call' || t[0] === 'call_ref') && equal(type, never) ? thrown
+        : (t[0] === 'call' || t[0] === 'call_ref') && isNever(type) ? thrown
         : stays
     const all = orWays(left, own)
     // most terms are left by nothing, and a term that is not noted is one of those
@@ -490,7 +490,7 @@ const callTerm = (walk, env, alive, type, mode, module, name, args) => {
     }
     const gone = goneOf(results, after)
     return gone !== undefined ? no(env, `${full} borrows ${gone}, which an argument of the call consumes`)
-        : equal(type, never) ? leaving(env, full, after, results, exits)
+        : isNever(type) ? leaving(env, full, after, results, exits)
         : !holds(env.view, type) ? ok(out(after, plain, exits))
         : lends === true ? ok(out(after, ['borrowed', rootsOfAll(results)], exits))
         : mode === 'read' ? no(env, `${full} answers an owned value that nothing takes over: bind it first`)
@@ -527,7 +527,7 @@ const callRefTerm = (walk, env, alive, type, mode, callee, args) => {
     }
     const gone = goneOf(results, after)
     return gone !== undefined ? no(env, `call_ref borrows ${gone}, which an argument of the call consumes`)
-        : equal(type, never) ? leaving(env, 'call_ref', after, results, exits)
+        : isNever(type) ? leaving(env, 'call_ref', after, results, exits)
         : !holds(env.view, type) ? ok(out(after, plain, exits))
         : mode === 'read' ? no(env, `call_ref answers an owned value that nothing takes over: bind it first`)
         : ok(out(after, owned, exits))

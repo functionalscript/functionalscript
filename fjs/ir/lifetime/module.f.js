@@ -111,7 +111,7 @@ import { error, ok, okList } from '../../types/result/module.f.js'
 import { at, empty, fromEntries, setReplace } from '../../types/ordered_map/module.f.js'
 import { checkPlainSplit } from '../check/module.f.js'
 import { done, settleSplit, splitMap, splitOk } from '../split/module.f.js'
-import { binders, definedBy, equal, fieldName, freshName, inside, isLocalName, isOwn, never } from '../module.f.js'
+import { binders, definedBy, fieldName, freshName, inside, isLocalName, isNever, isOwn } from '../module.f.js'
 import { quote, show } from '../print/module.f.js'
 import { lentLoops } from './lending/module.f.js'
 import { definitionOf, holds, isCounted, moduleView, signatureOf } from '../view/module.f.js'
@@ -142,7 +142,7 @@ const isSimple = (env, [, t]) => t[0] === 'get' || t[0] === 'lit' || t[0] === 'c
  *
  * @type {(t: Typed) => boolean}
  */
-const completes = ([type]) => !equal(type, never)
+const completes = ([type]) => !isNever(type)
 
 /**
  * The name that a chain of fields of a local reads, `p[k]` for a field `k`
@@ -819,7 +819,7 @@ const later = (a, b) => a > b ? a : b
 const namedCall = (env, type, module, name, args, exits, n) => {
     const { params } = signatureOf(env.view, module, name)
     const lent = args.map((x, k) => !isOwn(params[Number(k)]) && isCounted(env.view, x[0]) && !isSimple(env, x))
-    return settle(env, type, args, later(lent.lastIndexOf(true), lastLeaving(exits, equal(type, never))), n, xs => ['call', module, name, xs])
+    return settle(env, type, args, later(lent.lastIndexOf(true), lastLeaving(exits, isNever(type))), n, xs => ['call', module, name, xs])
 }
 
 /** How no term may be left. @type {readonly _Exits[]} */
@@ -876,7 +876,7 @@ const named = (env, typed, n) => {
         case 'call': {
             const [args, n1, exits] = each(t[3], n)
             const [r, n2] = namedCall(env, type, t[1], t[2], args, exits, n1)
-            return [r, n2, equal(type, never) ? orExits(anyOf(exits), thrown) : anyOf(exits)]
+            return [r, n2, isNever(type) ? orExits(anyOf(exits), thrown) : anyOf(exits)]
         }
         case 'call_ref': {
             const of = t[1][0]
@@ -885,9 +885,9 @@ const named = (env, typed, n) => {
             const [parts, n1, exits] = each([t[1], ...t[2]], n)
             const lent = t[2].map((x, k) => of[1][Number(k)][0] !== 'own' && isCounted(env.view, x[0]) && !isSimple(env, x))
             const arg = lent.lastIndexOf(true)
-            const [r, n2] = settle(env, type, parts, later(arg < 0 ? -1 : arg + 1, lastLeaving(exits, equal(type, never))), n1,
+            const [r, n2] = settle(env, type, parts, later(arg < 0 ? -1 : arg + 1, lastLeaving(exits, isNever(type))), n1,
                 xs => ['call_ref', xs[0], xs.slice(1)])
-            return [r, n2, equal(type, never) ? orExits(anyOf(exits), thrown) : anyOf(exits)]
+            return [r, n2, isNever(type) ? orExits(anyOf(exits), thrown) : anyOf(exits)]
         }
         case 'make': {
             // A field that may leave the product, by a `br` or a throw, and each before it that does something, is

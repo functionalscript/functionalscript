@@ -22,7 +22,7 @@ import { exitTypes, joinTypes, typeOf } from '../../check/module.f.js'
 import { opType } from '../../check/operators/module.f.js'
 import { fits, ifType, loopType, withLabels, withLocals } from '../../check/scope/module.f.js'
 import { any, func, kinds, object, string } from '../../l0/module.f.js'
-import { block, bool, br, call, cast, collect, constant, eq, equal, exact, f64, false_, field, get, if_, let_, lit, loop, lt, make, match, n, ne, never, next, not, only, product, return_, someTerm, terms, throw_, true_, u, walked } from '../../module.f.js'
+import { block, bool, br, call, cast, collect, constant, eq, equal, exact, f64, false_, field, get, if_, isNever, let_, lit, loop, lt, make, match, n, ne, never, next, not, only, product, return_, someTerm, terms, throw_, true_, u, walked } from '../../module.f.js'
 import { asAny, boolean, depthAfter, isAny, isFloat, numbered, numberOps, numberPath, numeric } from '../numbers/module.f.js'
 import { bindTerm, casts, depthHint, getOf, inTurn, isPure, isSpread, knowing, l1Of, linking, lowerThen, okDeep, okTyped, pastOf, pure, refuse, settled, signatureOf, standsFor, typeAt, typeHint, values, wantedOf, withPast, withoutType } from '../scope/module.f.js'
 import { objectBuilderOf, objectBuilt } from '../spread/module.f.js'
@@ -412,7 +412,7 @@ export const outOf = label => `${label}.out`
 const leavesTo = label => someTerm(t => t[0] === 'br' && t[1] === label)
 
 /** What a value of the type `t` boxes as; one that never is has nothing to box. @type {(t: Type, x: Term) => Term | null} */
-const exitBoxed = (t, x) => equal(t, never) ? x : asAny(t, x)
+const exitBoxed = (t, x) => isNever(t) ? x : asAny(t, x)
 
 /**
  * `l`, which each `br` to the open label `out` may leave, with what each of
