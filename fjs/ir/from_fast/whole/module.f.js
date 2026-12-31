@@ -28,11 +28,13 @@
  *
  * @module
  *
+ * @import { Split } from '../../split/types.ts'
  * @import { Module, Term } from '../../types.ts'
  */
 
 import { call, mapTerms } from '../../module.f.js'
 import { wholes } from '../../runtime/containers/module.f.js'
+import { done, settleSplit, splitMap } from '../../split/module.f.js'
 
 /** The arguments of a call of `Arrays`' `name`, or `null`. @type {(t: Term, name: string) => readonly Term[] | null} */
 const row = (t, name) => t[0] === 'call' && t[1] === 'Arrays' && t[2] === name ? t[3] : null
@@ -102,15 +104,21 @@ const term = t => {
     return parts === null ? mapTerms(term, t) : call('Arrays', `object_of_${parts.length >> 1}`, parts.map(term))
 }
 
+/** A function with each such array and object made whole. @type {(entry: Module['functions'][number]) => Module['functions'][number]} */
+const wholeFunction = ([k, f]) => [k, { ...f, body: term(f.body) }]
+
 /**
  * The module with each array of a known, small number of items and each
  * object of as many properties of known keys made whole, in its constants
  * and in its functions.
  *
- * @type {(m: Module) => Module}
+ * @type {(m: Module) => Split<Module>}
  */
-export const whole = m => ({
+export const wholeSplit = m => splitMap(wholeFunction, m.functions, functions => done({
     ...m,
     ...(m.constants === undefined ? {} : { constants: m.constants.map(([k, c]) => /** @type {const} */ ([k, { ...c, value: term(c.value) }])) }),
-    functions: m.functions.map(([k, f]) => /** @type {const} */ ([k, { ...f, body: term(f.body) }])),
-})
+    functions,
+}))
+
+/** {@link wholeSplit}, one part after another. @type {(m: Module) => Module} */
+export const whole = m => settleSplit(wholeSplit(m))

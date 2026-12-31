@@ -4,10 +4,11 @@
  */
 
 import { assert, assertEq, assertStructurallySame } from '../../asserts/module.f.js'
-import { fromArray } from '../../types/list/module.f.js'
+import { u8ListMsb, u8ListToVecChunksMsb, vec } from '../../types/bit_vec/module.f.js'
+import { flatMap, fromArray } from '../../types/list/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
 import { commitPayload, latin1, undefinedByte } from '../testlib.f.js'
-import { objectTypes, tryLength, tryRead, tryType, write } from './module.f.js'
+import { objectTypes, tryLength, tryRead, tryType, write, writeVecs } from './module.f.js'
 
 /** @type {(input: Bytes) => Envelope} */
 const read = input => {
@@ -17,6 +18,15 @@ const read = input => {
 }
 
 export const proof = {
+    // A payload in `Vec`s is written as the same payload in bytes is.
+    vecs: () => {
+        for (const n of [1000, 5000]) {
+            assertStructurallySame(
+                toArray(flatMap(u8ListMsb)(writeVecs('commit', u8ListToVecChunksMsb(n)(commitPayload)))),
+                toArray(write('commit', commitPayload)), n)
+        }
+        assertStructurallySame(toArray(flatMap(u8ListMsb)(writeVecs('blob', []))), latin1('blob 0\u0000'))
+    },
     // A real commit: its envelope names the type and the payload's length,
     // and reading the written object gives the payload back untouched.
     commit: () => {
@@ -100,6 +110,7 @@ export const proof = {
     throw: {
         readNonByte: () => tryRead([...latin1('blob 2\u0000'), 0, 0x100]),
         readNonByteBeyondPrefix: () => tryRead([...latin1('blob 30\u0000'), ...latin1('x'.repeat(29)), 0x100]),
+        writePartialByte: () => writeVecs('blob', [vec(9n)(1n)]),
         writeNonByte: () => write('blob', [0x100]),
         writeFraction: () => write('blob', [0.5]),
         // An undefined value is no byte, in the prefix the parser reads or

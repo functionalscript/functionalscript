@@ -706,6 +706,32 @@ no Node, the command built through C wrote its own WebAssembly module, 37 MB,
 in 102 minutes and 1.8 GB, 16 minutes of them in the emitter, to Node's
 bytes (2026-12-23; with C units compiled without LTO or PGO).
 
+The build works on several processors at once. Two operations of
+[`fjs/effects/node`](../../../fjs/effects/node/module.f.js) say what may be
+done in any order: `parallel(f, n)` gives what a pure `f` answers to each
+number below `n`, and `reach(f, roots, n)` the same for tasks that lead to
+one another. Every host has both; a JavaScript one computes one task after
+another, and the C host shares them among copies of its process
+([`copies.h`](../../../fjs/ir/c/host/copies.h)). A copy is a `fork`: it
+sees the whole heap with nothing copied and no atomic count, and hands back
+only the blocks that its answers name, which the process places in its own
+heap. A copy that fails or that the system ends loses nothing, since its
+tasks are computed again, so the output is the same whatever happens to the
+copies. `FJS_JOBS` is how many processes work at once; unset, it is the
+count of processors, 8 at most.
+
+The files are parsed and linked at the same time
+([`together`](../../../fjs/compiler/edag/together/module.f.js)); each
+function that no other holds becomes normalized FAST alone; the functions
+are lowered as tasks that lead to one another, from the exports on; and
+each stage after that gives its work in parts as data
+([`fjs/ir/split`](../../../fjs/ir/split/module.f.js)), which a caller with
+no such host computes in turn. The command, built through C (clang 18, LTO
+and PGO), builds itself in 63 to 70 s on 4 processors and in 114 s on 1
+(2026-12-30). The output is the same byte for byte. What is still done in
+turn: the choice of how the program's objects are kept (D1), the constants
+of the module, and what gathers the answers.
+
 The earlier rough estimate was 2–3 weeks to M3. c1–c4 are about a week of
 emitter and host work. c5–c7 depend on lowering time: building the
 compiler takes about 1.5 hours of lowering on Node per attempt (the

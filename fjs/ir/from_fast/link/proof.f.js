@@ -75,6 +75,9 @@ const lending = functions => lendReads({ imports: l0, functions, exports: [] }).
 /** L1's reads of a member, and two functions that are none. @type {Module['functions']} */
 const reads = [['l1.get', same], ['l1.getOther', same], ['l1.at', same], ['f', same]]
 
+/** `n` of the constants' names from the `k`th on. @type {(k: number, n: number) => readonly string[]} */
+const namesFrom = (k, n) => generate(n, j => `#c${k + j}`)
+
 export const proof = {
     linkedName: () => assertEq(linkedName('add'), 'l1.add'),
     linkedAnyName: () => assertEq(linkedAnyName('kind'), 'any.kind'),
@@ -199,9 +202,9 @@ export const proof = {
         assert(held.slice(0, count).every(([k, v]) => v[0] === 'get' && v[1] === k))
         const arrays = held.slice(count)
         const last = arrays.length - 1
-        assertStructurallySame(arrays.slice(0, 2), [['#held0', holderOf(0, '#c0', '#c1', '#c2')], ['#held1', holderOf(1, '#c3', '#c4', '#c5')]])
-        // 2,050 constants, three to an array, leave one for the last
-        assertStructurallySame(arrays[Number(last)], [`#held${last}`, let_(`root.#held${last}`, holderOf(last, `#c${count - 1}`),
+        assertStructurallySame(arrays.slice(0, 2), [['#held0', holderOf(0, ...namesFrom(0, 7))], ['#held1', holderOf(1, ...namesFrom(7, 7))]])
+        // 2,050 constants, seven to an array, leave six for the last
+        assertStructurallySame(arrays[Number(last)], [`#held${last}`, let_(`root.#held${last}`, holderOf(last, ...namesFrom(count - 6, 6)),
             x => let_(`rooted.#held${last}`, call('Any', 'root_constant', [x]), () => x))])
         // each constant that a function reads is in one array
         assertStructurallySame(

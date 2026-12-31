@@ -240,7 +240,7 @@ const dissolved = (values, asSource) => (block, index, { id, target, test, curso
 }
 
 /** Whether a conditional is the guard of such a value. @type {(value: readonly ['if', Value, Block, Block]) => boolean} */
-const isGuard = value => {
+export const isGuard = value => {
     const test = value[1]
     return test instanceof Array && test[0] === 'instanceof' && established(test[1]) && structurallySame(value, guardOf(test[1]))
 }

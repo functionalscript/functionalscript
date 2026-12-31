@@ -310,6 +310,14 @@ export const witnesses = [
     ["xW7", "records", { "main": "const t = (k, c, p, m) => ({ kind: k, context: c, property: p, member: m })\nexport const f = (a, b) => {\n    const o = t(a, b, a === b, false)\n    return [o, o]\n}\n\nexport default f" }, [[1, 2], [1, 1], ["k", "k"]]],
     ["xW7b", "records", { "main": "const t = (k, c, p, m) => ({ kind: k, context: c, property: p, member: m })\nexport const f = (a, b) => {\n    const o = t(a, b, a === b, false)\n    const p = t(a, b, a === b, false)\n    return [o === o, o === p, [o][0] === o]\n}\n\nexport default f" }, [[1, 2], [1, 1], ["k", "k"]]],
     ["xW8", "records", { "main": "const t = (k, c, p, m) => ({ kind: k, context: c, property: p, member: m })\nexport const f = (a, b) => {\n    const o = t(a, b, a === b, false)\n    return [o]\n}\n\nexport default f" }, [[1, 2], [1, 1], ["k", "k"]]],
+    ["returns-mixed", "functions", { "main": "const g = (o, k) => { let p = o; if (k !== undefined) { if (o === k) { return true } p = [o] } return p[0] }\nexport default (a, b) => [g(a, b)]" }, [[1, 1], [1, 2]]],
+    ["lazy-arms", "bindings", { "main": "export default (a, b) => { let u = null; let v = 0; let n = 0; for (let i = 0; i < a.length; i += 1) { const s = a[Number(i)]; if (s === \"x\") { n = n + 1 } else if (n === 3) { return [s] } else if (s.startsWith(\"- \")) { const x = s.slice(2); if (x === \"q\") { return [x] } u = [x, u]; v = x.length } } return [u, v, n, b] }" }, [[["- ab", "x", "- c"], 1], [["- ab", "- q", "- c"], 1], [["x", "x", "x", "y"], 1]]],
+    ["const-nested", "bindings", { "main": "const made = early => { const target = { kind: \"function\", index: 0 }; return { target, exit: [\"return\", target, early] } }\nconst c = made(true)\nexport default (a, b) => [c, a]" }, [[0, 1]]],
+    ["bigint-div-zero", "literals", { "main": "export default (a, b) => [a, 5n / 0n]" }, [[1, 2]]],
+    ["bigint-wide", "literals", { "main": "export default (a, b) => [a, 4294967296n * 4294967296n * 3n]" }, [[1, 2]]],
+    ["bigint-inlined", "functions", { "main": "const abs = n => n >= 0n ? n : -n\nexport default (a, b) => [abs(10n), abs(-10n), a]" }, [[1, 2]]],
+    ["math-renamed", "statics", { "main": "const { abs } = Math\nexport default (a, b) => [a, b].map(abs)" }, [[-1, 2]]],
+    ["record-shared", "functions", { "main": "const g = (o, x) => [o.x, x]\nconst t = { m: x => { const o = { x: 1 }; return [g(o, 1), g(o, x)] } }\nexport default (a, b) => [t.m(a), b]" }, [[1, "z"]]],
 ]
 
 /** The callback that the array methods below take where they take one. */

@@ -275,7 +275,7 @@ const functionsOf = block => [
     ...arities.map(k => {
         const names = arities.slice(0, k).map(j => `a${j}`)
         /** @type {(xs: readonly Term[]) => Term} */
-        const array_ = xs => call('self', 'array_seal', [xs.reduce((b, x) => call('self', 'array_push', [b, x]), call('self', 'array_begin', [n(BigInt(k))]))])
+        const array_ = xs => k === 0 ? call('self', 'array_seal', [call('self', 'array_begin', [n(0n)])]) : call('self', `array_of_${k}`, xs)
         return /** @type {const} */ ([`call_${k}`, fn([['f', func], ...names.map(x => /** @type {const} */ ([x, any]))], any, (f, ...xs) => if_(isIrFunctionTerm(unseal(f)),
             let_('kp', call('Heap', 'check', [block(unseal(f))]), p => codeWord(p, w => dispatch(f, w, j => xs[Number(j)], k,
                 let_('kargs', array_(xs), args => call_ref(code_at(functionCode, and(w, n(0x7FFF_FFFFn))), [f, args]))))),

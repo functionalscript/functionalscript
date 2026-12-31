@@ -149,7 +149,7 @@ Built-ins agree everywhere they compile: `function max() { [native code] }`.
 
 ### 3.6 `**` of two numbers
 
-- **Status:** **Waits for Sergey** for the compiler: whether `fjs compile` writes the same file on every engine. Note only until then. Decided for the IR: the platform's `pow` (Sasha, December 22, [host contract][hostc]). No specification page says that `**` is approximate.
+- **Status:** **Waits for Sergey** for the compiler: whether `fjs compile` writes the same file on every engine. Until he answers, the compiler follows our recommendation, which is that it does. Decided for the IR: the platform's `pow` (Sasha, December 22, [host contract][hostc]). No specification page says that `**` is approximate.
 - **Seen in:** between engines, and inside one code output.
 
 ```js
@@ -165,10 +165,7 @@ export default [power(1.1), lg(47.62)];
 | source, Bun | `2.593742460100002` | `2.593742460100002` |
 | code output made on Node, run on Bun | `2.5937424601000023` | `2.593742460100002` |
 
-ECMAScript leaves the result approximate. The compiler takes `**` from the engine it runs on, so:
-
-- one compiled module gives two answers for one call when it runs on another engine;
-- `fjs compile` writes different files on Node and on Bun: `export default 2.5937424601000023` against `2.593742460100002`.
+ECMAScript leaves the result approximate. The compiler evaluates `**` with [its own body][pow], the number nearest to the exact power, so the file it writes is the same on every engine. A `**` that stays in a function uses the engine's, so one compiled module gives two answers for one call when it runs on another engine.
 
 `10 ** 308` is `1e+308` on Node and `1.0000000000000006e+308` on Bun. Sergey was asked on December 29 whether `fjs compile` must write the same file on every engine. No answer is recorded yet.
 
@@ -181,15 +178,15 @@ ECMAScript leaves the result approximate. The compiler takes `**` from the engin
 
 ### 3.8 Digits of `toString` with a radix
 
-- **Status:** specified for the Rust VM, in [member functions][members] ("Native execution has these limits"). For the compiler it is a note only: [`engine-defined-radix-digits.md`][radix], open. **Waits for Sergey** with 3.6: it is the same question.
-- **Seen in:** between engines, and in what the compiler writes.
+- **Status:** specified for the Rust VM, in [member functions][members] ("Native execution has these limits"). The compiler now follows the same page. **Waits for Sergey** with 3.6: it is the same question, and until he answers the compiler follows our recommendation.
+- **Seen in:** between engines, and inside one code output.
 
 | Expression | Node | Bun |
 |---|---|---|
 | `(1e21).toString(7)` | `"5135235413265003022600000"` | `"5135235413265003022550266"` |
 | `(2 ** 70).toString(3)` | ends in `…111000000000000` | ends in `…110200210100021` |
 
-Bun's digits are exact; V8 rounds. The compiler answers with the digits of the engine it runs on and writes them into the output, so the same two effects as in 3.6 follow. The specification says a fraction with a radix other than ten is refused, but `fjs compile` accepts `(0.1).toString(3)` and writes the engine's digits.
+Bun's digits are exact; V8 rounds. The compiler's own digits are exact, and it refuses a fraction with a radix other than ten, so the file it writes is the same on every engine. A call that stays in a function uses the engine's digits, a fraction's among them.
 
 ### 3.9 `toSorted` with an inconsistent comparator
 
@@ -415,10 +412,10 @@ So that the list above can be read as complete for what was tried:
 [viok]: https://github.com/functionalscript/functionalscript/pull/4111#issuecomment-7135356529
 [refused]: ../../../spec/todo/refused-constructs.md
 [tracker]: ../../../todo/fjs-javascript-compatibility.md
-[radix]: ../../../fjs/edag/host/method/todo/engine-defined-radix-digits.md
 [sorted]: ../../../fjs/js/prototype/todo/to-sorted-inconsistent-comparator.md
 [hostc]: ../ir/host-contract.md
 [irref]: ../ir/refusals.md
+[pow]: ../../../fjs/types/number/pow/module.f.js
 [pr4953]: https://github.com/functionalscript/functionalscript/pull/4953
 [pr5120]: https://github.com/functionalscript/functionalscript/pull/5120
 [manifesto]: ../../plan/manifesto.md

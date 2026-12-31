@@ -50,6 +50,8 @@ export const proof = /** @type {const} */ ({
         same(assertOk(binary['%'](7, 4)), 3)
         same(assertOk(binary['%'](7n, 4n)), 3n)
         same(assertOk(binary['**'](2, 10)), 1024)
+        // the nearest number on every engine, where Bun's own `**` answers 2.593742460100002
+        same(assertOk(binary['**'](1.1, 10)), 2.5937424601000023)
         same(assertOk(binary['**'](2n, 3n)), 8n)
         same(assertOk(binary['&'](6, 3)), 2)
         same(assertOk(binary['|'](6n, 3n)), 7n)

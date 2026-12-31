@@ -102,6 +102,7 @@
  * @import { LabelsView, LocalsView } from '../types.ts'
  * @import { Result } from '../../types/result/types.ts'
  * @import { OrderedMap } from '../../types/ordered_map/types.ts'
+ * @import { InterfaceView, View } from '../view/types.ts'
  * @import { Split } from '../split/types.ts'
  * @import { Stack } from '../../types/stack_walk/types.ts'
  * @import { StringSet } from '../../types/string_set/types.ts'
@@ -109,7 +110,7 @@
  * @import { _CheckTerm, _Env, _Join, _Label } from './types.ts'
  */
 
-import { error, mapOk, ok, okList, unwrap } from '../../types/result/module.f.js'
+import { error, ok, okList, unwrap } from '../../types/result/module.f.js'
 import { assertNotNullish } from '../../asserts/module.f.js'
 import {
     compared,
@@ -123,6 +124,7 @@ import { concat } from '../../types/list/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
 import { bool, brandOfName, brandWidth, collect, collectTyped, definedBy, equal, fits, inside, int, interfacesOf, isCopy, isOwn, never, product, u, unit } from '../module.f.js'
 import { quote, show } from '../print/module.f.js'
+import { moduleView, signatureOf, viewOf } from '../view/module.f.js'
 import { done, settleSplit, splitMap, splitOk } from '../split/module.f.js'
 import { checkOwnedSplit } from './owned/module.f.js'
 import { count, isFloat, opType } from './operators/module.f.js'
@@ -142,11 +144,11 @@ const isNever = t => equal(t, never)
 
 /** A sealed type's definition in the interface that names it, or why there is none. @type {(env: _Env, t: Sealed) => Result<SealedDef, string>} */
 const definition = (env, [, module, name]) => {
-    const i = at(module)(env.imports)
-    const d = i?.types.find(([k]) => k === name)
+    const i = at(module)(env.view.imports)
+    const d = i === null ? null : at(name)(i.definitions)
     return i === null ? error(`no interface ${module}`)
-        : d === undefined ? error(`${module} has no type ${name}`)
-        : ok(d[1])
+        : d === null ? error(`${module} has no type ${name}`)
+        : ok(d)
 }
 
 /** The variants that a value of a sealed type that the checker took may hold, in the order of their tags. @type {(env: _Env, t: Sealed) => readonly string[]} */
@@ -175,12 +177,12 @@ const narrowed = (env, t, held) => {
 const unmade = (env, t, v) => {
     const { literal } = unwrap(definition(env, t))
     const held = kinds(env, t)
-    const maker = literal === undefined ? null : at(literal.module)(env.imports)
+    const maker = literal === undefined ? null : at(literal.module)(env.view.imports)
     return literal === undefined ? `${show(t)} has no literals`
         : typeof v !== 'string' ? `${v} is not a literal of ${show(t)}`
         : held.length !== 1 || held[0] !== literal.variant ? `a string literal is ${show(narrowed(env, t, [literal.variant]))}, not ${show(t)}`
         : maker === null ? `${literal.module} makes the literals of ${t[2]}, and the module does not import ${literal.module}`
-        : maker.instructions === true ? `${literal.module} makes the literals of ${t[2]}, and it says instructions, so its functions are the target's, and none makes a literal`
+        : maker.of.instructions === true ? `${literal.module} makes the literals of ${t[2]}, and it says instructions, so its functions are the target's, and none makes a literal`
         : null
 }
 
@@ -348,8 +350,8 @@ const codeIndex = u(31)
 
 /** Why a module may not turn code values and table indices into each other, or `null` where it defines a sealed type. @type {(env: _Env, name: string) => string | null} */
 const uncodable = (env, name) => {
-    const i = env.own === null ? null : at(env.own)(env.imports)
-    return i !== null && i.types.length !== 0 ? null : `${name}: only a module that defines a sealed type keeps a code value as its index`
+    const i = env.own === null ? null : at(env.own)(env.view.imports)
+    return i !== null && i.of.types.length !== 0 ? null : `${name}: only a module that defines a sealed type keeps a code value as its index`
 }
 
 /**
@@ -394,8 +396,8 @@ const carrierBits = (env, t) => unwrap(definition(env, t)).carrier === 'i64' ? u
  * @type {(env: _Env) => readonly (readonly [string, SealedDef])[]}
  */
 const hooked = env => {
-    const i = env.own === null ? null : at(env.own)(env.imports)
-    return i === null ? [] : i.types.filter(([, { dup }]) => dup !== undefined)
+    const i = env.own === null ? null : at(env.own)(env.view.imports)
+    return i === null ? [] : i.of.types.filter(([, { dup }]) => dup !== undefined)
 }
 
 /**
@@ -524,9 +526,9 @@ const resolveArms = (variants, arms) => {
 /**
  * What a term names, a function or a constant, or why there is none: one of
  * the module, `self`, from `own`, or of an interface that it imports, from
- * what `of` reads of the interface.
+ * what `of` answers of the interface's view.
  *
- * @type {<T>(env: _Env, module: string, name: string, noun: string, own: OrderedMap<T>, of: (i: Interface) => readonly (readonly [string, T])[]) => Result<T, string>}
+ * @type {<T>(env: _Env, module: string, name: string, noun: string, own: OrderedMap<T>, of: (i: InterfaceView) => T | null) => Result<T, string>}
  */
 const member = (env, module, name, noun, own, of) => {
     if (module === 'self') {
@@ -534,18 +536,18 @@ const member = (env, module, name, noun, own, of) => {
         return x === null ? error(`no ${noun} ${name}`) : ok(x)
     }
     if (module === env.own) { return error(`${module} is the module itself, which names its ${noun} self.${name}`) }
-    const i = at(module)(env.imports)
-    const x = i === null ? undefined : of(i).find(([k]) => k === name)
+    const i = at(module)(env.view.imports)
+    const x = i === null ? null : of(i)
     return i === null ? error(`no interface ${module}`)
-        : x === undefined ? error(`${module} has no ${noun} ${name}`)
-        : ok(x[1])
+        : x === null ? error(`${module} has no ${noun} ${name}`)
+        : ok(x)
 }
 
 /** The function that a `call` names, or why there is none. @type {(env: _Env, module: string, name: string) => Result<Signature, string>} */
-const callee = (env, module, name) => member(env, module, name, 'function', env.functions, i => i.functions)
+const callee = (env, module, name) => member(env, module, name, 'function', env.view.functions, i => at(name)(i.signatures))
 
 /** The type of the constant that a `constant` names, or why there is none. @type {(env: _Env, module: string, name: string) => Result<Type, string>} */
-const constantOf = (env, module, name) => member(env, module, name, 'constant', env.constants, i => i.constants ?? [])
+const constantOf = (env, module, name) => member(env, module, name, 'constant', env.constants, i => at(name)(i.constants))
 
 /** A term that gives a value, which a `never` does not. @type {(checkTerm: _CheckTerm, env: _Env, t: Term) => Result<Typed, string>} */
 const value = (checkTerm, env, t) => {
@@ -630,7 +632,7 @@ const rootOf = (env, module, name) => {
  *
  * @type {(env: _Env) => boolean}
  */
-const targetMemory = env => at('Memory')(env.imports)?.instructions === true
+const targetMemory = env => at('Memory')(env.view.imports)?.of.instructions === true
 
 /**
  * Whether `t` reads the bits of an owner that a slot function of the form
@@ -766,8 +768,8 @@ const callTerm = (checkTerm, env, module, name, xs, made) => {
         return no(`${full}'s ${params[Number(wrong)][0]} is ${show(params[Number(wrong)][1])}, not ${show(args[1][Number(wrong)][0])}`)
     }
     // a `dup` answers the type of its argument, so a refined value stays refined
-    const iface = at(module === 'self' ? env.own ?? 'self' : module)(env.imports)
-    const isDup = iface !== null && iface.types.some(([, d]) => d.dup === name)
+    const iface = at(module === 'self' ? env.own ?? 'self' : module)(env.view.imports)
+    const isDup = iface !== null && iface.of.types.some(([, d]) => d.dup === name)
     return ok([isDup ? args[1][0][0] : result, ['call', module, name, args[1]]])
 }
 
@@ -1213,12 +1215,12 @@ const unkept = (env, t) => isNever(t) ? 'a constant of never holds no value' : u
  * interface that says `instructions` is a part of L0's `Memory`
  * ({@link unbound}).
  *
- * @type {(imports: OrderedMap<Interface>) => (entry: readonly [string, Interface]) => string | null}
+ * @type {(imports: View['imports']) => (entry: readonly [string, Interface]) => string | null}
  */
 const checkInterface = imports => ([name, iface]) => {
     const { instructions, types, constants = [], functions } = iface
     /** @type {_Env} */
-    const env = { name, locals: empty, labels: empty, functions: empty, imports, constants: empty, own: null, owned: false, body: false, slot: null, extractsCodeUnits: false }
+    const env = { name, locals: empty, labels: empty, view: { functions: empty, imports }, constants: empty, own: null, owned: false, body: false, slot: null, extractsCodeUnits: false }
     const type = twiceIn(types.map(([k]) => k))
     const constant = twiceIn(constants.map(([k]) => k))
     const named = twiceIn(functions.map(([k]) => k))
@@ -1411,8 +1413,8 @@ const shared = (env, loaded) => {
     const bound = loaded.filter(([, { instructions }]) => instructions === true)
     const reading = bound.length === 0 ? null : bound[0][1].abi
     const makers = imports.flatMap(([module, { types }]) => types.flatMap(([type, { literal, carrier }]) => {
-        const i = literal === undefined ? null : at(literal.module)(env.imports)
-        return literal === undefined || i === null ? [] : [/** @type {const} */ ([`${literal.module}.${literal.member}`, i.abi, literal.member, `${module}.${type}`, carrier])]
+        const i = literal === undefined ? null : at(literal.module)(env.view.imports)
+        return literal === undefined || i === null ? [] : [/** @type {const} */ ([`${literal.module}.${literal.member}`, i.of.abi, literal.member, `${module}.${type}`, carrier])]
     }))
     const fns = [...imports.flatMap(([module, { abi, functions }]) => functions.map(([member]) => /** @type {const} */ ([`${module}.${member}`, abi, member]))), ...makers]
     /** How each function import counts on bits, by its name: L0's `Ref` first, which says how NaNVM's own functions count, and a maker not at all. @type {readonly (readonly [string, string, string, string])[]} */
@@ -1480,7 +1482,7 @@ const unmodular = (env, imports, functions, loaded) => {
     // common case, distinct names, is one pass, and the repeated name is looked for only where there is one.
     const distinct = Object.keys(Object.fromEntries(names.map(k => [k, 0]))).length === names.length
     const twice = distinct ? undefined : names.find((k, j) => names.indexOf(k) !== j)
-    const iface = imports.map(checkInterface(env.imports)).find(x => x !== null)
+    const iface = imports.map(checkInterface(env.view.imports)).find(x => x !== null)
     const field = shared(env, loaded)
     const signature = functions.map(([name, s]) => {
         const why = unsigned(env, s)
@@ -1515,12 +1517,12 @@ const unlocal = (env, results) => {
 const unscoped = (env, imports, functions, results, loaded = imports) =>
     unmodular(env, imports, functions, loaded) ?? unlocal(env, results)
 
-/** A function whose signature the checker took: a body of its result's type, with its inline hint, which the passes after the checker read. @type {(functions: OrderedMap<Signature>, imports: OrderedMap<Interface>, constants: OrderedMap<Type>, own: string | null, owned: boolean) => (entry: readonly [string, FunctionOf<Term>]) => Result<readonly [string, FunctionOf<Typed>], string>} */
-const checkFn = (functions, imports, constants, own, owned) => ([name, { params, result, body, inline, counts, slot, root, lends, extractsCodeUnits }]) => {
+/** A function whose signature the checker took: a body of its result's type, with its inline hint, which the passes after the checker read. @type {(view: View, constants: OrderedMap<Type>, own: string | null, owned: boolean) => (entry: readonly [string, FunctionOf<Term>]) => Result<readonly [string, FunctionOf<Typed>], string>} */
+const checkFn = (view, constants, own, owned) => ([name, { params, result, body, inline, counts, slot, root, lends, extractsCodeUnits }]) => {
     const rootWhy = misrooted({ params, result, ...(root === undefined ? {} : { root }) })
     if (rootWhy !== null) { return error(`${name}: ${rootWhy}`) }
     /** @type {_Env} */
-    const env = { name, locals: localsOf(params), labels: label_('return', ['block', result])(empty), functions, imports, constants, own, owned, body: true, slot: slot ?? null, extractsCodeUnits: extractsCodeUnits === true }
+    const env = { name, locals: localsOf(params), labels: label_('return', ['block', result])(empty), view, constants, own, owned, body: true, slot: slot ?? null, extractsCodeUnits: extractsCodeUnits === true }
     const b = term(env, body)
     if (b[0] === 'error') { return b }
     // `counts` stays with the typed function: a linked Heap.alloc that counts
@@ -1544,11 +1546,11 @@ const checkFn = (functions, imports, constants, own, owned) => ([name, { params,
  * type, with no local and no label in scope, since it is no function's
  * body.
  *
- * @type {(functions: OrderedMap<Signature>, imports: OrderedMap<Interface>, constants: OrderedMap<Type>, own: string | null, owned: boolean) => (entry: readonly [string, ConstantOf<Term>]) => Result<readonly [string, ConstantOf<Typed>], string>}
+ * @type {(view: View, constants: OrderedMap<Type>, own: string | null, owned: boolean) => (entry: readonly [string, ConstantOf<Term>]) => Result<readonly [string, ConstantOf<Typed>], string>}
  */
-const checkConstant = (functions, imports, constants, own, owned) => ([name, { type, value: e, guarded }]) => {
+const checkConstant = (view, constants, own, owned) => ([name, { type, value: e, guarded }]) => {
     /** @type {_Env} */
-    const env = { name, locals: empty, labels: empty, functions, imports, constants, own, owned, body: false, slot: null, extractsCodeUnits: false }
+    const env = { name, locals: empty, labels: empty, view, constants, own, owned, body: false, slot: null, extractsCodeUnits: false }
     const v = value(term, env, e)
     if (v[0] === 'error') { return v }
     return sub(env, v[1][0], type) ? ok([name, { type, value: v[1], ...(guarded === true ? { guarded } : {}) }])
@@ -1557,25 +1559,22 @@ const checkConstant = (functions, imports, constants, own, owned) => ([name, { t
 
 // the effect
 
-/** Whether a function of an interface that a module imports may fail, as the interface declares. @type {(imports: OrderedMap<Interface>, module: string, name: string) => boolean} */
-const declared = (imports, module, name) => assertNotNullish(assertNotNullish(at(module)(imports)).functions.find(([k]) => k === name))[1].fails === true
-
 /**
  * What a typed term does that may fail: `null` for each part of it that
  * may fail itself, by a `trap` that has no mark or by a call of a function
  * of an interface that may fail, and the name of the module's function for
  * each call of one.
  *
- * @type {(imports: OrderedMap<Interface>, own: string | null) => (x: Typed) => readonly (string | null)[]}
+ * @type {(view: View, own: string | null) => (x: Typed) => readonly (string | null)[]}
  */
-const failures = (imports, own) => collectTyped(([, t]) => {
-    if (t[0] === 'call') { return t[1] === 'self' ? [t[2]] : declared(imports, t[1], t[2]) ? [null] : [] }
+const failures = (view, own) => collectTyped(([, t]) => {
+    if (t[0] === 'call') { return t[1] === 'self' ? [t[2]] : signatureOf(view, t[1], t[2]).fails === true ? [null] : [] }
     // A `call_ref` of a known `code(f)` fails as `f` does; any other code value may fail.
     if (t[0] === 'call_ref') { return [t[1][1][0] === 'code' ? t[1][1][1] : null] }
     if (t[0] === 'trap') { return t[2] === undefined ? [null] : [] }
     // A `match` that tests a tag calls its kind: the module's own, for a type that it defines.
-    const kind = kindCall(imports, t)
-    return kind === null ? [] : kind[0] === own ? [kind[1]] : declared(imports, kind[0], kind[1]) ? [null] : []
+    const kind = kindCall(view, t)
+    return kind === null ? [] : kind[0] === own ? [kind[1]] : signatureOf(view, kind[0], kind[1]).fails === true ? [null] : []
 })
 
 /**
@@ -1584,10 +1583,10 @@ const failures = (imports, own) => collectTyped(([, t]) => {
  * so that each pair of the two is read once. A function that calls itself
  * and nothing that may fail cannot.
  *
- * @type {(imports: OrderedMap<Interface>, own: string | null, functions: readonly (readonly [string, FunctionOf<Typed>])[]) => StringSet}
+ * @type {(view: View, own: string | null, functions: readonly (readonly [string, FunctionOf<Typed>])[]) => StringSet}
  */
-const failing = (imports, own, functions) => {
-    const itself = failures(imports, own)
+const failing = (view, own, functions) => {
+    const itself = failures(view, own)
     /** The functions that call each function. @type {OrderedMap<Stack<string>>} */
     let callers = empty
     /** @type {Stack<string>} */
@@ -1629,18 +1628,18 @@ const failing = (imports, own, functions) => {
 const countsOnBits = counts => counts === 'dup' || counts === 'drop'
 
 /**
- * A call of a function that counts on bits, of the interfaces `imports`,
+ * A call of a function that counts on bits, of the interfaces of `view`,
  * that a typed term makes where its value is not the term's own, or `null`:
  * such a call stands only as the last term of a hook, so that a `dup`
  * answers the bits that it gives and a `drop` gives one up at most once on
  * each path. The last term of a `let` is its body's, and of a `match` each
  * arm's.
  *
- * @type {(imports: OrderedMap<Interface>) => (x: Typed, last: boolean) => string | null}
+ * @type {(view: View) => (x: Typed, last: boolean) => string | null}
  */
-const misplaced = imports => {
+const misplaced = view => {
     /** @type {(module: string, name: string) => boolean} */
-    const counting = (module, name) => module !== 'self' && countsOnBits(at(module)(imports)?.functions.find(([k]) => k === name)?.[1].counts)
+    const counting = (module, name) => module !== 'self' && countsOnBits(signatureOf(view, module, name).counts)
     /** @type {(x: Typed, last: boolean) => string | null} */
     const walk = ([, t], last) => {
         switch (t[0]) {
@@ -1842,14 +1841,14 @@ const misslotted = (m, own) => {
 }
 
 /** The rules of a whole module, which {@link checkStage} asks once its functions are typed. @type {(m: Module, env: _Env, typed: readonly (readonly [string, FunctionOf<Typed>])[]) => Result<Checked, string>} */
-const checkWhole = (m, { functions, imports, constants, own, owned }, typed) => {
-    const values = okList((m.constants ?? []).map(checkConstant(functions, imports, constants, own, owned)))
+const checkWhole = (m, { view, constants, own, owned }, typed) => {
+    const values = okList((m.constants ?? []).map(checkConstant(view, constants, own, owned)))
     if (values[0] === 'error') { return values }
-    const late = unordered(imports, own, givesCode(m.imports), values[1], typed)
+    const late = unordered(view, own, givesCode(m.imports), values[1], typed)
     if (late !== null) { return error(late) }
     const forged = uncoded(m.imports, [...values[1].map(([, { value }]) => value), ...typed.map(([, { body }]) => body)])
     if (forged !== null) { return error(forged) }
-    const fails = failing(imports, own, typed)
+    const fails = failing(view, own, typed)
     // The pass writes the hooks after the effects are inferred, so a hook that may fail would be a failure that no function declares.
     const failingHook = own === null ? undefined : assertNotNullish(m.defines).types
         .flatMap(([type, { dup, drop }]) => [['dup', type, dup], ['drop', type, drop]])
@@ -1860,7 +1859,7 @@ const checkWhole = (m, { functions, imports, constants, own, owned }, typed) => 
         .flatMap(([type, { dup, drop }]) => [['dup', type, dup], ['drop', type, drop]])
         .flatMap(([which, type, f]) => {
             const body = typed.find(([k]) => k === f)?.[1].body
-            const call = body === undefined ? null : misplaced(imports)(body, true)
+            const call = body === undefined ? null : misplaced(view)(body, true)
             return call === null ? [] : [[which, type, call]]
         })[0]
     if (astray !== undefined) {
@@ -1893,13 +1892,12 @@ const checkWhole = (m, { functions, imports, constants, own, owned }, typed) => 
 /** {@link checkStage} in parts, a run of functions each. @type {(m: Module, owned: boolean) => Split<Result<Checked, string>>} */
 const checkStageSplit = (m, owned) => {
     const interfaces = interfacesOf(m)
-    const imports = fromEntries(interfaces)
-    const functions = fromEntries(m.functions)
+    const view = viewOf(m.functions, interfaces)
     const declared = m.constants ?? []
     const constants = fromEntries(declared.map(([k, { type }]) => /** @type {const} */ ([k, type])))
     const own = definedBy(m)
     /** @type {_Env} */
-    const env = { name: '', locals: empty, labels: empty, functions, imports, constants, own, owned, body: false, slot: null, extractsCodeUnits: false }
+    const env = { name: '', locals: empty, labels: empty, view, constants, own, owned, body: false, slot: null, extractsCodeUnits: false }
     const mine = own === null ? null : misdefined(m, own)
     // The types that the module defines, as an interface's checks see them: their hooks are the module's own, over bits, which `misdefined` checks.
     const plainTypes = own === null ? [] : assertNotNullish(m.defines).types.map(([k, { variants, kind, carrier, literal }]) => /** @type {const} */ ([k, { variants, carrier, ...(kind === undefined ? {} : { kind }), ...(literal === undefined ? {} : { literal }) }]))
@@ -1921,7 +1919,7 @@ const checkStageSplit = (m, owned) => {
     if (names.includes('init') || names.includes('trap_reason')) { return done(error('init and trap_reason are the module\'s own exports, so no function has either name')) }
     if (constant !== undefined) { return done(error(`two constants are named ${constant}`)) }
     if (typeof kept === 'string') { return done(error(kept)) }
-    return splitMap(checkFn(functions, imports, constants, own, owned), m.functions, answers => {
+    return splitMap(checkFn(view, constants, own, owned), m.functions, answers => {
         const typed = okList(answers)
         return done(typed[0] === 'error' ? typed : checkWhole(m, env, typed[1]))
     })
@@ -1958,16 +1956,19 @@ export const checkPlain = m => checkStage(m, false)
  * calls, each once: the ones to guard, so that the module checks. Any
  * other reason that the module does not check is its error.
  *
- * @type {(m: Module) => Result<readonly string[], string>}
+ * @type {(m: Module) => Split<Result<readonly string[], string>>}
  */
-export const lateConstants = m => {
+const lateConstantsSplit = m => {
     const declared = m.constants ?? []
-    const typed = checkStage({ ...m, constants: declared.map(([k, c]) => /** @type {const} */ ([k, { ...c, guarded: true }])) }, false)
-    if (typed[0] === 'error') { return typed }
-    const guarded = typed[1].constants.map(([k, c], j) => /** @type {const} */ ([k, declared[Number(j)][1].guarded === true ? c : { type: c.type, value: c.value }]))
-    const reads = lateReads(fromEntries(interfacesOf(m)), definedBy(m), givesCode(m.imports), guarded, typed[1].functions)
-    return ok(reads.map(([, c]) => c))
+    return splitOk(({ constants, functions }) => {
+        const guarded = constants.map(([k, c], j) => /** @type {const} */ ([k, declared[Number(j)][1].guarded === true ? c : { type: c.type, value: c.value }]))
+        const reads = lateReads(moduleView(m), definedBy(m), givesCode(m.imports), guarded, functions)
+        return done(ok(reads.map(([, c]) => c)))
+    }, checkStageSplit({ ...m, constants: declared.map(([k, c]) => /** @type {const} */ ([k, { ...c, guarded: true }])) }, false))
 }
+
+/** {@link lateConstantsSplit}, one part after another. @type {(m: Module) => Result<readonly string[], string>} */
+export const lateConstants = m => settleSplit(lateConstantsSplit(m))
 
 /**
  * A module with each constant that `init` may read before it evaluates it
@@ -1975,15 +1976,18 @@ export const lateConstants = m => {
  * throws: a constant whose term calls a code value that no `code(f)`
  * resolves may run any function whose code the module takes.
  *
- * @type {(m: Module) => Result<Module, string>}
+ * @type {(m: Module) => Split<Result<Module, string>>}
  */
-export const guardLate = m => mapOk(late => {
+export const guardLateSplit = m => splitOk(late => {
     const names = fromValues(late)
-    return {
+    return done(ok({
         ...m,
         constants: (m.constants ?? []).map(([k, c]) => /** @type {const} */ ([k, contains(k)(names) ? { ...c, guarded: /** @type {const} */ (true) } : c])),
-    }
-})(lateConstants(m))
+    }))
+}, lateConstantsSplit(m))
+
+/** {@link guardLateSplit}, one part after another. @type {(m: Module) => Result<Module, string>} */
+export const guardLate = m => settleSplit(guardLateSplit(m))
 
 /** {@link checkPlain} in parts. @type {(m: Module) => Split<Result<Checked, string>>} */
 export const checkPlainSplit = m => checkStageSplit(m, false)
@@ -2000,9 +2004,9 @@ export const checkSplit = m => splitOk(typed => splitOk(() => done(ok(typed)), c
  */
 export const check = m => settleSplit(checkSplit(m))
 
-/** The environment of no term, of a view's maps. @type {(maps: Pick<Prepared, 'functions' | 'imports' | 'constants'>) => _Env} */
-const viewEnv = ({ functions, imports, constants }) => ({
-    name: '', locals: empty, labels: empty, functions, imports, constants, own: null, owned: false, body: false, slot: null, extractsCodeUnits: false,
+/** The environment of no term, of a view's maps. @type {(maps: Pick<Prepared, 'view' | 'constants'>) => _Env} */
+const viewEnv = ({ view, constants }) => ({
+    name: '', locals: empty, labels: empty, view, constants, own: null, owned: false, body: false, slot: null, extractsCodeUnits: false,
 })
 
 /**
@@ -2033,10 +2037,10 @@ export const extend = (base, constants) => {
 export const prepare = (functions, imports, constants, base) => {
     const kept = base !== undefined && base.of[0] === functions && base.of[1] === imports ? base : null
     if (kept !== null && kept.of[2] === constants) { return kept }
-    const maps = kept ?? { functions: fromEntries(functions), imports: fromEntries(imports) }
-    const why = kept === null ? unmodular(viewEnv({ functions: maps.functions, imports: maps.imports, constants: empty }), imports, functions, imports) : kept.why
+    const view = kept?.view ?? viewOf(functions, imports)
+    const why = kept === null ? unmodular(viewEnv({ view, constants: empty }), imports, functions, imports) : kept.why
     /** @type {Prepared} */
-    const bare = { of: [functions, imports, null], functions: maps.functions, imports: maps.imports, constants: empty, why, unfit: null }
+    const bare = { of: [functions, imports, null], view, constants: empty, why, unfit: null }
     return { ...extend(bare, toArray(constants ?? null)), of: [functions, imports, constants] }
 }
 
@@ -2085,8 +2089,7 @@ const scopeEnv = scope => {
         name,
         locals: view.types,
         labels: labelsViewOf(scope).labels,
-        functions: own.functions,
-        imports: own.imports,
+        view: own.view,
         constants: own.constants,
         own: null,
         owned: false,

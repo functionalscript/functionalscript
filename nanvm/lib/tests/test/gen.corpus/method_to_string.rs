@@ -40,7 +40,8 @@ pub fn run() {
     check_throws("radixOne", || { f64_any(0x406fe00000000000).view().known_dot(&member_functions::TO_STRING).end_call_with(|call| call(Values::new(&[f64_any(0x3ff0000000000000).view()]))) });
     check_throws("radixThirtySeven", || { f64_any(0x406fe00000000000).view().known_dot(&member_functions::TO_STRING).end_call_with(|call| call(Values::new(&[f64_any(0x4042800000000000).view()]))) });
     check_throws("radixOutOfRangeOnNan", || { f64_any(0x7ff8000000000000).view().known_dot(&member_functions::TO_STRING).end_call_with(|call| call(Values::new(&[f64_any(0x4042800000000000).view()]))) });
-    // TODO: the digits of a fraction in another radix are the engine's: check("radixFraction", || { f64_any(0x3fe0000000000000).view().known_dot(&member_functions::TO_STRING).end_call_with(|call| call(Values::new(&[f64_any(0x4000000000000000).view()]))) }, string_any("0.1"));
+    check("radixExactInteger", || { f64_any(0x444b1ae4d6e2ef50).view().known_dot(&member_functions::TO_STRING).end_call_with(|call| call(Values::new(&[f64_any(0x4042000000000000).view()]))) }, string_any("5v1j4f4ds79m9s"));
+    check_throws("radixFraction", || { f64_any(0x3fe0000000000000).view().known_dot(&member_functions::TO_STRING).end_call_with(|call| call(Values::new(&[f64_any(0x4000000000000000).view()]))) });
     static LITERAL_4: StaticBigInt = { static WORDS: [u64; 1] = [0x00000000000000ff]; bigint(Sign::Positive, &WORDS) };
     check("bigintRadix", || { BigInt::from_static(&LITERAL_4).to_any().view().known_dot(&member_functions::TO_STRING).end_call_with(|call| call(Values::new(&[f64_any(0x4030000000000000).view()]))) }, string_any("ff"));
     static LITERAL_5: StaticBigInt = { static WORDS: [u64; 1] = [0x00000000000000ff]; bigint(Sign::Negative, &WORDS) };

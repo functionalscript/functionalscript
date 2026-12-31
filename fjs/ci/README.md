@@ -24,7 +24,9 @@ check are there because `npm pack` invokes the declaration-producing `prepack`
 hook. The `package` job waits for `pack` to succeed, downloads that
 artifact into `runner.temp/consumer`, installs pinned Node with `setup-node`
 and pinned TypeScript through npm, then runs the declaration, runtime-import
-and negative type checks. Consumer validation has no checkout or mise setup.
+and negative type checks. It then installs the tarball with `--engine-strict`
+and runs its CLI on each Node of `consumerNodes`: the oldest one
+`package.json`'s `engines.node` admits, and Node 24. Consumer validation has no checkout or mise setup.
 Only after it passes can the job check out the repository to publish its own
 success. A `package` hit skips both `pack` and the consumer; a miss runs both,
 whatever `node` does. The two no longer wait for the source checks.
@@ -187,7 +189,7 @@ refreshes are separate. The cleaner deletes every `gen.*` output before writing
 it again, so retired generated assets become deletions.
 
 `ci(setup)` accepts `nodeExtra(os, architecture)`, optional `packageConsumer`,
-`smart`, and `mergeQueueOnly`. Injected shell scripts pass unchanged through
+`packageNodes`, `smart`, and `mergeQueueOnly`. Injected shell scripts pass unchanged through
 `FJS_CI_RUN` to `bash -e -c` inside the selected environment. The packed consumer
 runs in its own job, under `runner.temp`, with its own `setup-node`.
 

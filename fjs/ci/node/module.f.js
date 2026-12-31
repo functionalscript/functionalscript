@@ -5,13 +5,13 @@
  * @module
  *
  * @import { Job, Jobs, MetaStep, Step } from '../common/types.ts'
- * @import { PackageConsumer } from '../types.ts'
+ * @import { PackageConsumer, PackageNodes } from '../types.ts'
  */
 
 import { images, jobTimeout, node, typescript } from '../config/module.f.js'
 import { install, test, ubuntuArm, uses } from '../common/module.f.js'
 import { environmentCommand, environmentSteps, environmentVersionStep } from '../environment/module.f.js'
-import { consumerDirectory, packageCheckSteps } from '../package/module.f.js'
+import { consumerDirectory, packageCheckSteps, packageNodeSteps } from '../package/module.f.js'
 
 /** The isolated consumer job, after {@link packJobId} uploads its tarball. */
 export const packageJobId = /** @type {const} */ ('package')
@@ -124,21 +124,31 @@ export const packJob = ubuntuArm([
     })),
 ])
 
+/** A Node of the consumer's, with no cache of a package manager. @type {(version: string) => Step} */
+const consumerNode = version =>
+    uses('actions/setup-node', { 'package-manager-cache': 'false', 'node-version': version })
+
 /**
  * Tests the producer's exact tarball with consumer tooling on a fresh runner.
  * No checkout, mise or successful-check cache can supply missing package files.
- * @type {(consumer: PackageConsumer | undefined) => Job}
+ * The pinned Node comes back after `nodes`, since the steps that cache the
+ * job's success run on it.
+ * @type {(consumer: PackageConsumer | undefined, nodes?: PackageNodes) => Job}
  */
-export const packageJob = consumer => ({
+export const packageJob = (consumer, nodes) => ({
     'runs-on': images.ubuntu.arm,
     'timeout-minutes': jobTimeout,
     needs: [packJobId],
     steps: [
-        installNode({ 'package-manager-cache': 'false' }),
+        consumerNode(node),
         uses('actions/download-artifact', {
             name: packageArtifact,
             path: '${{ runner.temp }}/consumer',
         }),
         ...packageCheckSteps(consumer),
+        ...(nodes === undefined ? [] : [
+            ...nodes.versions.flatMap(version => [consumerNode(version), ...packageNodeSteps(nodes.commands)]),
+            consumerNode(node),
+        ]),
     ],
 })
