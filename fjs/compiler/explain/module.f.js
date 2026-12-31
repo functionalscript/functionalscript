@@ -22,7 +22,7 @@
 import { assertNotNullish } from '../../asserts/module.f.js'
 import { staticIds } from '../../edag/module.f.js'
 import { allowedCalls } from '../../js/prototype/module.f.js'
-import { isKeyword } from '../../js/keywords/module.f.js'
+import { isKeyword, unadmittedGlobals } from '../../js/keywords/module.f.js'
 import { _positions } from '../../js/tokenizer/module.f.js'
 import { looseEqualityRefusal } from '../../js/ast/sugar/module.f.js'
 import { codeUnits } from '../../text/utf16/module.f.js'
@@ -507,7 +507,9 @@ const admittedMembers = name => [
 /** @type {(tokens: _Tokens, i: number) => string} */
 const reservedWord = (tokens, i) => {
     const name = wordAt(tokens, i)
-    if (['const', 'let'].includes(wordAt(tokens, i - 1))) { return `\`${name}\` is a reserved name; choose another one` }
+    // a global the language does not admit is refused only where it is bound
+    const unadmitted = /** @type {readonly string[]} */ (unadmittedGlobals).includes(name)
+    if (unadmitted || ['const', 'let'].includes(wordAt(tokens, i - 1))) { return `\`${name}\` is a reserved name; choose another one` }
     if (wordAt(tokens, i + 1) === '.' && isName(tokens, i + 2)) {
         const member = `${name}.${wordAt(tokens, i + 2)}`
         const instead = entry(memberAdvice, member)
