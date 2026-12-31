@@ -168,7 +168,7 @@ seven baselines as they are.
 | 3 | the marks exclude each other | G2 | done, above |
 | 4 | `records`, the owned check and the WASM emitter stop naming the runtime | G3 | after the pending branches merge |
 | 5 | binding, effect and hints leave `check/module.f.js` | G1 | after the pending branches merge; with step 3 of declared shapes |
-| 6 | the boundary proof in the tree, with the crossings that are left listed | all | with step 5 |
+| 6 | the boundary proof in the tree, with the crossings that are left listed | all | done: [`fjs/ir/boundaries`](../../../fjs/ir/boundaries/module.f.js) |
 | 7 | one ownership contract | G2 | after step 5 and the shared walker |
 | 8 | the lowering takes containers through `runtime` | G5 | after step 6 of declared shapes |
 | 9 | interface apart from binding | G4 | with a second host or a third target |
