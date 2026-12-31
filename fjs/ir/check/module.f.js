@@ -108,6 +108,7 @@
  * @import { StringSet } from '../../types/string_set/types.ts'
  * @import { ArmOf, BlockLayout, Brand, Call, Checked, CheckedFn, Code, ConstantOf, FunctionOf, Int, Interface, Module, Param, Prepared, Product, Scope, Sealed, SealedDef, Signature, Term, Type, Typed } from '../types.ts'
  * @import { _CheckTerm, _Env, _Join, _Label } from './types.ts'
+ * @import { Reference } from './binding/types.ts'
  */
 
 import { error, mapOk, ok, okList, unwrap } from '../../types/result/module.f.js'
@@ -122,7 +123,7 @@ import { at, empty, fromEntries, setReplace } from '../../types/ordered_map/modu
 import { contains, empty as noNames, fromValues, set } from '../../types/string_set/module.f.js'
 import { concat } from '../../types/list/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
-import { bool, brandOfName, brandWidth, collect, collectTyped, definedBy, equal, fits, inside, int, interfacesOf, isCopy, isOwn, never, product, u, unit } from '../module.f.js'
+import { bool, brandOfName, brandWidth, collectTyped, definedBy, equal, fits, inside, int, interfacesOf, isCopy, isOwn, never, product, u, unit } from '../module.f.js'
 import { quote, show } from '../print/module.f.js'
 import { moduleView, signatureOf, viewOf } from '../view/module.f.js'
 import { done, settleSplit, splitMap, splitOk } from '../split/module.f.js'
@@ -130,6 +131,8 @@ import { checkOwnedSplit } from './owned/module.f.js'
 import { count, isFloat, opType } from './operators/module.f.js'
 import { inOrder, kindCall, lateReads, unordered } from './order/module.f.js'
 import { hostRename, memory, ref } from '../l0/module.f.js'
+import { shared as sharedIn, unbound as unboundIn } from './binding/module.f.js'
+import { misinlined } from './hints/module.f.js'
 import { shortBigintPack, stringPack } from './pack/module.f.js'
 import { undeclared, unfree, unowned, untestable } from './known/module.f.js'
 import { list, of as namesOf } from '../names/module.f.js'
@@ -1142,46 +1145,6 @@ const unsigned = (env, { params, result }) => {
         : null
 }
 
-/** A signature, as the messages show it. @type {(s: Signature) => string} */
-const shown = ({ params, result }) => `(${params.map(p => `${isOwn(p) ? 'own ' : ''}${p[0]}: ${show(p[1])}`).join(', ')}) -> ${show(result)}`
-
-/** Whether two signatures take the same parameters, each owned or borrowed alike, and answer the same result. @type {(a: Signature, b: Signature) => boolean} */
-export const sameShape = (a, b) => a.params.length === b.params.length
-    && a.params.every((p, k) => equal(p[1], b.params[Number(k)][1]) && isOwn(p) === isOwn(b.params[Number(k)]))
-    && equal(a.result, b.result)
-
-/** A signature with its marks, as the messages show it: what it gives back, and whether it may fail and counts on bits. @type {(s: Signature) => string} */
-const marked = s => [
-    shown(s),
-    ...(s.returns === undefined ? [] : [`gives back ${s.returns}`]),
-    ...(s.fails === true ? ['may fail'] : []),
-    ...(s.counts === undefined ? [] : [`counts ${s.counts}`]),
-].join(', ')
-
-/**
- * Why an interface that says `instructions` may not be one, or `null` where
- * it may: it is L0's `Memory`, or a part of it, since the target binds its
- * functions with instructions of its own, and the emitter knows no others.
- * So it is of `Memory`'s ABI, from which the memory is imported, it has no
- * types and no constants, which no host would make, and each of its
- * functions is one of `Memory`'s, with its signature and its marks.
- *
- * @type {(name: string, i: Interface) => string | null}
- */
-const unbound = (name, { abi, types, constants = [], functions }) => {
-    const [own, { abi: mine, functions: all }] = memory
-    const stranger = functions.find(([f]) => all.every(([k]) => k !== f))
-    const unlike = functions.flatMap(([f, s]) => {
-        const m = all.find(([k]) => k === f)?.[1]
-        return m === undefined || sameShape(s, m) && (s.fails === true) === (m.fails === true) && s.counts === m.counts && s.returns === m.returns ? []
-            : [`${name}.${f} is L0's ${own}.${f}, which is ${marked(m)}, not ${marked(s)}`]
-    })
-    return abi !== mine && abi !== 'fjs:host' ? `${name} says instructions, so it is L0's ${own}, of ${mine}, not of ${abi}`
-        : types.length > 0 || constants.length > 0 ? `${name} says instructions, so it has no types and no constants, which the target would not make`
-        : stranger !== undefined ? `${name} says instructions, and ${stranger[0]} is no function of L0's ${own}, which the target binds`
-        : unlike[0] ?? null
-}
-
 /** The first name that a list holds twice, or `undefined`. @type {(names: readonly string[]) => string | undefined} */
 const twiceIn = names => names.find((k, j) => names.indexOf(k) !== j)
 
@@ -1193,6 +1156,19 @@ const twiceIn = names => names.find((k, j) => names.indexOf(k) !== j)
  * @type {(env: _Env, t: Type) => string | null}
  */
 const unkept = (env, t) => isNever(t) ? 'a constant of never holds no value' : unsupported(env, t)
+
+/**
+ * The interfaces that the binding rules hold a module's imports to
+ * ([binding](./binding/module.f.js)): L0's `Memory` and `Ref`, and the
+ * host's names of `Ref`'s functions. The checker holds every module to
+ * these until its callers give it a reference of their own.
+ *
+ * @type {Reference}
+ */
+const reference = { memory, ref, rename: hostRename }
+
+/** Why an interface that says `instructions` may not be one, or `null`. @type {(name: string, i: Interface) => string | null} */
+const unbound = (name, i) => unboundIn(reference, name, i)
 
 /**
  * Why a module may not import an interface, or `null` where it may: it
@@ -1367,106 +1343,8 @@ const globalOf = (env, t) => {
     return d[0] === 'ok' ? d[1].carrier : null
 }
 
-/** The `Ref` pairs of the host rename, which the signature and marker checks read back to L0. */
-const refRename = hostRename.filter(([module]) => module === ref[0])
-
-/** The L0 `Ref` name of a host function, or `member` where the name is already `Ref`'s or is no `Ref` function. @type {(member: string) => string} */
-const refName = member => refRename.find(([, , host]) => host === member)?.[1] ?? member
-
-/** The ABI and member that counting-marker agreement treats as one host function. @type {(abi: string, member: string) => readonly [string, string]} */
-const sameHost = (abi, member) => {
-    const named = abi === 'fjs:host' ? refName(member) : member
-    return [named === member ? abi : ref[1].abi, named]
-}
-
-/**
- * Why two imports of the interfaces that a module imports would be one
- * import of different values, or `null` where none would: a constant and a
- * function, or two constants whose globals hold different WASM values,
- * that are imported from one ABI by one name. A host gives one value for
- * each name of an ABI, so it could bind only one of them. Two constants
- * whose globals hold one WASM value share the host's global, whatever
- * their types, as `f64` and `f64c` do, and two functions of one name share
- * the host's function, as the four `length`s do. The function that makes a
- * type's literals is a function of its interface's ABI here too, and that
- * ABI's `memory` and `data_base` are the loader's, so no constant or
- * function of the ABI has either name. An interface that says
- * `instructions` imports no function, since the target binds it, but its
- * ABI's `memory` is the loader's too, and a module imports one memory, so
- * the literals of a module that touches the memory are made in that ABI's.
- * So are `table` and `table_base` of the first ABI of an interface that the
- * target does not bind, from which a module that holds code imports the
- * loader's table. The emitter imports a maker once
- * for its ABI and its name, and it answers one WASM value, so two types
- * whose literals it makes are carried by that value. Two functions of one
- * name count on bits alike, `dup`, `drop` or not at all, and as L0's `Ref`
- * says NaNVM's do, so that an alias without the marker, beside `Ref` or
- * alone, cannot call a counting host function outside a hook, and a
- * function that is one of `Ref`'s has `Ref`'s signature, which is how
- * NaNVM's host exports it.
- *
- * @type {(env: _Env, loaded: readonly (readonly [string, Interface])[]) => string | null}
- */
-const shared = (env, loaded) => {
-    // The target binds an interface that says instructions, so none of its functions is an import, and the memory that they touch is the loader's, from its ABI.
-    const imports = loaded.filter(([, { instructions }]) => instructions !== true)
-    const bound = loaded.filter(([, { instructions }]) => instructions === true)
-    const reading = bound.length === 0 ? null : bound[0][1].abi
-    const makers = imports.flatMap(([module, { types }]) => types.flatMap(([type, { literal, carrier }]) => {
-        const i = literal === undefined ? null : at(literal.module)(env.view.imports)
-        return literal === undefined || i === null ? [] : [/** @type {const} */ ([`${literal.module}.${literal.member}`, i.of.abi, literal.member, `${module}.${type}`, carrier])]
-    }))
-    const fns = [...imports.flatMap(([module, { abi, functions }]) => functions.map(([member]) => /** @type {const} */ ([`${module}.${member}`, abi, member]))), ...makers]
-    /** How each function import counts on bits, by its name: L0's `Ref` first, which says how NaNVM's own functions count, and a maker not at all. @type {readonly (readonly [string, string, string, string])[]} */
-    const marks = [
-        ...ref[1].functions.map(([member, { counts }]) => /** @type {const} */ ([`L0's ${ref[0]}.${member}`, ref[1].abi, member, counts ?? 'nothing'])),
-        ...imports.flatMap(([module, { abi, functions }]) => functions.map(([member, { counts }]) => /** @type {const} */ ([`${module}.${member}`, abi, member, counts ?? 'nothing']))),
-        ...makers.map(([name, abi, member]) => /** @type {const} */ ([name, abi, member, 'nothing'])),
-    ]
-    // Every name of one host function says how it counts on bits alike, so that no unmarked alias calls a counting one outside a hook.
-    const alias = marks.flatMap(([name, abi, member, c], j) => {
-        const [abi0, member0] = sameHost(abi, member)
-        const other = marks.find(([, a, m, x], k) => {
-            const [abi1, member1] = sameHost(a, m)
-            return k < j && abi0 === abi1 && member0 === member1 && x !== c
-        })
-        return other === undefined ? [] : [`the functions ${other[0]}, which counts ${other[3]}, and ${name}, which counts ${c}, are both the import ${member} of ${abi}, and its names count on bits alike`]
-    })
-    // A function that is one of NaNVM's own in L0's Ref has Ref's signature, as NaNVM's host exports it.
-    const unlike = imports.flatMap(([module, { abi, functions }]) => abi !== ref[1].abi && abi !== 'fjs:host' ? [] : functions.flatMap(([member, s]) => {
-        const named = refName(member)
-        const r = ref[1].functions.find(([k]) => k === named)?.[1]
-        return r === undefined || sameShape(s, r) ? [] : [`${module}.${member} is the import ${member} of ${abi}, which L0's ${ref[0]}.${named} declares as ${shown(r)}, not ${shown(s)}`]
-    }))
-    const cs = imports.flatMap(([module, { abi, constants = [] }]) => constants.map(([member, t]) => /** @type {const} */ ([`${module}.${member}`, abi, member, globalOf(env, t)])))
-    /** What a module does that the loader gives it the import `member` of `abi` for, or `null` where it gives none. @type {(abi: string, member: string) => string | null} */
-    const given = (abi, member) => (member === 'memory' || member === 'data_base') && makers.some(([, a]) => a === abi) ? 'makes literals'
-        : member === 'memory' && abi === reading ? 'touches the memory'
-        : null
-    const loader = [...fns.map(([name, abi, member]) => /** @type {const} */ ([`function ${name}`, abi, member])), ...cs.map(([name, abi, member]) => /** @type {const} */ ([`constant ${name}`, abi, member]))]
-        .find(([, abi, member]) => given(abi, member) !== null)
-    // A module imports one memory: its literals' segment and the instructions are on the same one.
-    const memories = reading === null ? undefined : makers.find(([, a]) => a !== reading)
-    const first = imports.length === 0 ? null : imports[0][1].abi
-    const table = [...fns.map(([name, abi, member]) => /** @type {const} */ ([`function ${name}`, abi, member])), ...cs.map(([name, abi, member]) => /** @type {const} */ ([`constant ${name}`, abi, member]))]
-        .find(([, abi, member]) => (member === 'table' || member === 'table_base') && abi === first)
-    const clash = cs.flatMap(([name, abi, member, w], j) => {
-        // L0's Ref functions are NaNVM's functions, imported or not, so no constant is one of them.
-        const f = [...fns, ...ref[1].functions.map(([member]) => /** @type {const} */ ([`L0's ${ref[0]}.${member}`, ref[1].abi, member]))].find(([, a, m]) => a === abi && m === member)
-        const c = cs.find(([, a, m, x], k) => k < j && a === abi && m === member && x !== null && w !== null && x !== w)
-        return f !== undefined ? [`the constant ${name} and the function ${f[0]} are both the import ${member} of ${abi}`]
-            : c !== undefined ? [`the constants ${c[0]}, a global of ${c[3]}, and ${name}, a global of ${w}, are both the import ${member} of ${abi}`]
-            : []
-    })
-    const carried = makers.flatMap(([, abi, member, type, c], j) => {
-        const other = makers.find(([, a, m, , x], k) => k < j && a === abi && m === member && x !== c)
-        return other === undefined ? [] : [`the literals of ${other[3]}, carried by ${other[4]}, and of ${type}, carried by ${c}, are both made by the import ${member} of ${abi}, which answers one WASM value`]
-    })
-    return loader !== undefined ? `the ${loader[0]} is the import ${loader[2]} of ${loader[1]}, which the loader gives a module that ${given(loader[1], loader[2])}`
-        : memories !== undefined ? `the literals of ${memories[3]} are made in the memory of ${memories[1]}, and ${bound[0][0]} touches the memory of ${reading}, but a module imports one memory`
-        : table !== undefined ? `the ${table[0]} is the import ${table[2]} of ${table[1]}, which the loader gives a module that holds code`
-        : clash[0] ?? carried[0] ?? alias[0] ?? unlike[0] ?? null
-}
+/** Why two imports of the interfaces that a module imports would be one import of different values, or `null`. @type {(env: _Env, loaded: readonly (readonly [string, Interface])[]) => string | null} */
+const shared = (env, loaded) => sharedIn(reference, env.view.imports, t => globalOf(env, t), loaded)
 
 /**
  * The part of {@link unscoped} that only a module's interfaces and
@@ -1762,57 +1640,6 @@ const misdefined = (m, own) => {
             : drop !== undefined && !over(drop, bits, unit) ? `${t}'s drop is (b: ${b}) -> unit, over its carrier's bits`
             : null
     }).find(x => x !== null) ?? null
-}
-
-/** The names of the module's functions that a term reads as values. @type {(t: Term) => readonly string[]} */
-const codes = collect(t => t[0] === 'code' ? [t[1]] : [])
-
-/** The functions of the module that a term calls. @type {(t: Term) => readonly string[]} */
-const callees = collect(t => t[0] === 'call' && t[1] === 'self' ? [t[2]] : [])
-
-/**
- * Why a function's inline hint does not hold, or `null` where each does: a
- * hint is `always` or `never`, and a function hinted `always` reaches
- * itself through no chain of calls of such functions, since its copies
- * would never end, and is read as no value, since a value needs its code.
- * A type's `dup` and `drop` may be hinted too: the emitter copies them,
- * since the lifetime pass writes their calls after the inline pass has
- * run. Its `kind` may not, since the emitter writes a call of it in each
- * `match` of the type, which no pass sees.
- *
- * @type {(m: Module) => string | null}
- */
-const misinlined = m => {
-    const strange = m.functions.find(([, { inline }]) => inline !== undefined && inline !== 'always' && inline !== 'never' && inline !== 'units')
-    if (strange !== undefined) { return `${strange[0]}: an inline hint is always, never or units, not ${/** @type {unknown} */ (strange[1].inline)}` }
-    const always = m.functions.flatMap(([k, f]) => f.inline === 'always' ? [/** @type {const} */ ([k, f])] : [])
-    const kinds = (m.defines?.types ?? []).map(([, { kind }]) => kind)
-    const values = [...m.functions.flatMap(([, f]) => codes(f.body)), ...(m.constants ?? []).flatMap(([, c]) => codes(c.value))]
-    /** The functions hinted `always` that `f` calls. @type {(body: Term) => readonly string[]} */
-    const next = body => callees(body).filter(g => always.some(([k]) => k === g))
-    /** Whether `f` reaches itself through calls of functions hinted `always`. @type {(f: string, body: Term) => boolean} */
-    const cycles = (f, body) => {
-        let todo = next(body)
-        /** @type {readonly string[]} */
-        let seen = []
-        let k = 0
-        while (k < todo.length) {
-            const g = todo[Number(k)]
-            k = k + 1
-            if (!seen.includes(g)) {
-                seen = [...seen, g]
-                todo = [...todo, ...next(assertNotNullish(always.find(([x]) => x === g))[1].body)]
-            }
-        }
-        return seen.includes(f)
-    }
-    const value = always.find(([k]) => values.includes(k))
-    const cycle = always.find(([k, f]) => cycles(k, f.body))
-    const kind = always.find(([k]) => kinds.includes(k))
-    return kind !== undefined ? `${kind[0]} is inline always and the kind of a type that the module defines, which the emitter calls in each match of it`
-        : value !== undefined ? `${value[0]} is inline always and read as a value, which needs its code`
-        : cycle !== undefined ? `${cycle[0]} is inline always and calls itself through functions inline always, so its copies would never end`
-        : null
 }
 
 /**

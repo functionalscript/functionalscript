@@ -90,7 +90,8 @@ Each was offered with alternatives; the owner took A for all five.
 - **G1. The checker is a set of disciplines (M1).** The agreement of
   imports with the host moves to `check/binding` and takes the
   reference interfaces as a parameter; the effect moves to
-  `check/effect` and the checks of hints to `check/hints`. The main
+  `check/effect` and the checks of hints to `check/hints`. Binding and
+  hints have moved; the effect is still in the main file. The main
   file keeps the rules of types. No behaviour changes and a refusal's
   words stay as they are. With step 3 of declared shapes the checker
   then imports the language's core and `print` only. *Not taken*: to
