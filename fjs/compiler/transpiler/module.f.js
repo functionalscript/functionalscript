@@ -57,7 +57,7 @@ const steps = /** @type {number} */ (100_000)
  * interpreter knows neither the place nor, for a failure of the language,
  * the reason. The module is JavaScript, so running it tells both.
  */
-export const initializationFailed = 'module initialization failed: evaluating it throws; run the file as JavaScript, such as with `node`, to see where and why'
+export const initializationFailed = /** @type {const} */ ('module initialization failed: evaluating it throws; run the file as JavaScript, such as with `node`, to see where and why')
 
 /** The values precomputed up to a module, or none before the first. @type {(previous: readonly [HostObject, RefMap] | null) => RefMap} */
 const answered = previous => previous === null ? none : previous[1]
