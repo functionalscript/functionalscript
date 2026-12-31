@@ -9,6 +9,10 @@ principles take precedence over all other rules in this specification.
   JavaScript, has no side effects, and gives JavaScript's result
 - [Function Text](./function-text/README.md): a semantic exception, the
   text of a function
+- [Object Identity](./identity/README.md): a semantic exception, when two equal
+  values are one object
+- [Values and the Host](./host-values/README.md): what a JavaScript program may do
+  with a module's values
 - [Failure Semantics](./failure/README.md): every failure is the same result
 - [Operators and Functions](./operators-and-functions/README.md): which
   built-ins are values, and which check their arguments
