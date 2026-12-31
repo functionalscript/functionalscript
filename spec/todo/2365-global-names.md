@@ -86,7 +86,8 @@ Every other name joins that list before 2360 admits any of it.
 
 ### Decisions
 
-Proposed for 1.0; the language designer's approval is to be linked here.
+Our recommendation for 1.0. The language designer has not decided yet; the
+decision is to be linked here.
 
 1. **The list.** ECMAScript 2026's global object (ECMA-262 §19), the four
    names finished for ECMAScript 2027 (`Temporal`, `SuppressedError`,
@@ -107,7 +108,7 @@ Proposed for 1.0; the language designer's approval is to be linked here.
 
 - [x] The list, the refusal and its proofs. No module here needed a rename: the
       three `isFinite` bindings were gone already.
-- [ ] The language designer's approval, linked above.
+- [ ] The language designer's decision, linked above.
 
 ### Related
 

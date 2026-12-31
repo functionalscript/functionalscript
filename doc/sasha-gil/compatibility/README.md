@@ -223,6 +223,13 @@ ECMAScript leaves this order to the implementation. With a consistent comparator
 
 The specification also names the longest string (2³² − 1 code units on the Rust VM) and time. The compiler's failure in the first row prints an uncaught `RangeError` with a stack trace, not a message about the module.
 
+### 3.12 A built-in name that a later edition adds
+
+- **Status:** **Waits for Sergey**: the list of refused property names is closed for 1.x by our recommendation, stated in [built-in names][builtin].
+- **Seen in:** the source and code output, on an engine of a later edition. Nothing differs today.
+
+If a later ECMAScript edition gives arrays, strings, numbers or functions a new built-in `foo`, then `a.foo`, `a.foo?.()` and `"foo" in a` find it on the newer engine, while the compiler evaluates them as a name the value does not have.
+
 ## 4. Failures
 
 ### 4.1 Which failure comes first, and of what kind
@@ -407,6 +414,7 @@ So that the list above can be read as complete for what was tried:
 [refmap]: ../../../spec/built-ins/reference-map/README.md
 [output]: ../../../spec/command-line/output/README.md
 [names]: ../../../spec/functions/names-and-identity/README.md
+[builtin]: ../../../spec/property-access/built-in-names/README.dev.md
 [loops]: ../../../spec/control-flow/loops/README.md
 [destr]: ../../../spec/bindings/destructuring/README.md
 [imports]: ../../../spec/modules/imports/README.md
