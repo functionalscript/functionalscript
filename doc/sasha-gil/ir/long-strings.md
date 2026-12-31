@@ -200,7 +200,8 @@ low, so `release` and the recount find the form from the header.
   own: one that writes form 1 wherever every unit fits a byte, linked in
   place of A's for the experiment and measured against it, on memory and on
   speed, with the widening copy at each crossing counted
-  ([one-byte-strings.md](../../../fjs/ir/todo/one-byte-strings.md)).
+  (since built in another form, with no widening copy:
+  [declared-shapes.md, step 8](./declared-shapes.md#steps)).
 
 ## 5. Literals and the host
 

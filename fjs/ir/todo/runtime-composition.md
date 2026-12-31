@@ -14,7 +14,24 @@ Aim for fine component boundaries even with one implementation.
 Orthogonality is desirable, not mandatory. Exact implementation dependencies
 are legitimate. Composition is static, before emission.
 
-### Current evidence
+### Current checkpoint (2026-12-28)
+
+At `2a49bd1e`, C3 has a concrete owner-approved plan in
+[declared shapes](../../../doc/sasha-gil/ir/declared-shapes.md).
+Known bits and the additional seal veto (#4971, #5006), initial component
+claims (#5027), `StringRep` (#5041), and static string layout (#5049)
+are merged. This is partial C3, not the completion of generic checking
+or provider compatibility. The legacy pack rule remains; steps 3–4 are
+[gated separately](../../../doc/sasha-gil/ir/declared-shapes-gates.md).
+The narrow provider (#5060, #5065), the hosts' direct reading (#5084)
+and the narrow default of `build` (#5128) are merged; the last two landed
+after `2a49bd1e`. C2 remaining, C4 and C5 need their own evidence.
+
+The static-versus-dynamic UTF-16 witness below is not marked done here:
+verify the executable coverage on the current tree before adding a
+second test or closing the task.
+
+### Original evidence (historical)
 
 - [Lowerer](../from_fast/module.f.js) selects Any and Heap variants using
   debug, checkedKind, paged, containers and functions.
@@ -80,7 +97,9 @@ requirements. Compare actual emitted imports, representative WAT and
 behavior. Exercise affected scalar, string, bigint, container, function,
 heap/debug, callback and recovery cases. Report unrun checks explicitly.
 
-Coordinate with #4453, #4452, step 7a and loader/counting tasks. Do not
+The original coordination was with #4453, #4452, step 7a and
+loader/counting tasks. Today coordinate with the active declared-shapes
+and narrow-string PRs before editing shared paths. Do not
 take over another agent's branch or implement 7b/L3 here. Avoid refactoring
 transient adapters just to preserve them. Agree sequencing for shared paths.
 
@@ -123,10 +142,10 @@ recountFunctions and Heap's release_copy. Audit Functions.make_function publishi
 the final length before filling captures. Recovery visibility and metadata
 classification there remain questions.
 
-Claude owns durable roots, sweep/free-run interaction, root admission and
+At the original baseline, Claude owned durable roots, sweep/free-run interaction, root admission and
 missing leave calls ([inventory](https://github.com/functionalscript/functionalscript/pull/4462),
 [reproductions](https://github.com/functionalscript/functionalscript/pull/4465)).
-The architecture session owns semantic and construction contracts. Loader
+At that baseline the architecture session owned semantic and construction contracts. Loader
 L1a/L1b and target resources L2 are separate; coordinate heap brackets L3
 with Claude. C1 touches provider selection only.
 
