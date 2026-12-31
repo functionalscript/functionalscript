@@ -100,10 +100,11 @@ export const proof = {
         assertEq(stringToBigInt('0'), 0n)
         assertEq(stringToBigInt('-007'), -7n)
     },
-    // `bigintToString` is `String` of a bigint.
+    // `bigintToString` is `toString` of a bigint in a radix.
     bigintToString: () => {
-        assertEq(bigintToString(0n), '0')
-        assertEq(bigintToString(-0x1_0000_0000_0000_0000n), '-18446744073709551616')
+        assertEq(bigintToString(0n, 10), '0')
+        assertEq(bigintToString(-0x1_0000_0000_0000_0000n, 10), '-18446744073709551616')
+        assertEq(bigintToString(-0x1_0000_0000_0000_0000n, 16), '-10000000000000000')
     },
     // The arithmetic rows are JavaScript's bigint operators, `/` truncated
     // toward zero.
@@ -192,7 +193,7 @@ export const proof = {
         numberRemainderSecond: () => { numberRemainder(1, 1n) },
         numberToString: () => { numberToString('1') },
         stringToNumber: () => { stringToNumber(1) },
-        bigintToString: () => { bigintToString(1) },
+        bigintToString: () => { bigintToString(1, 10) },
         // either operand that is no bigint traps
         first: () => { bigintEquals(1, 1n) },
         second: () => { bigintEquals(1n, 1) },

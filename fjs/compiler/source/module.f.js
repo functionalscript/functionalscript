@@ -125,6 +125,21 @@ const refusedModule = (path, refusal) => step(readSource(path), text =>
     pureError(looseEquality(toArray(tokensOf(path, text))) ?? refusal))
 
 /**
+ * An import whose file is not there. The path is relative to the importing
+ * file, and nothing is added to it, so a name without an extension is the
+ * likely mistake.
+ *
+ * @type {(specifier: string) => string}
+ */
+const notFound = specifier => {
+    const last = specifier.slice(specifier.lastIndexOf('/') + 1)
+    const named = last === '' || last.includes('.')
+    return `imported file not found: "${specifier}"; ${named
+        ? 'check the path, which is relative to this file'
+        : `write the full file name with its extension, such as "${specifier}.f.js"`}`
+}
+
+/**
  * Resolve a root filesystem name or an admitted source import through its host.
  * A null parent denotes a literal CLI path; imports use the parent's identity.
  *
@@ -132,7 +147,10 @@ const refusedModule = (path, refusal) => step(readSource(path), text =>
  */
 const sourceAt = (name, parent, json, path) => {
     const located = catchStep(resolveFileModule(name, parent), e =>
-        pureError(_fileError(path)(`module resolution failed: ${errorMessage(e)}`)))
+        pureError(_fileError(path)(
+            !isNotFound(e) ? `module resolution failed: ${errorMessage(e)}`
+                : parent === null ? 'file not found'
+                : notFound(name))))
     return mapStep(located, location => ({ ...location, json }))
 }
 

@@ -6,12 +6,15 @@
  */
 
 import { assertEq, assertNotNullish, assertStructurallySame } from '../../../asserts/module.f.js'
-import { any } from '../../l0/module.f.js'
+import { any, string } from '../../l0/module.f.js'
 import { block, br, call, call_ref, constant, f64, f64c, field, get, int, let_, lit, loop, make, match, n, only, trap, u, variant } from '../../module.f.js'
 import { boxed, literals, nameOf, prefixOf, replace } from './module.f.js'
 
 /** `Any.from_f64` of the float literal `v`. @type {(v: number) => Term} */
 const box = v => call('Any', 'from_f64', [lit(f64c, v)])
+
+/** `Native.stringToBigInt` of the text `s`. @type {(s: string) => Term} */
+const big = s => call('Native', 'stringToBigInt', [lit(string, s)])
 
 /** The `k`th constant. @type {(k: number) => Term} */
 const c = k => constant('self', nameOf(k))
@@ -40,10 +43,20 @@ export const proof = {
         assertEq(boxed(call('Any', 'from_f64', [])), null)
         assertEq(boxed(call('Any', 'from_f64', [n(1n)])), null)
         assertEq(boxed(get('x')), null)
+        // A bigint is told by its decimal text, not by another text, which the native row refuses.
+        assertEq(boxed(big('12')), 12n)
+        assertEq(boxed(big('-3')), -3n)
+        assertEq(['', '-', '1x', ' 1', '0x1'].every(t => boxed(big(t)) === null), true)
+        // A text so long that the row may throw stays where it is evaluated.
+        assertEq(boxed(big('1'.repeat(1024))), BigInt('1'.repeat(1024)))
+        assertEq(boxed(big('1'.repeat(1025))), null)
+        assertEq(boxed(call('Native', 'stringToBigInt', [n(1n)])), null)
+        assertEq(boxed(call('Native', 'other', [lit(string, '1')])), null)
+        assertEq(boxed(call('Other', 'stringToBigInt', [lit(string, '1')])), null)
     },
     // Each shape of term is walked, in its order, so the numbers are named by where they are first boxed.
     replace: () => {
-        /** @type {(t: Term) => readonly [Term, readonly number[]]} */
+        /** @type {(t: Term) => readonly [Term, readonly (number | bigint)[]]} */
         const of = t => replace([], t)
         assertStructurallySame(of(let_('a', box(1), box(2))), [let_('a', c(0), c(1)), [1, 2]])
         assertStructurallySame(of(['op', 'add', [box(1), box(1)]]), [['op', 'add', [c(0), c(0)]], [1]])
@@ -78,6 +91,10 @@ export const proof = {
         /** @type {Module['functions'][number]} */
         const bare = ['h', { params: [], result: any, body: get('x') }]
         assertEq(literals({ ...module, functions: [...module.functions, bare] }).functions[2][1], bare[1])
+        // A bigint is a constant of its own, beside the number of the same value.
+        const both = literals({ imports: [], functions: [['g', { params: [], result: any, body: call('self', 'g', [box(1), big('1'), big('1')]) }]], exports: [] })
+        assertStructurallySame(both.constants, [[nameOf(0), { type: number, value: box(1) }], [nameOf(1), { type: only(any, 'bigint'), value: big('1') }]])
+        assertStructurallySame(both.functions[0][1].body, call('self', 'g', [c(0), c(1), c(1)]))
         // A module that boxes no number is as it was.
         /** @type {Module} */
         const plain = { ...module, functions: [['g', { params: [], result: any, body: get('x') }]] }

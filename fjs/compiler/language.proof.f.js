@@ -205,7 +205,7 @@ export const proof = {
             assertEq(compileSource('const a = [[]]; export default [a[0], a["0"]];')('output.json'), '[[],[]]')
             // `"00"` is not an index's spelling, so it selects nothing, and
             // `undefined` is what JSON has no spelling for
-            assertEq(jsonRefused('const x = []; const a = [x]; export default [a[0], a["00"]];'), 'output.json - error: no JSON spelling for undefined')
+            assertEq(jsonRefused('const x = []; const a = [x]; export default [a[0], a["00"]];'), 'output.json - error: JSON cannot hold undefined; use `null`, or leave the property out')
             // an entry reached only through an access is in the value only
             // where the access selects, and a route through a reference
             // follows it
@@ -252,9 +252,9 @@ export const proof = {
         // `null` would read back as a different value, and the word would
         // not read back at all.
         jsonOutput: () => {
-            assertEq(jsonRefused('export default NaN;'), 'output.json - error: no JSON spelling for NaN')
-            assertEq(jsonRefused('export default Infinity;'), 'output.json - error: no JSON spelling for Infinity')
-            assertEq(jsonRefused('export default -Infinity;'), 'output.json - error: no JSON spelling for -Infinity')
+            assertEq(jsonRefused('export default NaN;'), 'output.json - error: JSON cannot hold NaN; use `null` or a string')
+            assertEq(jsonRefused('export default Infinity;'), 'output.json - error: JSON cannot hold Infinity; use `null` or a string')
+            assertEq(jsonRefused('export default -Infinity;'), 'output.json - error: JSON cannot hold -Infinity; use `null` or a string')
         },
     },
     // Separators affect spelling alone, and must stand between digits.
@@ -333,14 +333,14 @@ export const proof = {
     // output exists to signal and a `.json` file cannot. `-0` is a JSON
     // number and stays one.
     jsonRefusals: {
-        undefinedRoot: () => { assertEq(jsonRefused('export default undefined;'), 'output.json - error: no JSON spelling for undefined') },
-        undefinedElement: () => { assertEq(jsonRefused('export default [1, undefined];'), 'output.json - error: no JSON spelling for undefined') },
-        undefinedMember: () => { assertEq(jsonRefused('export default {"a": undefined};'), 'output.json - error: no JSON spelling for undefined') },
-        bigintRoot: () => { assertEq(jsonRefused('export default 42n;'), 'output.json - error: no JSON spelling for 42n') },
-        bigintElement: () => { assertEq(jsonRefused('export default [42n];'), 'output.json - error: no JSON spelling for 42n') },
-        bigintMember: () => { assertEq(jsonRefused('export default {"a": 42n};'), 'output.json - error: no JSON spelling for 42n') },
-        nanElement: () => { assertEq(jsonRefused('export default [NaN];'), 'output.json - error: no JSON spelling for NaN') },
-        nanMember: () => { assertEq(jsonRefused('export default {"a": NaN};'), 'output.json - error: no JSON spelling for NaN') },
+        undefinedRoot: () => { assertEq(jsonRefused('export default undefined;'), 'output.json - error: the module has no `export default`, or it is `undefined`, which JSON cannot hold') },
+        undefinedElement: () => { assertEq(jsonRefused('export default [1, undefined];'), 'output.json - error: JSON cannot hold undefined; use `null`, or leave the property out') },
+        undefinedMember: () => { assertEq(jsonRefused('export default {"a": undefined};'), 'output.json - error: JSON cannot hold undefined; use `null`, or leave the property out') },
+        bigintRoot: () => { assertEq(jsonRefused('export default 42n;'), 'output.json - error: JSON cannot hold 42n; convert it with `Number(…)` or `String(…)`') },
+        bigintElement: () => { assertEq(jsonRefused('export default [42n];'), 'output.json - error: JSON cannot hold 42n; convert it with `Number(…)` or `String(…)`') },
+        bigintMember: () => { assertEq(jsonRefused('export default {"a": 42n};'), 'output.json - error: JSON cannot hold 42n; convert it with `Number(…)` or `String(…)`') },
+        nanElement: () => { assertEq(jsonRefused('export default [NaN];'), 'output.json - error: JSON cannot hold NaN; use `null` or a string') },
+        nanMember: () => { assertEq(jsonRefused('export default {"a": NaN};'), 'output.json - error: JSON cannot hold NaN; use `null` or a string') },
         // a shared node is no refusal: JSON denotes a tree, so the node is
         // written where each reference reaches it, as `JSON.stringify`
         // writes it, and two equal containers read back the same
@@ -352,19 +352,19 @@ export const proof = {
         // the whole tree is written once the first refusal is found: nothing
         // after it is reported, and nothing before it is written
         firstRefusal: () => {
-            assertEq(jsonRefused('export default [1, undefined, 2n];'), 'output.json - error: no JSON spelling for undefined')
+            assertEq(jsonRefused('export default [1, undefined, 2n];'), 'output.json - error: JSON cannot hold undefined; use `null`, or leave the property out')
             // and found over the graph, not over the tree it unfolds to: two
             // to the fortieth references reach the leaf here, and twenty-two
             // valid doublings before a refused sibling are not unfolded first
             const consts = generate(40, i => `const a${i + 1} = [a${i}, a${i}];`).join(' ')
-            assertEq(jsonRefused(`const a0 = [undefined]; ${consts} export default a40;`), 'output.json - error: no JSON spelling for undefined')
-            assertEq(jsonRefused(`const a0 = { x: [1, 2n] }; ${consts} export default { a: a40 };`), 'output.json - error: no JSON spelling for 2n')
+            assertEq(jsonRefused(`const a0 = [undefined]; ${consts} export default a40;`), 'output.json - error: JSON cannot hold undefined; use `null`, or leave the property out')
+            assertEq(jsonRefused(`const a0 = { x: [1, 2n] }; ${consts} export default { a: a40 };`), 'output.json - error: JSON cannot hold 2n; convert it with `Number(…)` or `String(…)`')
             const valid = generate(22, i => `const a${i + 1} = [a${i}, a${i}];`).join(' ')
-            assertEq(jsonRefused(`const a0 = [1]; ${valid} export default [a22, undefined];`), 'output.json - error: no JSON spelling for undefined')
+            assertEq(jsonRefused(`const a0 = [1]; ${valid} export default [a22, undefined];`), 'output.json - error: JSON cannot hold undefined; use `null`, or leave the property out')
             // the first in the reader's order, a leaf before a container
             // before the container's own
-            assertEq(jsonRefused('export default [undefined, [2n]];'), 'output.json - error: no JSON spelling for undefined')
-            assertEq(jsonRefused('export default [[2n], undefined];'), 'output.json - error: no JSON spelling for 2n')
+            assertEq(jsonRefused('export default [undefined, [2n]];'), 'output.json - error: JSON cannot hold undefined; use `null`, or leave the property out')
+            assertEq(jsonRefused('export default [[2n], undefined];'), 'output.json - error: JSON cannot hold 2n; convert it with `Number(…)` or `String(…)`')
         },
         // the DataJS output takes every one of them
         moduleOutput: () => {

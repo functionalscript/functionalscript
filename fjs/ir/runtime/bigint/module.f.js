@@ -43,7 +43,9 @@
  *   bigint is the nearest number, ties to even, of its top 64 bits with
  *   every lower bit as a sticky bit. `bigintToString` writes a string of
  *   the IR: a short box of 2 units at most, and otherwise a long string's
- *   block, whose digits are the remainders of dividing by `10^9` in place.
+ *   block, whose digits are the remainders of dividing in place by `10^9`,
+ *   or by the largest power of another radix that a limb holds; of a radix
+ *   that is a power of two, each digit is read from its bits.
  *   `stringToBigInt`, which makes each bigint literal at start-up, reads a
  *   decimal text of 15 digits at most into a short bigint, and a longer
  *   one nine digits at a time into limbs, so literals are bigints of the
@@ -58,7 +60,7 @@
  *
  * @module
  *
- * @import { Fn, Interface, Term } from '../../types.ts'
+ * @import { Fn, Interface, Term, Type } from '../../types.ts'
  * @import { StringRep } from '../string/types.ts'
  */
 
@@ -269,8 +271,8 @@ const LIMB = /** @type {const} */ (0xFFFF_FFFFn)
 /** The bits of one word. */
 const ONES = /** @type {const} */ (0xFFFF_FFFF_FFFF_FFFFn)
 
-/** A count of chunks of nine digits of a bigint of {@link limbs}: `c + c / 8 + 2` at most. */
-const chunks = int(0n, LIMBS_MOST + 1n + (LIMBS_MOST + 1n) / 8n + 2n)
+/** A count of chunks of digits of a bigint of {@link limbs}: `c + c / 4 + 2` at most. */
+const chunks = int(0n, LIMBS_MOST + 1n + (LIMBS_MOST + 1n) / 4n + 2n)
 
 /** A chunk of nine decimal digits: the largest power of 10 below a limb. */
 const TEN9 = /** @type {const} */ (1_000_000_000n)
@@ -284,6 +286,36 @@ const digitUnit = d => add(n(0x30n), d)
 
 /** A decimal digit branded as a `CodeUnit` for String short-box packs. @type {(d: Term) => Term} */
 const digitCodeUnit = d => call('self', 'digit_unit', [d])
+
+/** A radix of a bigint's text. */
+const radixType = int(2n, 36n)
+
+/** A digit of a {@link radixType}. */
+const radixDigit = int(0n, 35n)
+
+/** The unit of the digit `d` of a radix, a term that is read twice. @type {(d: Term) => Term} */
+const radixUnit = d => if_(lt(d, n(10n)), add(n(0x30n), d), add(n(0x57n), d))
+
+/** The most digits of a limb, which radix 2 takes. */
+const LIMB_DIGITS = /** @type {const} */ (32n)
+
+/**
+ * The count of the digits of `x` in the radix `radix`, 1 of 0, which is `most`
+ * at most.
+ *
+ * @type {(radix: Term, most: bigint, x: Term) => Term}
+ */
+const digitCount = (radix, most, x) => loop('dd', [['dv', u(32), x], ['dn', int(1n, most), n(1n)]], (v, k) =>
+    if_(lt(v, radix), k, if_(lt(k, n(most)), next('dd', [['dv', div(v, radix)], ['dn', add(k, n(1n))]]), misuse('not a value'))))
+
+/**
+ * The string of one unit or two, a short box, as NaNVM makes one: `u1`, after
+ * `u0` where `len` is 2, both branded.
+ *
+ * @type {(len: Term, u0: Term, u1: Term) => Term}
+ */
+const shortText = (len, u0, u1) => if_(eq(len, n(1n)), seal(string, or(n(ONE_UNIT), shl(u1, n(8n)))),
+    seal(string, or(or(n(TWO_UNITS), shl(u0, n(8n))), shl(u1, n(24n)))))
 
 /** Zero, a short bigint. */
 const zero = seal(bigint, n(SHORT_BIGINT))
@@ -474,6 +506,67 @@ const digitOf = c => let_('dc', c, u_ => if_(lt(u_, n(0x30n)), n(16n), if_(le(u_
  * @type {(o: Term, swapped: boolean) => Term}
  */
 const lessOf = (o, swapped) => let_('lo', o, x => if_(eq(x, n(2n)), lit(f64, -1), if_(eq(x, n(swapped ? 1n : -1n)), lit(f64, 1), lit(f64, 0))))
+
+/**
+ * The `k` lowest digits of `x` in the radix `radix`, `most` at most, written
+ * as the units before the unit `i` of the long string's block at `q`, the last
+ * digit last, padded with zeros: the index of the first unit written. `unitOf`
+ * makes a digit's unit.
+ *
+ * @type {(rep: StringRep, radix: Term, most: bigint, unitOf: (d: Term) => Term, q: Term, i: Term, x: Term, k: Term) => Term}
+ */
+const digitsPut = (rep, radix, most, unitOf, q, i, x, k) =>
+    loop('dp', [['pi', u(32), i], ['px', u(32), x], ['pk', int(0n, most), k]], (pi, px, pk) => if_(lt(n(0n), pk),
+        if_(lt(n(0n), pi), let_('pj', sub(pi, n(1n)), j => let_('pd', rem(px, radix), d =>
+            let_('pw', rep.store(rep.unitAt(q, j), unitOf(d)), () =>
+                next('dp', [['pi', j], ['px', div(px, radix)], ['pk', sub(pk, n(1n))]])))),
+            misuse('not a value')),
+        pi))
+
+/**
+ * The text of a bigint of the IR's bits `b`, of one limb or more and 3 units or
+ * more: its magnitude divided by `chunk` in place in a copy, the remainders,
+ * each a `rest`, the chunks of `per` digits, lowest first, kept as the limbs of
+ * a second block, then written into a new string from its end. `count` counts
+ * the digits of the top chunk, and `put` writes a chunk's before a unit, as
+ * {@link digitsPut} does.
+ *
+ * @type {(rep: StringRep, block: (b: Term) => Term, digits: {
+ *     readonly chunk: Term
+ *     readonly rest: Type
+ *     readonly per: Term
+ *     readonly count: (x: Term) => Term
+ *     readonly put: (q: Term, i: Term, x: Term, k: Term) => Term
+ * }, b: Term) => Term}
+ */
+const dividedText = (rep, block, { chunk, rest, per, count, put }, b) => let_('gp', call('self', 'big_at', [b]), p => let_('gc', call('self', 'big_count', [b, p]), c =>
+    let_('gw', call('self', 'big_alloc', [c]), w => let_('gwp', addressOf(block)(w), pw =>
+        let_('gcopy', loop('gcp', [['gi', u(32), n(0n)]], i => if_(lt(i, c),
+            let_('gcs', setLimb(pw, i, call('self', 'big_limb', [b, p, i])), () => next('gcp', [['gi', add(i, n(1n))]])),
+            make([]))), () =>
+            // a chunk takes over 27.5 bits (24^6 is the least), so `c + c / 4 + 2` of them hold `c` limbs, in a block of
+            // the type of a long bigint, past NaNVM's limit, which the lifetime pass drops as it drops one
+            let_('gsize', add(add(c, shr(c, n(2n))), n(2n)), size =>
+            let_('gch', seal(bigint, or(n(IR_BIGINT), call('Heap', 'alloc', [n(bigintType), add(n(8n), shl(shr(add(size, n(1n)), n(1n)), n(3n)))]))), ch =>
+            let_('gchp', addressOf(block)(ch), pc =>
+                let_('gk', loop('chunks', [['gt', limbs, c], ['gn', chunks, n(0n)]], (t, k) => if_(eq(t, n(0n)), k,
+                    let_('grem', loop('gdiv', [['gd', limbs, t], ['gr', rest, n(0n)]], (i, r) => if_(lt(n(0n), i),
+                        let_('gj', sub(i, n(1n)), j => let_('gx', or(shl(r, n(32n)), limbOf(pw, j)), x =>
+                            let_('gq', setLimb(pw, j, and(div(x, chunk), n(LIMB))), () => next('gdiv', [['gd', j], ['gr', rem(x, chunk)]])))),
+                        r)), r =>
+                        if_(lt(k, size),
+                            let_('gput', setLimb(pc, k, r), () =>
+                                next('chunks', [['gt', if_(eq(limbOf(pw, sub(t, n(1n))), n(0n)), sub(t, n(1n)), t)], ['gn', add(k, n(1n))]])),
+                            misuse('not a value'))))), k =>
+                    if_(lt(k, n(1n)), misuse('not a value'),
+                        let_('gtop', limbOf(pc, sub(k, n(1n))), top => let_('gtd', count(top), d =>
+                            let_('gs', call('self', 'big_sign', [b, p]), s =>
+                                let_('glen', add(add(mul(sub(k, n(1n)), per), d), s), len => if_(lt(len, n(3n)), misuse('not a value'),
+                                    let_('gr', call('self', 'dec_string', [len]), r => let_('gq', rep.writable(r), q =>
+                                        let_('gall', loop('gwrite', [['wj', chunks, n(0n)], ['wi', u(32), len]], (j, i) => if_(lt(j, sub(k, n(1n))),
+                                            next('gwrite', [['wj', add(j, n(1n))], ['wi', put(q, i, limbOf(pc, j), per)]]),
+                                            put(q, i, top, d))), () =>
+                                            let_('gneg', if_(eq(s, n(1n)), rep.store(rep.unitAt(q, n(0n)), n(0x2Dn)), make([])), () => r)))))))))))))))))))
 
 /**
  * The functions that Any's module defines for bigints, of the
@@ -968,17 +1061,11 @@ export const functionsOf = rep => (block, thrown) => [
                                                                     from_bits(or(sg, or(shl(add(e, n(1023n)), n(52n)), and(q2, n(0xF_FFFF_FFFF_FFFFn))))),
                                                                     from_bits(or(sg, n(0x7FF0_0000_0000_0000n))))))))))))))))))))))],
     // The count of decimal digits of `x`, 1 of 0.
-    ['dec_digits', fn([['x', u(32)]], int(1n, 10n), x => loop('dd', [['dv', u(32), x], ['dn', int(1n, 10n), n(1n)]], (v, k) =>
-        if_(lt(v, n(10n)), k, if_(lt(k, n(10n)), next('dd', [['dv', div(v, n(10n))], ['dn', add(k, n(1n))]]), misuse('not a value')))))],
+    ['dec_digits', fn([['x', u(32)]], int(1n, 10n), x => digitCount(n(10n), 10n, x))],
     // The `k` lowest decimal digits of `x` written as the units before the unit `i` of the long string's block at `q`,
     // the last digit last, padded with zeros: the index of the first unit written.
     ['dec_put', fn([['q', u(32)], ['i', u(32)], ['x', u(32)], ['k', int(0n, 10n)]], u(32), (q, i, x, k) =>
-        loop('dp', [['pi', u(32), i], ['px', u(32), x], ['pk', int(0n, 10n), k]], (pi, px, pk) => if_(lt(n(0n), pk),
-            if_(lt(n(0n), pi), let_('pj', sub(pi, n(1n)), j =>
-                let_('pw', rep.store(rep.unitAt(q, j), digitUnit(rem(px, n(10n)))), () =>
-                    next('dp', [['pi', j], ['px', div(px, n(10n))], ['pk', sub(pk, n(1n))]]))),
-                misuse('not a value')),
-            pi)))],
+        digitsPut(rep, n(10n), 10n, digitUnit, q, i, x, k))],
     // A new long string's block of `len` units, of 3 or more, its length written: its value and its address.
     ['dec_string', fn([['len', int(3n, rep.most)]], string, len =>
         let_('ds', rep.fresh(len), r =>
@@ -994,43 +1081,61 @@ export const functionsOf = rep => (block, thrown) => [
                     if_(lt(len, n(3n)),
                         // below 100: branded CodeUnit leaves for the String short-box pack
                         let_('hu1', digitCodeUnit(rem(lo, n(10n))), u1 => let_('hu0', if_(eq(s, n(1n)), code_unit_of(n(0x2Dn)), digitCodeUnit(rem(div(lo, n(10n)), n(10n)))), u0 =>
-                            if_(eq(len, n(1n)), seal(string, or(n(ONE_UNIT), shl(u1, n(8n)))),
-                                seal(string, or(or(n(TWO_UNITS), shl(u0, n(8n))), shl(u1, n(24n))))))),
+                            shortText(len, u0, u1))),
                         let_('hr', call('self', 'dec_string', [len]), r => let_('hq', rep.writable(r), q =>
                             let_('hi0', call('self', 'dec_put', [q, len, lo, if_(eq(hi, n(0n)), d, n(9n))]), i =>
                                 let_('hi1', if_(eq(hi, n(0n)), i, call('self', 'dec_put', [q, i, hi, d])), () =>
                                     let_('hneg', if_(eq(s, n(1n)), rep.store(rep.unitAt(q, n(0n)), n(0x2Dn)), make([])), () => r)))))))))))))],
-    // `String(b)` of a long bigint of the IR's bits: its magnitude divided by `10^9` in place in a copy, the
-    // remainders the chunks of nine digits, lowest first, kept as the limbs of a second block, then written into a
-    // new string from its end.
-    ['long_string', fn([['b', u(64)]], string, b => let_('gp', call('self', 'big_at', [b]), p => let_('gc', call('self', 'big_count', [b, p]), c =>
-        let_('gw', call('self', 'big_alloc', [c]), w => let_('gwp', addressOf(block)(w), pw =>
-            let_('gcopy', loop('gcp', [['gi', u(32), n(0n)]], i => if_(lt(i, c),
-                let_('gcs', setLimb(pw, i, call('self', 'big_limb', [b, p, i])), () => next('gcp', [['gi', add(i, n(1n))]])),
-                make([]))), () =>
-                // `c` limbs make fewer than `9.64 c + 1` digits, so `c + c / 8 + 2` chunks hold them, in a block of
-                // the type of a long bigint, past NaNVM's limit, which the lifetime pass drops as it drops one
-                let_('gsize', add(add(c, shr(c, n(3n))), n(2n)), size =>
-                let_('gch', seal(bigint, or(n(IR_BIGINT), call('Heap', 'alloc', [n(bigintType), add(n(8n), shl(shr(add(size, n(1n)), n(1n)), n(3n)))]))), ch =>
-                let_('gchp', addressOf(block)(ch), pc =>
-                    let_('gk', loop('chunks', [['gt', limbs, c], ['gn', chunks, n(0n)]], (t, k) => if_(eq(t, n(0n)), k,
-                        let_('grem', loop('gdiv', [['gd', limbs, t], ['gr', int(0n, TEN9 - 1n), n(0n)]], (i, r) => if_(lt(n(0n), i),
-                            let_('gj', sub(i, n(1n)), j => let_('gx', or(shl(r, n(32n)), limbOf(pw, j)), x =>
-                                let_('gq', setLimb(pw, j, and(div(x, n(TEN9)), n(LIMB))), () => next('gdiv', [['gd', j], ['gr', rem(x, n(TEN9))]])))),
-                            r)), r =>
-                            if_(lt(k, size),
-                                let_('gput', setLimb(pc, k, r), () =>
-                                    next('chunks', [['gt', if_(eq(limbOf(pw, sub(t, n(1n))), n(0n)), sub(t, n(1n)), t)], ['gn', add(k, n(1n))]])),
-                                misuse('not a value'))))), k =>
-                        if_(lt(k, n(2n)), misuse('not a value'),
-                            let_('gtop', limbOf(pc, sub(k, n(1n))), top => let_('gtd', call('self', 'dec_digits', [top]), d =>
-                                let_('gs', call('self', 'big_sign', [b, p]), s =>
-                                    let_('glen', add(add(mul(sub(k, n(1n)), n(9n)), d), s), len =>
-                                        let_('gr', call('self', 'dec_string', [len]), r => let_('gq', rep.writable(r), q =>
-                                            let_('gall', loop('gwrite', [['wj', chunks, n(0n)], ['wi', u(32), len]], (j, i) => if_(lt(j, sub(k, n(1n))),
-                                                next('gwrite', [['wj', add(j, n(1n))], ['wi', call('self', 'dec_put', [q, i, limbOf(pc, j), n(9n)])]]),
-                                                call('self', 'dec_put', [q, i, top, d]))), () =>
-                                                let_('gneg', if_(eq(s, n(1n)), rep.store(rep.unitAt(q, n(0n)), n(0x2Dn)), make([])), () => r)))))))))))))))))))],
+    // `String(b)` of a long bigint of the IR's bits.
+    ['long_string', fn([['b', u(64)]], string, b => dividedText(rep, block, {
+        chunk: n(TEN9),
+        rest: int(0n, TEN9 - 1n),
+        per: n(9n),
+        count: x => call('self', 'dec_digits', [x]),
+        put: (q, i, x, k) => call('self', 'dec_put', [q, i, x, k]),
+    }, b))],
+    // `dec_digits`, `dec_put` and `digit_unit` of any radix.
+    ['radix_digits', fn([['x', u(32)], ['radix', radixType]], int(1n, LIMB_DIGITS), (x, radix) => digitCount(radix, LIMB_DIGITS, x))],
+    ['radix_put', fn([['q', u(32)], ['i', u(32)], ['x', u(32)], ['k', int(0n, LIMB_DIGITS)], ['radix', radixType]], u(32), (q, i, x, k, radix) =>
+        digitsPut(rep, radix, LIMB_DIGITS, radixUnit, q, i, x, k))],
+    ['radix_unit', extractsCodeUnits(fn([['d', radixDigit]], codeUnit, d => code_unit_of(radixUnit(d))))],
+    // The text of a bigint of the IR's bits in a radix: of 2 units at most a short box, as `short_string` makes one,
+    // and of more by the bits of a digit where the radix is a power of two, and else by division.
+    ['radix_string', fn([['b', u(64)], ['radix', radixType]], string, (b, radix) => let_('rp', call('self', 'big_at', [b]), p =>
+        let_('rl', call('self', 'big_limb', [b, p, n(0n)]), low => let_('rn', call('self', 'big_sign', [b, p]), s =>
+            let_('rlen', add(call('self', 'radix_digits', [low, radix]), s), len =>
+                if_(if_(lt(call('self', 'big_count', [b, p]), n(2n)), lt(len, n(3n)), false_),
+                    let_('ru1', call('self', 'radix_unit', [rem(low, radix)]), u1 =>
+                        let_('ru0', if_(eq(s, n(1n)), code_unit_of(n(0x2Dn)), call('self', 'radix_unit', [rem(div(low, radix), radix)])), u0 =>
+                            shortText(len, u0, u1))),
+                    if_(eq(and(radix, sub(radix, n(1n))), n(0n)), call('self', 'bits_string', [b, radix]),
+                        call('self', 'divided_string', [b, radix, loop('rpow', [['rc', int(2n, LIMB), radix]], x =>
+                            let_('rx', mul(x, radix), y => if_(le(y, n(LIMB)), next('rpow', [['rc', y]]), x)))]))))))))],
+    // The text by division, whose chunk is the largest power of the radix that a limb holds.
+    ['divided_string', fn([['b', u(64)], ['radix', radixType], ['chunk', int(2n, LIMB)]], string, (b, radix, chunk) =>
+        let_('gper', call('self', 'radix_digits', [sub(chunk, n(1n)), radix]), per => dividedText(rep, block, {
+            chunk,
+            rest: u(32),
+            per,
+            count: x => call('self', 'radix_digits', [x, radix]),
+            put: (q, i, x, k) => call('self', 'radix_put', [q, i, x, k, radix]),
+        }, b)))],
+    // The text in a radix that is a power of two, of 3 units or more: a digit is as many bits, of one limb or of two.
+    ['bits_string', fn([['b', u(64)], ['radix', radixType]], string, (b, radix) => let_('bp', call('self', 'big_at', [b]), p =>
+        let_('bc', call('self', 'big_count', [b, p]), c => if_(lt(c, n(1n)), misuse('not a value'),
+            let_('bw', sub(n(31n), zerosAbove(radix)), w => if_(lt(w, n(1n)), misuse('not a value'),
+                let_('bz', zerosAbove(call('self', 'big_limb', [b, p, sub(c, n(1n))])), z =>
+                    let_('bd', div(add(sub(shl(c, n(5n)), z), sub(w, n(1n))), w), d =>
+                        let_('bs', call('self', 'big_sign', [b, p]), s => let_('blen', add(d, s), len => if_(lt(len, n(3n)), misuse('not a value'),
+                            let_('br', call('self', 'dec_string', [len]), r => let_('bq', rep.writable(r), q =>
+                                let_('ball', loop('bwrite', [['bat', u(32), n(0n)], ['bo', u(32), len]], (at, o) => if_(lt(s, o),
+                                    let_('bj', shr(at, n(5n)), j => let_('bk', sub(o, n(1n)), k =>
+                                        let_('bword', or(limbOrZero(b, p, c, j), shl(limbOrZero(b, p, c, add(j, n(1n))), n(32n))), x =>
+                                            let_('bx', and(shr(x, and(at, n(31n))), sub(radix, n(1n))), v =>
+                                                let_('bput', rep.store(rep.unitAt(q, k), radixUnit(v)), () =>
+                                                    next('bwrite', [['bat', index(add(at, w))], ['bo', k]])))))),
+                                    make([]))), () =>
+                                    let_('bneg', if_(eq(s, n(1n)), rep.store(rep.unitAt(q, n(0n)), n(0x2Dn)), make([])), () => r)))))))))))))))],
     // L1's bigint of a decimal integer's text, an optional `-` and one digit or more, as NaNVM's row takes it: of 15
     // digits at most, short, read into one word, and of more, read nine digits at a time into limbs, each chunk a
     // multiply and add over the limbs so far; a value past NaNVM's limit throws its `RangeError`, and one that leading
@@ -1102,10 +1207,12 @@ export const functionsOf = rep => (block, thrown) => [
                                             t)), t => if_(lt(c, bound), within('pw', call('self', 'big_finish', [r, st, t])),
                                                 call('self', 'big_finish', [r, st, t])))))))),
                         misuse('not a value')))))))],
-    // L1's `String(b)` of a bigint: of a bigint of the IR, a string of the IR; a host / NaNVM one admits first.
-    ['bigintToString', fn([['b', bigint]], string, b =>
-        ensureIr('st', b, (b1, bits) => if_(isShortBigintTerm(bits), call('self', 'short_string', [bits]),
-            if_(isIrBigintTerm(bits), call('self', 'long_string', [bits]), misuse('not a value')))))],
+    // L1's `b.toString(r)` of a bigint and an integral radix from 2 to 36: a string of the IR.
+    ['bigintToString', fn([['b', bigint], ['r', f64]], string, (b, r) =>
+        ensureIr('st', b, (b1, bits) => if_(ne(r, lit(f64, 10)),
+            let_('str', trunc_sat(radixType, r), radix => if_(eq(float(radix), r), call('self', 'radix_string', [bits, radix]), misuse('not a value'))),
+            if_(isShortBigintTerm(bits), call('self', 'short_string', [bits]),
+                if_(isIrBigintTerm(bits), call('self', 'long_string', [bits]), misuse('not a value'))))))],
     // L0's `length` of a bigint, in 64-bit words: a short one's is 0 or 1, a long one's its limb count halved and
     // rounded up; one that is not the IR's is a misuse (no-Rust 7e5).
     ['bigint_length', fn([['b', bigint]], u(31), b => let_('gb', unseal(b), bits => if_(isShortBigintTerm(bits),

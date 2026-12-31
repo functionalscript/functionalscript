@@ -177,7 +177,7 @@ export const toString = v => {
     if (k === BOOLEAN) { return asBoolean(v) ? 'true' : 'false' }
     if (k === NUMBER) { return numberToString(asNumber(v)) }
     if (k === STRING) { return /** @type {string} */ (v) }
-    if (k === BIGINT) { return bigintToString(v) }
+    if (k === BIGINT) { return bigintToString(v, 10) }
     if (k === FUNCTION) { return functionText(text(v)) }
     if (k === OBJECT) { return toString(objectToPrimitive(v, true)) }
     return join(buildArray(length(v), 0, i => i + 1, i => {
