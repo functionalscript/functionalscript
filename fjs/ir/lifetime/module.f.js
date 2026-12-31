@@ -111,7 +111,7 @@ import { error, ok, okList } from '../../types/result/module.f.js'
 import { at, empty, fromEntries, setReplace } from '../../types/ordered_map/module.f.js'
 import { checkPlainSplit } from '../check/module.f.js'
 import { done, settleSplit, splitMap, splitOk } from '../split/module.f.js'
-import { definedBy, equal, fieldName, freshName, isLocalName, isOwn, never } from '../module.f.js'
+import { binders, definedBy, equal, fieldName, freshName, inside, isLocalName, isOwn, never } from '../module.f.js'
 import { quote, show } from '../print/module.f.js'
 import { lentLoops } from './lending/module.f.js'
 import { definitionOf, holds, isCounted, moduleView, signatureOf } from '../view/module.f.js'
@@ -247,22 +247,7 @@ const suffixes = (after, into, parts) => {
 }
 
 /** Some names, with those that a term binds: of a `let`, of an arm and of a loop's parameter. @type {(names: Names, x: Typed) => Names} */
-const boundIn = (names, [, t]) => {
-    switch (t[0]) {
-        case 'let': { return boundIn(boundIn(add(names, t[1]), t[2]), t[3]) }
-        case 'op': { return t[2].reduce(boundIn, names) }
-        case 'call': { return t[3].reduce(boundIn, names) }
-        case 'call_ref': { return t[2].reduce(boundIn, boundIn(names, t[1])) }
-        case 'make': { return t[1].reduce((r, [, x]) => boundIn(r, x), names) }
-        case 'field': { return boundIn(names, t[1]) }
-        case 'variant': { return boundIn(names, t[3]) }
-        case 'match': { return t[2].reduce((r, [, binder, body]) => boundIn(binder === null ? r : add(r, binder), body), boundIn(names, t[1])) }
-        case 'block': { return boundIn(names, t[3]) }
-        case 'loop': { return boundIn(t[2].reduce((r, [k, , first]) => boundIn(add(r, k), first), names), t[3]) }
-        case 'br': { return boundIn(names, t[2]) }
-        default: { return names }
-    }
-}
+const boundIn = (names, [, t]) => inside(t).reduce(boundIn, binders(t).reduce(add, names))
 
 /** Why a function with a local of a name that a field's may be is refused. @type {(fn: string, x: string) => string} */
 const notLocal = (fn, x) => `${fn}: a local is named ${x}, and a name with [ is a field's`

@@ -32,7 +32,7 @@
  * @import { Module, Term } from '../../types.ts'
  */
 
-import { call } from '../../module.f.js'
+import { call, mapTerms } from '../../module.f.js'
 import { wholes } from '../../runtime/containers/module.f.js'
 import { done, settleSplit, splitMap } from '../../split/module.f.js'
 
@@ -98,25 +98,10 @@ const builtObject = t => {
 
 /** A term with each such array and object made whole. @type {(t: Term) => Term} */
 const term = t => {
-    switch (t[0]) {
-        case 'let': { return ['let', t[1], term(t[2]), term(t[3])] }
-        case 'op': { return t[3] === undefined ? ['op', t[1], t[2].map(term)] : ['op', t[1], t[2].map(term), t[3]] }
-        case 'call': {
-            const items = built(t)
-            if (items !== null) { return call('Arrays', `array_of_${items.length}`, items.map(term)) }
-            const parts = builtObject(t)
-            return parts === null ? ['call', t[1], t[2], t[3].map(term)] : call('Arrays', `object_of_${parts.length >> 1}`, parts.map(term))
-        }
-        case 'call_ref': { return ['call_ref', term(t[1]), t[2].map(term)] }
-        case 'make': { return ['make', t[1].map(([k, v]) => /** @type {const} */ ([k, term(v)]))] }
-        case 'field': { return ['field', term(t[1]), t[2]] }
-        case 'variant': { return ['variant', t[1], t[2], term(t[3])] }
-        case 'match': { return ['match', term(t[1]), t[2].map(([variants, binder, body]) => /** @type {const} */ ([variants, binder, term(body)]))] }
-        case 'block': { return ['block', t[1], t[2], term(t[3])] }
-        case 'loop': { return ['loop', t[1], t[2].map(([k, p, first]) => /** @type {const} */ ([k, p, term(first)])), term(t[3])] }
-        case 'br': { return ['br', t[1], term(t[2])] }
-        default: { return t }
-    }
+    const items = built(t)
+    if (items !== null) { return call('Arrays', `array_of_${items.length}`, items.map(term)) }
+    const parts = builtObject(t)
+    return parts === null ? mapTerms(term, t) : call('Arrays', `object_of_${parts.length >> 1}`, parts.map(term))
 }
 
 /** A function with each such array and object made whole. @type {(entry: Module['functions'][number]) => Module['functions'][number]} */
