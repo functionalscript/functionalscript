@@ -70,7 +70,7 @@ import { globals, binary, boxedFor, builtOf, codeParams, fixedOf, fixing, madeOf
 import { boundHelpers, helperBodies, specialOf } from './bind/module.f.js'
 import { helperCode, helperCodeOf, helperValue, helperValueOf } from './bound/module.f.js'
 import { choice, block } from './inlining/module.f.js'
-import { methods, callTerm } from './calls/module.f.js'
+import { methods, callTerm, isStaged, stagedOf } from './calls/module.f.js'
 
 /** D1's answer where the rules without D1 decide alone: no literal must be an object. @type {() => 'product'} */
 const noObjects = () => 'product'
@@ -162,6 +162,8 @@ const named = (lowerValue, scope, m) => {
         : m[0] === 'errors' ? no("L1's error table as a value is not in this slice: a term reads one of its errors")
         : (m[0] === 'function' || m[0] === 'code') && m[2] !== null ? ok(constant('self', m[2]))
         : m[0] === 'closure' ? ok(get(m[2]))
+        // A literal given to a parameter that something reads as a value after all is made where it is read, of the bindings where it was written.
+        : m[0] === 'callback' ? lift(lowerValue, { ...scope, bindings: m[2].bindings }, m[1])
         : m[0] === 'module' ? shared(lowerValue, scope, m[1])
         : m[0] === 'static' ? lowerValue(scope, /** @type {Value} */ ([m[1]]))
         // `Math.abs` or `Math.sqrt` under another name
@@ -449,7 +451,7 @@ const lowerClosure = ({ functions, imports, constants, prepared, closureOf, fram
     const g = c.group
     const p = fixedOf(imports, f, g)
     /** @type {readonly Term[]} */
-    const items = [
+    const items = c.direct === true ? [...c.frame, ...f.parameters].map((_, k) => get(`#d${k}`)) : [
         ...c.frame.map((_, k) => g === undefined ? call('Functions', 'frame', [self, n(BigInt(k))]) : call('Containers', 'item', [get('#group'), n(BigInt(g.offset + k))])),
         ...f.parameters.map((_, j) => p !== null ? get(`#a${j}`) : if_(
             lt(n(BigInt(j)), call('Containers', 'length', [args])),
@@ -459,7 +461,7 @@ const lowerClosure = ({ functions, imports, constants, prepared, closureOf, fram
     ]
     const names = items.map((_, k) => `#${k}`)
     const restName = `#${items.length}`
-    const params = codeParams(p)
+    const params = c.direct === true ? items.map((_, k) => /** @type {const} */ ([`#d${k}`, any])) : codeParams(p)
     /** @type {readonly (readonly [BindingId, _Meaning])[]} */
     const bindings = [
         ...(f.self === null ? [] : [/** @type {const} */ ([f.self, ['local', '#self']])]),
@@ -822,6 +824,7 @@ const lowerTasks = (signatures, runtime, plain) => ({ statements, exit }, import
             ...[...own, ...outlines].map(([key, , s]) => /** @type {const} */ ([key, s])),
             ...(l1 === null ? [] : l1.functions.map(([k, f]) => /** @type {const} */ ([linkedName(k), signature(f.params, f.result)]))),
             ...closures.map(([f, { code, group }]) => /** @type {const} */ ([code, signature(codeParams(fixedOf(interfaces, f, group)), any)])),
+            ...closures.flatMap(([f, c]) => isStaged(f, c) ? [/** @type {const} */ ([stagedOf(c.code), signature([...c.frame, ...f.parameters].map((_, k) => /** @type {const} */ ([`#d${k}`, any])), any)])] : []),
             ...helpersBound.map(([id, f]) => /** @type {const} */ ([helperCodeOf(id), signature(f.params, any)])),
         ],
         imports: interfaces,
@@ -884,7 +887,8 @@ const lowerTasks = (signatures, runtime, plain) => ({ statements, exit }, import
     const kept = keep(candidates, required)
     // The functions that have a task, but the closures.
     const direct = [...lowered, ...helpers, ...outlines]
-    const closureEntries = fromEntries(closures.map(c => /** @type {const} */ ([c[1].code, c])))
+    const closureEntries = fromEntries(closures.flatMap(c => [/** @type {const} */ ([c[1].code, c]),
+        ...(isStaged(c[0], c[1]) ? [/** @type {const} */ ([stagedOf(c[1].code), /** @type {readonly [FastFunction, _Closure]} */ ([c[0], { ...c[1], code: stagedOf(c[1].code), direct: true }])])] : [])]))
     /** The functions, lowered with none of what `avoided` names, keeping those of `prior`. @type {(avoided: readonly string[], prior: OrderedMap<_Reading<Fn>>) => Result<_Made, string>} */
     const round = (avoided, prior) => settleSplit(opened(avoided, prior).whole(null))
     /** What a round is of: the lowering of each function, and what follows it. @type {(avoided: readonly string[], prior: OrderedMap<_Reading<Fn>>) => _Opened} */

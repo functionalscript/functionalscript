@@ -8,7 +8,7 @@
  *
  * @import { Function as FastFunction, Item, Value } from '../../../js/ast/types.ts'
  * @import { Term } from '../../types.ts'
- * @import { _LoweredTerm, _LowerValue, _Part, _Scope } from '../types.ts'
+ * @import { _Closure, _LoweredTerm, _LowerValue, _Part, _Scope } from '../types.ts'
  */
 
 import { assert, assertNotNullish, assertOk } from '../../../asserts/module.f.js'
@@ -32,6 +32,30 @@ import { anyOf, boxedParts, boxedFor, calleeOf, calling, fixedCall, condition, c
 import { boundStatics, staticOp } from '../bind/module.f.js'
 import { within, inlineTerms, firstArguments, none, reusing, measurable, inline } from '../inlining/module.f.js'
 import { buildObjectOf, buildArrayOf } from '../builds/module.f.js'
+
+/** The name of the IR function that the code of a closure is where its captures are parameters, before its own. @type {(code: string) => string} */
+export const stagedOf = code => `${code}$d`
+
+/** Whether a function literal has such a function: it reads no value of itself. @type {(f: FastFunction, c: _Closure) => boolean} */
+export const isStaged = (f, c) => c.group === undefined && f.self === null && f.rest === null
+
+/**
+ * A call of a function literal that is past the program's bound, as a call of
+ * its code with its captures, read where the literal is made (`made`), before
+ * its arguments. `null` where the literal has no such code, a capture does
+ * something where it is read, or the body answers no value of `any`.
+ *
+ * @type {(lowerValue: _LowerValue, scope: _Scope, f: FastFunction, made: _Scope, lowerArg: (s: _Scope, v: Value, j?: number) => _LoweredTerm, s: _Scope, vs: readonly Value[], body: _LoweredTerm) => _LoweredTerm | null}
+ */
+const directCall = (lowerValue, scope, f, made, lowerArg, s, vs, body) => {
+    const c = scope.closureOf(f)
+    if (c === null || !isStaged(f, c) || vs.length > f.parameters.length) { return null }
+    const captured = c.frame.map(({ value: v }) => withoutType(lowerValue(made, v)))
+    const [rs, after] = inTurn(lowerArg, s, vs)
+    const o = mapOk(/** @type {(xs: readonly Term[]) => Term | null} */ (xs => outlinedCall(s, stagedOf(c.code), xs, body)))(okList([...captured, ...rs.map(withoutType)]))
+    // A capture is read where the call stands, not where the literal was made: one that does something there stays in the function value.
+    return captured.every(r => r[0] !== 'ok' || isPure(r[1])) && o[0] === 'ok' && o[1] !== null ? withPast(ok(o[1]), after.past) : null
+}
 
 /** Whether a term is past the program's bound on inlining, where it has one. @type {(scope: _Scope, t: Term) => boolean} */
 const pastLimit = (scope, t) => scope.outline !== undefined && exceeds(scope.outline.limitOf(assertNotNullish(entry(scope.ir, 'name'))), t)
@@ -359,7 +383,10 @@ export const callTerm = (lowerValue, scope, callee, items) => {
             const [known, called] = scope.outline === undefined || m[0] !== 'closure' ? none(scope) : firstArguments(lowerValue, scope, f, vs)
             const t = inline(lowerValue, called, f, vs, local(within(made)(scope)), known, within(made))
             // An answer kept as a value is called as one past the program's bound.
-            return m[0] === 'closure' && t[0] === 'ok' && pastLimit(scope, t[1]) ? valueCall(reusing(lowerValue, scope, known), knowing(called, t), callee, items) : t
+            if (m[0] !== 'closure' || t[0] !== 'ok' || !pastLimit(scope, t[1])) { return t }
+            // The literal's code is called with its captures as arguments, and no function value is built for the call.
+            const direct = directCall(lowerValue, scope, f, within(made)(scope), reusing(lowerValue, scope, known), knowing(called, t), vs, t)
+            return direct ?? valueCall(reusing(lowerValue, scope, known), knowing(called, t), callee, items)
         }
         case 'module': {
             const [, f] = m

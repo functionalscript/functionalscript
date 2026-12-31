@@ -30,7 +30,7 @@ import { show } from '../../print/module.f.js'
 import { groupFrame, member } from '../group/module.f.js'
 import { answered, calledOnce } from '../fresh/module.f.js'
 import { guardedSource } from '../guard/module.f.js'
-import { anyOf, bind, bindAll, breaks, calleeOf, choiceOf, completes, count, exitTerm, firstCast, framedRecord, holding, leftOf, local, loopTerm, narrow, objectOfRecord, readsLocal, recordsIn, sequence, unwrapped, yieldsNone } from '../flow/module.f.js'
+import { anyOf, bind, bindAll, breaks, calleeOf, choiceOf, completes, count, exitTerm, firstCast, framedRecord, holding, leftOf, local, loopTerm, meaning, narrow, objectOfRecord, readsLocal, recordsIn, sequence, unwrapped, yieldsNone } from '../flow/module.f.js'
 import { boundStaticOf, staticOf } from '../bind/module.f.js'
 
 /** @type {(lowerValue: _LowerValue, lowerBlock: _LowerBlock, scope: _Scope, c: Value, a: Block, b: Block, tail: _Tail) => _LoweredTerm} */
@@ -148,6 +148,20 @@ const objectsOnce = (s, xs, next) => {
     return pure(s, o, (t, r) => objectsOnce(t, [...xs.slice(0, j), r, ...xs.slice(j + 1)], next))
 }
 
+/**
+ * What an argument stands for where it names a function of the module that the
+ * lowering inlines: the parameter that takes it stands for that function, so a
+ * call of the parameter is its body, and a read of it the function's one
+ * value. `null` for any other argument.
+ *
+ * @type {(scope: _Scope, v: Value | undefined) => _Meaning | null}
+ */
+const knownFunction = (scope, v) => {
+    if (!(v instanceof Array) || v[0] !== 'ref') { return null }
+    const m = meaning(scope, v[1])
+    return m !== null && m[0] === 'module' ? m : null
+}
+
 /** A scope at the place where a function literal is made, for its body. @type {(made: _Place) => (s: _Scope) => _Scope} */
 export const within = ({ bindings, inlining, returnTo }) => s => ({ ...s, bindings, inlining, returnTo })
 
@@ -157,18 +171,22 @@ export const within = ({ bindings, inlining, returnTo }) => s => ({ ...s, bindin
  * arguments, its statements, and the literal. `null` where it is no such
  * call.
  *
- * @type {(scope: _Scope, v: Value) => readonly [f: FastFunction, resolve: (v: Value) => Result<_Meaning, string>, given: readonly Value[], statements: readonly Statement[], answer: FastFunction] | null}
+ * @type {(scope: _Scope, v: Value) => readonly [f: FastFunction, resolve: (v: Value) => Result<_Meaning, string>, given: readonly Value[], statements: readonly Statement[], answer: FastFunction, at: (s: _Scope) => _Scope] | null}
  */
 const answering = (scope, v) => {
     if (!linking(scope) || !(v instanceof Array) || v[0] !== '()') { return null }
     const [, callee, items] = v
     const m = calleeOf(scope, callee)
-    if (m === null || (m[0] !== 'inline' && m[0] !== 'module' && (m[0] !== 'closure' || m[3] !== undefined)) || items.some(isSpread)) { return null }
+    if (m === null || (m[0] !== 'inline' && m[0] !== 'module' && m[0] !== 'closure') || items.some(isSpread)) { return null }
     const [, f] = m
-    const a = f.rest !== null || scope.inlining.includes(f) ? null : answered(f)
+    // A literal that an earlier stage answered is inlined where that stage made it.
+    const made = m[0] === 'closure' ? m[3] : undefined
+    /** @type {(s: _Scope) => _Scope} */
+    const at = made === undefined ? s => s : within(made)
+    const a = f.rest !== null || at(scope).inlining.includes(f) ? null : answered(f)
     if (a === null) { return null }
     const [statements, answer] = a
-    return [f, m[0] === 'module' ? scope.module : local(scope), /** @type {readonly Value[]} */ (items), statements, answer]
+    return [f, m[0] === 'module' ? scope.module : local(at(scope)), /** @type {readonly Value[]} */ (items), statements, answer, at]
 }
 
 /**
@@ -183,7 +201,7 @@ const answering = (scope, v) => {
 const defineAnswer = (lowerStatement, lowerBlock, lowerValue, scope, b, v, rest) => {
     const a = answering(scope, v)
     if (a === null) { return null }
-    const [f, resolve, given, statements, g] = a
+    const [f, resolve, given, statements, g, at] = a
     /** @type {(s: _Scope) => _LoweredTerm} */
     const define = s => {
         const made = lowerValue(s, ['function', g])
@@ -196,7 +214,7 @@ const defineAnswer = (lowerStatement, lowerBlock, lowerValue, scope, b, v, rest)
     }
     // What follows is lowered once, so an object among the arguments is built before it, for every use.
     return settled(lowerValue, scope, [...given, ...f.parameters.slice(given.length).map(() => undefined)], (s, xs) =>
-        objectsOnce(s, xs, (t, ys) => inlineTermsBy(lowerStatement, lowerBlock)(lowerValue, t, f, ys, resolve, [], [statements, define])))
+        objectsOnce(s, xs, (t, ys) => inlineTermsBy(lowerStatement, lowerBlock)(lowerValue, at(t), f, ys, resolve, f.parameters.map((_, j) => knownFunction(scope, given[Number(j)])), [statements, define])))
 }
 
 /** @type {(lowerValue: _LowerValue, lowerBlock: _LowerBlock, scope: _Scope, s: Statement, tail: _Tail, rest: (scope: _Scope) => _LoweredTerm) => _LoweredTerm} */
@@ -218,6 +236,10 @@ const statement = (lowerValue, lowerBlock, scope, s, tail, rest) => {
             const source = guardedSource(lowerValue, scope, b, v, rest)
             if (source !== null) { return source }
             const c = firstCast(scope, v)
+            // `f(a)(b)` is bound as a block that defines `f(a)` and yields its call: its statements stand here, so the call may be an answering one.
+            if (!(c instanceof Array) && around.length > 0 && linking(scope) && f instanceof Array && f[0] === '()') {
+                return sequence(statement, lowerValue, lowerBlock, scope, around, tail, next => defineAnswer(statement, lowerBlock, lowerValue, next, b, f, rest) ?? bind(next, b, framedRecord(next, b, lowerValue(next, f)), rest))
+            }
             return c instanceof Array ? narrow(scope, c, next => statement(lowerValue, lowerBlock, next, s, tail, rest)) : defineAnswer(statement, lowerBlock, lowerValue, scope, b, v, rest) ?? bind(scope, b, framedRecord(scope, b, lowerValue(scope, v)), rest)
         }
         case 'block': {
@@ -361,7 +383,7 @@ export const inline = (lowerValue, scope, f, vs, resolve, known = [], at = s => 
         return no('a rest parameter is an array that Containers builds, which a module lowered without the runtime does not import')
     }
     /** @type {readonly (_Meaning | null)[]} */
-    const callbacks = linking(scope) ? calledOnce(f, vs).map(g => g === null ? null : ['callback', g, scope]) : []
+    const callbacks = linking(scope) ? calledOnce(f, vs).map((g, j) => g === null ? knownFunction(scope, vs[Number(j)]) : ['callback', g, scope]) : []
     // A parameter that the call gives no argument for is `undefined`; an
     // argument past the parameters is lowered where it stands, and stands
     // for none of them.

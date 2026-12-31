@@ -44,13 +44,29 @@ export const proof = {
     calledOnce: () => {
         assertEq(once(call), true)
         assertEq(once(['array', [call, ['ref', /** @type {BindingId} */ (2)]]]), true)
-        // Called twice, read as a value, given to its own call, called with a spread, or captured, it is a closure.
+        // Called twice, read as a value, given to its own call, called with a spread, or captured and read as a value, it is a closure.
         assertEq(once(['array', [call, call]]), false)
         assertEq(once(read), false)
         assertEq(once(['()', read, [read]]), false)
         assertEq(once(['()', read, [['...', ['array', []]]]]), false)
         assertEq(once(['function', { ...literal, captures: [{ binding: /** @type {BindingId} */ (2), value: read }] }]), false)
         assertEq(once(['array', [null]]), false)
+    },
+    // A function literal that captures the callback reads it as its body reads the capture.
+    captured: () => {
+        const c = /** @type {BindingId} */ (2)
+        /** A literal that captures `v` as `c`, with a body that answers `body`. @type {(v: Value, body: Value) => Value} */
+        const capturing = (v, body) => ['function', { ...literal, captures: [{ binding: c, value: v }], body: answers(body) }]
+        // called once there, it is the one call
+        assertEq(once(capturing(read, ['()', ['ref', c], [1]])), true)
+        // read as a value there, or called twice, it is a closure
+        assertEq(once(capturing(read, ['ref', c])), false)
+        assertEq(once(capturing(read, ['array', [['()', ['ref', c], [1]], ['()', ['ref', c], [1]]]])), false)
+        // captured and never read, it is not called at all
+        assertEq(once(capturing(read, 1)), false)
+        // a capture of another value is read where the literal is made
+        assertEq(once(capturing(call, 1)), true)
+        assertEq(once(capturing(['ref', /** @type {BindingId} */ (3)], 1)), false)
     },
     // The items of a list are no node, whatever its first one is: these arrays hold the callback, and call nothing.
     lists: () => {
@@ -62,19 +78,19 @@ export const proof = {
         assertEq(once(['array', ['loop', call]]), true)
         assertEq(once(['array', ['ref', k, call]]), true)
     },
-    // A loop that ends a body is one too, and what a loop starts with is read outside it but keeps the closure.
+    // A call in a loop that ends a body, or in what the loop starts with, is the one call all the same.
     lastLoop: () => {
         const target = /** @type {const} */ ({ kind: 'loop', index: 1 })
         /** @type {(initial: readonly Value[], v: Value) => FastFunction} */
         const ending = (initial, v) => taking({ statements: [], exit: ['loop', { target, parameters: initial.map((_, j) => j + 5), initial, results: [], body: { statements: [], exit: ['continue', target, [v]] } }] })
-        assertEq(calledOnce(ending([], call), [value])[0], null)
-        assertEq(calledOnce(ending([call], 1), [value])[0], null)
+        assertEq(calledOnce(ending([], call), [value])[0], literal)
+        assertEq(calledOnce(ending([call], 1), [value])[0], literal)
     },
-    // A loop may call it any number of times, so one closure serves them all.
+    // A loop may call it any number of times: its body stands at the one call, and no closure is built.
     inLoop: () => {
         const target = /** @type {const} */ ({ kind: 'loop', index: 1 })
         const f = taking(answers(1, [['loop', { target, parameters: [], initial: [], results: [], body: { statements: [], exit: ['break', target, [call]] } }]]))
-        assertEq(calledOnce(f, [value])[0], null)
+        assertEq(calledOnce(f, [value])[0], literal)
     },
     // One walk of the body answers for every parameter.
     several: () => {
