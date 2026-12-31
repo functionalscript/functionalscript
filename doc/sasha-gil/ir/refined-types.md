@@ -104,17 +104,32 @@ A value gets a refined type in four ways, and none of them is trust:
 
 1. **Built so.** The builder functions of the interface (choice 3).
 2. **Read.** A reading function of the interface on a refined value.
-3. **Tested.** A new operation `refine(a, T)`: its yes arm sees `a` at the
-   type `T`, its no arm sees the type it had. The checker types it with no
-   trust, since it is a checked cast by definition.
+3. **Tested.** A new operation `refine(a, T)`: its yes arm sees `a` at what
+   one level of testing proves of `T`, its no arm sees the type it had. The
+   checker types it with no trust, since it is a checked cast by definition.
 4. **Forgotten.** Plain subtyping: a tuple goes where an array is asked for.
 
 `refine` does not reach an emitter. A pass of the pipeline expands it into
 plain terms through the testing functions of the interface: the kind, the
-length, the kinds of the places, the equality of a string. A normal build
-expands one level, a checking build the whole value, which is the rule of
-[two-entries.md](./two-entries.md) said in one place. That the expansion is
-right is proven once, for the pass, and not for each hand-written test.
+length, the kinds of the places, the equality of a string. That the
+expansion is right is proven once, for the pass, and not for each
+hand-written test.
+
+**A type says only what was proven.** The test is one level deep, so the
+type of the yes arm is one level deep too, in every build. Of a place it
+keeps the kinds and, for a string, the text. What `T` says deeper is cut: a
+place that is a tuple, an array of some items or a named type is seen as its
+plain kinds, and becomes more by a `refine` of its own where it is unpacked.
+This is rule 5 of [two-entries.md](./two-entries.md): nothing is relied on
+that was not checked or proven. So the items of an array stay `any` after a
+`refine`, unless the interface has a testing function that answers for all
+of them, as the lazy mark of an array does; a target that asks for items
+with no such function is refused. Deeper types on a value come only from
+ways 1 and 2: it was built so, or read from a value that was.
+
+A checking build walks the whole value at the entry and throws where it
+does not fit. That is one more check, and it does not change a type: the
+typing of a program is the same in both builds.
 
 The value in the yes arm is the same value under another type, a borrow. That
 rule is written once in `fjs/ir/view`, which `lifetime` and `check/owned`
