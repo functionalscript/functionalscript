@@ -2,7 +2,7 @@
 
 **`throw 1; export default 2;` is not FunctionalScript.** A `throw` before
 or after a module's exports is valid JavaScript, and `fjs compile` refuses
-it by design, with `unexpected token` at the `export`.
+it by design, with `` unexpected `export` `` at the `export`.
 
 A module is a function ([module structure](../../README.md)), and a body ends
 in `return` or in `throw`, not in both. So a module's `throw` stands where
@@ -53,7 +53,7 @@ module: none, since importing it throws `1`. Its replacement is [`alternative.f.
 
 ### A Better Message
 
-Today `fjs compile` prints `unexpected token` at the `export`. The demo
+Today `fjs compile` prints `` unexpected `export` `` at the `export`. The demo
 proposes what it should print instead: the reason at the same token, what
 JavaScript does there, and the allowed spelling, the line `alternative.f.js`
 writes, as `help`. The page compiles the alternative too, so the suggestion

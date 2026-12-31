@@ -6,7 +6,8 @@
 
 import type { OrderedMap } from '../../types/ordered_map/types.ts'
 import type { Result } from '../../types/result/types.ts'
-import type { Interface, Sealed, Signature, Term, Type, Typed } from '../types.ts'
+import type { Sealed, Term, Typed } from '../types.ts'
+import type { View } from '../view/types.ts'
 import type { Counts, Names, Row } from '../names/types.ts'
 import type { RefMap } from '../../types/ref_map/types.ts'
 
@@ -74,8 +75,7 @@ export type _Frame = {
  */
 export type _Env = {
     readonly fn: string
-    readonly functions: OrderedMap<Signature>
-    readonly imports: OrderedMap<Interface>
+    readonly view: View
     /** The name of the sealed types that the module defines, whose hooks it calls on their bits, or `null`. */
     readonly own: string | null
     /** The constants that the module guards, whose reads keep their place. */
@@ -86,7 +86,7 @@ export type _Env = {
     readonly frames: _Frame | null
     /** The region that each label in scope names. */
     readonly labels: OrderedMap<_Frame>
-    /** Each term of the function, noted with the locals that it reads and with how many times it reads each. */
+    /** Each term of parts of the function with its {@link _Note}. */
     readonly free: RefMap
     /** Each borrow in scope of a few owners, with them: a name is bound once in a function. */
     readonly aliased: OrderedMap<readonly string[]>
@@ -98,7 +98,12 @@ export type _Env = {
     readonly next: number
     /** The number of the first binding that is dropped before the value of the term is given on: those before it outlive the value. */
     readonly since: number
+    /** The parameters of the function's loops that borrow their values, as [the choice](./lending/module.f.js) of them says. */
+    readonly lending: Names
 }
+
+/** What a term of parts is noted with: the locals that it reads, how many times it reads each, whether its value is lent, and the locals that a lent value is read from. */
+export type _Note = readonly [names: Names, counts: Counts, lent: boolean, from: Names]
 
 /**
  * What is read around a term. `after` counts each local by the reads of it

@@ -67,6 +67,11 @@
  *
  * - **A function hinted `never` is `noinline`**: the hint says that its body
  *   makes a caller slower, and a C compiler would weigh its size alone.
+ * - **A function of more than 100,000 characters of C is `FJSH_LARGE`**,
+ *   which asks clang to make it small. In the compiler's own C 236 of 7,565
+ *   functions are so large, and hold 57% of the text: clang spent half of a
+ *   link with LTO on copies of the runtime's functions in them, and they run
+ *   little. A build with a profile defines `FJSH_LARGE` as nothing.
  *
  * A function of the module is `static` unless the module exports it, and an
  * export keeps its name after `fjs_`, so a host calls `fjs_max`. The C
@@ -135,7 +140,7 @@
  *
  * @module
  *
- * @import { Checked, CheckedFn, Int, OpName, Param, SealedDef, Type, Typed, TypedArm } from '../types.ts'
+ * @import { Checked, CheckedFn, Int, OpName, Param, Type, Typed, TypedArm, WordTest } from '../types.ts'
  * @import { Result } from '../../types/result/types.ts'
  * @import { Ready } from '../pipeline/types.ts'
  * @import { OrderedMap } from '../../types/ordered_map/types.ts'
@@ -144,7 +149,8 @@
  * @import { Literals } from '../pipeline/literals/types.ts'
  * @import { Split } from '../split/types.ts'
  * @import { Known } from './known/types.ts'
- * @import { _CType, _Callee, _Code, _Constant, _Decl, _EmitTerm, _Env, _Lines, _Literal, _Literals, _Local, _Out, _Pieces, _Sealed, _Target } from './private.ts'
+ * @import { View } from '../view/types.ts'
+ * @import { _CType, _Callee, _Code, _Constant, _Decl, _EmitTerm, _Env, _Lines, _Literal, _Literals, _Local, _Out, _Pieces, _Target } from './private.ts'
  */
 
 import { assert, assertNotNullish } from '../../asserts/module.f.js'
@@ -156,7 +162,8 @@ import { error, ok } from '../../types/result/module.f.js'
 import { concat } from '../../types/list/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
 import { done, settleSplit, splitMap, splitOk } from '../split/module.f.js'
-import { asInt, compareIn, definedBy, equal, fits, i, interfacesOf, never, u } from '../module.f.js'
+import { definitionOf, moduleView } from '../view/module.f.js'
+import { asInt, compareIn, definedBy, equal, fits, i, never, u } from '../module.f.js'
 import { effectsOf } from './effects/module.f.js'
 import { knownOf } from './known/module.f.js'
 
@@ -179,17 +186,14 @@ const wordType = t => {
 /** Whether a type is `never`, so that a term of it does not complete. @type {(t: Type) => boolean} */
 const isNever = t => equal(t, never)
 
-/** The definition of a sealed type, which the interface that names it gives. @type {(sealed: _Sealed, t: Extract<Type, readonly ['sealed', ...unknown[]]>) => SealedDef} */
-const definitionOf = (sealed, t) => assertNotNullish(lookup(t[2], assertNotNullish(lookup(t[1], sealed))))
-
 /**
  * The C type of a scalar: a sealed value's is its carrier's word, which the
  * interface that names the type gives, and any other's is its word.
  *
- * @type {(sealed: _Sealed, t: Type) => _CType}
+ * @type {(view: View, t: Type) => _CType}
  */
-const ctype = (sealed, t) => t[0] === 'sealed'
-    ? definitionOf(sealed, t).carrier === 'i64' ? 'uint64_t' : 'uint32_t'
+const ctype = (view, t) => t[0] === 'sealed'
+    ? definitionOf(view, t).carrier === 'i64' ? 'uint64_t' : 'uint32_t'
     : wordType(t)
 
 /**
@@ -207,8 +211,8 @@ const scalars = (name, t) =>
 /** Whether a value of `t` is one scalar by the kind of `t` alone. @type {(t: Type) => boolean} */
 const isOneScalar = t => t[0] !== 'product' && t[0] !== 'sum'
 
-/** The C types of a value of `t`. @type {(sealed: _Sealed, t: Type) => readonly _CType[]} */
-const ctypes = (sealed, t) => isOneScalar(t) ? [ctype(sealed, t)] : scalars('', t).map(([, x]) => ctype(sealed, x))
+/** The C types of a value of `t`. @type {(view: View, t: Type) => readonly _CType[]} */
+const ctypes = (view, t) => isOneScalar(t) ? [ctype(view, t)] : scalars('', t).map(([, x]) => ctype(view, x))
 
 // names
 
@@ -270,8 +274,8 @@ export const exportName = name => isIdentifier(name) && !reserved.includes(name)
 /** The C local of the name at `k`, the `k`th that its function declares. @type {(k: number, name: string) => string} */
 const localName = (k, name) => `v${k}_${sanitize(name)}`
 
-/** The locals of a value of `t`, named for its scalars, from the function's `k`th name on. @type {(sealed: _Sealed, k: number, name: string, t: Type) => readonly _Decl[]} */
-const localsOf = (sealed, k, name, t) => isOneScalar(t) ? [[localName(k, name), ctype(sealed, t)]] : scalars(name, t).map(([x, s], j) => [localName(k + j, x), ctype(sealed, s)])
+/** The locals of a value of `t`, named for its scalars, from the function's `k`th name on. @type {(view: View, k: number, name: string, t: Type) => readonly _Decl[]} */
+const localsOf = (view, k, name, t) => isOneScalar(t) ? [[localName(k, name), ctype(view, t)]] : scalars(name, t).map(([x, s], j) => [localName(k + j, x), ctype(view, s)])
 
 /** The names of declarations. @type {(ds: readonly _Decl[]) => readonly string[]} */
 const namesOf = ds => ds.map(([x]) => x)
@@ -409,18 +413,18 @@ const countOf = lines => {
 /** An expression as `to`, from `from`: a cast where the two differ. @type {(from: _CType, to: _CType, x: string) => string} */
 const cast = (from, to, x) => from === to ? x : `(${to})${x}`
 
-/** The values of a value of `from` as one of `to`, a type that holds it. @type {(sealed: _Sealed, vals: readonly string[], from: Type, to: Type) => readonly string[]} */
-const convert = (sealed, vals, from, to) => {
+/** The values of a value of `from` as one of `to`, a type that holds it. @type {(view: View, vals: readonly string[], from: Type, to: Type) => readonly string[]} */
+const convert = (view, vals, from, to) => {
     // A sealed type is held by the same one alone, whatever variants each takes.
     if (from === to || (from[0] === 'sealed' && to[0] === 'sealed')) { return vals }
     if (isOneScalar(from) && isOneScalar(to)) {
-        const a = ctype(sealed, from)
-        const b = ctype(sealed, to)
+        const a = ctype(view, from)
+        const b = ctype(view, to)
         // most values are of the C type already
         return a === b ? vals : [cast(a, b, vals[0])]
     }
-    const a = ctypes(sealed, from)
-    const b = ctypes(sealed, to)
+    const a = ctypes(view, from)
+    const b = ctypes(view, to)
     return vals.map((x, k) => cast(a[Number(k)], b[Number(k)], x))
 }
 
@@ -468,7 +472,7 @@ const valueOf = (emitTerm, env, out, x, to) => {
     const code = emitTerm(env, out, x)
     const [last, vals] = code
     if (vals === null) { return code }
-    const converted = convert(env.module.sealed, vals, type, to)
+    const converted = convert(env.module.view, vals, type, to)
     return converted === vals ? code : [last, converted]
 }
 
@@ -520,7 +524,7 @@ const argumentsOf = (emitTerm, env, out, args, types) => {
 const called = (env, out, name, result, call) => {
     // C is told that no path runs past it, so that it reads no local there that the path did not set.
     if (isNever(result)) { return [line(env, line(env, out, `${call};`), '__builtin_unreachable();'), null] }
-    const [c] = ctypes(env.module.sealed, result)
+    const [c] = ctypes(env.module.view, result)
     if (c === undefined) { return [line(env, out, `${call};`), []] }
     const local = `v${out.next}_${name}`
     return [bind(env, out, local, c, call), [local]]
@@ -635,7 +639,7 @@ const operator = (emitTerm, env, out, type, name, given) => {
             case 'code_unit_of': case 'unit7_of': case 'id6_of': case 'as': { return valueOf(emitTerm, env, out, x, type) }
             // A sealed value and the bits of its carrier are one C value, and a code value and its index in the table are one `uint32_t`.
             case 'unseal': case 'release': case 'code_bits': case 'code_at': { return valueOf(emitTerm, env, out, x, x[0]) }
-            case 'seal': { return valueOf(emitTerm, env, out, x, ctype(env.module.sealed, type) === 'uint64_t' ? words.u64 : words.u32) }
+            case 'seal': { return valueOf(emitTerm, env, out, x, ctype(env.module.view, type) === 'uint64_t' ? words.u64 : words.u32) }
             default: {
                 const [last, vals] = valueOf(emitTerm, env, out, x, name === 'from_bits' ? words.u64 : x[0])
                 return [last, [unary(type, name, live(vals)[0])]]
@@ -703,7 +707,7 @@ const match = (emitTerm, env, out, type, operand, arms) => {
     if (first === null && second === null && p !== null && q !== null) {
         return [{ stmts: head.stmts, decls, next }, p.map((x, k) => `(${cond} ? ${x} : ${q[Number(k)]})`)]
     }
-    const results = localsOf(env.module.sealed, next, 'match', type)
+    const results = localsOf(env.module.view, next, 'match', type)
     const names = namesOf(results)
     const { indent } = env
     const then = armAfter(inner, { first: `${indent}if (${cond}) {`, tail: head.stmts }, names, a)
@@ -718,12 +722,17 @@ const calleeOf = (env, module, name) =>
 /** The env of the terms where `name` reads `local`. @type {(env: _Env, name: string, local: _Local) => _Env} */
 const scoped = (env, name, local) => ({ locals: bindName(name, local, env.locals), labels: env.labels, module: env.module, indent: env.indent })
 
+/** Whether the word `x` passes a test that its type declares. @type {(x: string) => (t: WordTest) => string} */
+const wordTest = x => ([, mask, value, equal]) => `(${x} & ${intLiteral('uint64_t', mask)}) ${equal ? '==' : '!='} ${intLiteral('uint64_t', value)}`
+
 /**
  * The value of a `match` of a sealed type: the operand in a local, named
  * `match`, where it is no `get`, which each arm's name reads, then its tag,
  * which the type's `kind` answers, in a local named for the operand,
  * `v.kind`, where an arm tests it, and an `if` chain whose last arm is the
- * `else`, each arm setting the match's locals.
+ * `else`, each arm setting the match's locals. Where the arms test one
+ * variant, and the type declares tests of its word for it, those tell it,
+ * and no tag is read.
  *
  * @type {(emitTerm: _EmitTerm, env: _Env, out: _Out, type: Type, operand: Typed, arms: readonly TypedArm[]) => _Code}
  */
@@ -731,20 +740,22 @@ const sealedMatch = (emitTerm, env, out, type, operand, arms) => {
     const [of, x] = operand
     // `term` hands this a `match` of a sealed type alone.
     assert(of[0] === 'sealed', of)
-    const { variants, kind } = definitionOf(env.module.sealed, of)
+    const { variants, kind, tests = [] } = definitionOf(env.module.view, of)
     const [head, vals] = emitTerm(env, out, operand)
     const [value] = live(vals)
     const named = x[0] === 'get' ? x[1] : 'match'
     const slot = x[0] === 'get' ? value : localName(head.next, named)
-    const kept = x[0] === 'get' ? head : bind(env, head, slot, ctype(env.module.sealed, of), value)
+    const kept = x[0] === 'get' ? head : bind(env, head, slot, ctype(env.module.view, of), value)
     /** The env of an arm, where its name reads the operand. @type {(e: _Env, binder: string | null) => _Env} */
     const within = (e, binder) => binder === null ? e : scoped(e, binder, [[slot], of])
     if (arms.length === 1) { return valueOf(emitTerm, within(env, arms[0][1]), kept, arms[0][2], type) }
     // The checker takes a `match` only of a sealed type that names its kind.
     const reader = calleeOf(env, of[1], assertNotNullish(kind))
-    const [tagType] = ctypes(env.module.sealed, reader.result)
+    const [tagType] = ctypes(env.module.view, reader.result)
     const tag = localName(kept.next, `${named}.kind`)
-    const read = bind(env, kept, tag, tagType, `${reader.symbol}(${slot})`)
+    const asked = arms.slice(0, -1).flatMap(([vs]) => vs)
+    const words = asked.length > 1 ? [] : tests.filter(([v]) => v === asked[0])
+    const read = words.length > 0 ? kept : bind(env, kept, tag, tagType, `${reader.symbol}(${slot})`)
     const inner = deeper(env)
     // The arms' codes, the last first: each declares after the one before it.
     const bodies = arms.reduce(
@@ -755,11 +766,11 @@ const sealedMatch = (emitTerm, env, out, type, operand, arms) => {
         { last: read, list: /** @type {Cells<_Code>} */ (null) })
     const codes = toArray(bodies.list).toReversed()
     const { decls, next } = bodies.last
-    const results = localsOf(env.module.sealed, next, 'match', type)
+    const results = localsOf(env.module.view, next, 'match', type)
     const names = namesOf(results)
     const tags = fromEntries(variants.map((v, j) => /** @type {const} */ ([v, j])))
     /** The test of an arm: its tag is one of the arm's variants. @type {(vs: readonly string[]) => string} */
-    const test = vs => vs.map(v => `${tag} == ${intLiteral(tagType, BigInt(assertNotNullish(lookup(v, tags))))}`).join(' || ')
+    const test = vs => words.length > 0 ? words.map(wordTest(slot)).join(' || ') : vs.map(v => `${tag} == ${intLiteral(tagType, BigInt(assertNotNullish(lookup(v, tags))))}`).join(' || ')
     const { indent } = env
     const chain = codes.reduce((/** @type {_Lines} */ stmts, code, k) => {
         const opens = k === 0 ? `if (${test(arms[0][0])}) {` : k === codes.length - 1 ? '} else {' : `} else if (${test(arms[Number(k)][0])}) {`
@@ -794,7 +805,7 @@ const br = (emitTerm, env, out, target, value) => {
             const vals = each.flat()
             // A value that is its parameter's own needs no local; every other one is computed before any parameter is set.
             const changed = names.flatMap((x, k) => vals[Number(k)] === x ? [] : [/** @type {const} */ ([x, vals[Number(k)], k])])
-            const ctypesOf = params.flatMap(([, x]) => ctypes(env.module.sealed, x))
+            const ctypesOf = params.flatMap(([, x]) => ctypes(env.module.view, x))
             const temps = changed.map(([x, , k], j) => /** @type {_Decl} */ ([localName(code.next + j, `next.${x}`), ctypesOf[Number(k)]]))
             const slots = namesOf(temps)
             const computed = assign(env, declare(code, temps), slots, changed.map(([, v]) => v))
@@ -803,10 +814,10 @@ const br = (emitTerm, env, out, target, value) => {
     }
 }
 
-/** The C type of a pointer to a function of `params` and `result`, as a cast writes it. @type {(sealed: _Sealed, params: readonly Type[], result: Type) => string} */
-const pointerType = (sealed, params, result) => {
-    const [r = 'void'] = ctypes(sealed, result)
-    const ps = params.flatMap(x => ctypes(sealed, x))
+/** The C type of a pointer to a function of `params` and `result`, as a cast writes it. @type {(view: View, params: readonly Type[], result: Type) => string} */
+const pointerType = (view, params, result) => {
+    const [r = 'void'] = ctypes(view, result)
+    const ps = params.flatMap(x => ctypes(view, x))
     return `${r} (*)(${ps.length === 0 ? 'void' : ps.join(', ')})`
 }
 
@@ -829,12 +840,12 @@ const callRef = (emitTerm, env, out, type, callee, args) => {
     const kept = bind(env, head, slot, 'uint32_t', live(vals)[0])
     const types = of[1].map(([, x]) => x)
     const [code, listed] = argumentsOf(emitTerm, env, kept, args, types)
-    const pointer = pointerType(env.module.sealed, types, of[2])
+    const pointer = pointerType(env.module.view, types, of[2])
     const signature = lookup(pointer, env.module.signatures)
     const wrong = stringLiteral(`${env.module.where}: call_ref of no function of its type`)
     if (signature === null || env.module.tableSize === 0) {
         // The checker takes the call as one that answers, so what follows it reads a value, which no run reaches.
-        return [line(env, code, `fjsh_trap(${wrong});`), isNever(type) ? null : ctypes(env.module.sealed, type).map(() => '0')]
+        return [line(env, code, `fjsh_trap(${wrong});`), isNever(type) ? null : ctypes(env.module.view, type).map(() => '0')]
     }
     const checked = line(env, code, `if (${slot} >= UINT32_C(${env.module.tableSize}) || fjst_signature[${slot}] != UINT32_C(${signature})) { fjsh_trap(${wrong}); }`)
     return called(env, checked, 'call_ref', type, `((${pointer})fjst_code[${slot}])(${listed})`)
@@ -868,7 +879,7 @@ const term = (env, out, [type, t]) => {
         }
         case 'get': {
             const [names, bound] = assertNotNullish(find(t[1], env.locals))
-            return [out, convert(env.module.sealed, names, bound, type)]
+            return [out, convert(env.module.view, names, bound, type)]
         }
         case 'let': {
             const [, name, value, body] = t
@@ -876,9 +887,9 @@ const term = (env, out, [type, t]) => {
             const [v, vals] = term(env, out, value)
             if (isOneScalar(of)) {
                 const local = localName(v.next, name)
-                return term(scoped(env, name, [[local], of]), bind(env, v, local, ctype(env.module.sealed, of), live(vals)[0]), body)
+                return term(scoped(env, name, [[local], of]), bind(env, v, local, ctype(env.module.view, of), live(vals)[0]), body)
             }
-            const holds = localsOf(env.module.sealed, v.next, name, of)
+            const holds = localsOf(env.module.view, v.next, name, of)
             const names = namesOf(holds)
             return term(scoped(env, name, [names, of]), assign(env, declare(v, holds), names, live(vals)), body)
         }
@@ -905,9 +916,9 @@ const term = (env, out, [type, t]) => {
             // The checker reads a field of a product only.
             assert(of[0] === 'product', of)
             const k = of[1].findIndex(([f]) => f === name)
-            const start = of[1].slice(0, k).flatMap(([, f]) => ctypes(env.module.sealed, f)).length
+            const start = of[1].slice(0, k).flatMap(([, f]) => ctypes(env.module.view, f)).length
             const [code, vals] = term(env, out, e)
-            return [code, live(vals).slice(start, start + ctypes(env.module.sealed, type).length)]
+            return [code, live(vals).slice(start, start + ctypes(env.module.view, type).length)]
         }
         case 'variant': {
             const [, sum, name, payload] = t
@@ -917,7 +928,7 @@ const term = (env, out, [type, t]) => {
         case 'match': { return t[1][0][0] === 'sealed' ? sealedMatch(term, env, out, type, t[1], t[2]) : match(term, env, out, type, t[1], t[2]) }
         case 'block': {
             const [, label, , body] = t
-            const results = localsOf(env.module.sealed, out.next, label, type)
+            const results = localsOf(env.module.view, out.next, label, type)
             const names = namesOf(results)
             const cLabel = `L${out.next + results.length}_${sanitize(label)}`
             const inner = { ...env, labels: replace(label, /** @type {_Target} */ (['block', cLabel, names, type]), env.labels) }
@@ -929,7 +940,7 @@ const term = (env, out, [type, t]) => {
             const [firsts, each] = sequence(term, env, out, params.map(([, , first]) => first), params.map(([, x]) => x))
             const groups = params.map(([k, x]) => scalars(k, x))
             const firstOf = offsets(firsts.next, groups.map(g => g.length))
-            const own = params.map(([k, x], j) => localsOf(env.module.sealed, firstOf[Number(j)], k, x))
+            const own = params.map(([k, x], j) => localsOf(env.module.view, firstOf[Number(j)], k, x))
             const slots = params.map(([, x], j) => /** @type {_Local} */ ([namesOf(own[Number(j)]), x]))
             const declared = own.flat()
             const cLabel = `L${firsts.next + declared.length}_${sanitize(label)}`
@@ -944,7 +955,7 @@ const term = (env, out, [type, t]) => {
         case 'constant': {
             const [, module, name] = t
             const [names, bound, ready] = assertNotNullish(lookup(name, module === 'self' ? env.module.ownConstants : assertNotNullish(lookup(module, env.module.constants))))
-            const read = convert(env.module.sealed, names, bound, type)
+            const read = convert(env.module.view, names, bound, type)
             return [ready === null ? out : line(env, out, `if (!${ready}) { fjsh_trap(${stringLiteral(`${env.module.where}: ${name} read before init`)}); }`), read]
         }
         // the only term left: a `trap`
@@ -999,6 +1010,14 @@ const trapsDefined = linkage => [
 
 /** The helpers that the functions call. @type {readonly string[]} */
 const helpers = [
+    // gcc has no such attribute; a build with a profile defines it as nothing, since the profile tells what runs
+    '#ifndef FJSH_LARGE',
+    '#ifdef __clang__',
+    '#define FJSH_LARGE __attribute__((minsize))',
+    '#else',
+    '#define FJSH_LARGE',
+    '#endif',
+    '#endif',
     '__attribute__((unused)) static inline uint64_t fjsh_to_bits(double x) { uint64_t b; memcpy(&b, &x, sizeof b); return b; }',
     '__attribute__((unused)) static inline double fjsh_from_bits(uint64_t b) { double x; memcpy(&x, &b, sizeof x); return x; }',
     '__attribute__((unused)) static inline double fjsh_canon(double x) { return x != x ? fjsh_from_bits(UINT64_C(0x7ff8000000000000)) : x; }',
@@ -1168,12 +1187,12 @@ export const memoryPrelude = memoryText(false)
  * The C parameters of a function, for each of its parameters: one for each
  * scalar, named for it with its place among them all: `p0_a`.
  *
- * @type {(sealed: _Sealed, f: { readonly params: readonly Param[] }) => readonly (readonly _Decl[])[]}
+ * @type {(view: View, f: { readonly params: readonly Param[] }) => readonly (readonly _Decl[])[]}
  */
-const paramsOf = (sealed, f) => {
+const paramsOf = (view, f) => {
     const groups = f.params.map(([k, x]) => scalars(k, x))
     const firstOf = offsets(0, groups.map(g => g.length))
-    return groups.map((g, j) => g.map(([n, y], k) => /** @type {_Decl} */ ([`p${firstOf[Number(j)] + k}_${sanitize(n)}`, ctype(sealed, y)])))
+    return groups.map((g, j) => g.map(([n, y], k) => /** @type {_Decl} */ ([`p${firstOf[Number(j)] + k}_${sanitize(n)}`, ctype(view, y)])))
 }
 
 /** @type {RecentMap<_Local>} */
@@ -1186,14 +1205,18 @@ const noLabels = empty
 const blockText = (head, { stmts, decls }, last) =>
     toArray({ first: [`${head} {`], tail: forward(decls, forward(stmts, { first: last, tail: null })) }).flat().join('\n')
 
-/** A function's C text: its head, then its locals, its statements and its return. @type {(env: _Env, f: CheckedFn, head: string) => string} */
+/** The characters of C past which a function is a large one. @type {number} */
+const largeFunction = 100_000
+
+/** A function's C text: its head, after `FJSH_LARGE` where it is a large one, then its locals, its statements and its return. @type {(env: _Env, f: CheckedFn, head: string) => string} */
 const functionText = (env, f, head) => {
-    const params = paramsOf(env.module.sealed, f)
+    const params = paramsOf(env.module.view, f)
     const locals = f.params.reduce((/** @type {RecentMap<_Local>} */ ls, [k, x], j) => bindName(k, [namesOf(params[Number(j)]), x], ls), noLocals)
     const [body, vals] = valueOf(term, { ...env, locals, labels: replace('return', /** @type {_Target} */ (['return', f.result]), noLabels) }, blank(0), f.body, f.result)
     // A `void` function ends with no `return`, and one whose body ends on no path tells C so.
-    return blockText(head, body, ctypes(env.module.sealed, f.result).length === 0 ? ['}']
+    const text = blockText(head, body, ctypes(env.module.view, f.result).length === 0 ? ['}']
         : [`    ${vals === null ? '__builtin_unreachable();' : returned(vals)}`, '}'])
+    return text.length > largeFunction ? `FJSH_LARGE ${text}` : text
 }
 
 /**
@@ -1275,13 +1298,24 @@ const rows = bytes => {
  * The C head of a function: its result, its name and its parameters. A
  * function that gives back a parameter, `returns`, answers nothing.
  *
- * @type {(sealed: _Sealed, symbol: string, f: { readonly params: readonly Param[], readonly result: Type, readonly returns?: string }) => string}
+ * @type {(view: View, symbol: string, f: { readonly params: readonly Param[], readonly result: Type, readonly returns?: string }) => string}
  */
-const headOf = (sealed, symbol, f) => {
-    const [result = 'void'] = f.returns === undefined ? ctypes(sealed, f.result) : []
-    const params = paramsOf(sealed, f).flat()
+const headOf = (view, symbol, f) => {
+    const [result = 'void'] = f.returns === undefined ? ctypes(view, f.result) : []
+    const params = paramsOf(view, f).flat()
     const list = params.length === 0 ? 'void' : params.map(([x, ct]) => `${ct} ${x}`).join(', ')
     return `${result} ${symbol}(${list})`
+}
+
+/**
+ * The function `symbol` of external linkage that calls `target`, of the type
+ * of `f`: what the host links to where each unit has its own `target`.
+ *
+ * @type {(view: View, target: string, symbol: string, f: CheckedFn) => string}
+ */
+const forwardText = (view, target, symbol, f) => {
+    const answers = ctypes(view, f.result).length !== 0
+    return `${headOf(view, symbol, f)} {\n    ${answers ? 'return ' : ''}${target}(${paramsOf(view, f).flat().map(([x]) => x).join(', ')});\n}`
 }
 
 /** The names of the scalars of a constant, after `prefix`: one for each. @type {(prefix: string, name: string, t: Type) => readonly string[]} */
@@ -1325,6 +1359,47 @@ const initText = (env, constants, known) => {
     ].join('\n\n')
 }
 
+/** The heads of the functions of {@link imageText}. */
+const imageHeads = /** @type {const} */ (['uint32_t fjss_size(void)', 'uint32_t fjss_save(uint8_t *to)', 'void fjss_load(uint32_t pages, const uint8_t *from)'])
+
+/**
+ * The functions by which a host keeps what the program holds between two
+ * processes, beside the memory itself: `fjss_size`, the bytes of its
+ * statics together; `fjss_save`, which writes them and answers the pages of
+ * the memory; and `fjss_load`, which stands in place of `fjs_start` and
+ * `fjs_init`: it reserves a memory of so many pages, all zeros, which the
+ * host then fills, and sets the statics. Each static is copied by its value:
+ * no code takes its address, so a C compiler still knows that no write to
+ * the memory changes it.
+ *
+ * @type {(state: readonly string[]) => string}
+ */
+const imageText = state => {
+    const names = state.map(x => x.slice(x.lastIndexOf(' ') + 1))
+    const [size, save, load] = imageHeads
+    return [
+        ['struct fjss_state {', ...state.map(x => `    ${x};`), '};'].join('\n'),
+        `${size} {\n    return sizeof(struct fjss_state);\n}`,
+        [
+            `${save} {`,
+            '    struct fjss_state s;',
+            '    memset(&s, 0, sizeof s);',
+            ...names.map(x => `    s.${x} = ${x};`),
+            '    memcpy(to, &s, sizeof s);',
+            '    return fjsm_pages;',
+            '}',
+        ].join('\n'),
+        [
+            `${load} {`,
+            '    fjsm_reserve(pages);',
+            '    struct fjss_state s;',
+            '    memcpy(&s, from, sizeof s);',
+            ...names.map(x => `    ${x} = s.${x};`),
+            '}',
+        ].join('\n'),
+    ].join('\n\n')
+}
+
 /**
  * The pieces of the C of a module that the checker took, which `emit` and
  * `emitUnits` lay out: whether it has a memory, the declarations of what
@@ -1332,7 +1407,7 @@ const initText = (env, constants, known) => {
  * state, as `type name` each, the data segment, the
  * prototype of each function, with `linkage` before one that is not exported,
  * the table's declarations and values, each function's text by its name,
- * `fjs_start` and `fjs_init`. Or why the C emitter takes not the module.
+ * `fjs_start`, `fjs_init` and the functions of an image. Or why the C emitter takes not the module.
  *
  * @type {(ready: Ready, debug: boolean, linkage: string) => Split<Result<_Pieces, string>>}
  */
@@ -1340,12 +1415,13 @@ const piecesOf = (ready, debug, linkage) => {
     const { module: m } = ready
     const why = refusal(ready)
     if (why !== null) { return done(error(`${why}: not in the C emitter`)) }
-    const interfaces = interfacesOf(m)
-    /** @type {_Sealed} */
-    const sealed = fromEntries(interfaces.map(([name, x]) => /** @type {const} */ ([name, fromEntries(x.types)])))
+    const view = moduleView(m)
     const exported = fromEntries(m.exports.map(x => /** @type {const} */ ([x, true])))
+    // Whether each unit has the function: where there are units, those hinted so.
+    /** @type {(f: CheckedFn) => boolean} */
+    const everywhere = f => linkage === '' && f.inline === 'units'
     const own = fromEntries(m.functions.map(([name, f], k) => /** @type {const} */ ([name, /** @type {_Callee} */ ({
-        symbol: at(name)(exported) !== null ? exportName(name) : `f${k}_${sanitize(name)}`,
+        symbol: at(name)(exported) !== null && !everywhere(f) ? exportName(name) : `f${k}_${sanitize(name)}`,
         params: f.params.map(([, x]) => x),
         local: sanitize(name),
         result: f.result,
@@ -1360,12 +1436,12 @@ const piecesOf = (ready, debug, linkage) => {
     const firsts = fromEntries(declared.toReversed())
     const clash = declared.find(([symbol, f]) => {
         const first = assertNotNullish(at(symbol)(firsts))
-        return pointerType(sealed, first.params.map(([, y]) => y), first.result) !== pointerType(sealed, f.params.map(([, y]) => y), f.result)
+        return pointerType(view, first.params.map(([, y]) => y), first.result) !== pointerType(view, f.params.map(([, y]) => y), f.result)
     })
     if (clash !== undefined) { return done(error(`the module imports ${clash[0]} of two types: not in the C emitter`)) }
     const externs = [
-        ...declared.filter(([symbol, f]) => at(symbol)(firsts) === f).map(([symbol, f]) => `extern ${headOf(sealed, symbol, f)};`),
-        ...hosted.flatMap(([, x]) => (x.constants ?? []).flatMap(([name, t]) => scalars(name, t).map(([y]) => importName(x.abi, y)).map((y, k) => `extern const ${ctypes(sealed, t)[Number(k)]} ${y};`))),
+        ...declared.filter(([symbol, f]) => at(symbol)(firsts) === f).map(([symbol, f]) => `extern ${headOf(view, symbol, f)};`),
+        ...hosted.flatMap(([, x]) => (x.constants ?? []).flatMap(([name, t]) => scalars(name, t).map(([y]) => importName(x.abi, y)).map((y, k) => `extern const ${ctypes(view, t)[Number(k)]} ${y};`))),
     ]
     const defined = definedBy(m)
     /** @type {OrderedMap<OrderedMap<_Callee>>} */
@@ -1400,11 +1476,11 @@ const piecesOf = (ready, debug, linkage) => {
             if (v === null) { return [] }
             // A known value is one scalar.
             const [[x]] = assertNotNullish(lookup(name, ownConstants))
-            const [ct] = ctypes(sealed, c.type)
+            const [ct] = ctypes(view, c.type)
             return [`${ct} ${x} = ${typeof v === 'number' ? floatLiteral(v) : intLiteral(ct, v)}`]
         }),
         ...literals.literals.flatMap(({ type, symbol, bits, block, address }) => {
-            const ct = ctype(sealed, type)
+            const ct = ctype(view, type)
             return bits === null ? [] : [`${ct} ${symbol} = ${intLiteral(ct, block ? bits | BigInt(address) : bits)}`]
         }),
     ].map(x => `__attribute__((unused)) static const ${x};`)
@@ -1413,21 +1489,21 @@ const piecesOf = (ready, debug, linkage) => {
         ...m.constants.flatMap(([name, c]) => {
             if (lookup(name, known) !== null) { return [] }
             const [names, , ready] = assertNotNullish(lookup(name, ownConstants))
-            const ts = ctypes(sealed, c.type)
+            const ts = ctypes(view, c.type)
             return [...names.map((x, k) => `${ts[Number(k)]} ${x}`), ...(ready === null ? [] : [`uint32_t ${ready}`])]
         }),
-        ...literals.literals.flatMap(({ type, symbol, bits }) => bits === null ? [`${ctype(sealed, type)} ${symbol}`] : []),
+        ...literals.literals.flatMap(({ type, symbol, bits }) => bits === null ? [`${ctype(view, type)} ${symbol}`] : []),
     ]
     // The functions whose code a term takes, in the module's order, each once, as the pipeline's table of codes names them.
     const referenced = m.functions.filter(([name]) => at(name)(ready.codes.slots) !== null)
-    const pointers = referenced.map(([, f]) => pointerType(sealed, f.params.map(([, x]) => x), f.result))
+    const pointers = referenced.map(([, f]) => pointerType(view, f.params.map(([, x]) => x), f.result))
     // Each pointer type of the table's functions, numbered from 0 in the order that it first stands.
     const { numbered: signatures } = pointers.reduce(
         ({ numbered, count }, x) => at(x)(numbered) === null ? { numbered: setReplace(x)(count)(numbered), count: count + 1 } : { numbered, count },
         { numbered: /** @type {OrderedMap<number>} */ (empty), count: 0 })
     const byType = literalsByType(literals.literals)
     const effects = effectsOf(m, debug, name => lookup(name, known) !== null, ([type, t]) => t[0] === 'lit' && typeof t[2] === 'string' && assertNotNullish(literalOf(byType, type, t[2])).bits !== null)
-    const heads = m.functions.map(([name, f]) => `${lookup(name, exported) !== null ? '' : linkage}${headOf(sealed, assertNotNullish(lookup(name, own)).symbol, f)}`)
+    const heads = m.functions.map(([name, f]) => `${everywhere(f) ? 'static inline ' : lookup(name, exported) !== null ? '' : linkage}${headOf(view, assertNotNullish(lookup(name, own)).symbol, f)}`)
     const prototypes = m.functions.map(([name, { inline }], k) => {
         const effect = at(name)(effects)
         /** @type {readonly string[]} */
@@ -1450,14 +1526,16 @@ const piecesOf = (ready, debug, linkage) => {
     const env = {
         locals: noLocals, labels: noLabels, indent: '    ',
         module: {
-            own, modules, sealed, ownConstants, constants, where: '', codes: ready.codes.slots, signatures, tableSize: referenced.length,
+            own, modules, view, ownConstants, constants, where: '', codes: ready.codes.slots, signatures, tableSize: referenced.length,
             literals: byType,
         },
     }
     return splitMap(([name, f], k) => /** @type {const} */ ([name, functionText({ ...env, module: { ...env.module, where: name } }, f, heads[Number(k)])]), m.functions, bodies => done(ok({
+        shared: m.functions.flatMap(([name, f]) => everywhere(f) ? [/** @type {const} */ ([name, lookup(name, exported) === null ? [] : [forwardText(view, assertNotNullish(lookup(name, own)).symbol, exportName(name), f)]])] : []),
         memory, externs, known: fixed, state, data, prototypes, tableDecls, tableValues, bodies,
         start: memory ? startText(made, bytes) : 'void fjs_start(void) {\n}',
         init: m.constants.length === 0 ? [] : [initText(env, m.constants, known)],
+        image: memory ? [imageText(state)] : [],
     })))
 }
 
@@ -1478,7 +1556,7 @@ const piecesOf = (ready, debug, linkage) => {
 export const emit = (ready, debug = false) => {
     const r = settleSplit(piecesOf(ready, debug, 'static '))
     if (r[0] === 'error') { return r }
-    const { memory, externs, known, state, data, prototypes, tableDecls, tableValues, bodies, start, init } = r[1]
+    const { memory, externs, known, state, data, prototypes, tableDecls, tableValues, bodies, start, init, image } = r[1]
     const statics = state.map(x => `static ${x} = 0;`)
     const table = tableDecls.length === 0 ? [] : [...tableDecls.map((x, k) => `static ${x} = ${tableValues[Number(k)]};`), '']
     return ok([
@@ -1492,7 +1570,7 @@ export const emit = (ready, debug = false) => {
         ...table,
         bodies.map(([, x]) => x).join('\n\n'),
         '', start,
-        ...init.flatMap(x => ['', x]),
+        ...[...init, ...image].flatMap(x => ['', x]),
         '',
     ].join('\n'))
 }
@@ -1532,7 +1610,11 @@ const runsOf = (sizes, count) => {
 }
 
 /** The files of {@link emitUnits} and the size of each function, of a module's pieces. @type {(pieces: _Pieces, debug: boolean, count: number) => { readonly files: readonly (readonly [string, string])[], readonly sizes: readonly (readonly [string, number])[] }} */
-const unitsOf = ({ memory, externs, known, state, data, prototypes, tableDecls, tableValues, bodies, start, init }, debug, count) => {
+const unitsOf = ({ memory, externs, known, state, data, prototypes, tableDecls, tableValues, bodies, shared: inlined, start, init, image }, debug, count) => {
+    // A function that every unit has is `static inline` in the header, since it calls the header's other `static`
+    // functions, which C lets no inline function of external linkage do. Its own unit has what the host links to,
+    // where the module exports it.
+    const everywhere = fromEntries(inlined)
     const shared = [
         '#ifndef FJS_PROGRAM_INTERNAL_H',
         '#define FJS_PROGRAM_INTERNAL_H',
@@ -1545,6 +1627,7 @@ const unitsOf = ({ memory, externs, known, state, data, prototypes, tableDecls, 
         ...prototypes,
         'void fjs_start(void);',
         ...(init.length === 0 ? [] : ['void fjs_init(void);']),
+        ...bodies.flatMap(([name, x]) => at(name)(everywhere) !== null ? ['', x] : []),
         '',
         '#endif',
         '',
@@ -1557,14 +1640,14 @@ const unitsOf = ({ memory, externs, known, state, data, prototypes, tableDecls, 
         ...(data.length === 0 ? [] : [...data, '']),
         ...(tableDecls.length === 0 ? [] : [...tableDecls.map((x, k) => `${x} = ${tableValues[Number(k)]};`), '']),
         start,
-        ...init.flatMap(x => ['', x]),
+        ...[...init, ...image].flatMap(x => ['', x]),
         '',
     ].join('\n')
     const sizes = bodies.map(([name, x]) => /** @type {const} */ ([name, x.length]))
     const ends = runsOf(sizes.map(([, n]) => n), count)
     const units = ends.map((end, k) => /** @type {const} */ ([
         `program.${k + 1}.c`,
-        [`#include "${sharedHeader}"`, '', bodies.slice(k === 0 ? 0 : ends[Number(k - 1)], end).map(([, x]) => x).join('\n\n'), ''].join('\n'),
+        [`#include "${sharedHeader}"`, '', bodies.slice(k === 0 ? 0 : ends[Number(k - 1)], end).flatMap(([name, x]) => at(name)(everywhere) ?? [x]).join('\n\n'), ''].join('\n'),
     ]))
     return { files: [[sharedHeader, shared], ['program.c', owner], ...units], sizes }
 }
@@ -1577,8 +1660,8 @@ export const emitUnitsSplit = (ready, debug, count) => splitOk(pieces => done(ok
  * units, so that a C compiler compiles them at once: the shared header,
  * `program.internal.h`, which declares the state, the table, each
  * function, `fjs_start` and `fjs_init`, and has the helpers, which each unit
- * gets a copy of; `program.c`, which owns the state: the statics, the table,
- * the data segment, `fjs_start` and `fjs_init`; and up to `count` units of the functions, `program.1.c` and
+ * gets a copy of, and the bodies of the functions hinted `units`;
+ * `program.c`, which owns the state: the statics, the table, the data segment, `fjs_start` and `fjs_init`; and up to `count` units of the functions, `program.1.c` and
  * on, in the module's order, of about the same bytes of C each. Each file
  * comes as its name and its text, and each function with the length of its
  * C, by its name, so that a driver can tell which ones a C compiler takes
@@ -1591,7 +1674,8 @@ export const emitUnits = (ready, debug, count) => settleSplit(emitUnitsSplit(rea
 /**
  * The header of a module's C, `program.h`, that a host includes: the catch
  * point of traps, `fjs_trap_reason` and `fjs_fail`; `fjs_start`, which
- * every module has; `fjs_memory_base`, where the module has a memory;
+ * every module has; `fjs_memory_base`, and the functions that save and
+ * load the program's state ({@link imageText}), where the module has a memory;
  * `fjs_init`, where it has constants; the head of each function that it
  * exports; and what the host gives: each function and constant of an
  * interface that it imports, but the memory's, and each maker of a literal.
@@ -1607,20 +1691,18 @@ export const header = (ready, codes = []) => {
     const { module: m } = ready
     const why = refusal(ready)
     if (why !== null) { return error(`${why}: not in the C emitter`) }
-    const interfaces = interfacesOf(m)
-    /** @type {_Sealed} */
-    const sealed = fromEntries(interfaces.map(([name, x]) => /** @type {const} */ ([name, fromEntries(x.types)])))
+    const view = moduleView(m)
     const exported = fromEntries(m.exports.map(x => /** @type {const} */ ([x, true])))
     const { literals } = literalsIn(ready.literals)
     const memory = literals.length > 0 || m.imports.some(([, x]) => x.instructions === true)
     // What the host gives, as `emit` declares it: each function of an interface but the memory's, once, and each maker of a literal.
     const given = [
-        ...m.imports.flatMap(([, x]) => x.instructions === true ? [] : x.functions.map(([name, f]) => `${headOf(sealed, importName(x.abi, name), f)};`)),
+        ...m.imports.flatMap(([, x]) => x.instructions === true ? [] : x.functions.map(([name, f]) => `${headOf(view, importName(x.abi, name), f)};`)),
         ...m.imports.flatMap(([, x]) => (x.constants ?? []).flatMap(([name, t]) => {
-            const types = ctypes(sealed, t)
+            const types = ctypes(view, t)
             return scalars(name, t).map(([y], k) => `extern const ${types[Number(k)]} ${importName(x.abi, y)};`)
         })),
-        ...literals.flatMap(({ maker, type }) => maker === null ? [] : [`${headOf(sealed, maker, { params: [['p', u(32)], ['n', u(32)]], result: type })};`]),
+        ...literals.flatMap(({ maker, type }) => maker === null ? [] : [`${headOf(view, maker, { params: [['p', u(32)], ['n', u(32)]], result: type })};`]),
     ]
     const firsts = fromEntries(given.map((x, k) => /** @type {const} */ ([x, k])).toReversed())
     return ok([
@@ -1634,9 +1716,9 @@ export const header = (ready, codes = []) => {
         'extern const char *fjs_trap_reason;',
         '__attribute__((noreturn)) void fjs_fail(const char *why);',
         'void fjs_start(void);',
-        ...(memory ? ['uint8_t *fjs_memory_base(void);'] : []),
+        ...(memory ? ['uint8_t *fjs_memory_base(void);', ...imageHeads.map(x => `${x};`)] : []),
         ...(m.constants.length === 0 ? [] : ['void fjs_init(void);']),
-        ...m.functions.flatMap(([name, f]) => at(name)(exported) === null ? [] : [`${headOf(sealed, exportName(name), f)};`]),
+        ...m.functions.flatMap(([name, f]) => at(name)(exported) === null ? [] : [`${headOf(view, exportName(name), f)};`]),
         ...codes.map(([macro, name]) => {
             const slot = at(name)(ready.codes.slots)
             return `#define ${macro} ${slot === null ? 'UINT32_MAX' : `UINT32_C(${slot})`}`

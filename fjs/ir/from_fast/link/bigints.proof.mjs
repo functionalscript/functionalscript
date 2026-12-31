@@ -99,6 +99,8 @@ const text = [
     'export const strs = (u, a, b, c, d, k) => { const x = mk(u, a, b, c, d) * lift(u, k); return [String(x), String(-x), `${x}`] }',
     '/** @type {(a: any) => any} */',
     'export const str = a => [String(a), String(a + a - a)]',
+    '/** The text of `a` in a radix, and whether it is the string `t`. @type {(a: any, r: any, t: any) => any} */',
+    'export const radix = (a, r, t) => { const s = a.toString(r); return [s, s === t] }',
     '/** @type {(u: any, a: any, b: any, c: any, d: any, k: any) => any} */',
     'export const nums = (u, a, b, c, d, k) => { const x = mk(u, a, b, c, d) * lift(u, k); return [Number(x), Number(-x)] }',
     '/** @type {(u: any, a: any, b: any, c: any, d: any, e: any, f: any, g: any, h: any, s: any) => any} */',
@@ -297,6 +299,17 @@ export const proof = /** @type {const} */ ({
         assertEq(run('less', long, 1), false)
         assertEq(run('less', 1n, 'x'), false)
         assertEq(run('num', long), Number(long))
+        // the text in each radix: about the digits' ends, of a short box and of a long string, of a limb and of a word,
+        // and of enough limbs that the chunks of radix 24, the shortest, outnumber them by the most
+        for (let r = 2; r <= 36; r += 1) {
+            const q = BigInt(r)
+            for (const a of [0n, 1n, q - 1n, q, q * q - 1n, q * q, q ** 7n, 2n ** 32n - 1n, 2n ** 32n, most, most + 1n, 2n ** 64n - 1n, 2n ** 64n, q ** 40n - 1n, q ** 40n, 2n ** 3000n / 7n]) {
+                for (const x of [a, -a]) {
+                    const t = x.toString(r)
+                    assertEq(JSON.stringify(run('radix', x, r, t)), JSON.stringify([t, true]))
+                }
+            }
+        }
         // a bigint against a number, exactly, and against a string that `StringToBigInt` reads, in the IR with no
         // Native row (no-Rust 7d4): each order of each pair is JavaScript's
         assertEq(WebAssembly.Module.imports(compiled).filter(i => i.name === 'bigintLess').length, 0)
@@ -397,6 +410,26 @@ export const proof = /** @type {const} */ ({
         ]
         for (const xs of cases) {
             assertEq(JSON.stringify(run('ops', 2n ** 32n, ...xs), (_, v) => typeof v === 'bigint' ? `${v}n` : v), JSON.stringify(ops(xs), (_, v) => typeof v === 'bigint' ? `${v}n` : v))
+        }
+        // a quotient of one limb is read from the top bits of both operands, and any other is divided limb by limb: up to
+        // 17 limbs by as many or one fewer, a dividend one below, at and one above a multiple of the divisor, a divisor
+        // past the dividend by its top limb and by a lower one, and each pair the other way round
+        const wide = limbs(777n, 2000)
+        for (const c of [2, 3, 4, 5, 8, 9, 16, 17]) {
+            for (const k of [0, 1, 2, 3, 4]) {
+                /** `count` limbs of `wide` as one bigint, its top limb never 0. @type {(from: number, count: number) => bigint} */
+                const at = (from, count) => wide.slice(from, from + count).reduce((x, y) => x * 2n ** 32n + y, 1n + wide[from + count] / 2n)
+                const b = at(k * 20 + c, c - 1)
+                const q = [1n, 2n, 7n, 2n ** 31n + 1n, 2n ** 32n - 1n][k]
+                for (const a of [at(k * 20 + c + 500, c - 1), at(k * 20 + c + 900, c), b * q - 1n, b * q, b * q + 1n, b + 1n, b * 2n ** 32n]) {
+                    for (const [x, y] of [[a, b], [b, a], [-a, b], [a, -b]]) {
+                        assertEq(run('div', x, y), x / y)
+                        assertEq(run('rem', x, y), x % y)
+                        assertEq(run('sub', x, y), x - y)
+                        assertEq(run('mul', x, y), x * y)
+                    }
+                }
+            }
         }
         // the nearest number to a long bigint: a tie to even each way, one that a lower bit or limb breaks, a carry into
         // one more bit, the largest number and the rounding past it, a number past it, and pseudo-random limbs

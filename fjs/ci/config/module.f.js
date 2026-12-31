@@ -32,6 +32,14 @@ export const typescript = /** @type {const} */({
 
 export const rust = '1.101.0'
 
+/**
+ * The toolchain of the Miri check, the one check that needs a nightly: Miri
+ * ships with no stable release. It is a nightly of one date, so the check is
+ * of the same interpreter until this pin moves, and a date whose nightly has
+ * the `miri` component, which not every nightly does.
+ */
+export const miri = /** @type {const} */ ('nightly-2026-12-30')
+
 export const jobTimeout = /** @type {const} */ (30)
 
 /**

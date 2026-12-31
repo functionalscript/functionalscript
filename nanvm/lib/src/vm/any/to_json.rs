@@ -493,6 +493,7 @@ mod tests {
     /// long as the nesting is deep, which a recursion that copied each level's
     /// text into its parent's would take quadratic time to write.
     #[test]
+    #[cfg_attr(miri, ignore = "leaks its root")]
     fn writes_a_deeply_nested_value() {
         use crate::vm::test::deep::{DEPTH, leak, nested_arrays, nested_objects, small_stack};
         small_stack(|| {
@@ -517,6 +518,7 @@ mod tests {
 
     /// A refusal deep inside is the first one in document order, as before.
     #[test]
+    #[cfg_attr(miri, ignore = "leaks its root")]
     fn a_deep_refusal_is_reported() {
         use crate::vm::test::deep::{DEPTH, leak, nested_arrays, small_stack};
         small_stack(|| {

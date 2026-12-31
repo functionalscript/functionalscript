@@ -1076,20 +1076,20 @@ const pagedFunctions = [
                             let_('left', word(sub(add(len, n(0x1_0000_0000n)), k)), left =>
                                 stored('shrunk', field(cur, 0x18n), left,
                                     word(add(cur, mul(left, n(0x1_0000n))))))))))))],
-    ['dup', fn([['b', box]], unit, b => let_('p', addressOf(b), p =>
+    ['dup', hint({ inline: 'units' }, fn([['b', box]], unit, b => let_('p', addressOf(b), p =>
         if_(lt(p, n(8n)), assumed('not a block'),
             let_('at', sub(p, n(8n)), at =>
                 let_('count', memoryOf('load32', [at]), count =>
                     if_(eq(count, n(0n)), assumed('count of 0'),
                         if_(eq(count, n(0xFFFF_FFFFn)), assumed('a count past 32 bits'),
-                            memoryOf('store32', [at, add(count, n(1n))]))))))))],
-    ['drop', fn([['b', box]], bool, b => let_('p', addressOf(b), p =>
+                            memoryOf('store32', [at, add(count, n(1n))])))))))))],
+    ['drop', hint({ inline: 'units' }, fn([['b', box]], bool, b => let_('p', addressOf(b), p =>
         if_(lt(p, n(8n)), assumed('not a block'),
             let_('at', sub(p, n(8n)), at =>
                 let_('count', memoryOf('load32', [at]), count =>
                     if_(eq(count, n(0n)), assumed('count of 0'),
                         let_('dropped', memoryOf('store32', [at, sub(count, n(1n))]), () =>
-                            if_(eq(count, n(1n)), true_, false_))))))))],
+                            if_(eq(count, n(1n)), true_, false_)))))))))],
     ['unique', fn([['b', box]], bool, b => let_('p', addressOf(b), p =>
         if_(lt(p, n(8n)), assumed('not a block'), onlyOwner(memoryOf('load32', [sub(p, n(8n))])))))],
     // the address of a block, for a read: the paged heap keeps no tag yet, so a box names its block by its address

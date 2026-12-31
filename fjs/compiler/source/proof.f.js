@@ -6,13 +6,13 @@
 
 import { _attributeError, _importSources, _jsonModule, _missingExport, _parseJson, _parseModule, _program, _programOver, _rootSource, _walk, jsonValue, parse, readSource } from './module.f.js'
 import { pureError, pureOk } from '../../effects/module.f.js'
-import { ok } from '../../types/result/module.f.js'
+import { error, ok } from '../../types/result/module.f.js'
 import { virtual, virtualAt, emptyState } from '../../effects/node/virtual/module.f.js'
 import { partialRun } from '../../effects/mock/module.f.js'
-import { nodeCommands } from '../../effects/node/module.f.js'
+import { ioError, nodeCommands } from '../../effects/node/module.f.js'
 import { u8ListToVecMsb } from '../../types/bit_vec/module.f.js'
 import { utf8 } from '../../text/module.f.js'
-import { assert, assertEq, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
+import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 
 const source = { id: 'main.f.js', path: 'main.f.js', json: false }
 const imported = { specifier: './dep.f.js', json: false, name: 'default' }
@@ -33,6 +33,9 @@ export const proof = {
         const run = virtualAt({ 'main.f.js': [utf8(text)] })
         assertStructurallySame(run(_parseModule('main.f.js'))[1], parse('main.f.js')(text))
         assertEq(parse('main.f.js')('not a module')[0], 'error')
+        // A refusal says what is refused and what to write instead.
+        const [, refused] = virtualAt({ 'bad.f.js': [utf8('export default this;')] })(_parseModule('bad.f.js'))
+        assertEq(assertError(refused).message, '`this` is not supported; pass the value as a parameter')
         const [, invalid] = virtualAt({ 'bad.f.js': [u8ListToVecMsb([0xff])] })(_parseModule('bad.f.js'))
         assertStructurallySame(invalid, ['error', { message: 'not UTF-8 text', metadata: null, path: 'bad.f.js' }])
         const [, missing] = virtual(emptyState)(_parseModule('missing'))
@@ -57,6 +60,23 @@ export const proof = {
         const [, missingHost] = partialRun(nodeCommands)({})(null)(_rootSource('main.f.js'))
         assertEq(missingHost[0], 'error')
         if (missingHost[0] === 'error') { assert(missingHost[1].message.startsWith('module resolution failed:')) }
+    },
+    // A name that leads nowhere is answered by what it names, not in the
+    // host's words, which hold the host's own path and system call.
+    notFound: () => {
+        const run = partialRun(nodeCommands)({
+            resolveFileModule: () => state => [state, error(ioError({ message: 'ENOENT: realpath', code: 'ENOENT' }))],
+        })(null)
+        assertStructurallySame(run(_rootSource('main.f.js'))[1], ['error', { message: 'file not found', metadata: null, path: 'main.f.js' }])
+        /** @type {readonly (readonly [string, string])[]} */
+        const cases = [
+            ['./dep.f.js', 'imported file not found: "./dep.f.js"; check the path, which is relative to this file'],
+            ['../a.b/dep', 'imported file not found: "../a.b/dep"; write the full file name with its extension, such as "../a.b/dep.f.js"'],
+            ['./dep/', 'imported file not found: "./dep/"; check the path, which is relative to this file'],
+        ]
+        for (const [specifier, message] of cases) {
+            assertStructurallySame(run(_importSources(source)([{ specifier, json: false, name: 'default' }]))[1], ['error', { message, metadata: null, path: 'main.f.js' }])
+        }
     },
     // A JSON document imported as a module is its value under `default`.
     jsonModule: () => {
@@ -134,7 +154,7 @@ export const proof = {
             { id: 'dep.f.js', path: 'dep.f.js', json: false, name: 'answer' },
         ]])
         assertStructurallySame(run(_importSources(source)([{ ...imported, specifier: 'package' }]))[1], ['error', {
-            message: 'unsupported import specifier "package": expected ./, ../, or /', metadata: null, path: 'main.f.js',
+            message: 'unsupported import specifier "package": expected ./, ../, or /; packages and Node.js modules cannot be imported by name', metadata: null, path: 'main.f.js',
         }])
         assertEq(run(_importSources(source)([{ ...imported, specifier: './bad%ZZ' }]))[1][0], 'error')
         assertEq(run(_importSources(source)([{ ...imported, specifier: '../dep.f.js' }]))[1][0], 'ok')
@@ -185,6 +205,18 @@ export const proof = {
         assertStructurallySame(missing, ['error', {
             message: 'module has no missing export', metadata: null, path: 'dep.f.js',
         }])
+    },
+    // A refusal of the load is placed at the module's `==` where it has one,
+    // and is the load's own otherwise.
+    refusedModule: () => {
+        /** @type {_Load<null, null, 'refused'>} */
+        const load = { json: () => null, select: () => null, module: () => error('refused') }
+        const refusalOf = /** @type {(text: string) => unknown} */ (text =>
+            assertError(virtualAt({ 'main.f.js': [utf8(text)] })(_walk(load)(source)({ complete: null, stack: null, latest: null }))[1]))
+        assertEq(refusalOf('export default 1;'), 'refused')
+        assertStructurallySame(refusalOf('export default 1 == 1;'), {
+            message: '`==` is not supported; use `===`', metadata: { path: 'main.f.js', line: 1, column: 18 },
+        })
     },
     attributes: () => {
         assertEq(_attributeError(source), null)

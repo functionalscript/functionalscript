@@ -111,7 +111,7 @@ export const keywords = groups.toSorted()
  *
  * @type {(word: string) => boolean}
  */
-export const isKeyword = word => keywords.some(keyword => keyword === word)
+export const isKeyword = word => /** @type {readonly string[]} */ (keywords).includes(word)
 
 /**
  * Whether a word is one of the {@link reservedGlobals}: never a keyword,
@@ -119,4 +119,4 @@ export const isKeyword = word => keywords.some(keyword => keyword === word)
  *
  * @type {(word: string) => boolean}
  */
-export const isReservedGlobal = word => reservedGlobals.some(reservedName => reservedName === word)
+export const isReservedGlobal = word => /** @type {readonly string[]} */ (reservedGlobals).includes(word)

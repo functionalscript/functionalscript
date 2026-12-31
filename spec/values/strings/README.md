@@ -1,14 +1,22 @@
 # Strings
 
-Both quote styles accept JSON escapes and braced Unicode escapes (`\u{…}`).
-A single-quoted string also accepts an
-escaped apostrophe, `\xHH` and `\v`:
-
 ```js
 export default ["hello!", 'hello!'];
 ```
 
-The escapes, the quotes and where a string may stand are specified in
+A string is an immutable sequence of UTF-16 code units, with the same semantics
+as JavaScript strings. No operation changes a string: each one, such as `slice`
+or `+`, returns a new string.
+
+A character outside the Basic Multilingual Plane is two code units:
+
+```js
+export default ["😀".length, "😀"[0] === "\ud83d"];
+```
+
+returns `[2, true]`.
+
+How a string is written, its quotes and escape sequences, is specified in
 [string literals and escape sequences](../../lexical/string-escapes/README.md).
 
 ## Examples

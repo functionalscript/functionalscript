@@ -74,7 +74,7 @@ It stands only:
   unguarded. Each constant is desugared to its value
   ([static members](../../built-ins/static-functions/README.md#numeric-constants)).
 
-Anywhere else it is a compilation error, `reserved word`, each an admission of
+Anywhere else it is a compilation error, each an admission of
 its own:
 
 ```js
@@ -114,7 +114,7 @@ so `Number()` and `Number(x)` are all the call shapes it has.
 | `Number()` | `0`, as in JavaScript |
 | `Number(x)` | the conversion |
 | `Number(a, b)`, `Number(...a)` | refused by design: `Number takes one argument` |
-| `Number?.(x)` | refused at the word: `reserved word` |
+| `Number?.(x)` | refused at the word |
 
 A guard asks whether a value is nullish, and an operator is no value, so
 `Number?.(x)` asks nothing. JavaScript, whose `Number` is never nullish, reads
@@ -122,12 +122,13 @@ it as `Number(x)`.
 
 ## Outputs
 
-- **EDAG**: `['Number', exp]`, which graph outputs preserve and every executor
-  answers. The front end folds nothing: `Number("1")` reaches the graph as a
+- **EDAG**: `['Number', exp]`, which the graph output preserves and every
+  executor answers. The front end folds nothing: `Number("1")` reaches the graph as a
   node, as `~1` does. `Number()` reaches the graph as the literal `0`, folded as
   `-1` is.
-- **FunctionalScript writer**: spelled back as written, the operand an argument,
-  `Number(1+2)`.
+- **FunctionalScript writer**: the value where the module's initialization computes
+  it, `Number(1 + 2)` being `3`; in a function, over an argument, spelled back with
+  the operand an argument, `Number(1+$0)`.
 
 ## Examples
 

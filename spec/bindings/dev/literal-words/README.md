@@ -1,7 +1,7 @@
 # Binding a Literal Word Is Refused
 
 **`const undefined` is not FunctionalScript.** `const undefined = 1` is valid JavaScript, and
-`fjs compile` refuses it by design, with `reserved word` at `undefined`.
+`fjs compile` refuses it by design, with `` `undefined` is a reserved name; choose another one `` at `undefined`.
 
 `undefined`, `NaN` and `Infinity` are names in JavaScript, not keywords, so a module may bind them: after `const undefined = 1`, `undefined` is `1`. FunctionalScript reads the three as the values they spell everywhere, so binding one is refused, and a reader can trust what the word means.
 
@@ -44,7 +44,7 @@ prints, the token it refuses, and what JavaScript answers for the same module.
 
 ### A Better Message
 
-Today `fjs compile` prints `reserved word` at the refused token. The demo
+Today `fjs compile` prints `` `undefined` is a reserved name; choose another one `` at the refused token. The demo
 proposes what it should print instead: the reason at the same token, what
 JavaScript does there, and the allowed spelling, the line
 `alternative.f.js` writes, as `help`. The page compiles the alternative

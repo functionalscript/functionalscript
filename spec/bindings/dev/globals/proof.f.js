@@ -9,7 +9,7 @@ export const proof = {
     refused: () => {
         const r = report(sample)
         assert(r[0] === 'error', 'name.unbound is accepted')
-        assertEq(r[1][1], "sample.mjs:1:16 - error: const not found")
+        assertEq(r[1][1], "sample.mjs:1:16 - error: `globalThis` is not supported: a module cannot read its environment; pass the value in as an argument")
     },
     alternative: () => assertEq(String(alternative), "2"),
     // The proposed message is at the refused token, and its fix is the alternative's line.

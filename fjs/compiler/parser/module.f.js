@@ -40,6 +40,7 @@ import { blocks, isRefMap, isStructEq, names as boundNames } from './ref_map/mod
 import { isBinary, isUnary } from '../ast/module.f.js'
 import { helperLength, intrinsics, staticIds, staticPath } from '../../edag/module.f.js'
 import { entry, hasEntry } from '../../types/object/entry/module.f.js'
+import { fromString } from '../../types/number/from_string/module.f.js'
 import { _logArray as logArray, _logged as logged, _logMerged as logMerged, _logSince as logSince, _noLog as noLog, _withIds as withIds, _traced as traced, _completedTrace as completedTrace, _planOrigins as planOrigins, _declared as declared, _isVariable as isVariable, _initialized as initialized, _moduleScope as moduleScope, _regionScope as regionScope, _restoredScope as restoredScope } from './scope/module.f.js'
 
 // Match the exact emitted helper while ignoring token source positions.
@@ -293,6 +294,18 @@ const instanceofRight = foldError('the right operand of instanceof must be Array
  */
 const inLeft = foldError('the left operand of in must be a string literal')
 
+/**
+ * An `in` in the first clause of a `for` header that no bracket closes, at
+ * the operator: `for (let i = "a" in o ? 0 : 1; …)`. JavaScript's grammar
+ * keeps the operator out of that clause, where `for (x in o` begins its
+ * other loop, so the text is a syntax error there, and a module this
+ * language compiled would be one JavaScript cannot read. Inside parentheses
+ * or any other bracket, and in a conditional's middle arm, it is the
+ * operator it is everywhere
+ * ([spec: loops](../../../spec/control-flow/loops/README.md)).
+ */
+const forInitializerIn = foldError('in must be parenthesized in a for initializer')
+
 /** An attribute key the language does not know, at the key: `type` is the one JavaScript defines. */
 const unknownAttribute = foldError('unknown import attribute')
 
@@ -346,7 +359,7 @@ const keyNamed = t => {
     const { token } = t
     switch (token.kind) {
         case 'string': { return token.value }
-        case 'number': { return Number(token.value.replaceAll('_', '')) }
+        case 'number': { return fromString(token.value.replaceAll('_', '')) }
         default: { return nameOf(t) }
     }
 }
@@ -1196,6 +1209,7 @@ const enterDoLoop = (stack, scope, loop, body) => {
 
 /** Resolve a for initializer in a lexical region that remains open for its loop. @type {(stack: _Stack, scope: _Scope, loop: For, body: _LoopBodyFrame | null) => _State} */
 const enterFor = (stack, scope, loop, body) => {
+    if (loop.bareIn !== null) { return [stack, scope, error(forInitializerIn(loop.bareIn))] }
     const target = /** @type {const} */ ({ kind: 'loop', index: scope.trace.events.length + 1 })
     return [{ top: { for: loop, body, initial: null }, rest: stack }, regionScope(scope, empty, null), ['region', {
         block: loop.initializer === null ? [] : [loop.initializer], target, breakTarget: target, index: 0, plan: null, assigned: null, done: null, open: true,

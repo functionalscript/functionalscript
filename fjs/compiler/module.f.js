@@ -22,6 +22,7 @@
  * @import { Result } from '../types/result/types.ts'
  * @import { Unknown } from '../media/datajs/types.ts'
  * @import { _Checked, _CompileOp, _OutputWriter, OutputRefusal, RuntimeLoad } from './types.ts'
+ * @import { _Linked } from './edag/types.ts'
  * @import { ParseError } from './parser/types.ts'
  * @import { SourceError } from './transpiler/types.ts'
  * @import { Exp } from '../edag/types.ts'
@@ -35,6 +36,7 @@ import { _transpileDefault, interpret, noRuntime as transpilerNoRuntime, runtime
 import { ownBodies } from '../edag/value/function/module.f.js'
 import { errorLocation } from './parser/module.f.js'
 import { _origin, resolve, resolveOver } from './edag/module.f.js'
+import { linkTogether } from './edag/together/module.f.js'
 import { toRustMarkedOver, toRustOver } from './rust/runtime/module.f.js'
 import { _numberSerialize, tryJsonMarked, tryMarked } from '../media/datajs/serializer/module.f.js'
 import { tryMarked as fjsMarked, tryModuleLocated, tryModuleMarked, tryModuleStringify, tryModuleStringifyLocated, tryStringify as fjsStringify, unlocated } from './serializer/module.f.js'
@@ -45,7 +47,7 @@ import { error, mapOk, ok, okThen } from '../types/result/module.f.js'
 import { concat } from '../types/string/module.f.js'
 import { serialize as bigintSerialize } from '../types/bigint/module.f.js'
 import { sort } from '../types/object/module.f.js'
-import { errorMessage, foldStep, ioError, mapStep, pureError, pureOk, resultMapStep, resultStep, step } from '../effects/module.f.js'
+import { catchStep, errorMessage, foldStep, ioError, mapStep, pureError, pureOk, resultMapStep, resultStep, step } from '../effects/module.f.js'
 import { error as errorLine, errorExit, exitStep, log, writeFiles } from '../effects/node/module.f.js'
 import { allFiles, sourceRoot } from '../dev/module.f.js'
 import { chunksText, toText } from '../text/marked/module.f.js'
@@ -181,6 +183,16 @@ const fjsWriter = (value, module, located) => (load, graph) => path => {
 const dataText = write => load => path => mapStep(_transpileDefault(load)(path), okThen(write))
 
 /**
+ * JSON of a module's default export. A module without one has the value
+ * `undefined`, so that is what the refusal says first.
+ *
+ * @type {(value: Unknown) => Result<Marked, string>}
+ */
+const jsonMarked = value => value === undefined
+    ? error('the module has no `export default`, or it is `undefined`, which JSON cannot hold')
+    : tryJsonMarked(value)
+
+/**
  * The text an output name asks for, from the input, or `null` when the name
  * declares no language this compiler writes. An output is the language its
  * extension names, as an input is, matched by the longest suffix first, so
@@ -214,7 +226,7 @@ const dataText = write => load => path => mapStep(_transpileDefault(load)(path),
 const output = (rust, js, fromMarked) => (load, graph = false, runtime = undefined) => {
     const module = rust(runtime)
     return outputFileName => {
-        if (outputFileName.endsWith('.json')) { return fromMarked(dataText(tryJsonMarked)(load)) }
+        if (outputFileName.endsWith('.json')) { return fromMarked(dataText(jsonMarked)(load)) }
         if (isEdag(outputFileName)) { return fromMarked(edagText) }
         if (isDataJs(outputFileName)) { return fromMarked(dataText(tryMarked)(load)) }
         if (isFjs(outputFileName)) { return js(load, graph) }
@@ -301,14 +313,11 @@ const diagnostic = inputFileName => parseError =>
  */
 const isAuthored = path => path.endsWith('.f.js')
 
-/** Nothing checked yet. @type {_Checked} */
-const noneChecked = { checked: 0, refused: 0, linked: null }
-
 /**
  * Checks one `.f.js`: linked by `./edag` into its graph, as every output
- * begins, and nothing written. It is linked over the modules the files
- * before it linked, so a module many files import is read, parsed and
- * lowered once in a run, not once per importer. A refusal is reported on `stderr` where the
+ * begins, and nothing written. It is linked over the modules linked before
+ * it, so a module many files import is read, parsed and lowered once in a
+ * run, not once per importer. A refusal is reported on `stderr` where the
  * command would report it, and counted rather than returned, so the check
  * goes on to the next file and a run names every file that fails, not the
  * first.
@@ -320,6 +329,21 @@ const checkOne = path => ({ checked, refused, linked }) => resultStep(
     result => result[0] === 'ok'
         ? pureOk({ checked: checked + 1, refused, linked: result[1][0] })
         : mapStep(errorLine(diagnostic(path)(result[1])), () => ({ checked: checked + 1, refused: refused + 1, linked })))
+
+/**
+ * Checks the files at `paths` in their order, over the modules of all of
+ * them, linked first and at the same time where the host can. That link
+ * decides nothing: a file it could not make is read again by its own check,
+ * which says why, and on a host that cannot do it every file is.
+ *
+ * @type {(paths: readonly string[]) => Effect<_CompileOp, _Checked, IoChannel>}
+ */
+const checkAll = paths => {
+    const together = linkTogether(paths)
+    const linkedFirst = catchStep(together, () => pureOk(/** @type {_Linked} */ (null)))
+    return step(linkedFirst, linked =>
+        foldStep(pureOk(paths), /** @type {_Checked} */ ({ checked: 0, refused: 0, linked }), checkOne))
+}
 
 /**
  * `fjs compile` with no arguments: every `.f.js` under the source root —
@@ -338,7 +362,7 @@ const checkOne = path => ({ checked, refused, linked }) => resultStep(
  * @type {(env: Env) => Effect<_CompileOp, 0, number>}
  */
 const check = env => resultStep(
-    foldStep(allFiles(sourceRoot(env), isAuthored), noneChecked, checkOne),
+    step(allFiles(sourceRoot(env), isAuthored), checkAll),
     result => {
         if (result[0] === 'error') { return errorExit(errorMessage(result[1])) }
         const { checked, refused } = result[1]

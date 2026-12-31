@@ -7,7 +7,7 @@ export const proof = /** @type {const} */ ({
         assertEq(fast.exit[0], 'yield')
         assertEq(imports.map(x => x.specifier).join(), './x.f.js')
         assertEq(assertError(sourceOf('export const')).startsWith('parse: '), true)
-        assertEq(assertError(sourceOf('export const f = (a, b) => a == b\n')), '== AST-to-FAST conversion is not implemented')
+        assertEq(assertError(sourceOf('export const f = (a, b) => a == b\n')), '`==` is not supported; use `===`')
     },
     // The error table is an import of L1, whatever module of the tree reads it.
     l1Source: () => {

@@ -496,10 +496,12 @@ String's record, `rep.header`, `rep.lengthBytes` and `rep.unit`, so a
 static block and a block of the heap are one layout, read by the same
 builders.
 
-The header is the length alone (*review*). The checker refuses an
-encoding whose `header` is not its `length`, whose length is not 4 or 8
-bytes or whose unit is not 1 or 2: nothing says what other bytes of a
-header would hold, so the emitters lay out none. That is a limit of the
+The header is the length alone, or 8 bytes of which a length of 4 is
+the first and the other four are zero (*review*; the second form came
+with step 8, for a slot of the provider's). The checker refuses every
+other header, a length that is not 4 or 8 bytes and a unit that is not
+1 or 2: nothing says what other bytes of a header would hold, so the
+emitters lay out none but zeros. That is a limit of the
 static literal encoding as it is today, and none of a record: a record
 of strings may keep more in its header than the count, and then it has
 no static block until the encoding can say those bytes. A proof pins the stock record to it: `rep.length` reads the four
@@ -528,7 +530,9 @@ The hosts read and write units two bytes each, low first, at
 of every host, named once as Any's `hostUnit`, and it is fixed (the
 owner's decision of 2026-12-26; the other way was a width that the
 program declares to each host). The JavaScript host takes the width from
-there. The C host's reader and writer are its own C, with `uint16_t`;
+there. (Sasha changed the reading half on 2026-12-28: a host reads units
+of one byte where they lie so, see "The hosts read a narrow string where
+it lies" below.) The C host's reader and writer are its own C, with `uint16_t`;
 they are not derived, the emitted C asserts nothing of it, and their
 agreement is what the C host's proofs run.
 
@@ -607,6 +611,275 @@ from an object of the host's, each against JavaScript's own.
 
 The nine short layouts are as they were: nothing of the short tags or
 of `unitShift` changed. The emitted bytes are the same.
+
+## Step 8, as designed (2026-12-26)
+
+A second provider of strings, as the witness that the composition is
+real. The design and its review are of 2026-12-26; this section says
+what was accepted, and the code follows in parts.
+
+- **Two forms of a long string** under the one variant, nibble, kind and
+  block type: *narrow*, a length of 4 bytes, a slot of 4 and one byte
+  for each unit, for a string whose units are all `0xff` at most, and
+  *wide*, which is the stock layout. A narrow block of the heap has bit
+  31 of its length word set; the word that is stored and the length are
+  two things in every reader. Every static block is narrow and its
+  length is unmarked; a literal with a wider unit is the maker's, and
+  wide. The nine short layouts are the stock's.
+- **Not canonical.** A wide block may hold units that all fit a byte: a
+  string that a host admits is wide. So equality, order and keys are of
+  units, across the forms. A narrow block is written only with units
+  that are shown to fit; where that is not known, the result is wide.
+- **The hosts' interface is the stock's**, function for function.
+  `host_string` answers a wide block, which the host writes as it does
+  today. `host_units` of a narrow block answers the units of its *twin*,
+  a wide copy that the block owns, made at the first reading, whole
+  before its address is kept in the slot, and released once with the
+  block's last drop where the heap counts. A static block's twin is the
+  program's for its whole run. A reader may so run out of memory, in
+  this provider alone. No `host_string_done`. (This is the one point of
+  the design that did not land: the hosts read a narrow block's own bytes
+  instead, see "The hosts read a narrow string where it lies" below.)
+- **One provider at the root** (R1a): the record, the claim, the
+  encoding and the components come from one value, the root builds the
+  components from it, and the block type that an allocation takes is the
+  claim's, through one builder. No agreement rests on a label or on the
+  identity of an object.
+- **Order**: the header with a zero slot in the encoding; the record's
+  builders, with the stock terms the same; the second record and
+  String's factory; the provider at the root with its refusals; the
+  hosts' exchange and the programs that run.
+
+### Step 8, as built (2026-12-27)
+
+Eight parts, each a commit of its own.
+
+1. **The header with a zero slot.** The checker takes a header of 4 for
+   a length of 4, and of 8 for a length of 4 or 8; the bytes past the
+   length are written as zeros.
+2. **Reading a string that one did not make.** The record gains
+   `unitOf`, `copies` and `hostUnits`; Containers' `put_text` and
+   `host_units` and String's unit readers go through them. The builders
+   of addresses (`first`, `unitAt`, `load`, `store`, `bytes`, `unit`)
+   are of a block that `fresh` made. String's module of the heap is a
+   factory, `withHeapOf(rep, made)`.
+3. **The second record**,
+   [`runtime/string/narrow`](../../../fjs/ir/runtime/string/narrow/module.f.js).
+   The mark is the other way round than the design said: bit 31 of the
+   word says *wide*. A reader that has a block's address alone, as the
+   comparisons and the unit reader have, could not tell an unmarked
+   static narrow block from an unmarked wide one of the heap; so the
+   unmarked block is the narrow one, static or of the heap, and only a
+   block of the heap is marked. `concat` and `substring` read the units
+   that they are to write and make a narrow block where all fit, so what
+   the program makes with them is canonical; Number's, BigInt's and
+   `join`'s results are wide, since `fresh` is (`join`'s no more, see
+   "The narrow form made fast" below). A byte is stored through
+   `Memory.store8`, which takes a `u(8)`, after a test that the unit is
+   one, so the checker itself refuses a narrow store with no test.
+4. **The root chooses by a name.** `compose(options)` takes `strings:
+   'stock' | 'narrow'` and no module, record or claim; it builds Any's
+   module and String's from the one record of the choice, so a
+   composition of two records is not one that it answers. What it checks
+   of its components is `fitting`, which proofs call with components put
+   together by hand: String defines the same type `any` as Any does, its
+   literal encoding with the static block and its shapes among the
+   parts, so a String of one record with an Any of another is refused.
+   Every block of a long string is allocated through one builder,
+   `allocated`, which takes the type that String claims.
+5. **The Heap is the stock one.** A block of a string holds no owner.
+   As first built, and as ChatGPT reviewed it, a narrow block owned a
+   wide copy of its units that the hosts read, and the Heap learned that
+   link; neither landed (see "The hosts read a narrow string where it
+   lies" below).
+6. **The root takes its own compositions alone.** What the parts declare
+   of each other may be changed together, such as a function's body with
+   its declarations left as they were. So `fitting` ends by asking that
+   the selected parts are, part for part, those of one composition that
+   `components` builds.
+7. **The hosts read the units of either form where they lie.**
+   `host_string(len)` makes a wide block, and `host_units` answers the
+   address of the units, whose width the address tells.
+8. **Whole programs.** `build --strings narrow` composes a program with
+   the narrow strings. A literal with a unit that fits no byte could not
+   be the maker's on the C host, which has no maker: an encoding's
+   static block may name a wide layout beside its own (`block.wide`,
+   with the bit `mark` of the count's word), and such a literal lies
+   there, as a wide block of the heap does. This goes past the design,
+   which had every static block narrow; the discriminator is the same
+   bit. The checker holds the wide layout to the block's rules, with
+   wider units, a count of as many bytes and a mark of one bit, and the
+   linker and the root compare it with the rest of the encoding. The
+   stock encoding names none.
+
+What runs, and where. On the engine, at the level of the modules
+([`narrow/proof.mjs`](../../../fjs/ir/runtime/string/narrow/proof.mjs)):
+the forms, their units, comparisons and keys, and the hosts' reading of
+both forms, static ones too, with no block more. On whole programs
+([`build/proof.mjs`](../../../fjs/ir/build/proof.mjs)): the literals at
+the border of a byte and the lone surrogates against 45 admitted
+strings, on WASM, and the small CLI on C, each with the stock strings,
+with the narrow ones, and with the narrow ones and the runtime's tests
+kept; and on WASM a caught throw after a host function read a static
+narrow literal inside the abandoned call.
+
+Not run: a caught throw in a program on the C host (see the limit
+below); the debug heaps under a whole program, which `build` does not
+select, so their recovery is shown at the level of the modules.
+
+### After the review of the build (2026-12-27)
+
+ChatGPT took the direction and asked for five things. The first was of
+the link by which a narrow block held its wide copy, and went with it.
+
+**The root takes its own compositions alone (F1, A-3, A-4).** A
+`host_units` of another body under unchanged declarations agreed with
+the other parts and passed. `fitting` keeps its checks, which say why,
+and ends with one more: the selected Any's module, String's, the Heap,
+the claims and what Any requires of the Heap are, part for part, those
+of one of the compositions that `components` builds (two strings,
+checked or not, paged or not, for copies or not). So `provided` cannot
+make a composition that `compose` would not, and a narrow record cannot
+go with the stock `host_units`, which was the condition on taking the
+unit gate away. This compares modules as they are when it is asked; the
+modules are values that nothing changes after they are built, which is
+assumed and not enforced. It is a check of compatibility, and no sandbox
+against JavaScript that would change an object after the root took it.
+The same definition of `any` includes its copy variants.
+
+**Exact counts, and a most count (F2).** The count's word of a static
+block is written from a bigint, byte by byte: with a count of 8 bytes
+and the mark `1 << 63`, `Number` rounded it. An encoding's block now
+says `most`, the most units of a string of its provider, which Any
+takes from the strings' record (`StringRep.most`), so the serializer's
+bound is the provider's and not the word's: a longer literal is the
+maker's. The checker takes `most` within the count's word and below a
+wide block's mark.
+
+**Declarations that came malformed (F3).** The review asked that a wide
+layout that is null, a block that is missing and a `most` that is
+missing be told and not thrown on, and the rules that read them did so.
+At landing those paths went: the types say that an encoding has its
+block and the block its `most`, and the code that the checker takes is
+typed, so the checker's layout rules, `sameBlock` and the root's
+comparison read them as their types give them, as the review of step 7
+settled for the block.
+
+**What runs now (F4).** On whole programs on WASM, in
+the three builds: a host function that reads two strings, calls the
+program again, which makes long strings that the memory grows for, and
+then the outer call's answer, in which the host reads the same two
+strings again. On the C host, in the three builds and each compiler,
+against Node: [`texts.f.js`](../../../fjs/ir/c/host/texts.f.js), with
+literals of both forms, a letter past Latin-1 and a lone surrogate of
+each half, strings made of them and of admitted arguments, each one's
+units, `===`, `<` and a property's key across the forms, and each text
+read by the host twice. The most count and the mark are shown with
+forged words and with a small `most`, with no block of that size.
+
+A limit of the C host: it ends the run at a throw that the program does
+not catch, and it has no host function that throws into a program that
+goes on, so a recovery after a caught throw is not a thing that a C
+program shows. It is shown on WASM and at the level of the modules.
+
+What is trusted, and not checked: that a record's builders agree with
+each other and with its `staticBlock`, and that `hostUnits` answers an
+address that tells the width of the units there. The programs that run
+show it, and no caller can change it, since the root takes its own
+records alone.
+
+### The hosts read a narrow string where it lies (2026-12-28)
+
+The first contract of the hosts had units of two bytes alone. So, as
+step 8 was first built and reviewed, a narrow string that a host read got
+a wide copy of its units, kept in a slot of its block for as long as the
+string lived. The Heap had to know that link: it gave the copy up with
+the string, counted it after a caught throw, checked and wrote the slot
+itself (`adopt`, with a mark of its own and a rule in the checker), and
+held a static string's copy by a root. Such a string took 3 bytes for a
+unit after the read, and a reader allocated, which the contract says that
+none does. None of that landed.
+
+A host reads the units where they lie, of one byte or of two
+([host-contract.md](./host-contract.md), R9). A block lies at a multiple
+of 8 on every heap and in the static data. A narrow one's units start
+after 8 bytes, so at a multiple of 8, and a wide one's after 4, so 4 past
+one, and the address that `host_units` answers tells the width. It is a
+rule of the layout, which the Heap's interface and the literals' segment
+promise, and no property of where an allocator happens to place a block.
+A query of the width would be one more function of the interface and one
+more call for each string.
+
+- The stock strings answer what they did, and their programs are the same
+  bytes but for the C host's own files.
+- The narrow header keeps its 8 bytes. The 4 after the count hold
+  nothing, and put the units in their place.
+- The Heap, `copies.c` and the checker's rules of ownership are as they
+  were before step 8.
+- A WebAssembly module with narrow strings adds a fourth number to its
+  `fjs.layout`, so a host that knows units of two bytes alone refuses it
+  when it loads it, and does not misread a string.
+
+The other way that was measured keeps units of two bytes and has the
+host say when it has read, so that the copy goes at once. It takes as
+little memory, copies at each read, and keeps all of that machinery.
+
+Measured on a C program that writes 3,000 texts of 32k units to a file
+and keeps them all: its peak is 113 MB, against 209 with the stock
+strings. With the wide copy it was 309.
+
+### The narrow form made fast (2026-12-28)
+
+As built for step 8, the narrow strings were a witness: they compared
+and copied unit by unit, and `join` always made a wide block. Measured,
+that cost up to 27 times the stock's time on long strings, and saved 3%
+of the peak memory of the compiler's own build, since the strings alive
+at the peak are large joined texts. After step 8 was closed, and with
+the stock terms unchanged:
+
+- **Comparisons.** Two blocks with the same first word have the same
+  count and the same form, so `alike` compares their bytes eight at a
+  time, and the last eight over some that were read, so no load passes
+  the units. `before` passes over the same bytes of two blocks of one
+  form eight at a time. Blocks of two forms are read unit by unit, as
+  before.
+- **Copies.** `concat` and `substring` copy a block of the form that
+  they write with one `copy`. A narrow block and a short box of 7-bit
+  or 6-bit units need no reading to tell that they fit a byte.
+- **`join`.** A record may have a second form, `thin`, that takes less
+  room and does not hold every string: how its block is made and
+  written (`StringForm`, a part of the record that the record itself
+  is one of), and `fits`, which tells whether a string's units all fit.
+  Containers builds `put_text` and `join_block` from a form, once for
+  the record and once for `thin`; `join_fit` reads the items first and
+  picks. The stock record has no `thin`, and Containers no function
+  more for it.
+
+A narrow store is still the one checked store: every byte goes through
+the test that the unit is one, or is copied from a narrow block. What
+stays wide: a string that the host admits, and Number's and BigInt's
+digits.
+
+Measured on 2026-12-28, with the hosts reading a string where it lies,
+each pair of programs from one source and side by side. The compiler's
+own build by the C program (gcc, link-time optimization, one core, three
+runs of each, the same output) takes 237 s of processor time with the
+stock strings and 240 with the narrow ones, by the medians, and the runs
+of one program differ by 9 s. Its peak is 1,503 MB and 1,199. On loads of
+one operation each in C, over Latin texts, the time is 0.6 to 1.1 of the
+stock's: long comparisons 0.7, `join` 1.1, building many short texts
+1.1. Over texts with a unit past a byte it is 0.9 to 1.3, `concat` of
+short texts the slowest. The build takes the narrow
+strings where its arguments do not say, and `--strings stock` asks for
+the stock ones, whose output is unchanged; a composition made without the
+build command (`compose({})`) stays stock. What a program holds after a
+host read it costs nothing more: a C program that wrote 3,000 texts of
+32k units and kept them peaked at 111 MB, and at 205 MB with the stock
+strings. What the default costs is about 6.5 KB more of runtime in a
+program, and in WebAssembly on V8 (medians of three runs, Latin texts)
+time where strings are short or joined: `join` 1.2 of the stock's, `+` of
+short texts 1.2, building many short texts that stay 1.4, against 0.7 for
+long comparisons and for a kept long text 0.6.
 
 ## Step 5, as built in part
 
@@ -703,9 +976,8 @@ One small PR each.
 7. Literals and hosts read the claim.
 8. The witness: 8-bit strings.
 
-Where each stands at the 2026-12-28 checkpoint (`main` at `2a49bd1e`).
+Where each stands on 2026-12-28.
 Review of a design or an earlier revision is not a landing decision.
-The table records merged changes separately from open PRs.
 
 | Step | Code | Review (ChatGPT) | Owed |
 | --- | --- | --- | --- |
@@ -714,15 +986,13 @@ The table records merged changes separately from open PRs.
 | 2, in the checker | merged, #5006 | pass | nothing |
 | 3 | not started | gated | the classified table of the eleven relaxations; BigInt's one constructor and its proof; every path that makes a short bigint; evidence after lifetime and linker inlining |
 | 4 | not started | gated | the audit of brands on the tree that it starts from; the nine short-string layouts byte for byte |
-| 5 | in part, #5027 merged | pass for that slice | `box` split; `kind` and the literal encoding from claims |
-| 6 | merged, #5041 | pass | String's own module, the hosts and the literals by the record: with steps 7–8 |
+| 5 | merged in part, #5027, as described above | pass | `box` split; `kind` and the literal encoding from claims |
+| 6 | merged, #5041 | pass | nothing |
 | 7 | merged, #5049 | pass | nothing |
-| 8 | parts 1–2 merged, #5060 and #5065; part 3 open, #5084 | direct-read architecture accepted; landing not concluded here | direct-read host contract, remaining parts and CI/self-build evidence; separate default-selection change |
+| 8 | merged, #5060, #5065, #5084 | pass: architecture, F1 to F4 closed; the hosts' reading of narrow units in place, the narrow form made fast and the default accepted on 2026-12-28 | nothing; the narrow strings are the default of `build` |
 
-The step 8 implementation has moved away from a retained wide copy to
-reading one or two bytes per UTF-16 unit directly at the host boundary.
-That contract is in open PR #5084, not a completed step at this
-checkpoint. See [the task](../../../fjs/ir/todo/one-byte-strings.md).
+The hosts read one or two bytes per UTF-16 unit directly, with no
+retained wide copy. See [the task](../../../fjs/ir/todo/one-byte-strings.md).
 Step 8 does not discharge the independent gates of steps 3–4.
 
 ## Related

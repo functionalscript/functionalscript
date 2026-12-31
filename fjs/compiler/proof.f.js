@@ -4,6 +4,7 @@
  * @import { Analysis } from '../edag/analysis/types.ts'
  * @import { Vec } from '../types/bit_vec/types.ts'
  * @import { NodeOp } from '../effects/node/types.ts'
+ * @import { Dir, State } from '../effects/node/virtual/types.ts'
  * @import { Commands } from '../effects/types.ts'
  * @import { CompileValue } from '../edag/value/to_unknown/types.ts'
  */
@@ -13,7 +14,7 @@ import { runtime as embeddedRuntime, runtimeGraph } from './embedded_runtime/mod
 import { compileWithRuntime, compileFile, packageRuntime, outputText, noRuntime, runtimeSource, _compileMarked, _stringifyTree } from './module.f.js'
 import { transpile } from './transpiler/module.f.js'
 import { parse } from './source/module.f.js'
-import { errorMessage } from '../effects/module.f.js'
+import { errorMessage, ioError } from '../effects/module.f.js'
 import { resolve, unresolved } from './edag/module.f.js'
 import { analysis } from '../edag/analysis/module.f.js'
 import { memo } from '../edag/host/memo/module.f.js'
@@ -26,7 +27,7 @@ import { virtual, virtualAt, virtualOperationMap, emptyState, nodeProgramOptions
 import { partialRun } from '../effects/mock/module.f.js'
 import { utf8 } from '../text/module.f.js'
 import { fromVec, utf8ToString } from '../text/utf8/module.f.js'
-import { unwrap } from '../types/result/module.f.js'
+import { error, unwrap } from '../types/result/module.f.js'
 import { fromEntries, isObject } from '../types/object/module.f.js'
 import { codePoints } from '../text/ascii/module.f.js'
 import { assert, assertEq, assertError, assertOk, assertNotNullish, assertStructurallySame } from '../asserts/module.f.js'
@@ -450,7 +451,7 @@ export const proof = {
         values: () => {
             assertEq(compileSource('export const a=5; export default 7;')('output.json'), '7')
             assertEq(compileSource('export const a=5;')('output.data.js'), 'export default undefined;')
-            assertEq(jsonRefused('export const a=5;'), 'output.json - error: no JSON spelling for undefined')
+            assertEq(jsonRefused('export const a=5;'), 'output.json - error: the module has no `export default`, or it is `undefined`, which JSON cannot hold')
             assertEq(compileSource('export const a=[]; export default a;')('output.json'), '[]')
             assertEq(compileSource('const x=[]; export const a=[x,x]; export default 7;')('output.json'), '7')
             assertEq(compileSource('export const a=[]; export default [a,a];')('output.json'), '[[],[]]')
@@ -583,6 +584,22 @@ export const proof = {
             assertEq(exitCode(code), 1)
             assert(state.stderr.startsWith('dep.f.mjs:1:16-18 - error: '), state.stderr)
             assert(state.stderr.trim().endsWith('.f.js: 1 checked, 1 refused'), state.stderr)
+        },
+        withoutParallel: () => {
+            // A host that does not perform `parallel` checks the same files,
+            // one after the other, and gives the same report.
+            /** @type {Dir} */
+            const root = {
+                'a.f.js': [utf8('import b from "./b.f.js"; export default b;')],
+                'b.f.js': [utf8('export default 1;')],
+                'bad.f.js': [utf8('export default @;')],
+            }
+            const run = partialRun(nodeCommands)({ ...virtualOperationMap, parallel: () => (/** @type {State} */ state) => [state, error(ioError({ message: 'no parallel' }))] })
+            const [state, code] = run({ ...emptyState, root })(compile(nodeProgramOptions([])))
+            const [expected] = virtualAt(root)(compile(nodeProgramOptions([])))
+            assertEq(exitCode(code), 1)
+            assert(state.stderr.trim().endsWith('.f.js: 3 checked, 1 refused'), state.stderr)
+            assertEq(state.stderr, expected.stderr)
         },
         startsAtInitCwd: () => {
             // Under `npm run`, `INIT_CWD` is where the command was invoked, so
@@ -721,7 +738,7 @@ export const proof = {
             assertEq(compileSource('export default [1];')('x.js'), 'export default [1];')
             assertEq(compileSource('export default (...a) => a;')('x.js'), 'export default (...$0)=>$0;')
             assertEq(compileSource('export default (...a) => a;')('x.edag.data.js'), 'export default ["{}",[[":","default",["=>",0,[],["rest"]]]]];')
-            assertEq(moduleRefused('export default (...a) => a;'), 'output.data.js - error: callable materialization requires a target compile/load boundary')
+            assertEq(moduleRefused('export default (...a) => a;'), 'output.data.js - error: a function cannot be written as data; export data only, or compile to `.js` to keep functions')
         },
         // Any other JavaScript name is FunctionalScript: `.f.js` says which
         // subset a source is written in, and an output the compiler writes
@@ -768,7 +785,7 @@ export const proof = {
             assertEq(fjsRoundTrip('const a = { b: 1 }; export default a.b;'), 'export default {"b":1}.b;')
             assertEq(compileSource('const a = { b: 1 }; export default a.b;')('output.data.js'), 'export default 1;')
             assertEq(fjsRoundTrip('export default (...a) => a;'), 'export default (...$0)=>$0;')
-            assertEq(moduleRefused('export default (...a) => a;'), 'output.data.js - error: callable materialization requires a target compile/load boundary')
+            assertEq(moduleRefused('export default (...a) => a;'), 'output.data.js - error: a function cannot be written as data; export data only, or compile to `.js` to keep functions')
             assertEq(fjsRoundTrip('const f = (...a) => 1; export default 2;'), 'const $0=()=>1;export default 2;')
             // an empty parameter list reaches here as the node a rest
             // parameter's function does, the AST carrying no parameter, and
@@ -1103,7 +1120,7 @@ export const proof = {
         // the input's own failures stay the input's, this route reading it
         // through the same linker the EDAG route does
         input: () => {
-            assertEq(fjsRefused({ 'input.f.js': [utf8('export default @')] }), 'input.f.js:1:16-17 - error: unexpected token')
+            assertEq(fjsRefused({ 'input.f.js': [utf8('export default @')] }), 'input.f.js:1:16-17 - error: unexpected character `@`')
             assertEq(fjsRefused({ 'input.f.js': [utf8('import m from "./m.f.js"; export default [m];')] }), 'm.f.js - error: file not found')
             // an accepted module whose graph the writer has no spelling
             // for is written from its value all the same
@@ -1204,9 +1221,9 @@ export const proof = {
             assertEq(compileSource('export default (...a) => [a, a];')('output.edag.data.js'), 'const $0=["rest"];export default ["{}",[[":","default",["=>",0,[],["[]",[$0,$0]]]]]];')
             assertEq(compileSource('export default [(...a) => a, (...a) => a];')('output.edag.data.js'), 'export default ["{}",[[":","default",["[]",[["=>",0,[],["rest"]],["=>",0,[],["rest"]]]]]]];')
             assertEq(compileSource('const f = (...a) => 1; export default 2;')('output.edag.data.js'), 'export default [",",[["=>",0,[],1],["{}",[[":","default",2]]]]];')
-            assertEq(moduleRefused('export default (...a) => a;'), 'output.data.js - error: callable materialization requires a target compile/load boundary')
+            assertEq(moduleRefused('export default (...a) => a;'), 'output.data.js - error: a function cannot be written as data; export data only, or compile to `.js` to keep functions')
             assertEq(compileSource('const f = (...a) => 1; export default 2;')('output.data.js'), 'export default 2;')
-            assertEq(jsonRefused('export default (...a) => a;'), 'output.json - error: callable materialization requires a target compile/load boundary')
+            assertEq(jsonRefused('export default (...a) => a;'), 'output.json - error: a function cannot be written as data; export data only, or compile to `.js` to keep functions')
         },
         // A body `const` compiles: the shared node it names is one node in
         // the graph, and an entry the returned value does not reach is
@@ -1216,7 +1233,7 @@ export const proof = {
             assertEq(compileSource('export default (...a) => { const x = [1]; return [x, x]; };')('output.edag.data.js'), 'const $0=["[]",[1]];export default ["{}",[[":","default",["=>",0,[],["[]",[$0,$0]]]]]];')
             assertEq(compileSource('export default (...a) => { const x = []; return 1; };')('output.edag.data.js'), 'export default ["{}",[[":","default",["=>",0,[],[",",[["[]",[]],1]]]]]];')
             // the value outputs refuse the module for its function, as ever
-            assertEq(moduleRefused('export default (...a) => { const x = 1; return x; };'), 'output.data.js - error: callable materialization requires a target compile/load boundary')
+            assertEq(moduleRefused('export default (...a) => { const x = 1; return x; };'), 'output.data.js - error: a function cannot be written as data; export data only, or compile to `.js` to keep functions')
             // and the FunctionalScript output writes the body back as a
             // body, `const`s and all: the round trip is the claim, and the
             // text is pinned because the names are the writer's to choose
@@ -1241,8 +1258,8 @@ export const proof = {
             // a method call like any other, where the same name is refused
             // as a read; one its `prohibitedCalls` names is refused at the key
             assertEq(compileSource('export default [1, 2].at(0);')('output.edag.data.js'), 'export default ["{}",[[":","default",[".",["[]",[1,2]],"at",["|()",[0]]]]]];')
-            assertEq(moduleRefused('export default [1, 2].at;'), 'input.f.js:1:23 - error: prohibited property name')
-            assertEq(moduleRefused('export default [1, 2].push(0);'), 'input.f.js:1:23 - error: prohibited member function')
+            assertEq(moduleRefused('export default [1, 2].at;'), 'input.f.js:1:23 - error: `at` cannot be read as a property, since JavaScript defines it on built-in values; call it, `a.at(…)`, or read your own property with the `entry` helper (specification: property-access/entries)')
+            assertEq(moduleRefused('export default [1, 2].push(0);'), 'input.f.js:1:23 - error: the method `push` is not supported; values cannot be changed; write `[...a, x]`')
             // Calling a number fails during initialization.
             assertEq(moduleRefused('export default [1][0](2);'), 'input.f.js - error: module initialization failed')
             assertEq(jsonRefused('export default [1][0](2);'), 'input.f.js - error: module initialization failed')
@@ -1269,9 +1286,9 @@ export const proof = {
             assertEq(fjsRoundTrip(`${o}export default [a?.b.c, (a?.b).c, a?.b?.c, a?.b.d(1).length, (a?.b.d)(1), a?.b?.d?.(1), a.b?.d(1), (a.b?.d(1))(2), n?.(1)?.(2), (n?.(1))(2)];`), 'const $0={"b":{"c":1,"d":(...$1)=>$1}};export default [$0?.b.c,($0?.b).c,$0?.b?.c,$0?.b.d(1).length,($0?.b.d)(1),$0?.b?.d?.(1),$0.b?.d(1),(0,$0.b?.d(1))(2),(()=>{const $2=null?.(1);return $2?.(2);})(),(null?.(1))(2)];')
             assertEq(fjsRoundTrip('export default (...x) => [x?.[0], x?.["a b"], x[0]?.y, 1?.x];'), 'export default (...$0)=>[$0?.[0],$0?.["a b"],$0[0]?.y,(1)?.x];')
             // a key is judged as an access's: refused at the key, through a step too
-            assertEq(moduleRefused('export default [1, 2]?.at;'), 'input.f.js:1:24 - error: prohibited property name')
-            assertEq(moduleRefused('export default [1, 2]?.push(0);'), 'input.f.js:1:24 - error: prohibited member function')
-            assertEq(moduleRefused('export default [[1]]?.at(0).push(0);'), 'input.f.js:1:29 - error: prohibited member function')
+            assertEq(moduleRefused('export default [1, 2]?.at;'), 'input.f.js:1:24 - error: `at` cannot be read as a property, since JavaScript defines it on built-in values; call it, `a.at(…)`, or read your own property with the `entry` helper (specification: property-access/entries)')
+            assertEq(moduleRefused('export default [1, 2]?.push(0);'), 'input.f.js:1:24 - error: the method `push` is not supported; values cannot be changed; write `[...a, x]`')
+            assertEq(moduleRefused('export default [[1]]?.at(0).push(0);'), 'input.f.js:1:29 - error: the method `push` is not supported; values cannot be changed; write `[...a, x]`')
         },
         // a program the linker refuses is reported against the input, as a
         // parse error is, and nothing is written: a missing import
@@ -1326,7 +1343,7 @@ export const proof = {
             const root = { 'bad.f.js': [utf8('export default @')] }
             const [state, code] = virtualAt(root)(compile(nodeProgramOptions(['bad.f.js', 'output.data.js'])))
             assertEq(exitCode(code), 1)
-            assertEq(state.stderr.trim(), 'bad.f.js:1:16-17 - error: unexpected token')
+            assertEq(state.stderr.trim(), 'bad.f.js:1:16-17 - error: unexpected character `@`')
             assertEq(state.root['output.data.js'], undefined)
         },
         spanAcrossLines: () => {
@@ -1335,7 +1352,7 @@ export const proof = {
             const root = { 'bad.f.js': [utf8('export default "a\nb"')] }
             const [state, code] = virtualAt(root)(compile(nodeProgramOptions(['bad.f.js', 'output.data.js'])))
             assertEq(exitCode(code), 1)
-            assertEq(state.stderr.trim(), 'bad.f.js:1:16-2:3 - error: unexpected token')
+            assertEq(state.stderr.trim(), 'bad.f.js:1:16-2:3 - error: a string is not closed, or holds an escape that is not supported')
             assertEq(state.root['output.data.js'], undefined)
         },
         point: () => {
@@ -1344,7 +1361,7 @@ export const proof = {
             const root = { 'bad.f.js': [utf8('export default ]')] }
             const [state, code] = virtualAt(root)(compile(nodeProgramOptions(['bad.f.js', 'output.data.js'])))
             assertEq(exitCode(code), 1)
-            assertEq(state.stderr.trim(), 'bad.f.js:1:16 - error: unexpected token')
+            assertEq(state.stderr.trim(), 'bad.f.js:1:16 - error: unexpected `]`')
             assertEq(state.root['output.data.js'], undefined)
         },
     },
@@ -1477,7 +1494,7 @@ export const proof = {
             }
             assertEq(textOfResult(compiled('export default 1;')('output.json')), '1')
             assertEq(textOfResult(compiled('const fact = n => n < 2 ? 1 : n * fact(n - 1);\nexport default fact(5);')('output.json')), '120')
-            assertEq(textOfResult(compiled('export default "\\x41";')('output.json')), 'unexpected token')
+            assertEq(textOfResult(compiled('export default "\\x41";')('output.json')), 'a string is not closed, or holds an escape that is not supported')
         },
         // A pane shows what `fjs compile` writes: the whole of `compile` over
         // the same file system answers the same text, or the same refusal.
@@ -1516,13 +1533,13 @@ export const proof = {
             assert(shown.includes('aria-label="Copy .js output"'), shown)
             assert(shown.includes('data-copy='), shown)
             assert(shown.includes('<div data-code="" data-code-block=""><pre>'), shown)
-            assert(shown.includes('callable materialization requires a target compile/load boundary</pre>'), shown)
+            assert(shown.includes('a function cannot be written as data; export data only, or compile to `.js` to keep functions</pre>'), shown)
             assert(!shown.includes(' - error:'), shown)
             const refused = htmlToString(demo.view(nextDemo(demo.init, { kind: 'input', name: 'compiler', value: 'export default {bad' })))
-            assert(refused.includes('Refused:</p><pre data-result="error">unexpected end</pre>'), refused)
+            assert(refused.includes('Refused:</p><pre data-result="error">unexpected end: the `{` at 1:16 is not closed</pre>'), refused)
             assert(!refused.includes(' - error:'), refused)
             const unsupported = htmlToString(demo.view(nextDemo(demo.init, { kind: 'input', name: 'compiler', value: 'export default undefined;' })))
-            assert(unsupported.includes('Refused:</p><pre data-result="error">no JSON spelling for undefined</pre>'), unsupported)
+            assert(unsupported.includes('Refused:</p><pre data-result="error">the module has no `export default`, or it is `undefined`, which JSON cannot hold</pre>'), unsupported)
             assert(!unsupported.includes(' - error:'), unsupported)
         },
         caughtFailures: () => {
@@ -1590,7 +1607,7 @@ export const proof = {
             assert(html(opened).includes(`<p role="note">This page keeps the program in its own folder, so / is the folder and nothing is above it. On the command line, / is the root of the disk and ../ may leave the main module's folder, so these imports read other files there: input.f.js imports /lib/d.mjs.</p>`), html(opened))
             assert(!html(twice).includes('role="note"'), html(twice))
             const rooted = nextDemo(demo.init, { kind: 'input', name: 'compiler', value: 'import d from "/lib/d.mjs";\nexport default d;' })
-            assertEq(rooted.panes[0][1], '/lib/d.mjs:1:1 - error: unexpected end')
+            assertEq(rooted.panes[0][1], '/lib/d.mjs:1:1 - error: the module exports nothing; add `export default` or `export const`')
             assert(!html(rooted).includes('two modules'), html(rooted))
             // one file reached both ways is two modules, and the page says so
             const both = nextDemo(nextDemo(demo.init, { kind: 'input', name: 'compiler', value: 'import a from "./lib/d.mjs";\nimport b from "/lib/d.mjs";\nexport default [a, b];' }),
@@ -1598,7 +1615,7 @@ export const proof = {
             assertEq(both.files.map(([n]) => n).join(), 'lib/d.mjs')
             assertEq(textOfResult(both.panes[2]), 'export default [{},{}];')
             assert(html(both).includes('<p role="note">lib/d.mjs is imported both by a / path and by a relative one: the compiler loads it as two modules, so the two are not shared.</p>'), html(both))
-            assertEq(opened.panes[0][1], 'c:1:1 - error: unexpected end')
+            assertEq(opened.panes[0][1], 'c:1:1 - error: the module exports nothing; add `export default` or `export const`')
             const written = nextDemo(nextDemo(opened, { kind: 'input', name: 'file:c', value: 'export default 3;' }), { kind: 'input', name: 'file:lib/d.mjs', value: 'export default 4;' })
             assertEq(written.files.map(([n]) => n).join(), 'a.f.js,shared.f.js,c,lib/d.mjs')
             assertEq(textOfResult(written.panes[0]), '[3,4]')
@@ -1612,8 +1629,8 @@ export const proof = {
             assertEq(textOfResult(nextDemo(inLib, { kind: 'input', name: 'file:lib', value: 'x' }).panes[0]), '7')
             // an output's refusal reads as before, whatever the program's files are named
             const undefinedOut = nextDemo(demo.init, { kind: 'input', name: 'compiler', value: 'export default undefined;' })
-            assertEq(undefinedOut.panes[0][1], 'no JSON spelling for undefined')
-            assertEq(nextDemo(undefinedOut, { kind: 'input', name: 'file:output.json', value: 'x' }).panes[0][1], 'no JSON spelling for undefined')
+            assertEq(undefinedOut.panes[0][1], 'the module has no `export default`, or it is `undefined`, which JSON cannot hold')
+            assertEq(nextDemo(undefinedOut, { kind: 'input', name: 'file:output.json', value: 'x' }).panes[0][1], 'the module has no `export default`, or it is `undefined`, which JSON cannot hold')
             // a dependency's initialization failure names the file
             const throwing = nextDemo(nextDemo(demo.init, { kind: 'input', name: 'compiler', value: 'import b from "./b.f.js";\nexport default b;' }),
                 { kind: 'input', name: 'file:b.f.js', value: 'export default 1 + undefined.x;' })
@@ -1645,7 +1662,7 @@ export const proof = {
             // an event no control sends changes nothing
             assertEq(nextDemo(twice, { kind: 'input', name: 'other', value: 'x' }), twice)
             assertEq(nextDemo(twice, { kind: 'click', name: 'run' }), twice)
-            assertEq(_writtenProgram([['input.f.js', 'export default {']])('output.json')[1], 'input.f.js:1:17 - error: unexpected end')
+            assertEq(_writtenProgram([['input.f.js', 'export default {']])('output.json')[1], 'input.f.js:1:17 - error: unexpected end: the `{` at 1:16 is not closed')
         },
         sharing: () => {
             const sharing = assertNotNullish(demo.sharing)

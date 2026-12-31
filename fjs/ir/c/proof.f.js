@@ -11,7 +11,7 @@
 
 import { assert, assertEq, assertError, assertOk } from '../../asserts/module.f.js'
 import { generate } from '../../types/array/generate/module.f.js'
-import { add, call, f64, fn, get, hint, if_, let_, lit, lt, signature, u } from '../module.f.js'
+import { add, call, f64, fn, get, hint, if_, let_, lit, lt, signature, u, make, unit } from '../module.f.js'
 import { hosted, made, modules } from './testlib.f.js'
 import { cChecked, ownedReadyOf, wasmChecked } from '../pipeline/module.f.js'
 import { emit, emitUnits, header, isUnitName, memoryPrelude, prelude } from './module.f.js'
@@ -46,6 +46,38 @@ const lines = ls => `${ls.join('\n')}\n`
 const same = fn([['x', f64]], f64, x => x)
 
 
+
+/**
+ * The functions that save and load the state of a module with a memory, after what stands before them: each static, as
+ * `type name`.
+ *
+ * @type {(...state: readonly (readonly [type: string, name: string])[]) => readonly string[]}
+ */
+const image = (...state) => [
+    '',
+    'struct fjss_state {',
+    ...state.map(([t, x]) => `    ${t} ${x};`),
+    '};',
+    '',
+    'uint32_t fjss_size(void) {',
+    '    return sizeof(struct fjss_state);',
+    '}',
+    '',
+    'uint32_t fjss_save(uint8_t *to) {',
+    '    struct fjss_state s;',
+    '    memset(&s, 0, sizeof s);',
+    ...state.map(([, x]) => `    s.${x} = ${x};`),
+    '    memcpy(to, &s, sizeof s);',
+    '    return fjsm_pages;',
+    '}',
+    '',
+    'void fjss_load(uint32_t pages, const uint8_t *from) {',
+    '    fjsm_reserve(pages);',
+    '    struct fjss_state s;',
+    '    memcpy(&s, from, sizeof s);',
+    ...state.map(([, x]) => `    ${x} = s.${x};`),
+    '}',
+]
 
 export const proof = {
     samples: () => assertEq(body(modules.samples), lines([
@@ -844,6 +876,15 @@ export const proof = {
         'void fjs_start(void) {',
         '}',
     ])),
+    // A match that asks for one variant reads the type's tests of the word for it, and calls no `kind`.
+    wordTests: () => {
+        const { defines } = modules.tagging
+        assert(defines !== undefined, modules.tagging)
+        const [name, cell] = defines.types[0]
+        const c = body({ ...modules.tagging, defines: { ...defines, types: [[name, { ...cell, tests: [['small', 1n, 0n, true], ['small', 6n, 6n, false]] }]] } })
+        assert(c.includes('if ((p0_v & UINT64_C(1)) == UINT64_C(0) || (p0_v & UINT64_C(6)) != UINT64_C(6)) {'), c)
+        assert(!c.includes('_kind'), c)
+    },
     kinds: () => assertEq(body(modules.kinds), lines([
         '__attribute__((const)) static uint32_t f0_kindOf(uint32_t p0_v);',
         '__attribute__((const)) uint32_t fjs_made(uint32_t p0_x);',
@@ -1141,7 +1182,7 @@ export const proof = {
         const h = assertOk(header(ready(modules.guarded)))
         assert(h.includes('\nvoid fjs_start(void);\nvoid fjs_init(void);\ndouble fjs_readJ(void);\ndouble fjs_readK(void);\n') && !h.includes('fjs_memory_base') && !h.includes('one'), h)
         const memory = assertOk(header(ready(modules.outside)))
-        assert(memory.includes('\nvoid fjs_start(void);\nuint8_t *fjs_memory_base(void);\nuint32_t fjs_read8(uint32_t p0_a);'), memory)
+        assert(memory.includes('\nvoid fjs_start(void);\nuint8_t *fjs_memory_base(void);\nuint32_t fjss_size(void);\nuint32_t fjss_save(uint8_t *to);\nvoid fjss_load(uint32_t pages, const uint8_t *from);\nuint32_t fjs_read8(uint32_t p0_a);'), memory)
         assertError(header(ready({ imports: [], functions: [['start', same]], exports: ['start'] })))
         // What the host gives, each once: the functions and the constant of `Host`, `Log`'s function, and the maker of `made`'s literal.
         const given = assertOk(header(ready(hosted)))
@@ -1367,6 +1408,7 @@ export const proof = {
         'void fjs_start(void) {',
         '    fjsm_reserve(UINT32_C(1));',
         '}',
+        ...image(),
     ])),
     outside: () => assertEq(body(modules.outside), lines([
         '__attribute__((pure)) uint32_t fjs_read8(uint32_t p0_a);',
@@ -1408,6 +1450,7 @@ export const proof = {
         'void fjs_start(void) {',
         '    fjsm_reserve(UINT32_C(1));',
         '}',
+        ...image(),
     ])),
     packed: () => assertEq(body(modules.packed), lines([
         'extern uint64_t fjsi_9_fjs_3a_l0_make(uint32_t p0_p, uint32_t p1_n);',
@@ -1462,6 +1505,7 @@ export const proof = {
         '    fjsm_reserve(UINT32_C(1));',
         '    memcpy(fjsm_memory + 256, fjsd_data, 48);',
         '}',
+        ...image(),
     ])),
     // A function hinted `never` is no C compiler's to copy into a caller, beside what its prototype says of its effect.
     never: () => {
@@ -1692,6 +1736,7 @@ export const proof = {
         '    fjsc_8_later = 2.0;',
         '    fjsr_8_later = 1;',
         '}',
+        ...image(['double', 'fjsc_5_minus'], ['double', 'fjsc_6_left'], ['double', 'fjsc_7_sum'], ['double', 'fjsc_8_later'], ['uint32_t', 'fjsr_8_later']),
     ])),
     made: () => assertEq(body(made), lines([
         'extern uint64_t fjsi_11_test_3a_str_make(uint32_t p0_p, uint32_t p1_n);',
@@ -1715,6 +1760,7 @@ export const proof = {
         '    memcpy(fjsm_memory + 256, fjsd_data, 4);',
         '    fjsl_0 = fjsi_11_test_3a_str_make(UINT32_C(256), UINT32_C(2));',
         '}',
+        ...image(['uint64_t', 'fjsl_0']),
     ])),
     // The units are told from the headers, the objects and any other file of a directory.
     isUnitName: () => {
@@ -1755,6 +1801,7 @@ export const proof = {
             '    memcpy(fjsm_memory + 256, fjsd_data, 4);',
             '    fjsl_0 = fjsi_11_test_3a_str_make(UINT32_C(256), UINT32_C(2));',
             '}',
+            ...image(['uint64_t', 'fjsl_0']),
         ])), owner)
         assertEq(first, lines(['#include "program.internal.h"', '', 'uint64_t fjs_hi(void) {', '    return fjsl_0;', '}']))
         // The table and the constants are the owner's, and the functions, cut in runs, are those of one unit, in order.
@@ -1769,6 +1816,31 @@ export const proof = {
         const [[, header2], [, owner2]] = assertOk(emitUnits(ready(modules.hinted), false, 2)).files
         assert(header2.includes('\n__attribute__((unused)) static const double fjsc_1_half = 0.5;\n') && header2.includes('\nextern double fjsc_7_sum;\n'), header2)
         assert(!owner2.includes('fjsc_1_half = ') && owner2.includes('\ndouble fjsc_7_sum = 0;\n'), owner2)
+        // A function hinted `units` is a static one of the header, and the host links to one of its own unit that calls it.
+        const everywhere = ready({
+            imports: [],
+            functions: [
+                ['twice', hint({ inline: 'units' }, fn([['x', f64]], f64, x => add(x, x)))],
+                ['same', fn([['x', f64]], f64, x => call('self', 'twice', [x]))],
+                ['inner', hint({ inline: 'units' }, fn([['x', f64]], f64, x => x))],
+                ['none', hint({ inline: 'units' }, fn([], unit, () => make([])))],
+            ],
+            exports: ['same', 'twice', 'none'],
+        })
+        const [[, header3], , [, unit3]] = assertOk(emitUnits(everywhere, false, 1)).files
+        assert(header3.includes('\nstatic inline double f0_twice(double p0_x) {\n    return (p0_x + p0_x);\n}\n'), header3)
+        assertEq(unit3, [
+            '#include "program.internal.h"',
+            '',
+            'double fjs_twice(double p0_x) {\n    return f0_twice(p0_x);\n}',
+            '',
+            'double fjs_same(double p0_x) {\n    double v0_twice;\n    v0_twice = f0_twice(p0_x);\n    return v0_twice;\n}',
+            '',
+            'void fjs_none(void) {\n    f3_none();\n}',
+            '',
+        ].join('\n'))
+        // One unit has no other to give it to, so there the hint says nothing.
+        assert(assertOk(emit(everywhere)).includes('\ndouble fjs_twice(double p0_x) {\n    return (p0_x + p0_x);\n}\n'))
         // A module of no function has no unit of functions.
         assertEq(assertOk(emitUnits(ready({ imports: [], functions: [], exports: [] }), false, 3)).files.length, 2)
     },
@@ -1786,6 +1858,20 @@ export const proof = {
         assert(first.includes('    fjsc_496_s496 = ') && second.startsWith('1(void) {\n    fjsc_497_s497 = '), text)
         assert(second.includes('    fjsc_996_s996 = ') && third.startsWith('2(void) {\n    fjsc_997_s997 = '), text)
         assert(third.endsWith('\n}\n\nvoid fjs_init(void) {\n    fjsp_0();\n    fjsp_1();\n    fjsp_2();\n}\n'), third)
+    },
+    // A function of more C than 100,000 characters asks clang to make it small, before its head; its prototype and a smaller one say nothing.
+    // The locals' long names make it large with few nested `let`s, each of which takes stack of the checker.
+    large: () => {
+        const long = 'x'.repeat(200)
+        /** @type {(count: number) => string} */
+        const sum = count => body({
+            imports: [],
+            functions: [['f', fn([['x', f64]], f64, x => generate(count, i => i).reduce((y, i) => let_(`t${i}_${long}`, add(x, x), y), x))]],
+            exports: ['f'],
+        })
+        const text = sum(400)
+        assert(text.length > 100_000 && text.startsWith('__attribute__((const)) double fjs_f(double p0_x);\n\nFJSH_LARGE double fjs_f(double p0_x) {\n'), text.slice(0, 200))
+        assert(!sum(150).includes('FJSH_LARGE'))
     },
     // The spaces before a line stop at 32, however deep the arm that it is in: a chain of arms has as many characters
     // more with each arm.

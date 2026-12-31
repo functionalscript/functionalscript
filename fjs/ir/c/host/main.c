@@ -6,7 +6,8 @@
  * page below that stack is a stack overflow, said so before the process
  * ends. A value that the program throws and nothing catches is written to
  * `stderr`, and the exit code is 1. The program's
- * `packageRoot` is `FJS_PACKAGE_ROOT`, else the working directory.
+ * `packageRoot` is `FJS_PACKAGE_ROOT`, else the working directory. Where
+ * the program has an image (image.h), its constants are read, not made.
  */
 #include <pthread.h>
 #include <signal.h>
@@ -15,6 +16,7 @@
 #include <sys/mman.h>
 #include <unistd.h>
 #include "effects.h"
+#include "image.h"
 
 extern char **environ;
 
@@ -44,6 +46,7 @@ static void *fjshost_body(void *stack) {
     static sigjmp_buf top;
     fjs_catch = &top;
     if (sigsetjmp(top, 1) != 0) {
+        fjs_owned = NULL;
         // a value that the program threw, as Node writes an uncaught one, else the trap's text
         uint64_t v;
         if (sigsetjmp(top, 1) == 0 && fjs_thrown(&v)) { fprintf(stderr, "fjs: uncaught "); fjs_write(stderr, v); fprintf(stderr, "\n"); }
@@ -51,8 +54,12 @@ static void *fjshost_body(void *stack) {
         fjshost_code = 1;
         return NULL;
     }
-    fjs_start();
-    fjs_init();
+    const char *image = getenv("FJS_IMAGE");
+    if (image != NULL || !fjs_image_load()) {
+        fjs_start();
+        fjs_init();
+    }
+    if (image != NULL) { fjshost_code = fjs_image_write(image); return NULL; }
     char cwd[4096];
     const char *root = getenv("FJS_PACKAGE_ROOT");
     if (root == NULL) { root = getcwd(cwd, sizeof cwd); }

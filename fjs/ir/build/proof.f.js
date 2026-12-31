@@ -35,14 +35,17 @@ const helped = /** @type {const} */ (`const big = x => ${additions(21)}\nexport 
 
 export const proof = {
     options: () => {
-        assertStructurallySame(assertOk(optionsOf(['a', 'b'])), { target: 'c', cli: false, checked: false, inlineLimit: 5_000, budget: null, units: null, input: 'a', output: 'b' })
+        assertStructurallySame(assertOk(optionsOf(['a', 'b'])), { target: 'c', cli: false, checked: false, strings: 'narrow', inlineLimit: 5_000, budget: null, units: null, input: 'a', output: 'b' })
         assertStructurallySame(
             assertOk(optionsOf(['--cli', '--checked', '--inline-limit', '0', 'a', '--budget', '7', 'b', '--units', '3'])),
-            { target: 'c', cli: true, checked: true, inlineLimit: 0, budget: 7, units: 3, input: 'a', output: 'b' })
+            { target: 'c', cli: true, checked: true, strings: 'narrow', inlineLimit: 0, budget: 7, units: 3, input: 'a', output: 'b' })
         for (const args of [[], ['a'], ['a', 'b', 'c']]) { assert(assertError(optionsOf(args)).startsWith('usage: '), args) }
         assertEq(assertOk(optionsOf(['a', '--target', 'wasm', 'b'])).target, 'wasm')
         for (const target of [[], ['js']]) { assertEq(assertError(optionsOf(['a', 'b', '--target', ...target])), '--target takes c or wasm') }
         assertEq(assertError(optionsOf(['a', 'b', '--units', '2', '--target', 'wasm'])), '--units is of --target c')
+        assertEq(assertOk(optionsOf(['a', '--strings', 'narrow', 'b'])).strings, 'narrow')
+        assertEq(assertOk(optionsOf(['a', '--strings', 'stock', 'b'])).strings, 'stock')
+        for (const strings of [[], ['wide']]) { assertEq(assertError(optionsOf(['a', 'b', '--strings', ...strings])), '--strings takes stock or narrow') }
         assert(assertError(optionsOf(['a', 'b', '--none'])).startsWith('unknown option --none'))
         for (const value of [[], [''], ['x'], ['0'], ['1.5']]) {
             assertEq(assertError(optionsOf(['a', 'b', '--units', ...value])), '--units takes a whole number, 1 or more')
@@ -52,10 +55,10 @@ export const proof = {
         const [state, code] = built(identity, ['--units', '2'])
         assertEq(code, 0, state.stderr)
         const files = names(state)
-        for (const name of ['program.internal.h', 'program.c', 'program.1.c', 'program.2.c', 'program.h', 'host.h', 'effects.h', 'copies.h', 'host.c', 'effects.c', 'copies.c', 'main.c', 'Makefile']) {
+        for (const name of ['program.internal.h', 'program.c', 'program.1.c', 'program.2.c', 'program.h', 'host.h', 'effects.h', 'copies.h', 'image.h', 'host.c', 'effects.c', 'copies.c', 'image.c', 'main.c', 'Makefile']) {
             assert(files.includes(name), name)
         }
-        assertEq(files.length, 13)
+        assertEq(files.length, 15)
         assertEq(state.stderr, ['L1', 'read', 'FAST', 'lower', 'lifetime', 'check', 'assume', 'ready', 'C', 'write'].map(x => `build: ${x}\n`).join(''))
     },
     // A release build has none of the tests that the runtime makes of its own data; `--checked` keeps them.
@@ -67,6 +70,22 @@ export const proof = {
         const bits = ({ root: { out } }) => typeof out === 'object' && !(out instanceof Array)
             ? Object.values(out).flatMap(x => x instanceof Array ? x : []).reduce((n, x) => n + Number(length(x)), 0) : 0
         assert(bits(checked) > bits(release))
+    },
+    // `--strings stock` composes the program with the stock strings and Heap, for both targets: the build ends as
+    // one of the narrow strings does, and what it writes is another program. With no `--strings` it is the narrow one.
+    strings: () => {
+        for (const target of [['--units', '1'], ['--target', 'wasm']]) {
+            const [stock, stockCode] = built(identity, ['--strings', 'stock', ...target])
+            const [narrow, narrowCode] = built(identity, ['--strings', 'narrow', ...target])
+            assertEq(stockCode + narrowCode, 0, narrow.stderr)
+            assertEq(narrow.stderr, stock.stderr)
+            /** @type {(state: State) => number} */
+            const bits = ({ root: { out } }) => typeof out === 'object' && !(out instanceof Array)
+                ? Object.values(out).flatMap(x => x instanceof Array ? x : []).reduce((n, x) => n + Number(length(x)), 0) : out instanceof Array ? out.reduce((n, x) => n + Number(length(x)), 0) : 0
+            assert(bits(narrow) !== bits(stock))
+            // the same files, each of the same bytes
+            assertStructurallySame(built(identity, target)[0].root, narrow.root)
+        }
     },
     // The bytes of a module, whose functions the budget bounds as it does C's.
     wasm: () => {

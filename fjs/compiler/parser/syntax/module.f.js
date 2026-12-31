@@ -53,6 +53,7 @@ import { assignmentOperators, prefixLayer } from '../../ast/module.f.js'
 import { mapping, parser } from '../../../ebnf/ll1/module.f.js'
 import { entry as ownEntry, hasEntry } from '../../../types/object/entry/module.f.js'
 import { fromValues, has as setHas } from '../../../types/set/module.f.js'
+import { fromString } from '../../../types/number/from_string/module.f.js'
 import {
     arrayExpressionStatement, arrayStatementValue, statementContinuations, binaryOpTag, body, bodyNameStatement, constStatement, constructorCallee, newExpression, newExpressionStatement, module, eagerTail, importBinding, importBindings,
     importStatement, item, lastStatement, letStatement, elements, entries, entry, loopElse, loopStatement, member, moduleStatement, parameterNames, parenItems, symbolsOf, template, terminator, unary, unaryOperand, value, values,
@@ -143,6 +144,21 @@ const nodeAt = node => {
     const out = outAt(node)
     assert(out.id === 'value' || out.id === 'paren')
     return out.node
+}
+
+/**
+ * The first `in` operator a value holds outside every bracket, or `null`:
+ * what a `for` header's first clause may not hold, since JavaScript reads
+ * `for (x in o` as the loop FJS does not have. Built with the node, one
+ * mapping at a time ({@link tailIn}), so the header reads it off the
+ * value its initializer is, {@link forAt}.
+ *
+ * @type {(node: _Leaf) => ModuleTokenWithMetadata | null}
+ */
+const bareInAt = node => {
+    const out = outAt(node)
+    assert(out.id === 'value' || out.id === 'paren')
+    return out.bareIn
 }
 
 /**
@@ -300,7 +316,7 @@ export const _primitiveOf = ([tag, leaf]) => {
         case 'Infinity': { return Infinity }
         case 'number': {
             assert(token.kind === 'number')
-            return Number(token.value.replaceAll('_', ''))
+            return fromString(token.value.replaceAll('_', ''))
         }
         case 'string': {
             assert(token.kind === 'string')
@@ -337,7 +353,7 @@ const appendChunk = (value, text) => text === '' ? value : ['+', value, ['primit
 const toTemplate = ([tag, branch]) => {
     if (tag === 'plain') {
         const start = tokenAt(branch)
-        return symbol({ id: 'value', node: ['template', chunkOf(branch)], first: start, target: invalid(start) })
+        return symbol({ id: 'value', node: ['template', chunkOf(branch)], first: start, target: invalid(start), bareIn: null })
     }
     const [head, firstValue, rounds, tail] = unmapped(branch)
     const prefix = chunkOf(head)
@@ -352,7 +368,7 @@ const toTemplate = ([tag, branch]) => {
             return ['+', appendChunk(acc, chunkOf(chunk)), ['String', nodeAt(v)]]
         }), first)
     const start = tokenAt(head)
-    return symbol({ id: 'value', node: appendChunk(beforeTail, chunkOf(tail)), first: start, target: invalid(start) })
+    return symbol({ id: 'value', node: appendChunk(beforeTail, chunkOf(tail)), first: start, target: invalid(start), bareIn: null })
 }
 
 /**
@@ -732,22 +748,22 @@ const toConstructorCallee = ([tag, branch]) => {
     if (tag === 'group') {
         const [open, v, more, , accesses] = unmapped(branch)
         const first = tokenAt(open)
-        return symbol({ id: 'value', node: steps(grouped(v, more), unmapped(accesses), true), first, target: invalid(first) })
+        return symbol({ id: 'value', node: steps(grouped(v, more), unmapped(accesses), true), first, target: invalid(first), bareIn: null })
     }
     if (tag === 'name') {
         const [id, accesses] = unmapped(branch)
         const first = tokenAt(unmapped(id)[1])
-        return symbol({ id: 'value', node: steps(['ref', first], unmapped(accesses), false), first, target: invalid(first) })
+        return symbol({ id: 'value', node: steps(['ref', first], unmapped(accesses), false), first, target: invalid(first), bareIn: null })
     }
     const [constructed, accesses] = unmapped(branch)
     const first = firstAt(constructed)
-    return symbol({ id: 'value', node: steps(nodeAt(constructed), unmapped(accesses), false), first, target: invalid(first) })
+    return symbol({ id: 'value', node: steps(nodeAt(constructed), unmapped(accesses), false), first, target: invalid(first), bareIn: null })
 }
 
 /** Construction is retained independently from ordinary calls and has its own source token. @type {(node: Children<NewExpression, ModuleTokenWithMetadata, Out>) => Meta<Out>} */
 const toNewExpression = ([keyword, callee, , args]) => {
     const first = tokenAt(keyword)
-    return symbol({ id: 'value', node: ['new', nodeAt(callee), toArray(valueItems(args)), first], first, target: invalid(first) })
+    return symbol({ id: 'value', node: ['new', nodeAt(callee), toArray(valueItems(args)), first], first, target: invalid(first), bareIn: null })
 }
 
 /** A constructor statement uses the existing discard record and retains its starting token. @type {(node: Children<NewExpressionStatement, ModuleTokenWithMetadata, Out>) => Meta<Out>} */
@@ -887,6 +903,86 @@ const applyTail = (base, tail) => {
     const [circuit, conditional] = tail.slice(eagerTail.length)
     const eager = applyLayers(base, tail.slice(0, eagerTail.length))
     return applyConditional(applyCircuit(eager, /** @type {_CircuitNode} */ (circuit)), /** @type {_ConditionalNode} */ (conditional))
+}
+
+/**
+ * The first `in` operator of the rounds given, after `found`: a round's
+ * own operator, or what its operand and then the lists trailing it hold.
+ * The lists and the rounds are in the order the source wrote them, as the
+ * grammar's sequences are, so the first one met is the leftmost. An
+ * operand is a `unary`, which holds none outside a bracket: the grammar
+ * gives it no binary layer and no function.
+ *
+ * @type {(found: ModuleTokenWithMetadata | null, rounds: readonly _TailRound[]) => ModuleTokenWithMetadata | null}
+ */
+const roundsIn = (found, rounds) => rounds.reduce((before, round) => {
+    if (before !== null) { return before }
+    const [opChoice, , ...lowerTails] = unmapped(round)
+    const [opTag, op] = unmapped(opChoice)
+    return ownEntry(binaryOpTag, opTag) === 'in' ? tokenAt(op) : lowerTails.reduce(
+        (inner, list) => roundsIn(inner, /** @type {readonly _TailRound[]} */ (unmapped(list))),
+        /** @type {ModuleTokenWithMetadata | null} */ (null))
+}, found)
+
+/**
+ * {@link roundsIn} over one repeat of rounds, the position's own cast
+ * being {@link tailStep}'s, for the reason given there.
+ *
+ * @type {(found: ModuleTokenWithMetadata | null, rounds: _Leaf) => ModuleTokenWithMetadata | null}
+ */
+const listIn = (found, rounds) => roundsIn(found, /** @type {readonly _TailRound[]} */ (unmapped(rounds)))
+
+/**
+ * The first `in` operator the suffix {@link applyTail} folds holds outside
+ * every bracket, which is where JavaScript's grammar forbids it in a `for`
+ * header's first clause: in the eager layers, in the short-circuit chain,
+ * and in the conditional's last arm — its middle arm is closed by the `?`
+ * and the `:` around it, and admits `in` wherever the conditional stands.
+ *
+ * @type {(tail: readonly _Leaf[]) => ModuleTokenWithMetadata | null}
+ */
+const tailIn = tail => {
+    if (tail.length === 0) { return null }
+    const [circuit, conditional] = tail.slice(eagerTail.length)
+    const eager = tail.slice(0, eagerTail.length).reduce(listIn, null)
+    if (eager !== null) { return eager }
+    const chain = unmapped(/** @type {_CircuitNode} */ (circuit))
+    if (chain.length !== 0) {
+        const [round, ...tailLists] = unmapped(unmapped(chain[0])[1])
+        const chained = tailLists.reduce(listIn, roundsIn(null, [round]))
+        if (chained !== null) { return chained }
+    }
+    const arms = unmapped(/** @type {_ConditionalNode} */ (conditional))
+    return arms.length === 0 ? null : bareInAt(unmapped(arms[0])[3])
+}
+
+/**
+ * {@link tailIn} of what follows a name or a `( value )`, {@link continued}:
+ * a function's body carries its own where no block braces it, and a value's
+ * suffix is read as any is.
+ *
+ * @type {(node: Ast<ArrowOrRest, ModuleTokenWithMetadata, Out>) => ModuleTokenWithMetadata | null}
+ */
+const continuedIn = node => {
+    const [tag, branch] = unmapped(node)
+    if (tag === 'func') { return bareInAt(unmapped(branch)[1]) }
+    const [, , ...tailLists] = unmapped(branch)
+    return tailIn(tailLists)
+}
+
+/**
+ * {@link tailIn} of what a `(` opened, {@link parenNode}: nothing between
+ * the brackets counts, so only a function's body or the suffix after the
+ * `)` holds one.
+ *
+ * @type {(node: Children<Parenthesized, ModuleTokenWithMetadata, Out>) => ModuleTokenWithMetadata | null}
+ */
+const parenIn = ([tag, branch]) => {
+    if (tag === 'func') { return bareInAt(unmapped(branch)[3]) }
+    const [kind, rest] = unmapped(unmapped(branch)[1])
+    if (kind === 'list') { return continuedIn(unmapped(rest)[3]) }
+    if (kind === 'default') { return bareInAt(unmapped(rest)[5]) }
+    return continuedIn(unmapped(rest)[1])
 }
 
 /**
@@ -1087,7 +1183,7 @@ const toNode = node => {
     if (node[0] === 'paren') {
         const [open, p] = unmapped(node[1])
         const first = tokenAt(open)
-        return symbol({ id: 'paren', node: parenNode(first, unmapped(p)), first })
+        return symbol({ id: 'paren', node: parenNode(first, unmapped(p)), first, bareIn: parenIn(unmapped(p)) })
     }
     if (node[0] === 'name') {
         const [id, after] = unmapped(node[1])
@@ -1095,22 +1191,22 @@ const toNode = node => {
         const made = continued({ fixed: [named(token)], rest: null }, ['ref', token], false, after)
         // the name alone is a target; with a step, an operator or an `=>`
         // after it, it is the value those make
-        return symbol({ id: 'value', node: made, first: token, target: made[0] === 'ref' ? named(token) : invalid(token) })
+        return symbol({ id: 'value', node: made, first: token, target: made[0] === 'ref' ? named(token) : invalid(token), bareIn: continuedIn(after) })
     }
     if (node[0] === 'group') {
         const [open, g] = unmapped(node[1])
         const first = tokenAt(open)
-        return symbol({ id: 'value', node: groupNode(g), first, target: invalid(first) })
+        return symbol({ id: 'value', node: groupNode(g), first, target: invalid(first), bareIn: null })
     }
     if (isPrefix(node)) {
         const [op, v, ...tailLists] = unmapped(node[1])
         const first = tokenAt(op)
-        return symbol({ id: 'value', node: applyTail([assertNotNullish(ownEntry(prefixLayer, node[0])), nodeAt(v)], tailLists), first, target: invalid(first) })
+        return symbol({ id: 'value', node: applyTail([assertNotNullish(ownEntry(prefixLayer, node[0])), nodeAt(v)], tailLists), first, target: invalid(first), bareIn: tailIn(tailLists) })
     }
     if (node[0] === 'block') {
         const children = unmapped(node[1])
         const first = tokenAt(children[0])
-        return symbol({ id: 'value', node: ['block', loopBlockOf(children)[1]], first, target: invalid(first) })
+        return symbol({ id: 'value', node: ['block', loopBlockOf(children)[1]], first, target: invalid(first), bareIn: null })
     }
     const x = unmapped(node[1])[0]
     const [base, accesses] = unmapped(x)
@@ -1124,7 +1220,7 @@ const toNode = node => {
     const target = (node[0] === 'array' || node[0] === 'object') && made[0] === node[0]
         ? containerTarget(node[0], first, /** @type {_OptionalList} */ (unmapped(base)[1]))
         : made[0] === 'ref' ? named(made[1]) : invalid(first)
-    return symbol({ id: 'value', node: made, first, target })
+    return symbol({ id: 'value', node: made, first, target, bareIn: tailIn(tailLists) })
 }
 
 /**
@@ -1143,19 +1239,19 @@ const operandToNode = node => {
     if (isPrefix(node)) {
         const [op, v] = unmapped(node[1])
         const first = tokenAt(op)
-        return symbol({ id: 'value', node: [assertNotNullish(ownEntry(prefixLayer, node[0])), nodeAt(v)], first, target: invalid(first) })
+        return symbol({ id: 'value', node: [assertNotNullish(ownEntry(prefixLayer, node[0])), nodeAt(v)], first, target: invalid(first), bareIn: null })
     }
     if (node[0] === 'group') {
         const [open, g] = unmapped(node[1])
         const [v, more, , accesses] = unmapped(g)
         const first = tokenAt(open)
-        return symbol({ id: 'value', node: steps(grouped(v, more), unmapped(accesses), true), first, target: invalid(first) })
+        return symbol({ id: 'value', node: steps(grouped(v, more), unmapped(accesses), true), first, target: invalid(first), bareIn: null })
     }
     const x = unmapped(node[1])[0]
     const [base, accesses] = unmapped(x)
     const first = baseFirst(node[0], base)
     // a prefix's operand stands in no binding position, so it is no target
-    return symbol({ id: 'value', node: steps(_baseOf(node), unmapped(accesses), false), first, target: invalid(first) })
+    return symbol({ id: 'value', node: steps(_baseOf(node), unmapped(accesses), false), first, target: invalid(first), bareIn: null })
 }
 
 /** A loop switch keeps every label, braced arm and optional last default. @type {(node: Ast<LoopSwitchRule, ModuleTokenWithMetadata, Out>) => LoopSwitch} */
@@ -1250,12 +1346,19 @@ const forAt = node => {
     const [first, , header, , block] = unmapped(node)
     const choice = unmapped(header)
     const [kind, branch] = choice
-    /** @type {readonly [For['initializer'], Ast<ForClassicTail, ModuleTokenWithMetadata, Out>]} */
+    // the third is the first `in` of the first clause that no bracket
+    // closes, for the fold to refuse: `for (x in o` is JavaScript's other
+    // loop, so its grammar admits no bare `in` there, whatever the clause
+    // goes on to be
+    /** @type {readonly [For['initializer'], Ast<ForClassicTail, ModuleTokenWithMetadata, Out>, ModuleTokenWithMetadata | null]} */
     let clauses
-    if (kind === 'empty') { clauses = [null, unmapped(branch)[1]] }
+    if (kind === 'empty') { clauses = [null, unmapped(branch)[1], null] }
     else if (kind === 'name') {
         const [initial, , tail] = unmapped(branch)
-        clauses = [namedExpressionOf(unmapped(initial), true), tail]
+        const [, rest] = unmapped(initial)
+        const [tag, assigned] = unmapped(rest)
+        const bareIn = tag === 'assign' ? bareInAt(unmapped(assigned)[1]) : continuedIn(/** @type {Ast<ArrowOrRest, ModuleTokenWithMetadata, Out>} */ (rest))
+        clauses = [namedExpressionOf(unmapped(initial), true), tail, bareIn]
     } else {
         const [keyword, target, continuation] = forDeclarationOf(choice)
         const [form, following] = unmapped(continuation)
@@ -1264,17 +1367,17 @@ const forAt = node => {
                 iterable: nodeAt(unmapped(following)[1]), block: loopBlockOf(unmapped(block)) }]
         }
         if (form === 'uninitialized') {
-            clauses = [['let', { start: keyword, semicolon: true, target, value: null }], unmapped(following)[1]]
+            clauses = [['let', { start: keyword, semicolon: true, target, value: null }], unmapped(following)[1], null]
         } else {
             const [, value, , tail] = unmapped(following)
-            clauses = [[kind, { start: keyword, semicolon: true, target, value: nodeAt(value) }], tail]
+            clauses = [[kind, { start: keyword, semicolon: true, target, value: nodeAt(value) }], tail, bareInAt(value)]
         }
     }
-    const [declaration, classic] = clauses
+    const [declaration, classic, bareIn] = clauses
     const [condition, , step] = unmapped(classic)
     const test = unmapped(condition)[0]
     const update = unmapped(step)[0]
-    return ['for', { start: tokenAt(first), initializer: declaration,
+    return ['for', { start: tokenAt(first), initializer: declaration, bareIn,
         condition: test === undefined ? ['primitive', true] : nodeAt(test),
         step: update === undefined ? null : namedExpressionOf(unmapped(update), true),
         block: loopBlockOf(unmapped(block)) }]

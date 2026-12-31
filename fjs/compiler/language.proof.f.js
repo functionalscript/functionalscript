@@ -36,7 +36,7 @@ export const proof = {
         assertEq(compileSource('export default (v, msg) => { if (v) { return undefined; } throw msg ?? "assertion failed"; };')('output.js'), "export default ($0,$1)=>{if($0){return undefined;}throw $1??\"assertion failed\";};")
         assertEq(compileSource('export default (a) => { if (a) { throw 1; } const z = [2]; return 1; };')('output.edag.data.js'), 'export default ["{}",[[":","default",["=>",1,[],["?:",["arg",0],["throw",1],[",",[["[]",[2]],1]]]]]]];')
         assert(graphSource('export default (a) => { if (a) { const x = [1]; return [x, x]; } return 0; };')('output.rs').includes("if Any::view_argument(_args, 0).to_boolean() {\n        let _b1: Any = [f64_any(0x3ff0000000000000)].to_array().to_any();\n        [_b1.clone(), _b1.clone()].to_array().to_any()\n    } else { f64_any(0x0) }"))
-        assertEq(jsonRefused('export default (a) => { if (a) { return 1; } return 2; };'), 'output.json - error: callable materialization requires a target compile/load boundary')
+        assertEq(jsonRefused('export default (a) => { if (a) { return 1; } return 2; };'), 'output.json - error: a function cannot be written as data; export data only, or compile to `.js` to keep functions')
     },
     // A switch is written back as what it lowers to, as a guard is: the
     // chain of conditionals over the discriminant, of `if`s where a case
@@ -50,7 +50,7 @@ export const proof = {
         assertEq(compileSource('export default (n) => { switch (n[0]) { case 1: { const x = [1]; return [x, x]; } } const y = [2]; return y; };')('output.js'), 'const $0=(()=>{const $1=[1];return [$1,$1];})();const $2=[2];export default ($3)=>$3[0]===1?$0:$2;')
         assertEq(compileSource('export default (n) => { switch (n[0]) { case 1: case 2: { return 1; } case 3: { throw 3; } default: { return 0; } } };')('output.edag.data.js'), "const $0=[\".\",[\"arg\",0],0];export default [\"{}\",[[\":\",\"default\",[\"=>\",1,[],[\"?:\",[\"||\",[\"===\",$0,1],[\"===\",$0,2]],1,[\"?:\",[\"===\",$0,3],[\"throw\",3],0]]]]]];")
         assert(graphSource('export default (n) => { switch (n[0]) { case 1: case 2: { return 1; } case 3: { throw 3; } default: { return 0; } } };')('output.rs').includes("        let _b1: ViewAny<'_> = Any::view_argument(_args, 0).dot(Index::Element(0));\n        if Any::logical_or(strict_eq(_b1, f64_any(0x3ff0000000000000).view()), || strict_eq(_b1, f64_any(0x4000000000000000).view())).view().to_boolean() { f64_any(0x3ff0000000000000) } else { if _b1.strict_eq(f64_any(0x4008000000000000).view()) { Any::throw(f64_any(0x4008000000000000)) } else { f64_any(0x0) } }"))
-        assertEq(jsonRefused('export default (n) => { switch (n) { case 1: { return 1; } } return 2; };'), 'output.json - error: callable materialization requires a target compile/load boundary')
+        assertEq(jsonRefused('export default (n) => { switch (n) { case 1: { return 1; } } return 2; };'), 'output.json - error: a function cannot be written as data; export data only, or compile to `.js` to keep functions')
     },
     // JSON denotes a tree, so a node the export reaches twice is written
     // where each reference reaches it, as `JSON.stringify` writes it — a
@@ -142,7 +142,7 @@ export const proof = {
             assertEq(moduleRefused('export default null.x;'), 'input.f.js - error: module initialization failed')
             assertEq(compileSource('const s = "ab"; export default [s[0], s["1"], s.length];')('output.json'), '["a","b",2]')
             assertEq(compileSource('const a = { b: 1 }; export default [a.c, a.b.x];')('output.data.js'), 'export default [undefined,undefined];')
-            assertEq(moduleRefused('const a = { b: 1 }; export default a.toString;'), 'input.f.js:1:38 - error: prohibited property name')
+            assertEq(moduleRefused('const a = { b: 1 }; export default a.toString;'), 'input.f.js:1:38 - error: `toString` cannot be read as a property, since JavaScript defines it on built-in values; call it, `a.toString(…)`, or read your own property with the `entry` helper (specification: property-access/entries)')
             assertEq(compileSource('const n = 1; const b = true; const g = 2n; export default [n.x, b.x, g.x];')('output.data.js'), 'export default [undefined,undefined,undefined];')
         },
         failure: () => {
@@ -155,7 +155,7 @@ export const proof = {
             assertEq(stderrOf({ ...importing, 'm.f.js': [utf8('const n = null; export default n.a;')] }), 'm.f.js - error: module initialization failed')
             assertEq(stderrOf(importing), 'm.f.js - error: file not found')
             assertEq(stderrOf({ ...importing, 'm.f.js': [utf8('import i from "./input.f.js"; export default [i];')] }), 'input.f.js - error: circular dependency')
-            assertEq(stderrOf({ ...importing, 'm.f.js': [utf8('export default @')] }), 'm.f.js:1:16-17 - error: unexpected token')
+            assertEq(stderrOf({ ...importing, 'm.f.js': [utf8('export default @')] }), 'm.f.js:1:16-17 - error: unexpected character `@`')
             // a malformed JSON module likewise, under both readers
             const json = { 'input.f.js': [utf8('import d from "./d.json" with { type: "json" }; export default [d];')], 'd.json': [utf8('{')] }
             const [edagState, edagCode] = virtualAt(json)(compile(nodeProgramOptions(['input.f.js', 'output.edag.data.js'])))
@@ -205,7 +205,7 @@ export const proof = {
             assertEq(compileSource('const a = [[]]; export default [a[0], a["0"]];')('output.json'), '[[],[]]')
             // `"00"` is not an index's spelling, so it selects nothing, and
             // `undefined` is what JSON has no spelling for
-            assertEq(jsonRefused('const x = []; const a = [x]; export default [a[0], a["00"]];'), 'output.json - error: no JSON spelling for undefined')
+            assertEq(jsonRefused('const x = []; const a = [x]; export default [a[0], a["00"]];'), 'output.json - error: JSON cannot hold undefined; use `null`, or leave the property out')
             // an entry reached only through an access is in the value only
             // where the access selects, and a route through a reference
             // follows it
@@ -252,9 +252,9 @@ export const proof = {
         // `null` would read back as a different value, and the word would
         // not read back at all.
         jsonOutput: () => {
-            assertEq(jsonRefused('export default NaN;'), 'output.json - error: no JSON spelling for NaN')
-            assertEq(jsonRefused('export default Infinity;'), 'output.json - error: no JSON spelling for Infinity')
-            assertEq(jsonRefused('export default -Infinity;'), 'output.json - error: no JSON spelling for -Infinity')
+            assertEq(jsonRefused('export default NaN;'), 'output.json - error: JSON cannot hold NaN; use `null` or a string')
+            assertEq(jsonRefused('export default Infinity;'), 'output.json - error: JSON cannot hold Infinity; use `null` or a string')
+            assertEq(jsonRefused('export default -Infinity;'), 'output.json - error: JSON cannot hold -Infinity; use `null` or a string')
         },
     },
     // Separators affect spelling alone, and must stand between digits.
@@ -268,7 +268,7 @@ export const proof = {
         },
         refused: () => {
             for (const literal of ['1_', '1__0', '0_1', '0x_FF', '0b_1', '1_.0', '1._0', '1e_2', '1e+_2', '1_n', '0x1_n', '0b1_n']) {
-                assert(moduleRefused(`export default ${literal};`).includes('error: unexpected token'))
+                assert(moduleRefused(`export default ${literal};`).includes('error: invalid number'))
             }
         },
     },
@@ -288,12 +288,12 @@ export const proof = {
             assertEq(fjsRoundTrip('export default 0b10.length;'), "export default (2).length;")
         },
         refused: () => {
-            assertEq(moduleRefused('export default 0b;'), 'input.f.js:1:18 - error: unexpected token')
-            assertEq(moduleRefused('export default 0B2;'), 'input.f.js:1:18 - error: unexpected token')
-            assertEq(moduleRefused('export default 0b102;'), 'input.f.js:1:20 - error: unexpected token')
-            assertEq(moduleRefused('export default 0b1e2;'), 'input.f.js:1:19 - error: unexpected token')
-            assertEq(moduleRefused('export default 0b1.5;'), 'input.f.js:1:20 - error: unexpected token')
-            assertEq(moduleRefused('export default 0b1n2;'), 'input.f.js:1:20 - error: unexpected token')
+            assertEq(moduleRefused('export default 0b;'), 'input.f.js:1:18 - error: invalid number')
+            assertEq(moduleRefused('export default 0B2;'), 'input.f.js:1:18 - error: invalid number')
+            assertEq(moduleRefused('export default 0b102;'), 'input.f.js:1:20 - error: invalid number')
+            assertEq(moduleRefused('export default 0b1e2;'), 'input.f.js:1:19 - error: invalid number')
+            assertEq(moduleRefused('export default 0b1.5;'), 'input.f.js:1:20 - error: unexpected `5`')
+            assertEq(moduleRefused('export default 0b1n2;'), 'input.f.js:1:20 - error: invalid number')
         },
     },
     // Hexadecimal literals, a number's and a `bigint`'s: read as the values
@@ -319,11 +319,11 @@ export const proof = {
         // what JavaScript refuses: no digit, a word or a digit against the
         // literal, and a fraction or a suffix where the literal has ended
         refused: () => {
-            assertEq(moduleRefused('export default 0x;'), 'input.f.js:1:18 - error: unexpected token')
-            assertEq(moduleRefused('export default 0xg;'), 'input.f.js:1:18 - error: unexpected token')
-            assertEq(moduleRefused('export default 0x1g;'), 'input.f.js:1:19 - error: unexpected token')
-            assertEq(moduleRefused('export default 0x1.5;'), 'input.f.js:1:20 - error: unexpected token')
-            assertEq(moduleRefused('export default 0x1n2;'), 'input.f.js:1:20 - error: unexpected token')
+            assertEq(moduleRefused('export default 0x;'), 'input.f.js:1:18 - error: invalid number')
+            assertEq(moduleRefused('export default 0xg;'), 'input.f.js:1:18 - error: invalid number')
+            assertEq(moduleRefused('export default 0x1g;'), 'input.f.js:1:19 - error: invalid number')
+            assertEq(moduleRefused('export default 0x1.5;'), 'input.f.js:1:20 - error: unexpected `5`')
+            assertEq(moduleRefused('export default 0x1n2;'), 'input.f.js:1:20 - error: invalid number')
         },
     },
     // What JSON cannot spell, refused wherever it sits — at the root, as an
@@ -333,14 +333,14 @@ export const proof = {
     // output exists to signal and a `.json` file cannot. `-0` is a JSON
     // number and stays one.
     jsonRefusals: {
-        undefinedRoot: () => { assertEq(jsonRefused('export default undefined;'), 'output.json - error: no JSON spelling for undefined') },
-        undefinedElement: () => { assertEq(jsonRefused('export default [1, undefined];'), 'output.json - error: no JSON spelling for undefined') },
-        undefinedMember: () => { assertEq(jsonRefused('export default {"a": undefined};'), 'output.json - error: no JSON spelling for undefined') },
-        bigintRoot: () => { assertEq(jsonRefused('export default 42n;'), 'output.json - error: no JSON spelling for 42n') },
-        bigintElement: () => { assertEq(jsonRefused('export default [42n];'), 'output.json - error: no JSON spelling for 42n') },
-        bigintMember: () => { assertEq(jsonRefused('export default {"a": 42n};'), 'output.json - error: no JSON spelling for 42n') },
-        nanElement: () => { assertEq(jsonRefused('export default [NaN];'), 'output.json - error: no JSON spelling for NaN') },
-        nanMember: () => { assertEq(jsonRefused('export default {"a": NaN};'), 'output.json - error: no JSON spelling for NaN') },
+        undefinedRoot: () => { assertEq(jsonRefused('export default undefined;'), 'output.json - error: the module has no `export default`, or it is `undefined`, which JSON cannot hold') },
+        undefinedElement: () => { assertEq(jsonRefused('export default [1, undefined];'), 'output.json - error: JSON cannot hold undefined; use `null`, or leave the property out') },
+        undefinedMember: () => { assertEq(jsonRefused('export default {"a": undefined};'), 'output.json - error: JSON cannot hold undefined; use `null`, or leave the property out') },
+        bigintRoot: () => { assertEq(jsonRefused('export default 42n;'), 'output.json - error: JSON cannot hold 42n; convert it with `Number(…)` or `String(…)`') },
+        bigintElement: () => { assertEq(jsonRefused('export default [42n];'), 'output.json - error: JSON cannot hold 42n; convert it with `Number(…)` or `String(…)`') },
+        bigintMember: () => { assertEq(jsonRefused('export default {"a": 42n};'), 'output.json - error: JSON cannot hold 42n; convert it with `Number(…)` or `String(…)`') },
+        nanElement: () => { assertEq(jsonRefused('export default [NaN];'), 'output.json - error: JSON cannot hold NaN; use `null` or a string') },
+        nanMember: () => { assertEq(jsonRefused('export default {"a": NaN};'), 'output.json - error: JSON cannot hold NaN; use `null` or a string') },
         // a shared node is no refusal: JSON denotes a tree, so the node is
         // written where each reference reaches it, as `JSON.stringify`
         // writes it, and two equal containers read back the same
@@ -352,19 +352,19 @@ export const proof = {
         // the whole tree is written once the first refusal is found: nothing
         // after it is reported, and nothing before it is written
         firstRefusal: () => {
-            assertEq(jsonRefused('export default [1, undefined, 2n];'), 'output.json - error: no JSON spelling for undefined')
+            assertEq(jsonRefused('export default [1, undefined, 2n];'), 'output.json - error: JSON cannot hold undefined; use `null`, or leave the property out')
             // and found over the graph, not over the tree it unfolds to: two
             // to the fortieth references reach the leaf here, and twenty-two
             // valid doublings before a refused sibling are not unfolded first
             const consts = generate(40, i => `const a${i + 1} = [a${i}, a${i}];`).join(' ')
-            assertEq(jsonRefused(`const a0 = [undefined]; ${consts} export default a40;`), 'output.json - error: no JSON spelling for undefined')
-            assertEq(jsonRefused(`const a0 = { x: [1, 2n] }; ${consts} export default { a: a40 };`), 'output.json - error: no JSON spelling for 2n')
+            assertEq(jsonRefused(`const a0 = [undefined]; ${consts} export default a40;`), 'output.json - error: JSON cannot hold undefined; use `null`, or leave the property out')
+            assertEq(jsonRefused(`const a0 = { x: [1, 2n] }; ${consts} export default { a: a40 };`), 'output.json - error: JSON cannot hold 2n; convert it with `Number(…)` or `String(…)`')
             const valid = generate(22, i => `const a${i + 1} = [a${i}, a${i}];`).join(' ')
-            assertEq(jsonRefused(`const a0 = [1]; ${valid} export default [a22, undefined];`), 'output.json - error: no JSON spelling for undefined')
+            assertEq(jsonRefused(`const a0 = [1]; ${valid} export default [a22, undefined];`), 'output.json - error: JSON cannot hold undefined; use `null`, or leave the property out')
             // the first in the reader's order, a leaf before a container
             // before the container's own
-            assertEq(jsonRefused('export default [undefined, [2n]];'), 'output.json - error: no JSON spelling for undefined')
-            assertEq(jsonRefused('export default [[2n], undefined];'), 'output.json - error: no JSON spelling for 2n')
+            assertEq(jsonRefused('export default [undefined, [2n]];'), 'output.json - error: JSON cannot hold undefined; use `null`, or leave the property out')
+            assertEq(jsonRefused('export default [[2n], undefined];'), 'output.json - error: JSON cannot hold 2n; convert it with `Number(…)` or `String(…)`')
         },
         // the DataJS output takes every one of them
         moduleOutput: () => {
@@ -443,10 +443,10 @@ export const proof = {
         refused: () => {
             assertEq(moduleRefused('export default String(1, 2);'), 'input.f.js:1:16 - error: String takes one argument')
             assertEq(moduleRefused('export default String(...[1]);'), 'input.f.js:1:16 - error: String takes one argument')
-            assertEq(moduleRefused('const String = 1; export default 2;'), 'input.f.js:1:7 - error: reserved word')
-            assertEq(moduleRefused('export default String;'), 'input.f.js:1:16 - error: reserved word')
-            assertEq(moduleRefused('export default String.fromCodePoint(65);'), 'input.f.js:1:16 - error: reserved word')
-            assertEq(moduleRefused('export default [1][String(0)];'), 'input.f.js:1:20 - error: computed key is not Number(...)')
+            assertEq(moduleRefused('const String = 1; export default 2;'), 'input.f.js:1:7 - error: `String` is a reserved name; choose another one')
+            assertEq(moduleRefused('export default String;'), 'input.f.js:1:16 - error: `String` is not a value here; write a function, `x => String(x)`')
+            assertEq(moduleRefused('export default String.fromCodePoint(65);'), 'input.f.js:1:16 - error: `String.fromCodePoint` is not supported; `String` supports fromCharCode')
+            assertEq(moduleRefused('export default [1][String(0)];'), 'input.f.js:1:20 - error: a computed key must be `Number(…)`: write `a[Number(i)]` for an index; for a string key use the `entry` helper (specification: property-access/entries)')
             // A property named String is an ordinary own property.
             assertEq(compileSource('export default { String: (x) => x + 1 }.String(2);')('output.json'), '3')
         },
@@ -749,8 +749,8 @@ export const proof = {
         // Double-quoted strings keep JSON's escape set; malformed
         // single-quoted hexadecimal escapes remain lexical errors.
         refused: () => {
-            assertEq(moduleRefused('export default "\\\'";'), 'input.f.js:1:16-21 - error: unexpected token')
-            assertEq(moduleRefused("export default '\\x4Z';"), 'input.f.js:1:16-23 - error: unexpected token')
+            assertEq(moduleRefused('export default "\\\'";'), 'input.f.js:1:16-21 - error: a string is not closed, or holds an escape that is not supported')
+            assertEq(moduleRefused("export default '\\x4Z';"), 'input.f.js:1:16-23 - error: a string is not closed, or holds an escape that is not supported')
         },
     },
     // Spread in an array literal and in a call's arguments
@@ -779,11 +779,11 @@ export const proof = {
         },
         // `...` before nothing, or before another `...`, is no item
         malformed: () => {
-            assertEq(moduleRefused('export default [...];'), 'input.f.js:1:20 - error: unexpected token')
-            assertEq(moduleRefused('export default [..., 1];'), 'input.f.js:1:20 - error: unexpected token')
-            assertEq(moduleRefused('export default [1, ...];'), 'input.f.js:1:23 - error: unexpected token')
-            assertEq(moduleRefused('export default [... ...[]];'), 'input.f.js:1:21 - error: unexpected token')
-            assertEq(moduleRefused('const f = (...a) => a; export default f(...);'), 'input.f.js:1:44 - error: unexpected token')
+            assertEq(moduleRefused('export default [...];'), 'input.f.js:1:20 - error: unexpected `]`')
+            assertEq(moduleRefused('export default [..., 1];'), 'input.f.js:1:20 - error: unexpected `,`')
+            assertEq(moduleRefused('export default [1, ...];'), 'input.f.js:1:23 - error: unexpected `]`')
+            assertEq(moduleRefused('export default [... ...[]];'), 'input.f.js:1:21 - error: unexpected `...`')
+            assertEq(moduleRefused('const f = (...a) => a; export default f(...);'), 'input.f.js:1:44 - error: unexpected `)`')
         },
         outputs: () => {
             assertEq(compileSource('const a = [1]; export default [...a];')('output.edag.data.js'), 'export default ["{}",[[":","default",["[]",[["...",["[]",[1]]]]]]]];')
@@ -857,8 +857,8 @@ export const proof = {
             assertEq(compileSource('export default { ...(() => 1) };')('output.json'), '{}')
             assertEq(compileSource('export default { ...(() => 1) };')('output.js'), 'export default {};')
             assertEq(compileSource('export default { ...(() => 1) };')('output.edag.data.js'), 'export default ["{}",[[":","default",["{}",[["...",["=>",0,[],1]]]]]]];')
-            assertEq(moduleRefused('export default { ... };'), 'input.f.js:1:22 - error: unexpected token')
-            assertEq(moduleRefused('export default { ...a: 1 };'), 'input.f.js:1:22 - error: unexpected token')
+            assertEq(moduleRefused('export default { ... };'), 'input.f.js:1:22 - error: unexpected `}`')
+            assertEq(moduleRefused('export default { ...a: 1 };'), 'input.f.js:1:22 - error: unexpected `:`')
         },
         outputs: () => {
             assertEq(compileSource('const o = { a: 1 }; export default { ...o };')('output.edag.data.js'), 'export default ["{}",[[":","default",["{}",[["...",["{}",[[":","a",1]]]]]]]]];')
@@ -971,7 +971,7 @@ export const proof = {
         assertEq(compileSource('export default () => { throw 1; };')('output.js'), 'export default ()=>{throw 1;};')
         assertEq(compileSource('export default (...a) => { const x = a[0]; throw [x, x]; };')('output.js'), 'export default (...$0)=>{throw (()=>{const $1=$0[0];return [$1,$1];})();};')
         assertEq(compileSource('export default () => { throw 1; };')('output.edag.data.js'), 'export default ["{}",[[":","default",["=>",0,[],["throw",1]]]]];')
-        assertEq(moduleRefused('export default () => { throw 1; };'), 'output.data.js - error: callable materialization requires a target compile/load boundary')
+        assertEq(moduleRefused('export default () => { throw 1; };'), 'output.data.js - error: a function cannot be written as data; export data only, or compile to `.js` to keep functions')
         assertEq(compileSource('throw "boom";')('output.js'), 'throw "boom";')
         // what a module throws is computed, and nothing else of it is written
         assertEq(compileSource('const a = []; throw 1;')('output.js'), 'throw 1;')

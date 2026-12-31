@@ -46,14 +46,21 @@ const convertible = /** @type {readonly unknown[]} */ ([
     { valueOf: () => undefined },
 ])
 
-/** {@link convertible} and the bigints, the operands of the operators. */
-const operands = [...convertible, ...values.filter(v => typeof v === 'bigint'), 2n, -7n, '7', '1e3', ' 12 ', 'x1']
+/**
+ * {@link convertible} and the bigints, the operands of the operators, with
+ * an object whose primitive is a bigint: a pair of bigints takes an
+ * operator's fast path, and that object its general one.
+ */
+const operands = [...convertible, ...values.filter(v => typeof v === 'bigint'), 2n, -7n, { valueOf: () => 3n }, '7', '1e3', ' 12 ', 'x1']
 
 /** Whether a value's primitive, a number preferred, is a string. @type {(v: unknown) => boolean} */
 const stringy = v => typeof toPrimitive(v, false) === 'string'
 
-/** Whether one of two values is a bigint and the other is not. @type {(x: unknown, y: unknown) => boolean} */
-const mixed = (x, y) => (typeof x === 'bigint') !== (typeof y === 'bigint')
+/** Whether a value's primitive, a number preferred, is a bigint. @type {(v: unknown) => boolean} */
+const big = v => typeof toPrimitive(v, false) === 'bigint'
+
+/** Whether the primitive of one of two values is a bigint and the other's is not. @type {(x: unknown, y: unknown) => boolean} */
+const mixed = (x, y) => big(x) !== big(y)
 
 /** Receivers of every kind but the nullish ones, for the member read. */
 const receivers = /** @type {readonly unknown[]} */ (['ab', '', '\u{1F600}', [10, 20], [], { a: 1, 0: 'z', '1.5': 'f', length: 3, '1e+21': 'e' }, {}, f, 5, true, 1n])
@@ -227,7 +234,7 @@ export const proof = {
     // `bitwiseNot` is `~`, a bigint's too.
     bits: () => {
         for (const [x, y] of pairs(operands)) {
-            if (typeof x !== 'bigint' && typeof y !== 'bigint') {
+            if (!big(x) && !big(y)) {
                 assert(Object.is(unsignedShiftRight(x, y), /** @type {any} */ (x) >>> /** @type {any} */ (y)), `${String(x)} ${String(y)}`)
             }
         }

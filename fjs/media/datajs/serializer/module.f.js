@@ -467,13 +467,13 @@ const tryTreeSerialize = leaf => key => value => mapOk(
 
 /**
  * Why a value cannot be written as JSON. The wording names the thing JSON
- * has no spelling for, because that is the whole reason: nothing here is
+ * cannot hold, because that is the whole reason: nothing here is
  * malformed, and the same value writes as a DataJS document without
- * complaint.
+ * complaint. `instead` is what a program can write in its place.
  *
- * @type {(what: string) => Result<never, string>}
+ * @type {(what: string, instead: string) => Result<never, string>}
  */
-const noJson = what => error(`no JSON spelling for ${what}`)
+const noJson = (what, instead) => error(`JSON cannot hold ${what}; ${instead}`)
 
 /**
  * A leaf in JSON, or the refusal. `undefined`, a bigint and the three
@@ -490,9 +490,9 @@ const jsonLeaf = value => {
     switch (typeof value) {
         case 'boolean': { return ok(boolSerialize(value)) }
         case 'string': { return ok(stringSerialize(value)) }
-        case 'number': { return Number.isFinite(value) ? ok(numberSerialize(value)) : noJson(`${value}`) }
-        case 'bigint': { return noJson(`${value}n`) }
-        case 'undefined': { return noJson('undefined') }
+        case 'number': { return Number.isFinite(value) ? ok(numberSerialize(value)) : noJson(`${value}`, 'use `null` or a string') }
+        case 'bigint': { return noJson(`${value}n`, 'convert it with `Number(…)` or `String(…)`') }
+        case 'undefined': { return noJson('undefined', 'use `null`, or leave the property out') }
         default: { return ok(nullSerialize) }
     }
 }

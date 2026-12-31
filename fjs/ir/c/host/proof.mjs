@@ -21,7 +21,7 @@
 import { strict as assert } from 'node:assert'
 import { spawnSync } from 'node:child_process'
 import { chmodSync, closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { tmpdir, userInfo } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -135,7 +135,7 @@ const shorts = ['', 'a', '\u00e9\u4e2d', 'abc', 'abcd', 'abcde', 'abcdef', 'abcd
 })
 
 /** The host's files beside `host.c` of a CLI program. @type {readonly string[]} */
-const cli = ['effects.c', 'copies.c', 'main.c']
+const cli = ['host.c', 'effects.c', 'copies.c', 'image.c', 'main.c']
 
 /** The runtime that a program lowers over, L1 lowered in it, as the benchmark's programs are. */
 const runtimeOf = () => {
@@ -145,10 +145,10 @@ const runtimeOf = () => {
     return { ...l1Runtime(errors), l1: assertOk(lower(l1Whole, l1Runtime(errors))(l1.fast, l1.imports)), paged: true, copies: true }
 }
 
-/** The module of the text `text`, lowered over the runtime as the benchmark's programs are. @type {(text: string) => import('../../pipeline/types.ts').Ready} */
-const program = text => {
+/** The module of the text `text`, lowered over the runtime as the benchmark's programs are, with the strings of the name. @type {(text: string, strings?: 'stock' | 'narrow') => import('../../pipeline/types.ts').Ready} */
+const program = (text, strings = 'stock') => {
     const { fast, imports } = assertOk(sourceOf(text))
-    return assertOk(readyC(assertOk(lower({}, runtimeOf())(fast, imports))))
+    return assertOk(readyC(assertOk(lower({}, { ...runtimeOf(), strings })(fast, imports))))
 }
 
 /** The program of the module file `path` and what it imports, as compiler-wasm.mjs lowers the compiler. @type {(path: string) => Promise<import('../../pipeline/types.ts').Ready>} */
@@ -176,6 +176,8 @@ const tree = dir => {
     rmSync(join(dir, 'work'), { recursive: true, force: true })
     mkdirSync(join(dir, 'work', 'd', 'sub'), { recursive: true })
     writeFileSync(join(dir, 'work', 'in.txt'), 'first line\nsecond\nthird\n')
+    // directories whose order by their names is not that of the paths below them
+    for (const name of ['e', 'e!', 'sub/deep']) { mkdirSync(join(dir, 'work', 'd', name)); writeFileSync(join(dir, 'work', 'd', name, 'in.txt'), '') }
     // names that are no UTF-8, which Linux takes: a sequence cut short, a surrogate, an overlong form and a stray byte
     const bytes = process.platform === 'linux' ? [[0xe2, 0x82], [0xf0, 0x9f, 0x98, 0x61], [0xed, 0xa0, 0x80], [0xc0, 0x80], [0xf4, 0x90, 0x80, 0x80], [0xff, 0x62]] : []
     for (const name of bytes) { writeFileSync(Buffer.concat([Buffer.from(join(dir, 'work', 'd', 'x')), Buffer.from(name)]), '') }
@@ -314,6 +316,45 @@ const callDriver = [
     '',
 ].join('\n')
 
+/** A program that answers the string that it is given. */
+const echoing = ['/** @type {(x: any) => any} */', 'export const echo = x => x', ''].join('\n')
+
+/**
+ * A driver with the host in it, whose `host_units` is moved by `shift`
+ * bytes: for each shift but those of the two widths, a string that the host
+ * reads, one of no units among them, and one that it writes, and each is
+ * refused; and a written one that says units of one byte.
+ */
+const forgedDriver = [
+    '#include "program.h"',
+    'static uint32_t shift;',
+    'static uint32_t forged(uint64_t s) { return fjsx_any_2e_host_5f_units(s) + shift; }',
+    '#define fjsx_any_2e_host_5f_units forged',
+    '#include "host.c"',
+    'static sigjmp_buf top;',
+    'int main(void) {',
+    '    static const uint16_t units[] = { 97, 98, 99, 100, 101, 102, 103, 104, 105, 0x100 };',
+    '    static uint64_t v[2];',
+    '    static uint32_t at, k;',
+    '    fjs_catch = &top;',
+    '    fjs_start();',
+    '    fjs_init();',
+    '    v[0] = fjs_string(units, 10);',
+    '    v[1] = fjs_string(units, 0);',
+    '    for (at = 1; at < 8; at++) {',
+    '        for (k = 0; k < 4; k++) {',
+    '            shift = at;',
+    '            if (sigsetjmp(top, 1) != 0) { printf("%u %u: %s\\n", at, k, fjs_trap_reason); continue; }',
+    '            if (k < 2) { uint16_t buffer[8]; fjshost_text t; fjs_units(v[k], buffer, &t); }',
+    '            else { fjs_string(units, k == 2 ? 10 : 0); }',
+    '            printf("%u %u: taken\\n", at, k);',
+    '        }',
+    '    }',
+    '    return 0;',
+    '}',
+    '',
+].join('\n')
+
 /** Exports that are values: one that the program computes, and a function with a rest parameter. */
 const valued = [
     'const twice = x => x + x',
@@ -344,8 +385,8 @@ const valuedDriver = [
 ].join('\n')
 
 /**
- * Builds `checked` with the host, the C files `mains` written beside it and
- * the host's files `parts`, by each compiler, in a directory of its own, and
+ * Builds `checked` with the C files `mains` written beside it and the
+ * host's files `parts`, `host.c` among them where no main has it in itself, by each compiler, in a directory of its own, and
  * answers what `f` answers of each program and the directory, which is then
  * removed.
  *
@@ -361,7 +402,7 @@ const builds = (checked, mains, parts, f) => {
         return compilers.map(cc => {
             const exe = join(dir, cc)
             /** @type {readonly string[]} */
-            const files = [join(dir, 'program.c'), ...['host.c', ...parts].map(x => join(host, x)), ...mains.map(([name]) => join(dir, name))]
+            const files = [join(dir, 'program.c'), ...parts.map(x => join(host, x)), ...mains.map(([name]) => join(dir, name))]
             const built = spawnSync(cc, ['-std=gnu11', '-O2', '-ffp-contract=off', ...warnings(cc), `-I${dir}`, `-I${host}`, ...files, '-o', exe, '-lm', '-lpthread'], { encoding: 'utf8' })
             assert.equal(built.status, 0, built.stderr)
             return f(exe, dir, cc)
@@ -371,8 +412,8 @@ const builds = (checked, mains, parts, f) => {
     }
 }
 
-/** What each build of `checked` with the host and `main` writes. @type {(checked: import('../../pipeline/types.ts').Ready, main: string) => readonly string[]} */
-const runs = (checked, main) => builds(checked, [['main.c', main]], [], exe => {
+/** What each build of `checked` with the host and `main` writes. @type {(checked: import('../../pipeline/types.ts').Ready, main: string, parts?: readonly string[]) => readonly string[]} */
+const runs = (checked, main, parts = ['host.c']) => builds(checked, [['main.c', main]], parts, exe => {
     const ran = spawnSync(exe, [], { encoding: 'utf8' })
     assert.equal(ran.status, 0, ran.stderr)
     return ran.stdout
@@ -433,16 +474,27 @@ export const proof = {
         const checked = await programOf(fileURLToPath(path))
         builds(checked, [], cli, (exe, dir, cc) => {
             const work = join(dir, 'work')
+            // links to nothing, to themselves and to directories, one of them the link's own, into which a recursive `readdir` goes until the system refuses
             const links = () => {
                 tree(dir)
-                for (const [name, target] of [['loop', 'loop'], ['gone', 'missing'], ['link', 'd']]) { symlinkSync(target, join(work, name)) }
+                for (const name of ['c', 'h']) { mkdirSync(join(work, name)) }
+                for (const [name, target] of [['loop', 'loop'], ['gone', 'missing'], ['link', 'd'], ['c/up', '.'], ['h/to', '../d']]) { symlinkSync(target, join(work, name)) }
+                // names that are no UTF-8, which Node lists below as it does any other; macOS makes no such file
+                if (process.platform === 'linux') {
+                    const odd = Buffer.concat([Buffer.from(join(work, 'odd', 'in-')), Buffer.from([0xff])])
+                    mkdirSync(odd, { recursive: true })
+                    writeFileSync(Buffer.concat([odd, Buffer.from('/x')]), '')
+                }
             }
             // a directory that a user may list and not search, so no entry's own metadata is read
             const listed = join(work, 'd')
             // a device that is full, which a read never ends of
             const full = existsSync('/dev/full') ? /** @type {const} */ ([['writeFile', '/dev/full'], ['writeUtf8File', '/dev/full'], ['writeBytes', '/dev/full']]) : []
+            const recursive = /** @type {const} */ (['readdir recursive', 'd', '.', './d/', 'd/../d', 'd/sub', 'd/sub/deep', 'none', 'in.txt', 'loop', 'link', 'odd', ''])
+            const renamed = /** @type {const} */ (['rename', 'none', 'in.txt/x', 'd', 'd/sub', 'in.txt', 'd/e', 'loop', 'gone', 'link/a.txt', '', 'n'.repeat(300)])
+            const made = /** @type {const} */ (['new', 'new', 'd', 'd/new', 'loop', 'gone', 'link', 'in.txt/x'])
             const removed = /** @type {const} */ (['rm', 'd', '', 'in.txt/', 'in.txt/x', 'none', 'link', 'link/', 'loop', 'loop/x', 'n'.repeat(300), '.', 'in.txt'])
-            for (const [mode, args] of /** @type {const} */ ([[0o755, ['all', ...failingPaths]], [0o755, removed], ...full.map(x => /** @type {const} */ ([0o755, x])), [0o444, ['readdir', 'd', '.']]])) {
+            for (const [mode, args] of /** @type {const} */ ([[0o755, ['all', ...failingPaths]], [0o755, removed], [0o755, recursive], [0, ['readdir recursive', 'h', 'h/', './h/.']], [0o755, renamed], [0o755, ['writeExclusive', ...made]], [0o755, ['createExclusive', ...made]], [0o755, ['now', '']], [0o755, ['randomInt', '']], ...full.map(x => /** @type {const} */ ([0o755, x])), [0o444, ['readdir', 'd', '.']]])) {
                 links()
                 chmodSync(listed, mode)
                 const [status, out, err] = onNode(path, args, work)
@@ -470,14 +522,50 @@ export const proof = {
             'int close(int fd) { (void)fd; errno = EIO; return -1; }',
             '',
         ].join('\n')
-        const names = /** @type {const} */ (['readdir', 'writeFile', 'writeBytes', 'readFile', 'readWhole', 'writeUtf8File'])
+        const names = /** @type {const} */ (['readdir', 'writeFile', 'writeBytes', 'readFile', 'readBytes', 'readWhole', 'writeUtf8File', 'writeExclusive', 'createExclusive'])
         builds(checked, [['faults.c', faults]], cli, (exe, dir, cc) => {
             for (const name of names) {
-                const ran = spawnSync(exe, [name, name === 'readdir' ? '.' : 'out'], { encoding: 'utf8', cwd: dir })
+                // an exclusive one takes a name that is not there
+                const ran = spawnSync(exe, [name, name === 'readdir' ? '.' : name.endsWith('Exclusive') ? `${cc}.${name}` : 'out'], { encoding: 'utf8', cwd: dir })
                 const call = name === 'readdir' ? "scandir '.'" : 'close'
                 assert.deepEqual([ran.status, ran.stdout, ran.stderr], [0, `${name} EIO: EIO: i/o error, ${call}\n`, ''], cc)
                 // a write of a text that fails leaves no file
                 if (name === 'writeUtf8File') { assert.equal(existsSync(join(dir, 'out')), false, cc) }
+            }
+        })
+    },
+    // `writeExclusive` holds its chunks in their order, and one that fails leaves no file, as a limit of no bytes makes it.
+    exclusive: async () => {
+        if (compilers.length === 0) { return }
+        const checked = await programOf(fileURLToPath(new URL('./failures.f.js', import.meta.url).href))
+        builds(checked, [], cli, (exe, dir, cc) => {
+            const [whole, none] = [`${cc}.whole`, `${cc}.none`]
+            assert.equal(spawnSync(exe, ['writeExclusive', whole], { encoding: 'utf8', cwd: dir }).stdout, 'writeExclusive ok\n', cc)
+            assert.equal(readFileSync(join(dir, whole), 'utf8'), 'xyz', cc)
+            const ran = spawnSync('sh', ['-c', 'trap "" XFSZ; ulimit -f 0; exec "$0" writeExclusive "$1"', exe, none], { encoding: 'utf8', cwd: dir })
+            assert.deepEqual([ran.status, ran.stdout, ran.stderr], [0, 'writeExclusive EFBIG: EFBIG: file too large, write\n', ''], cc)
+            assert.equal(existsSync(join(dir, none)), false, cc)
+        })
+    },
+    // What a function throws comes back from `sandbox` and `catch` while the other steps keep their values, and children start, end and fail to start, as Node has it.
+    caught: async () => {
+        if (compilers.length === 0) { return }
+        const path = new URL('./caught.f.js', import.meta.url).href
+        const checked = await programOf(fileURLToPath(path))
+        builds(checked, [], cli, (exe, dir, cc) => {
+            const ran = spawnSync(exe, [], { encoding: 'utf8', cwd: dir })
+            assert.deepEqual([ran.status, ran.stdout, ran.stderr], onNode(path, [], dir), cc)
+        })
+    },
+    // The home directory is `HOME`, an empty one too, with each backslash a slash, or else the system's, as Node has it.
+    home: async () => {
+        if (compilers.length === 0) { return }
+        const checked = await programOf(fileURLToPath(new URL('./failures.f.js', import.meta.url).href))
+        const { HOME: _, ...rest } = process.env
+        builds(checked, [], cli, (exe, _, cc) => {
+            for (const [env, home] of /** @type {const} */ ([[{ HOME: '/a\\b/' }, '/a/b/'], [{ HOME: '' }, ''], [{}, userInfo().homedir]])) {
+                const ran = spawnSync(exe, ['homedir', ''], { encoding: 'utf8', env: { ...rest, ...env } })
+                assert.deepEqual([ran.status, ran.stdout], [0, `homedir ok ${home}\n`], cc)
             }
         })
     },
@@ -591,8 +679,8 @@ export const proof = {
         builds(one, [], cli, (exe, dir, cc) => {
             tree(dir)
             const cwd = join(dir, 'work')
-            const commands = /** @type {const} */ (['readFile', 'readWhole', 'readdir', 'writeFile', 'writeUtf8File', 'writeBytes', 'mkdir', 'resolveFileModule']).map(x => [x, x === 'readdir' ? 'd@x' : 'in.txt@x'])
-            for (const args of [...commands, ['write', 'stdout@x'], ['resolveFileModule', './in.txt', 'file:///@x']]) {
+            const commands = /** @type {const} */ (['readFile', 'readWhole', 'readdir', 'writeFile', 'writeUtf8File', 'writeBytes', 'mkdir', 'resolveFileModule', 'rename', 'access', 'stat', 'readBytes', 'createExclusive', 'writeExclusive']).map(x => [x, x === 'readdir' ? 'd@x' : 'in.txt@x'])
+            for (const args of [...commands, ['write', 'stdout@x'], ['rename', 'in.txt', 'x@y'], ['resolveFileModule', './in.txt', 'file:///@x']]) {
                 const ran = spawnSync(exe, args, { encoding: 'utf8', cwd })
                 assert.deepEqual([ran.status, ran.stdout, ran.stderr], [1, '', 'fjs: trap: effects: a string with a null character, which the C host does not take\n'], `${cc} ${args.join(' ')}`)
             }
@@ -613,6 +701,60 @@ export const proof = {
             assert.deepEqual([ran.status, ran.stderr], [134, 'fjs: stack overflow; FJS_STACK_MIB sets the stack\'s size\n'], cc)
         })
     },
+    // Units at an address that tells no width are refused before the host reads or writes there, where the string has
+    // none too, and so is a string to write whose address says units of one byte. A shift of 4 is that of the other
+    // width, which a reader takes: the address is what tells.
+    forged: () => {
+        if (compilers.length === 0) { return }
+        const [none, narrow] = /** @type {const} */ (['host: units at an address that tells no width', 'host: an admitted string whose units are not of two bytes'])
+        const expected = [1, 2, 3, 4, 5, 6, 7].flatMap(at => [0, 1, 2, 3].map(k => `${at} ${k}: ${at !== 4 ? none : k < 2 ? 'taken' : narrow}\n`)).join('')
+        for (const out of runs(program(echoing), forgedDriver, [])) { assert.equal(out, expected) }
+    },
+    // A program that keeps its constants starts with them as its file has them, and one whose constants throw keeps none.
+    image: () => {
+        if (compilers.length === 0 || process.platform !== 'linux') { return }
+        const kept = program([
+            '/** @type {(n: number) => string} */',
+            "const text = n => n === 0 ? '' : 'constant ' + text(n - 1)",
+            'const held = [text(3), { power: 3n ** 100n, f: x => x + text(1) }]',
+            '/** @type {(o: any) => any} */',
+            "export const main = o => ({ command: 'writeUtf8File', payload: ['out', [held[0], held[1].f(held[1].power), ...o.args].join()], continuation: r => () => ['ok', 0] })",
+            '',
+        ].join('\n'))
+        const expected = `constant constant constant ,${3n ** 100n}constant ,x`
+        builds(kept, [], cli, (exe, dir, cc) => {
+            const image = join(dir, `${cc}.image`)
+            /** @type {(file: string) => readonly [number | null, string, string]} */
+            const ran = file => {
+                const out = join(dir, 'out')
+                rmSync(out, { force: true })
+                const { status, stderr } = spawnSync(file, ['x'], { encoding: 'utf8', cwd: dir })
+                return [status, existsSync(out) ? readFileSync(out, 'utf8') : '', stderr]
+            }
+            assert.deepEqual(ran(exe), [0, expected, ''], cc)
+            /** @type {(from: string, to: string) => number | null} */
+            const keep = (from, to) => spawnSync(from, [], { env: { ...process.env, FJS_IMAGE: to } }).status
+            assert.equal(keep(exe, image), 0, cc)
+            assert.deepEqual(ran(image), [0, expected, ''], cc)
+            // the constants are the file's: other bytes there are another constant
+            const bytes = readFileSync(image)
+            const units = Buffer.from('constant constant constant ', 'utf16le')
+            const at = bytes.lastIndexOf(units)
+            assert.ok(at > readFileSync(exe).length, cc)
+            Buffer.from('CONSTANT', 'utf16le').copy(bytes, at)
+            writeFileSync(`${image}.other`, bytes, { mode: 0o755 })
+            assert.deepEqual(ran(`${image}.other`), [0, expected.replace('constant', 'CONSTANT'), ''], cc)
+            // a file cut short has no image, and makes its constants
+            writeFileSync(`${image}.cut`, readFileSync(image).subarray(0, -1), { mode: 0o755 })
+            assert.deepEqual(ran(`${image}.cut`), [0, expected, ''], cc)
+            assert.equal(keep(exe, join(dir, 'none', 'x')), 1, cc)
+        })
+        const throws = program(`${throwing}export const main = o => () => ['ok', 0]\n`)
+        builds(throws, [], cli, (exe, dir, cc) => {
+            const { status } = spawnSync(exe, [], { env: { ...process.env, FJS_IMAGE: join(dir, 'image') } })
+            assert.deepEqual([status, existsSync(join(dir, 'image'))], [1, false], cc)
+        })
+    },
     // What a module constant throws while `fjs_init` runs is the value, as Node's import throws it, not a bare trap.
     initThrow: () => {
         if (compilers.length === 0) { return }
@@ -625,10 +767,13 @@ export const proof = {
         if (compilers.length === 0) { return }
         for (const out of runs(program(valued), valuedDriver)) { assert.equal(out, `${written('abab')}\n${written(3)}\n`) }
     },
-    // The recover after a throw keeps a value of the heap that the call threw, and the program runs on.
+    // The recover after a throw keeps a value of the heap that the call threw, and the program runs on. The host
+    // writes the value, a string whose units it reads two bytes each, or one byte each of a narrow one.
     callThrow: () => {
         if (compilers.length === 0) { return }
         const once = `${written('abcdefghijklmn')}\n${written('klmnopqrstuvwxyz')}\n`
-        for (const out of runs(program(throwingCall), callDriver)) { assert.equal(out, `${once}${once}`) }
+        for (const strings of /** @type {const} */ (['stock', 'narrow'])) {
+            for (const out of runs(program(throwingCall, strings), callDriver)) { assert.equal(out, `${once}${once}`, strings) }
+        }
     },
 }

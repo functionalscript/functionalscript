@@ -43,7 +43,9 @@
  *   bigint is the nearest number, ties to even, of its top 64 bits with
  *   every lower bit as a sticky bit. `bigintToString` writes a string of
  *   the IR: a short box of 2 units at most, and otherwise a long string's
- *   block, whose digits are the remainders of dividing by `10^9` in place.
+ *   block, whose digits are the remainders of dividing in place by `10^9`,
+ *   or by the largest power of another radix that a limb holds; of a radix
+ *   that is a power of two, each digit is read from its bits.
  *   `stringToBigInt`, which makes each bigint literal at start-up, reads a
  *   decimal text of 15 digits at most into a short bigint, and a longer
  *   one nine digits at a time into limbs, so literals are bigints of the
@@ -58,13 +60,13 @@
  *
  * @module
  *
- * @import { Fn, Interface, Term } from '../../types.ts'
+ * @import { Fn, Interface, Term, Type } from '../../types.ts'
  * @import { StringRep } from '../string/types.ts'
  */
 
 import { l0, string } from '../../l0/module.f.js'
 import {
-    abs, add, and, bool, call, canon, cast, codeUnit, code_unit_of, div, eq, extractsCodeUnits, f64, false_, float, fn, from_bits, if_, int, let_, lit, loop, lt, le, make, misuse, mul, n, ne, neg, never, next, only, or, own, rem, seal, shl, shr, sub, to_bits, true_, trunc_sat, u, unseal, xor,
+    abs, add, and, bool, call, canon, cast, codeUnit, code_unit_of, div, eq, extractsCodeUnits, f64, false_, float, fn, from_bits, hint, if_, int, let_, lit, loop, lt, le, make, misuse, mul, n, ne, neg, never, next, only, or, own, rem, seal, shl, shr, sub, to_bits, true_, trunc_sat, u, unseal, xor,
 } from '../../module.f.js'
 import { any } from '../any/module.f.js'
 import { KIND, REF_TAG, SHORT_BIGINT, SHORT_MOST, isShortBigintTerm } from '../box/module.f.js'
@@ -269,8 +271,8 @@ const LIMB = /** @type {const} */ (0xFFFF_FFFFn)
 /** The bits of one word. */
 const ONES = /** @type {const} */ (0xFFFF_FFFF_FFFF_FFFFn)
 
-/** A count of chunks of nine digits of a bigint of {@link limbs}: `c + c / 8 + 2` at most. */
-const chunks = int(0n, LIMBS_MOST + 1n + (LIMBS_MOST + 1n) / 8n + 2n)
+/** A count of chunks of digits of a bigint of {@link limbs}: `c + c / 4 + 2` at most. */
+const chunks = int(0n, LIMBS_MOST + 1n + (LIMBS_MOST + 1n) / 4n + 2n)
 
 /** A chunk of nine decimal digits: the largest power of 10 below a limb. */
 const TEN9 = /** @type {const} */ (1_000_000_000n)
@@ -284,6 +286,36 @@ const digitUnit = d => add(n(0x30n), d)
 
 /** A decimal digit branded as a `CodeUnit` for String short-box packs. @type {(d: Term) => Term} */
 const digitCodeUnit = d => call('self', 'digit_unit', [d])
+
+/** A radix of a bigint's text. */
+const radixType = int(2n, 36n)
+
+/** A digit of a {@link radixType}. */
+const radixDigit = int(0n, 35n)
+
+/** The unit of the digit `d` of a radix, a term that is read twice. @type {(d: Term) => Term} */
+const radixUnit = d => if_(lt(d, n(10n)), add(n(0x30n), d), add(n(0x57n), d))
+
+/** The most digits of a limb, which radix 2 takes. */
+const LIMB_DIGITS = /** @type {const} */ (32n)
+
+/**
+ * The count of the digits of `x` in the radix `radix`, 1 of 0, which is `most`
+ * at most.
+ *
+ * @type {(radix: Term, most: bigint, x: Term) => Term}
+ */
+const digitCount = (radix, most, x) => loop('dd', [['dv', u(32), x], ['dn', int(1n, most), n(1n)]], (v, k) =>
+    if_(lt(v, radix), k, if_(lt(k, n(most)), next('dd', [['dv', div(v, radix)], ['dn', add(k, n(1n))]]), misuse('not a value'))))
+
+/**
+ * The string of one unit or two, a short box, as NaNVM makes one: `u1`, after
+ * `u0` where `len` is 2, both branded.
+ *
+ * @type {(len: Term, u0: Term, u1: Term) => Term}
+ */
+const shortText = (len, u0, u1) => if_(eq(len, n(1n)), seal(string, or(n(ONE_UNIT), shl(u1, n(8n)))),
+    seal(string, or(or(n(TWO_UNITS), shl(u0, n(8n))), shl(u1, n(24n)))))
 
 /** Zero, a short bigint. */
 const zero = seal(bigint, n(SHORT_BIGINT))
@@ -302,6 +334,42 @@ const limbsOf = (p, i) => call('Memory', 'load64', [limbAt(p, i)])
 
 /** The two limbs `i` and `i + 1` of the block at `p` written as the word `v`. @type {(p: Term, i: Term, v: Term) => Term} */
 const setLimbs = (p, i, v) => call('Memory', 'store64', [limbAt(p, i), v])
+
+/**
+ * The limb `i` of a bigint of the IR's magnitude, of its bits and its
+ * address, where `i` is below its count, which is not checked: of a long one
+ * the load alone, with no call.
+ *
+ * @type {(b: Term, p: Term, i: Term) => Term}
+ */
+const limbWithin = (b, p, i) => if_(eq(p, n(0n)), call('self', 'big_limb', [b, p, i]), limbOf(p, i))
+
+/** {@link limbWithin} where `i` is below the count `c`, and else 0. @type {(b: Term, p: Term, c: Term, i: Term) => Term} */
+const limbOrZero = (b, p, c, i) => if_(lt(i, c), limbWithin(b, p, i), n(0n))
+
+/**
+ * `x - y - down` of two limbs and a borrow, 0 or 1, and `2^32`, so that it is
+ * never negative: its low half is the limb of the difference, and
+ * {@link borrowOf} the next borrow. No branch chooses, as a borrow is as
+ * likely as not and a processor guesses it wrong half the time.
+ *
+ * @type {(x: Term, y: Term, down: Term) => Term}
+ */
+const lessLimb = (x, y, down) => sub(sub(add(x, n(LIMB + 1n)), y), down)
+
+/** The borrow, 0 or 1, that {@link lessLimb} answered with its limb. @type {(d: Term) => Term} */
+const borrowOf = d => sub(n(1n), shr(d, n(32n)))
+
+/**
+ * The zero bits above the top bit of a limb `v`, which is not 0: 31 less the
+ * exponent of `v` as a number, whose bias of 1023 is -1 in the low 5 bits.
+ *
+ * @type {(v: Term) => Term}
+ */
+const zerosAbove = v => sub(n(31n), and(add(shr(to_bits(float(v)), n(52n)), n(1n)), n(31n)))
+
+/** What `big_quotient` answers where it finds no quotient. */
+const NO_QUOTIENT = LIMB + 1n
 
 /** The words of two limbs that `c` limbs take. @type {(c: Term) => Term} */
 const wordsIn = c => shr(add(c, n(1n)), n(1n))
@@ -440,6 +508,67 @@ const digitOf = c => let_('dc', c, u_ => if_(lt(u_, n(0x30n)), n(16n), if_(le(u_
 const lessOf = (o, swapped) => let_('lo', o, x => if_(eq(x, n(2n)), lit(f64, -1), if_(eq(x, n(swapped ? 1n : -1n)), lit(f64, 1), lit(f64, 0))))
 
 /**
+ * The `k` lowest digits of `x` in the radix `radix`, `most` at most, written
+ * as the units before the unit `i` of the long string's block at `q`, the last
+ * digit last, padded with zeros: the index of the first unit written. `unitOf`
+ * makes a digit's unit.
+ *
+ * @type {(rep: StringRep, radix: Term, most: bigint, unitOf: (d: Term) => Term, q: Term, i: Term, x: Term, k: Term) => Term}
+ */
+const digitsPut = (rep, radix, most, unitOf, q, i, x, k) =>
+    loop('dp', [['pi', u(32), i], ['px', u(32), x], ['pk', int(0n, most), k]], (pi, px, pk) => if_(lt(n(0n), pk),
+        if_(lt(n(0n), pi), let_('pj', sub(pi, n(1n)), j => let_('pd', rem(px, radix), d =>
+            let_('pw', rep.store(rep.unitAt(q, j), unitOf(d)), () =>
+                next('dp', [['pi', j], ['px', div(px, radix)], ['pk', sub(pk, n(1n))]])))),
+            misuse('not a value')),
+        pi))
+
+/**
+ * The text of a bigint of the IR's bits `b`, of one limb or more and 3 units or
+ * more: its magnitude divided by `chunk` in place in a copy, the remainders,
+ * each a `rest`, the chunks of `per` digits, lowest first, kept as the limbs of
+ * a second block, then written into a new string from its end. `count` counts
+ * the digits of the top chunk, and `put` writes a chunk's before a unit, as
+ * {@link digitsPut} does.
+ *
+ * @type {(rep: StringRep, block: (b: Term) => Term, digits: {
+ *     readonly chunk: Term
+ *     readonly rest: Type
+ *     readonly per: Term
+ *     readonly count: (x: Term) => Term
+ *     readonly put: (q: Term, i: Term, x: Term, k: Term) => Term
+ * }, b: Term) => Term}
+ */
+const dividedText = (rep, block, { chunk, rest, per, count, put }, b) => let_('gp', call('self', 'big_at', [b]), p => let_('gc', call('self', 'big_count', [b, p]), c =>
+    let_('gw', call('self', 'big_alloc', [c]), w => let_('gwp', addressOf(block)(w), pw =>
+        let_('gcopy', loop('gcp', [['gi', u(32), n(0n)]], i => if_(lt(i, c),
+            let_('gcs', setLimb(pw, i, call('self', 'big_limb', [b, p, i])), () => next('gcp', [['gi', add(i, n(1n))]])),
+            make([]))), () =>
+            // a chunk takes over 27.5 bits (24^6 is the least), so `c + c / 4 + 2` of them hold `c` limbs, in a block of
+            // the type of a long bigint, past NaNVM's limit, which the lifetime pass drops as it drops one
+            let_('gsize', add(add(c, shr(c, n(2n))), n(2n)), size =>
+            let_('gch', seal(bigint, or(n(IR_BIGINT), call('Heap', 'alloc', [n(bigintType), add(n(8n), shl(shr(add(size, n(1n)), n(1n)), n(3n)))]))), ch =>
+            let_('gchp', addressOf(block)(ch), pc =>
+                let_('gk', loop('chunks', [['gt', limbs, c], ['gn', chunks, n(0n)]], (t, k) => if_(eq(t, n(0n)), k,
+                    let_('grem', loop('gdiv', [['gd', limbs, t], ['gr', rest, n(0n)]], (i, r) => if_(lt(n(0n), i),
+                        let_('gj', sub(i, n(1n)), j => let_('gx', or(shl(r, n(32n)), limbOf(pw, j)), x =>
+                            let_('gq', setLimb(pw, j, and(div(x, chunk), n(LIMB))), () => next('gdiv', [['gd', j], ['gr', rem(x, chunk)]])))),
+                        r)), r =>
+                        if_(lt(k, size),
+                            let_('gput', setLimb(pc, k, r), () =>
+                                next('chunks', [['gt', if_(eq(limbOf(pw, sub(t, n(1n))), n(0n)), sub(t, n(1n)), t)], ['gn', add(k, n(1n))]])),
+                            misuse('not a value'))))), k =>
+                    if_(lt(k, n(1n)), misuse('not a value'),
+                        let_('gtop', limbOf(pc, sub(k, n(1n))), top => let_('gtd', count(top), d =>
+                            let_('gs', call('self', 'big_sign', [b, p]), s =>
+                                let_('glen', add(add(mul(sub(k, n(1n)), per), d), s), len => if_(lt(len, n(3n)), misuse('not a value'),
+                                    let_('gr', call('self', 'dec_string', [len]), r => let_('gq', rep.writable(r), q =>
+                                        let_('gall', loop('gwrite', [['wj', chunks, n(0n)], ['wi', u(32), len]], (j, i) => if_(lt(j, sub(k, n(1n))),
+                                            next('gwrite', [['wj', add(j, n(1n))], ['wi', put(q, i, limbOf(pc, j), per)]]),
+                                            put(q, i, top, d))), () =>
+                                            let_('gneg', if_(eq(s, n(1n)), rep.store(rep.unitAt(q, n(0n)), n(0x2Dn)), make([])), () => r)))))))))))))))))))
+
+/**
  * The functions that Any's module defines for bigints, of the
  * representation `rep` of a long string, which the decimal text of a
  * bigint is written in, and of the box check `block`: the scratch and limb
@@ -453,15 +582,15 @@ export const functionsOf = rep => (block, thrown) => [
     // A row's throw of the error text `v`, a string of the IR.
     ['bigint_throw', fn([own('v', string)], never, thrown)],
     // The address of a bigint of the IR's block, or 0 of a short one.
-    ['big_at', fn([['b', u(64)]], u(32), b => if_(isShortBigintTerm(b), n(0n), call('Heap', 'check', [block(b)])))],
+    ['big_at', hint({ inline: 'always' }, fn([['b', u(64)]], u(32), b => if_(isShortBigintTerm(b), n(0n), call('Heap', 'check', [block(b)]))))],
     // The limb count of a bigint of the IR, of its bits and its address: of a short one, from its magnitude; of a
     // long one, its first word's, which past NaNVM's limit and one more limb is forged.
-    ['big_count', fn([['b', u(64)], ['p', u(32)]], limbs, (b, p) => if_(isShortBigintTerm(b),
+    ['big_count', hint({ inline: 'always' }, fn([['b', u(64)], ['p', u(32)]], limbs, (b, p) => if_(isShortBigintTerm(b),
         let_('cm', magnitudeOf(b), m => if_(eq(m, n(0n)), n(0n), if_(eq(shr(m, n(32n)), n(0n)), n(1n), n(2n)))),
-        let_('cw', call('Memory', 'load32', [p]), w => if_(le(w, n(LIMBS_MOST + 1n)), w, misuse('not a value')))))],
+        let_('cw', call('Memory', 'load32', [p]), w => if_(le(w, n(LIMBS_MOST + 1n)), w, misuse('not a value'))))))],
     // The sign of a bigint of the IR, 0 or 1, of its bits and its address.
-    ['big_sign', fn([['b', u(64)], ['p', u(32)]], int(0n, 1n), (b, p) => if_(isShortBigintTerm(b), signOf(b),
-        let_('sw', call('Memory', 'load32', [and(add(p, n(4n)), n(0xFFFF_FFFFn))]), w => if_(le(w, n(1n)), w, misuse('not a value')))))],
+    ['big_sign', hint({ inline: 'always' }, fn([['b', u(64)], ['p', u(32)]], int(0n, 1n), (b, p) => if_(isShortBigintTerm(b), signOf(b),
+        let_('sw', call('Memory', 'load32', [and(add(p, n(4n)), n(0xFFFF_FFFFn))]), w => if_(le(w, n(1n)), w, misuse('not a value'))))))],
     // The limb `i` of a bigint of the IR's magnitude, of its bits and its address, and 0 past its count.
     ['big_limb', fn([['b', u(64)], ['p', u(32)], ['i', u(32)]], u(32), (b, p, i) => if_(isShortBigintTerm(b),
         let_('lm', magnitudeOf(b), m => if_(eq(i, n(0n)), and(m, n(0xFFFF_FFFFn)), if_(eq(i, n(1n)), shr(m, n(32n)), n(0n)))),
@@ -492,14 +621,14 @@ export const functionsOf = rep => (block, thrown) => [
     ['big_compare', fn([['a', u(64)], ['pa', u(32)], ['ca', limbs], ['b', u(64)], ['pb', u(32)], ['cb', limbs]], int(-1n, 1n), (a, pa, ca, b, pb, cb) =>
         if_(lt(ca, cb), n(-1n), if_(lt(cb, ca), n(1n),
             loop('down', [['k', u(32), ca]], k => if_(le(k, n(0n)), n(0n),
-                let_('ck', sub(k, n(1n)), j => let_('cx', call('self', 'big_limb', [a, pa, j]), x => let_('cy', call('self', 'big_limb', [b, pb, j]), y =>
+                let_('ck', sub(k, n(1n)), j => let_('cx', limbWithin(a, pa, j), x => let_('cy', limbWithin(b, pb, j), y =>
                     if_(lt(x, y), n(-1n), if_(lt(y, x), n(1n), next('down', [['k', j]])))))))))))],
     // The bigint of the sign `s` and the sum of the magnitudes of `a` and `b`, of their bits, addresses and counts.
     ['big_add_magnitudes', fn([['a', u(64)], ['pa', u(32)], ['ca', limbs], ['b', u(64)], ['pb', u(32)], ['cb', limbs], ['s', int(0n, 1n)]], bigint,
         (a, pa, ca, b, pb, cb, s_) => let_('ac', sumLimbs(ca, cb), c => let_('ar', call('self', 'big_alloc', [c]), r =>
             let_('ap', call('Heap', 'check', [block(unseal(r))]), p =>
                 let_('added', loop('carry', [['i', u(32), n(0n)], ['up', int(0n, 1n), n(0n)]], (i, up) => if_(lt(i, c),
-                    let_('at', add(add(call('self', 'big_limb', [a, pa, i]), call('self', 'big_limb', [b, pb, i])), up), t =>
+                    let_('at', add(add(limbOrZero(a, pa, ca, i), limbOrZero(b, pb, cb, i)), up), t =>
                         let_('as', call('Memory', 'store32', [limbAt(p, i), and(t, n(0xFFFF_FFFFn))]), () =>
                             next('carry', [['i', add(i, n(1n))], ['up', shr(t, n(32n))]]))),
                     make([]))), () => call('self', 'big_finish', [r, s_, c]))))))],
@@ -509,12 +638,9 @@ export const functionsOf = rep => (block, thrown) => [
         (a, pa, ca, b, pb, cb, s_) => let_('sr', call('self', 'big_alloc', [ca]), r =>
             let_('sp', call('Heap', 'check', [block(unseal(r))]), p =>
                 let_('subtracted', loop('borrow', [['i', u(32), n(0n)], ['down', int(0n, 1n), n(0n)]], (i, down) => if_(lt(i, ca),
-                    let_('sd', sub(sub(call('self', 'big_limb', [a, pa, i]), call('self', 'big_limb', [b, pb, i])), down), d =>
-                        if_(lt(d, n(0n)),
-                            let_('sl', call('Memory', 'store32', [limbAt(p, i), add(d, n(0x1_0000_0000n))]), () =>
-                                next('borrow', [['i', add(i, n(1n))], ['down', n(1n)]])),
-                            let_('sh', call('Memory', 'store32', [limbAt(p, i), d]), () =>
-                                next('borrow', [['i', add(i, n(1n))], ['down', n(0n)]])))),
+                    let_('sd', lessLimb(limbWithin(a, pa, i), limbOrZero(b, pb, cb, i), down), d =>
+                        let_('sl', setLimb(p, i, and(d, n(LIMB))), () =>
+                            next('borrow', [['i', add(i, n(1n))], ['down', borrowOf(d)]]))),
                     make([]))), () => call('self', 'big_finish', [r, s_, ca])))))],
     // The sum of `a` of the sign `sa` and `b` of the sign `sb`, of their bits, addresses and counts: of one sign, the
     // sum of the magnitudes; of two, the difference of the larger and the smaller, of the larger's sign.
@@ -532,13 +658,13 @@ export const functionsOf = rep => (block, thrown) => [
         if_(eq(ca, n(0n)), seal(bigint, n(SHORT_BIGINT)), if_(eq(cb, n(0n)), seal(bigint, n(SHORT_BIGINT)),
             let_('mc', add(ca, cb), c => let_('mr', call('self', 'big_alloc', [c]), r =>
                 let_('mp', call('Heap', 'check', [block(unseal(r))]), p =>
-                    let_('zeroed', loop('zero', [['z', u(32), n(0n)]], z => if_(lt(z, c),
-                        let_('mz', call('Memory', 'store32', [limbAt(p, z), n(0n)]), () => next('zero', [['z', add(z, n(1n))]])),
+                    let_('zeroed', loop('zero', [['z', u(32), n(0n)]], z => if_(lt(z, wordsIn(c)),
+                        let_('mz', setLimbs(p, shl(and(z, n(0xFFFFn)), n(1n)), n(0n)), () => next('zero', [['z', add(z, n(1n))]])),
                         make([]))), () =>
                         let_('rows', loop('row', [['i', u(32), n(0n)]], i => if_(lt(i, ca),
-                            let_('ai', call('self', 'big_limb', [a, pa, i]), x =>
+                            let_('ai', limbWithin(a, pa, i), x =>
                                 let_('last', loop('column', [['j', u(32), n(0n)], ['up', u(32), n(0n)]], (j, up) => if_(lt(j, cb),
-                                    let_('mt', add(add(call('Memory', 'load32', [limbAt(p, add(i, j))]), mul(x, call('self', 'big_limb', [b, pb, j]))), up), t =>
+                                    let_('mt', add(add(call('Memory', 'load32', [limbAt(p, add(i, j))]), mul(x, limbWithin(b, pb, j))), up), t =>
                                         let_('ms', call('Memory', 'store32', [limbAt(p, add(i, j)), and(t, n(0xFFFF_FFFFn))]), () =>
                                             next('column', [['j', add(j, n(1n))], ['up', shr(t, n(32n))]]))),
                                     up)), top =>
@@ -573,85 +699,117 @@ export const functionsOf = rep => (block, thrown) => [
             let_('wr', loop('wdown', [['wi', u(32), ca], ['wup', u(32), n(0n)]], (i, up) => if_(le(i, n(0n)), up,
                 let_('wj', sub(i, n(1n)), j => next('wdown', [['wi', j], ['wup', rem(or(shl(up, n(32n)), call('self', 'big_limb', [a, pa, j])), v)]])))), r =>
                 shortOf('wsh', s_, r))))],
+    // The 64 bits of the magnitude of a bigint, of its bits and address, whose top one is `sh` bits below the top of
+    // the limb `i`: of the limb `i` and the two below it, where they are.
+    ['big_bits', fn([['b', u(64)], ['p', u(32)], ['i', limbs], ['sh', int(0n, 31n)]], u(64), (b, p, i, sh) =>
+        let_('tr', sub(n(32n), sh), rs =>
+            let_('t1', if_(lt(n(0n), i), call('self', 'big_limb', [b, p, sub(i, n(1n))]), n(0n)), mid =>
+                let_('t0', if_(lt(n(1n), i), call('self', 'big_limb', [b, p, sub(i, n(2n))]), n(0n)), low =>
+                    or(shl(and(or(shl(call('self', 'big_limb', [b, p, i]), sh), shr(mid, rs)), n(LIMB)), n(32n)),
+                        and(or(shl(mid, sh), shr(low, rs)), n(LIMB)))))))],
+    // The quotient of the magnitude of `a` by that of `b`, which has no more limbs, of their bits, addresses and counts,
+    // where it is one limb and the top 64 bits of `a` and the bits of `b` at the same place show it, and
+    // `NO_QUOTIENT` otherwise. With `x` and `y` for those bits, cut of what is below them, `a / b` is
+    // below `(x + 1) / y` and above `x / (y + 1)`. The first rounds down to `x / y`, and so does the second where
+    // the quotient is not past the remainder. No bits are below those of two limbs, so `x / y` is the quotient.
+    // The steps of Euclid's algorithm nearly all end here.
+    ['big_quotient', fn([['a', u(64)], ['pa', u(32)], ['ca', limbs], ['b', u(64)], ['pb', u(32)], ['cb', limbs]], int(0n, NO_QUOTIENT), (a, pa, ca, b, pb, cb) =>
+        if_(lt(add(cb, n(1n)), ca), n(NO_QUOTIENT), if_(lt(ca, n(1n)), n(NO_QUOTIENT),
+            let_('ei', sub(ca, n(1n)), i => let_('et', call('self', 'big_limb', [a, pa, i]), top =>
+                // a divisor that is past the dividend by their top limbs alone, whose bits at that place may not fit 64
+                if_(lt(top, call('self', 'big_limb', [b, pb, i])), n(0n),
+                    let_('esh', zerosAbove(top), sh =>
+                        let_('ex', call('self', 'big_bits', [a, pa, i, sh]), x => let_('ey', call('self', 'big_bits', [b, pb, i, sh]), y =>
+                            if_(lt(y, n(1n)), n(NO_QUOTIENT), let_('eq', div(x, y), q =>
+                                if_(if_(le(ca, n(2n)), true_, le(q, rem(x, y))), if_(le(q, n(LIMB)), q, n(NO_QUOTIENT)), n(NO_QUOTIENT)))))))))))))],
+    // `a - q b` of the magnitudes, of the sign `s`, where it is not negative and less than `b`, so its limbs past
+    // those of `b` are 0.
+    ['big_rem_by', fn([['a', u(64)], ['pa', u(32)], ['b', u(64)], ['pb', u(32)], ['cb', limbs], ['q', u(32)], ['s', int(0n, 1n)]], bigint, (a, pa, b, pb, cb, q, s_) =>
+        let_('yr', call('self', 'big_alloc', [cb]), r => let_('yp', addressOf(block)(r), p =>
+            let_('yf', loop('yl', [['yi', u(32), n(0n)], ['yc', u(32), n(0n)], ['yb', int(0n, 1n), n(0n)]], (i, carry, bw) => if_(lt(i, cb),
+                let_('yt', add(mul(q, limbWithin(b, pb, i)), carry), t => let_('yd', lessLimb(limbWithin(a, pa, i), and(t, n(LIMB)), bw), d =>
+                    let_('ys', setLimb(p, i, and(d, n(LIMB))), () => next('yl', [['yi', add(i, n(1n))], ['yc', shr(t, n(32n))], ['yb', borrowOf(d)]])))),
+                make([]))), () => call('self', 'big_finish', [r, s_, cb])))))],
+    // The `c` limbs of a bigint, of its bits and address, shifted left by `sh` into the block at `p`: the bits
+    // shifted out of the top one.
+    ['big_fill', fn([['p', u(32)], ['b', u(64)], ['pb', u(32)], ['c', limbs], ['sh', int(0n, 31n)]], u(32), (p, b, pb, c, sh) =>
+        let_('vr', sub(n(32n), sh), rs => loop('vl', [['vi', u(32), n(0n)], ['vu', u(32), n(0n)]], (i, up) => if_(lt(i, c),
+            let_('vx', limbWithin(b, pb, i), x => let_('vs', setLimb(p, i, and(or(shl(x, sh), up), n(LIMB))), () =>
+                next('vl', [['vi', add(i, n(1n))], ['vu', shr(x, rs)]]))),
+            up))))],
     // The quotient (`want` 0) or the remainder (`want` 1) of the magnitude of `a` by that of `b`, of two limbs or
     // more and not more limbs than `a`, of the sign `s`: Knuth's algorithm D over 32-bit limbs. The divisor and the
     // dividend are shifted left until the divisor's top limb has its top bit, so that each estimate of a quotient limb
     // from the dividend's top two limbs is at most 2 too large; one more limb of the divisor corrects it to at most 1,
-    // which the multiply and subtract finds and adds back.
+    // which the multiply and subtract finds and adds back. The quotient's limbs are kept only where it is wanted.
     ['big_divmod', fn([['a', u(64)], ['pa', u(32)], ['ca', limbs], ['b', u(64)], ['pb', u(32)], ['cb', limbs], ['s', int(0n, 1n)], ['want', int(0n, 1n)]], bigint,
         (a, pa, ca, b, pb, cb, s_, want) => if_(lt(cb, n(2n)), misuse('not a value'),
             let_('gm', sub(ca, cb), m => if_(lt(m, n(0n)), misuse('not a value'),
-                let_('gtop', call('self', 'big_limb', [b, pb, sub(cb, n(1n))]), vtop =>
-                    let_('gsh', loop('nz', [['nk', int(0n, 31n), n(0n)]], k => if_(lt(k, n(31n)),
-                        if_(eq(and(shl(vtop, k), n(0x8000_0000n)), n(0n)), next('nz', [['nk', add(k, n(1n))]]), k), k)), sh =>
-                        let_('grs', sub(n(32n), sh), rs =>
-                            let_('gv', call('self', 'big_alloc', [cb]), vn => let_('gvp', addressOf(block)(vn), pv =>
-                                let_('gvf', loop('vfill', [['vi', u(32), n(0n)]], i => if_(lt(i, cb),
-                                    let_('gvl', if_(lt(n(0n), i), shr(call('self', 'big_limb', [b, pb, sub(i, n(1n))]), rs), n(0n)), lo =>
-                                        let_('gvs', setLimb(pv, i, and(or(shl(call('self', 'big_limb', [b, pb, i]), sh), lo), n(LIMB))), () =>
-                                            next('vfill', [['vi', add(i, n(1n))]]))),
-                                    make([]))), () =>
-                                    let_('gu', call('self', 'big_alloc', [add(ca, n(1n))]), un => let_('gup', addressOf(block)(un), pu =>
-                                        let_('guf', loop('ufill', [['ui', u(32), n(0n)]], i => if_(le(i, ca),
-                                            let_('gul', if_(lt(n(0n), i), shr(call('self', 'big_limb', [a, pa, sub(i, n(1n))]), rs), n(0n)), lo =>
-                                                let_('gus', setLimb(pu, i, and(or(shl(call('self', 'big_limb', [a, pa, i]), sh), lo), n(LIMB))), () =>
-                                                    next('ufill', [['ui', add(i, n(1n))]]))),
-                                            make([]))), () =>
-                                            let_('gq', call('self', 'big_alloc', [add(m, n(1n))]), q => let_('gqp', addressOf(block)(q), pq =>
-                                                let_('gvt', limbOf(pv, sub(cb, n(1n))), vt => let_('gvs2', limbOf(pv, sub(cb, n(2n))), vs =>
-                                                    if_(lt(vt, n(1n)), misuse('not a value'),
-                                                        let_('gloop', loop('dj', [['dj', u(32), add(m, n(1n))]], j => if_(le(j, n(0n)), make([]),
-                                                            let_('gjx', sub(j, n(1n)), jx =>
-                                                                let_('gti', index(add(jx, cb)), ti =>
-                                                                    let_('gt0', limbOf(pu, ti), top =>
-                                                                        let_('gt1', limbOf(pu, index(add(jx, sub(cb, n(1n))))), nx =>
-                                                                            let_('gt2', limbOf(pu, index(add(jx, sub(cb, n(2n))))), th =>
-                                                                                let_('gnum', or(shl(top, n(32n)), nx), num =>
-                                                                                    let_('gq0', if_(lt(top, vt), and(div(num, vt), n(LIMB)), n(LIMB)), q0 =>
-                                                                                        let_('gr0', if_(lt(top, vt), rem(num, vt), add(nx, vt)), r0 =>
-                                                                                            let_('gqh', loop('fix', [['fq', u(32), q0], ['fr', int(0n, 0x1_FFFF_FFFEn), r0]], (qh, rh) =>
-                                                                                                if_(lt(rh, n(0x1_0000_0000n)), if_(lt(n(0n), qh), if_(lt(or(shl(rh, n(32n)), th), mul(qh, vs)),
-                                                                                                    next('fix', [['fq', sub(qh, n(1n))], ['fr', add(rh, vt)]]), qh), qh), qh)), qh =>
-                                                                                                let_('gms', loop('ms', [['mi', u(32), n(0n)], ['mc', u(32), n(0n)], ['mb', int(0n, 1n), n(0n)]], (i, carry, bw) =>
-                                                                                                    if_(lt(i, cb),
-                                                                                                        let_('gp', add(mul(qh, limbOf(pv, i)), carry), pr =>
-                                                                                                            let_('gui', index(add(i, jx)), ui =>
-                                                                                                                let_('gd', sub(sub(limbOf(pu, ui), and(pr, n(LIMB))), bw), d =>
-                                                                                                                    if_(lt(d, n(0n)),
-                                                                                                                        let_('gdn', setLimb(pu, ui, add(d, n(0x1_0000_0000n))), () =>
-                                                                                                                            next('ms', [['mi', add(i, n(1n))], ['mc', shr(pr, n(32n))], ['mb', n(1n)]])),
-                                                                                                                        let_('gdp', setLimb(pu, ui, d), () =>
-                                                                                                                            next('ms', [['mi', add(i, n(1n))], ['mc', shr(pr, n(32n))], ['mb', n(0n)]])))))),
-                                                                                                        add(carry, bw))), out =>
-                                                                                                    let_('gtt', sub(top, out), tt => if_(lt(tt, n(0n)),
-                                                                                                        // the estimate was 1 too large: add the divisor back, and drop the carry past the top limb
-                                                                                                        let_('gtn', setLimb(pu, ti, add(tt, n(0x1_0000_0000n))), () =>
-                                                                                                            let_('gab', loop('ab', [['ai', u(32), n(0n)], ['ac', int(0n, 1n), n(0n)]], (i, c) => if_(lt(i, cb),
-                                                                                                                let_('gai', index(add(i, jx)), ai => let_('gas', add(add(limbOf(pu, ai), limbOf(pv, i)), c), sm =>
-                                                                                                                    let_('gaw', setLimb(pu, ai, and(sm, n(LIMB))), () => next('ab', [['ai', add(i, n(1n))], ['ac', shr(sm, n(32n))]])))),
-                                                                                                                c)), c =>
-                                                                                                                let_('gtc', setLimb(pu, ti, and(add(limbOf(pu, ti), c), n(LIMB))), () =>
-                                                                                                                    let_('gqd', setLimb(pq, jx, if_(lt(n(0n), qh), sub(qh, n(1n)), n(0n))), () => next('dj', [['dj', jx]]))))),
-                                                                                                        let_('gtp', setLimb(pu, ti, tt), () =>
-                                                                                                            let_('gqs', setLimb(pq, jx, qh), () => next('dj', [['dj', jx]]))))))))))))))))), () =>
-                                                            if_(eq(want, n(0n)), call('self', 'big_finish', [q, s_, add(m, n(1n))]),
-                                                                // the remainder is the dividend's low limbs, shifted back right
-                                                                let_('gr', call('self', 'big_alloc', [cb]), rr => let_('grp', addressOf(block)(rr), pr =>
-                                                                    let_('grf', loop('rfill', [['ri', u(32), n(0n)]], i => if_(lt(i, cb),
-                                                                        let_('grw', setLimb(pr, i, or(shr(limbOf(pu, i), sh), and(shl(limbOf(pu, index(add(i, n(1n)))), rs), n(LIMB)))), () =>
-                                                                            next('rfill', [['ri', add(i, n(1n))]])),
-                                                                        make([]))), () => call('self', 'big_finish', [rr, s_, cb]))))))))))))))))))))))))],
+                let_('gsh', zerosAbove(call('self', 'big_limb', [b, pb, sub(cb, n(1n))])), sh =>
+                    let_('grs', sub(n(32n), sh), rs =>
+                        let_('gv', call('self', 'big_alloc', [cb]), vn => let_('gvp', addressOf(block)(vn), pv =>
+                            let_('gvf', call('self', 'big_fill', [pv, b, pb, cb, sh]), () =>
+                                let_('gu', call('self', 'big_alloc', [add(ca, n(1n))]), un => let_('gup', addressOf(block)(un), pu =>
+                                    let_('guf', setLimb(pu, ca, call('self', 'big_fill', [pu, a, pa, ca, sh])), () =>
+                                        let_('gq', if_(eq(want, n(0n)), call('self', 'big_alloc', [add(m, n(1n))]), zero), q => let_('gqp', call('self', 'big_at', [unseal(q)]), pq => {
+                                            /** The quotient's limb `i` written as `v`, where it is wanted. @type {(i: Term, v: Term) => Term} */
+                                            const setQuotient = (i, v) => if_(eq(want, n(0n)), setLimb(pq, i, v), make([]))
+                                            return let_('gvt', limbOf(pv, sub(cb, n(1n))), vt => let_('gvs2', limbOf(pv, sub(cb, n(2n))), vs =>
+                                                if_(lt(vt, n(1n)), misuse('not a value'),
+                                                    let_('gloop', loop('dj', [['dj', u(32), add(m, n(1n))]], j => if_(le(j, n(0n)), make([]),
+                                                        let_('gjx', sub(j, n(1n)), jx =>
+                                                            let_('gti', index(add(jx, cb)), ti =>
+                                                                let_('gt0', limbOf(pu, ti), top =>
+                                                                    let_('gt1', limbOf(pu, index(add(jx, sub(cb, n(1n))))), nx =>
+                                                                        let_('gt2', limbOf(pu, index(add(jx, sub(cb, n(2n))))), th =>
+                                                                            let_('gnum', or(shl(top, n(32n)), nx), num =>
+                                                                                let_('gq0', if_(lt(top, vt), and(div(num, vt), n(LIMB)), n(LIMB)), q0 =>
+                                                                                    let_('gr0', if_(lt(top, vt), rem(num, vt), add(nx, vt)), r0 =>
+                                                                                        let_('gqh', loop('fix', [['fq', u(32), q0], ['fr', int(0n, 0x1_FFFF_FFFEn), r0]], (qh, rh) =>
+                                                                                            if_(lt(rh, n(0x1_0000_0000n)), if_(lt(n(0n), qh), if_(lt(or(shl(rh, n(32n)), th), mul(qh, vs)),
+                                                                                                next('fix', [['fq', sub(qh, n(1n))], ['fr', add(rh, vt)]]), qh), qh), qh)), qh =>
+                                                                                            let_('gms', loop('ms', [['mi', u(32), n(0n)], ['mc', u(32), n(0n)], ['mb', int(0n, 1n), n(0n)]], (i, carry, bw) =>
+                                                                                                if_(lt(i, cb),
+                                                                                                    let_('gp', add(mul(qh, limbOf(pv, i)), carry), pr =>
+                                                                                                        let_('gui', index(add(i, jx)), ui =>
+                                                                                                            let_('gd', lessLimb(limbOf(pu, ui), and(pr, n(LIMB)), bw), d =>
+                                                                                                                let_('gds', setLimb(pu, ui, and(d, n(LIMB))), () =>
+                                                                                                                    next('ms', [['mi', add(i, n(1n))], ['mc', shr(pr, n(32n))], ['mb', borrowOf(d)]]))))),
+                                                                                                    add(carry, bw))), out =>
+                                                                                                let_('gtt', sub(top, out), tt => if_(lt(tt, n(0n)),
+                                                                                                    // the estimate was 1 too large: add the divisor back, and drop the carry past the top limb
+                                                                                                    let_('gtn', setLimb(pu, ti, add(tt, n(0x1_0000_0000n))), () =>
+                                                                                                        let_('gab', loop('ab', [['ai', u(32), n(0n)], ['ac', int(0n, 1n), n(0n)]], (i, c) => if_(lt(i, cb),
+                                                                                                            let_('gai', index(add(i, jx)), ai => let_('gas', add(add(limbOf(pu, ai), limbOf(pv, i)), c), sm =>
+                                                                                                                let_('gaw', setLimb(pu, ai, and(sm, n(LIMB))), () => next('ab', [['ai', add(i, n(1n))], ['ac', shr(sm, n(32n))]])))),
+                                                                                                            c)), c =>
+                                                                                                            let_('gtc', setLimb(pu, ti, and(add(limbOf(pu, ti), c), n(LIMB))), () =>
+                                                                                                                let_('gqd', setQuotient(jx, if_(lt(n(0n), qh), sub(qh, n(1n)), n(0n))), () => next('dj', [['dj', jx]]))))),
+                                                                                                    let_('gtp', setLimb(pu, ti, tt), () =>
+                                                                                                        let_('gqs', setQuotient(jx, qh), () => next('dj', [['dj', jx]]))))))))))))))))), () =>
+                                                        if_(eq(want, n(0n)), call('self', 'big_finish', [q, s_, add(m, n(1n))]),
+                                                            // the remainder is the dividend's low limbs, shifted back right
+                                                            let_('gr', call('self', 'big_alloc', [cb]), rr => let_('grp', addressOf(block)(rr), pr =>
+                                                                let_('grf', loop('rfill', [['ri', u(32), n(0n)]], i => if_(lt(i, cb),
+                                                                    let_('grw', setLimb(pr, i, or(shr(limbOf(pu, i), sh), and(shl(limbOf(pu, index(add(i, n(1n)))), rs), n(LIMB)))), () =>
+                                                                        next('rfill', [['ri', add(i, n(1n))]])),
+                                                                    make([]))), () => call('self', 'big_finish', [rr, s_, cb])))))))))
+                                        }))))))))))))))],
     ['bigint_divide_ir', overLimbs((ca, cb) => add(ca, n(1n)), ([a, pa, ca, sa], [b, pb, cb, sb], _x, _y) =>
         if_(eq(cb, n(0n)), div0(),
             if_(lt(ca, cb), zero,
                 if_(eq(cb, n(1n)), call('self', 'big_div_limb', [a, pa, ca, call('self', 'big_limb', [b, pb, n(0n)]), xor(sa, sb)]),
-                    call('self', 'big_divmod', [a, pa, ca, b, pb, cb, xor(sa, sb), n(0n)])))))],
-    // A remainder has the dividend's sign; a dividend of fewer limbs than the divisor is its own remainder.
+                    let_('dq', call('self', 'big_quotient', [a, pa, ca, b, pb, cb]), q => if_(le(q, n(LIMB)), shortOf('dqs', xor(sa, sb), q),
+                        call('self', 'big_divmod', [a, pa, ca, b, pb, cb, xor(sa, sb), n(0n)])))))))],
+    // A remainder has the dividend's sign; a dividend of fewer limbs than the divisor, or less than it, is its own
+    // remainder.
     ['bigint_remainder_ir', overLimbs((ca, cb) => add(ca, n(1n)), ([a, pa, ca, sa], [b, pb, cb], x, _y) =>
         if_(eq(cb, n(0n)), div0(),
             if_(lt(ca, cb), x,
                 if_(eq(cb, n(1n)), call('self', 'big_rem_limb', [a, pa, ca, call('self', 'big_limb', [b, pb, n(0n)]), sa]),
-                    call('self', 'big_divmod', [a, pa, ca, b, pb, cb, sa, n(1n)])))))],
+                    let_('rq', call('self', 'big_quotient', [a, pa, ca, b, pb, cb]), q => if_(eq(q, n(0n)), x,
+                        if_(le(q, n(LIMB)), call('self', 'big_rem_by', [a, pa, b, pb, cb, q, sa]),
+                            call('self', 'big_divmod', [a, pa, ca, b, pb, cb, sa, n(1n)]))))))))],
     // `a >> k` of a bigint of the IR of the sign `s`, a division by `2^k` rounded down: the limbs from `k / 32` on,
     // each joined of two shifted by `k % 32`, two at a time, and of a negative one, rounded down, one more where a bit shifted out
     // is set. A shift past the top is 0, or -1 of a negative one.
@@ -903,17 +1061,11 @@ export const functionsOf = rep => (block, thrown) => [
                                                                     from_bits(or(sg, or(shl(add(e, n(1023n)), n(52n)), and(q2, n(0xF_FFFF_FFFF_FFFFn))))),
                                                                     from_bits(or(sg, n(0x7FF0_0000_0000_0000n))))))))))))))))))))))],
     // The count of decimal digits of `x`, 1 of 0.
-    ['dec_digits', fn([['x', u(32)]], int(1n, 10n), x => loop('dd', [['dv', u(32), x], ['dn', int(1n, 10n), n(1n)]], (v, k) =>
-        if_(lt(v, n(10n)), k, if_(lt(k, n(10n)), next('dd', [['dv', div(v, n(10n))], ['dn', add(k, n(1n))]]), misuse('not a value')))))],
+    ['dec_digits', fn([['x', u(32)]], int(1n, 10n), x => digitCount(n(10n), 10n, x))],
     // The `k` lowest decimal digits of `x` written as the units before the unit `i` of the long string's block at `q`,
     // the last digit last, padded with zeros: the index of the first unit written.
     ['dec_put', fn([['q', u(32)], ['i', u(32)], ['x', u(32)], ['k', int(0n, 10n)]], u(32), (q, i, x, k) =>
-        loop('dp', [['pi', u(32), i], ['px', u(32), x], ['pk', int(0n, 10n), k]], (pi, px, pk) => if_(lt(n(0n), pk),
-            if_(lt(n(0n), pi), let_('pj', sub(pi, n(1n)), j =>
-                let_('pw', rep.store(rep.unitAt(q, j), digitUnit(rem(px, n(10n)))), () =>
-                    next('dp', [['pi', j], ['px', div(px, n(10n))], ['pk', sub(pk, n(1n))]]))),
-                misuse('not a value')),
-            pi)))],
+        digitsPut(rep, n(10n), 10n, digitUnit, q, i, x, k))],
     // A new long string's block of `len` units, of 3 or more, its length written: its value and its address.
     ['dec_string', fn([['len', int(3n, rep.most)]], string, len =>
         let_('ds', rep.fresh(len), r =>
@@ -929,43 +1081,61 @@ export const functionsOf = rep => (block, thrown) => [
                     if_(lt(len, n(3n)),
                         // below 100: branded CodeUnit leaves for the String short-box pack
                         let_('hu1', digitCodeUnit(rem(lo, n(10n))), u1 => let_('hu0', if_(eq(s, n(1n)), code_unit_of(n(0x2Dn)), digitCodeUnit(rem(div(lo, n(10n)), n(10n)))), u0 =>
-                            if_(eq(len, n(1n)), seal(string, or(n(ONE_UNIT), shl(u1, n(8n)))),
-                                seal(string, or(or(n(TWO_UNITS), shl(u0, n(8n))), shl(u1, n(24n))))))),
+                            shortText(len, u0, u1))),
                         let_('hr', call('self', 'dec_string', [len]), r => let_('hq', rep.writable(r), q =>
                             let_('hi0', call('self', 'dec_put', [q, len, lo, if_(eq(hi, n(0n)), d, n(9n))]), i =>
                                 let_('hi1', if_(eq(hi, n(0n)), i, call('self', 'dec_put', [q, i, hi, d])), () =>
                                     let_('hneg', if_(eq(s, n(1n)), rep.store(rep.unitAt(q, n(0n)), n(0x2Dn)), make([])), () => r)))))))))))))],
-    // `String(b)` of a long bigint of the IR's bits: its magnitude divided by `10^9` in place in a copy, the
-    // remainders the chunks of nine digits, lowest first, kept as the limbs of a second block, then written into a
-    // new string from its end.
-    ['long_string', fn([['b', u(64)]], string, b => let_('gp', call('self', 'big_at', [b]), p => let_('gc', call('self', 'big_count', [b, p]), c =>
-        let_('gw', call('self', 'big_alloc', [c]), w => let_('gwp', addressOf(block)(w), pw =>
-            let_('gcopy', loop('gcp', [['gi', u(32), n(0n)]], i => if_(lt(i, c),
-                let_('gcs', setLimb(pw, i, call('self', 'big_limb', [b, p, i])), () => next('gcp', [['gi', add(i, n(1n))]])),
-                make([]))), () =>
-                // `c` limbs make fewer than `9.64 c + 1` digits, so `c + c / 8 + 2` chunks hold them, in a block of
-                // the type of a long bigint, past NaNVM's limit, which the lifetime pass drops as it drops one
-                let_('gsize', add(add(c, shr(c, n(3n))), n(2n)), size =>
-                let_('gch', seal(bigint, or(n(IR_BIGINT), call('Heap', 'alloc', [n(bigintType), add(n(8n), shl(shr(add(size, n(1n)), n(1n)), n(3n)))]))), ch =>
-                let_('gchp', addressOf(block)(ch), pc =>
-                    let_('gk', loop('chunks', [['gt', limbs, c], ['gn', chunks, n(0n)]], (t, k) => if_(eq(t, n(0n)), k,
-                        let_('grem', loop('gdiv', [['gd', limbs, t], ['gr', int(0n, TEN9 - 1n), n(0n)]], (i, r) => if_(lt(n(0n), i),
-                            let_('gj', sub(i, n(1n)), j => let_('gx', or(shl(r, n(32n)), limbOf(pw, j)), x =>
-                                let_('gq', setLimb(pw, j, and(div(x, n(TEN9)), n(LIMB))), () => next('gdiv', [['gd', j], ['gr', rem(x, n(TEN9))]])))),
-                            r)), r =>
-                            if_(lt(k, size),
-                                let_('gput', setLimb(pc, k, r), () =>
-                                    next('chunks', [['gt', if_(eq(limbOf(pw, sub(t, n(1n))), n(0n)), sub(t, n(1n)), t)], ['gn', add(k, n(1n))]])),
-                                misuse('not a value'))))), k =>
-                        if_(lt(k, n(2n)), misuse('not a value'),
-                            let_('gtop', limbOf(pc, sub(k, n(1n))), top => let_('gtd', call('self', 'dec_digits', [top]), d =>
-                                let_('gs', call('self', 'big_sign', [b, p]), s =>
-                                    let_('glen', add(add(mul(sub(k, n(1n)), n(9n)), d), s), len =>
-                                        let_('gr', call('self', 'dec_string', [len]), r => let_('gq', rep.writable(r), q =>
-                                            let_('gall', loop('gwrite', [['wj', chunks, n(0n)], ['wi', u(32), len]], (j, i) => if_(lt(j, sub(k, n(1n))),
-                                                next('gwrite', [['wj', add(j, n(1n))], ['wi', call('self', 'dec_put', [q, i, limbOf(pc, j), n(9n)])]]),
-                                                call('self', 'dec_put', [q, i, top, d]))), () =>
-                                                let_('gneg', if_(eq(s, n(1n)), rep.store(rep.unitAt(q, n(0n)), n(0x2Dn)), make([])), () => r)))))))))))))))))))],
+    // `String(b)` of a long bigint of the IR's bits.
+    ['long_string', fn([['b', u(64)]], string, b => dividedText(rep, block, {
+        chunk: n(TEN9),
+        rest: int(0n, TEN9 - 1n),
+        per: n(9n),
+        count: x => call('self', 'dec_digits', [x]),
+        put: (q, i, x, k) => call('self', 'dec_put', [q, i, x, k]),
+    }, b))],
+    // `dec_digits`, `dec_put` and `digit_unit` of any radix.
+    ['radix_digits', fn([['x', u(32)], ['radix', radixType]], int(1n, LIMB_DIGITS), (x, radix) => digitCount(radix, LIMB_DIGITS, x))],
+    ['radix_put', fn([['q', u(32)], ['i', u(32)], ['x', u(32)], ['k', int(0n, LIMB_DIGITS)], ['radix', radixType]], u(32), (q, i, x, k, radix) =>
+        digitsPut(rep, radix, LIMB_DIGITS, radixUnit, q, i, x, k))],
+    ['radix_unit', extractsCodeUnits(fn([['d', radixDigit]], codeUnit, d => code_unit_of(radixUnit(d))))],
+    // The text of a bigint of the IR's bits in a radix: of 2 units at most a short box, as `short_string` makes one,
+    // and of more by the bits of a digit where the radix is a power of two, and else by division.
+    ['radix_string', fn([['b', u(64)], ['radix', radixType]], string, (b, radix) => let_('rp', call('self', 'big_at', [b]), p =>
+        let_('rl', call('self', 'big_limb', [b, p, n(0n)]), low => let_('rn', call('self', 'big_sign', [b, p]), s =>
+            let_('rlen', add(call('self', 'radix_digits', [low, radix]), s), len =>
+                if_(if_(lt(call('self', 'big_count', [b, p]), n(2n)), lt(len, n(3n)), false_),
+                    let_('ru1', call('self', 'radix_unit', [rem(low, radix)]), u1 =>
+                        let_('ru0', if_(eq(s, n(1n)), code_unit_of(n(0x2Dn)), call('self', 'radix_unit', [rem(div(low, radix), radix)])), u0 =>
+                            shortText(len, u0, u1))),
+                    if_(eq(and(radix, sub(radix, n(1n))), n(0n)), call('self', 'bits_string', [b, radix]),
+                        call('self', 'divided_string', [b, radix, loop('rpow', [['rc', int(2n, LIMB), radix]], x =>
+                            let_('rx', mul(x, radix), y => if_(le(y, n(LIMB)), next('rpow', [['rc', y]]), x)))]))))))))],
+    // The text by division, whose chunk is the largest power of the radix that a limb holds.
+    ['divided_string', fn([['b', u(64)], ['radix', radixType], ['chunk', int(2n, LIMB)]], string, (b, radix, chunk) =>
+        let_('gper', call('self', 'radix_digits', [sub(chunk, n(1n)), radix]), per => dividedText(rep, block, {
+            chunk,
+            rest: u(32),
+            per,
+            count: x => call('self', 'radix_digits', [x, radix]),
+            put: (q, i, x, k) => call('self', 'radix_put', [q, i, x, k, radix]),
+        }, b)))],
+    // The text in a radix that is a power of two, of 3 units or more: a digit is as many bits, of one limb or of two.
+    ['bits_string', fn([['b', u(64)], ['radix', radixType]], string, (b, radix) => let_('bp', call('self', 'big_at', [b]), p =>
+        let_('bc', call('self', 'big_count', [b, p]), c => if_(lt(c, n(1n)), misuse('not a value'),
+            let_('bw', sub(n(31n), zerosAbove(radix)), w => if_(lt(w, n(1n)), misuse('not a value'),
+                let_('bz', zerosAbove(call('self', 'big_limb', [b, p, sub(c, n(1n))])), z =>
+                    let_('bd', div(add(sub(shl(c, n(5n)), z), sub(w, n(1n))), w), d =>
+                        let_('bs', call('self', 'big_sign', [b, p]), s => let_('blen', add(d, s), len => if_(lt(len, n(3n)), misuse('not a value'),
+                            let_('br', call('self', 'dec_string', [len]), r => let_('bq', rep.writable(r), q =>
+                                let_('ball', loop('bwrite', [['bat', u(32), n(0n)], ['bo', u(32), len]], (at, o) => if_(lt(s, o),
+                                    let_('bj', shr(at, n(5n)), j => let_('bk', sub(o, n(1n)), k =>
+                                        let_('bword', or(limbOrZero(b, p, c, j), shl(limbOrZero(b, p, c, add(j, n(1n))), n(32n))), x =>
+                                            let_('bx', and(shr(x, and(at, n(31n))), sub(radix, n(1n))), v =>
+                                                let_('bput', rep.store(rep.unitAt(q, k), radixUnit(v)), () =>
+                                                    next('bwrite', [['bat', index(add(at, w))], ['bo', k]])))))),
+                                    make([]))), () =>
+                                    let_('bneg', if_(eq(s, n(1n)), rep.store(rep.unitAt(q, n(0n)), n(0x2Dn)), make([])), () => r)))))))))))))))],
     // L1's bigint of a decimal integer's text, an optional `-` and one digit or more, as NaNVM's row takes it: of 15
     // digits at most, short, read into one word, and of more, read nine digits at a time into limbs, each chunk a
     // multiply and add over the limbs so far; a value past NaNVM's limit throws its `RangeError`, and one that leading
@@ -1037,10 +1207,12 @@ export const functionsOf = rep => (block, thrown) => [
                                             t)), t => if_(lt(c, bound), within('pw', call('self', 'big_finish', [r, st, t])),
                                                 call('self', 'big_finish', [r, st, t])))))))),
                         misuse('not a value')))))))],
-    // L1's `String(b)` of a bigint: of a bigint of the IR, a string of the IR; a host / NaNVM one admits first.
-    ['bigintToString', fn([['b', bigint]], string, b =>
-        ensureIr('st', b, (b1, bits) => if_(isShortBigintTerm(bits), call('self', 'short_string', [bits]),
-            if_(isIrBigintTerm(bits), call('self', 'long_string', [bits]), misuse('not a value')))))],
+    // L1's `b.toString(r)` of a bigint and an integral radix from 2 to 36: a string of the IR.
+    ['bigintToString', fn([['b', bigint], ['r', f64]], string, (b, r) =>
+        ensureIr('st', b, (b1, bits) => if_(ne(r, lit(f64, 10)),
+            let_('str', trunc_sat(radixType, r), radix => if_(eq(float(radix), r), call('self', 'radix_string', [bits, radix]), misuse('not a value'))),
+            if_(isShortBigintTerm(bits), call('self', 'short_string', [bits]),
+                if_(isIrBigintTerm(bits), call('self', 'long_string', [bits]), misuse('not a value'))))))],
     // L0's `length` of a bigint, in 64-bit words: a short one's is 0 or 1, a long one's its limb count halved and
     // rounded up; one that is not the IR's is a misuse (no-Rust 7e5).
     ['bigint_length', fn([['b', bigint]], u(31), b => let_('gb', unseal(b), bits => if_(isShortBigintTerm(bits),

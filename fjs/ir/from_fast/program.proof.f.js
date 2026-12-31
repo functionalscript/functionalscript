@@ -17,7 +17,7 @@ import { generate } from '../../types/array/module.f.js'
 import { any } from '../l0/module.f.js'
 import { lifetime } from '../lifetime/module.f.js'
 import {
-    add, block, bool, br, call, call_ref, codeOf, constant, f64, f64c, false_, field, fn, get, let_, lit, loop as repeat, make, match,
+    add, block, bool, br, call, call_ref, codeOf, constant, f64, f64c, false_, field, fn, get, int, let_, lit, loop as repeat, make, match,
     signature, trap, true_, trunc_sat, u,
 } from '../module.f.js'
 import { print } from '../print/module.f.js'
@@ -135,6 +135,9 @@ export const program = text => print(withoutLinkedAny(assertOk(over({}, text, pr
 /** A program's runtime with no D1: each literal is what the lowering's own rules make of it. @type {_LowerRuntime} */
 const withoutD1 = { ...programRuntime, d1: false }
 
+/** A program of the constant `c`, which may read the field of a literal, `t().x`, that `g`'s array makes an object. @type {(c: string) => string} */
+const sharedField = c => `const t = () => ({ x: 1 })\nconst c = ${c}\nexport const f = () => c\nexport const g = () => [t()]`
+
 /** `program` with no D1. @type {(text: string) => string} */
 const programWithoutD1 = text => print(withoutLinkedAny(assertOk(over({}, text, withoutD1))))
 
@@ -182,6 +185,9 @@ const framed = count => {
     const [, whole] = text.split('array_of_')
     return whole === undefined ? text.split('array_begin(')[1].split(')')[0] : whole.split('(')[0]
 }
+
+/** A parameter of an integer of a range. */
+const byte = /** @type {const} */ (['a', u(8)])
 
 export const proof = {
     // The originals of slice 11a, which the host proof runs against what the lowering makes of them.
@@ -584,8 +590,8 @@ export const proof = {
         assertEq(assertError(over({}, 'export const f = a => {\n    const g = x => x\n    return g ** g\n}', programRuntime)), 'f: ** is not in this slice')
         assertEq(assertError(over({}, "import { x } from './y.f.js'\nexport const f = a => b => x", programRuntime)), 'f: an import of ./y.f.js is not in this slice')
         assertEq(assertError(over({}, "import { x } from './y.f.js'\nconst g = () => x\nexport const f = () => g", programRuntime)), '#f0: an import of ./y.f.js is not in this slice')
-        // An export as a value is refused: its signature is not the code of a function value.
-        assertEq(assertError(over({}, 'export const g = a => a\nexport const f = a => g', programRuntime)), 'f: a function as a value is not in this slice')
+        // An export read as a value is the one constant of its lifted code, not its signature's.
+        assert(program('export const g = a => a\nexport const f = a => g').includes('self.#v0'))
     },
     // Slice 11c: a spread in an array, an object or the arguments of a call is
     // what L1's `toIterable` or `objectSpread` makes of it: an array's items pushed by one
@@ -744,7 +750,15 @@ export const proof = {
         // What a spread or a rest parameter of this slice refuses: a spread of what
         // is no value of any, a computed key, too few arguments for one with a rest parameter, and an export
         // with one that the table types, whose signature has no rest; one that it does not type is a value.
-        assertEq(assertError(over({}, 'export const f = a => [...(1n + 2n)]', programRuntime)), 'f: a spread of int(3, 3) is not in this slice')
+        assertEq(assertError(over({}, 'export const f = a => [...(2n ** 2n)]', programRuntime)), 'f: ** is not in this slice')
+        // With no D1 a record stays a record, which is no value of any, so no body of L1 takes it.
+        assertEq(assertError(over({}, 'export const f = a => [...({ a: 1n })]', withoutD1)), 'f: a spread of { a: int(1, 1) } is not in this slice')
+        assertEq(assertError(over({}, 'export const f = a => typeof ({ a: 1n })', withoutD1)), 'f: typeof of { a: int(1, 1) } is not in this slice')
+        assertEq(assertError(over({}, 'export const f = a => ({ a: 1n }) + a', withoutD1)), 'f: add of { a: int(1, 1) } and any is not in this slice')
+        assertEq(assertError(over({}, `export const g = a => a\n${looped} return g(q) }`, withoutD1)), 'f: g\'s p0 is any, not { e: f64 }')
+        // `Math.abs` and `Math.sqrt` under another name are the values that they name, which this L1 does not give.
+        assertEq(assertError(over({}, 'const { abs } = Math\nexport const f = a => [abs]', programRuntime)), 'f: Math.abs is not in this slice')
+        assertEq(assertError(over({}, 'const { sqrt } = Math\nexport const f = a => [sqrt]', programRuntime)), 'f: Math.sqrt is not in this slice')
         assertOk(over({}, 'export const f = a => [(1n + 2n), ...a]', programRuntime))
         assertOk(over({}, 'export const f = a => ({ ...a, b: (1n + 2n) })', programRuntime))
         // A computed key: L1's toPropertyKey of it, read before its value; one of a record is refused.
@@ -765,7 +779,7 @@ export const proof = {
         assertEq(assertError(over({}, 'export const f = a => [({ a: 1 }).b, ...a]', programRuntime)), 'f: { a: f64c } has no field b')
         assertEq(assertError(over({}, 'const g = (...r) => r\nexport const f = () => g(({ a: 1 }).b)', programRuntime)), 'f: { a: f64c } has no field b')
         assertEq(assertError(over({}, 'export const f = a => (({ a: 1 }).b)(...a)', programRuntime)), 'f: { a: f64c } has no field b')
-        assertEq(assertError(over({}, 'export const f = a => (1n + 2n).f(...a)', programRuntime)), 'f: .f of int(3, 3) is not in this slice')
+        assertEq(assertError(over({}, 'export const f = a => (2n ** 2n).f(...a)', programRuntime)), 'f: ** is not in this slice')
         const noIterable = { ...programRuntime, l1: { ...standIn, functions: standIn.functions.filter(([k]) => k !== 'toIterable') } }
         assertEq(assertError(over({}, 'export const f = a => [...a]', noIterable)), "f: a spread uses L1's toIterable, which the program does not link")
         const noKey = { ...programRuntime, l1: { ...standIn, functions: standIn.functions.filter(([k]) => k !== 'toPropertyKey') } }
@@ -1036,7 +1050,7 @@ export const proof = {
         // A record that a term chooses, each arm a literal, is its object in that arm, so a `continue` may give it.
         const chosen = /** @type {const} */ ('export const f = a => {\n const r = a > 0 ? { c: 1n } : { c: 2n }\n let s = a\n let i = 0\n while (i < a) { s = ')
         assertOk(over({}, `${chosen}r\n i = i + 1 }\n return s }`, programRuntime))
-        assertEq(assertError(over({}, `${chosen}(1n + 2n).x\n i = i + 1 }\n return s }`, programRuntime)), 'f: .x of int(3, 3) is not in this slice')
+        assertEq(assertError(over({}, `${chosen}(2n ** 2n).x\n i = i + 1 }\n return s }`, programRuntime)), 'f: ** is not in this slice')
         // A loop's result that a `continue` gives: D1 makes the loop's literal its object.
         assertOk(over({}, `${looped} let s = a\n let j = 0\n while (j < a) { s = q\n j = j + 1 }\n return s }`, programRuntime))
         assertEq(assertError(over({}, `${looped} let s = a\n let j = 0\n while (j < a) { s = q\n j = j + 1 }\n return s }`, withoutD1)), 'f: a loop parameter of any is given { e: f64 }')
@@ -1047,8 +1061,8 @@ export const proof = {
     // A function that a function defines and whose value is not made: one that calls itself is refused why, any
     // other is inlined where it is called and refused where it is read as a value.
     unmade: () => {
-        assertEq(assertError(over({}, 'export const f = a => {\n const g = k => k === 0 ? (1n + 2n).x : g(k - 1)\n return g(a) }', programRuntime)), 'f: .x of int(3, 3) is not in this slice')
-        assertEq(assertError(over({}, 'export const f = a => {\n const g = k => (1n + 2n).x\n return [g] }', programRuntime)), '#f1: .x of int(3, 3) is not in this slice')
+        assertEq(assertError(over({}, 'export const f = a => {\n const g = k => k === 0 ? (2n ** 2n).x : g(k - 1)\n return g(a) }', programRuntime)), 'f: ** is not in this slice')
+        assertEq(assertError(over({}, 'export const f = a => {\n const g = k => (2n ** 2n).x\n return [g] }', programRuntime)), '#f1: ** is not in this slice')
         // A loop's result that a closure's frame holds: D1 makes the loop's literal its object.
         assertOk(over({}, `${looped} const g = k => k === 0 ? q.e : g(k - 1)\n return [g] }`, programRuntime))
         assertOk(over({}, `${looped} const g = k => q.e\n return [g] }`, programRuntime))
@@ -1057,12 +1071,27 @@ export const proof = {
         assertEq(assertError(over({}, `${looped} const g = k => q.e\n return [g] }`, withoutD1)), frame)
         assertOk(over({}, `${looped} const g = k => q.e\n return g(1) }`, programRuntime))
     },
+    // An integer of a range that a signature gives is the IR's in a program too, with a literal or another of one.
+    typedIntegers: () => {
+        assertEq(print(withoutLinkedAny(assertOk(over({ f: signature([byte], u(9)) }, 'export const f = a => a + 1n', programRuntime)))).includes('add(a, 1)'), true)
+        assertOk(over({ f: signature([byte], int(-255n, 1n)) }, 'export const f = a => 1n - a', programRuntime))
+        assertOk(over({ f: signature([byte], u(16)) }, 'export const f = a => a * a', programRuntime))
+        assertOk(over({ f: signature([byte], u(8)) }, 'export const f = a => a / 2n', programRuntime))
+        assertOk(over({ f: signature([byte], int(-255n, 0n)) }, 'export const f = a => -a', programRuntime))
+    },
+    // A method of a table, whose frame holds the function of the module that it calls, calls it as a value: a record
+    // that two calls take is an object, once, where it stands.
+    tableRecords: () => {
+        const p = program('const g = (o, a) => [o.x, a]\nexport const t = { m: a => {\n const o = { x: 1 }\n return [g(o, 1), g(o, a)]\n} }')
+        assertEq(p.split('Any.object_of_1("x"').length, 2)
+        assertOk(over({}, 'const g = (o, a) => [o.x, a]\nexport const t = [a => () => {\n const o = { x: 1 }\n return [g(o, 1), g(o, a)]\n}]', programRuntime))
+    },
     // A record that a closure's frame holds is built as its object where it is defined, where its fields do nothing;
     // else it stays a record, which the frame then refuses.
     framedRecords: () => {
         assertOk(over({}, 'export const f = a => {\n const r = { c: 1n, d: a.x === 1 }\n return () => r.c }', programRuntime))
         assertOk(over({}, 'export const f = a => {\n const r = { c: { e: a.x === 1 } }\n return () => r.c }', programRuntime))
-        assertEq(assertError(over({}, 'export const f = a => {\n const r = { c: (1n + 2n).x }\n return () => r.c }', programRuntime)), 'f: .x of int(3, 3) is not in this slice')
+        assertEq(assertError(over({}, 'export const f = a => {\n const r = { c: (2n ** 2n).x }\n return () => r.c }', programRuntime)), 'f: ** is not in this slice')
         assertOk(over({}, 'export const f = a => {\n const r = a > 0 ? { c: 1n } : { c: 2n }\n return () => r.c }', programRuntime))
         // with no D1, the frame's own rule builds each of them as its object
         assertOk(over({}, 'export const f = a => {\n const r = { c: 1n, d: a.x === 1 }\n return () => r.c }', withoutD1))
@@ -1106,7 +1135,7 @@ export const proof = {
         assertEq(program('export const f = o => ({ ...{ a: 1, b: 2 }, a: o(3) })').includes('objectSpread'), false)
         assertEq(program('export const f = o => ({ ...{ a: o(1), b: 2 }, b: o(3) })').includes('objectSpread'), false)
         assertEq(program('export const f = o => ({ ...{ a: 1 }, [o]: 1 })').includes('l1.toPropertyKey(p0)'), true)
-        assertEq(assertError(over({}, 'export const f = o => ({ ...{ a: (1n + 2n).x }, a: 1 })', programRuntime)), 'f: .x of int(3, 3) is not in this slice')
+        assertEq(assertError(over({}, 'export const f = o => ({ ...{ a: (2n ** 2n).x }, a: 1 })', programRuntime)), 'f: ** is not in this slice')
     },
     continuedRecords: () => {
         // A stack of frames of three shapes in a loop's parameter of `any`: a record literal that an `if` makes, and
@@ -1166,6 +1195,24 @@ export const proof = {
             const lifted = 'const t = () => ({ x: 1 })\nexport const f = () => () => Math.sqrt(t().x)\nexport const g = () => [t()]'
             assertOk(over({}, lifted, programRuntime))
             assertOk(over({}, lifted, withoutD1))
+        }
+        // the same in a constant of the module; a refusal that D1's decisions and the rules without D1 give each its
+        // own way names both
+        {
+            assertOk(over({}, sharedField('Math.sqrt(t().x)'), programRuntime))
+            assertOk(over({}, sharedField('Math.sqrt(t().x)'), withoutD1))
+            assertEq(assertError(over({}, sharedField('[Math.sqrt(t().x), { [{ a: 1n }]: 1 }]'), programRuntime)),
+                'f: #c0: sqrt of any: an operator takes integers or floats; without D1: #c0: a computed key of { a: int(1, 1) } is not in this slice')
+        }
+        // The field itself is a constant, which D1's decisions make `any`: where a function needs its f64, the module
+        // is lowered with the constants by the rules without D1 first, and one that those refuse, `d`, still takes
+        // D1's. A module refused so too keeps its first refusal.
+        {
+            const reads = /** @type {const} */ ("const t = () => ({ x: 1 })\nconst c = t().x\nconst made = e => { const r = { k: 'a', n: 0 }\n return { r, l: [r, e] } }\nconst d = made(1)\nexport const f = () => Math.sqrt(c)\nexport const g = () => [t(), d]")
+            assertOk(over({}, reads, programRuntime))
+            assertEq(assertError(over({}, reads, withoutD1)),
+                'g: #c1: an item of an array is a value of any, and item 0 is { k: any.only(string), n: f64c }')
+            assertEq(assertError(over({}, `${reads}\nexport const h = () => Math.sqrt(t())`, programRuntime)), 'f: sqrt of any: an operator takes integers or floats')
         }
         // A unit that D1's decisions refuse (`f`'s typed field read, as above) and the rules without D1 refuse too
         // (its computed key): the refusal names D1's first, and the one without D1 after it. `framed` above, the

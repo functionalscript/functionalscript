@@ -7,6 +7,7 @@
  * @import { Unknown as JsonUnknown } from '../../media/json/types.ts'
  * @import { Result } from '../../types/result/types.ts'
  * @import { ParseError, ResolvedModule } from '../parser/types.ts'
+ * @import { ModuleTokenWithMetadata } from '../tokenizer/types.ts'
  * @import { AstImport } from '../ast/types.ts'
  * @import { _Context, _ImportSource, _Load, _Source } from './types.ts'
  * @import { Operation, Effect } from '../../effects/types.ts'
@@ -23,6 +24,7 @@ import { tokenize } from '../tokenizer/module.f.js'
 import { codeUnits } from '../../text/utf16/module.f.js'
 import { decode as decodeImportPath, specifierKind } from '../../path/import/module.f.js'
 import { parseFromTokens } from '../parser/module.f.js'
+import { explain, looseEquality } from '../explain/module.f.js'
 import { parse as jsonParse } from '../../media/json/module.f.js'
 import { catchStep, foldStep, history, historyStep, mapStep, pure, pureError, pureOk, step } from '../../effects/module.f.js'
 import { errorMessage, isNotFound, readWholeBytes, resolveFileModule } from '../../effects/node/module.f.js'
@@ -76,17 +78,21 @@ export const readSource = path => step(
             : pureOk(text)
     })
 
+/** A module's tokens, each placed in the file `path`. @type {(path: string, text: string) => List<ModuleTokenWithMetadata>} */
+const tokensOf = (path, text) => tokenize(codeUnits(text))(path)
+
 /**
  * The front end over a module's text: the tokenizer over its code units, then
  * the parser, the one composition every reader of a module goes through —
  * `transpile` behind the file system, and the subset-law proof over the
  * DataJS corpus directly — so that a proof of the front end exercises the
  * front end rather than a second assembly of its parts. `path` names the
- * text in the positions an error carries.
+ * text in the positions an error carries. A refusal is the parser's own;
+ * {@link _parseModule} explains it.
  *
  * @type {(path: string) => (text: string) => Result<ResolvedModule, ParseError>}
  */
-export const parse = path => text => parseFromTokens(tokenize(codeUnits(text))(path))
+export const parse = path => text => parseFromTokens(tokensOf(path, text))
 
 /**
  * `catchStep` rather than a branch on the read's `Result`: however the read
@@ -96,9 +102,42 @@ export const parse = path => text => parseFromTokens(tokenize(codeUnits(text))(p
  * EDAG linker in `../edag`, which reads a module the same way; the `_` says
  * that export is linkage rather than API.
  *
+ * A refusal is explained by [`../explain`](../explain/module.f.js), over
+ * tokens read again: a module that is accepted keeps none.
+ *
  * @type {(path: string) => Effect<ReadWhole, ResolvedModule, ParseError>}
  */
-export const _parseModule = path => step(readSource(path), text => pure(parse(path)(text)))
+export const _parseModule = path => step(readSource(path), text => {
+    const parsed = parse(path)(text)
+    return parsed[0] === 'ok'
+        ? pureOk(parsed[1])
+        : pureError(explain(text, toArray(tokensOf(path, text)))(parsed[1]))
+})
+
+/**
+ * A module's refusal after it was parsed, placed where its `==` or `!=` is
+ * when that is the reason. The file is read again only here, so an accepted
+ * module costs nothing.
+ *
+ * @type {<E>(path: string, refusal: E) => Effect<ReadWhole, never, ParseError | E>}
+ */
+const refusedModule = (path, refusal) => step(readSource(path), text =>
+    pureError(looseEquality(toArray(tokensOf(path, text))) ?? refusal))
+
+/**
+ * An import whose file is not there. The path is relative to the importing
+ * file, and nothing is added to it, so a name without an extension is the
+ * likely mistake.
+ *
+ * @type {(specifier: string) => string}
+ */
+const notFound = specifier => {
+    const last = specifier.slice(specifier.lastIndexOf('/') + 1)
+    const named = last === '' || last.includes('.')
+    return `imported file not found: "${specifier}"; ${named
+        ? 'check the path, which is relative to this file'
+        : `write the full file name with its extension, such as "${specifier}.f.js"`}`
+}
 
 /**
  * Resolve a root filesystem name or an admitted source import through its host.
@@ -108,7 +147,10 @@ export const _parseModule = path => step(readSource(path), text => pure(parse(pa
  */
 const sourceAt = (name, parent, json, path) => {
     const located = catchStep(resolveFileModule(name, parent), e =>
-        pureError(_fileError(path)(`module resolution failed: ${errorMessage(e)}`)))
+        pureError(_fileError(path)(
+            !isNotFound(e) ? `module resolution failed: ${errorMessage(e)}`
+                : parent === null ? 'file not found'
+                : notFound(name))))
     return mapStep(located, location => ({ ...location, json }))
 }
 
@@ -142,7 +184,7 @@ export const _importSources = source => imports => {
     const { path } = source
     const unsupported = imports.find(({ specifier }) => specifierKind(specifier) === 'bare')
     if (unsupported !== undefined) {
-        return pureError(_fileError(path)(`unsupported import specifier "${unsupported.specifier}": expected ./, ../, or /`))
+        return pureError(_fileError(path)(`unsupported import specifier "${unsupported.specifier}": expected ./, ../, or /; packages and Node.js modules cannot be imported by name`))
     }
     const invalid = imports.find(({ specifier }) => decodeImportPath(specifier) === null)
     if (invalid !== undefined) {
@@ -247,7 +289,10 @@ export const _walk = load => {
         })
         const parsed = history(_parseModule(path))
         const loaded = historyStep(parsed, module => foldStep(_importSources(source)(module.imports), { context: entered, imports: null }, walkImport))
-        const initialized = historyStep(loaded, ({ context: { latest }, imports }, module) => pure(load.module(source, toArray(imports).toReversed(), module, latest)))
+        const initialized = historyStep(loaded, ({ context: { latest }, imports }, module) => {
+            const made = load.module(source, toArray(imports).toReversed(), module, latest)
+            return made[0] === 'ok' ? pureOk(made[1]) : refusedModule(path, made[1])
+        })
         return mapStep(initialized, ([value, { context: next }]) => completed(id, next)(value))
     }
     return walk

@@ -198,11 +198,11 @@ export const stringParseBigInt = s => {
 
 /**
  * [`BigInt::toString`](https://tc39.es/ecma262/#sec-numeric-types-bigint-tostring)
- * in radix 10.
+ * in the radix `r`, an integer from 2 to 36.
  *
- * @type {(b: unknown) => string}
+ * @type {(b: unknown, r: number) => string}
  */
-export const bigintToString = b => String(asBigInt(b))
+export const bigintToString = (b, r) => asBigInt(b).toString(r)
 
 /**
  * The bigint operands of an arithmetic row, or a throw where WASM traps.

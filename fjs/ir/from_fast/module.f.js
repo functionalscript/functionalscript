@@ -27,10 +27,10 @@
  * @import { Providers } from './composition/types.ts'
  * @import { ConstantOf, Fn, Module, OpName, Param, Prepared, Signature, Term, Type } from '../types.ts'
  * @import { ArrayBuilder } from './spread/module.f.js'
- * @import { _Closure, _Context, _End, _LowerRuntime, _Made, _Errors, _Global, _Import, _Lowered, _LoweredTerm, _Sourced, _LowerBlock, _LowerStatement, _LowerValue, _Meaning, _Part, _Place, _Reading, _Scope, _Tail } from './types.ts'
+ * @import { _Arguments, _Closure, _Context, _End, _LowerRuntime, _Made, _Errors, _Global, _Held, _Import, _Lowered, _LoweredOf, _LoweredTerm, _Sourced, _LowerBlock, _LowerStatement, _LowerValue, _Meaning, _Part, _Place, _Reading, _Scope, _Tail } from './types.ts'
  */
 
-import { assertNotNullish } from '../../asserts/module.f.js'
+import { assert, assertNotNullish, assertOk } from '../../asserts/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 import { isAllowedCall } from '../../js/prototype/module.f.js'
 import { error, mapOk, ok, okList, okThen } from '../../types/result/module.f.js'
@@ -42,8 +42,8 @@ import {
     make, match, mul, n, neg, next, not, only, signature, sub, true_, u,
 } from '../module.f.js'
 import { native } from '../native/module.f.js'
-import { andRow, asAny, bitwiseNotRow, boolean, complementRow, floats, inOrder, isAny, isFloat, numberRow, numeric, orRow, primitive, remainderRow, shiftLeftRow, shiftRightRow, unsignedShiftRightRow, xorRow } from './numbers/module.f.js'
-import { concat } from '../../types/list/module.f.js'
+import { andRow, arithmetic, asAny, bitwiseNotRow, boolean, complementRow, floats, inOrder, isAny, isFloat, numberRow, numeric, orRow, primitive, remainderRow, shiftLeftRow, shiftRightRow, unsignedShiftRightRow, xorRow } from './numbers/module.f.js'
+import { concat, reverse } from '../../types/list/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
 import { at, fromEntries } from '../../types/ordered_map/module.f.js'
 import { add as addName, empty as noNames, fromValues, has, values as setValues } from '../../types/set/module.f.js'
@@ -51,6 +51,7 @@ import { contains, fromValues as stringSet } from '../../types/string_set/module
 import { empty as noRefs } from '../../types/ref_map/module.f.js'
 import { literals } from './literals/module.f.js'
 import { valueExports } from './values/module.f.js'
+import { leftLazy, withoutLazy } from './lazies/module.f.js'
 import { forOfLoops } from '../../edag/to_fast/source/for_of/module.f.js'
 import { apart } from './apart/module.f.js'
 import { represent } from './d1/bodies/module.f.js'
@@ -58,7 +59,7 @@ import { lengthRead } from './reads/module.f.js'
 import { everyLoop, filterLoops, locals as callbackLocals, names as callbackNames } from './callbacks/module.f.js'
 import { directOf } from './l1/direct/module.f.js'
 import { arrayBuilderOf, objectBuilderOf } from './spread/module.f.js'
-import { bindTerm, castCall, getOf, hasFunction, isPure, isSpread, l1Of, letIn, linking, lowerThen, pure, refuse, settled, signatureOf, standIn, standsFor, typeHint, values, withoutType } from './scope/module.f.js'
+import { bindTerm, bodyIn, castCall, getOf, givenOf, hasFunction, inTurn, isPure, isSpread, knowing, l1Of, letIn, linking, lowerThen, okTyped, passed, passes, passing, pastOf, pure, refuse, settled, signatureOf, standIn, standsFor, typeHint, values, withPast, withoutType } from './scope/module.f.js'
 import { compose } from './composition/module.f.js'
 import { iface as arraysIface } from '../runtime/containers/module.f.js'
 import { linkedName, uses } from './link/module.f.js'
@@ -72,7 +73,7 @@ import { closuresOf, groupFrame, member } from './group/module.f.js'
 import { answered, calledOnce } from './fresh/module.f.js'
 import { guarded, guardedMethod, unstep } from './guard/module.f.js'
 import { arrayOf, fieldOf, objectLiteral, spreadArray } from './containers/module.f.js'
-import { anyOf, boxedParts, globals, binary, bind, bindAll, boxedFor, breaks, calleeOf, calling, choiceOf, builtOf, codeParams, fixedCall, fixedOf, madeOf, comparable, completes, condition, conditional, count, exceeds, exitTerm, firstCast, framedRecord, holding, indexed, leftOf, local, loopTerm, loose, mayThrow, meaning, narrow, nullishIs, objectOfRecord, outlinedCall, calledOf, memberOf, ofConstant, pickedOf, readsLocal, recordsIn, same, sameTerm, sequence, stringIs, unary, unwrapped, viaL1, yieldsNone } from './flow/module.f.js'
+import { anyOf, boxedParts, globals, binary, bind, bindAll, boxedFor, breaks, calleeOf, calling, choiceOf, builtOf, codeParams, fixedCall, fixedOf, madeOf, comparable, completes, condition, conditional, count, exceeds, exitTerm, firstCast, framedRecord, holding, indexed, leftOf, local, loopTerm, loose, mayThrow, meaning, narrow, nullishIs, objectOfRecord, outlinedCall, calledOf, memberOf, ofConstant, pickedOf, readsLocal, recordsIn, same, sameTerm, sequence, stringIs, typeIn, unary, unwrapped, viaL1, yieldsNone } from './flow/module.f.js'
 import { boundHelpers, boundStatics, helperBodies, helperLength } from './bind/module.f.js'
 import { helperCode, helperCodeOf, helperFrame, helperValueOf } from './bound/module.f.js'
 
@@ -94,7 +95,7 @@ const specialOf = v => {
 
 /** @type {(lowerValue: _LowerValue, lowerBlock: _LowerBlock, scope: _Scope, c: Value, a: Block, b: Block, tail: _Tail) => _LoweredTerm} */
 const choice = (lowerValue, lowerBlock, scope, c, a, b, tail) =>
-    choiceOf(lowerValue, scope, c, () => lowerBlock(lowerValue, scope, a, tail), () => lowerBlock(lowerValue, scope, b, tail))
+    choiceOf(lowerValue, scope, c, s => lowerBlock(lowerValue, s, a, tail), s => lowerBlock(lowerValue, s, b, tail))
 
 // loops and inlined functions
 
@@ -264,7 +265,7 @@ const statement = (lowerValue, lowerBlock, scope, s, tail, rest) => {
     switch (s[0]) {
         case 'define': {
             const [, b, v, kind] = s
-            if (kind === 'lazy') { return no('a lazy definition is not in this slice') }
+            if (kind === 'lazy') { return no(leftLazy) }
             // A function is inlined where it is called. The statements of the blocks around it stand where it is defined.
             const [around, f] = unwrapped(v)
             if (f instanceof Array && f[0] === 'function') {
@@ -300,9 +301,9 @@ const statement = (lowerValue, lowerBlock, scope, s, tail, rest) => {
                 // arm makes a record of its values, which the results then read.
                 if (results.length === 1) { return bind(scope, results[0], framedRecord(scope, results[0], choice(lowerValue, lowerBlock, scope, c, a, b, ['value'])), rest) }
                 /** Where an arm yields, a record of the results' values, which it binds as the arms' tail does. @type {_Tail} */
-                const made = ['rest', results, next => mapOk(/** @type {(xs: readonly Term[]) => Term} */ (xs => make(xs.map((x, j) => /** @type {const} */ ([`${j}`, x])))))(values(lowerValue, next, results.map(r => /** @type {Value} */ (['ref', r])))), ['value']]
-                const x = choiceOf(lowerValue, scope, c, () => lowerBlock(lowerValue, scope, a, made), () => lowerBlock(lowerValue, scope, b, made))
-                return x[0] === 'error' ? x : bindTerm(scope, x[1], (next, name) => bindAll(next, results, results.map((_, j) => field(get(name), `${j}`)), rest), typeHint(x))
+                const made = ['rest', results, next => mapOk(/** @type {(xs: readonly Term[]) => Term} */ (xs => make(xs.map((x, j) => /** @type {const} */ ([`${j}`, x])))))(withoutType(values(lowerValue, next, results.map(r => /** @type {Value} */ (['ref', r]))))), ['value']]
+                const x = choiceOf(lowerValue, scope, c, s => lowerBlock(lowerValue, s, a, made), s => lowerBlock(lowerValue, s, b, made), true)
+                return x[0] === 'error' ? x : bindTerm(knowing(scope, x), x[1], (next, name) => bindAll(next, results, results.map((_, j) => field(get(name), `${j}`)), rest), typeHint(x))
             }
             if (results.length !== 1 || breaks(a) || breaks(b)) {
                 // One arm completes, of other than one result or where an arm may break: where it yields, it binds the
@@ -310,7 +311,7 @@ const statement = (lowerValue, lowerBlock, scope, s, tail, rest) => {
                 // says. What follows is lowered once, in the arm that completes.
                 /** @type {_Tail} */
                 const then = ['rest', results, rest, tail]
-                return choiceOf(lowerValue, scope, c, () => lowerBlock(lowerValue, scope, a, then), () => lowerBlock(lowerValue, scope, b, then))
+                return choiceOf(lowerValue, scope, c, s => lowerBlock(lowerValue, s, a, then), s => lowerBlock(lowerValue, s, b, then))
             }
             return bind(scope, results[0], framedRecord(scope, results[0], choice(lowerValue, lowerBlock, scope, c, a, b, ['value'])), rest)
         }
@@ -319,7 +320,7 @@ const statement = (lowerValue, lowerBlock, scope, s, tail, rest) => {
             if (l.results.length === 1) { return bind(scope, l.results[0], loopTerm(lowerValue, lowerBlock, scope, l, anyOf), rest) }
             // A loop of any other count of results breaks with a record of their values, which the results then read.
             const x = loopTerm(lowerValue, lowerBlock, scope, l, anyOf)
-            return x[0] === 'error' ? x : bindTerm(scope, x[1], (next, name) => bindAll(next, l.results, l.results.map((_, j) => field(get(name), `${j}`)), rest))
+            return x[0] === 'error' ? x : bindTerm(knowing(scope, x), x[1], (next, name) => bindAll(next, l.results, l.results.map((_, j) => field(get(name), `${j}`)), rest))
         }
     }
 }
@@ -335,6 +336,58 @@ const block = (lowerValue, scope, { statements, exit }, tail) => sequence(statem
 
 /** {@link inlineTermsBy} of the lowerings above. */
 const inlineTerms = inlineTermsBy(statement, block)
+
+/**
+ * The arguments of a call of `f` that are lowered in the call's own scope
+ * however the call is: each up to the first that does something, which is
+ * bound to a local, in whose scope the next is lowered. A call whose body
+ * inlined passes the program's bound is lowered again, as a call of a
+ * function: an argument lowered for both, which holds such a call too,
+ * would double the work with each call in the first argument of a call.
+ * `null` is for a function literal that the body calls once, which is not
+ * lowered. With them, the call's scope with what they found (`withPast`).
+ *
+ * @type {(lowerValue: _LowerValue, scope: _Scope, f: FastFunction, vs: readonly Value[]) => readonly [_Arguments, _Scope]}
+ */
+const firstArguments = (lowerValue, scope, f, vs) => {
+    const callbacks = calledOnce(f, vs)
+    /** The arguments from the `j`th on, after the ones `done`, the last one first. @type {(s: _Scope, done: List<_Arguments[number]>, j: number) => readonly [_Arguments, _Scope]} */
+    const from = (s, done, j) => {
+        if (j === vs.length) { return [toArray(reverse(done)), s] }
+        if ((callbacks[Number(j)] ?? null) !== null) { return from(s, { first: null, tail: done }, j + 1) }
+        const x = lowerValue(s, vs[Number(j)])
+        const next = knowing(s, x)
+        const all = /** @type {const} */ ({ first: x, tail: done })
+        return x[0] === 'ok' && isPure(x[1]) ? from(next, all, j + 1) : [toArray(reverse(all)), next]
+    }
+    return from(scope, null, 0)
+}
+
+/** No argument of a call lowered yet, and the call's scope as it is. @type {(scope: _Scope) => readonly [_Arguments, _Scope]} */
+const none = scope => [[], scope]
+
+/**
+ * The lowering of the arguments of a call in `scope`, each with its place
+ * `j` among them: those that `known` holds as they are. A value with no
+ * place is none of them.
+ *
+ * @type {(lowerValue: _LowerValue, scope: _Scope, known: _Arguments) => (s: _Scope, v: Value, j?: number) => _LoweredTerm}
+ */
+const reusing = (lowerValue, scope, known) => known.length === 0 ? lowerValue : (s, v, j) => {
+    const x = j !== undefined && s.ir === scope.ir && s.bindings === scope.bindings ? known[Number(j)] ?? null : null
+    return x === null ? lowerValue(s, v) : withPast(x, s.past)
+}
+
+/**
+ * Whether the arguments of a call of `f` alone tell whether the body inlined
+ * passes the program's bound: not where one is a function literal that the
+ * body calls once, nor of a call that the lowering may refuse for where it
+ * stands.
+ *
+ * @type {(scope: _Scope, f: FastFunction, vs: readonly Value[]) => boolean}
+ */
+const measurable = (scope, f, vs) =>
+    f.rest === null && vs.length <= f.parameters.length && scope.building.length === 0 && !scope.inlining.includes(f) && calledOnce(f, vs).every(g => g === null)
 
 /**
  * A call of a function that the lowering inlines, one that the function
@@ -355,10 +408,11 @@ const inlineTerms = inlineTermsBy(statement, block)
  * The body is lowered in the scope that `at` makes of the arguments' own.
  * In a program, a function literal among the arguments that the body calls
  * once is not built: its body is inlined at that call (`calledOnce`).
+ * `known` is {@link firstArguments}, where the caller has it.
  *
- * @type {(lowerValue: _LowerValue, scope: _Scope, f: FastFunction, vs: readonly Value[], resolve: (v: Value) => Result<_Meaning, string>, at?: (s: _Scope) => _Scope) => _LoweredTerm}
+ * @type {(lowerValue: _LowerValue, scope: _Scope, f: FastFunction, vs: readonly Value[], resolve: (v: Value) => Result<_Meaning, string>, known?: _Arguments, at?: (s: _Scope) => _Scope) => _LoweredTerm}
  */
-const inline = (lowerValue, scope, f, vs, resolve, at = s => s) => {
+const inline = (lowerValue, scope, f, vs, resolve, known = [], at = s => s) => {
     const no = refuse(scope)
     if (f.self !== null || at(scope).inlining.includes(f)) { return no('a function that calls itself is not in this slice') }
     const p = f.parameters.length
@@ -386,7 +440,7 @@ const inline = (lowerValue, scope, f, vs, resolve, at = s => s) => {
         const rest = how.seal(boxed[1].reduce((b, x) => how.put(b, x), how.begin(n(BigInt(boxed[1].length)))), 'array')
         return pure(s, rest, (t, r) => inlineTerms(lowerValue, at(t), f, [...xs.slice(0, p), r], resolve, callbacks))
     }
-    return settled(lowerValue, scope, given, (s, xs) => {
+    return settled(reusing(lowerValue, scope, known), scope, given, (s, xs) => {
         const plain = applied(s, xs)
         if (plain[0] === 'error' || !linking(s)) { return plain }
         // A record literal, or one among its fields, boxed at more than one use or in a loop, or held whole at more
@@ -395,7 +449,7 @@ const inline = (lowerValue, scope, f, vs, resolve, at = s => s) => {
             const o = objectOfRecord(s, r)
             return o !== null && (holding(o)(plain[1]) > 1 || holding(r)(plain[1]) > 1)
         }))
-        return twice ? objectsOnce(s, xs, applied) : plain
+        return twice ? objectsOnce(knowing(s, plain), xs, applied) : plain
     })
 }
 
@@ -584,7 +638,7 @@ const callOf = (lowerValue, scope, lowered, callee, items) => {
         // In a program, the arguments are an array that L1's `toIterable` spreads into, as JavaScript reads them.
         const r = lowered()
         if (r[0] === 'error') { return r }
-        return pure(scope, r[1], (t, f) => {
+        return pure(knowing(scope, r), r[1], (t, f) => {
             const ft = typeOf(t.ir)(f)
             if (ft[0] === 'error') { return ft }
             const c = calling(t, f, ft[1])
@@ -615,7 +669,7 @@ const callOf = (lowerValue, scope, lowered, callee, items) => {
     }
     const r = lowered()
     if (r[0] === 'error') { return r }
-    return pure(scope, r[1], (t, f) => settled(lowerValue, t, plain, (s, xs) => {
+    return pure(knowing(scope, r), r[1], (t, f) => settled(lowerValue, t, plain, (s, xs) => {
         // Pure but ill-typed terms (a missing field of a record) still fail typeOf.
         const typed = okList([f, ...xs].map(x => typeOf(s.ir)(x)))
         if (typed[0] === 'error') { return typed }
@@ -705,7 +759,7 @@ const methods = ['charCodeAt', 'at', 'every', 'filter']
 export const methodCall = (lowerValue, scope, receiver, name, items) => {
     const r = lowerValue(scope, receiver)
     if (r[0] === 'error') { return r }
-    return pure(scope, r[1], (s, x) => {
+    return pure(knowing(scope, r), r[1], (s, x) => {
         const t = typeOf(s.ir)(x)
         if (t[0] === 'error') { return t }
         const o = asAny(t[1], x)
@@ -843,24 +897,45 @@ const callTerm = (lowerValue, scope, callee, items) => {
             const [, f] = m
             const made = m[0] === 'callback' ? m[2] : m[3]
             if (made === undefined) { return inline(lowerValue, scope, f, vs, local(scope)) }
-            const t = inline(lowerValue, scope, f, vs, local(within(made)(scope)), within(made))
+            const [known, called] = scope.outline === undefined || m[0] !== 'closure' ? none(scope) : firstArguments(lowerValue, scope, f, vs)
+            const t = inline(lowerValue, called, f, vs, local(within(made)(scope)), known, within(made))
             // An answer kept as a value is called as one past the program's bound.
-            return m[0] === 'closure' && t[0] === 'ok' && pastLimit(scope, t[1]) ? valueCall(lowerValue, scope, callee, items) : t
+            return m[0] === 'closure' && t[0] === 'ok' && pastLimit(scope, t[1]) ? valueCall(reusing(lowerValue, scope, known), knowing(called, t), callee, items) : t
         }
         case 'module': {
-            const t = inline(lowerValue, scope, m[1], vs, scope.module)
+            const [, f] = m
+            const [first, called] = scope.outline === undefined ? none(scope) : firstArguments(lowerValue, scope, f, vs)
             // Past the program's bound, the call is of the function's own IR function, where it has one, not its body inlined.
-            const name = scope.outline === undefined || t[0] === 'error' || !pastLimit(scope, t[1]) ? null : scope.outline.nameOf(m[1])
-            if (name === null) { return t }
-            return lowerThen(/** @type {(xs: readonly Term[]) => _LoweredTerm} */ (xs => {
-                const o = outlinedCall(scope, name, xs, t)
-                return o === null ? t : ok(o)
-            }))(values(lowerValue, scope, vs))
+            const name = scope.outline === undefined ? null : scope.outline.nameOf(f)
+            if (name === null) { return inline(lowerValue, called, f, vs, scope.module, first) }
+            const told = measurable(called, f, vs)
+            // Where an earlier call of the function passed the bound, all of the arguments are lowered as the call of the IR function has them.
+            const all = told && passes(called, name) ? inTurn(reusing(lowerValue, called, first), called, vs) : null
+            const [known, s] = all ?? [first, called]
+            const given = all === null ? null : givenOf(s, all[0])
+            const answer = given === null ? null : passed(s, name, given)
+            const again = all === null || answer === null || s.trusted !== true ? null
+                : mapOk(/** @type {(xs: readonly Term[]) => Term | null} */ (xs => outlinedCall(s, name, xs, okTyped(true_, answer))))(okList(all[0].map(withoutType)))
+            if (again !== null && again[0] === 'ok' && again[1] !== null) { return withPast(ok(again[1]), s.past) }
+            const t = inline(lowerValue, s, f, vs, scope.module, known)
+            const past = t[0] === 'ok' && pastLimit(scope, t[1])
+            // A scope that is not `trusted` measures the body all the same, and throws where it is not as it was.
+            assert(answer === null || t[0] === 'error' || (past && equal(answer, assertOk(typeIn(s, t)))), 'a call that passed the bound does not pass it')
+            if (!past) { return t }
+            const [rs, after] = inTurn(reusing(lowerValue, scope, known), knowing(s, t), vs)
+            const xs = okList(rs.map(withoutType))
+            const typed = typeIn(s, t)
+            const o = xs[0] === 'error' || typed[0] === 'error' ? null : outlinedCall(s, name, xs[1], okTyped(t[1], typed[1]))
+            if (o === null || xs[0] === 'error' || typed[0] === 'error') { return t }
+            // An argument that the call binds is no part of the body.
+            const body = answer === null && told ? bodyIn(t[1], scope.depth, xs[1].filter(x => !isPure(x)).length) : null
+            const found = body !== null && pastLimit(scope, body) ? givenOf(s, rs) : null
+            return withPast(ok(o), found === null ? after.past : passing(after, name, found, typed[1]))
         }
         default: {
             const xs = values(lowerValue, scope, vs)
             if (xs[0] === 'error') { return xs }
-            if (m[0] === 'function' || m[0] === 'code') { return calledOf(scope, m, xs[1], () => valueCall(lowerValue, scope, callee, items)) }
+            if (m[0] === 'function' || m[0] === 'code') { return withPast(calledOf(scope, m, xs[1], () => valueCall(lowerValue, knowing(scope, xs), callee, items)), pastOf(xs)) }
             // An operator of the IR takes floats: a static's argument of another type calls the static's body, where L1 has one.
             // Each static that is an operator is bound to a body.
             const name = `l1.${assertNotNullish(boundStatics.find(([id]) => staticOp(id) === m[1]))[1]}`
@@ -887,9 +962,9 @@ const swapped = (lowerValue, scope, f, a, b) => {
     /** `b`, where `s` is the scope, before `y`. @type {(s: _Scope, y: Term) => _LoweredTerm} */
     const before = (s, y) => {
         const r = lowerValue(s, b)
-        return r[0] === 'error' ? r : ok(f(r[1], y))
+        return r[0] === 'error' ? r : withPast(ok(f(r[1], y)), pastOf(r))
     }
-    return isPure(x[1]) ? before(scope, x[1]) : bindTerm(scope, x[1], (s, name) => before(s, get(name)))
+    return isPure(x[1]) ? before(knowing(scope, x), x[1]) : bindTerm(knowing(scope, x), x[1], (s, name) => before(s, get(name)))
 }
 
 /**
@@ -963,6 +1038,8 @@ const named = (lowerValue, scope, m) => {
         : m[0] === 'closure' ? ok(get(m[2]))
         : m[0] === 'module' ? shared(lowerValue, scope, m[1])
         : m[0] === 'static' ? lowerValue(scope, /** @type {Value} */ ([m[1]]))
+        // `Math.abs` or `Math.sqrt` under another name
+        : m[0] === 'op' ? lowerValue(scope, m[1] === 'abs' ? ['Math.abs'] : ['Math.sqrt'])
         : no('a function as a value is not in this slice')
 }
 
@@ -1019,12 +1096,12 @@ const value = (scope, v) => {
         case 'block': { return block(value, scope, v[1], ['value']) }
         case 'if': { return choice(value, block, scope, v[1], v[2], v[3], ['value']) }
         case '?:': {
-            const rs = [v[1], v[2], v[3]].map(x => value(scope, x))
+            const [rs, { past }] = inTurn(value, scope, [v[1], v[2], v[3]])
             const [tag, parts] = okList(rs.map(withoutType))
             if (tag === 'error') { return error(parts) }
             const [c, a, b] = parts
             const [tc, ta, tb] = rs.map(typeHint)
-            return conditional(scope, condition(scope, c, tc), a, b, ta, tb)
+            return withPast(conditional(scope, condition(scope, c, tc), a, b, ta, tb), past)
         }
         // `&&`, `||` and `??` as the conditional each selects with, the left
         // value named by a stand-in: the right operand is an arm, lowered
@@ -1034,12 +1111,12 @@ const value = (scope, v) => {
         case '-': {
             /** @type {(t: Type, x: Term) => Term | null} */
             const negative = (t, x) => t[0] === 'int' ? sub(n(0n), x) : isFloat(t) ? neg(x) : null
-            return v.length === 3 ? viaL1(value, scope, 'subtract', numeric, [v[1], v[2]], inOrder(sub)) ?? binary(value, scope, sub, v[1], v[2])
-                : viaL1(value, scope, 'negate', numeric, [v[1]], (xs, ts) => pickedOf(scope, '-', ts[0], xs[0], negative)) ?? unary(value, scope, '-', v[1], negative)
+            return v.length === 3 ? viaL1(value, scope, 'subtract', arithmetic, [v[1], v[2]], inOrder(sub)) ?? binary(value, scope, sub, v[1], v[2])
+                : viaL1(value, scope, 'negate', arithmetic, [v[1]], (xs, ts) => pickedOf(scope, '-', ts[0], xs[0], negative)) ?? unary(value, scope, '-', v[1], negative)
         }
         // `+x`: a float as it is, and L1's `toNumber` of the operand boxed, which throws for a bigint as `+` does.
         case '+': {
-            return v.length === 3 ? viaL1(value, scope, 'add', numeric, [v[1], v[2]], inOrder(add)) ?? binary(value, scope, add, v[1], v[2])
+            return v.length === 3 ? viaL1(value, scope, 'add', arithmetic, [v[1], v[2]], inOrder(add)) ?? binary(value, scope, add, v[1], v[2])
                 : viaL1(value, scope, 'toNumber', floats, [v[1]], (xs, ts) => pickedOf(scope, '+', ts[0], xs[0], floatItself)) ?? unary(value, scope, '+', v[1], floatItself)
         }
         case '!': {
@@ -1089,8 +1166,8 @@ const value = (scope, v) => {
             return viaL1(value, scope, 'toString', ts => equal(ts[0], string) || equal(ts[0], func), [v[1]],
                 (xs, ts) => equal(ts[0], string) ? ok(xs[0]) : no('the text of a function that a program makes is not in this slice')) ?? no('String is not in this slice')
         }
-        case '*': { return viaL1(value, scope, 'multiply', numeric, [v[1], v[2]], inOrder(mul)) ?? binary(value, scope, mul, v[1], v[2]) }
-        case '/': { return viaL1(value, scope, 'divide', numeric, [v[1], v[2]], inOrder(div)) ?? binary(value, scope, div, v[1], v[2]) }
+        case '*': { return viaL1(value, scope, 'multiply', arithmetic, [v[1], v[2]], inOrder(mul)) ?? binary(value, scope, mul, v[1], v[2]) }
+        case '/': { return viaL1(value, scope, 'divide', arithmetic, [v[1], v[2]], inOrder(div)) ?? binary(value, scope, div, v[1], v[2]) }
         case '%': { return viaL1(value, scope, 'remainder', floats, [v[1], v[2]], remainderRow) ?? rowOf(value, '%', 'numberRemainder', scope, [v[1], v[2]]) }
         case '>>': { return viaL1(value, scope, 'shiftRight', floats, [v[1], v[2]], shiftRightRow) ?? rowOf(value, '>>', 'numberShiftRight', scope, [v[1], v[2]]) }
         case '&': { return viaL1(value, scope, 'bitwiseAnd', floats, [v[1], v[2]], andRow) ?? rowOf(value, '&', 'numberAnd', scope, [v[1], v[2]]) }
@@ -1153,12 +1230,12 @@ const value = (scope, v) => {
             // The common runtime's `in` of a key the parser admits: a call of L1's body of the key and the operand.
             const f = l1Of(scope, 'inOperator')
             if (f === null) { return no('in is not in this slice') }
-            return mapOk(/** @type {(xs: readonly Term[]) => Term} */ (xs => call('self', f, boxedFor(scope, f, xs))))(values(value, scope, [v[1], v[2]]))
+            return mapOk(/** @type {(xs: readonly Term[]) => Term} */ (xs => call('self', f, boxedFor(scope, f, xs))))(withoutType(values(value, scope, [v[1], v[2]])))
         }
         case 'tryFold': {
             // The common runtime's fold: a call of L1's body of its four operands, in their order.
             if (!hasFunction(scope, 'l1.tryFold')) { return no('tryFold is not in this slice') }
-            return mapOk(/** @type {(xs: readonly Term[]) => Term} */ (xs => call('self', 'l1.tryFold', boxedFor(scope, 'l1.tryFold', xs))))(values(value, scope, [v[1], v[2], v[3], v[4]]))
+            return mapOk(/** @type {(xs: readonly Term[]) => Term} */ (xs => call('self', 'l1.tryFold', boxedFor(scope, 'l1.tryFold', xs))))(withoutType(values(value, scope, [v[1], v[2], v[3], v[4]])))
         }
         default: {
             // The language's helper or static as a value: the module's one function value of L1's body, which a module
@@ -1180,9 +1257,9 @@ const outside = () => null
  * `capture` makes of the module's bindings, as are those of each function
  * of the module that it inlines.
  *
- * @type {(context: _Context, capture: (b: BindingId) => Result<_Meaning, string>) => (entry: readonly [string, FastFunction, Signature]) => Result<readonly [string, Fn], string>}
+ * @type {(context: _Context, capture: (b: BindingId) => Result<_Meaning, string>) => (entry: readonly [string, FastFunction, Signature]) => _LoweredOf<readonly [string, Fn]>}
  */
-const lowerFn = ({ functions, imports, constants, prepared, closureOf, functionOf, framed, outline, represent, trusted }, capture) => ([name, f, { params, result }]) => {
+const lowerFn = ({ functions, imports, constants, prepared, closureOf, functionOf, framed, outline, represent, trusted, past }, capture) => ([name, f, { params, result }]) => {
     /** @type {(message: string) => Result<never, string>} */
     const no = message => error(`${name}: ${message}`)
     if (f.rest !== null) { return no('a rest parameter is not in this slice') }
@@ -1201,8 +1278,8 @@ const lowerFn = ({ functions, imports, constants, prepared, closureOf, functionO
         ...(f.self === null ? [] : [/** @type {const} */ ([f.self, functionOf(name, f)])]),
         ...captured[1],
     ]
-    const body = withoutType(block(value, { ir: { name, locals: params, result, functions, imports, constants, prepared }, bindings, outer: outside, imported: outside, depth: 0, loops: [], inlining: [], building: [], module, closureOf, framed, outline, represent, trusted }, f.body, ['return']))
-    return body[0] === 'error' ? body : ok([name, fn(params, result, body[1])])
+    const body = block(value, { ir: { name, locals: params, result, functions, imports, constants, prepared }, bindings, outer: outside, imported: outside, depth: 0, loops: [], inlining: [], building: [], module, closureOf, framed, outline, represent, trusted, past }, f.body, ['return'])
+    return body[0] === 'error' ? body : withPast(ok([name, fn(params, result, body[1])]), pastOf(body))
 }
 
 /**
@@ -1238,9 +1315,9 @@ const restOf = (how, args, p) => {
  * them, in a local after them, and each other capture what it stands for
  * in the module.
  *
- * @type {(context: _Context, module: (v: Value) => Result<_Meaning, string>) => (entry: readonly [FastFunction, _Closure]) => Result<readonly [string, Fn], string>}
+ * @type {(context: _Context, module: (v: Value) => Result<_Meaning, string>) => (entry: readonly [FastFunction, _Closure]) => _LoweredOf<readonly [string, Fn]>}
  */
-const lowerClosure = ({ functions, imports, constants, prepared, closureOf, framed, outline, represent, trusted }, module) => ([f, c]) => {
+const lowerClosure = ({ functions, imports, constants, prepared, closureOf, framed, outline, represent, trusted, past }, module) => ([f, c]) => {
     const self = get('#self')
     const args = get('#args')
     const g = c.group
@@ -1275,13 +1352,12 @@ const lowerClosure = ({ functions, imports, constants, prepared, closureOf, fram
     const locals = [...params, ...(g === undefined ? [] : [/** @type {const} */ (['#group', array])]), ...names.map(k => /** @type {const} */ ([k, any])), ...(f.rest === null ? [] : [/** @type {const} */ ([restName, array])])]
     const ir = { name: c.code, locals, result: any, functions, imports, constants, prepared }
     const depth = locals.length - params.length - (g === undefined ? 0 : 1)
-    const body = withoutType(block(value, { ir, bindings, outer: outside, imported: outside, depth, loops: [], inlining: [], building: [], module, closureOf, framed, outline, represent, trusted }, f.body, ['return']))
+    const body = block(value, { ir, bindings, outer: outside, imported: outside, depth, loops: [], inlining: [], building: [], module, closureOf, framed, outline, represent, trusted, past }, f.body, ['return'])
     if (body[0] === 'error') { return body }
     const inner = f.rest === null ? body[1] : let_(restName, restOf(arrayBuilderOf(imports), args, f.parameters.length), body[1])
     const lets = items.reduceRight((x, t, k) => let_(names[Number(k)], t, x), inner)
-    return ok([c.code, fn(params, any, g === undefined ? lets : cast(array, call('Functions', 'frame', [self, n(0n)]), '#group', lets))])
+    return withPast(ok([c.code, fn(params, any, g === undefined ? lets : cast(array, call('Functions', 'frame', [self, n(0n)]), '#group', lets))]), pastOf(body))
 }
-
 
 /**
  * A constant of the module, named `name`: the term of the value that a
@@ -1293,7 +1369,7 @@ const lowerClosure = ({ functions, imports, constants, prepared, closureOf, fram
  *
  * @type {(context: _Context, capture: (b: BindingId) => Result<_Meaning, string>, importOf: (v: Value) => _Import | null) => (name: string, v: Value) => Result<readonly [string, ConstantOf<Term>], string>}
  */
-const lowerConstant = ({ functions, imports, constants, prepared, closureOf, trusted }, capture, importOf) => (name, v) => {
+const lowerConstant = ({ functions, imports, constants, prepared, closureOf, represent, trusted }, capture, importOf) => (name, v) => {
     /** @type {_Scope} */
     const scope = {
         ir: { name, locals: [], functions, imports, constants, prepared },
@@ -1309,6 +1385,7 @@ const lowerConstant = ({ functions, imports, constants, prepared, closureOf, tru
         building: [],
         module: ofModule(imports, capture),
         closureOf,
+        represent,
         trusted,
     }
     const x = withoutType(value(scope, v))
@@ -1325,6 +1402,9 @@ const lowerConstant = ({ functions, imports, constants, prepared, closureOf, tru
     const constantOf = ot => mapOk(() => /** @type {const} */ ([name, { type: ot, value: o }]))(readOf(ot))
     return okThen(constantOf)(typeOf(scope.ir)(o))
 }
+
+/** A refusal `first` of D1's decisions, and `second`, the one without D1: both, D1's first, or one that is the same both ways. @type {(first: string, second: string) => string} */
+const refusedTwice = (first, second) => second === first ? first : `${first}; without D1: ${second}`
 
 
 /** The module's own constants that a term reads. @type {(t: Term) => readonly string[]} */
@@ -1373,11 +1453,14 @@ const untyped = f => signature(f.parameters.map((_, k) => /** @type {const} */ (
  * order that they are reached, with why the first that the lowering
  * refuses is refused, or `null`. A closure that `prior` holds, lowered by
  * an earlier round, is taken from it rather than lowered again: lowering
- * one reads nothing that a round changes.
+ * one reads nothing that a round changes. What each one's lowering found of
+ * the calls that pass the bound on inlining, from `held` on, is given to the
+ * next, and is the third item of the answer.
  *
- * @type {(lowerClosure: (entry: readonly [FastFunction, _Closure]) => Result<_Reading<Fn>, string>, closures: OrderedMap<readonly [FastFunction, _Closure]>, todo: readonly string[], prior: OrderedMap<_Reading<Fn>>) => readonly [readonly _Reading<Fn>[], string | null]}
+ * @type {(lowerClosure: (entry: readonly [FastFunction, _Closure], held: _Held) => readonly [Result<_Reading<Fn>, string>, _Held], closures: OrderedMap<readonly [FastFunction, _Closure]>, todo: readonly string[], prior: OrderedMap<_Reading<Fn>>, held: _Held) => readonly [readonly _Reading<Fn>[], string | null, _Held]}
  */
-const madeClosures = (lowerClosure, closures, todo, prior) => {
+const madeClosures = (lowerClosure, closures, todo, prior, held) => {
+    let known = held
     /** @type {List<_Reading<Fn>>} */
     let made = null
     /** @type {PersistentSet<string>} */
@@ -1391,14 +1474,15 @@ const madeClosures = (lowerClosure, closures, todo, prior) => {
             if (c === null) { continue }
             seen = addName(name)(seen)
             const earlier = at(name)(prior)
-            const lowered = earlier !== null ? ok(earlier) : lowerClosure(c)
-            if (lowered[0] === 'error') { return [toArray(made).toReversed(), lowered[1]] }
+            const [lowered, after] = earlier !== null ? /** @type {const} */ ([ok(earlier), known]) : lowerClosure(c, known)
+            known = after
+            if (lowered[0] === 'error') { return [toArray(made).toReversed(), lowered[1], known] }
             made = { first: lowered[1], tail: made }
             following = concat(following)(lowered[1].uses)
         }
         names = toArray(following)
     }
-    return [toArray(made).toReversed(), null]
+    return [toArray(made).toReversed(), null, known]
 }
 
 /** What each binding has, the first of its entries where it repeats. @type {<T>(entries: readonly (readonly [BindingId, T])[]) => ById<T>} */
@@ -1467,9 +1551,16 @@ const withoutBracketBody = s => s.split('bracket.body.').join('')
  * lowered again without D1, by the lowering's own rules. A round keeps what
  * the one before it made that does not call what it refused.
  *
- * @type {(signatures: Readonly<Record<string, Signature>>, runtime: _LowerRuntime) => (fast: Block, imports: readonly AstImport[]) => Result<_Made, string>}
+ * A constant takes D1's decisions, and the rules without D1 where those
+ * refuse it. Where D1 makes a constant `any`, such as a field of a literal
+ * that another function makes an object, and the module is refused, it is
+ * lowered once more with the constants the other way round, `plain`: each
+ * by the rules without D1, which keep the field's type, and by D1's
+ * decisions where those refuse it.
+ *
+ * @type {(signatures: Readonly<Record<string, Signature>>, runtime: _LowerRuntime, plain: boolean) => (fast: Block, imports: readonly AstImport[]) => Result<_Made, string>}
  */
-const lowerLoops = (signatures, runtime) => ({ statements, exit }, imports) => {
+const lowerLoops = (signatures, runtime, plain) => ({ statements, exit }, imports) => {
     const table = Object.entries(signatures)
     const exports = exit[0] === 'yield' && exit[1].length === 1 ? exit[1][0] : null
     if (!(exports instanceof Array) || exports[0] !== 'object') { return error('a module that yields no object of exports is not in this slice') }
@@ -1520,16 +1611,6 @@ const lowerLoops = (signatures, runtime) => ({ statements, exit }, imports) => {
     if (chosen[0] === 'error') { return chosen }
     const lowered = chosen[1]
     const exportedBy = firstBy(bindingsOf(lowered))
-    // an export of a function that another export before it names, and that one
-    const [again] = lowered.flatMap(x => {
-        const [name, , , binding] = x
-        const first = binding === null ? x : assertNotNullish(idGet(exportedBy, binding))
-        return first === x ? [] : [/** @type {const} */ ([name, first[0]])]
-    })
-    if (again !== undefined) {
-        const [name, first] = again
-        return error(`${name} exports the same function as ${first}`)
-    }
     // In a program, a function of the module that calls itself and that it does not export is a function of the IR, `#h0` first, of `any` alone: its copies would never end.
     /** @type {readonly (readonly [string, FastFunction, Signature, BindingId | null])[]} */
     const helpers = l1 === null ? [] : defined
@@ -1560,14 +1641,10 @@ const lowerLoops = (signatures, runtime) => ({ statements, exit }, imports) => {
         const body = bodies[0]
         return body === undefined || bodies.some(f => f === undefined) ? [] : [/** @type {const} */ ([id, helperCode(id, body, arrayBuilderOf(interfaces))])]
     })
-    const helperFunctions = fromEntries(helpers.map(([k, f]) => /** @type {const} */ ([k, f])))
-    // A recursive module helper has both a direct call target and a single
-    // shared function value. Export signatures and recursive groups do not.
+    // A function of a program that is a function of the IR has a direct call target and, where a term reads it as a
+    // value, the one constant that holds its value, as each other function of the module does.
     /** @type {_Context['functionOf']} */
-    const functionOf = (name, f) => {
-        const helper = f.group === undefined && at(name)(helperFunctions) === f
-        return ['function', name, helper ? assertNotNullish(closureOf(f)).shared : null]
-    }
+    const functionOf = (name, f) => ['function', name, closureOf(f)?.shared ?? null]
     // The functions of the module that have one value, by the constant that holds it: a term asks at each constant that it reads.
     const sharedClosures = fromEntries(closures.flatMap(c => c[1].shared === null ? [] : [/** @type {const} */ ([c[1].shared, c])]))
     /** What the constant `name` stands for where it is the one value of a function of the module. @type {(name: string) => _Meaning | null} */
@@ -1642,8 +1719,21 @@ const lowerLoops = (signatures, runtime) => ({ statements, exit }, imports) => {
      * @type {(state: readonly [ById<_Lowered>, Prepared], definition: readonly [BindingId, Value], k: number) => readonly [ById<_Lowered>, Prepared]}
      */
     const addConstant = ([before, view], [b, v], k) => {
-        const made = lowerConstant(viewing(view), captureIn(before), importOf)(`#c${k}`, v)
-        return [idSet(before, b, made), made[0] === 'error' ? view : extend(view, [[made[1][0], made[1][1].type]])]
+        const context = viewing(view)
+        /** @type {_Context} */
+        const withoutD1 = { ...context, represent: noObjects }
+        /** @type {(c: _Context) => Result<readonly [string, ConstantOf<Term>], string>} */
+        const lowering = c => lowerConstant(c, captureIn(before), importOf)(`#c${k}`, v)
+        const [preferred, other] = plain ? [withoutD1, context] : [context, withoutD1]
+        const first = lowering(preferred)
+        const [firstTag, firstValue] = first
+        const second = firstTag === 'ok' || represented === null ? first : lowering(other)
+        const [secondTag, secondValue] = second
+        const made = firstTag === 'ok' || secondTag === 'ok' ? second : error(refusedTwice(firstValue, secondValue))
+        const [tag, value] = made
+        if (tag === 'error') { return [idSet(before, b, made), view] }
+        const [name, { type }] = value
+        return [idSet(before, b, made), extend(view, [[name, type]])]
     }
     const constantsOf = defined.flatMap(([b, g]) => g[0] === 'constant' ? [/** @type {const} */ ([b, g[1]])] : [])
     const [done, view] = constantsOf.reduce(addConstant, [null, extend(prepare(ir.functions, ir.imports, null), sharedTypes)])
@@ -1668,7 +1758,7 @@ const lowerLoops = (signatures, runtime) => ({ statements, exit }, imports) => {
         const outlineNames = refsOf(outlines.flatMap(([k, f]) => avoided.includes(k) ? [] : [/** @type {const} */ ([f, k])]))
         const outline = limitOf === undefined ? {} : { outline: { limitOf, nameOf: /** @type {(f: FastFunction) => string | null} */ (f => /** @type {string | undefined} */ (outlineNames(f)[0]) ?? null) } }
         // The checker's view for every term that the functions' lowering types.
-        /** @type {typeof ir & Pick<_Context, 'constants' | 'prepared' | 'outline'>} */
+        /** @type {typeof ir & Pick<_Context, 'constants' | 'prepared' | 'outline' | 'past'>} */
         const context = { ...viewing(view), ...outline }
         // D1's relaxed decisions first, which keep more products; a unit that the lowering refuses so takes the strict ones.
         const relaxedContext = represented === null ? context : { ...context, represent: represented.relaxed }
@@ -1676,16 +1766,22 @@ const lowerLoops = (signatures, runtime) => ({ statements, exit }, imports) => {
          * The function `key`: one that an earlier lowering made, where `reuse` keeps it, or the round before this one,
          * else lowered.
          *
-         * @type {(key: string, lowering: (c: typeof context) => Result<readonly [string, Fn], string>) => Result<_Reading<Fn>, string>}
+         * `held` is what the functions lowered before it found of the calls that pass the bound on inlining, which the
+         * answer has with what this one found: such a call is of a function of the module on what the call gives it, so
+         * it passes the same bound in every function. A lowering by other decisions of D1 takes none of it.
+         *
+         * @type {(key: string, lowering: (c: typeof context) => _LoweredOf<readonly [string, Fn]>, held: _Held) => readonly [Result<_Reading<Fn>, string>, _Held]}
          */
-        const functionAt = (key, lowering) => {
+        const functionAt = (key, lowering, held) => {
             const earlier = runtime?.reuse?.(key)
-            if (earlier !== undefined) { return ok(readingFn([key, earlier])) }
+            if (earlier !== undefined) { return [ok(readingFn([key, earlier])), held] }
             const before = at(key)(prior)
-            if (before !== null) { return ok(before) }
-            if (avoided.includes(key)) { return mapOk(readingFn)(lowering({ ...context, represent: noObjects })) }
-            const r = lowering(relaxedContext)
-            return mapOk(readingFn)(r[0] === 'ok' ? r : lowering(context))
+            if (before !== null) { return [ok(before), held] }
+            if (avoided.includes(key)) { return [mapOk(readingFn)(withoutType(lowering({ ...context, represent: noObjects }))), held] }
+            const limit = limitOf?.(key)
+            const past = held.limit === limit ? held.past : undefined
+            const r = lowering({ ...relaxedContext, past })
+            return [mapOk(readingFn)(withoutType(r[0] === 'ok' ? r : lowering(context))), { limit, past: pastOf(r) ?? past }]
         }
         // A body that lowers or checks only with the types of its arguments, which `any` alone loses (such as
         // `[Math.sqrt(x)]`), stays inlined: lower again without the IR function that the refusal names.
@@ -1702,25 +1798,35 @@ const lowerLoops = (signatures, runtime) => ({ statements, exit }, imports) => {
             if (represented === null || !([...lowered, ...helpers].some(([k]) => k === key) || at(key)(closureEntries) !== null)) { return error(first) }
             // A refusal without D1 too names both, D1's first.
             const second = again()
-            return second[0] === 'ok' || second[1] === first ? second : error(`${first}; without D1: ${second[1]}`)
+            const [tag, value] = second
+            return tag === 'ok' ? second : error(refusedTwice(first, value))
         }
-        /** The functions of `entries` that the lowering makes, and why it refuses the first that it does, or `null`. @type {(entries: readonly (readonly [string, FastFunction, Signature, BindingId | null])[]) => readonly [readonly _Reading<Fn>[], string | null]} */
-        const lowerAll = entries => {
-            const all = entries.map(([key, f, s]) => functionAt(key, c => lowerFn(c, capture)([key, f, s])))
-            return [all.flatMap(r => r[0] === 'ok' ? [r[1]] : []), all.flatMap(r => r[0] === 'error' ? [r[1]] : [])[0] ?? null]
+        /** The functions of `entries` that the lowering makes, why it refuses the first that it does, or `null`, and what is held after them. @type {(entries: readonly (readonly [string, FastFunction, Signature, BindingId | null])[], held: _Held) => readonly [readonly _Reading<Fn>[], string | null, _Held]} */
+        const lowerAll = (entries, held) => {
+            /** @type {List<Result<_Reading<Fn>, string>>} */
+            let last = null
+            let known = held
+            for (const [key, f, s] of entries) {
+                const [first, after] = functionAt(key, c => lowerFn(c, capture)([key, f, s]), known)
+                last = { first, tail: last }
+                known = after
+            }
+            const all = toArray(last).toReversed()
+            return [all.flatMap(r => r[0] === 'ok' ? [r[1]] : []), all.flatMap(r => r[0] === 'error' ? [r[1]] : [])[0] ?? null, known]
         }
-        const [exported, refused] = lowerAll(lowered)
+        const [exported, refused, first] = lowerAll(lowered, { limit: undefined, past: undefined })
         if (refused !== null) { return blamed(refused, exported) }
         // After the exports, whose refusal says which of them reads the constant.
         if (throwing[0] === 'error') { return throwing }
-        /** @type {(entry: readonly [FastFunction, _Closure]) => Result<_Reading<Fn>, string>} */
-        const lowerOne = entry => functionAt(entry[1].code, c => lowerClosure(c, moduleIn(done))(entry))
+        /** @type {(entry: readonly [FastFunction, _Closure], held: _Held) => readonly [Result<_Reading<Fn>, string>, _Held]} */
+        const lowerOne = (entry, held) => functionAt(entry[1].code, c => lowerClosure(c, moduleIn(done))(entry), held)
         // The constants that the functions read keep the code of the closures that they make, whose code may read more,
         // and the functions of the module that call themselves are lowered once something reached calls them.
         /** @type {readonly _Reading<Fn>[]} */
         let made = []
         /** @type {readonly _Reading<Fn>[]} */
         let called = []
+        let held = first
         let growing = true
         while (growing) {
             const before = fromValues(called.map(f => f.entry[0]))
@@ -1728,13 +1834,14 @@ const lowerLoops = (signatures, runtime) => ({ statements, exit }, imports) => {
             const reached = [...exported, ...called, ...made]
             const used = distinct([...reached, ...kept(reached)].flatMap(x => x.uses))
             const usedNames = fromValues(used)
-            const [wanted, unwanted] = lowerAll([...helpers, ...outlines].filter(([k]) => has(k)(usedNames) && !has(k)(before)))
+            const [wanted, unwanted, more] = lowerAll([...helpers, ...outlines].filter(([k]) => has(k)(usedNames) && !has(k)(before)), held)
             if (unwanted !== null) { return blamed(unwanted, [...reached, ...wanted]) }
-            const [closed, unclosed] = madeClosures(lowerOne, closureEntries, used, fromEntries(made.map(f => /** @type {const} */ ([f.entry[0], f]))))
+            const [closed, unclosed, most] = madeClosures(lowerOne, closureEntries, used, fromEntries(made.map(f => /** @type {const} */ ([f.entry[0], f]))), more)
             if (unclosed !== null) { return blamed(unclosed, [...reached, ...wanted, ...closed]) }
             growing = closed.length > made.length || wanted.length > 0
             made = closed
             called = [...called, ...wanted]
+            held = most
         }
         /** @type {readonly _Reading<Fn>[]} */
         const reached = [...exported, ...called, ...made]
@@ -1749,11 +1856,15 @@ const lowerLoops = (signatures, runtime) => ({ statements, exit }, imports) => {
         // linkBrackets moves export bodies to `bracket.body.*`; refuse under the export's own name.
         return linked[0] === 'ok' ? ok({ module: linked[1], made: functions, ...(represented === null ? {} : { d1: represented.stats }) }) : blamed(linked[1], reached)
     }
-    return round([], null)
+    const result = round([], null)
+    if (result[0] === 'ok' || plain || represented === null || !made.some(([, { type }]) => isAny(type) && type[3] === null)) { return result }
+    const other = lowerLoops(signatures, runtime, true)({ statements, exit }, imports)
+    return other[0] === 'ok' ? other : result
 }
 
 /**
- * {@link lowerLoops} over the FAST
+ * {@link lowerLoops} over the FAST with no lazy definition
+ * ([`withoutLazy`](./lazies/module.f.js)),
  * whose source `for…of` folds are loops again: the source writer's
  * recovery ([`forOfLoops`](../../edag/to_fast/source/for_of/module.f.js))
  * turns each `tryFold` of the compiler's canonical shape into a loop over
@@ -1768,7 +1879,7 @@ export const lowerMade = (signatures, runtime = null) => (fast, imports = []) =>
     const typed = stringSet(Object.keys(signatures))
     // Only a program exports what the table does not name, and so a value.
     const module = runtime?.l1 === undefined ? fast : valueExports(k => contains(k)(typed))(fast)
-    return lowerLoops(signatures, runtime)(apart(forOfLoops(module)), imports)
+    return lowerLoops(signatures, runtime, false)(apart(forOfLoops(withoutLazy(module))), imports)
 }
 
 /**

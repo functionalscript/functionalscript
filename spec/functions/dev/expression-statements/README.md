@@ -1,7 +1,7 @@
 # An Expression Statement That Is No Call Is Refused
 
 **`o.x;` is not FunctionalScript.** `o.x;` is valid JavaScript, and
-`fjs compile` refuses it by design, with `unexpected token` at the `o`.
+`fjs compile` refuses it by design, with `this statement has no effect; write a call, an assignment or a declaration` at the `o`.
 
 A statement whose value is discarded and that is no call, such as `o.x;`, `a + 1;` or `Number(x);`, does nothing a later statement can see: an operator's result thrown away is almost always a mistake. FunctionalScript admits a call statement, which can assert, and refuses the rest. A statement opening with `(`, `[` or a backtick is refused too, since it would continue the line before it ([call statements](../../call-statements/README.md)).
 
@@ -58,7 +58,7 @@ construct this negative example must show the compiler refusing.
 
 ### A Better Message
 
-Today `fjs compile` prints `unexpected token` at the refused token. The demo
+Today `fjs compile` prints `this statement has no effect; write a call, an assignment or a declaration` at the refused token. The demo
 proposes what it should print instead: the reason at the same token, what
 JavaScript does there, and the allowed spelling, the line
 `alternative.f.js` writes, as `help`. The page compiles the alternative

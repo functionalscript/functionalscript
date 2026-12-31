@@ -89,6 +89,12 @@ for (let i = 0; i < count; i += 1) {
   test; a pattern still has one.
 - Computed property keys still need their explicit conversion, as
   `Number(first + i)` does above.
+- The initializer holds an [`in`](../../operators/in/README.md) only inside
+  parentheses or another bracket, or in a conditional's middle arm:
+  `for (let i = ("a" in o) ? 0 : 1; …)`. JavaScript's grammar forbids the
+  operator anywhere else in that clause, where `for (k in o)` begins its other
+  loop, so `for (let i = "a" in o ? 0 : 1; …)` is a syntax error there and is
+  refused here, at the `in`. The condition and the step have no such rule.
 
 ### Scope
 

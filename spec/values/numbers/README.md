@@ -4,6 +4,10 @@
 export default [0, -42.5, 3e2, 1E-7];
 ```
 
+FunctionalScript numbers are IEEE 754 double-precision floating-point values,
+with the same semantics as JavaScript numbers, except that every `NaN` is the
+same value ([one `NaN`](#one-nan)).
+
 A number is written with JSON number syntax less its sign: an integer part, an
 optional fraction, an optional exponent. A leading `-` is not part of the literal
 but the unary minus applied to it ([below](#negative-numbers)), which is why
@@ -82,16 +86,13 @@ the value:
 1_000n         // 1000n
 ```
 
-## The Spelling Is Not the Value
+## Numeric Representation
 
-Every output writes a number in decimal, whatever its spelling: `0xFF` is written
-exactly as `255` is, `255` in the `.js`, DataJS, JSON and EDAG outputs and the
-double's bits in `.rs`. Two modules that differ only in a number's spelling are
-one graph, as two that differ only in a string's quotes are.
-
-A leading `+` is the [unary plus](../../operators/unary-plus/README.md)
-operator, as a leading `-` is unary minus. JSON and DataJS keep their own numeric
-grammars.
+A number's spelling does not affect its value: `0xFF` and `255` are the same
+number. The FunctionalScript, DataJS, JSON and EDAG outputs write it in decimal,
+as `255`; the Rust output writes the double's bits. Two modules that differ only
+in a number's spelling are one graph, as two that differ only in a string's
+quotes are.
 
 ## `NaN` and `Infinity`
 
@@ -105,42 +106,18 @@ export default [NaN, Infinity, -Infinity];
 `NaN` and `Infinity` are reserved words, like `undefined`: a module cannot bind
 or shadow them, so each denotes its value wherever a value stands.
 
-`Array` is reserved the same way, for a different reason: it denotes no value
-here, and is the one word the right side of `instanceof` may be
-([`instanceof`](../../operators/instanceof/README.md)), so a module that could
-bind it would mean something else by it.
-
-### As Property Names
-
-Reserved words still name a property, exactly as in JavaScript, where a property
-is named by an `IdentifierName` and a value by an `IdentifierReference`:
-
-| Source | Means |
-|--------|-------|
-| `{ NaN: 1 }` | a key, the string `"NaN"` |
-| `a.NaN` | an access of the property `"NaN"` |
-
-`-Infinity` names nothing in either language: it is two tokens in both, the
-operator and the word, which no property name may be.
-
 ## One `NaN`
 
-**FunctionalScript has one `NaN`.** IEEE 754 gives a `NaN` a sign and a payload,
-and a JavaScript program can read them, through a typed array or a `DataView`,
-which FunctionalScript has none of. Nothing else tells two `NaN`s apart: every
-operator, coercion and comparison treats each the same, `Object.is` included, and
-each is written as the word `NaN`.
-
-So a `NaN`'s bits are not serializable data, hence not an observation and not a
-compatibility question ([principles](../../principles/compatibility/README.md)). Every `NaN` is
-the one value, and a writer may spell them all as one: the Rust writer spells
-each as the quiet `NaN` with an empty payload.
+FunctionalScript treats all `NaN` representations as a single value. The sign and
+payload of an IEEE 754 `NaN` are not observable in FunctionalScript: JavaScript
+reads them only through typed arrays and `DataView`, which FunctionalScript does
+not have.
 
 ## Negative Numbers
 
-The `-` is the **unary minus operator**. `~` (bitwise not), `!` (logical not) and
-`typeof` are the other prefixes ([operators](../../operators/README.md)). None is
-part of the literal after it:
+The `-` is the **unary minus operator**, as a leading `+` is the
+[unary plus](../../operators/unary-plus/README.md) operator. Neither is part of
+the literal after it:
 
 ```js
 -42.5      // the negation of 42.5
@@ -160,51 +137,18 @@ What a prefix takes, and where one may stand next to `**`, follow JavaScript
 ([precedence](../../operators/precedence/README.md)): `2 ** -2` is `2 ** (-2)`.
 
 Two adjacent `-` characters are the decrement operator, so a negation of a
-negation is spaced or grouped. `~` and `!` have no such token, in JavaScript or
-here:
+negation is spaced or grouped:
 
 ```js
 - -1       // a negation of a negation
 -(-1)      // the same
-~~1        // two bitwise nots, the same as ~ ~1
-!!1        // two logical nots
 ```
 
-## Negation in the Graph
+### Negating Other Values
 
-A negative number is an expression rather than a literal *in the syntax*. The
-graph is another matter: lowering folds a negation into a leaf when its operand
-lowers to a number or a `bigint`, since negating one is exact arithmetic. So the
-EDAG of `-1` is the leaf `-1`, not an operation.
-
-The operand is judged as lowered, not as written. These fold:
-
-- a numeric literal, `NaN` or `Infinity`;
-- a `const` holding a number or a `bigint`, a captured one included;
-- another folded negation: `const a = 1; export default - -a;` is the leaf `1`,
-  and its FunctionalScript output is `export default 1;`;
-- an import of a number or a `bigint`, where it lowers to that value: from a
-  module that computes nothing but its default export, as a JSON document does.
-
-These stay an operation:
-
-- an import from any other module, which lowers to that module's computation:
-  its statement sequence, or a read of its export object when the module exports
-  more than `default`;
-- a negation of a string, a boolean, `null`, `undefined` or a container, since
-  folding it would mean saying what that value converts to;
-- a negation of an access, a parameter or a call, whose value lowering does not
-  compute.
-
-No other operator folds, even over numbers: `~1` and `1 + 2` stay nodes, and
-`-1 * 2` multiplies the leaf `-1`.
-
-## Negation in Value Outputs
-
-A `.json` or DataJS output computes a negation that survives lowering, using
-JavaScript's coercion rules. A `bigint` stays a `bigint`, any other primitive
-converts to a number, and an array or an object first goes through
-`ToPrimitive`:
+Unary minus converts its operand as JavaScript does: a `bigint` stays a
+`bigint`, any other primitive converts to a number, and an array or an object
+first goes through `ToPrimitive`:
 
 | Expression | Value |
 |------------|-------|
@@ -216,8 +160,6 @@ converts to a number, and an array or an object first goes through
 | `-{}` | `NaN` |
 
 Own `valueOf` or `toString` functions take part in that conversion and can fail.
-DataJS writes every result. The EDAG and FunctionalScript outputs keep an
-unfolded negation as code ([output](../../command-line/output/README.md)).
 
 ## Examples
 

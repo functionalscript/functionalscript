@@ -39,7 +39,7 @@ import { at, fromEntries } from '../../../types/ordered_map/module.f.js'
 import { error, ok } from '../../../types/result/module.f.js'
 import { contains, empty as emptySet, fromValues, set } from '../../../types/string_set/module.f.js'
 import {
-    and, as, call, collect, constant, definedBy, fn, get, let_, misuse, n, or, u, unseal,
+    as, call, collect, constant, definedBy, fn, get, lends, let_, sameBlock, u, walked,
 } from '../../module.f.js'
 
 /**
@@ -48,32 +48,6 @@ import {
  *
  * @typedef {'call' | 'code' | 'constant'} NameUse
  */
-
-/**
- * A term with `post` applied to each of its terms, the inner ones first.
- *
- * @type {(post: (t: Term) => Term) => (t: Term) => Term}
- */
-const walked = post => {
-    /** @type {(t: Term) => Term} */
-    const go = t => {
-        switch (t[0]) {
-            case 'let': { return post(['let', t[1], go(t[2]), go(t[3])]) }
-            case 'op': { return post(t[3] === undefined ? ['op', t[1], t[2].map(go)] : ['op', t[1], t[2].map(go), t[3]]) }
-            case 'call': { return post(['call', t[1], t[2], t[3].map(go)]) }
-            case 'call_ref': { return post(['call_ref', go(t[1]), t[2].map(go)]) }
-            case 'make': { return post(['make', t[1].map(([k, x]) => /** @type {const} */ ([k, go(x)]))]) }
-            case 'field': { return post(['field', go(t[1]), t[2]]) }
-            case 'variant': { return post(['variant', t[1], t[2], go(t[3])]) }
-            case 'match': { return post(['match', go(t[1]), t[2].map(([vs, b, x]) => /** @type {const} */ ([vs, b, go(x)]))]) }
-            case 'block': { return post(['block', t[1], t[2], go(t[3])]) }
-            case 'loop': { return post(['loop', t[1], t[2].map(([k, type, x]) => /** @type {const} */ ([k, type, go(x)])), go(t[3])]) }
-            case 'br': { return post(['br', t[1], go(t[2])]) }
-            default: { return post(t) }
-        }
-    }
-    return go
-}
 
 /**
  * A term with each name that `linked` answers for rewritten to that name of
@@ -279,7 +253,7 @@ export const sameEncoding = (a, b) => {
     const { block: q } = b
     return a.staticTag === b.staticTag && a.unitShift === b.unitShift
         && a.shortTags.length === b.shortTags.length && a.shortTags.every((tag, k) => tag === b.shortTags[Number(k)])
-        && p.header === q.header && p.length === q.length && p.unit === q.unit
+        && sameBlock(p, q)
 }
 
 /**
@@ -558,6 +532,34 @@ export const linkString = stringModule => program => {
         functions,
         exports: program.exports,
     })
+}
+
+/** L1's reads of a member, whose answer the container that they read keeps. */
+const l1Reads = fromValues(['get', 'getOther'].map(linkedName))
+
+/** The linked function that answers an item of a container. */
+const itemName = linkedAnyName('item')
+
+/** The runtime's functions that L1's reads answer from: an item of a container, and the string of one unit. */
+const readSources = fromValues([itemName, linkedStringName('from_unit')])
+
+/**
+ * A program whose L1 reads of a member, `l1.get` and `l1.getOther`, lend
+ * what they answer, so that a program that only reads it counts nothing:
+ * the item stays its container's, and the string of one unit holds no
+ * block. It asks this where the runtime's functions that they answer from,
+ * as linked, lend too, so it follows Any and String; over any other runtime
+ * the reads answer an owner, as before. The
+ * [check of the owned stage](../../check/owned/module.f.js) refuses a body
+ * that would lend what it owns.
+ *
+ * @type {(program: Module) => Module}
+ */
+export const lendReads = program => {
+    const { functions } = program
+    const lent = functions.some(([k]) => k === itemName)
+        && functions.every(([k, f]) => !contains(k)(readSources) || f.lends === true)
+    return lent ? { ...program, functions: functions.map(([k, f]) => [k, contains(k)(l1Reads) ? lends(f) : f]) } : program
 }
 
 /** The name of a Heap function or constant in a program that links it: `heap.alloc`. @type {(name: string) => string} */

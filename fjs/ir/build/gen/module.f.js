@@ -41,7 +41,7 @@ const hostDirectory = /** @type {const} */ ('fjs/ir/c/host')
 export const hostData = /** @type {const} */ ('fjs/ir/c/host/embedded/gen.files.js')
 
 /** The files of the C host of a CLI program. */
-const hostNames = /** @type {const} */ (['host.h', 'effects.h', 'copies.h', 'host.c', 'effects.c', 'copies.c', 'main.c'])
+const hostNames = /** @type {const} */ (['host.h', 'effects.h', 'copies.h', 'image.h', 'host.c', 'effects.c', 'copies.c', 'image.c', 'main.c'])
 
 /** The characters of data past which a file of L1's statements takes no more. */
 const partMost = /** @type {const} */ (90_000)

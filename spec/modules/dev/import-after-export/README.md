@@ -2,7 +2,7 @@
 
 **`export const a = 1; import b from` is not FunctionalScript.** An import
 after an export is valid JavaScript, and `fjs compile` refuses it by design,
-with `unexpected token` at the `import`.
+with `imports must come before all other statements` at the `import`.
 
 A module reads in one order: imports first, then constants, then
 `export default`, last. JavaScript hoists every import above the module's
@@ -57,7 +57,7 @@ read before the export it follows. Its replacement is [`alternative.f.js`](./alt
 
 ### A Better Message
 
-Today `fjs compile` prints `unexpected token` at the `import`. The demo
+Today `fjs compile` prints `imports must come before all other statements` at the `import`. The demo
 proposes what it should print instead: the reason at the same token, what
 JavaScript does there, and the allowed spelling, the line `alternative.f.js`
 writes, as `help`. The page compiles the alternative too, so the suggestion

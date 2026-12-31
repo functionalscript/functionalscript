@@ -276,6 +276,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(miri, ignore = "too slow under Miri")]
     fn struct_eq_at_depth() {
         fn nested(leaf: f64) -> Vec<Any> {
             let mut levels = [leaf.to_any()].to_vec();

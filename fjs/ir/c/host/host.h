@@ -46,11 +46,30 @@ uint32_t fjs_root(uint64_t v);
  * trap's text, as Node's import of the module throws it.
  */
 int fjs_thrown(uint64_t *v);
+/*
+ * The values that a function of the host owns while it calls the program,
+ * `n` of them at `values`, and the functions that called it, by `before`.
+ * The recover of `fjs_thrown` frees what no root holds, so it holds these:
+ * a host that catches a throw and goes on lists what its frames own in
+ * `fjs_owned`, and a catch point sets that back to what it was when the
+ * point was set, since the frames past it are gone. A value there that is
+ * given up is 0 from then on.
+ */
+typedef struct fjs_owners { uint64_t *values; uint32_t n; const struct fjs_owners *before; } fjs_owners;
+extern const fjs_owners *fjs_owned;
 void fjs_write(FILE *out, uint64_t v);
 /* The kind of a value: 0 where it is none of the IR's, else Any's `host_kind` (1 a string, short ones too, 2 an array, 3 an object, 5 a long bigint), and 13 for a function of the IR heap. */
 uint32_t fjs_kind(uint64_t v);
 int fjs_is_function(uint64_t v);
-/* The UTF-16 units of a string and their count, in `buffer` where it is short, or NULL where `v` is no string. */
-const uint16_t *fjs_units(uint64_t v, uint16_t buffer[8], uint32_t *n);
+/* The units of a string where they lie, `n` of them: of two bytes each at `wide`, or of one byte each at `narrow`, which is NULL where they are of two. */
+typedef struct {
+    const uint16_t *wide;
+    const uint8_t *narrow;
+    uint32_t n;
+} fjshost_text;
+/* The UTF-16 units of the string `v` in `*t`, held in `buffer` where it is short: 1, or 0 where `v` is no string. */
+int fjs_units(uint64_t v, uint16_t buffer[8], fjshost_text *t);
+/* The unit `k` of a string. */
+static inline uint16_t fjshost_unit(const fjshost_text *t, uint32_t k) { return t->narrow != NULL ? t->narrow[k] : t->wide[k]; }
 
 #endif

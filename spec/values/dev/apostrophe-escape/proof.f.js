@@ -8,7 +8,7 @@ export const proof = {
     refused: () => {
         const r = report(sample)
         assert(r[0] === 'error', 'lit.double-quoted-apostrophe is accepted')
-        assertEq(r[1][1], "sample.mjs:1:16-2:1 - error: unexpected token")
+        assertEq(r[1][1], "sample.mjs:1:16-2:1 - error: a string is not closed, or holds an escape that is not supported")
     },
     alternative: () => assertEq(String(alternative), "'"),
     // The proposed message is at the refused token, and its fix is the alternative's line.

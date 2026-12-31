@@ -31,10 +31,14 @@
  * @import { RequiredMap } from '../../../types/object/types.ts'
  */
 
+import { fromString } from '../../../types/number/from_string/module.f.js'
 import { ok, error } from '../../../types/result/module.f.js'
 
-/** ToNumber, as unary plus uses it: a bigint is a failure. @type {(value: Primitive) => Result<number, Value>} */
-const toNumber = value => typeof value === 'bigint' ? error(undefined) : ok(Number(value))
+/** The number that a primitive other than a bigint converts to. @type {(value: Exclude<Primitive, bigint>) => number} */
+const numberOf = value => typeof value === 'string' ? fromString(value) : Number(value)
+
+/** Abstract ToNumber of a primitive: a bigint is a failure. @type {(value: Primitive) => Result<number, Value>} */
+export const toNumber = value => typeof value === 'bigint' ? error(undefined) : ok(numberOf(value))
 
 /** Whether two numeric primitives have an ordering: an invalid integer string has neither. @type {(a: string | number | bigint, b: string | number | bigint) => boolean} */
 const ordered = (a, b) => a >= b || a < b
@@ -59,7 +63,7 @@ const toBigInt = value => {
 }
 
 /** ToNumeric keeps a bigint and otherwise applies ToNumber. @type {(value: Primitive) => number | bigint} */
-const toNumeric = value => typeof value === 'bigint' ? value : Number(value)
+const toNumeric = value => typeof value === 'bigint' ? value : numberOf(value)
 
 /** @type {RequiredMap<'+' | '-' | '~' | 'Number' | 'BigInt', (value: Primitive) => Result<number | bigint, Value>>} */
 export const unary = {
@@ -108,7 +112,13 @@ export const binary = {
 const comparable = value => typeof value === 'string' ? value : toNumeric(value)
 
 /** @type {(operator: (a: string | number | bigint, b: string | number | bigint) => boolean) => (a: Primitive, b: Primitive) => Result<boolean, Value>} */
-const relation = operator => (a, b) => ok(operator(comparable(a), comparable(b)))
+const relation = operator => (a, b) => {
+    const left = comparable(a)
+    const right = comparable(b)
+    return ok(typeof left === 'number' || typeof right === 'number'
+        ? operator(toNumeric(left), toNumeric(right))
+        : operator(left, right))
+}
 
 /** @type {RequiredMap<'<' | '<=' | '>' | '>=', (a: Primitive, b: Primitive) => Result<boolean, Value>>} */
 export const relational = {

@@ -10,7 +10,7 @@
 import { assertEq, assertError, assertOk } from '../../asserts/module.f.js'
 import { check } from '../check/module.f.js'
 import { any, l0, memory } from '../l0/module.f.js'
-import { bool, call, constant, fn, get, if_, lends, let_, lit, match, only, own, return_, seal, sealed, slot, trap, u, unseal } from '../module.f.js'
+import { bool, call, constant, eq, fn, get, if_, lends, let_, lit, loop, match, next, only, own, return_, seal, sealed, slot, trap, u, unseal } from '../module.f.js'
 import { print } from '../print/module.f.js'
 import { counting, token } from '../testlib.f.js'
 import { lifetime } from './module.f.js'
@@ -111,6 +111,65 @@ export const proof = {
         '    let x = if b then pick(a) else "ab"',
         '    String.length(x)',
     ]),
+    // So is a `let` whose body answers a lent value, where its local owns nothing: a plain one, or one lent too.
+    afterPlain: () => golden(module_(abc, u(31), let_('x', let_('n', length(a), n => if_(eq(n, lit(u(31), 0n)), pick(a), letters)), x => length(x))), [
+        'fn f(a: any.only(string), b: bool, c: u(16)) -> u(31) =',
+        '    let x =',
+        '        let n = String.length(a)',
+        '        if eq(n, 0 as u(31)) then pick(a) else "ab"',
+        '    String.length(x)',
+    ]),
+    afterLent: () => golden(module_([own('v', string)], u(31), let_('x', let_('y', pick(get('v')), y => pick(y)), x => pair(get('v'), x))), [
+        'fn f(own v: any.only(string)) -> u(31) =',
+        '    let $0 =',
+        '        let x =',
+        '            let y = pick(v)',
+        '            pick(y)',
+        '        pair(Any.dup(v), Any.dup(x))',
+        '    let $1 = Any.drop(v)',
+        '    $0',
+    ]),
+    // Through a chain of such terms too, each noted with what its value is read from.
+    chain: () => golden(module_([own('v', string)], u(31), let_('x', let_('y', let_('z', pick(get('v')), z => pick(z)), y => y), x => pair(get('v'), x))), [
+        'fn f(own v: any.only(string)) -> u(31) =',
+        '    let $0 =',
+        '        let x =',
+        '            let y =',
+        '                let z = pick(v)',
+        '                pick(z)',
+        '            y',
+        '        pair(Any.dup(v), Any.dup(x))',
+        '    let $1 = Any.drop(v)',
+        '    $0',
+    ]),
+    // Where the local owns its value, that is dropped after the body, whose value is a copy then.
+    afterOwned: () => golden(module_(abc, u(31), let_('x', let_('y', fromUnit(c), y => pick(y)), x => length(x))), [
+        'fn f(a: any.only(string), b: bool, c: u(16)) -> u(31) =',
+        '    let x =',
+        '        let y = String.from_unit(c)',
+        '        let $0 = Any.dup(pick(y))',
+        '        let $1 = Any.drop(y)',
+        '        $0',
+        '    let $2 = String.length(x)',
+        '    let $3 = Any.drop(x)',
+        '    $2',
+    ]),
+    // A loop's parameter that only borrows is lent too, and what it leans on is dropped after the loop.
+    loop: () => {
+        golden(module_([own('v', string), ['b', bool]], u(31), loop('L', [['s', string, pick(get('v'))]], s => if_(b, next('L', [['s', pick(s)]]), length(s)))), [
+            'fn f(own v: any.only(string), b: bool) -> u(31) =',
+            '    let $0 =',
+            '        loop L (s: any.only(string) = pick(v))',
+            '            if b then br L { s: pick(s) } else String.length(s)',
+            '    let $1 = Any.drop(v)',
+            '    $0',
+        ])
+        // from a borrow of five owners, which it keeps with it
+        const owners = /** @type {const} */ (['v0', 'v1', 'v2', 'v3', 'v4'])
+        const text = ownedF(module_([...owners.map(x => own(x, string)), ['b', bool]], u(31), let_('m', owners.reduce((r, x) => if_(b, pick(get(x)), r), letters),
+            m => loop('L', [['s', string, pick(m)]], s => if_(b, next('L', [['s', pick(s)]]), length(s))))))
+        assertEq(text.includes('loop L (s: any.only(string) = pick(m))') && text.includes('br L { s: pick(s) }'), true)
+    },
     trapArm: () => golden(module_(abc, u(31), let_('x', if_(b, pick(a), trap('no')), x => length(x))), [
         'fn f(a: any.only(string), b: bool, c: u(16)) -> u(31) =',
         "    let x = if b then pick(a) else trap('no')",

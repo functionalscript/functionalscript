@@ -6,7 +6,8 @@
 
 import type { OrderedMap } from '../../types/ordered_map/types.ts'
 import type { RecentMap } from '../../types/recent_map/types.ts'
-import type { SealedDef, Type, Typed } from '../types.ts'
+import type { Type, Typed } from '../types.ts'
+import type { View } from '../view/types.ts'
 import type { Cells } from '../../types/list/types.ts'
 
 /** The C type of a scalar: a word of a range, by its width and signedness, or a `double`. */
@@ -50,9 +51,6 @@ export type _Target =
     | readonly ['block', label: string, results: readonly string[], type: Type]
     | readonly ['loop', label: string, params: readonly _Local[]]
     | readonly ['return', type: Type]
-
-/** The sealed types that a module's terms name: by the module that names each, then by its name. */
-export type _Sealed = OrderedMap<OrderedMap<SealedDef>>
 
 /**
  * A constant that a term reads: the C names of its scalars, its type, and
@@ -100,8 +98,8 @@ export type _EnvModule = {
     readonly own: OrderedMap<_Callee>
     /** The functions of others that a term may call, by an interface's name, the one that the module defines too, then by their names. */
     readonly modules: OrderedMap<OrderedMap<_Callee>>
-    /** The sealed types that the module's terms name, by their module, then by their names. */
-    readonly sealed: _Sealed
+    /** What the module says of its sealed types. */
+    readonly view: View
     /** The constants of the module, by their names. */
     readonly ownConstants: OrderedMap<_Constant>
     /** The constants of others that a term may read, by an interface's name, then by their names. */
@@ -152,7 +150,14 @@ export type _Pieces = {
     readonly tableValues: readonly string[]
     /** Each function's text, by its name. */
     readonly bodies: readonly (readonly [string, string])[]
+    /**
+     * The functions hinted `units`, whose bodies every unit has, by their names, where the module is emitted as units:
+     * with each the function of external linkage that calls it, where the module exports it.
+     */
+    readonly shared: readonly (readonly [string, readonly string[]])[]
     readonly start: string
     /** `fjs_init`, where the module has constants. */
     readonly init: readonly string[]
+    /** The functions that save and load the state, where the module has a memory. */
+    readonly image: readonly string[]
 }

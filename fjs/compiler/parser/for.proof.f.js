@@ -118,6 +118,74 @@ export const proof = {
             'export default (()=>{for(;;){throw 7;}})();',
         ]) { assertError(evaluated(source)) }
     },
+    initializerRefusesInOutsideBrackets: () => {
+        // JavaScript reads `for (x in o` as its other loop, so its grammar
+        // admits no `in` in the first clause but inside a bracket: each of
+        // these is a syntax error there, refused here at the operator
+        for (const [prefix, rest] of /** @type {const} */ ([
+            ['const o={a:1};for(let i="a" ', 'in o?0:5;i<3;i+=1){}export default 0;'],
+            ['const o={a:1};for(const i="a" ', 'in o;false;){}export default 0;'],
+            ['const o={a:1};let i=0;for(i="a" ', 'in o?0:5;i<3;i+=1){}export default 0;'],
+            ['const o={a:1};let i=0;for(i+="a" ', 'in o?0:5;i<3;i+=1){}export default 0;'],
+            ['const o={a:1};for(let i=true?1:"a" ', 'in o;false;){}export default 0;'],
+            ['const o={a:1};for(let i=!"a" ', 'in o;false;){}export default 0;'],
+            ['const o={a:1};for(let i=1+2 ', 'in o;false;){}export default 0;'],
+            ['const o={a:1};for(let i=false||"a" ', 'in o;false;){}export default 0;'],
+            ['const o={a:1};for(let i=false&&"a" ', 'in o;false;){}export default 0;'],
+            ['const o={a:1};for(let i=null??"a" ', 'in o;false;){}export default 0;'],
+            ['const o={a:1};for(let i=1|"a" ', 'in o;false;){}export default 0;'],
+            ['const o={a:1};for(let i=1&2|"a" ', 'in o;false;){}export default 0;'],
+            ['const o={a:1};for(let i=true===false||true&&"a" ', 'in o;false;){}export default 0;'],
+            ['const o={a:1};for(let i=("b" in o)||"a" ', 'in o;false;){}export default 0;'],
+            ['const o={a:1};for(let i=("b") ', 'in o;false;){}export default 0;'],
+            ['const o={a:1};for(let i=(o,"b") ', 'in o;false;){}export default 0;'],
+            ['const o={a:1};for(let i="a" ', 'in o in o;false;){}export default 0;'],
+            ['const o={a:1};for(let f=x=>"a" ', 'in x;false;){}export default 0;'],
+            ['const o={a:1};for(let f=(x)=>"a" ', 'in x;false;){}export default 0;'],
+            ['const o={a:1};for(let f=(x,y)=>"a" ', 'in x;false;){}export default 0;'],
+            ['const o={a:1};for(let f=(x=1)=>"a" ', 'in x;false;){}export default 0;'],
+            ['const o={a:1};for(let f=()=>"a" ', 'in o;false;){}export default 0;'],
+            ['const o={a:1};for(let f=x=>y=>true?1:"a" ', 'in y;false;){}export default 0;'],
+            ['export default ()=>{const o={a:1};for(let i="a" ', 'in o?0:5;i<3;i+=1){}return 0;};'],
+            ['const o={a:1};while(true){for(let i="a" ', 'in o;false;){}break;}export default 0;'],
+            ['const o={a:1};\nfor(let i="a" ', 'in o;false;){}export default 0;'],
+        ])) {
+            const source = prefix + rest
+            const refusal = assertError(parse('/for.f.js')(source))
+            assertEq(refusal.message, 'in must be parenthesized in a for initializer', source)
+            const line = prefix.split('\n')
+            assertStructurallySame(refusal.metadata, { path: '/for.f.js', line: line.length, column: line[Number(line.length - 1)].length + 1 })
+        }
+    },
+    initializerKeepsInInsideBrackets: () => {
+        // the same operator where a bracket closes it, which is JavaScript too:
+        // the parser admits each, and what it evaluates to is the operator's
+        // own proof, which needs a runtime this one does not load
+        for (const source of [
+            'const o={a:1};let s=0;for(let i=("a" in o)?0:5;i<3;i+=1){s+=1;}export default s;',
+            'const o={a:1};let s=0;for(let i=("b" in o)?0:5;i<7;i+=1){s+=1;}export default s;',
+            'const o={a:1};let s=0;for(let i=("a" in o?0:5);i<3;i+=1){s+=1;}export default s;',
+            'const o={a:1};let s=0;for(let i=true?"a" in o:0;s<1;){s=i?3:4;}export default s;',
+            'const o={a:1};let s=0;for(let [i]=["a" in o];s<1;){s=i?3:4;}export default s;',
+            'const o={a:1};let s=0;for(let {i}={i:"a" in o};s<1;){s=i?3:4;}export default s;',
+            'const o={a:1};let s=0;for(let [i="a" in o]=[];s<1;){s=i?3:4;}export default s;',
+            'const o={a:1};const id=x=>x;let s=0;for(let i=id("a" in o);s<1;){s=i?3:4;}export default s;',
+            'const o={a:1};let s=0;for(let i=[7][Number("a" in o?0:1)];s<1;){s=i;}export default s;',
+            'const o={a:1};let s=0;for(let i=`${"a" in o}`;s<1;){s=i;}export default s;',
+            'const o={a:1};let s=0;for(let f=x=>{return "a" in x;};s<1;){s=f(o)?3:4;}export default s;',
+            'const o={a:1};let s=0;for(let f=x=>("a" in x);s<1;){s=f(o)?3:4;}export default s;',
+            'const o={a:1};let s=0;for(let f=(x="a" in o)=>x;s<1;){s=f()?3:4;}export default s;',
+            'const o={a:1};let s=0;let i=0;for(i=("a" in o)?1:2;s<1;){s=i;}export default s;',
+            'const o={a:1};const id=x=>x;let s=0;for(id("a" in o);s<1;){s=3;}export default s;',
+            // the other clauses, and the header of the other loop, admit it
+            'const o={a:1};let s=0;for(let i=0;"a" in o;i+=1){s+=1;if(i===2){break;}}export default s;',
+            'const o={a:1};let s=0;for(let i=0;s<1;i="a" in o){s=3;}export default s;',
+            'const o={a:1};let s=0;for(const x of "a" in o?[1,2]:[]){s+=x;}export default s;',
+            // a name and a key are no operator
+            'const o={in:3};let s=0;for(let i=o.in;s<1;){s=i;}export default s;',
+            'let s=0;for(let i={in:3}.in;s<1;){s=i;}export default s;',
+        ]) { assertOk(parse('')(source)) }
+    },
     allHeaderAndUnreachableSourceChecksStillApply: () => {
         for (const [source, expected] of /** @type {const} */ ([
             ['for(let i=0;false;i=missing){break;}export default 0;', 'const not found'],

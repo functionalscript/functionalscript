@@ -21,7 +21,6 @@
  * @module
  *
  * @import { Checked, Typed } from '../../types.ts'
- * @import { List } from '../../../types/list/types.ts'
  * @import { OrderedMap } from '../../../types/ordered_map/types.ts'
  * @import { _Level, _Own } from './private.ts'
  */
@@ -30,7 +29,8 @@ import { assertNotNullish } from '../../../asserts/module.f.js'
 import { concat } from '../../../types/list/module.f.js'
 import { toArray } from '../../../types/list/alt/module.f.js'
 import { at, empty, fromEntries, setReplace } from '../../../types/ordered_map/module.f.js'
-import { definedBy, inside, interfacesOf } from '../../module.f.js'
+import { definedBy, inside } from '../../module.f.js'
+import { definitionOf, moduleView } from '../../view/module.f.js'
 
 /** @type {(level: _Level) => _Own} */
 const only = level => ({ level, calls: null })
@@ -55,7 +55,7 @@ const reads = /** @type {const} */ (['load8', 'load16', 'load32', 'load64', 'siz
 export const effectsOf = (m, debug, known, literal) => {
     const defined = definedBy(m)
     const instructions = fromEntries(m.imports.flatMap(([name, x]) => x.instructions === true ? [/** @type {const} */ ([name, true])] : []))
-    const interfaces = fromEntries(interfacesOf(m))
+    const view = moduleView(m)
     const guarded = fromEntries(m.constants.flatMap(([name, c]) => c.guarded === true ? [/** @type {const} */ ([name, true])] : []))
     /** What a term does, but for the terms inside it. @type {(x: Typed) => _Own} */
     const here = x => {
@@ -73,9 +73,7 @@ export const effectsOf = (m, debug, known, literal) => {
                 // A `match` of a sealed type calls its `kind`, where it has an arm to pick.
                 if (of[0] !== 'sealed' || t[2].length === 1) { return only(0) }
                 if (of[1] !== defined) { return only(2) }
-                const { types } = assertNotNullish(at(of[1])(interfaces))
-                const [, def] = assertNotNullish(types.find(([k]) => k === of[2]))
-                return calling(assertNotNullish(def.kind))
+                return calling(assertNotNullish(definitionOf(view, of).kind))
             }
             case 'trap': case 'call_ref': case 'loop': { return only(2) }
             default: { return only(0) }

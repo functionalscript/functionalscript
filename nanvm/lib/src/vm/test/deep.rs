@@ -11,7 +11,12 @@ use crate::vm::{Any, String, ToAny, ToArray, ToObject};
 
 /// How deep the values nest: far past what a recursion over them survives on
 /// [`STACK`], at 944 levels for the deepest of the reads that were recursive.
-pub(crate) const DEPTH: usize = 100_000;
+///
+/// Miri bounds no stack and interprets every level, hundreds of times slower
+/// than a native run, so under it the values are shallow: what it checks is
+/// how the memory of a nested value is read and released, which a hundred
+/// levels show as a hundred thousand do.
+pub(crate) const DEPTH: usize = if cfg!(miri) { 100 } else { 100_000 };
 
 /// A stack a tenth of the default's: a recursion that follows the nesting
 /// overflows it within a thousand levels.
