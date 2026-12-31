@@ -8,7 +8,7 @@
  *
  * @import { NodeOp } from '../../effects/node/types.ts'
  * @import { Effect } from '../../effects/types.ts'
- * @import { PackageConsumer, Setup } from '../types.ts'
+ * @import { PackageConsumer, PackageNodes, Setup } from '../types.ts'
  * @import { Job, GitHubAction } from '../common/types.ts'
  */
 
@@ -21,7 +21,7 @@ import { selfCompileJob, selfCompileJobId } from '../self_compile/module.f.js'
 import { definedEntries } from '../../types/object/module.f.js'
 import { step } from '../../effects/module.f.js'
 import { exitStep } from '../../effects/node/module.f.js'
-import { images, jobTimeout } from '../config/module.f.js'
+import { consumerNodes, images, jobTimeout } from '../config/module.f.js'
 import { miseDevelop, miseInstall } from '../mise/module.f.js'
 import { installNode } from '../node/module.f.js'
 import { buildScriptPath } from '../../nanvm/demos/module.f.js'
@@ -144,6 +144,22 @@ export const packageConsumer = {
     refused: 'stone',
 }
 
+/**
+ * What `engines.node` promises: the published CLI compiles a module, and the
+ * module it wrote and a library module of the package load. The output is
+ * `.mjs`, since `npm init` may declare the consumer's `.js` CommonJS.
+ *
+ * @type {PackageNodes}
+ */
+export const packageNodes = {
+    versions: consumerNodes,
+    commands: [
+        `echo 'export default [3, 5].map(x => x * 2);' > doubled.f.js`,
+        'npx fjs compile doubled.f.js doubled.mjs',
+        `node --input-type=module -e "import 'packed/${packageConsumer.module}'; import doubled from './doubled.mjs'; if (doubled.join() !== '6,10') { throw new Error(doubled) }"`,
+    ],
+}
+
 /** Repository configuration shared with cache initialization. @type {Setup} */
 const setup = {
     nodeExtra: () => [],
@@ -154,6 +170,7 @@ const setup = {
         [miriJobId]: miriJob,
     },
     packageConsumer,
+    packageNodes,
     smart: true,
 }
 
