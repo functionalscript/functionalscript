@@ -1,11 +1,11 @@
 /**
  * Proofs of [the binding tables](./module.f.js): a static's body, length
- * and variadic flag, a helper's length from the EDAG, and the L1 bodies
- * each helper names.
+ * and variadic flag, a helper's length from the EDAG, the L1 bodies each
+ * helper names, and which static a value is.
  */
 
 import { assertEq, assertStructurallySame } from '../../../asserts/module.f.js'
-import { boundHelpers, boundStatics, helperBodies, helperLength } from './module.f.js'
+import { boundHelpers, boundStaticOf, boundStatics, helperBodies, helperLength, specialOf, staticOf, staticOp } from './module.f.js'
 
 export const proof = {
     statics: () => {
@@ -51,5 +51,18 @@ export const proof = {
         assertStructurallySame(helperBodies('Object.keys'), ['objectKeys'])
         assertStructurallySame(helperBodies('Math.max'), ['mathMax'])
         assertStructurallySame(helperBodies('String.fromCharCode'), ['fromCharCode'])
+    },
+    // a static that is an operator of the IR, one that L1 alone binds, and values that are neither
+    values: () => {
+        assertEq(staticOp('Math.abs'), 'abs')
+        assertEq(staticOf(['Math.sqrt']), 'sqrt')
+        assertEq(staticOf(['Math.floor']), null)
+        assertEq(staticOf(1), null)
+        assertEq(boundStaticOf(['Object.keys']), 'Object.keys')
+        assertEq(boundStaticOf(['entry']), null)
+        assertEq(boundStaticOf(1), null)
+        assertStructurallySame(specialOf(['Math.sqrt']), ['op', 'sqrt'])
+        assertStructurallySame(specialOf(['Object.keys']), ['static', 'Object.keys'])
+        assertEq(specialOf(1), null)
     },
 }
