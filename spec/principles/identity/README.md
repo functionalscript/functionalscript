@@ -6,7 +6,6 @@ where JavaScript always makes two.
 ```js
 const make = () => [1];
 export const same = () => make() === make();
-export default same();
 ```
 
 A JavaScript engine running this source answers `false` from `same()`. The
