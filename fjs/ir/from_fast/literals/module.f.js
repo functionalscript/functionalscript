@@ -14,16 +14,18 @@
  *
  * @module
  *
+ * @import { Stack } from '../../../types/stack_walk/types.ts'
  * @import { StringSet } from '../../../types/string_set/types.ts'
  * @import { Split } from '../../split/types.ts'
  * @import { ConstantOf, Module, Term } from '../../types.ts'
  */
 
+import { fromBottom } from '../../../types/stack_walk/module.f.js'
 import { toArray } from '../../../types/list/alt/module.f.js'
 import { stateScan } from '../../../types/list/module.f.js'
 import { contains, empty, set } from '../../../types/string_set/module.f.js'
 import { any, string } from '../../l0/module.f.js'
-import { call, constant, f64c, lit, only } from '../../module.f.js'
+import { call, constant, f64c, lit, only, terms, withTerms } from '../../module.f.js'
 import { done, settleSplit, splitMap } from '../../split/module.f.js'
 import { isFloat } from '../numbers/module.f.js'
 
@@ -93,63 +95,17 @@ export const replaceBy = name => {
             const k = numbers.findIndex(x => Object.is(x, v))
             return k === -1 ? [constant('self', name(numbers.length)), [...numbers, v]] : [constant('self', name(k)), numbers]
         }
-        /** Each of a list of terms replaced, in their order. @type {(ns: readonly (number | bigint)[], ts: readonly Term[]) => readonly [readonly Term[], readonly (number | bigint)[]]} */
-        const all = (ns, ts) => ts.reduce(
-            /** @type {(acc: readonly [readonly Term[], readonly (number | bigint)[]], x: Term) => readonly [readonly Term[], readonly (number | bigint)[]]} */
-            ([done, n], x) => {
-                const [y, m] = replace(n, x)
-                return [[...done, y], m]
-            },
-            [[], ns])
-        switch (t[0]) {
-            case 'let': {
-                const [[value, body], ns] = all(numbers, [t[2], t[3]])
-                return [['let', t[1], value, body], ns]
-            }
-            case 'op': {
-                const [xs, ns] = all(numbers, t[2])
-                // the range that `trunc_sat` saturates to stays
-                return [t[3] === undefined ? ['op', t[1], xs] : ['op', t[1], xs, t[3]], ns]
-            }
-            case 'call': {
-                const [xs, ns] = all(numbers, t[3])
-                return [['call', t[1], t[2], xs], ns]
-            }
-            case 'call_ref': {
-                const [[f, ...xs], ns] = all(numbers, [t[1], ...t[2]])
-                return [['call_ref', f, xs], ns]
-            }
-            case 'make': {
-                const [xs, ns] = all(numbers, t[1].map(([, x]) => x))
-                return [['make', t[1].map(([k], i) => /** @type {const} */ ([k, xs[Number(i)]]))], ns]
-            }
-            case 'field': {
-                const [x, ns] = replace(numbers, t[1])
-                return [['field', x, t[2]], ns]
-            }
-            case 'variant': {
-                const [x, ns] = replace(numbers, t[3])
-                return [['variant', t[1], t[2], x], ns]
-            }
-            case 'block': {
-                const [x, ns] = replace(numbers, t[3])
-                return [['block', t[1], t[2], x], ns]
-            }
-            case 'match': {
-                const [[x, ...bodies], ns] = all(numbers, [t[1], ...t[2].map(([, , b]) => b)])
-                return [['match', x, t[2].map(([ks, binder], i) => /** @type {const} */ ([ks, binder, bodies[Number(i)]]))], ns]
-            }
-            case 'loop': {
-                const [xs, ns] = all(numbers, [...t[2].map(([, , x]) => x), t[3]])
-                const body = xs[Number(xs.length - 1)]
-                return [['loop', t[1], t[2].map(([name, type], i) => /** @type {const} */ ([name, type, xs[Number(i)]])), body], ns]
-            }
-            case 'br': {
-                const [x, ns] = replace(numbers, t[2])
-                return [['br', t[1], x], ns]
-            }
-            default: { return [t, numbers] }
+        const xs = terms(t)
+        /** @type {Stack<Term>} */
+        let made = null
+        let found = numbers
+        for (const x of xs) {
+            const [y, ns] = replace(found, x)
+            made = { top: y, rest: made }
+            found = ns
         }
+        const ys = fromBottom(made)
+        return [ys.every((y, j) => y === xs[Number(j)]) ? t : withTerms(t, ys), found]
     }
     return replace
 }
