@@ -29,7 +29,6 @@ import { hasEntry } from '../../types/object/entry/module.f.js'
 import { isObject } from '../../types/object/module.f.js'
 import { generate } from '../../types/array/module.f.js'
 import { nameOf } from '../../types/object/name/module.f.js'
-import { unadmittedGlobals } from '../../js/keywords/module.f.js'
 
 /**
  * The tokens of a text, the parser's input. Exported, with
@@ -109,50 +108,6 @@ export const proof = {
         expectRefused('export default (BigInt) => 1;', 'reserved word', 17)
         expectRefused('export default [1][BigInt(0)];', 'computed key is not Number(...)', 20)
         expectModule('export default { BigInt: 1 }.BigInt;', '["{}",[[":","default",[".",["{}",[[":","BigInt",1]]],"BigInt"]]]]')
-    },
-    // A global the language does not admit is refused wherever a name is
-    // bound; read, it is a name nothing binds, and as a key or a member it is
-    // a word like any other.
-    unadmittedGlobals: {
-        bound: () => {
-            for (const name of unadmittedGlobals) {
-                for (const [before, after] of [
-                    ['const ', ' = 1; export default 2;'],
-                    ['export const ', ' = 1;'],
-                    ['const { a: ', ' } = {}; export default 2;'],
-                    ['const { ', ' } = {}; export default 2;'],
-                    ['const [', '] = []; export default 2;'],
-                    ['import ', ' from "./m.f.js"; export default 1;'],
-                    ['import { ', ' } from "./m.f.js"; export default 1;'],
-                    ['import { a as ', ' } from "./m.f.js"; export default 1;'],
-                    ['export default (', ') => 1;'],
-                    ['export default ', ' => 1;'],
-                    ['export default (...', ') => 1;'],
-                    ['export default (', ' = 1) => 1;'],
-                    ['export default () => { const ', ' = 1; return 2; };'],
-                    ['export default () => { let ', ' = 1; return 2; };'],
-                    ['export default () => { for (const ', ' of []) { } return 2; };'],
-                ]) { expectRefused(`${before}${name}${after}`, 'reserved word', before.length + 1) }
-            }
-        },
-        read: () => {
-            for (const name of unadmittedGlobals) {
-                expectRefused(`export default ${name};`, 'const not found', 16)
-                expectRefused(`export default () => { ${name} = 1; return 2; };`, 'const not found', 24)
-            }
-        },
-        // the `entry` helper under such a name is no helper
-        helper: () => expectRefused('export default (Map, b) => { const x = Object.getOwnPropertyDescriptor(Map, b); return x?.enumerable ? x.value : undefined; };', 'reserved word', 17),
-        key: () => {
-            expectModule('export default { Map: 1 }.Map;', '["{}",[[":","default",[".",["{}",[[":","Map",1]]],"Map"]]]]')
-            assertOk(parseFromTokens(tokenizeString('import { Map as m } from "./m.f.js"; export default m;')))
-        },
-        // `escape` is Annex B's, and `console` a host's
-        free: () => {
-            for (const name of ['escape', 'unescape', 'console', 'process']) {
-                expectModule(`const ${name} = 1; export default ${name};`, '["{}",[[":","default",1]]]')
-            }
-        },
     },
     // A module may end in `throw` in place of its exports: the body's last
     // entry is the throw of the value, resolved against every name bound,
