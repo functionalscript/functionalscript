@@ -18,6 +18,7 @@
 
 import type { List } from '../types/list/types.ts'
 import type { OrderedMap } from '../types/ordered_map/types.ts'
+import type { View } from './view/types.ts'
 
 /** The integers from `lo` to `hi`, both included. */
 export type Int = readonly ['int', lo: bigint, hi: bigint]
@@ -597,13 +598,13 @@ export type LocalsView = {
  * cannot make a module pass: `check` of a whole module never reads a view
  * and makes its own environment. `why` depends only on the interfaces and
  * signatures, so a view over the same functions and imports keeps it, and
- * the maps of those two, and makes only the constants' map and `unfit`
+ * the `view` of those two, and makes only the constants' map and `unfit`
  * again.
  */
 export type Prepared = {
     readonly of: readonly [Scope['functions'], Scope['imports'], Scope['constants']]
-    readonly functions: OrderedMap<Signature>
-    readonly imports: OrderedMap<Interface>
+    /** The functions and the imports, by their names. */
+    readonly view: View
     readonly constants: OrderedMap<Type>
     /** Why the module's interfaces and signatures do not hold together, or `null`. */
     readonly why: string | null

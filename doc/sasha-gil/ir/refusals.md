@@ -9,9 +9,17 @@ why, and what kind of refusal each one is. It changes no code.
 at c1f80f1. R1–R4, R7–R9 and R11–R14 are fixed (R14 is a defect that
 the second run found), and so is the host defect of a throw in `init`.
 E1 and E2 are fixed after that run (2026-12-25).
+
+**Update, 2026-12-30.** Seven more kinds, R15–R21, were found on
+2026-12-28 by compiling this repository's own modules, and all are fixed.
+The whole corpus, with a witness of each but R15, ran again at `main`
+487013b ([the fourth run](#the-fourth-run)): of the valid programs only
+R5, R6 and R10 are left.
+
 The text below keeps the counts and line numbers of 2026-12-21, and marks
-what was fixed since; [the second](#the-second-run) and
-[the third run](#the-third-run) have the new counts.
+what was fixed since; [the second](#the-second-run),
+[the third](#the-third-run) and [the fourth run](#the-fourth-run) have
+the new counts.
 
 A refusal is a question of **completeness**, not of soundness
 ([formal-verification.md](./formal-verification.md), point 3): the
@@ -55,6 +63,13 @@ the loader throws the value that the constant threw.
 | R12 | a module constant object with a repeated key, `const c = { p: 1, p: 2 }` | `#c0: a product names p twice` | defect; fixed by [#4886](https://github.com/functionalscript/functionalscript/pull/4886) | the record (product) of a constant keeps the last value of a key, as JavaScript does; the same literal of parameters compiles |
 | R13 | a module constant made by a call that reads an item and then a member of its argument: `const f = p => p[1].y; const c = f([4, { y: 5 }])` | `#c0: no import 1` | defect; fixed by [#4885](https://github.com/functionalscript/functionalscript/pull/4885) | `imported` in `from_fast/flow` reads a number key as an import's slot; it should look only at reads of an import |
 | R14 | a `throw` of a value whose type the lowering knows as a number, a boolean or a bigint literal: `throw 1`, `throw true`, `throw Number(a) + 1`, `throw 1n` (found on 2026-12-24) | `any.throw's v is any, not f64c`; `not bool`, `not f64` and `not int(1, 1)` for the others | defect; fixed by [#4956](https://github.com/functionalscript/functionalscript/pull/4956) | box the value to `any` before `Functions.throw`, in the `throw` case of `from_fast/flow`; `throw 'text'` and `throw a` of a parameter compile |
+| R15 | an exported function read as a value, `export const f = c => () => f(c)`, or one function under two exports, `export const g = f` | `a function as a value is not in this slice`; `g exports the same function as f` | not built; fixed by [#5094](https://github.com/functionalscript/functionalscript/pull/5094) | an export has the one shared constant that every other function of the module has |
+| R16 | an inlined function that returns values of several types, one of them early: `if (o === k) { return true }`, then `return p[0]` | `a loop whose breaks before the end of its body give bool, any, which no one type holds` | not built; fixed by [#5094](https://github.com/functionalscript/functionalscript/pull/5094) | each exit is boxed to `any` where no one type holds them all |
+| R17 | a `const` of an `else if` arm that an early exit and two variables of the loop's state read, which FAST defines as `lazy` | `a lazy definition is not in this slice` | not built; fixed by [#5105](https://github.com/functionalscript/functionalscript/pull/5105) | a FAST to FAST pass, [`from_fast/lazies`](../../../fjs/ir/from_fast/lazies/module.f.js), evaluates it where it is first read; past the pass's limit of copies a function is still refused |
+| R18 | a module constant whose object literal a field and an array share: `const t = { index: 0 }; return { t, exit: [t] }`, called by a constant | `#c0: an item of an array is a value of any, and item 0 is { index: f64c }` | defect; fixed by [#5085](https://github.com/functionalscript/functionalscript/pull/5085) | the lowering of a constant takes D1's decisions, as a function's does |
+| R19 | arithmetic of bigint literals that divides by zero, `5n / 0n`, passes 64 bits, or is of a literal that an inlined function takes, `abs(10n)` | `div of int(5, 5) and int(0, 0): …`; `mul of … needs more than one word`; `an item of an array is a value of any, and item 0 is int(-10, 10)` | defect; fixed by [#5106](https://github.com/functionalscript/functionalscript/pull/5106) | L1's operators, as for any other bigint |
+| R20 | `const { abs } = Math` read as a value, `xs.map(abs)`, and `sqrt` likewise | `a function as a value is not in this slice` | not built; fixed by [#5106](https://github.com/functionalscript/functionalscript/pull/5106) | the value of the static under its own name |
+| R21 | a record given to two calls of a function that the lowering calls as a value: an import of a linked module, or any function called in a method of a constant table | `an argument of a call is a value of any, and argument 0 is { x: f64c }` | defect; fixed by [#5106](https://github.com/functionalscript/functionalscript/pull/5106) | D1 sees such a call as the lowering makes it, so the record is an object |
 
 Two more refusals are about the program's entry, not its body, and
 hold for any driver that exports `main`:
@@ -72,14 +87,14 @@ Each program behind E1 and E2 compiled once wrapped as `() => f` or
 | Class | Meaning | Here |
 | --- | --- | --- |
 | outside F | the front end refuses it as the specification says; not the IR's | `"\x41"` in double quotes, a non-ASCII identifier, U+00A0 as whitespace, array holes, a `switch` case that falls through |
-| not built | the construct has no lowering yet; a generic one through `any` and L1 would always apply | R1–R5, E1, E2 |
+| not built | the construct has no lowering yet; a generic one through `any` and L1 would always apply | R1–R5, R15–R17, R20, E1, E2 |
 | run time | it compiles, and L1 throws where JavaScript answers | R6, R7 |
 | limit | a fixed bound of a representation | R8 |
 | guard | the construct is lowered, but a special path refuses a shape of it instead of falling back | R9–R11 |
-| defect | the message is an inconsistency of the lowering, not a limit anyone chose | R12, R13, R14 |
+| defect | the message is an inconsistency of the lowering, not a limit anyone chose | R12–R14, R18, R19, R21 |
 
 The generic-fallback rule (step 2 of the plan) would turn every row of
-"not built" and "guard" into a fallback. R12, R13 and R14 are bugs to fix on
+"not built" and "guard" into a fallback. The defects are bugs to fix on
 their own.
 
 ## Method
@@ -148,6 +163,34 @@ Every program that compiled gave Node's answer, throws included, but the
 witness of R6. Each valid example compiles, once wrapped where
 it stops at E1 or E2.
 
+### The fourth run
+
+2026-12-30, `main` 487013b, 513 programs, eight new witnesses among them:
+
+| Corpus | Programs | Compiled | Left |
+| --- | --- | --- | --- |
+| the examples | 70 | 65, all as written | 3 outside F, the parse error and the cyclic import |
+| witnesses, with the 45 record and identity cases | 303 | 298 | R5 (two witnesses), R10, and 2 outside F |
+| each admitted method with each argument count | 140 | 140 | none |
+
+Every program that compiled gave Node's answer, throws included, but the
+witness of R6. The new witnesses are `returns-mixed` (R16), `lazy-arms`
+(R17), `const-nested` (R18), `bigint-div-zero`, `bigint-wide` and
+`bigint-inlined` (R19), `math-renamed` (R20) and `record-shared` (R21). At
+`main` 2a49bd1, before the fixes, all eight were refused with the messages
+of the table. R15 has none: the runner exports only its wrapper `main`,
+so a witness's own function is never an export. The fixture
+[`exported.f.js`](../../../fjs/ir/from_fast/exported.f.js) stands for it.
+
+### This repository as a corpus
+
+R15–R21 come from another corpus: the `.f.js` files of this repository,
+each lowered as a program (2026-12-28). Small witnesses had missed them,
+since each needs a shape that a larger module makes: an early exit in an
+inlined function, a table of functions, one record used twice. With the
+fixes one module is known to be refused still, the proof of `fjs/nanvm`,
+which reads the text of a function (R5).
+
 ## The refusal sites
 
 `from_fast` has 92 sites that refuse, and the repository's tests reach
@@ -168,7 +211,7 @@ are not reached by a program on the compiler's route:
 | the main export is a value, has a rest parameter | `module.f.js:1819`, `:1518` | yes: E1, E2 |
 | an import that no slot names | `flow/module.f.js:1001` | yes, by mistake: R13 |
 | regions, loops and exits (`a return inside a loop`, `a break before the end of its loop's body`, `a loop that never breaks`, `a region that yields N values`) | `flow/module.f.js:699–751` | not found: `toFast` gives these shapes another form; 13 loop witnesses compiled |
-| representation guards (`a loop parameter of any is given …`, `a call of { b: f64 } in a program`, `… which no one type holds`, a spread of a record) | `flow` | not found: they guard D1's products and floats against a place that wants `any`; the 45 record cases compiled |
+| representation guards (`a loop parameter of any is given …`, `a call of { b: f64 } in a program`, `… which no one type holds`, a spread of a record) | `flow` | not found on 2026-12-21, when the 45 record cases compiled: they guard D1's products and floats against a place that wants `any`. Larger programs reach them: R16, R18, R19 and R21 |
 
 The record refusal `a product names p twice` (R12) comes from the
 products of `fjs/ir/module.f.js`, and the checker's and the lifetime
@@ -198,4 +241,4 @@ no witness that throws a number, a boolean or a bigint literal.
 
 Recommended order, each a small PR with its witness from the table: the
 fallback rule (step 2), which takes in R10; R5 and R6 need a design
-first. R1–R4, R7–R9, R11–R14, E1 and E2 are done.
+first. R1–R4, R7–R9, R11–R21, E1 and E2 are done.
