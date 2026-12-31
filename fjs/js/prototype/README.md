@@ -25,8 +25,16 @@ compile time:
   or callee guarded by `?.`.
 
 ✅ means allowed and ❌ prohibited. The lists are ECMAScript 2025's, Annex B
-included, string keys only; they grow with the language's types — `Map` and
-`Set` would add their prototypes here. An allowed call is answered by a
+included, string keys only.
+
+The set of refused reads is closed for 1.x, since refusing one more name breaks
+a module that reads its own field of that name. ECMAScript 2026 and 2027 add no
+name to these seven prototypes. A name a later edition adds is read as any other
+name is, an own property or `undefined`, and a type the language gains, such as
+`Map`, does not refuse its prototype's names, `size` or `get`, on every value.
+A call may be admitted at any time: an own property of the name shadows it.
+
+An allowed call is answered by a
 body written once in FunctionalScript, in
 [`js/runtime`](../runtime/README.md), keyed by receiver type and name and
 pinned inside these lists, or, until its body is written, by each VM's own
