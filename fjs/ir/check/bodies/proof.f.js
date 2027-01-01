@@ -98,6 +98,7 @@ export const proof = {
         assertEq(why([], [index, called]), null)
         assertEq(why([['Host', host]], [index, given]), null)
         assertEq(why([], [called]), 'code_at of code([f64], f64): the module keeps no code value of that type as its index with code_bits, and code_at makes only such a type')
+        /** @type {string} */
         const placed = 'code_at: a code that code_at makes is only called with call_ref or given to an import while no import answers a code, so that no code_bits keeps its type'
         assertEq(why([], [index, made]), placed)
         assertEq(why([], [index, [f64, ['call_ref', [f, ['get', 'g']], [made]]]]), placed)

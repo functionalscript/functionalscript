@@ -18,6 +18,9 @@ const tx = typed(['get', 'x'])
 
 const host = sealed('Host', 'h')
 
+/** A `match` of `h` of `type` whose arms take the variants `vs`. @type {(vs: readonly (readonly string[])[], type?: Type) => Typed} */
+const matchOf = (vs, type = host) => typed(['match', typed(['get', 'h'], type), vs.map(v => [v, null, tx, v])])
+
 export const proof = {
     // What a term names, before it has a type, in the order of its terms and as often as it does.
     names: () => {
@@ -35,12 +38,10 @@ export const proof = {
     },
     // A `match` of a sealed type asks its kind where an arm before the last takes a variant; one of a sum, or of one arm, asks nothing.
     kinds: () => {
-        /** @type {(vs: readonly (readonly string[])[], of?: Type) => Typed} */
-        const of = (vs, type = host) => typed(['match', typed(['get', 'h'], type), vs.map(v => [v, null, tx, v])])
-        assert(equal(factsOf(of([['a'], ['b']])), [['kind', 'Host', 'h', true]]))
-        assert(equal(factsOf(of([[], ['a', 'b']])), [['kind', 'Host', 'h', false]]))
-        assertEq(factsOf(of([['a', 'b']])).length, 0)
-        assertEq(factsOf(of([['true'], ['false']], bool)).length, 0)
+        assert(equal(factsOf(matchOf([['a'], ['b']])), [['kind', 'Host', 'h', true]]))
+        assert(equal(factsOf(matchOf([[], ['a', 'b']])), [['kind', 'Host', 'h', false]]))
+        assertEq(factsOf(matchOf([['a', 'b']])).length, 0)
+        assertEq(factsOf(matchOf([['true'], ['false']], bool)).length, 0)
     },
     // A trap that no mark excuses is a failure, a loop is one, and so are the codes kept and made and the literals of strings.
     rest: () => {
