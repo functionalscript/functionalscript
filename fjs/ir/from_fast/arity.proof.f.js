@@ -11,7 +11,7 @@ import { assert, assertEq, assertError, assertOk, assertStructurallySame } from 
 import { ok } from '../../types/result/module.f.js'
 import { f64c, lit } from '../module.f.js'
 import { print } from '../print/module.f.js'
-import { methodCall } from './module.f.js'
+import { methodCall } from './calls/module.f.js'
 import { programRuntime } from './stand_in.f.js'
 import { over, program } from './program.proof.f.js'
 import { withoutType } from './scope/module.f.js'
