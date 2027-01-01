@@ -1,5 +1,5 @@
 /**
- * Types of D1 by bodies: the names of a module, the body of a function,
+ * Types of D1: the names of a module, the body of a function,
  * the frames of the solver, and what it answers.
  *
  * @module
@@ -9,7 +9,9 @@ import type { BindingId, Block, Entry, Function as FastFunction, Statement, Valu
 import type { ById } from '../../../../js/ast/by_id/types.ts'
 import type { IndexMap } from '../../../../types/index_map/types.ts'
 import type { OrderedMap } from '../../../../types/ordered_map/types.ts'
-import type { Kind } from '../types.ts'
+
+/** What a field of a literal shows of its value where the literal stands. */
+export type Kind = 'number' | 'string' | 'boolean' | 'bigint' | 'null' | 'undefined' | 'site' | 'unknown'
 
 /** A list built by adding ahead of it, whose items a loop takes one by one. */
 export type Chain<T> = { readonly first: T, readonly tail: Chain<T> } | null

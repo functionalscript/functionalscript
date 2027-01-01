@@ -151,17 +151,15 @@ is refused where a field is an integer range. Two records of the same keys
 in another order are of two types, which no one type holds, so
 `c ? { x: a, y: 1 } : { y: 1, x: a }` is refused.
 
-In a program, [D1](./d1/module.f.js) decides first, over the program's
+In a program, [D1](./d1/bodies/module.f.js) decides first, over the program's
 FAST and before any function is lowered, which object literals need to be
 objects: one that reaches where a value of `any` is needed (an array, a
 call that is not inlined, a result, a comparison of identity, a spread, a
 throw), that joins another of another shape, or that a field of such an
 object holds. It tells a function that the lowering inlines apart by its
 call (call strings of depth 1), as the lowering makes the literal once per
-call. The lowering asks [D1 by bodies](./d1/bodies/module.f.js), which
-decides as D1 does and reads each function's body once; D1 itself keeps
-the report of reasons and paths. A literal that it decides is an object, and whose fields box, is
-the object where it stands, once each time it is evaluated; the others are
+call, and reads each function's body once. A literal that it decides is an
+object, and whose fields box, is the object where it stands, once each time it is evaluated; the others are
 what the rules above make of them, which may still make an object (a
 closure's frame, a loop's parameter of `any`). D1 only adds objects. A
 literal that D1 did not see is an object, and so is every literal where
