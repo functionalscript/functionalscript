@@ -10,7 +10,6 @@
 import type { Error as ErrorResult, Ok, Result } from '../../types/result/types.ts'
 import type { BindingId, Block, Capture, Function as FastFunction, Item, LoopTarget, Statement, Value } from '../../js/ast/types.ts'
 import type { ConstantOf, Fn, Interface, Module, OpName, Scope, Term, Type } from '../types.ts'
-import type { OrderedMap } from '../../types/ordered_map/types.ts'
 import type { Split } from '../split/types.ts'
 import type { Represented, Stats as D1Stats } from './d1/bodies/types.ts'
 import type { Past } from './scope/types.ts'
@@ -172,10 +171,13 @@ export type _Made = {
     readonly d1?: D1Stats
 }
 
-/** A program opened for its lowering: `task` lowers the function `k`, and `whole` makes the module of the functions that the tasks made, by their names, and of those that it lowers itself. */
+/** What the tasks of a program's lowering answered, each at its number: a function or why it is refused, `null` for a constant, and nothing where no task ran. */
+export type _Answers = readonly (Result<_Reading<Fn>, string> | null | undefined)[]
+
+/** A program opened for its lowering: `task` lowers the function `k`, and `whole` makes the module of the functions that the tasks made, each at its number, and of those that it lowers itself. */
 export type _Opened = {
     readonly task: (k: number) => Result<_Reading<Fn>, string>
-    readonly whole: (given: OrderedMap<Result<_Reading<Fn>, string>>) => Split<Result<_Made, string>>
+    readonly whole: (answers: _Answers | null) => Split<Result<_Made, string>>
 }
 
 /**

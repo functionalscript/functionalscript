@@ -28,7 +28,8 @@
  * @import { Providers } from './composition/types.ts'
  * @import { ConstantOf, Fn, Module, Param, Prepared, Signature, Term, Type } from '../types.ts'
  * @import { ArrayBuilder } from './spread/module.f.js'
- * @import { _Closure, _Context, _LowerRuntime, _Made, _Errors, _Global, _Held, _Import, _Lowered, _LoweredOf, _LoweredTerm, _Opened, _Sourced, _LowerValue, _Meaning, _Reading, _Scope, _Tasks } from './types.ts'
+ * @import { _Numbered } from './reached/types.ts'
+ * @import { _Answers, _Closure, _Context, _LowerRuntime, _Made, _Errors, _Global, _Held, _Import, _Lowered, _LoweredOf, _LoweredTerm, _Opened, _Sourced, _LowerValue, _Meaning, _Reading, _Scope, _Tasks } from './types.ts'
  */
 
 import { assertNotNullish } from '../../asserts/module.f.js'
@@ -51,6 +52,7 @@ import { withoutLazy } from './lazies/module.f.js'
 import { forOfLoops } from '../../edag/to_fast/source/for_of/module.f.js'
 import { apart } from './apart/module.f.js'
 import { represent } from './d1/bodies/module.f.js'
+import { reachedBy } from './reached/module.f.js'
 import { lengthRead } from './reads/module.f.js'
 import { arrayBuilderOf } from './spread/module.f.js'
 import { bindTerm, getOf, hasFunction, inTurn, isPure, knowing, l1Of, linking, lowerThen, pastOf, refuse, settled, standIn, typeHint, values, withPast, withoutType } from './scope/module.f.js'
@@ -886,8 +888,23 @@ const lowerTasks = (signatures, runtime, plain) => ({ statements, exit }, import
     const kept = keep(candidates, required)
     // The functions that have a task, but the closures.
     const direct = [...lowered, ...helpers, ...outlines]
-    const closureEntries = fromEntries(closures.flatMap(c => [/** @type {const} */ ([c[1].code, c]),
-        ...(isStaged(c[0], c[1]) ? [/** @type {const} */ ([stagedOf(c[1].code), /** @type {readonly [FastFunction, _Closure]} */ ([c[0], { ...c[1], code: stagedOf(c[1].code), direct: true }])])] : [])]))
+    /** The closures, each with the code of its calls that give every stage at once, where it has one. @type {readonly (readonly [FastFunction, _Closure])[]} */
+    const lifted = closures.flatMap(c => [c, ...(isStaged(c[0], c[1]) ? [/** @type {readonly [FastFunction, _Closure]} */ ([c[0], { ...c[1], code: stagedOf(c[1].code), direct: true }])] : [])])
+    const closureEntries = fromEntries(lifted.map(c => /** @type {const} */ ([c[1].code, c])))
+    // The tasks: each function that the program may reach, then each constant, which only leads to others.
+    const names = [...direct.map(([key]) => key), ...lifted.map(([, { code }]) => code)]
+    const total = names.length + candidates.length
+    // The number of each task by its name, and after them of the code of each helper that L1 has a body for.
+    const numbers = fromEntries([...names, ...candidates.map(({ entry: [name] }) => name), ...helpersBound.map(([id]) => helperCodeOf(id))].map((name, k) => /** @type {const} */ ([name, k])))
+    /** The numbers of the names that have one. @type {(ofThese: readonly string[]) => readonly number[]} */
+    const numbersOf = ofThese => ofThese.flatMap(name => {
+        const k = at(name)(numbers)
+        return k === null ? [] : [k]
+    })
+    /** What something read uses and reads, by numbers. @type {(x: _Reading<Fn | ConstantOf<Term>>) => _Numbered} */
+    const numbered = ({ uses, reads }) => ({ uses: numbersOf(uses), reads: numbersOf(reads) })
+    // The constants that stay whether or not a function reads them.
+    const staying = candidates.flatMap(({ entry: [name] }, j) => has(name)(required) ? [names.length + j] : [])
     /** The functions, lowered with none of what `avoided` names, keeping those of `prior`. @type {(avoided: readonly string[], prior: OrderedMap<_Reading<Fn>>) => Result<_Made, string>} */
     const round = (avoided, prior) => settleSplit(opened(avoided, prior).whole(null))
     /** What a round is of: the lowering of each function, and what follows it. @type {(avoided: readonly string[], prior: OrderedMap<_Reading<Fn>>) => _Opened} */
@@ -945,12 +962,59 @@ const lowerTasks = (signatures, runtime, plain) => ({ statements, exit }, import
                 const [made] = functionAt(key, c => lowerFn(c, capture)([key, f, s]), nothing)
                 return made
             }
-            const entry = closures[Number(k - direct.length)]
+            const entry = lifted[Number(k - direct.length)]
             const [made] = functionAt(entry[1].code, c => lowerClosure(c, moduleIn(done))(entry), nothing)
             return made
         }
-        /** The module of the functions, of which `given` has those that the tasks made. @type {(given: OrderedMap<Result<_Reading<Fn>, string>>) => Split<Result<_Made, string>>} */
-        const whole = given => {
+        /**
+         * The module of the functions `reached`, exports first: with the code of each helper that `usesCode` says they
+         * use, and the constants that `keptBy` says they and that code read.
+         *
+         * @type {(reached: readonly _Reading<Fn>[], usesCode: (name: string) => boolean, keptBy: (bound: readonly _Reading<Fn>[]) => readonly _Reading<ConstantOf<Term>>[]) => Split<Result<_Made, string>>}
+         */
+        const assembled = (reached, usesCode, keptBy) => {
+            const bound = helpersBound.flatMap(([id, f]) => usesCode(helperCodeOf(id)) ? [readingFn([helperCodeOf(id), f])] : [])
+            const functions = [...reached, ...bound].map(f => f.entry)
+            /** @type {Module} */
+            const m = { imports: interfaces, constants: keptBy(bound).map(c => c.entry), functions, exports: lowered.map(([key]) => key) }
+            if (runtime === null || l1 === null) { return settledAs(ok({ module: literals(m), made: functions })) }
+            // A program is linked by the steps of the linking chain, in its order (./link/chain).
+            // `debug` links every debug variant; `checkedKind` is the Any part's name and also
+            // selects the debug heap (checkedPaged, or the counted arena under `paged: false`),
+            // since checkedWithFunctions asks Heap.type_of.
+            const linking = splitOk(selected => linkedSplit(programSteps(l1, selected, irArrays))(m), settledAs(compose(runtime)))
+            /** @type {(linked: Result<Module, string>) => Result<_Made, string>} */
+            const ended = ([tag, value]) =>
+                // linkBrackets moves export bodies to `bracket.body.*`; refuse under the export's own name.
+                tag === 'ok' ? ok({ module: value, made: functions, ...(represented === null ? {} : { d1: represented.stats }) }) : blamed(value, reached)
+            return splitThen(linked => settledAs(ended(linked)), linking)
+        }
+        /**
+         * {@link assembled} of what the rounds reach by the numbers of the tasks ([`reachedBy`](./reached/module.f.js)),
+         * or `null` where they reach a function that `answers` has not, or has refused, or where a constant refuses:
+         * the rounds by names then say why.
+         *
+         * @type {(answers: _Answers) => Split<Result<_Made, string>> | null}
+         */
+        const numberedWhole = answers => {
+            if (throwing[0] === 'error') { return null }
+            const given = names.map((_, k) => {
+                const r = answers[Number(k)]
+                return r === undefined || r === null || r[0] === 'error' ? null : r[1]
+            })
+            const found = reachedBy(given.map(r => r === null ? null : numbered(r)), candidates.map(numbered), staying, [lowered.length, direct.length, names.length])
+            if (found === null) { return null }
+            const reached = [...lowered.map((_, k) => k), ...found.called, ...found.made].map(k => assertNotNullish(given[Number(k)]))
+            return assembled(
+                reached,
+                name => numbersOf([name]).some(found.uses),
+                bound => found.kept(bound.flatMap(f => numbersOf(f.reads))).map(c => candidates[Number(c)]))
+        }
+        /** The module of the functions, of which `answers` has those that the tasks made, each at its number. @type {(answers: _Answers | null) => Split<Result<_Made, string>>} */
+        const whole = answers => {
+            const quick = answers === null ? null : numberedWhole(answers)
+            if (quick !== null) { return quick }
+            const given = fromEntries((answers ?? []).flatMap((r, k) => r === undefined || r === null ? [] : [/** @type {const} */ ([names[Number(k)], r])]))
             /** The function `key` as a task made it, or as {@link functionAt} does. @type {typeof functionAt} */
             const madeAt = (key, lowering, held) => {
                 const byTask = at(key)(given)
@@ -1001,22 +1065,7 @@ const lowerTasks = (signatures, runtime, plain) => ({ statements, exit }, import
             /** @type {readonly _Reading<Fn>[]} */
             const reached = [...exported, ...called, ...made]
             const codes = fromValues([...reached, ...kept(reached)].flatMap(x => x.uses))
-            /** @type {readonly _Reading<Fn>[]} */
-            const everything = [...reached, ...helpersBound.flatMap(([id, f]) => has(helperCodeOf(id))(codes) ? [readingFn([helperCodeOf(id), f])] : [])]
-            const functions = everything.map(f => f.entry)
-            /** @type {Module} */
-            const m = { imports: interfaces, constants: kept(everything).map(c => c.entry), functions, exports: lowered.map(([key]) => key) }
-            if (runtime === null || l1 === null) { return settledAs(ok({ module: literals(m), made: functions })) }
-            // A program is linked by the steps of the linking chain, in its order (./link/chain).
-            // `debug` links every debug variant; `checkedKind` is the Any part's name and also
-            // selects the debug heap (checkedPaged, or the counted arena under `paged: false`),
-            // since checkedWithFunctions asks Heap.type_of.
-            const linking = splitOk(selected => linkedSplit(programSteps(l1, selected, irArrays))(m), settledAs(compose(runtime)))
-            /** @type {(linked: Result<Module, string>) => Result<_Made, string>} */
-            const ended = ([tag, value]) =>
-                // linkBrackets moves export bodies to `bracket.body.*`; refuse under the export's own name.
-                tag === 'ok' ? ok({ module: value, made: functions, ...(represented === null ? {} : { d1: represented.stats }) }) : blamed(value, reached)
-            return splitThen(linked => settledAs(ended(linked)), linking)
+            return assembled(reached, name => has(name)(codes), bound => kept([...reached, ...bound]))
         }
         return { task, whole }
     }
@@ -1031,25 +1080,18 @@ const lowerTasks = (signatures, runtime, plain) => ({ statements, exit }, import
         const other = okThen(aloneOf)(lowerTasks(signatures, runtime, true)({ statements, exit }, imports))
         return other[0] === 'ok' ? other : result
     }
-    // The tasks: each function that the program may reach, then each constant, which only leads to others.
-    const names = [...direct.map(([key]) => key), ...closures.map(([, { code }]) => code)]
-    const numbers = fromEntries([...names, ...candidates.map(({ entry: [name] }) => name)].map((name, k) => /** @type {const} */ ([name, k])))
-    /** The tasks of what a term uses. @type {(uses: readonly string[]) => readonly number[]} */
-    const tasksOf = uses => uses.flatMap(name => {
-        const k = at(name)(numbers)
-        return k === null ? [] : [k]
-    })
+    /** The tasks that the uses lead to. @type {(uses: readonly string[]) => readonly number[]} */
+    const tasksOf = uses => numbersOf(uses).filter(k => k < total)
     const { task, whole } = opened([], null)
     return ok({
-        count: names.length + candidates.length,
-        roots: [...lowered.map((_, k) => k), ...candidates.flatMap(({ entry: [name] }, j) => has(name)(required) ? [names.length + j] : [])],
+        count: total,
+        roots: [...lowered.map((_, k) => k), ...staying],
         task: k => {
             if (k >= names.length) { return [null, tasksOf(candidates[Number(k - names.length)].uses)] }
             const r = task(k)
             return [r, r[0] === 'ok' ? tasksOf(r[1].uses) : []]
         },
-        whole: answers => splitThen(result => settledAs(orPlain(result)), whole(fromEntries(answers.flatMap((r, k) =>
-            r === undefined || r === null ? [] : [/** @type {const} */ ([names[Number(k)], r])])))),
+        whole: answers => splitThen(result => settledAs(orPlain(result)), whole(answers)),
         alone: () => orPlain(round([], null)),
     })
 }
