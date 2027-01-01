@@ -58,6 +58,26 @@ const anyInlined = () => {
 const anyChecked = () => assertOk(check(assertOk(lifetime(anyInlined()))))
 
 export const proof = {
+    // A copy names the operand of an arm with its own prefix, as it does its other locals, and the arm's body reads that name.
+    binder: () => assertEq(passed({
+        imports: l0,
+        functions: [
+            ['held', hint({ inline: 'always' }, fn([['v', any]], f64, v => match(v, [[['number'], 'k', call('Any', 'to_f64', [get('k')])], [null, null, one]])))],
+            ['f', fn([['v', any]], f64, v => call('self', 'held', [v]))],
+        ],
+        exports: ['f'],
+    }).split('fn f(')[1], [
+        'v: any) -> f64 =',
+        '    block #i0.return: f64',
+        '        match v',
+        '          number as #i0.k =>',
+        '            Any.to_f64(#i0.k)',
+        '          else =>',
+        '            1.0',
+        '',
+        'export f',
+        '',
+    ].join('\n')),
     // A guarded constant stays guarded.
     guarded: () => assertEq((assertOk(inline(guarded)).constants ?? []).map(([k, c]) => `${k}${c.guarded === true ? '!' : ''}`).join(), 'c,d,j,k!'),
     // A guarded constant given to a copy is bound, not passed in place, so its read (which may trap before `init`
