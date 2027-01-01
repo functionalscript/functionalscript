@@ -7,41 +7,15 @@ export default a
 
 ## Omitting the `;`
 
-Most statements end with a `;`. A `;` may be omitted where JavaScript's automatic
-semicolon insertion supplies one.
-
-At the end of the input:
-
-```js
-export default 5
-```
-
-Before a `}`:
+Semicolons may be omitted where JavaScript's automatic semicolon insertion rules
+permit it. A statement that ends with a block, such as a braced loop or a block
+statement, takes no semicolon, so the next statement may follow on the same line:
 
 ```js
-const f = (x) => { return x }
-export default f(1);
-```
-
-Before a statement that begins on a new line:
-
-```js
-const a = 1
-export default a;
-```
-
-After the `)` that ends a `do…while`, even on the same line:
-
-```js
-let i = 0;
-do { i += 1 } while (i < 2) export default i;
-```
-
-A statement that ends with a block, a loop or a block statement, takes no `;` at
-all, so the next statement may follow on the same line:
-
-```js
-while (false) {} export default 1;
+const f = (x) => { return x }              // before a `}`, and before a new line
+let i = 0
+do { i += 1 } while (i < 2) const a = f(i) // after `do…while`, on the same line
+while (false) {} export default a          // after a block, and at the end of the input
 ```
 
 Any other two statements on one line need a `;` between them. One `;` ends one
