@@ -78,13 +78,6 @@ language:
 - [`bigint`](../../values/README.md) and [`undefined`](../../values/README.md) are
   values JSON has no spelling for.
 
-## Not Supported Yet
-
-`export { ... }` and re-exports.
-
-See
-<https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/export#using_the_default_export>.
-
 ## Examples
 
 ```js

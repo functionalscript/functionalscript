@@ -124,16 +124,6 @@ A JSON document has only a `default` export, and the import denotes the value
   ([JSON input](../../command-line/json-input/README.md)): a `.json` file is JSON
   and nothing more.
 
-### Not Supported Yet
-
-- Namespace imports, string-literal export names, bare side-effect imports, and
-  re-exports.
-- From JavaScript's attribute syntax: the key written as a string,
-  `with { "type": "json" }`; a trailing comma after the pair; and `with {}` on an
-  import that is not JSON.
-- `"json"` is the one type ECMAScript defines; `"text"` and `"bytes"` are
-  proposals, waiting on their standardization.
-
 ## Outputs
 
 `fjs compile` resolves imports and inlines them, so its output is one
