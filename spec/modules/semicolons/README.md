@@ -48,15 +48,18 @@ Where a line break does matter is listed in
 
 ## Trivia Between Tokens
 
-Trivia between tokens, whitespace or a comment, is optional:
+The rules are in
+[where trivia is needed](../../lexical/whitespace/README.md#where-trivia-is-needed).
+In module statements, trivia is optional before `[`, `{` and an import's string,
+and a comment separates as a space does:
 
 ```js
-export default[1];
-export default{};
-import a from"./a.f.js";
+import/**/a/**/from"./a.f.js";
+const/**/b=[a];
+export default{b};
 ```
 
-Where two words would otherwise lex as one identifier, some trivia is needed:
+Some trivia is needed where two words would read as one identifier:
 
 | Needed after | Since this is one identifier |
 |--------------|------------------------------|
@@ -64,15 +67,6 @@ Where two words would otherwise lex as one identifier, some trivia is needed:
 | `export` | `exportdefault` |
 | `import` | `importa` |
 | an import's name, before `from` | `afrom` |
-
-A comment separates as a space does:
-
-```js
-const/**/a=1;
-import/**/a/**/from/**/"./a.f.js";
-```
-
-After `default`, and before an import's string, nothing is needed.
 
 ## DataJS Modules
 
