@@ -33,9 +33,12 @@ engines already disagree on them.
 The rules are in [member functions](../../built-ins/member-functions/README.md)
 and [static functions](../../built-ins/static-functions/README.md).
 
-**What `fjs compile` computes itself does not depend on the engine it runs
-on.** For a power it writes the number nearest to the exact one, and for a radix
-it writes exact digits. So one module compiles to the same output everywhere.
+**What `fjs compile` computes itself of the first three rows does not depend on
+the engine it runs on.** For a power it writes the number nearest to the exact
+one, for a radix it writes exact digits, and it sorts with its own algorithm.
+Letter case is the exception: the compiler asks the engine it runs on, so
+`"\u1c89".toLowerCase()` compiles to another string on an engine with an older
+Unicode version.
 
 An operation that stays inside an exported function is computed by the engine
 that runs the output:
