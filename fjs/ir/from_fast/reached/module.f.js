@@ -18,6 +18,12 @@
  * of others, in the order that they are reached. The rounds end where one
  * calls nothing and reaches no more closures.
  *
+ * Each round reads all that is reached again, not only what is new: a
+ * closure stands where the functions that are called by then first use it,
+ * so one more function that is called moves the closures of the round
+ * before. A walk of what is new alone reaches the same functions in another
+ * order, and the module of the rounds by names would not be this one.
+ *
  * @module
  *
  * @import { List } from '../../../types/list/types.ts'
