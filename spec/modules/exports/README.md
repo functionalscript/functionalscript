@@ -8,7 +8,10 @@ export default 5;
 
 ## The Export Object
 
-The module function returns an object of its exports. This module returns
+A module's exports form an object, as a JavaScript module namespace object
+collects them. This object is part of FunctionalScript's model of a module as a
+function ([a module is a function](../module-function/README.md)); a JavaScript
+module does not literally return it. This module's export object is
 `{ default: 5 }`:
 
 - the default export is `5`;
@@ -38,11 +41,13 @@ same array.
 - An exported pattern exports each name it binds
   ([destructuring](../../bindings/destructuring/README.md)).
 
-### Any Name a `const` May Have
+### Export Names
 
-Every name a `const` may have can be exported but `then`, a built-in prototype's
-names included. The export object has no prototype, as a JavaScript module
-namespace has none:
+Every name a `const` may have can be exported, a built-in prototype's names
+included, except `then`: JavaScript treats an object with a `then` function as a
+promise, so `await import()` of a module exporting one would not return the
+module. The export object has no prototype, as a JavaScript module namespace has
+none:
 
 | Module | Returns |
 |--------|---------|
