@@ -3,13 +3,11 @@
  * on NaNVM, with no JavaScript host
  * ([console program](../../../nanvm/lib/todo/console-program.md)).
  *
- * It is the same dispatch `fjs` runs, over the commands that run natively,
- * and so far none does: the table is empty, and what answers is the `help`
- * every table has. A command moves here from
- * [`fjs/module.f.js`](../../module.f.js) once it starts in a time a person
- * waits for; the whole compiler builds and answers correctly today, and
- * takes minutes to start
- * ([todo](../../../nanvm/fjsrs/todo/whole-compiler.md)).
+ * It is the same dispatch `fjs` runs, over the commands that run natively:
+ * the stable table, which is `compile`. The other commands of
+ * [`fjs/module.f.js`](../../module.f.js) move here as the effects they ask
+ * for are performed natively
+ * ([Node effects](../../../todo/nanvm-effects-node-operations.md)).
  *
  * [`./build`](./build/module.f.js) compiles this module to the Rust the
  * `nanvm-fjsrs` crate links.
@@ -21,9 +19,10 @@
  */
 
 import { dispatch } from '../../cli/module.f.js'
+import { commands as stable } from '../../stable.f.js'
 
 /** The commands that run natively. @type {Commands<NodeOp>} */
-export const commands = []
+export const commands = stable
 
 /** @type {Program<NodeOp | Write>} */
 export const main = dispatch(commands)

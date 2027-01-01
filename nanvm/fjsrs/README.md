@@ -12,7 +12,7 @@ cargo run -p nanvm-fjsrs -- help
 
 | Part | What it is |
 | --- | --- |
-| [`src/gen.program.rs`](./src/gen.program.rs) | The program, [`fjs/nanvm/fjsrs/module.f.js`](../../fjs/nanvm/fjsrs/module.f.js), compiled by `fjs compile` to Rust. `npm run gen` writes it; CI fails on a stale copy. |
+| [`src/gen.program.rs`](./src/gen.program.rs) | The program, [`fjs/nanvm/fjsrs/module.f.js`](../../fjs/nanvm/fjsrs/module.f.js), compiled by `fjs compile` to Rust: the compiler, 15 MB of it. `npm run gen` writes it; CI fails on a stale copy. |
 | [`../lib/tests/test/gen.runtime.rs`](../lib/tests/test/gen.runtime.rs) | The whole runtime, which only the tests read (the program bundles its own), included by the Rust tests, with native Rust helpers for array `map`, `reduce` and `reduceRight`. |
 | [`nanvm-lib`](../lib/) | The VM the program's values live in. |
 | [`nanvm-effects-node`](../effects-node/) | The loop and the host that perform the effects the program answers. |
@@ -25,12 +25,26 @@ executable differ in what performs the effects, not in what asks for them.
 ## What it does today
 
 The program is the `fjs` command dispatch over the commands that run
-natively, and none does yet, so it answers `help` and refuses everything
-else, with the text and exit codes `fjs` gives for the same table.
+natively: the stable table, which is `compile`. It answers with the text and
+exit codes `fjs` gives for the same table.
 
-The whole compiler, `fjs/module.f.js`, does build this way and answers
-correctly. It is not the program here because it takes minutes to start:
-[todo](./todo/whole-compiler.md).
+```sh
+cargo run --release -p nanvm-fjsrs -- compile ./example.f.js ./example.json
+```
+
+`compile <input> <output>` writes every format `fjs compile` does. With no
+arguments `fjs compile` checks every `.f.js` under the directory, which asks
+for an effect the native host does not perform yet, so `fjsrs` refuses it:
+`operation not implemented: all`
+([Node effects](../../todo/nanvm-effects-node-operations.md)).
+
+The other commands of [`fjs/module.f.js`](../../fjs/module.f.js) are not in
+the table. Two things are known to differ from `fjs` on Node:
+
+- [speed](./todo/native-compile-speed.md): the compiler compiles itself in
+  minutes where Node takes under two;
+- [node ids](./todo/shared-constants-change-output.md): EDAG and Rust
+  output can number their nodes differently.
 
 ## The name
 

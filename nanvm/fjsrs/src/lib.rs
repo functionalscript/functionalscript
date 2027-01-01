@@ -119,7 +119,7 @@ mod tests {
         unstable::string_any,
     };
 
-    const COMMANDS: &str = "Available commands:\n  help, h, ?  Print this help message\n";
+    const COMMANDS: &str = "Available commands:\n  compile, c  Compile a FunctionalScript module to JSON, DataJS, FunctionalScript, EDAG or Rust, or check every .f.js with no arguments\n  help, h, ?  Print this help message\n";
 
     /// Runs `module` with `args` over buffers: its exit code or throw, and
     /// what it wrote to standard output and standard error.
@@ -155,12 +155,37 @@ mod tests {
     /// The arguments reach the program: the one it does not know is named.
     #[test]
     fn an_unknown_command_is_named() {
-        let (code, _, stderr) = started(program::module, &["compile", "a.f.js"]);
+        let (code, _, stderr) = started(program::module, &["test", "a.f.js"]);
         assert_eq!(code, Ok(1));
         assert_eq!(
             stderr,
-            format!("Error: unknown command \"compile\".\n{COMMANDS}")
+            format!("Error: unknown command \"test\".\n{COMMANDS}")
         );
+    }
+
+    /// The program is the compiler: a module's value is written as JSON, the
+    /// bytes `fjs` writes on Node.
+    #[cfg(not(target_family = "wasm"))]
+    #[test]
+    fn compile_writes_a_module_as_json() {
+        let dir = std::env::temp_dir().join(format!("fjsrs-compile-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (input, output) = (dir.join("a.f.js"), dir.join("a.json"));
+        std::fs::write(
+            &input,
+            "const a = [1, 2]\nexport default { a, b: a.length }\n",
+        )
+        .unwrap();
+        let (code, _, stderr) = started(
+            program::module,
+            &["compile", input.to_str().unwrap(), output.to_str().unwrap()],
+        );
+        assert_eq!((code, stderr.as_str()), (Ok(0), ""));
+        assert_eq!(
+            std::fs::read_to_string(&output).unwrap(),
+            r#"{"a":[1,2],"b":2}"#
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     /// Reads `name` of `value`, as the language's `value.name` does.

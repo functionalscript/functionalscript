@@ -180,8 +180,8 @@ a script outside the tree, at `9a0b2367`:
 | the whole compiler, `Naive`, unoptimized (`debug = false`), `help` | 355 s | 0.40 s | not tried |
 
 Both builds of the compiler print the same help and exit `0`. The start-up
-[`whole-compiler.md`](../../../nanvm/fjsrs/todo/whole-compiler.md) asks
-about is module initialization, and a module written from its value has
+that kept the compiler out of [`fjsrs`](../../../nanvm/fjsrs/README.md)
+was module initialization, and a module written from its value has
 none.
 
 With every module precomputed as it loads, the whole compiler initializes
