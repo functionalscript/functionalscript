@@ -102,19 +102,22 @@ named `__proto__` and has no new prototype
 
 ### Outputs
 
-The value outputs evaluate the members and spreads, then select and serialize the
-result. The graph outputs write the spread itself:
+The value outputs, and the code outputs for what is computed ahead of time, write
+the object the spread made: `{ ...{ a: 1 }, c: 3 }` is `{ a: 1, c: 3 }`. A spread
+in an object that reads a function's argument is kept:
 
-| Output | What it writes |
-|--------|----------------|
-| `.js`, `.f.js` | the spread, `{ ...o, c: 3 }` |
+| Output | `export default o => ({ ...o, c: 3 });` |
+|--------|-----------------------------------------|
+| `.js`, `.f.js` | the spread, `export default ($0)=>{return {...$0,"c":3};};` |
+| `.rs` | the spread |
 | EDAG | its `['...', exp]` entry |
-| `.rs` | the spread, through `nanvm-lib`'s `object_spread` |
 
-A constant spread is not folded, so `{ ...{ a: 1 } }` is a different graph from
-`{ a: 1 }`. With a spread among the members, which keys the literal has is known
-only once the operand is: no key selects inside such a literal during source
-reconstruction, and no member before a spread is dropped as overwritten.
+EDAG is the program as written, so it keeps a constant spread too:
+`{ ...{ a: 1 } }` is a different graph from `{ a: 1 }`.
+
+Which keys an object with a kept spread has is known only once the operand is. So
+a read of such an object is kept as well, and no member before the spread is
+dropped as overwritten: `{ a: 1, ...o, a: 2 }` is written whole.
 
 ## Members Holding `undefined`
 
@@ -180,14 +183,14 @@ const k = 'a';
 export default { [k]: 1 };
 ```
 
-Inside a function body, the FunctionalScript output keeps a computed key in
-brackets unless it is a constant string. A value written by any output has string
+In an object that reads a function's argument, here `i`, the FunctionalScript
+output keeps a computed key in brackets unless it is a constant string. A value written by any output has string
 keys ([output](../../command-line/output/README.md)):
 
-| Source | In a function body | As a value |
-|--------|--------------------|------------|
-| `{ [0]: 1 }` | `{ [0]: 1 }` | `{ "0": 1 }` |
-| `{ ["a"]: 1 }` | `{ "a": 1 }` | `{ "a": 1 }` |
+| Source | In a function of `i` | As a value |
+|--------|----------------------|------------|
+| `{ [0]: i }` | `{ [0]: i }` | the key `"0"` |
+| `{ ["a"]: i }` | `{ "a": i }` | the key `"a"` |
 | `{ [i]: 1 }` | `{ [i]: 1 }` | the key `i` converts to |
 
 ### Built-in Names as Keys
