@@ -279,6 +279,11 @@ What the checker cannot see is trusted: that a hook tells a reference from
 other bits, and that a module keeps each slot's owner once. The proofs on a
 host, which count what is left alive, are the evidence for that.
 
+Every point that is taken on trust, here and in the passes, the emitters and
+the hosts, is listed in
+[trusted.md](../../doc/sasha-gil/ir/trusted.md); a change that adds one adds
+a row there.
+
 ## The passes
 
 |Pass                              |When                              |Does                                                    |
