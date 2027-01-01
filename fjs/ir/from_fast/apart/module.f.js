@@ -38,7 +38,7 @@
 
 import { assert, assertNotNullish } from '../../../asserts/module.f.js'
 import { isSpread } from '../../../js/ast/module.f.js'
-import { children, countNodes, foldNodes, mapBlocks, mapOwnBlocks, mapOwnValues, mapValues } from '../../../js/ast/control/module.f.js'
+import { children, countNodes, foldNodes, mapOwnBlocks, mapOwnValues, mapValues } from '../../../js/ast/control/module.f.js'
 import { idFrom } from '../../../js/ast/by_id/module.f.js'
 import { after, declared, renamed } from '../../../js/ast/unique/module.f.js'
 import { prepend } from '../../../types/list/module.f.js'
