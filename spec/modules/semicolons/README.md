@@ -79,7 +79,9 @@ const $0=[1];export default [$0,$0];
 ```
 
 JavaScript accepts the same module with the same meaning, so the subset law
-holds. The compiler writes the `;` after every statement of its `.f.js` output.
+holds. The compiler's `.f.js` output never relies on automatic semicolon insertion: it
+writes a `;` after every statement that needs one, and none after a block, such as
+a loop.
 
 ## Reference
 
