@@ -79,7 +79,9 @@ const within = (xs, t) => t[0] === 'let' && xs.includes(t[2]) ? within(xs, t[3])
  * where each operand is a float or a value of `any` that may hold a number,
  * and one is such an `any`, each `any` is matched once against `number`,
  * read once with `to_f64`, and the operator of the IR, `native`, answers
- * where all are numbers, boxed where it is a float. Else `slow`, L1's call
+ * where all are numbers, boxed where it is a float. An `any` that holds a
+ * number alone is read with no match, and where no operand is matched a
+ * float answer stays a float. Else `slow`, L1's call
  * of the operands, each float boxed only there. A number is its own
  * primitive and its own numeric value, so L1 would answer the same. Each
  * operand is bound first, in its order, as it is read twice. `null` where
@@ -100,14 +102,14 @@ export const numberPath =
      * @returns {readonly [_LoweredTerm, number] | null} the term, and the depth after every local that it binds
      */
     (pure, scope, xs, ts, ends, native, slow) => {
-        /** Whether an operand is matched against `number`: `false` for a float, `null` where it holds no number, or nothing else. @type {(t: Type) => boolean | null} */
+        /** Whether an operand is matched against `number`: `false` for a float, `'only'` for an `any` that holds a number alone, which is read with no test, `null` where it holds no number. @type {(t: Type) => boolean | 'only' | null} */
         const tested = t => {
             if (isFloat(t)) { return false }
             const held = t[0] === 'sealed' ? t[3] ?? kinds : []
-            return isAny(t) && held.includes('number') && held.length > 1 ? true : null
+            return isAny(t) && held.length === 1 && held[0] === 'number' ? 'only' : isAny(t) && held.includes('number') ? true : null
         }
         const tests = ts.map(tested)
-        if (tests.includes(null) || !tests.includes(true)) { return null }
+        if (tests.includes(null) || !(tests.includes(true) || tests.includes('only'))) { return null }
         /** A scope with one more local of a type, and the local's name. @type {(s: S, t: Type) => readonly [S, string]} */
         const local = (s, t) => {
             const name = `#${s.depth}`
@@ -118,10 +120,15 @@ export const numberPath =
             if (j === ys.length) {
                 // the operands are numbers, which the operator of the IR takes
                 const r = unwrap(assertNotNullish(native(numbers, numbers.map(() => f64))))
-                return isFloat(unwrap(typeOf(s.ir)(r))) ? call('Any', 'from_f64', [r]) : r
+                // With no operand tested there is no call of L1 beside it, so a float answer stays a float.
+                return isFloat(unwrap(typeOf(s.ir)(r))) && tests.includes(true) ? call('Any', 'from_f64', [r]) : r
             }
             const y = ys[Number(j)]
             if (!tests[Number(j)]) { return matched(s, ys, j + 1, [...numbers, y]) }
+            if (tests[Number(j)] === 'only') {
+                const [s0, n0] = local(s, f64c)
+                return let_(n0, call('Any', 'to_f64', [y]), matched(s0, ys, j + 1, [...numbers, get(n0)]))
+            }
             const [s1, binder] = local(s, only(any, 'number'))
             const [s2, n] = local(s1, f64c)
             return match(y, [[['number'], binder, let_(n, call('Any', 'to_f64', [get(binder)]), matched(s2, ys, j + 1, [...numbers, get(n)]))], [null, null, slow(ys)]])
