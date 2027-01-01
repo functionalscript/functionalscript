@@ -45,7 +45,7 @@ export const rust = '1.101.0'
  * of the same interpreter until this pin moves, and a date whose nightly has
  * the `miri` component, which not every nightly does.
  */
-export const miri = /** @type {const} */ ('nightly-2026-12-31')
+export const miri = /** @type {const} */ ('nightly-2027-01-01')
 
 export const jobTimeout = /** @type {const} */ (30)
 
