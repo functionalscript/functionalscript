@@ -167,7 +167,7 @@ seven baselines as they are.
 | 1 | this note | all | done |
 | 2 | probe of the boundary proof | all | done, as a script outside the tree |
 | 3 | the marks exclude each other | G2 | done, above |
-| 4 | `records`, the owned check and the WASM emitter stop naming the runtime | G3 | after the pending branches merge |
+| 4 | `records`, the owned check and the WASM emitter stop naming the runtime | G3 | done |
 | 5 | binding, effect and hints leave `check/module.f.js` | G1 | after the pending branches merge; with step 3 of declared shapes |
 | 6 | the boundary proof in the tree, with the crossings that are left listed | all | done: [`fjs/ir/boundaries`](../../../fjs/ir/boundaries/module.f.js) |
 | 7 | one ownership contract | G2 | after step 5 and the shared walker |

@@ -53,6 +53,7 @@
 import { ok } from '../../../../types/result/module.f.js'
 import { guardLateSplit } from '../../../check/module.f.js'
 import { inlineSplit } from '../../../inline/module.f.js'
+import { any } from '../../../l0/module.f.js'
 import { recordsSplit } from '../../../records/module.f.js'
 import { done, settleSplit, splitOk, splitThen } from '../../../split/module.f.js'
 import { literalsSplit } from '../../literals/module.f.js'
@@ -89,7 +90,7 @@ export const programSteps = (l1, selected, arrays) => {
     const { valueModules, heapModules, last } = shared(selected)
     return [
         ['link', linkSplit(l1)],
-        ['records', total(recordsSplit('l1.get'))],
+        ['records', total(recordsSplit('l1.get', any))],
         ['literals', total(literalsSplit)],
         ['whole', total(wholeSplit)],
         ['rootConstants', m => done(rootConstants(m, arrays))],

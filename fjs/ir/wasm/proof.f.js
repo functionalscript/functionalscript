@@ -2826,7 +2826,7 @@ export const proof = {
             ],
             exports: ['f'],
         }
-        assertEq(functions(emitted(assertOk(lifetime(recordsPass('get')(assertOk(inline(m)))))))[0], [
+        assertEq(functions(emitted(assertOk(lifetime(recordsPass('get', any)(assertOk(inline(m)))))))[0], [
             "  (func $f (;0;) (type 0) (param $a i32) (result i32)",
             "    (local $\"#local1 #i0.v\" i32) (local $x i32)",
             "    block (result i32) ;; label = @1",
