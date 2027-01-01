@@ -25,15 +25,14 @@ the words mean, so that each later stage can be held to them.
 
 - **A value does not change.** FunctionalScript values are immutable, so a
   statement that was true of a value stays true.
-- **Identity is an open premise.** To hold one value as an array in one
-  place and as a product in another, nobody may observe which object it
-  is. The specification now makes [object
-  identity](../../../spec/principles/identity/README.md) an exception to
-  JavaScript: two values of equal content made separately may be one
-  object, and a comparison that answers `true` promises equal content. It
-  does not say that one value may compare unequal to itself, which is what
-  a program sees when a product is written out as an array twice. That
-  part is still point P9 of [trusted.md](./trusted.md).
+- **Identity is not promised.** To hold one value as an array in one place
+  and as a product in another, nobody may rely on which object it is. The
+  specification says so since
+  [#5160](https://github.com/functionalscript/functionalscript/pull/5160):
+  a comparison that answers `true` means equal content, and two values of
+  equal content that were made separately may compare either way
+  ([object identity](../../../spec/principles/identity/README.md)). What
+  is left open is point P9 of [trusted.md](./trusted.md).
 - **A type is a set of values.** `any.only(number)` is the numbers,
   `int(0, 9)` ten integers, an array of numbers the arrays whose every item
   is a number. A subtype is a subset. This is how `main` reads a type
