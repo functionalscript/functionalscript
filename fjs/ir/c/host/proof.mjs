@@ -429,6 +429,44 @@ export const proof = {
             shorts.forEach(([v], k) => assert.equal(lines[cases.length + k], expected[cases.length + k], `${compilers[c]}: the short string ${JSON.stringify(v)}`))
         })
     },
+    // The native admission of signed magnitudes must answer the same raw word, including zero.
+    bigintWords: () => {
+        if (compilers.length === 0) { return }
+        const main = [
+            '#include "host.h"',
+            'static void show(uint64_t v) { fjs_write(stdout, v); printf("\\n"); fjsx_any_2e_forget(v); }',
+            'int main(void) {',
+            '    fjs_start(); fjs_init();',
+            '    const uint32_t zero[] = { 0, 0, 0 };',
+            '    const uint32_t one[] = { 1, 0, 0 };',
+            '    const uint32_t most[] = { 0xffffffff, 0x7ffff, 0 };',
+            '    const uint32_t past[] = { 0, 0x80000 };',
+            '    for (int s = 0; s < 2; s++) {',
+            '        show(fjs_bigint(s, NULL, 0));',
+            '        show(fjs_bigint(s, zero, 3));',
+            '        show(fjs_bigint(s, one, 3));',
+            '        show(fjs_bigint(s, most, 3));',
+            '        show(fjs_bigint(s, past, 2));',
+            '    }',
+            '    show(fjs_bigint_i64(0));',
+            '    show(fjs_bigint_i64(-1));',
+            '    show(fjs_bigint_i64(INT64_MIN));',
+            '    return 0;',
+            '}',
+            '',
+        ].join('\n')
+        const expected = [
+            'bits 7ff0000000000001', 'bits 7ff0000000000001',
+            'bits 7ff0000000000003', 'bits 7fffffffffffffff',
+            'bigint + 00080000 00000000',
+            'bits 7ff0000000000001', 'bits 7ff0000000000001',
+            'bits fff0000000000003', 'bits ffffffffffffffff',
+            'bigint - 00080000 00000000',
+            'bits 7ff0000000000001', 'bits fff0000000000003', 'bigint - 80000000 00000000',
+            '',
+        ].join('\n')
+        runs(program(source), main).forEach((out, c) => assert.equal(out, expected, compilers[c]))
+    },
     // M2: a small CLI program gives the same output and exit code as on Node, a failed command too, and a stack overflow says so.
     cli: async () => {
         if (compilers.length === 0) { return }

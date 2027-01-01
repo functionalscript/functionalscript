@@ -562,6 +562,17 @@ Each rule below is one part of the language as the lowering reads it.
 Moved here from the doc comment of [module.f.js](./module.f.js), whose
 size is capped by the website build (128 KiB a file).
 
+The [module](./module.f.js) itself lowers a value and what a module
+defines, its functions, closures and constants. The parts that take that
+lowering as an argument are modules of their own:
+
+| Module | What it lowers |
+| --- | --- |
+| [`inlining`](./inlining/module.f.js) | statements and blocks, and the bodies of functions that a call inlines |
+| [`calls`](./calls/module.f.js) | each kind of call: of the L0 view, a native row, a function value, a method, a static, a function of the module |
+| [`containers`](./containers/module.f.js) | array and object literals, and records |
+| [`builds`](./builds/module.f.js) | `buildArray` and `buildObject` of the L0 view |
+
 - **A module is the exported functions that a table names**, each by its
   export, and a call of another one, or of itself, is a `call` of `self`.
   The lowering reads the module's functions, not its evaluation: nothing

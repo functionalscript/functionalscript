@@ -27,11 +27,13 @@ the words mean, so that each later stage can be held to them.
   statement that was true of a value stays true.
 - **Identity is an open premise.** To hold one value as an array in one
   place and as a product in another, nobody may observe which object it
-  is. The specification today says that objects and arrays are shared by
-  identity ([constants](../../../spec/bindings/constants/README.md)); the
-  language designer's decision that identity differs from JavaScript's was
-  relayed on 2026-12-30 and is not written there yet. Until it is, this is
-  point P9 of [trusted.md](./trusted.md).
+  is. The specification now makes [object
+  identity](../../../spec/principles/identity/README.md) an exception to
+  JavaScript: two values of equal content made separately may be one
+  object, and a comparison that answers `true` promises equal content. It
+  does not say that one value may compare unequal to itself, which is what
+  a program sees when a product is written out as an array twice. That
+  part is still point P9 of [trusted.md](./trusted.md).
 - **A type is a set of values.** `any.only(number)` is the numbers,
   `int(0, 9)` ten integers, an array of numbers the arrays whose every item
   is a number. A subtype is a subset. This is how `main` reads a type

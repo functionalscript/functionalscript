@@ -34,7 +34,7 @@ of the body, as a `const` is:
 
 | Function | Behaviour |
 |----------|-----------|
-| `(a = {}) => a` | a fresh object at each call |
+| `(a = {}) => a` | an empty object when called without `a` |
 | `(a = null.x) => a` | throws only when called without `a` |
 | `(a, b = null.x) => a === 5 ? b : a` | throws when called without `b`, `f(6)` included, as JavaScript's does |
 
