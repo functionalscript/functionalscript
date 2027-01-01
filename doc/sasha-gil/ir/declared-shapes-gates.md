@@ -110,6 +110,100 @@ No repository test suite, coverage or compiler self-build was run
 for this checkpoint. A source audit and isolated checks cannot
 discharge the gate.
 
+### Executable witness slice (2026-12-28)
+
+Source checkpoint: [`0a1160cbcb07`](https://github.com/functionalscript/functionalscript/commit/0a1160cbcb07b4197f2c4fff73c9a1edd7db1d31),
+with the documentation checkpoint and the task claim on top. This
+slice changes only proofs and documentation; both the old pack rule
+and the declared shapes veto remain in force.
+
+| Proof | Evidence |
+| --- | --- |
+| [linked BigInt `canonicalWords`](../../../fjs/ir/from_fast/link/bigints.proof.mjs) | Actual linked checked WASM, after lifetime: both JS admission paths, both signs at the short boundary, raw literal and conversion results, cancellation, arithmetic, shifts and bitwise zero. The expected words use independent literal tags, before decoding. Existing `div0` checks canonical cancellation after recovery from long failures. |
+| [containers](../../../fjs/ir/runtime/containers/proof.mjs) | Real `big_alloc` / `host_big_limbs` / `big_finish`, both signs, zero and trimmed trailing limbs, short maximum; checked debug, checked release and assumed release paged profiles. The debug heap's live-block count returns to its starting value after each finish. |
+| [C host `bigintWords`](../../../fjs/ir/c/host/proof.mjs) | Real emitted and linked C program with `host.c`, not a stub: count zero and three zero limbs, both signs of one, the maximum and first long magnitude, and i64 zero, -1 and the minimum. Print before decoding and drop the returned owners. |
+
+Local checks with the pinned Node 26.15.1 and TypeScript 7.1.2:
+`tsc --noEmit`, `npm start test` in `from_fast/link` (19/19)
+and `runtime/containers` (4/4), and the native one-directory runner
+in `check` (69/69) and `check/known` (8/8). The focused actual host
+proofs were invoked from their exported `proof` leaves, not by
+importing a proof file and counting successful import as execution:
+linked `canonicalWords`, `run`, `div0`; containers `debug`,
+`release`, `assumed`; and C `bigintWords` with GCC 14.2.0.
+All those focused leaves completed successfully. A separate native run
+using `register` restricted to the three changed host-proof files
+finished 22/22 (including the thirteen C host leaves with GCC); after
+the last raw-mask refinement, `canonicalWords` also passed separately.
+The whole-repository suite and coverage remain CI's work.
+
+Mutation experiments used a disposable worktree of the production sources
+with the test additions. Each change was restored; no checker change
+is part of the witness slice. The following failures were observed:
+
+| Mutant | Outcome |
+| --- | --- |
+| IR `shortOf`: replace `shl(if_(eq(mm, n(0n)), n(0n), s), n(63n))` with `shl(s, n(63n))` | Old checker refuses `any.big_finish` at the pack gate before execution. |
+| Same IR mutant, with the temporary shadow condition `pack || def.shapes !== undefined && unfree(def, kinds(env, target), b[1]) === null` in `sealCounted` | The actual linked checked WASM executes; `canonicalWords` fails on `add(-3,3)`: `fff0000000000001` instead of `7ff0000000000001`. |
+| JS `shortBigintBits`: set sign using `v <= 0n` instead of `v < 0n` | Admission word fails on zero. |
+| C `fjs_bigint`: replace `negative && m != 0` with `negative` | `bigintWords` fails on signed zero (GCC). |
+| JS `shortBigintBits`: change the magnitude shift from 1 to 2 | Admission word fails on one (`7ff0000000000005` instead of `7ff0000000000003`). |
+
+The experiment with the shadow condition is a negative proof of why the
+constructor invariant matters. It is **not** a proposed checker patch:
+it is not the four-class audit, and it does not establish that all
+other relaxed seals are safe. The remaining production/host route
+inventory, including initialized constants and callback/effect
+admission, and the differential table remain open. The native witness
+was run with GCC; no local clang result or whole-compiler self-build
+is claimed. The latter and cross-platform CI are landing gates, not
+inferred from these proofs.
+
+### Preliminary shadow audit on the same main (not the gate)
+
+In a separate checkout of `0a1160cbcb07`, observe the address-free
+branch of `sealCounted` just before `if (pack)`, without changing its
+return. For each typed operand record the function name, target, owned
+stage, typed term, `pack`, whether shapes are declared, carrier
+subtyping and `unfree(def, kinds(env, target), b[1]) === null`.
+The old local decision requires carrier fit, pack, and no shapes veto;
+the candidate requires carrier fit, a declaration and a successful
+`unfree`. Deduplicate identical records separately per experiment.
+For the synthetic `packing` fixture only, supply stock Any's
+`defines.types[0][1].shapes`, retaining its synthetic hooks and omitting
+shapes from the deliberately narrower i32 carrier case. Run
+`proof.addressless()` with the old checker, then import the original linked
+BigInt and containers host proofs (their module-scope compilation).
+All three completed. The synthetic old-checker assertions still passed.
+
+| Sample | Both accept | Old accepts, candidate refuses | Old refuses, candidate accepts | Both refuse |
+| --- | ---: | ---: | ---: | ---: |
+| Synthetic, with shapes | 8 | 0 | 19 | 8 |
+| Synthetic, shapes absent | 0 | 0 | 0 | 16 |
+| Linked BigInt baseline compilation | 78 | 0 | 0 | 0 |
+| Containers baseline compilation | 100 | 0 | 0 | 0 |
+
+These are **229 unique observed typed records within samples**, not
+a count of whole-module checker outcomes, every seal or every provider.
+The production samples may overlap; terms refused before the typed pack
+branch, new owners, slot and copy paths are not counted. No-declaration
+acceptance and the full provider inventory still need a wider audit.
+
+For the 19 synthetic local relaxations, the line numbers below refer to
+[`addressless.proof.f.js` at the sampled commit](https://github.com/functionalscript/functionalscript/blob/0a1160cbcb07b4197f2c4fff73c9a1edd7db1d31/fjs/ir/check/addressless.proof.f.js)
+(before the two added scratch lines). Each old pack refuses and the
+stock declaration's free-pattern test plus carrier fit accepts.
+
+| Source lines | Count | Classification |
+| --- | ---: | --- |
+| 88–89 | 2 | String unbranded or masked payload. These bits fit the short String shape; the pack-specific provenance obligation is replaced by the no-owner/tag proof, not by permission to seal an imported type. |
+| 110, 118, 127, 148, 210, 235 | 6 | BigInt sign or chunks can disagree: literal negative zero, a forged or out-of-range comparison, a different magnitude local, unrelated chunk locals, or an incorrect first chunk shift. The possibility of negative zero is transferred to the trusted canonical constructor invariant; the raw witness and mutation result demonstrate why. |
+| 181, 187–191, 193–194, 202, 221, 228 | 11 | Other expressions for the supplied nonzero constants, omitted zero chunks/zero sign, redundant bits, different conditions or mask syntax. Free-pattern proof does not require the old syntax; these concrete constant words remain canonical. |
+
+The classifications do not authorize the production checker switch.
+They make the next full audit more targeted; an arbitrary provider
+satisfying only the broad declaration still need not be canonical.
+
 ### Evidence to land with step 3
 
 1. Rebuild the four-class shadow table on the actual base, including
