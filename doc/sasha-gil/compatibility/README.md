@@ -19,7 +19,7 @@ A FunctionalScript module is a JavaScript module, and the [compatibility page][c
 - [`todo/fjs-javascript-compatibility.md`][tracker] tracks violations. It says a corpus of a few hundred modules found no accepted program with a different result.
 - The [1.0 manifesto][manifesto] says that identity and numerical reproducibility are open and must be settled before the release relies on them.
 
-**Where the list should end up.** A page under `spec/principles` is the natural home once the open entries are decided: the principles promise "explicitly specified" exceptions, and a reader looks for them there. Until then this note keeps the list in one place without claiming that anything in it is specified.
+**Where the list ended up.** The page [differences from JavaScript](../../../spec/principles/differences/README.md) under `spec/principles` is the list a reader of the language uses: the principles promise "explicitly specified" exceptions, and a reader looks for them there. This note stays as its record: the program behind each row, who decided it, and what was not run.
 
 ## 2. How to read the entries
 

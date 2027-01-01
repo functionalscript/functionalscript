@@ -11,6 +11,8 @@ principles take precedence over all other rules in this specification.
   text of a function
 - [Object Identity](./identity/README.md): a semantic exception, when two equal
   values are one object
+- [Differences from JavaScript](./differences/README.md): every difference in
+  one list, with the page that states each rule
 - [Values and the Host](./host-values/README.md): what a JavaScript program may do
   with a module's values
 - [Failure Semantics](./failure/README.md): every failure is the same result
