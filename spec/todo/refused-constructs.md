@@ -114,7 +114,7 @@ describes:
 | `st.for` | `for (const key in value) { }` | open ([remaining for iteration forms](./3270-for.md)); braced declaration `for…of` over arrays/strings is [admitted](../control-flow/loops/README.md#forof) |
 | `st.for-in-of` | `for (k in o)`, `for (x of a)` | open |
 | `st.do-while` | `do { } while (c)` | implemented ([loops](../control-flow/loops/README.md#post-test-dowhile)) |
-| `st.switch` | a case without braces, a case path that falls through, `break` in a case outside a loop-body switch, a label stacked with the `default`, a switch with no case or of a `default` alone, a switch directly at module level | planned ([switch](./3230-switch.md), "Later": follow-ups additive on [switch](../control-flow/switch/README.md); loop-body cases also admit switch-local `break` and enclosing-loop `continue`) |
+| `st.switch` | a case without braces, a case path that falls through, a label stacked with the `default`, a switch with no case or of a `default` alone, a switch directly at module level | planned ([switch](./3230-switch.md), "Later": follow-ups additive on [switch](../control-flow/switch/README.md); every case admits switch-local `break`, and loop-body cases also enclosing-loop `continue`) |
 | `st.switch-default` | a `default` that is not last | design ([switch](../control-flow/switch/README.md): last is the one spelling, the position saying nothing once every branch terminates; page: [A `default` Before a `case` Is Refused](../control-flow/dev/default-position/README.md)) |
 | `st.try` | `try`, `catch`, `finally` | open |
 | `st.debugger` | `debugger` | open |

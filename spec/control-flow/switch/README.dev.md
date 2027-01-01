@@ -30,8 +30,6 @@ Programs JavaScript admits that are refused rather than read another way:
   JavaScript, visible to every case and in its temporal dead zone for the ones
   before it, the statement's other known mistake; the braces make each block's
   scope its own.
-- **`break` outside loop-body switches,** refused as the word it is: with
-  terminating blocks there is nothing for it to do.
 - **A `default` that is not last,** refused at the `default`. JavaScript admits it
   anywhere, with the same meaning once every branch terminates, so the position
   says nothing, and last is the one spelling.

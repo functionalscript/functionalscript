@@ -33,10 +33,15 @@ export const proof = /** @type {const} */ ({
         for(const body of [
             'switch(a){case 0:{return 1;}default:{return 2;}}const dead=3;',
             'switch(a){case 0:{return 1;}}return 2;',
+            // The nested switch owns its break; one after a return is unreachable.
+            'switch(a){case 0:{switch(b){case 0:{if(a){break;}return 1;}}return 2;}}return 3;',
+            'switch(a){case 0:{return 1;break;}}return 2;',
         ]) { assertEq(returnedBlock(source(body)).exit[0], 'switch') }
         for(const body of [
             'switch(a){case 0:{return 1;}default:{break;}}return 2;',
             'switch(a){case 0:{break;}default:{return 2;}}return 3;',
+            'switch(a){case 0:{if(b){break;}return 1;}}return 2;',
+            'switch(a){case 0:{return 1;}default:{if(b){break;}return 2;}}return 3;',
         ]) { assertEq(returnedBlock(source(body)).statements[0][0], 'switch') }
     },
     retainedNestedOwners: () => {

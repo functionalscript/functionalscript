@@ -327,7 +327,7 @@ export default n => {
 
 #### Not Supported Yet
 
-Direct module switches, and switch-local breaks outside loop bodies.
+Direct module switches.
 
 ### Edge Cases
 
