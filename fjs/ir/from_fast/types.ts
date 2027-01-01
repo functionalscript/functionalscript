@@ -9,7 +9,7 @@
 
 import type { Error as ErrorResult, Ok, Result } from '../../types/result/types.ts'
 import type { BindingId, Block, Capture, Function as FastFunction, Item, LoopTarget, Statement, Value } from '../../js/ast/types.ts'
-import type { ConstantOf, Fn, Module, OpName, Scope, Term, Type } from '../types.ts'
+import type { ConstantOf, Fn, Interface, Module, OpName, Scope, Term, Type } from '../types.ts'
 import type { OrderedMap } from '../../types/ordered_map/types.ts'
 import type { Split } from '../split/types.ts'
 import type { Represented, Stats as D1Stats } from './d1/bodies/types.ts'
@@ -133,6 +133,11 @@ export type _Reuse = (name: string) => Fn | undefined
 export type _LowerRuntime = {
     readonly l0: string
     readonly native: string
+    /**
+     * The interface of the runtime's containers, which a program imports as `Arrays`: the lowering takes it from
+     * who composes the program and reads from its rows what it may call, such as how many arguments a fixed call takes.
+     */
+    readonly arrays: Interface
     readonly errors?: { readonly specifier: string, readonly table: readonly (readonly [string, string])[] }
     /** L1's tables: the specifier of their module and each export's name and literal value ({@link _Tables}). */
     readonly tables?: { readonly specifier: string, readonly table: _Tables }

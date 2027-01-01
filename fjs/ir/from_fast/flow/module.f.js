@@ -26,7 +26,7 @@ import { block, bool, br, call, cast, collect, constant, eq, equal, exact, f64, 
 import { asAny, boolean, depthAfter, isAny, isFloat, numbered, numberOps, numberPath, numeric } from '../numbers/module.f.js'
 import { bindTerm, casts, depthHint, getOf, inTurn, isPure, isSpread, knowing, l1Of, linking, lowerThen, okDeep, okTyped, pastOf, pure, refuse, settled, signatureOf, standsFor, typeAt, typeHint, values, wantedOf, withPast, withoutType } from '../scope/module.f.js'
 import { objectBuilderOf, objectBuilt } from '../spread/module.f.js'
-import { arities } from '../../runtime/containers/module.f.js'
+import { generate } from '../../../types/array/generate/module.f.js'
 import { show } from '../../print/module.f.js'
 import { structurallySame } from '../../../types/object/structurally_same/module.f.js'
 import { leftLazy } from '../lazies/module.f.js'
@@ -735,23 +735,28 @@ export const calling = (s, f, ft) => {
     return ok(args => linked === null ? call('Functions', 'call', [fn, args]) : call('self', linked, [callee, args]))
 }
 
-/** The most parameters of a function of fixed code (M4). */
-export const mostFixed = arities.length - 1
-
-/** Whether a module imports the `Arrays` rows of fixed code. @type {(imports: readonly (readonly [string, Interface])[]) => boolean} */
-export const fixing = imports => imports.some(([k, i]) => k === 'Arrays' && i.functions.some(([name]) => name === 'call_0'))
+/**
+ * Whether a module imports the row of `Arrays` that calls a function of fixed code with `k` arguments, `call_k` (M4): the
+ * runtime's containers say by their rows how many arguments a fixed code takes, and the lowering names no such number.
+ *
+ * @type {(imports: readonly (readonly [string, Interface])[], k: number) => boolean}
+ */
+export const fixing = (imports, k) => {
+    const row = `call_${k}`
+    return imports.some(([m, i]) => m === 'Arrays' && i.functions.some(([name]) => name === row))
+}
 
 /**
  * The arity of the fixed code of a function `f` of `group` (M4): one whose code takes its arguments one by one, not as an
- * array; or `null` for one of a group, of a rest parameter or of more than
- * three parameters, and in a module that imports no `Arrays` that makes one.
+ * array; or `null` for one of a group, of a rest parameter or of more
+ * parameters than an `Arrays` that the module imports calls with.
  *
  * @type {(imports: readonly (readonly [string, Interface])[], f: { readonly parameters: readonly unknown[], readonly rest: unknown }, group: unknown) => number | null}
  */
-export const fixedOf = (imports, { parameters, rest }, group) => group === undefined && rest === null && parameters.length <= mostFixed && fixing(imports) ? parameters.length : null
+export const fixedOf = (imports, { parameters, rest }, group) => group === undefined && rest === null && fixing(imports, parameters.length) ? parameters.length : null
 
 /** The parameters of a lifted code: `#self` and `#args`, or `#self` and one `#aj` for each of `p`, fixed. @type {(p: number | null) => readonly (readonly [string, Type])[]} */
-export const codeParams = p => [['#self', func], ...p === null ? /** @type {const} */ ([['#args', only(any, 'array')]]) : arities.slice(0, p).map(j => /** @type {const} */ ([`#a${j}`, any]))]
+export const codeParams = p => [['#self', func], ...p === null ? /** @type {const} */ ([['#args', only(any, 'array')]]) : generate(p, j => /** @type {const} */ ([`#a${j}`, any]))]
 
 /** The row of `Arrays` that begins a function in place: `fixed_begin_p` for a fixed code of `p` parameters, else `function_begin`. @type {(p: number | null) => string} */
 const begunOf = p => p === null ? 'function_begin' : `fixed_begin_${p}`
@@ -783,7 +788,7 @@ export const madeOf = (p, c, frame, length) => p === null
  * @type {(s: _Scope, f: Term, ft: Type, xs: readonly Term[], slow: () => Term) => Term | null}
  */
 export const fixedCall = (s, f, ft, xs, slow) => {
-    if (xs.length > mostFixed || !fixing(s.ir.imports) || ft[0] !== 'sealed') { return null }
+    if (!fixing(s.ir.imports, xs.length) || ft[0] !== 'sealed') { return null }
     const held = ft[3] ?? kinds
     const k = `call_${xs.length}`
     if (held.length > 0 && held.every(x => x === 'function')) { return call('Arrays', k, [f, ...xs]) }

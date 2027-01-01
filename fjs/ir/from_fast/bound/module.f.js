@@ -6,7 +6,7 @@
  *
  * @module
  *
- * @import { Fn, Signature, Term } from '../../types.ts'
+ * @import { Fn, Interface, Signature, Term } from '../../types.ts'
  * @import { ArrayBuilder } from '../spread/module.f.js'
  */
 
@@ -15,7 +15,7 @@ import { any } from '../../l0/module.f.js'
 import { call, codeOf, constant, eq, fn, get, if_, let_, lt, n } from '../../module.f.js'
 import { asAny } from '../numbers/module.f.js'
 import { boundStatics, helperBodies, helperLength } from '../bind/module.f.js'
-import { builtOf, codeParams, mostFixed } from '../flow/module.f.js'
+import { builtOf, codeParams, fixing } from '../flow/module.f.js'
 
 /** The lifted code of a helper that a program binds. @type {(id: string) => string} */
 export const helperCodeOf = id => `#helper.${id}`
@@ -31,11 +31,11 @@ export const helperValueOf = id => `#helper.${id}.value`
  * `value` of `undefined` is no value, so its code does not ask whether one
  * was given.
  *
- * @type {(id: string, body: Signature, fixed: boolean) => number | null}
+ * @type {(id: string, body: Signature, imports: readonly (readonly [string, Interface])[]) => number | null}
  */
-export const helperArity = (id, body, fixed) => {
+export const helperArity = (id, body, imports) => {
     const count = id === 'refMap' ? 2 : id === 'slice' ? 3 : body.params.length
-    return fixed && count <= mostFixed && boundStatics.find(([k]) => k === id)?.[3] !== true ? count : null
+    return fixing(imports, count) && boundStatics.find(([k]) => k === id)?.[3] !== true ? count : null
 }
 
 /** The argument `j` of a lifted code of `p` parameters, fixed, or else the item of its `#args`, or `undefined` past its length, as a closure's code reads a parameter. @type {(p: number | null) => (j: bigint) => Term} */
@@ -90,13 +90,13 @@ const refMapCode = (how, p) => {
  * `end` as an array for `slice`, and L1's answer, boxed as `any`; `refMap`'s
  * is {@link refMapCode}. The L1 body is the first of {@link helperBodies}.
  *
- * `fixed` says whether the module makes functions of fixed code, whose
- * arguments the code then takes one by one ({@link helperArity}).
+ * `imports` are the module's, whose `Arrays` says whether the code takes its
+ * arguments one by one ({@link helperArity}).
  *
- * @type {(id: string, body: Signature, how: ArrayBuilder, fixed?: boolean) => Fn}
+ * @type {(id: string, body: Signature, how: ArrayBuilder, imports: readonly (readonly [string, Interface])[]) => Fn}
  */
-export const helperCode = (id, body, how, fixed = false) => {
-    const p = helperArity(id, body, fixed)
+export const helperCode = (id, body, how, imports) => {
+    const p = helperArity(id, body, imports)
     if (id === 'refMap') { return refMapCode(how, p) }
     const arg = argOf(p)
     const bound = boundStatics.find(([k]) => k === id)
