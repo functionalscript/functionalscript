@@ -12,6 +12,7 @@
  * @module
  *
  * @import { Interface, Sealed, SealedDef, Signature, Type } from '../types.ts'
+ * @import { KindFact } from '../facts/types.ts'
  * @import { InterfaceView, View } from './types.ts'
  */
 
@@ -33,6 +34,9 @@ export const moduleView = m => viewOf(m.functions, interfacesOf(m))
 
 /** What the interface of a sealed type says of it. @type {(view: View, t: Sealed) => SealedDef} */
 export const definitionOf = ({ imports }, [, module, name]) => assertNotNullish(lookup(name, assertNotNullish(lookup(module, imports)).definitions))
+
+/** The function that is the kind of a sealed type, by its name in the interface of the type. @type {(view: View, kind: KindFact) => string} */
+export const kindOf = (view, [, module, type]) => assertNotNullish(definitionOf(view, ['sealed', module, type, null]).kind)
 
 /** The signature of a function that a call names, `self` for one of the module's own. @type {(view: View, module: string, name: string) => Signature} */
 export const signatureOf = ({ functions, imports }, module, name) =>

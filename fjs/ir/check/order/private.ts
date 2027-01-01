@@ -4,11 +4,7 @@
  * @module
  */
 
-import type { Fact } from '../../facts/types.ts'
 import type { StringSet } from '../../../types/string_set/types.ts'
-
-/** The fact of a `match` of a sealed type that has an arm to pick. */
-export type _KindFact = Extract<Fact, readonly ['kind', ...unknown[]]>
 
 /**
  * What a term does, in the order of its terms: the module's constants that

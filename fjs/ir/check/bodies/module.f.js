@@ -20,8 +20,8 @@ import { contains, empty as noNames, set } from '../../../types/string_set/modul
 import { equal, inside } from '../../module.f.js'
 import { list, of as namesOf } from '../../names/module.f.js'
 import { show } from '../../print/module.f.js'
-import { signatureOf } from '../../view/module.f.js'
-import { kindOf, runs } from '../order/module.f.js'
+import { kindOf, signatureOf } from '../../view/module.f.js'
+import { runs } from '../order/module.f.js'
 
 // the effect
 

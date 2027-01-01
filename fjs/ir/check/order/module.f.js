@@ -11,14 +11,14 @@
  * @import { ConstantOf, Typed } from '../../types.ts'
  * @import { Fact, ModuleFacts } from '../../facts/types.ts'
  * @import { View } from '../../view/types.ts'
- * @import { _KindFact, _Reached, _Uses } from './private.ts'
+ * @import { _Reached, _Uses } from './private.ts'
  */
 
 import { assertNotNullish } from '../../../asserts/module.f.js'
 import { at, fromEntries } from '../../../types/ordered_map/module.f.js'
 import { fromBottom } from '../../../types/stack_walk/module.f.js'
 import { contains, empty as noNames, set } from '../../../types/string_set/module.f.js'
-import { definitionOf } from '../../view/module.f.js'
+import { kindOf } from '../../view/module.f.js'
 
 /**
  * Whether `only` names some of `variants`, in their order: then each of its
@@ -32,9 +32,6 @@ export const inOrder = (only, variants) => {
     for (const v of variants) { if (v === only[Number(j)]) { j += 1 } }
     return j === only.length
 }
-
-/** The function that is the kind of a sealed type, by its name in the interface of the type. @type {(view: View, kind: _KindFact) => string} */
-export const kindOf = (view, [, module, type]) => assertNotNullish(definitionOf(view, ['sealed', module, type, null]).kind)
 
 /**
  * The functions of the module that a term runs by a fact of it. A `call_ref`

@@ -23,12 +23,15 @@ export type Fact =
     | NameFact
     | readonly ['run', f: string]
     | readonly ['unknown']
-    | readonly ['kind', module: string, type: string, tests: boolean]
+    | KindFact
     | readonly ['trap', fails: boolean]
     | readonly ['loop']
     | readonly ['keeps', Type]
     | readonly ['makes', Type]
     | readonly ['text', Type, string]
+
+/** A `match` of a sealed type, and whether it asks the type's kind. */
+export type KindFact = readonly ['kind', module: string, type: string, tests: boolean]
 
 /** What a term names, which it tells before it has a type too. */
 export type NameFact =

@@ -13,7 +13,7 @@ facts, [declared shapes](./declared-shapes.md) and the typed lowering.
 
 | # | Aspect | What it is | Where it lives today |
 | --- | --- | --- | --- |
-| 1 | Language | types, terms, the shape of a module and of an interface | `fjs/ir/module.f.js`, `types.ts`, `print`, `names` |
+| 1 | Language | types, terms, the shape of a module and of an interface | `fjs/ir/module.f.js`, `types.ts`, `print`, `names`, `view`, `facts` |
 | 2 | Disciplines | typing, the effect `fails`, ownership, the order of evaluation | `check` and its folders |
 | 3 | Passes and emitters | a module to a module, a module to a target | `lifetime`, `inline`, `records`, `assume`; `wasm`, `c` |
 | 4 | Representation | how the values of FunctionalScript lie in words and in memory, and what the host is asked for | `l0`, `runtime`, `native`, `host` |

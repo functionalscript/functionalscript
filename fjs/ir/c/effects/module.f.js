@@ -28,9 +28,8 @@
 
 import { assertNotNullish } from '../../../asserts/module.f.js'
 import { at, empty, fromEntries, setReplace } from '../../../types/ordered_map/module.f.js'
-import { kindOf } from '../../check/order/module.f.js'
 import { definedBy } from '../../module.f.js'
-import { moduleView } from '../../view/module.f.js'
+import { kindOf, moduleView } from '../../view/module.f.js'
 
 /** @type {(level: _Level) => _Own} */
 const only = level => ({ level, calls: [] })
