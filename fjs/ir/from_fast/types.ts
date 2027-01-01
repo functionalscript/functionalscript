@@ -196,6 +196,8 @@ export type _Tasks = {
  */
 export type _Closure = {
     readonly code: string
+    /** The code takes its captures as parameters, before its own. */
+    readonly direct?: true
     readonly shared: string | null
     readonly statics: readonly (readonly [BindingId, Value])[]
     readonly frame: readonly Capture[]
