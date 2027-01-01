@@ -8,11 +8,12 @@ export default 5;
 
 ## The Export Object
 
-A module's exports form an object, as a JavaScript module namespace object
-collects them. This object is part of FunctionalScript's model of a module as a
-function ([a module is a function](../module-function/README.md)); a JavaScript
-module does not literally return it. This module's export object is
-`{ default: 5 }`:
+FunctionalScript models a module as a [function](../module-function/README.md)
+that returns an object containing its exports. This object corresponds to the
+JavaScript module namespace object, although JavaScript modules do not explicitly
+return it.
+
+For this module, the export object is `{ default: 5 }`:
 
 - the default export is `5`;
 - a default import binds it;
