@@ -19,6 +19,8 @@ FunctionalScript also guarantees that:
 
 There are two such exceptions: [function text](../function-text/README.md) and
 [object identity](../identity/README.md).
+[Differences from JavaScript](../differences/README.md) lists them together with
+what JavaScript itself leaves to the engine.
 
 ## Observable Results
 
