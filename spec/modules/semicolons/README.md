@@ -32,19 +32,19 @@ rule has it, while one that holds none does not.
 Whitespace may precede the `;`, newlines included: a line break before the `;` is
 insignificant, exactly as it is in DataJS and JavaScript.
 
-## A Newline Does Not End an Expression
+## Line Breaks in Expressions
 
-A line break between two tokens reads as a space does, as in JavaScript. A `;` is
-inserted only where the parser cannot continue the statement, never at a newline
-as such:
+A `;` is inserted only where the parser cannot continue the statement, never at a
+line break as such, as in JavaScript. So a line that starts with `(` or `[`
+continues the previous one:
 
 | Source | Reads as |
 |--------|----------|
 | `f`, then `(7)` on the next line | the call `f(7)` |
 | `[1]`, then `[0]` on the next line | an index |
 
-A line break is not admitted before `=>`, after `return` or after `throw`
-([line terminators](../../lexical/whitespace/README.md)).
+Where a line break does matter is listed in
+[where a line break matters](../../lexical/whitespace/README.md#where-a-line-break-matters).
 
 ## Trivia Between Tokens
 
