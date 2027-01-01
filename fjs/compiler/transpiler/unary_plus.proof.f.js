@@ -3,7 +3,7 @@
 import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import { utf8 } from '../../text/module.f.js'
 import { virtualAt } from '../../effects/node/virtual/module.f.js'
-import { _transpileDefault, noRuntime } from './module.f.js'
+import { initializationFailed, _transpileDefault, noRuntime } from './module.f.js'
 
 /** A module's default export as data, or why the module has none. */
 const interpreted = (/** @type {string} */ source) => virtualAt({ 'input.f.js': [utf8(source)] })(_transpileDefault(noRuntime)('input.f.js'))[1]
@@ -37,7 +37,7 @@ export const proof = /** @type {const} */ ({
     // primitive is a bigint: the module fails to initialize.
     bigintIsRefused: () => {
         for (const source of ['export default +1n;', 'export default +{valueOf:()=>1n};', 'export default ((a,x)=>a[+x])([1],0n);']) {
-            assertEq(assertError(interpreted(source)).message, 'module initialization failed')
+            assertEq(assertError(interpreted(source)).message, initializationFailed)
         }
         assertEq(valueOf('export default Number(1n);'), 1)
     },

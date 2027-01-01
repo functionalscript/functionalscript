@@ -2,6 +2,7 @@
 
 import { assertEq } from '../asserts/module.f.js'
 import { compileSource, fjsRoundTrip, moduleRefused } from './proof.f.js'
+import { initializationFailed } from './transpiler/module.f.js'
 
 export const proof = /** @type {const} */ ({
     numericLiteralSpellingsUseTheirNumberValue: () => {
@@ -31,8 +32,8 @@ export const proof = /** @type {const} */ ({
         assertEq(compileSource(source)('output.json'), '[111,111,11]')
     },
     anOverwrittenInitializerStillRuns: () => {
-        assertEq(moduleRefused('export default { 0x70: null.x, 112: "last" };'), 'input.f.js - error: module initialization failed')
-        assertEq(moduleRefused('const value = { 0: null.x }; export default 9;'), 'input.f.js - error: module initialization failed')
+        assertEq(moduleRefused('export default { 0x70: null.x, 112: "last" };'), `input.f.js - error: ${initializationFailed}`)
+        assertEq(moduleRefused('const value = { 0: null.x }; export default 9;'), `input.f.js - error: ${initializationFailed}`)
     },
     numericPatternsRetainDefaultsAndFunctionLength: () => {
         const source = /** @type {const} */ (`

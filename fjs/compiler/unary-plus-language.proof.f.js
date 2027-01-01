@@ -2,6 +2,7 @@
 
 import { assert, assertEq } from '../asserts/module.f.js'
 import { compileSource, moduleRefused } from './proof.f.js'
+import { initializationFailed } from './transpiler/module.f.js'
 
 export const proof = /** @type {const} */ ({
     // The JavaScript output writes the prefix back, apart from a sign or
@@ -34,6 +35,6 @@ export const proof = /** @type {const} */ ({
     data: () => {
         assertEq(compileSource('export default +"5";')('output.json'), '5')
         assertEq(compileSource('export default [+true, +null, +[], +"1e3"];')('output.json'), '[1,0,0,1000]')
-        assert(moduleRefused('export default +1n;').includes('module initialization failed'))
+        assert(moduleRefused('export default +1n;').includes(initializationFailed))
     },
 })

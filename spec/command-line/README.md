@@ -94,7 +94,8 @@ is there:
 | a refusal of the output: an extension naming no format, a value JSON cannot spell, a callable in the selected data, a node the FunctionalScript or Rust writer has no spelling for | the output, as given, since the module itself is sound |
 | a failure to create a directory or write the output: a parent that is a file, a name that is a directory | the affected path, in the host's own words: `EISDIR: illegal operation on a directory, open 'out/config.json'` |
 
-A value output reports an initialization failure as `module initialization failed`.
+A value output reports an initialization failure as `module initialization failed`,
+and says to run the file as JavaScript, which shows where it fails and why.
 The interpreter keeps the evaluated thrown payload for API consumers; the CLI
 diagnostic does not expose it as a language-level observation.
 

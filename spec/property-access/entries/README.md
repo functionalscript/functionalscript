@@ -1,10 +1,12 @@
 # Reading an Entry at Run Time
 
 ```js
+/** @type {(a: unknown, b: PropertyKey) => unknown} */
 const entry = (a, b) => {
     const x = Object.getOwnPropertyDescriptor(a, b);
     return x?.enumerable ? x.value : undefined;
 };
+/** @type {(a: unknown, b: PropertyKey) => boolean} */
 const hasEntry = (a, b) => {
     const x = Object.getOwnPropertyDescriptor(a, b);
     return x?.enumerable === true;
@@ -17,7 +19,9 @@ A key computed at run time is read by the **`entry` helper** and tested by the
 **`hasEntry` helper**: the two functions above. A module writes them under any
 three names each, or imports them from the `functionalscript` package by a
 relative path, such as
-`./node_modules/functionalscript/fjs/types/object/entry/module.f.js`.
+`./node_modules/functionalscript/fjs/types/object/entry/module.f.js`. The
+comments are types for TypeScript and may be left out; the imported `entry` has
+a narrower one, which knows the type of the value under a known key.
 
 ## `entry`
 
