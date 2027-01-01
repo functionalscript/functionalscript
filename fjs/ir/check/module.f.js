@@ -123,7 +123,7 @@ import { at, empty, fromEntries, setReplace } from '../../types/ordered_map/modu
 import { contains, empty as noNames, fromValues, set } from '../../types/string_set/module.f.js'
 import { concat } from '../../types/list/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
-import { bool, brandOfName, brandWidth, collectTyped, definedBy, equal, fits, inside, int, interfacesOf, isCopy, isOwn, never, product, u, unit } from '../module.f.js'
+import { bool, brandOfName, brandWidth, collectTyped, definedBy, equal, fits, inside, int, interfacesOf, isCopy, isNever, isOwn, never, product, u, unit } from '../module.f.js'
 import { quote, show } from '../print/module.f.js'
 import { moduleView, signatureOf, viewOf } from '../view/module.f.js'
 import { done, settleSplit, splitMap, splitOk } from '../split/module.f.js'
@@ -141,9 +141,6 @@ import { list, of as namesOf } from '../names/module.f.js'
 const localsOf = params => fromEntries(params.map(([name, type]) => /** @type {const} */ ([name, type])))
 
 // types
-
-/** @type {(t: Type) => boolean} */
-const isNever = t => equal(t, never)
 
 /** A sealed type's definition in the interface that names it, or why there is none. @type {(env: _Env, t: Sealed) => Result<SealedDef, string>} */
 const definition = (env, [, module, name]) => {
@@ -1946,7 +1943,7 @@ const brsTo = label => collectTyped(([, t]) => t[0] === 'br' && t[1] === label ?
  * What `./scope` reads of this module to extend a scope and to tell the type
  * of a term from the types of its parts by the checker's own rules.
  */
-export const _scopeParts = /** @type {const} */ ({ viewEnv, unheld, label_, scopeEnv, value, term, learned, joinAll, isNever, localsViewOf, labelsViewOf, fitsIn: sub, unlooped })
+export const _scopeParts = /** @type {const} */ ({ viewEnv, unheld, label_, scopeEnv, value, term, learned, joinAll, localsViewOf, labelsViewOf, fitsIn: sub, unlooped })
 
 /**
  * The type of a term where it stands in a function or a constant, or why

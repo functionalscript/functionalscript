@@ -121,6 +121,9 @@ export const equal = (a, b) => a instanceof Array && b instanceof Array
     ? a.length === b.length && a.every((x, k) => equal(x, b[Number(k)]))
     : a === b
 
+/** Whether a type is {@link never}: a term of it gives no value. @type {(t: Type) => boolean} */
+export const isNever = t => equal(t, never)
+
 /**
  * Whether a range fits a word of `n` bits read as two's complement.
  *

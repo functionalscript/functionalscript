@@ -15,9 +15,6 @@ such facts are instead private to each stage that needs them, copied:
   and inline in `wasm`.
 - **`count`**, ``(k, noun) => k === 1 ? `one ${noun}` : `${k} ${noun}s` ``,
   in `check` and in `from_fast`, comment included.
-- **The test for `never`**: `isNever` in `check`, `completes` in
-  `lifetime`, `afterNever` in `wasm`, `equal(type, never)` inline in
-  `check/owned`.
 - **A callee's printed name**, ``module === 'self' ? name : `${module}.${name}` ``,
   in `check`, in `check/owned` and as `callee` in
   [`print`](../print/module.f.js).
@@ -29,9 +26,10 @@ and stays.
 
 ### Proposal
 
-`fjs/ir/module.f.js` exports `isFloat`, `isNever` and `calleeName`, for every
-stage after the checker. `minus` and `union` go beside `dedup` in
-`fjs/types/array`, as the order-keeping set operations on a list.
+`fjs/ir/module.f.js` exports `isFloat` and `calleeName`, as it does
+`isNever`, for every stage after the checker. `minus` and `union` go
+beside `dedup` in `fjs/types/array`, as the order-keeping set operations
+on a list.
 
 ### Drawbacks
 

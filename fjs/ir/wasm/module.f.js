@@ -171,7 +171,7 @@ import { reuseLocals } from './reuse/module.f.js'
 import { appended, choice, constantOf, passed } from './tidy/module.f.js'
 import { placeOf } from '../pipeline/literals/module.f.js'
 import { definitionOf, moduleView } from '../view/module.f.js'
-import { asInt, bool, brandWidth, collectTyped, compareIn, definedBy, equal, fits, i, int, interfacesOf, never, u } from '../module.f.js'
+import { asInt, bool, brandWidth, collectTyped, compareIn, definedBy, equal, fits, i, int, interfacesOf, isNever, u } from '../module.f.js'
 
 // values
 
@@ -291,7 +291,7 @@ const narrowed = (from, to) => {
 const word = (t, bits) => bits === 32 ? t : signed(t) ? i(64) : u(64)
 
 /** @type {(t: Type) => Expr} */
-const afterNever = t => equal(t, never) ? [['unreachable']] : []
+const afterNever = t => isNever(t) ? [['unreachable']] : []
 
 // operators
 

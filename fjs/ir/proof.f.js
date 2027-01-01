@@ -6,7 +6,7 @@ import { assert, assertEq } from '../asserts/module.f.js'
 import { generate } from '../types/array/generate/module.f.js'
 import {
     abs, add, as, asInt, assumed, block, brandOfName, brandWidth, binders, collect, collectTyped, bool, br, call, call_ref, cast, code, code_at, code_bits, codeOf, codeUnit, code_unit_of, compareIn, constant, div, eq, equal, exact, extractsCodeUnits, f64, f64c, false_, field, fits, float, fn,
-    fieldName, freshName, get, hint, i, id6, id6_of, if_, inside, int, isCopy, isLocalName, isOwn, isWithin, le, leaves, lends, let_, lit, loop, lt, make, mapTerms, mapTyped, mayFail, match, misuse, mul, n, ne, neg, never, next, not, only, own, plainOf, product, return_,
+    fieldName, freshName, get, hint, i, id6, id6_of, if_, inside, int, isCopy, isLocalName, isNever, isOwn, isWithin, le, leaves, lends, let_, lit, loop, lt, make, mapTerms, mapTyped, mayFail, match, misuse, mul, n, ne, neg, never, next, not, only, own, plainOf, product, return_,
     definedBy, interfacesOf, release, sameBlock, seal, rootMark, sealed, signature, slot, sqrt, sub, terms, throw_, trap, true_, trunc_sat, u, unit, unit7, unit7_of, unseal, variant, someTerm, walked, withTerms,
 } from './module.f.js'
 
@@ -42,6 +42,8 @@ export const proof = {
         assert(equal(f64c, ['f64c']))
         assert(equal(unit, ['product', []]))
         assert(equal(never, ['sum', []]))
+        assert(isNever(never))
+        assert(!isNever(bool))
         assert(equal(bool, ['sum', [['false', unit], ['true', unit]]]))
         assert(equal(code([['borrow', f64], ['own', unit]], f64), ['code', [['borrow', f64], ['own', unit]], f64]))
     },
