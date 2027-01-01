@@ -185,12 +185,21 @@ export const proof = {
             assertEq(refused[0], 'error')
             assertEq(end, 4)
         },
-        // Floats alone, an `any` that holds only numbers, one that holds no number, or a boolean: L1's call alone.
+        // An `any` that holds a number alone is read with no match. With no operand matched, a float answer stays a float.
+        onlyNumber: () => assertStructurallySame(
+            assertOk(withoutType(assertNotNullish(numberPath(asIs, scopeOf(0, [['a', only(any, 'number')], ['b', f64c]]), [get('a'), get('b')], [only(any, 'number'), f64c], [0, 0], native(add), slow))[0])),
+            let_('#0', call('Any', 'to_f64', [get('a')]), add(get('#0'), get('b'))),
+        ),
+        // Beside an operand that is matched, it is read in its turn, and the answer is boxed as the slow arm's is.
+        onlyNumberAndAny: () => assertStructurallySame(
+            assertOk(withoutType(assertNotNullish(numberPath(asIs, scopeOf(0, [['a', only(any, 'number')], ['b', any]]), [get('a'), get('b')], [only(any, 'number'), any], [0, 0], native(add), slow))[0])),
+            let_('#0', call('Any', 'to_f64', [get('a')]), matchOf(get('b'), 1, call('Any', 'from_f64', [add(get('#0'), get('#2'))]), [get('a'), get('b')])),
+        ),
+        // Floats alone, an `any` that holds no number, or a boolean: L1's call alone.
         none: () => {
             /** @type {(ts: readonly Type[]) => unknown} */
             const of = ts => numberPath(asIs, scopeOf(0, [['a', ts[0]], ['b', ts[1]]]), [get('a'), get('b')], ts, [0, 0], native(add), slow)
             assertEq(of([f64c, f64]), null)
-            assertEq(of([only(any, 'number'), f64c]), null)
             assertEq(of([only(any, 'string', 'bigint'), any]), null)
             assertEq(of([bool, any]), null)
         },
