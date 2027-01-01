@@ -103,7 +103,8 @@ function that departs from either helper by a step is an ordinary function.
 Once recognized, each helper is a function like any other:
 
 - a value, of `length` `2`, capturing nothing;
-- a fresh identity wherever it is written, as every arrow is;
+- of the identity any function has
+  ([names and identity](../../functions/names-and-identity/README.md));
 - passed as a value: `[a, b].map(entry)`;
 - converting to its text as any function does
   ([function source](../../principles/function-text/README.md)).

@@ -65,7 +65,7 @@ resulting map:
 - `m(key)` is `[current, m]`: the value last set for `key`, or `undefined`
   where there is none, and the same map, the empty map included. Keys are
   compared as `===` compares references, so two objects with equal contents
-  are two keys.
+  may be one key or two ([object identity](../../principles/identity/README.md)).
 - `m(key, value)` is `[previous, m1]`, where `m1` is a new map with `key` set
   to `value`; `m` is unchanged. One call is a get-or-insert or a swap.
 - A `value` of `undefined` is no value: the call is a read. A key cannot be
@@ -91,8 +91,8 @@ program that drops many references builds a new map from `empty` with those it
 keeps; the new map counts its own keys.
 
 Every answer depends only on which keys were set. A map exposes no number for
-a reference, so nothing a program computes differs between executors or runs,
-and the [principles](../../principles/compatibility/README.md) hold as written.
+a reference, so its answers differ between executors only where
+[object identity](../../principles/identity/README.md) does.
 
 ## The function
 
@@ -119,8 +119,9 @@ passed, compared and used as a key as any function is. Its EDAG is the node
 
 ## Executors
 
-Every executor gives the same answers. They differ in the bound and in a
-map's text.
+Every executor gives the same answers, up to
+[object identity](../../principles/identity/README.md). They differ in the bound
+and in a map's text.
 
 | Executor | The map | A call |
 | --- | --- | --- |
@@ -147,7 +148,8 @@ whatever executor reads it.
 The program at the top of the page, with the function written out, looks up the
 object `a`, the array `b` and a third object, `{}`. Called with `0` it returns
 `"an object"`; called with `1`, `"an array"`; called with `2`, `undefined`, since the
-map never held the third object.
+map never held the third object. An executor that makes `a` and the third object
+one answers `"an object"` there.
 
 ## Reference
 

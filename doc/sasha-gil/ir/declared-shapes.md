@@ -1,6 +1,6 @@
 # Declared shapes: a checker that does not know the runtime
 
-2026-12-23. **Decided by the owner, not built.** This is step C3 of
+2026-12-23. **Decided by the owner; implementation in progress.** This is step C3 of
 [runtime composition](../../../fjs/ir/todo/runtime-composition.md)
 together with the near-term goal B of [direction.md](./direction.md):
 no knowledge of the FunctionalScript runtime in the IR checker, and
@@ -11,6 +11,10 @@ is not verified yet; its gate is written there. An independent review
 of 2026-12-24 (ChatGPT, on #4949) supported the decisions and asked for
 the conditions that the text marks as *review*; it changed none of the
 six.
+
+The account below starts at the original design baseline. For the newer
+implementation checkpoint see [Steps](#steps), and for the independent
+steps 3–4 evidence see [declared-shapes-gates.md](./declared-shapes-gates.md).
 
 ## What is tied together today
 
@@ -24,10 +28,8 @@ six.
 | The WASM and C emitters | A literal is 16-bit units above `unitShift`, or a length-prefixed UTF-16 block. |
 | The JS host | Imports `box`, `string/short`, `bigint` and `containers`. |
 
-So the 8-bit strings of
-[one-byte-strings.md](../../../fjs/ir/todo/one-byte-strings.md) would
-change String, Containers, BigInt, Any, the checker, both emitters and
-the host.
+So the 8-bit strings of [step 8](#steps) would change String,
+Containers, BigInt, Any, the checker, both emitters and the host.
 
 ## Part 1. The seal rule
 
@@ -973,6 +975,7 @@ One small PR each.
 8. The witness: 8-bit strings.
 
 Where each stands on 2026-12-28.
+Review of a design or an earlier revision is not a landing decision.
 
 | Step | Code | Review (ChatGPT) | Owed |
 | --- | --- | --- | --- |
@@ -985,6 +988,10 @@ Where each stands on 2026-12-28.
 | 6 | merged, #5041 | pass | nothing |
 | 7 | merged, #5049 | pass | nothing |
 | 8 | merged, #5060, #5065, #5084 | pass: architecture, F1 to F4 closed; the hosts' reading of narrow units in place, the narrow form made fast and the default accepted on 2026-12-28 | nothing; the narrow strings are the default of `build` |
+
+The hosts read one or two bytes per UTF-16 unit directly, with no
+retained wide copy.
+Step 8 does not discharge the independent gates of steps 3–4.
 
 ## Related
 

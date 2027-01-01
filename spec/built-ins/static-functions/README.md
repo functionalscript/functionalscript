@@ -121,7 +121,7 @@ where `===` says the opposite of both.
 
 ### `Object.entries`
 
-JavaScript's too: a fresh array of fresh `[key, value]` pairs, one per enumerable
+JavaScript's too: an array of `[key, value]` pairs, one per enumerable
 own string-keyed property, in JavaScript's own-key order: array-index keys
 ascending, then every other key in insertion order. So the example's last element
 is `[["0", 2], ["b", 1]]`.
@@ -136,7 +136,7 @@ is `[["0", 2], ["b", 1]]`.
 
 ### `Object.keys`
 
-A fresh array of those keys alone, in the same order:
+An array of those keys alone, in the same order:
 `Object.keys({ b: 1, "0": 2 })` is `["0", "b"]`.
 
 - It includes a key whose value is `undefined`, and treats `__proto__` as an
@@ -154,7 +154,7 @@ getters or proxies, so reading entry values while enumerating adds no observatio
 
 ### `Object.values`
 
-The values from those same entries, in a fresh array:
+The values from those same entries, in an array:
 `Object.values({ b: 1, "0": 2, absent: undefined })` is `[2, 1, undefined]`.
 
 - Values keep their identity; no nested object or array is copied.
@@ -169,7 +169,7 @@ operation.
 
 ### `Object.fromEntries`
 
-It builds an object from an array of entries, as in JavaScript: a fresh object
+It builds an object from an array of entries, as in JavaScript: an object
 with each element's `[0]` as a key, converted to a string, and its `[1]` as the
 value, in order.
 

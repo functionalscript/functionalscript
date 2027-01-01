@@ -6,7 +6,12 @@ This prompt says where the no-Rust IR runtime stands on 2026-12-12, which work
 is already taken, which work streams come next, and how to avoid colliding
 with each other. Read it fully before you pick anything.
 
-**Last updated: 2026-12-18.** Read the [current priorities](#current-priorities-2026-12-18) first; the older snapshot and first allocation are historical. Two kinds of content live here. §2 is a dated
+**Historical coordination snapshot (last updated: 2026-12-18).** For the
+2026-12-28 status, see [the design-note index](./README.md#current-priorities-2026-12-28).
+Do not resume a work stream or use a PR state from this snapshot without
+checking main and current ownership.
+
+At the date of this snapshot: Read the [current priorities](#current-priorities-2026-12-18) first; the older snapshot and first allocation are historical. Two kinds of content live here. §2 is a dated
 snapshot: PR states and timings in it are true as of its date, not now, so
 check GitHub before relying on them. The rest (rules, boundary, streams,
 decisions) is the living plan. Whoever lands a milestone (a stream step, a merged stack, a decision of
@@ -278,7 +283,8 @@ separately; none replaces another. Provisional order (measurements decide):
    inline hints for Any scalars (sumTo -40% measured), the drop-hook design
    (sumToAny -50%), inline-decisions.md (PGO).
 4. String representation and heap layout: short-strings.md S5 (measure the
-   decode share first), one-byte-strings.md, line-heap.md.
+   decode share first), one byte per unit ([declared-shapes.md, step 8](./declared-shapes.md#steps)),
+   line-heap.md.
 Target: the gap to plain JS on readFields/shortOps/repeat/sort. A lever whose
 code touches a file S2 has not finished with waits for that S2 step; a lever
 on a file S2 does not touch may go ahead once Sasha picks it. Do not

@@ -9,7 +9,7 @@
 
 import { assertNotNullish } from '../../../asserts/module.f.js'
 import { error, ok } from '../../../types/result/module.f.js'
-import { sameShape } from '../../check/module.f.js'
+import { sameShape } from '../../check/binding/module.f.js'
 import { sameShapes, undeclared } from '../../check/known/module.f.js'
 import { equal } from '../../module.f.js'
 import { hostKinds } from '../../runtime/any/module.f.js'

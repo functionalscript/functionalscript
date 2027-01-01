@@ -12,15 +12,15 @@ These are working notes, not a spec. A decision is recorded in the
 [WASM README's Decisions](../wasm/README.md#decisions) until this folder
 has its own table.
 
-## Reading order (2026-12-24)
+## Reading order (2026-12-28)
 
 For implemented behavior start with the [IR guide](../../../fjs/ir/guide/README.md)
 and [implementation README](../../../fjs/ir/README.md). For approved direction
 see [direction.md](./direction.md). For unfinished work see the
 [IR TODOs](../../../fjs/ir/todo/). For the current focus see
-[Current priorities](#current-priorities-2026-12-24). The
-[coordination plan](./after-step-7.md) holds the work streams after no-Rust
-step 7 and its priorities are dated 2026-12-18.
+[Current priorities](#current-priorities-2026-12-28). The
+[coordination plan](./after-step-7.md) records the historical work streams after no-Rust
+step 7; its priorities are dated 2026-12-18 and are not the current queue.
 The dated design notes and benchmarks below describe their own revisions;
 old NaNVM paths and proposed type forms are not current contracts.
 
@@ -30,7 +30,8 @@ old NaNVM paths and proposed type forms are not current contracts.
 | --- | --- |
 | [direction.md](./direction.md) | Discussion with the owner, 2026-12-09: general-purpose typed IR, modular runtime and resource-policy independence; updated 2026-12-14 with approved B/C direction and private composition bridge; production design still open |
 | [aspects.md](./aspects.md) | Decided 2026-12-24, not built: six aspects of `fjs/ir` (language, disciplines, passes and emitters, representation, build policy, source language), the rule of what imports what, the six imports and seven places that break it, five boundaries (G1–G5, all A), what was verified (the ownership marks exclude each other; a boundary proof from the parser's imports is feasible) and ten steps |
-| [declared-shapes.md](./declared-shapes.md) | Decided 2026-12-23, not built: a sealed type declares its bit patterns as data, the checker proves an address-free seal by known bits and imports no runtime, components claim patterns that composition checks, and String gives other components one contract. Six decisions and eight steps |
+| [declared-shapes.md](./declared-shapes.md) | Decided 2026-12-23, partly built: a sealed type declares its bit patterns as data, the checker proves an address-free seal by known bits and imports no runtime, components claim patterns that composition checks, and String gives other components one contract. Six decisions and eight steps; steps 3–4 remain gated |
+| [declared-shapes-gates.md](./declared-shapes-gates.md) | Evidence and outstanding obligations for steps 3–4, at `2a49bd1e`; a source audit and isolated checks, not permission to remove the old rule or the brands |
 | [definition.md](./definition.md) | Proposed, not decided: one definition shaped from the two notes below, with the FAST-to-WASM role first. Modules and interfaces, sixteen term forms, ownership as two capabilities, a core that needs no memory, the lowering from normalized FAST, and an order of work. A prototype takes three bodies of the L1 module to WASM |
 | [TODO_DESIGN.md](./TODO_DESIGN.md) | The review of 2026-11-12: where the notes contradict each other, stale statements, design gaps, and words that mean two things |
 | [ir-design.md](./ir-design.md) | The first, independent design: types, op tables, effects, control flow, the lifetime pass, emitters, and the unpacked `str` |
@@ -49,22 +50,23 @@ old NaNVM paths and proposed type forms are not current contracts.
 | [defined-hooks.md](./defined-hooks.md) | Decided (choice C): how a module counts a type that it defines. Its `dup` and `drop` are functions over the carrier's bits, the lifetime pass wraps them with `unseal`, `release` and `seal`, and Any's hooks call NaNVM only for a reference |
 | [no-rust.md](./no-rust.md) | Reached (2026-12-17): the runtime milestone, a program runs with no Rust module (exit tests of 2026-12-13 and, after S3, 2026-12-17); the dependency table and import budget, and what follows as three milestones (runtime, compiler, self-hosting) plus the NaNVM-shaped cleanup list |
 | [no-rust-programming.md](./no-rust-programming.md) | Implementation planning companion to no-rust.md: baseline, loader, boundary inventory, host calls, recovery and exit proofs; proposed contracts require owner review |
-| [after-step-7.md](./after-step-7.md) | Decided (2026-12-12, Sasha answered its ten decisions): living coordination plan for the AI assistants working after no-Rust step 7: a dated state snapshot, what step 7 holds, work streams S1-S8 with order and owners, conventions and traps |
+| [after-step-7.md](./after-step-7.md) | Decided (2026-12-12, Sasha answered its ten decisions): historical coordination plan for the AI assistants working after no-Rust step 7: a dated state snapshot, what step 7 holds, work streams S1-S8 with order and owners, conventions and traps |
 | [bigint.md](./bigint.md) | Proposed (2026-12-05, the recommended option of each of seven choices, while the owner was away): step 6 of no-rust.md, bigints in the box and the IR heap (sign and 51-bit magnitude, canonical short form, nibble-10 blocks of 32-bit limbs, NaNVM's size limit, rows redirected from `Native`) and the order of PRs |
 | [containers.md](./containers.md) | Decided (2026-12-05, option A on each of eight choices): step 2 of no-rust.md, containers in the IR heap: (paged heap after H4e, recount with edges, builders by destination, the array crossing, slot ownership, growth, block layout, one opt-in flag) and the order of PRs |
 | [functions.md](./functions.md) | Proposed (2026-12-06, a recommended option on each of six choices): step 3 of no-rust.md, function values and throws in the IR heap (the block, the code's ABI, the crossing, the benchmark, the thrown value) and the order of PRs |
 | [callable-representation.md](./callable-representation.md) | Proposed (2026-12-15): whether every function gets one callable form independent of inlining; today's call policy, witnesses from the stable compiler (groups, recursion depth, exports as values), options A/B/C and two questions |
-| [host-contract.md](./host-contract.md) | Decided (2026-12-14, S3 of after-step-7.md, C1-C7 picked by Sasha): the JavaScript host's contract with a linked program: three classes of boxes, the 10 imports, the exports a host may call, rules R1-R8 (identity, ownership transfer, borrowing, duplication, release, callback lifetime, throws and recovery, trap text), what the counting host has beyond it, decisions C1-C7 and the follow-up PRs. Found: `keep()` absorbs pins (no failure) |
+| [host-contract.md](./host-contract.md) | Decided (2026-12-14, S3 of after-step-7.md, C1-C7 picked by Sasha): the JavaScript host's contract with a linked program: three classes of boxes, the 10 imports, the exports a host may call, rules R1-R8 at that revision (identity, ownership transfer, borrowing, duplication, release, callback lifetime, throws and recovery, trap text), what the counting host has beyond it, decisions C1-C7 and the follow-up PRs. Found: `keep()` absorbs pins (no failure) |
 | [host-boundary-inventory.md](./host-boundary-inventory.md) | Investigation (2026-12-10, no-Rust step 7a, nothing decided): every host boundary left at main `16451e0` (producer, representation, ABI, ownership, release on normal and failure paths), host-call contract alternatives (recommends a borrowed IR array read through exported functions), callbacks, throws and recovery invariants, retirement prerequisites, missing proofs, and ten owner decisions. Found: IR values the host holds are not roots |
 | [formal-verification.md](./formal-verification.md) | Investigation (2026-12-17, nothing decided): formal semantics of WASM that exist (WasmCert, WasmRef, Iris-Wasm, SpecTec), verified compilers (CompCert, CakeML, CertiCoq-Wasm), JS semantics (λJS, JSCert, KJS), translation validation; why a correctness proof would not stop refusals (completeness, not soundness); effort estimates and a staged plan; decisions F1-F3; verifying annotated FJS programs (lessons from F*, Liquid Haskell, Stainless, Dafny; Bend 2 laws/proofs workflow; options P-A..P-F; decisions P1-P4); F* as a tool, X1-X4 (F4) |
 | [benchmark.md](./benchmark.md) | A measurement of untyped programs lowered to WASM on NaNVM's `.wasm`, beside JavaScript and the counting host: after slice 12, after the first three levers, after linkAny / short strings, and after H3d (linked IR heap: `shortOps` ~4×, `repeat` ~1.6×, `longArray` ~1.2×). Where the time goes, and the levers left |
 | [second-backend.md](./second-backend.md) | Investigation (2026-12-20, nothing decided): which second backend after WASM: C (recommended), Rust from the low level, LLVM IR, Zig, Go, Cranelift/QBE, or compiling our `.wasm` with wasm2c; what the low level needs a target to spell, a wasm2c + clang measurement (native about 2.5× over V8; plain JS still faster on 6 of 9, so the runtime dominates), questions Q1-Q5 for Sergey |
 | [refusals.md](./refusals.md) | Inventory (2026-12-21, no code changed): the valid FJS that the FAST → IR → WASM path refuses, from about 500 compiled and Node-compared programs; 14 kinds (R1–R14; R1–R4, R7–R9 and R11–R14 are fixed) and 2 of the entry (E1, E2, both fixed), as of 2026-12-25, classed as not built, run time, limit, guard or defect; where each of the 92 refusal sites of `from_fast` stands on the compiler's route; recommended fix order |
-| [c-backend.md](./c-backend.md) | Proposed 2026-12-21; the owner has decided choices C2 to C8 and C10 (2026-12-21 and 2026-12-22), and slices c1 to c4 are in [`fjs/ir/c`](../../../fjs/ir/c/module.f.js): the IR to C backend the owner chose. Where the emitter plugs in, each construct in C, memory as one buffer with guard pages, traps by setjmp/longjmp, the function table, static state, the host in C (contract, admission and readers, effect runner), file split and toolchain, tests (JS = WASM = C), choices C1-C10 and slices c1-c7 to self-compile via C |
+| [c-backend.md](./c-backend.md) | Design (2026-12-21; choices C2 to C8 and C10 decided): the implemented IR to C backend in [`fjs/ir/c`](../../../fjs/ir/c/module.f.js), with compiler-through-C self-build CI landed in #5073. Where the emitter plugs in, each construct in C, memory as one buffer with guard pages, traps by setjmp/longjmp, the function table, static state, the host in C (contract, admission and readers, effect runner), file split and toolchain, tests (JS = WASM = C), choices C1-C10 and slices c1-c7 to self-compile via C |
 | [for-of-arrays.md](./for-of-arrays.md) | Decided (2026-12-21: F1 A, then F2 A; F3 postponed): why `for…of` over an array costs about 400 ns per item in the IR (L1 `tryFold`: two calls through function values, four arrays, reads by string key), the measurement (an index loop is 15× faster; the source writer's recovery run before lowering takes `forOf` from 192 to 12 ms), choices F1-F4 and the order of PRs |
 | [utf8-loop.md](./utf8-loop.md) | Decided (2026-12-25, #4998 closed without a merge): a UTF-8 loop with no array per code unit gives the compiler built as C 0.6% of instructions and makes the loop 5 to 12% slower in Node; why, and where the cost should go instead (the lowering of an `if` that sets several variables, an ASCII path) |
-| [pass-pipeline.md](./pass-pipeline.md) | Decided (2026-12-23: P1–P5 all A): one module that holds the chain of passes between the lowering and an emitter (`lifetime`, `check`, `assume`, the hooks), as data that every caller and the driver read, and one preparation step (`Ready`: literals, data segment, table of codes) that the C and the WASM emitters share. Why: eleven callers write the chain by hand, and a merge lost `assume`. Five choices (P1–P5), what was picked, and an order of pull requests. |
+| [pass-pipeline.md](./pass-pipeline.md) | Decided (2026-12-23: P1–P5 all A), implemented in #5033, #5042, #5047, #5050 and #5058: one module that holds the chain of passes between the lowering and an emitter (`lifetime`, `check`, `assume`, the hooks), as data that every caller and the driver read, and one preparation step (`Ready`: literals, data segment, table of codes) that the C and the WASM emitters share. Why: eleven callers write the chain by hand, and a merge lost `assume`. Five choices (P1–P5), what was picked, and an order of pull requests. |
 | [two-entries.md](./two-entries.md) | Agreed (2026-12-30), not built: the compiler makes two entries of one exported function, a typed one for calls whose types and contract are proven and one of `any` for JavaScript, which checks types and cheap conditions in a normal build and everything in a checking build. What works today, the gaps of the IR, five open questions |
+| [refined-types.md](./refined-types.md) | Agreed (2026-12-31), not built: a sealed type gets one typed part that says what its variants hold (items, places, one text), with alternatives kept apart only by what one level of testing tells apart; the interface declares relations on signatures so the checker knows no function by name; a checked `refine` replaces the trusted `as`; named types from the start. Four choices and the order |
 
 ## Research and experiment notes
 
@@ -101,25 +103,35 @@ files starts with `// @ts-nocheck`, because the repository's tsconfig
 type-checks every `.mjs` and these are plain JavaScript without types;
 the `refusals.*.mjs` files are typed and pass it.
 
-## Current priorities (2026-12-24)
+## Current priorities (2026-12-28)
 
-The owner's focus since 2026-12-23 is the IR to C backend
-([c-backend.md](./c-backend.md)): slices c1 to c4, with the
-C host, are in [`fjs/ir/c`](../../../fjs/ir/c/module.f.js), and the later
-slices and the driver are in progress. The two backends are to share one
-chain of passes and one preparation step before emission
-([pass-pipeline.md](./pass-pipeline.md), decided 2026-12-23), and a sealed
-type is to declare its bit patterns as data so that the checker imports no
-runtime ([declared-shapes.md](./declared-shapes.md), decided 2026-12-23,
-not built).
+Status checked against `main` at `0a1160cb` on 2026-12-28; the narrow
+strings of step 8 at `0c594236` on 2026-12-31. Maintain
+open PRs and their review/CI gates before extending the implementation.
 
-Behind that: the runtime runs with no Rust module
-([no-rust.md](./no-rust.md), reached 2026-12-17), the old Rust L0 host is
-retired, and the FJS compiler built through the IR and WASM compiled
-`fjs/stable.f.js` with output byte-identical to Node (2026-12-19; see
-[compiler-wasm.md](./compiler-wasm.md) and
-[c-backend.md](./c-backend.md#goal-and-milestones)). Retiring the Rust L0 host does
-not retire the independent NaNVM VM or the Rust backend.
+- The C backend and the shared [pass pipeline](./pass-pipeline.md) are
+  built; [#5073](https://github.com/functionalscript/functionalscript/pull/5073)
+  landed the compiler-through-C self-build CI check, and
+  [#5089](https://github.com/functionalscript/functionalscript/pull/5089)
+  landed the corresponding compiler-through-WASM byte-comparison job.
+- [Declared shapes](./declared-shapes.md): steps 1–2 are merged, step 5
+  is partial, steps 6–7 are merged. The known-bits rule still supplements
+  the old pack rule. Steps 3 (switch the checker) and 4 (remove brands)
+  remain gated; see [their evidence and obligations](./declared-shapes-gates.md).
+- Step 8 is merged: the narrow record and the root that chooses it
+  ([#5060](https://github.com/functionalscript/functionalscript/pull/5060),
+  [#5065](https://github.com/functionalscript/functionalscript/pull/5065)),
+  the hosts' direct reading
+  ([#5084](https://github.com/functionalscript/functionalscript/pull/5084)),
+  the faster narrow form
+  ([#5113](https://github.com/functionalscript/functionalscript/pull/5113))
+  and the narrow strings as the default of `build`
+  ([#5128](https://github.com/functionalscript/functionalscript/pull/5128));
+  `--strings stock` keeps the stock ones. See [step 8](./declared-shapes.md#steps).
+- The runtime-without-Rust milestone is reached; the FJS compiler built
+  through WASM already ran the compiler with byte-identical output to
+  Node in the 2026-12-19 milestone. Retiring the old Rust L0 host does not
+  retire the independent NaNVM VM or the Rust backend.
 
 The architectural direction is unchanged ([direction.md](./direction.md)):
 generic checking independent of FJS-specific encodings with checked static
