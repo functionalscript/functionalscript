@@ -101,6 +101,7 @@ only trusted to be sorted, its answer is trusted too.
 | `@requires isSorted(cmp)(a)`, or a parameter of a type that `@holds` it | the parameter of the typed body asks for the fact |
 | a call that the checker can decide | a plain call of the typed body, which the checker accepts |
 | a call that it cannot | normal build: a call of the general body, no walk (owner, 2026-12-31). Checking build: the predicate is called first, and the typed body follows in the arm of `true` |
+| a call from JavaScript | the same (owner, 2027-01-01): the entry of a normal build calls the general body, so the answer is always JavaScript's; the entry of a checking build walks first |
 | `@ensures` that the body proves or tests | `holds` in the result type, and the body is held to it |
 | `@ensures` checked by laws or by enumerated inputs | `promised(P, sampled)` with a promise whose reason names the laws |
 | `@ensures` that nothing checks | `promised(P, trusted)`, with a reason |
@@ -138,10 +139,11 @@ caller tests.
 - **P5** (the tool's verdict) goes: a wrong verdict becomes a refusal by
   the checker.
 - **P6** (the name `f$typed`) goes: the type decides.
-- **P7** (a normal build does not walk at the JavaScript entry) stays, and
-  becomes visible: either the entry calls the general body, which trusts
-  nothing, or it passes the value through a function that promises the
-  fact as `trusted`, which is a row of the list for each such export.
+- **P7** (a normal build does not walk at the JavaScript entry) goes as
+  a point of trust: the entry of a normal build calls the general body,
+  which asks for no fact (owner, 2027-01-01). Nothing is taken on the
+  caller's word, and the typed body is reached only from calls that the
+  checker decided.
 - **New in the base:** that a predicate answers the same for the same
   value. Values do not change, and a function of the IR has no state, so
   this fails only through a host import. Nothing checks it yet.
@@ -162,7 +164,7 @@ a sorted list, and a real `merge`.
   sampled is asked for; a body that does not give what its result says; a
   promise with no reason; a promise that the result does not name; a fact
   that names a function which is no predicate, or does not exist.
-- The model runs as WASM on the counting host: 9 answers are right and no
+- The model runs as WASM on the counting host: 21 answers are right and no
   cell is left alive. A fact changes no emitted code.
 - All 1,785 proofs of `fjs/ir` pass. The changed modules compile as
   FunctionalScript and are clean under `tsc`. Line coverage of the changed
@@ -191,14 +193,17 @@ a sorted list, and a real `merge`.
   facts nor can break them. If a later stage is ever re-checked, inlining
   a promising function would lose its promise.
 
-## Questions for the owner
+## Answers
 
-1. **A promise belongs to a function** (as an `@ensures` does), not to a
-   term in the middle of a body as Dafny's `assume`. Recommended: yes. It
-   keeps ownership and every pass as they are, and gives each row of the
-   list a name.
-2. **Does the list of trust become a file that CI compares?** Recommended:
-   yes, once a lowering writes facts; until then a pinned proof per module.
-3. **The JavaScript entry in a normal build** (P7): the general body, or
-   the typed body through a `trusted` row per export? Recommended: the
-   row. It is what the prototypes do, and now it shows.
+1. **A promise belongs to a function**, not to a term in the middle of a
+   body as Dafny's `assume`: taken as recommended, by the coordinating
+   session and not by the owner, so it is open to change. It keeps
+   ownership and every pass as they are, and gives each row of the list a
+   name.
+2. **The list of trust is printed by the compiler and compared in CI**:
+   the owner's yes of 2026-12-31. Until a lowering writes facts, a pinned
+   proof per module stands in for the file.
+3. **The JavaScript entry in a normal build calls the general body**: the
+   owner, 2027-01-01. The model has such an entry and the one of a
+   checking build; both answer as JavaScript's search does on sorted and
+   unsorted arrays, and neither adds a row to the list.
