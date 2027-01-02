@@ -132,9 +132,10 @@ resolves to is called, as a root input is
 | `.f.js`, `.js`, `.mjs`, `.data.js`, `.ts`, `.cjs`, `.txt`, none | a module |
 | `.json` | JSON, with the attribute ([below](#json-imports)) |
 
-Node takes the format from the extension instead: it refuses `.txt` and loads
-`.cjs` as CommonJS. A module importing either compiles here, although Node would
-not load it.
+Node takes the format from the extension instead: it refuses to import a `.txt`
+file, and reads a `.cjs` file as CommonJS, where the `export` syntax of a
+FunctionalScript module is a syntax error. So a module importing either compiles
+here, although Node would fail to load it.
 
 ## JSON Imports
 
