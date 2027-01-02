@@ -77,12 +77,20 @@ using an alias, as `default` is: `import { default as a }`.
 
 ## Local Bindings
 
-A local binding is a name under the [rule](../../bindings/constants/README.md) a
-`const` follows, so `import from from "./f.f.js"` is a binding named `from`.
+Local import bindings follow the same naming rules as
+[constants](../../bindings/constants/README.md), and like constants cannot be
+reassigned. For example, this creates a local binding named `from`:
 
-It cannot duplicate another import or a module constant: both are names of the one
-module function ([a module is a function](../module-function/README.md)).
-Every `import` comes before every `const` ([module structure](../README.md)).
+```js
+import from from "./f.f.js";   // a binding named from
+export default from;
+```
+
+Import bindings share the module's top-level lexical scope with other bindings and
+must not duplicate their names.
+
+All imports must appear before other module statements
+([module structure](../README.md)).
 
 ## Specifiers
 
