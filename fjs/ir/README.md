@@ -94,6 +94,7 @@ host.drop(input)
 |[`check/binding`](./check/binding/module.f.js)|the agreement of a module's imports with what binds them             |
 |[`check/hints`](./check/hints/module.f.js)|the rules of the inline hints                                          |
 |[`check/bodies`](./check/bodies/module.f.js)|the rules of whole bodies: what may fail, the hooks, the made codes   |
+|[`check/typing`](./check/typing/module.f.js)|what a check typed, for the next one, which types only what a pass wrote|
 |[`lifetime`](./lifetime/module.f.js)      |the lifetime pass: a module's plain stage to its owned stage           |
 |[`split`](./split/module.f.js)           |work in parts as data, one part of a run of functions, for a host that does several at once|
 |[`print`](./print/module.f.js)           |the IR as text, for review and golden proofs                           |

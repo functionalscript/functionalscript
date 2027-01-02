@@ -56,6 +56,8 @@
  *
  * @import { Result } from '../../types/result/types.ts'
  * @import { StringSet } from '../../types/string_set/types.ts'
+ * @import { Known } from '../check/typing/types.ts'
+ * @import { Fact } from '../facts/types.ts'
  * @import { Split } from '../split/types.ts'
  * @import { Stack } from '../../types/stack_walk/types.ts'
  * @import { Checked, CheckedFn, ConstantOf, Fn, Module, Param, Term, Type, Typed, TypedTerm } from '../types.ts'
@@ -63,10 +65,11 @@
  */
 
 import { at, fromEntries } from '../../types/ordered_map/module.f.js'
-import { error, ok, okList } from '../../types/result/module.f.js'
+import { error, mapOk, ok, okList } from '../../types/result/module.f.js'
 import { fromBottom } from '../../types/stack_walk/module.f.js'
 import { contains, fromValues } from '../../types/string_set/module.f.js'
-import { checkPlainSplit } from '../check/module.f.js'
+import { checkKnownSplit } from '../check/module.f.js'
+import { after, untyped } from '../check/typing/module.f.js'
 import { binders, collectTyped, equal, freshName, inside, isOwn, leaves, plainOf, withInside } from '../module.f.js'
 import { done, settleSplit, splitMap, splitOk } from '../split/module.f.js'
 import { definitionOf, isCounted, moduleView } from '../view/module.f.js'
@@ -283,11 +286,14 @@ const hooksOf = m => (m.defines?.types ?? []).flatMap(([, { kind, dup, drop }]) 
  * A module's plain stage with each call of a function hinted `always`
  * replaced by a copy of its body, and each such function that it does not
  * export left out, or why the checker refuses the plain stage, among its
- * reasons a hint that the pass could not keep.
+ * reasons a hint that the pass could not keep. A term that calls none of the
+ * copied functions stays the very term that it was, so what the check typed
+ * of it stands for the next one.
  *
- * @type {(m: Module) => Split<Result<Module, string>>}
+ * @type {(known: Known) => Split<Result<Known, string>>}
  */
-export const inlineSplit = m => splitOk(({ functions, constants }) => {
+export const inlineKnownSplit = known => splitOk(([{ functions, constants }, typing]) => {
+    const m = known.module
     const hooked = hooksOf(m)
     // The checked functions that the pass copies, by their names: those of the hint `always`, as the plain stage reads
     // it, where a hook's is the emitter's to keep. The pass asks for one at each call of the module, so the names are
@@ -301,34 +307,49 @@ export const inlineSplit = m => splitOk(({ functions, constants }) => {
     /** Whether a type is a linear sealed type: one that names no `dup`, with a variant that is not copy. @type {(t: Type) => boolean} */
     const linear = t => isCounted(view, t) && definitionOf(view, t).dup === undefined
     const why = uncopied(inlined, linear)
+    /** @type {(facts: readonly Fact[]) => boolean} */
+    const copies = facts => facts.some(f => f[0] === 'call' && f[1] === 'self' && copied(f[2]))
     const copying = lending(constants.flatMap(([k, c]) => c.guarded === true ? [k] : []))
+    /** Whether the module keeps a function: one inlined everywhere goes, unread. @type {(name: string) => boolean} */
+    const kept = name => !copied(name) || m.exports.includes(name)
     /**
-     * The function `j` written, with the copies that it holds, or why it cannot be: only what the module keeps is
-     * written, so a function inlined everywhere goes, unread.
+     * The body of the function `j` with the copies that it holds, `null`
+     * where the body stays as it is or the function goes, or why it cannot
+     * be.
      *
-     * @type {(entry: readonly [string, Fn], j: number) => Result<readonly (readonly [string, Fn])[], string>}
+     * @type {(entry: readonly [string, Fn], j: number) => Result<Term | null, string>}
      */
-    const writtenOf = ([k, f], j) => {
-        if (copied(k) && !m.exports.includes(k)) { return ok([]) }
+    const bodyOf = ([k], j) => {
+        const [, [, , facts]] = typing.functions[Number(j)]
+        if (!kept(k) || !copies(facts)) { return ok(null) }
         const { params, body } = functions[Number(j)][1]
         const reason = why(body)
-        return reason !== null ? error(reason) : ok([[k, { ...f, body: plainOf(top(inlined, copying, [...params.map(([x]) => x), ...bound(body)], body)) }]])
+        return reason !== null ? error(reason)
+            : ok(plainOf(top(inlined, copying, [...params.map(([x]) => x), ...bound(body)], body)))
     }
-    /** The module, of its functions written. @type {(written: readonly Result<readonly (readonly [string, Fn])[], string>[]) => Split<Result<Module, string>>} */
+    /** The module, of the bodies written. @type {(written: readonly Result<Term | null, string>[]) => Split<Result<Known, string>>} */
     const wholeOf = written => {
-        const [tag, kept] = okList(written)
-        if (tag === 'error') { return done(error(kept)) }
+        const [tag, bodies] = okList(written)
+        if (tag === 'error') { return done(error(bodies)) }
         const refused = constants.map(([, c]) => why(c.value)).find(x => x !== null) ?? null
         if (refused !== null) { return done(error(refused)) }
         /** @type {readonly (readonly [string, ConstantOf<Term>])[]} */
-        const values = constants.map(([k, { type, value, guarded }]) => [k, { type, value: plainOf(top(inlined, copying, bound(value), value)), ...(guarded === true ? { guarded } : {}) }])
-        return done(ok({ ...m, constants: values, functions: kept.flatMap(x => x) }))
+        const values = constants.map(([k, { type, value, guarded }], j) => {
+            const [, [before, , facts]] = typing.constants[Number(j)]
+            return [k, { type, value: copies(facts) ? plainOf(top(inlined, copying, bound(value), value)) : before, ...(guarded === true ? { guarded } : {}) }]
+        })
+        /** @type {Module['functions']} */
+        const functions = m.functions.flatMap(([k, f], j) => {
+            const body = bodies[Number(j)]
+            return !kept(k) ? [] : [[k, body === null ? f : { ...f, body }]]
+        })
+        return done(ok(after(typing, { ...m, constants: values, functions })))
     }
-    return splitMap(writtenOf, m.functions, wholeOf)
-}, checkPlainSplit(m))
+    return splitMap(bodyOf, m.functions, wholeOf)
+}, checkKnownSplit(known))
 
-/** {@link inlineSplit}, one part after another. @type {(m: Module) => Result<Module, string>} */
-export const inline = m => settleSplit(inlineSplit(m))
+/** {@link inlineKnownSplit} of a module that no check has typed, one part after another. @type {(m: Module) => Result<Module, string>} */
+export const inline = m => mapOk(/** @type {(k: Known) => Module} */ (({ module }) => module))(settleSplit(inlineKnownSplit(untyped(m))))
 
 // hooks
 

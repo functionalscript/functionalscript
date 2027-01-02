@@ -101,6 +101,7 @@
  * @import { Counts, Names, Row } from '../names/types.ts'
  * @import { RefMap } from '../../types/ref_map/types.ts'
  * @import { View } from '../view/types.ts'
+ * @import { Known } from '../check/typing/types.ts'
  * @import { Split } from '../split/types.ts'
  * @import { ConstantOf, FunctionOf, LoopParamOf, Module, Sealed, Term, Type, Typed, TypedArm, TypedTerm } from '../types.ts'
  * @import { _Env, _Exits, _Frame, _Go, _Live, _Local, _Mode, _Name, _Note, _Step, _Steps, _Target } from './private.ts'
@@ -109,7 +110,8 @@
 import { assert, assertNotNullish } from '../../asserts/module.f.js'
 import { error, ok, okList } from '../../types/result/module.f.js'
 import { at, empty, fromEntries, setReplace } from '../../types/ordered_map/module.f.js'
-import { checkPlainSplit } from '../check/module.f.js'
+import { checkKnownSplit } from '../check/module.f.js'
+import { untyped } from '../check/typing/module.f.js'
 import { done, settleSplit, splitMap, splitOk } from '../split/module.f.js'
 import { binders, definedBy, fieldName, freshName, inside, isLocalName, isNever, isOwn } from '../module.f.js'
 import { quote, show } from '../print/module.f.js'
@@ -1505,8 +1507,9 @@ const lifetimeConstant = (view, own, late) => ([fn, { type, value, guarded }]) =
     return r[0] === 'error' ? r : ok([fn, { type, value: r[1].term, ...(guarded === true ? { guarded } : {}) }])
 }
 
-/** {@link lifetime} in parts: its check's, then its own, a run of functions each. @type {(m: Module) => Split<Result<Module, string>>} */
-export const lifetimeSplit = m => splitOk(typed => {
+/** {@link lifetime} in parts: its check's, then its own, a run of functions each. What a check before it typed, and still stands, is not typed again. @type {(known: Known) => Split<Result<Module, string>>} */
+export const lifetimeSplit = known => splitOk(([typed]) => {
+    const m = known.module
     const view = moduleView(m)
     const own = definedBy(m)
     const late = typed.constants.flatMap(([k, c]) => c.guarded === true ? [k] : [])
@@ -1516,7 +1519,7 @@ export const lifetimeSplit = m => splitOk(typed => {
         const written = okList(answers)
         return done(written[0] === 'error' ? written : ok({ imports: m.imports, ...(m.defines === undefined ? {} : { defines: m.defines }), constants: constants[1], functions: written[1], exports: m.exports }))
     })
-}, checkPlainSplit(m))
+}, checkKnownSplit(known))
 
 /**
  * A module's owned stage, from its plain stage: each constant and each
@@ -1528,4 +1531,4 @@ export const lifetimeSplit = m => splitOk(typed => {
  *
  * @type {(m: Module) => Result<Module, string>}
  */
-export const lifetime = m => settleSplit(lifetimeSplit(m))
+export const lifetime = m => settleSplit(lifetimeSplit(untyped(m)))

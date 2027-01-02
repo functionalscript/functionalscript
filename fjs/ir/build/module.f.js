@@ -41,6 +41,7 @@
  * @import { Block } from '../../js/ast/types.ts'
  * @import { Result } from '../../types/result/types.ts'
  * @import { _LowerRuntime, _Made } from '../from_fast/types.ts'
+ * @import { Typing } from '../check/typing/types.ts'
  * @import { Module } from '../types.ts'
  * @import { SplitStep } from '../pipeline/types.ts'
  * @import { Split } from '../split/types.ts'
@@ -221,10 +222,9 @@ const fastOf = ({ input, cli }) => {
  */
 const rounds = ({ title, unit, most, release, checked, emitted: emittedOf }, { inlineLimit, budget: asked, checked: keeps, strings }, runtime, fast) => {
     const budget = asked ?? most
-    // The chain of passes between the lowering and the emitter.
-    const { plain, check: [checking, checker], typed, ready: [last, finish] } = splitChainOf(keeps ? checked : release)
-    /** What the target makes of a lowered module, each step of the chain a stage of its own. @type {(module: Module) => Effect<Write | Parallel, _Emitted<T>, IoChannel>} */
-    const emittedFrom = module => {
+    /** What the target makes of a lowered module, where `typing` is what its linking left: the chain of passes, each step a stage of its own, then the emitter. @type {(module: Module, typing: Typing | null) => Effect<Write | Parallel, _Emitted<T>, IoChannel>} */
+    const emittedFrom = (module, typing) => {
+        const { plain, check: [checking, checker], typed, ready: [last, finish] } = splitChainOf(keeps ? checked : release, typing)
         const before = through(plain, pureOk(module))
         const held = step(before, m => splitStage(checking, () => checker(m)))
         const after = through(typed, held)
@@ -237,7 +237,7 @@ const rounds = ({ title, unit, most, release, checked, emitted: emittedOf }, { i
         const reached = historyStep(history(opened), ({ task, roots, count }) => reach(task, roots, count))
         const assembled = step(reached, ([answers, { whole }]) => together(whole(answers)))
         const lowered = step(assembled, answerOf('lower'))
-        const emitted = step(lowered, ({ module, made }) => mapStep(emittedFrom(module), out => ({ ...out, made })))
+        const emitted = step(lowered, ({ module, typing, made }) => mapStep(emittedFrom(module, typing), out => ({ ...out, made })))
         /** The output, or the round after this one. @type {(x: _Emitted<T> & Pick<_Made, 'made'>) => Effect<Write, readonly ['done', T] | readonly ['again', Round], IoChannel>} */
         const judge = ({ output, sizes, made }) => {
             const next = verdict(inlineLimit, budget, now, made, sizes)
