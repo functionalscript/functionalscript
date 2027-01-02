@@ -71,16 +71,16 @@ export const proof = {
     },
     // Each kind of primitive, and those that need the runtime, refused without it.
     primitive: () => {
-        assertStructurallySame(assertOk(primitive([], 1.5)), lit(f64c, 1.5))
-        assertStructurallySame(assertOk(primitive([], 3n)), n(3n))
+        assertStructurallySame(assertOk(withoutType(primitive([], 1.5))), lit(f64c, 1.5))
+        assertStructurallySame(assertOk(withoutType(primitive([], 3n))), n(3n))
         // A bigint that no word holds is L1's native row of its text, where the module imports the rows.
-        assertStructurallySame(assertOk(primitive([], 2n ** 64n)), n(2n ** 64n))
-        assertStructurallySame(assertOk(primitive([...l0, ['Native', rows]], 2n ** 64n)), call('Native', 'stringToBigInt', [lit(string, '18446744073709551616')]))
-        assertStructurallySame(assertOk(primitive([], true)), true_)
-        assertStructurallySame(assertOk(primitive([], false)), false_)
-        assertStructurallySame(assertOk(primitive(l0, 'x')), lit(string, 'x'))
-        assertStructurallySame(assertOk(primitive(l0, null)), constant('Any', 'null'))
-        assertStructurallySame(assertOk(primitive(l0, undefined)), constant('Any', 'undefined'))
+        assertStructurallySame(assertOk(withoutType(primitive([], 2n ** 64n))), n(2n ** 64n))
+        assertStructurallySame(assertOk(withoutType(primitive([...l0, ['Native', rows]], 2n ** 64n))), call('Native', 'stringToBigInt', [lit(string, '18446744073709551616')]))
+        assertStructurallySame(assertOk(withoutType(primitive([], true))), true_)
+        assertStructurallySame(assertOk(withoutType(primitive([], false))), false_)
+        assertStructurallySame(assertOk(withoutType(primitive(l0, 'x'))), lit(string, 'x'))
+        assertStructurallySame(assertOk(withoutType(primitive(l0, null))), constant('Any', 'null'))
+        assertStructurallySame(assertOk(withoutType(primitive(l0, undefined))), constant('Any', 'undefined'))
         assertEq(primitive([], 'x')[0], 'error')
         assertEq(primitive([], null)[1], 'null is a constant of Any, which a module lowered without the runtime does not import')
     },
@@ -97,22 +97,22 @@ export const proof = {
         assertEq(arithmetic([u(8), int(1n, 1n)]), true)
         assertEq(arithmetic([int(1n, 1n), int(2n, 2n)]), false)
         assertEq(arithmetic([u(8), f64]), false)
-        assertStructurallySame(assertOk(inOrder(sub)([get('a'), get('b')])), sub(get('a'), get('b')))
+        assertStructurallySame(assertOk(withoutType(inOrder(sub)([get('a'), get('b')]))), sub(get('a'), get('b')))
     },
     // `>>` and `&` test both operands against their ranges, and take the IR's operator or the native row.
     bitRows: () => {
         /** @type {(t: unknown) => readonly string[]} */
         const words = t => t instanceof Array ? t.flatMap(words) : typeof t === 'string' ? [t] : []
-        const shift = words(assertOk(shiftRightRow([get('a'), get('b')])))
+        const shift = words(assertOk(withoutType(shiftRightRow([get('a'), get('b')]))))
         assertEq(shift.includes('shr') && shift.includes('numberShiftRight'), true)
-        const both = words(assertOk(andRow([get('a'), get('b')])))
+        const both = words(assertOk(withoutType(andRow([get('a'), get('b')]))))
         assertEq(both.includes('and') && both.includes('numberAnd'), true)
         // `<<` calls its native row with both operands, and `~` the row of `^` with its operand and `-1`.
-        assertStructurallySame(assertOk(shiftLeftRow([get('a'), get('b')])), call('Native', 'numberShiftLeft', [get('a'), get('b')]))
-        assertStructurallySame(assertOk(bitwiseNotRow([get('a')])), call('Native', 'numberXor', [get('a'), lit(f64, -1)]))
+        assertStructurallySame(assertOk(withoutType(shiftLeftRow([get('a'), get('b')]))), call('Native', 'numberShiftLeft', [get('a'), get('b')]))
+        assertStructurallySame(assertOk(withoutType(bitwiseNotRow([get('a')]))), call('Native', 'numberXor', [get('a'), lit(f64, -1)]))
     },
     remainderRow: () => {
-        const term = assertOk(remainderRow([get('left'), get('right')]))
+        const term = assertOk(withoutType(remainderRow([get('left'), get('right')])))
         assertEq(term[0], 'let')
     },
     // A native row of two floats, refused for other operands, without the rows, or where an operand has no type.
@@ -156,18 +156,18 @@ export const proof = {
     numberPath: {
         // A float operand is read as it is; the `any` is matched, and a float answer is boxed.
         anyAndFloat: () => assertStructurallySame(
-            assertOk(withoutType(assertNotNullish(numberPath(asIs, scopeOf(0, [['a', any], ['b', f64c]]), [get('a'), get('b')], [any, f64c], [0, 0], native(add), slow))[0])),
+            assertOk(withoutType(assertNotNullish(numberPath(asIs, scopeOf(0, [['a', any], ['b', f64c]]), [get('a'), get('b')], [any, f64c], [0, 0], native(add), slow, any))[0])),
             matchOf(get('a'), 0, call('Any', 'from_f64', [add(get('#1'), get('b'))]), [get('a'), get('b')]),
         ),
         // Two values of `any`, each matched once; a boolean answer is not boxed.
         bothAny: () => assertStructurallySame(
-            assertOk(withoutType(assertNotNullish(numberPath(asIs, scopeOf(0, [['a', any], ['b', any]]), [get('a'), get('b')], [any, any], [0, 0], native(lt), slow))[0])),
+            assertOk(withoutType(assertNotNullish(numberPath(asIs, scopeOf(0, [['a', any], ['b', any]]), [get('a'), get('b')], [any, any], [0, 0], native(lt), slow, bool))[0])),
             matchOf(get('a'), 0, matchOf(get('b'), 2, lt(get('#1'), get('#3')), [get('a'), get('b')]), [get('a'), get('b')]),
         ),
         // The new locals come after those an operand binds itself.
         afterOperand: () => {
             const x = let_('#4', get('a'), get('#4'))
-            const [r, depth] = assertNotNullish(numberPath(asIs, scopeOf(1, [['a', any], ['b', f64c]]), [x, get('b')], [any, f64c], [depthAfter(x), 0], native(add), slow))
+            const [r, depth] = assertNotNullish(numberPath(asIs, scopeOf(1, [['a', any], ['b', f64c]]), [x, get('b')], [any, f64c], [depthAfter(x), 0], native(add), slow, any))
             assertStructurallySame(assertOk(withoutType(r)), matchOf(x, 5, call('Any', 'from_f64', [add(get('#6'), get('b'))]), [x, get('b')]))
             assertEq(depth, 7)
         },
@@ -178,27 +178,27 @@ export const proof = {
             const scope = scopeOf(1, [['b', f64c]])
             /** @type {(scope: _Scope, y: Term, rest: (scope: _Scope, y: Term) => _LoweredTerm, known?: Type) => _LoweredTerm} */
             const trusting = (s, y, rest, known) => pure({ ...s, trusted: true }, y, rest, known)
-            const [r, depth] = assertNotNullish(numberPath(trusting, scope, [x, get('b')], [any, f64c], [0, 0], native(add), slow))
+            const [r, depth] = assertNotNullish(numberPath(trusting, scope, [x, get('b')], [any, f64c], [0, 0], native(add), slow, any))
             assertStructurallySame(assertOk(withoutType(r)), let_('#1', x, matchOf(get('#1'), 2, call('Any', 'from_f64', [add(get('#3'), get('b'))]), [get('#1'), get('b')])))
             assertEq(depth, depthAfter(assertOk(withoutType(r))))
-            const [refused, end] = assertNotNullish(numberPath(() => error('no'), scope, [x, get('b')], [any, f64c], [4, 0], native(add), slow))
+            const [refused, end] = assertNotNullish(numberPath(() => error('no'), scope, [x, get('b')], [any, f64c], [4, 0], native(add), slow, any))
             assertEq(refused[0], 'error')
             assertEq(end, 4)
         },
         // An `any` that holds a number alone is read with no match. With no operand matched, a float answer stays a float.
         onlyNumber: () => assertStructurallySame(
-            assertOk(withoutType(assertNotNullish(numberPath(asIs, scopeOf(0, [['a', only(any, 'number')], ['b', f64c]]), [get('a'), get('b')], [only(any, 'number'), f64c], [0, 0], native(add), slow))[0])),
+            assertOk(withoutType(assertNotNullish(numberPath(asIs, scopeOf(0, [['a', only(any, 'number')], ['b', f64c]]), [get('a'), get('b')], [only(any, 'number'), f64c], [0, 0], native(add), slow, any))[0])),
             let_('#0', call('Any', 'to_f64', [get('a')]), add(get('#0'), get('b'))),
         ),
         // Beside an operand that is matched, it is read in its turn, and the answer is boxed as the slow arm's is.
         onlyNumberAndAny: () => assertStructurallySame(
-            assertOk(withoutType(assertNotNullish(numberPath(asIs, scopeOf(0, [['a', only(any, 'number')], ['b', any]]), [get('a'), get('b')], [only(any, 'number'), any], [0, 0], native(add), slow))[0])),
+            assertOk(withoutType(assertNotNullish(numberPath(asIs, scopeOf(0, [['a', only(any, 'number')], ['b', any]]), [get('a'), get('b')], [only(any, 'number'), any], [0, 0], native(add), slow, any))[0])),
             let_('#0', call('Any', 'to_f64', [get('a')]), matchOf(get('b'), 1, call('Any', 'from_f64', [add(get('#0'), get('#2'))]), [get('a'), get('b')])),
         ),
         // Floats alone, an `any` that holds no number, or a boolean: L1's call alone.
         none: () => {
             /** @type {(ts: readonly Type[]) => unknown} */
-            const of = ts => numberPath(asIs, scopeOf(0, [['a', ts[0]], ['b', ts[1]]]), [get('a'), get('b')], ts, [0, 0], native(add), slow)
+            const of = ts => numberPath(asIs, scopeOf(0, [['a', ts[0]], ['b', ts[1]]]), [get('a'), get('b')], ts, [0, 0], native(add), slow, any)
             assertEq(of([f64c, f64]), null)
             assertEq(of([only(any, 'string', 'bigint'), any]), null)
             assertEq(of([bool, any]), null)

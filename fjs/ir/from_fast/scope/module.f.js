@@ -156,6 +156,24 @@ export const isPure = t => t[0] === 'get' || t[0] === 'lit' || t[0] === 'constan
  */
 export const okTyped = (x, t) => t === null ? ok(x) : ['ok', x, { type: t }]
 
+/**
+ * A lowered term made of another by `f`, of the type `t`, which the caller
+ * knows as {@link okTyped} says: `mapOk` would lose it.
+ *
+ * @type {<T>(f: (x: T) => Term, t: Type | null) => (r: _LoweredOf<T>) => _LoweredTerm}
+ */
+export const mapTyped = (f, t) => r => r[0] === 'error' ? r : okTyped(f(r[1]), t)
+
+/**
+ * A call of the scope's function `name`, of the type that its signature
+ * says it answers: for arguments that the caller knows to be as many as
+ * its parameters and each of its parameter's type, which is all that the
+ * checker asks of a call.
+ *
+ * @type {(scope: Depth, name: string, xs: readonly Term[]) => _LoweredTerm}
+ */
+export const okCall = (scope, name, xs) => okTyped(call('self', name, xs), signatureOf(scope, name)?.result ?? null)
+
 /** The type that {@link okTyped} gave with a lowered term, or `undefined`. @type {(r: _LoweredTerm) => Type | undefined} */
 export const typeHint = r => r[0] === 'ok' ? r[2]?.type : undefined
 
@@ -449,7 +467,7 @@ export const isSpread = item => item instanceof Array && item[0] === '...'
  * @param {(scope: S, v: Value) => _LoweredTerm} lowerValue
  * @param {S} scope
  * @param {readonly Item<Value>[]} items
- * @param {(s: S, x: Term) => _LoweredTerm} spread
+ * @param {(s: S, x: Term, known: Type | undefined) => _LoweredTerm} spread of a term, and the type that came with it
  * @param {(scope: S, parts: readonly Part[]) => _LoweredTerm} rest
  * @returns {_LoweredTerm}
  */
@@ -460,7 +478,7 @@ export const settledParts = (lowerValue, scope, items, spread, rest) => {
         const item = items[Number(done.length)]
         const many = isSpread(item)
         const x = lowerValue(s, isSpread(item) ? item[1] : item)
-        const y = x[0] === 'error' || !many ? x : spread(s, x[1])
+        const y = x[0] === 'error' || !many ? x : spread(s, x[1], typeHint(x))
         return y[0] === 'error' ? y : pure(knowing(s, x), y[1], (t, z) => from(t, [...done, [many, z]]), typeHint(y))
     }
     return from(scope, [])

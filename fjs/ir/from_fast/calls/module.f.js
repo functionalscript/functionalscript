@@ -14,7 +14,7 @@
 import { assert, assertNotNullish, assertOk } from '../../../asserts/module.f.js'
 import { entry } from '../../../types/object/entry/module.f.js'
 import { isAllowedCall } from '../../../js/prototype/module.f.js'
-import { mapOk, ok, okList } from '../../../types/result/module.f.js'
+import { mapOk, ok, okList, unwrap } from '../../../types/result/module.f.js'
 import { typeOf } from '../../check/module.f.js'
 import { withLocals } from '../../check/scope/module.f.js'
 import { any, array, func, kinds, string } from '../../l0/module.f.js'
@@ -24,11 +24,11 @@ import { asAny, isAny, isFloat } from '../numbers/module.f.js'
 import { everyLoop, filterLoops, locals as callbackLocals, names as callbackNames } from '../callbacks/module.f.js'
 import { directOf } from '../l1/direct/module.f.js'
 import { arrayBuilderOf } from '../spread/module.f.js'
-import { bodyIn, castCall, givenOf, hasFunction, inTurn, isPure, isSpread, knowing, l1Of, linking, lowerThen, okTyped, passed, passes, passing, pastOf, pure, refuse, settled, signatureOf, standIn, standsFor, values, withPast, withoutType } from '../scope/module.f.js'
+import { bodyIn, castCall, givenOf, hasFunction, inTurn, isPure, isSpread, knowing, l1Of, linking, lowerThen, mapTyped, okCall, okTyped, passed, passes, passing, pure, refuse, settled, signatureOf, standIn, standsFor, typeHint, values, withPast, withoutType } from '../scope/module.f.js'
 import { show } from '../../print/module.f.js'
 import { fromUnitTerm, localOf, paramsOf, viewFunctions, viewTerm } from '../view/module.f.js'
 import { arrayOf, spreadArray } from '../containers/module.f.js'
-import { anyOf, boxedParts, boxedFor, calleeOf, calling, fixedCall, condition, count, exceeds, local, outlinedCall, calledOf, typeIn } from '../flow/module.f.js'
+import { anyOf, boxedCall, boxedParts, calleeOf, calling, fixedCall, conditionTyped, count, exceeds, joinHints, local, outlinedCall, calledOf, typeIn } from '../flow/module.f.js'
 import { boundStatics, staticOp } from '../bind/module.f.js'
 import { within, inlineTerms, firstArguments, none, reusing, measurable, inline } from '../inlining/module.f.js'
 import { buildObjectOf, buildArrayOf } from '../builds/module.f.js'
@@ -127,8 +127,8 @@ const callOf = (lowerValue, scope, lowered, callee, items) => {
             const c = calling(t, f, ft[1])
             if (c[0] === 'error') { return c }
             const args = spreadArray(lowerValue, t, items, 'an argument of a call')
-            return args[0] === 'error' ? args : ok(c[1](args[1]))
-        })
+            return args[0] === 'error' ? args : okTyped(c[1](args[1]), any)
+        }, typeHint(r))
     }
     if (spreads.length > 1 || (spreads.length === 1 && plain.length > 0)) {
         return no('a spread among positional arguments is not in this slice')
@@ -147,7 +147,7 @@ const callOf = (lowerValue, scope, lowered, callee, items) => {
             const arrName = `${localOf(args, 'call')}.array`
             const fn = fHeld.every(k => k === 'function') ? f : cast(func, f, fnName, get(fnName))
             const arr = aHeld.every(k => k === 'array') ? args : cast(array, args, arrName, get(arrName))
-            return ok(call('Functions', 'call', [fn, arr]))
+            return okTyped(call('Functions', 'call', [fn, arr]), any)
         })
     }
     const r = lowered()
@@ -167,8 +167,8 @@ const callOf = (lowerValue, scope, lowered, callee, items) => {
         // A call's arguments are an array of the IR heap, as the module's other arrays are.
         const how = arrayBuilderOf(s.ir.imports)
         const slow = () => c[1](how.seal(boxed[1].reduce((b, x) => how.put(b, x), how.begin(n(BigInt(boxed[1].length)))), 'args'))
-        return ok(fixedCall(s, f, ft, boxed[1], slow) ?? slow())
-    }))
+        return okTyped(fixedCall(s, f, ft, boxed[1], slow) ?? slow(), any)
+    }), typeHint(r))
 }
 
 /**
@@ -213,14 +213,16 @@ const inlinedCallback = (lowerValue, s, name, f, o, held, slow) => {
     const lowered = (/** @type {_Scope} */ u) => inlineTerms(lowerValue, u, f, [get(v.x), get(v.i), get(a)].slice(0, f.parameters.length), local(u))
     const body = lowered(inner)
     if (body[0] === 'error') { return lowered({ ...inner, building: [] })[0] === 'ok' ? null : body }
-    const test = condition(inner, body[1])
-    const tested = typeOf(inner.ir)(test)
-    if (tested[0] === 'error' || !equal(tested[1], bool)) { return null }
+    const tested = conditionTyped(inner, body[1], typeHint(body))
+    const condition = typeHint(tested)
+    if (condition === undefined || !equal(condition, bool)) { return null }
+    const test = unwrap(withoutType(tested))
     const arm = building ? filterLoops(how, label, get(a), test) : call('Any', 'from_bool', [everyLoop(label, get(a), test)])
     const rest = held.filter(k => k !== 'array')
-    if (rest.length === 0) { return ok(match(o, [[['array'], a, arm]])) }
+    const armed = building ? array : only(any, 'boolean')
+    if (rest.length === 0) { return okTyped(match(o, [[['array'], a, arm]]), armed) }
     const r = slow({ ...s, ir: withLocals(s.ir, [[other, only(any, ...rest)]]) }, get(other))
-    return mapOk(/** @type {(y: Term) => Term} */ (y => match(o, [[['array'], a, arm], [null, other, y]])))(withoutType(r))
+    return mapTyped(/** @type {(y: Term) => Term} */ (y => match(o, [[['array'], a, arm], [null, other, y]])), joinHints(s, [armed, typeHint(r)]))(r)
 }
 
 /** The methods that L1 has an operation for, each of the receiver and one argument: `o.name(x)` is `l1.name(o, x)`. @type {readonly string[]} */
@@ -262,10 +264,10 @@ export const methodCall = (lowerValue, scope, receiver, name, items) => {
             const pureArgs = items.every(v => !(v instanceof Array) || v[0] === 'ref' || v[0] === 'function')
             /** The body that takes as many arguments one by one, where L1 has it, else the one that takes the array of them. @type {(u: _Scope, y: Term) => _LoweredTerm} */
             const apply = (u, y) => body === null
-                ? mapOk(/** @type {(a: Term) => Term} */ (a => call('self', member, [y, a])))(withoutType(spreadArray(lowerValue, u, items, what)))
+                ? lowerThen(/** @type {(a: Term) => _LoweredTerm} */ (a => okCall(u, member, [y, a])))(spreadArray(lowerValue, u, items, what))
                 : settled(lowerValue, u, /** @type {readonly Value[]} */ (items), (w, xs) =>
-                    mapOk(/** @type {(parts: readonly _Part[]) => Term} */ (parts => call('self', body, [y, ...parts.map(([, x]) => x)])))(boxedParts(w, xs.map(x => [false, x]), what)))
-            return pureArgs || !held.some(k => k === 'undefined' || k === 'null') ? apply(s, o) : pure(s, call('self', 'l1.requireObjectCoercible', [o]), apply)
+                    lowerThen(/** @type {(parts: readonly _Part[]) => _LoweredTerm} */ (parts => okCall(w, body, [y, ...parts.map(([, x]) => x)])))(boxedParts(w, xs.map(x => [false, x]), what)))
+            return pureArgs || !held.some(k => k === 'undefined' || k === 'null') ? apply(s, o) : pure(s, call('self', 'l1.requireObjectCoercible', [o]), apply, signatureOf(s, 'l1.requireObjectCoercible')?.result)
         }
         const spreads = items.some(isSpread)
         const given = items.flatMap(item => isSpread(item) ? [] : [item])
@@ -274,14 +276,14 @@ export const methodCall = (lowerValue, scope, receiver, name, items) => {
         const body = /** @type {readonly string[]} */ (name === 'at' ? ['array', 'string'] : name === 'charCodeAt' ? ['string'] : ['array'])
         /** The first item of `args`, or `undefined` where the call passed none. @type {(args: Term) => Term} */
         const firstOf = args => if_(lt(n(0n), call('Containers', 'length', [args])), call('Containers', 'item', [args, n(0n)]), constant('Any', 'undefined'))
-        /** L1's body of a kind that has it, else the own member with `a` as passed. Kinds are those of the boxed receiver. @type {(y: Term, a: Term) => Term} */
+        /** L1's body of a kind that has it, else the own member with `a` as passed, each of which answers any value. Kinds are those of the boxed receiver. @type {(y: Term, a: Term) => _LoweredTerm} */
         const applied = (y, a) => {
             const builtin = call('self', `l1.${name}`, [y, firstOf(a)])
             const own = call('self', 'l1.call', [call('self', 'l1.get', [y, lit(string, name)]), a])
             const kindsOf = boxed[1][0] !== 'sealed' || boxed[1][3] === null ? kinds : boxed[1][3]
-            return kindsOf.every(k => body.includes(k)) ? builtin
+            return okTyped(kindsOf.every(k => body.includes(k)) ? builtin
                 : kindsOf.some(k => body.includes(k)) ? match(y, [[body, null, builtin], [null, null, own]])
-                : own
+                : own, any)
         }
         /** The argument, boxed, extras evaluated and dropped, where `y` stands for the receiver. @type {(s: _Scope, y: Term) => _LoweredTerm} */
         const then = (u, y) => {
@@ -290,19 +292,19 @@ export const methodCall = (lowerValue, scope, receiver, name, items) => {
                     const at = typeOf(w.ir)(a)
                     if (at[0] === 'error') { return at }
                     const b = asAny(at[1], a)
-                    return b === null ? refuse(w)(`the argument of the method ${name} is ${show(at[1])}`) : ok(call('self', `l1.${name}`, [y, b]))
+                    return b === null ? refuse(w)(`the argument of the method ${name} is ${show(at[1])}`) : okCall(w, `l1.${name}`, [y, b])
                 })
             }
             return lowerThen(/** @type {(args: Term) => _LoweredTerm} */ (args =>
-                pure(u, args, (_w, a) => ok(applied(y, a)))))(spreadArray(lowerValue, u, items, `an argument of the method ${name}`))
+                pure(u, args, (_w, a) => applied(y, a), array)))(spreadArray(lowerValue, u, items, `an argument of the method ${name}`))
         }
         const f = !spreads && rest.length === 0 && v instanceof Array && v[0] === 'function' ? v[1] : null
         if (f !== null && (name === 'every' || name === 'filter') && f.rest === null && f.self === null && f.parameters.length <= 3 && isAny(t[1]) && held.includes('array')) {
             const inlined = inlinedCallback(lowerValue, s, name, f, o, held, then)
             if (inlined !== null) { return inlined }
         }
-        return quiet ? then(s, o) : pure(s, call('self', 'l1.requireObjectCoercible', [o]), then)
-    })
+        return quiet ? then(s, o) : pure(s, call('self', 'l1.requireObjectCoercible', [o]), then, signatureOf(s, 'l1.requireObjectCoercible')?.result)
+    }, typeHint(r))
 }
 
 /**
@@ -333,11 +335,11 @@ const staticBody = (scope, callee, items) => {
 const staticCall = (lowerValue, scope, [name, variadic], items) => {
     if (variadic) {
         const args = arrayOf(lowerValue, scope, items)
-        return args[0] === 'error' ? args : ok(call('self', name, [args[1]]))
+        return args[0] === 'error' ? args : okCall(scope, name, [args[1]])
     }
     // A static that is not variadic has a body only for a call without a spread, {@link staticBody}.
     const xs = values(lowerValue, scope, /** @type {readonly Value[]} */ (items))
-    return xs[0] === 'error' ? xs : ok(call('self', name, boxedFor(scope, name, xs[1])))
+    return xs[0] === 'error' ? xs : boxedCall(scope, name, xs[1])
 }
 
 /**
@@ -419,17 +421,16 @@ export const callTerm = (lowerValue, scope, callee, items) => {
             return withPast(ok(o), found === null ? after.past : passing(after, name, found, typed[1]))
         }
         default: {
-            const xs = values(lowerValue, scope, vs)
+            const [rs, after] = inTurn(lowerValue, scope, vs)
+            const xs = withPast(okList(rs.map(withoutType)), after.past)
             if (xs[0] === 'error') { return xs }
-            if (m[0] === 'function' || m[0] === 'code') { return withPast(calledOf(scope, m, xs[1], () => valueCall(lowerValue, knowing(scope, xs), callee, items)), pastOf(xs)) }
+            if (m[0] === 'function' || m[0] === 'code') { return withPast(calledOf(scope, m, xs[1], rs, () => valueCall(lowerValue, after, callee, items)), after.past) }
             // An operator of the IR takes floats: a static's argument of another type calls the static's body, where L1 has one.
             // Each static that is an operator is bound to a body.
             const name = `l1.${assertNotNullish(boundStatics.find(([id]) => staticOp(id) === m[1]))[1]}`
-            const floating = xs[1].every(x => {
-                const t = typeOf(scope.ir)(x)
-                return t[0] === 'ok' && isFloat(t[1])
-            })
-            return ok(floating || !hasFunction(scope, name) ? ['op', m[1], xs[1]] : call('self', name, boxedFor(scope, name, xs[1])))
+            const ts = rs.map(r => typeIn(scope, r))
+            const floating = ts.every(t => t[0] === 'ok' && isFloat(t[1]))
+            return floating || !hasFunction(scope, name) ? ok(['op', m[1], xs[1]]) : boxedCall(scope, name, xs[1], ts)
         }
     }
 }

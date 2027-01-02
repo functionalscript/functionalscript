@@ -49,7 +49,7 @@ const depthOf = t => t[0] === 'let' ? 1 + Math.max(depthOf(t[2]), depthOf(t[3]))
     : 0
 
 /** The rows that `count` places make, each a call of its places on the builder, sealed. @type {(count: number) => Term} */
-const rowsOf = count => assertOk(withoutType(inRows(trusted, array, get('begun'), b => call('self', 'seal', [b]), count,
+const rowsOf = count => assertOk(withoutType(inRows(trusted, [array, array], get('begun'), b => call('self', 'seal', [b]), count,
     (_s, b, lo, hi, last) => okTyped(last(call('self', `${lo}-${hi}`, [b])), array))))
 
 /** A module lowered as a program. @type {(text: string) => ReturnType<ReturnType<typeof lower>>} */
@@ -72,7 +72,7 @@ export const proof = {
         assert(depthOf(rowsOf(inRow * inRow * 2)) <= inRow + 2)
     },
     // What a row refuses, the literal refuses, and no row after it is asked.
-    refusedRow: () => assertEq(assertError(withoutType(inRows(trusted, array, get('begun'), b => b, inRow * 3,
+    refusedRow: () => assertEq(assertError(withoutType(inRows(trusted, [array, array], get('begun'), b => b, inRow * 3,
         (_s, b, lo) => lo === 0 ? okTyped(b, array) : error(`row ${lo}`)))), 'row 128'),
     // A long literal lowers in the stack that any other takes, and an item is named by its place in the literal.
     long: () => {
