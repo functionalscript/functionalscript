@@ -42,13 +42,38 @@ using an alias, as `default` is: `import { default as a }`.
 
 ## Evaluation
 
-- An empty list still loads and evaluates the dependency.
-- Unused imports and unselected export initializers keep their required
-  evaluation and failures.
-- Within one program load, imports that resolve to the same module identity
-  share its evaluation and exported value.
-- Distinct module identities stay distinct even when they load the same file;
-  loading paths are not cache keys.
+- An imported module is evaluated even if no exports are selected or used.
+- All its initializers are evaluated, including those of exports that are not
+  imported; if one fails, the importing module fails too:
+
+  ```js
+  // bad.f.js
+  export const a = 1;
+  export const b = [].x.y;   // fails
+  ```
+
+  ```js
+  import { a } from "./bad.f.js";   // also with import {}
+  export default a;                 // error: module initialization failed
+  ```
+
+- Within a single program load, each module identity is evaluated once, and its
+  exports are shared by all imports of that module:
+
+  ```js
+  // a.f.js
+  export default [];
+  ```
+
+  ```js
+  // main.f.js, where b.f.js and c.f.js each do: import a from "./a.f.js"; export default a;
+  import b from "./b.f.js";
+  import c from "./c.f.js";
+  export default [b, c];   // DataJS: const $0=[];export default [$0,$0];
+  ```
+
+- Modules with distinct identities are evaluated separately, even if they resolve
+  to the same file.
 
 ## Local Bindings
 
