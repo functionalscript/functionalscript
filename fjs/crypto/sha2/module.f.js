@@ -347,7 +347,7 @@ const base = init => {
  *
  * @type {<S, R>(hash: Hash<S, R>) => (list: List<Vec>) => R}
  */
-export const computeSync = hash => run(hash)
+export const computeSync = run
 
 /** The framing of the 32-bit SHA-2 variants, SHA-224 and SHA-256. */
 const init32 = framingInit(
