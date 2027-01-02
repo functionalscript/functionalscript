@@ -8,8 +8,9 @@ export default a
 ## Omitting the `;`
 
 Semicolons may be omitted where JavaScript's automatic semicolon insertion rules
-permit it. A statement that ends with a block, such as a braced loop or a block
-statement, takes no semicolon, so the next statement may follow on the same line:
+permit it. Block statements and braced `while`, `for` and `for…of` loops do not
+require a terminating semicolon, so the next statement may follow on the same
+line:
 
 ```js
 const f = (x) => { return x }              // before a `}`, and before a new line
@@ -18,11 +19,12 @@ do { i += 1 } while (i < 2) const a = f(i) // after `do…while`, on the same li
 while (false) {} export default a          // after a block, and at the end of the input
 ```
 
-Any other two statements on one line need a `;` between them. One `;` ends one
-statement.
+Any other two statements on one line need a `;` between them, even when the
+first ends with a `}`. One `;` ends one statement.
 
 ```js
-const a = 1 export default a;   // error
+const a = 1 export default a;          // error
+const f = () => {} export default f;   // error
 ```
 
 A comment counts by the line it ends on: a line comment ends at a newline, and a
