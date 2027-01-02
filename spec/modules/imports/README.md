@@ -10,7 +10,7 @@ import {} from "./checked.f.js";
 
 An `import` statement selects exports from another module's complete export
 object. The exported name selects the property; an alias changes only its local
-binding. Named-only modules need no default export.
+binding. Modules with only named exports do not require a default export.
 
 ## Selecting an Export
 

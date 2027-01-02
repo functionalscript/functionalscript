@@ -60,7 +60,8 @@ binding may be called `then` ([names](../../bindings/constants/README.md)).
 
 ## Where Exports Stand
 
-- A named-only module needs no default: `export const a = 5;` returns `{ a: 5 }`.
+- A module with only named exports does not require a default export:
+  `export const a = 5;` returns `{ a: 5 }`.
 - Unless the module ends in `throw`, it has at least one export.
 - When present, `export default` is **last**. Only
   [trivia](../../lexical/whitespace/README.md), whitespace, newlines and comments,
