@@ -7,3 +7,9 @@ members = [
     "nanvm/fjsrs",
     "nanvm/demos"
 ]
+
+# Thin link-time optimization lets a program `fjs compile` wrote inline the
+# operations of `nanvm-lib` it calls, which a crate boundary otherwise keeps
+# as calls.
+[profile.release]
+lto = "thin"
