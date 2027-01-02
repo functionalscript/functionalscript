@@ -1,8 +1,8 @@
 # Module-Level Loops
 
-A plain [`while` loop](../../control-flow/loops/README.md) runs at its written
-position during module initialization. It can stand before or between named
-exports. Each exported constant keeps the value established by its declaration:
+[Loops](../../control-flow/loops/README.md) can execute during module
+initialization, including before or between named exports. Each exported constant
+retains the value established when it was declared:
 
 ```js
 let value = 0;
@@ -17,18 +17,26 @@ export default [before, after];
 This exports `before` as `0`, `after` as `3`, and the default as `[0, 3]`.
 
 - Loop-local declarations remain local.
-- The ordinary variable and capture rules apply to module bindings, including
-  writes in unreachable loops.
+- Module bindings follow the [variable](../../bindings/variables/README.md) and
+  [capture](../../bindings/variables/README.md#captures) rules. An assignment
+  counts even in a loop that never runs, so a function cannot capture `v` here:
+
+  ```js
+  let v = 0;
+  while (false) { v = 1 }
+  export default () => v;   // error: `v` is reassigned
+  ```
+
 - A failed initializer, condition or body fails module loading; following
   declarations and exports do not run.
-- Imports keep their loading rules.
 - The default export or terminal throw still ends the module.
 
-An initializer runs at its declaration even if only a later export reads its
-value, and it cannot be deferred past a loop that never finishes. Likewise, an
-earlier loop executes before a later initializer or loop condition can fail,
-regardless of the order in which exports read their results.
+Module-level loops follow the same execution rules as
+[loops inside functions](../../control-flow/loops/README.md). Required
+computations cannot be skipped, even when their results are unused. Evaluation
+order is governed by the [failure semantics](../../principles/failure/README.md)
+of FunctionalScript.
 
 ## Reference
 
-- ECMA-262: [The `while` Statement](https://tc39.es/ecma262/#sec-while-statement)
+- ECMA-262: [Iteration Statements](https://tc39.es/ecma262/#sec-iteration-statements)

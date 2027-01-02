@@ -7,19 +7,25 @@ export default a
 
 ## Omitting the `;`
 
-Most statements end with a `;`. A `;` may be omitted where JavaScript's automatic
-semicolon insertion supplies one:
+Semicolons may be omitted where JavaScript's automatic semicolon insertion rules
+permit it. Block statements and braced `while`, `for` and `for…of` loops do not
+require a terminating semicolon, and neither does a `do…while` after its closing
+`)`, so the next statement may follow on the same line:
 
-- at the end of the input: `export default 5` at the end of a file is that
-  module;
-- before a `}`;
-- before a statement that begins on a new line: `const a = 1`, then
-  `export default a` on the next line.
+```js
+const f = (x) => { return x }              // before a `}`, and before a new line
+let i = 0
+do { i += 1 } while (i < 2) const a = f(i) // after `do…while`, on the same line
+while (false) {} export default a          // after a block, and at the end of the input
+```
 
-A `while` block ends at its closing `}`, with no following `;`.
+Any other two statements on one line need a `;` between them, even when the
+first ends with a `}`. One `;` ends one statement.
 
-A newline is what ends a statement with an omitted `;`, so two statements on one
-line need the `;` between them, as in JavaScript. One `;` ends one statement.
+```js
+const a = 1 export default a;          // error
+const f = () => {} export default f;   // error
+```
 
 A comment counts by the line it ends on: a line comment ends at a newline, and a
 block comment that holds one breaks the line, as JavaScript's `LineTerminator`
@@ -28,31 +34,34 @@ rule has it, while one that holds none does not.
 Whitespace may precede the `;`, newlines included: a line break before the `;` is
 insignificant, exactly as it is in DataJS and JavaScript.
 
-## A Newline Does Not End an Expression
+## Line Breaks in Expressions
 
-A line break between two tokens reads as a space does, as in JavaScript. A `;` is
-inserted only where the parser cannot continue the statement, never at a newline
-as such:
+A `;` is inserted only where the parser cannot continue the statement, never at a
+line break as such, as in JavaScript. So a line starting with `(` or `[`
+continues the preceding expression, when the line before ends with one:
 
 | Source | Reads as |
 |--------|----------|
 | `f`, then `(7)` on the next line | the call `f(7)` |
 | `[1]`, then `[0]` on the next line | an index |
 
-A line break is not admitted before `=>`, after `return` or after `throw`
-([line terminators](../../lexical/whitespace/README.md)).
+Where a line break does matter is listed in
+[where a line break matters](../../lexical/whitespace/README.md#where-a-line-break-matters).
 
 ## Trivia Between Tokens
 
-Trivia between tokens, whitespace or a comment, is optional:
+The rules are in
+[where trivia is needed](../../lexical/whitespace/README.md#where-trivia-is-needed).
+In module statements, trivia is optional before `[`, `{` and an import's string,
+and a comment separates as a space does:
 
 ```js
-export default[1];
-export default{};
-import a from"./a.f.js";
+import/**/a/**/from"./a.f.js";
+const/**/b=[a];
+export default{b};
 ```
 
-Where two words would otherwise lex as one identifier, some trivia is needed:
+Some trivia is needed where two words would read as one identifier:
 
 | Needed after | Since this is one identifier |
 |--------------|------------------------------|
@@ -60,15 +69,6 @@ Where two words would otherwise lex as one identifier, some trivia is needed:
 | `export` | `exportdefault` |
 | `import` | `importa` |
 | an import's name, before `from` | `afrom` |
-
-A comment separates as a space does:
-
-```js
-const/**/a=1;
-import/**/a/**/from/**/"./a.f.js";
-```
-
-After `default`, and before an import's string, nothing is needed.
 
 ## DataJS Modules
 
@@ -81,7 +81,9 @@ const $0=[1];export default [$0,$0];
 ```
 
 JavaScript accepts the same module with the same meaning, so the subset law
-holds. The compiler writes the `;` after every statement of its `.f.js` output.
+holds. The compiler's `.f.js` output never relies on automatic semicolon insertion: it
+writes a `;` after every statement that needs one, and none after a block, such as
+a loop.
 
 ## Reference
 

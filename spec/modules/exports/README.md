@@ -8,8 +8,12 @@ export default 5;
 
 ## The Export Object
 
-The module function returns an object of its exports. This module returns
-`{ default: 5 }`:
+FunctionalScript models a module as a [function](../module-function/README.md)
+that returns an object containing its exports. This object corresponds to the
+JavaScript module namespace object, although JavaScript modules do not explicitly
+return it.
+
+For this module, the export object is `{ default: 5 }`:
 
 - the default export is `5`;
 - a default import binds it;
@@ -38,11 +42,12 @@ same array.
 - An exported pattern exports each name it binds
   ([destructuring](../../bindings/destructuring/README.md)).
 
-### Any Name a `const` May Have
+### Export Names
 
-Every name a `const` may have can be exported but `then`, a built-in prototype's
-names included. The export object has no prototype, as a JavaScript module
-namespace has none:
+Every name a `const` may have can be exported, a built-in prototype's names
+included, except `then`, whatever its value: a callable `then` export makes
+JavaScript's dynamic `import()` treat the module namespace object as a thenable. The export object has no prototype, as a JavaScript module namespace has
+none:
 
 | Module | Returns |
 |--------|---------|
@@ -54,7 +59,8 @@ binding may be called `then` ([names](../../bindings/constants/README.md)).
 
 ## Where Exports Stand
 
-- A named-only module needs no default: `export const a = 5;` returns `{ a: 5 }`.
+- A module with only named exports does not require a default export:
+  `export const a = 5;` returns `{ a: 5 }`.
 - Unless the module ends in `throw`, it has at least one export.
 - When present, `export default` is **last**. Only
   [trivia](../../lexical/whitespace/README.md), whitespace, newlines and comments,
@@ -77,13 +83,6 @@ language:
   name shared parts;
 - [`bigint`](../../values/README.md) and [`undefined`](../../values/README.md) are
   values JSON has no spelling for.
-
-## Not Supported Yet
-
-`export { ... }` and re-exports.
-
-See
-<https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/export#using_the_default_export>.
 
 ## Examples
 

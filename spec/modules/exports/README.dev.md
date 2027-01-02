@@ -23,6 +23,9 @@ what each call returned or threw.
   ([an export that binds nothing](../dev/empty-pattern-export/README.md)).
 - **An export after `export default`**
   ([export after default](../dev/export-after-default/README.md)).
+- **`export { … }` and re-exports** (`export * from`, `export { … } from`) are
+  not supported yet: each name is exported with `export const` where it is
+  defined ([MDN](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/export)).
 
 ### Links
 

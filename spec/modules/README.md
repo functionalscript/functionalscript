@@ -8,9 +8,12 @@ const extra = { "debug": true };   // then the other statements
 export default [base, extra];      // optional, at most one, last
 ```
 
-A module is a sequence of [statements](./statements/README.md): imports first, then
-constants, variables, loops and the rest, then an optional default export. The
-compiler reads it as one function of its imports.
+A FunctionalScript module is a sequence of [statements](./statements/README.md).
+Imports must appear first, followed by the other module statements, named exports
+included. A default export, if present, must be the last statement. A module has
+at least one export, unless it ends with a `throw` statement instead.
+
+The compiler models a module as a [function of its imports](./module-function/README.md).
 
 ## Pages
 

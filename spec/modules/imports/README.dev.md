@@ -34,6 +34,18 @@ Outside the Node profile:
   packages and other URL schemes.
 - **Preserve-symlinks modes** are not supported profiles.
 
+Not supported yet:
+
+- Bare specifiers, such as `"lodash"`, which a host resolves by its package or
+  import-map rules.
+- Namespace imports, string-literal export names, bare side-effect imports, and
+  re-exports.
+- From JavaScript's attribute syntax: the key written as a string,
+  `with { "type": "json" }`; a trailing comma after the pair; and `with {}` on an
+  import that is not JSON.
+- `"json"` is the one type ECMAScript defines; `"text"` and `"bytes"` are
+  proposals, waiting on their standardization.
+
 ### Links
 
 - Namespace imports are tracked in [namespace-import](../../todo/2220-namespace-import.md).
