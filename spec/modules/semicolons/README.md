@@ -37,8 +37,8 @@ insignificant, exactly as it is in DataJS and JavaScript.
 ## Line Breaks in Expressions
 
 A `;` is inserted only where the parser cannot continue the statement, never at a
-line break as such, as in JavaScript. So a line that starts with `(` or `[`
-continues the previous one:
+line break as such, as in JavaScript. So a line starting with `(` or `[`
+continues the preceding expression, when the line before ends with one:
 
 | Source | Reads as |
 |--------|----------|
