@@ -49,9 +49,9 @@ const stands = now => {
 /** `m` with no constants. @type {Module} */
 const constantless = { imports: m.imports, functions: m.functions, exports: m.exports }
 
-const all = 'f,other,caller,outside,reader,coded,c,d'
+const all = /** @type {const} */ ('f,other,caller,outside,reader,coded,c,d')
 
-export const proof = {
+export const proof = /** @type {const} */ ({
     // The module itself stands whole, and with no typing, nothing does.
     same: () => {
         assertEq(stands(m), all)
@@ -64,7 +64,7 @@ export const proof = {
     body: () => assertEq(stands(withFunction('f', { ...f, body: add(get('a'), get('a')) })), 'other,caller,outside,reader,coded,c,d'),
     // A function of another signature is typed, and so is each term that calls it or takes its code.
     signature: () => {
-        const rest = 'other,outside,reader,c'
+        const rest = /** @type {const} */ ('other,outside,reader,c')
         assertEq(stands(withFunction('f', { ...f, params: [['a', u8]] })), rest)
         assertEq(stands(withFunction('f', { ...f, result: u8 })), rest)
         assertEq(stands(withFunction('f', hint({ inline: 'never' }, f))), rest)
@@ -119,4 +119,4 @@ export const proof = {
         assertEq(names(after(typing, constantless)), 'f,other,caller,outside,reader,coded')
         assertStructurallySame(assertOk(checkKnown(known))[0], assertOk(checkPlain(now)))
     },
-}
+})
