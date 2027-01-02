@@ -16,16 +16,15 @@ binding. Modules with only named exports do not require a default export.
 
 - The selected export must exist, even when its binding is unused.
 - A present export whose value is `undefined` is valid.
-- A selection reads an own property of the export object, so a built-in
-  prototype's name selects an export like any other:
+- Imports select only the dependency's own exports. Names such as `__proto__` and
+  `constructor` can be imported like any other exported name:
 
   ```js
   import { __proto__ as p, constructor as c } from "./dep.f.js";
   ```
 
-  This binds the dependency's own exports of those names.
-  [Property access](../../property-access/built-in-names/README.md) refuses these
-  names as keys; a selection is not an access, and no output writes it as one.
+  The [property access](../../property-access/built-in-names/README.md)
+  restrictions on these names do not apply to import statements.
 
 ## Import Lists
 
