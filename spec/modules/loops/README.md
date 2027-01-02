@@ -31,10 +31,11 @@ This exports `before` as `0`, `after` as `3`, and the default as `[0, 3]`.
   declarations and exports do not run.
 - The default export or terminal throw still ends the module.
 
-An initializer runs at its declaration even if only a later export reads its
-value, and it cannot be deferred past a loop that never finishes. Likewise, an
-earlier loop executes before a later initializer or loop condition can fail,
-regardless of the order in which exports read their results.
+Module-level loops follow the same execution rules as
+[loops inside functions](../../control-flow/loops/README.md). Required
+computations cannot be skipped, even when their results are unused. Evaluation
+order is governed by the [failure semantics](../../principles/failure/README.md)
+of FunctionalScript.
 
 ## Reference
 
