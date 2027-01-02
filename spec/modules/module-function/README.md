@@ -7,12 +7,12 @@ meaning, not a syntax it is written in:
 | Module | Function |
 |--------|----------|
 | its imports | its parameters, in source order |
-| its constants | the constants of its body |
+| its constants and variables | the constants and variables of its body |
 | the object of its exports ([exporting a value](../exports/README.md)) | what it returns; `export default` is that object's `default` member |
 | a module that ends in `throw` | a function whose body ends in `throw`: it returns nothing and fails |
 
-So a module's imports and constants are one scope, as a function's parameters
-and body constants are: one namespace, each name bound once, and a name used only
+So a module's imports, constants and variables are one scope, as a function's
+parameters and body bindings are: one namespace, each name bound once, and a name used only
 after it is declared.
 
 ## A Module That Ends in `throw`
