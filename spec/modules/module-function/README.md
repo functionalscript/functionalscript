@@ -1,6 +1,8 @@
 # A Module Is a Function
 
-A module is one function, and the compiler reads it that way:
+FunctionalScript models a module as a function that receives its imports and
+produces an object containing its exports. This is a model of the module's
+meaning, not a syntax it is written in:
 
 | Module | Function |
 |--------|----------|
