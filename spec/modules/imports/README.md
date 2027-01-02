@@ -72,8 +72,10 @@ using an alias, as `default` is: `import { default as a }`.
   export default [b, c];   // DataJS: const $0=[];export default [$0,$0];
   ```
 
-- Modules with distinct identities are evaluated separately, even if they resolve
-  to the same file.
+- Module identity is determined by the host, not by the file's loading path. If a
+  host assigns distinct identities to the same file, those modules are evaluated
+  separately. Under [Node resolution](#module-resolution), the identity is the
+  resolved file URL, so one file is one module.
 
 ## Local Bindings
 
