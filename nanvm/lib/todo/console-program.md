@@ -45,9 +45,11 @@ crate's binary named `fjs` (same CLI surface as the npm tool, native) or
 `nanvm`?
 
 **Where it stands:** [`fjsrs`](../../fjsrs/README.md) is the thin `main` and
-its wiring, running a compiled program over the effect runner. It does not
-run the compiler yet, which builds and answers correctly and takes minutes
-to start ([todo](../../fjsrs/todo/whole-compiler.md)).
+its wiring, running a compiled program over the effect runner. The program
+is the compiler's `compile` command. It is
+[slower than on Node](../../fjsrs/todo/native-compile-speed.md), and its
+EDAG and Rust output can
+[number nodes differently](../../fjsrs/todo/shared-constants-change-output.md).
 
 **Loading and execution:** loading evaluates a module to its complete export
 object without automatically calling exported functions. The CLI then chooses

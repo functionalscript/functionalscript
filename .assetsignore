@@ -9,3 +9,5 @@ target/
 work/
 _production-site/
 functionalscript-github-preview-*/
+# rustdoc renders the compiled `fjsrs` program as one source page above the 25 MiB asset limit
+cargo.doc/src/nanvm_fjsrs/gen.program.rs.html
