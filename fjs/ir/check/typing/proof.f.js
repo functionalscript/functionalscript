@@ -70,7 +70,7 @@ export const proof = {
         assertEq(stands(withFunction('f', hint({ inline: 'never' }, f))), rest)
         assertEq(stands({ ...m, functions: m.functions.filter(([k]) => k !== 'f') }), rest)
     },
-    // An interface's function counts by its signature, not by the interface around it; its types and its constants are every term's.
+    // An interface's function counts by its signature, not by the interface around it; its types, its constants and who binds it are every term's.
     interfaces: () => {
         /** @type {(i: Partial<Interface>, name?: string) => Module} */
         const over = (i, name = 'Host') => ({ ...m, imports: [[name, { ...host, ...i }]] })
@@ -81,6 +81,7 @@ export const proof = {
         assertEq(stands(over({ functions: [['g', { params: [['a', f64]], result: u8 }], h] })), 'f,other,caller,reader,coded,c,d')
         assertEq(stands(over({ types: [['t', { variants: ['v'], carrier: 'i32' }]] })), '')
         assertEq(stands(over({ constants: [['k', u8]] })), '')
+        assertEq(stands(over({ instructions: true })), '')
         assertEq(stands(over({}, 'Other')), '')
         assertEq(stands({ ...m, imports: [] }), '')
         assertEq(stands({ ...m, defines: { name: 'Own', types: [] } }), '')

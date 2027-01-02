@@ -7,10 +7,11 @@
  * A typed body stands for a function of a later module where the body is the
  * same term, by reference, and nothing that a type in it came from has
  * changed: the function's own signature and marks, the sealed types and the
- * constants of every interface, the types that the module defines, and the
- * signature or the type of each function and each constant that the body
- * names, which its [facts](../../facts/module.f.js) list. So no pass says
- * what it keeps: a new term is not found here, and the checker types it.
+ * constants of every interface and whether the target binds it, the types
+ * that the module defines, and the signature or the type of each function and
+ * each constant that the body names, which its
+ * [facts](../../facts/module.f.js) list. So no pass says what it keeps: a
+ * new term is not found here, and the checker types it.
  *
  * Only the types stand. The checker asks every rule of the whole module
  * again, and the last check, of the owned stage, takes nothing from here: it
@@ -48,11 +49,11 @@ export const typingOf = (m, checked, facts) => ({
 const alike = (a, b) => a.params === b.params && a.result === b.result && a.inline === b.inline && a.counts === b.counts
     && a.slot === b.slot && a.root === b.root && a.lends === b.lends && a.extractsCodeUnits === b.extractsCodeUnits
 
-/** Whether the types that a term may name are the same: those of every interface, by its name, its constants', and those that the module defines. @type {(t: Typing, m: Module) => boolean} */
+/** Whether what a term of any body may ask is the same: the types of every interface, by its name, its constants', whether the target binds it (a slot keeps an owner only in the target's own `Memory`), and the types that the module defines. @type {(t: Typing, m: Module) => boolean} */
 const sameTypes = ({ imports, defines }, m) => defines === m.defines && imports.length === m.imports.length
     && imports.every(([k, i], j) => {
         const [name, now] = m.imports[Number(j)]
-        return name === k && now.types === i.types && now.constants === i.constants
+        return name === k && now.instructions === i.instructions && now.types === i.types && now.constants === i.constants
     })
 
 /** A function of a module, as one name. @type {(module: string, name: string) => string} */
