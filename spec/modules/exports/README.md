@@ -45,9 +45,8 @@ same array.
 ### Export Names
 
 Every name a `const` may have can be exported, a built-in prototype's names
-included, except `then`: JavaScript treats an object with a `then` function as a
-promise, so `await import()` of a module exporting one would not return the
-module. The export object has no prototype, as a JavaScript module namespace has
+included, except `then`, whatever its value: a callable `then` export makes
+JavaScript's dynamic `import()` treat the module namespace object as a thenable. The export object has no prototype, as a JavaScript module namespace has
 none:
 
 | Module | Returns |

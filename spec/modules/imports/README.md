@@ -53,8 +53,13 @@ using an alias, as `default` is: `import { default as a }`.
   ```
 
   ```js
-  import { a } from "./bad.f.js";   // also with import {}
-  export default a;                 // error: module initialization failed
+  import { a } from "./bad.f.js";
+  export default a;   // error: module initialization failed
+  ```
+
+  ```js
+  import {} from "./bad.f.js";
+  export default 0;   // error: module initialization failed
   ```
 
 - Within a single program load, each module identity is evaluated once, and its
@@ -76,6 +81,7 @@ using an alias, as `default` is: `import { default as a }`.
   host assigns distinct identities to the same file, those modules are evaluated
   separately. Under [Node resolution](#module-resolution), the identity is the
   resolved file URL, so one file is one module.
+- Cyclic module dependencies are not supported.
 
 ## Local Bindings
 
@@ -108,7 +114,7 @@ import r from "./node_modules/functionalscript/fjs/types/ref_map/module.f.js"; /
 
 ## Module Resolution
 
-Specifiers resolve as Node resolves file modules:
+Under the Node host profile, supported module specifiers are resolved as follows:
 
 - a specifier resolves against the importing module's file URL;
 - symlinks are resolved to their targets, and a module's identity is its resolved

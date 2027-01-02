@@ -9,8 +9,8 @@ export default a
 
 Semicolons may be omitted where JavaScript's automatic semicolon insertion rules
 permit it. Block statements and braced `while`, `for` and `for…of` loops do not
-require a terminating semicolon, so the next statement may follow on the same
-line:
+require a terminating semicolon, and neither does a `do…while` after its closing
+`)`, so the next statement may follow on the same line:
 
 ```js
 const f = (x) => { return x }              // before a `}`, and before a new line
