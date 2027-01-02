@@ -28,11 +28,17 @@ binding. Modules with only named exports do not require a default export.
 
 ## Import Lists
 
-- Named lists admit aliases, trailing commas, `default as name`, and an empty
-  list.
-- A default binding may precede a named list.
-- Exported names are identifier names; a reserved word such as `default` needs a
-  valid local alias.
+| Supported form | Example |
+|----------------|---------|
+| Named imports | `import { a, b } from "./dep.f.js";` |
+| Aliases | `import { a as b } from "./dep.f.js";` |
+| Trailing comma | `import { a, } from "./dep.f.js";` |
+| Default as named import | `import { default as a } from "./dep.f.js";` |
+| Empty import list | `import {} from "./dep.f.js";` |
+| Combined imports | `import a, { b } from "./dep.f.js";` |
+
+When an exported name is not a valid local binding name, it must be imported
+using an alias, as `default` is: `import { default as a }`.
 
 ## Evaluation
 
