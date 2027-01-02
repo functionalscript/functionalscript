@@ -740,6 +740,25 @@ export const proof = {
             '    r.p.q',
         ],
     ),
+    // Where another object stays, the next round looks again, and through the
+    // widen of a value that the one before it put in a local.
+    widenedBesideKept: () => golden(
+        let_('z', object([['k', a]]), let_('e', effect(get('z')), let_('r', object([['x', get('e')]]), read(get('r'), 'x')))),
+        [
+            'fn f(a: any, b: any, c: any) -> any =',
+            '    let z =',
+            '        match Containers.seal(Containers.push_property(Containers.begin_object(1), "k", a))',
+            '          object as o =>',
+            '            o',
+            '          else =>',
+            "            trap('not object')",
+            '    let e = Any.effect(z)',
+            '    let r.x =',
+            '        block W: any',
+            '            e',
+            '    r.x',
+        ],
+    ),
     // A narrowed parameter standing in for get must widen to full any, so a
     // later number arm still type-checks (get would have answered any).
     typedLocal: () => {

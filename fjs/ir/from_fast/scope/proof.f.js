@@ -14,7 +14,7 @@ import { error, ok } from '../../../types/result/module.f.js'
 import { any, builder, l0 } from '../../l0/module.f.js'
 import { call, cast, constant, f64, false_, field, get, let_, lit, make, n, only, product, signature, true_ } from '../../module.f.js'
 import {
-    bindTerm, bodyIn, castCall, depthHint, getOf, givenOf, hasFunction, inTurn, isPure, isSpread, knowing, l1Of, letIn, linking, okDeep, okTyped, passed, passes, passing, pastOf, pure, refuse, settled, settledDeep, settledParts, signatureOf, standIn, standsFor,
+    bindTerm, bodyIn, castCall, depthHint, getOf, givenOf, hasFunction, inTurn, isPure, isSpread, knowing, l1Of, letIn, linking, mapTyped, okCall, okDeep, okTyped, passed, passes, passing, pastOf, pure, refuse, settled, settledDeep, settledParts, signatureOf, standIn, standsFor,
     lowerThen, typeAt, typeHint, values, wantedOf, withPast, withoutType,
 } from './module.f.js'
 import { prepare } from '../../check/module.f.js'
@@ -153,6 +153,12 @@ export const proof = {
         const [tag, x] = okTyped(begun, f64)
         assertEq(tag, 'ok')
         assertEq(x, begun)
+        // A term made of another is of the type that its maker says, and a refusal stays one; a call is of what the signature says.
+        const boxed = mapTyped(/** @type {(x: Term) => Term} */ (x => call('Any', 'from_f64', [x])), any)
+        assertStructurallySame(boxed(okTyped(get('x'), f64)), okTyped(call('Any', 'from_f64', [get('x')]), any))
+        assertStructurallySame(boxed(error('no')), error('no'))
+        assertStructurallySame(okCall(scopeOf([], ['g']), 'g', [begun]), okTyped(call('self', 'g', [begun]), any))
+        assertStructurallySame(okCall(empty, 'g', []), ok(call('self', 'g', [])))
         const bound = bindTerm(trusted, begun, (_, name) => okTyped(make([['a', get(name)]]), f64))
         assertStructurallySame(bound, okTyped(let_('#0', begun, make([['a', get('#0')]])), f64))
         // not where the checker refuses the `let` whatever its body is: its local is bound already

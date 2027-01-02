@@ -33,7 +33,7 @@ import { at, fromEntries } from '../../types/ordered_map/module.f.js'
  * @type {readonly (readonly [string, Aspect])[]}
  */
 const areas = [
-    ['.', 'language'], ['print', 'language'], ['names', 'language'], ['view', 'language'], ['split', 'language'],
+    ['.', 'language'], ['print', 'language'], ['names', 'language'], ['view', 'language'], ['facts', 'language'], ['split', 'language'],
     ['check', 'disciplines'],
     ['lifetime', 'passes'], ['inline', 'passes'], ['records', 'passes'], ['assume', 'passes'],
     ['pipeline/literals', 'prepared'], ['pipeline/codes', 'prepared'], ['pipeline/rounds', 'prepared'],

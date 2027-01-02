@@ -23,6 +23,7 @@ import { withLocals } from '../../check/scope/module.f.js'
 import { any, kinds, string } from '../../l0/module.f.js'
 import { and, bool, call, constant, div, eq, equal, f64, f64c, false_, field, fits, float, get, if_, int, let_, lit, make, match, mul, n, only, or, shr, sub, terms, true_, trunc_sat, u, xor } from '../../module.f.js'
 import { show } from '../../print/module.f.js'
+import { okTyped, withoutType } from '../scope/module.f.js'
 
 /** What the number paths read of the lowering's scope: the IR's scope and the depth that names the next local `#k`. @typedef {{ readonly ir: Scope, readonly depth: number }} Depth */
 
@@ -97,11 +98,12 @@ export const numberPath =
      * @param {readonly Term[]} xs
      * @param {readonly Type[]} ts
      * @param {readonly number[]} ends the {@link depthAfter} of each operand
-     * @param {(xs: readonly Term[], ts: readonly Type[]) => Result<Term, string> | null} native
+     * @param {(xs: readonly Term[], ts: readonly Type[]) => _LoweredTerm | null} native
      * @param {(ys: readonly Term[]) => Term} slow
+     * @param {Type} answer the type of `slow`'s call, which the path answers too, but for a float where no operand is matched: a `bool`, or an `any` that holds numbers
      * @returns {readonly [_LoweredTerm, number] | null} the term, and the depth after every local that it binds
      */
-    (pure, scope, xs, ts, ends, native, slow) => {
+    (pure, scope, xs, ts, ends, native, slow, answer) => {
         /** Whether an operand is matched against `number`: `false` for a float, `'only'` for an `any` that holds a number alone, which is read with no test, `null` where it holds no number. @type {(t: Type) => boolean | 'only' | null} */
         const tested = t => {
             if (isFloat(t)) { return false }
@@ -110,6 +112,11 @@ export const numberPath =
         }
         const tests = ts.map(tested)
         if (tests.includes(null) || !(tests.includes(true) || tests.includes('only'))) { return null }
+        // Every operator but those that answer a `bool` answers a float here. It is boxed beside a call of L1 alone: with
+        // no operand tested there is none, and a float answer stays a float.
+        const answers = equal(answer, bool)
+        const boxing = !answers && tests.includes(true)
+        const type = answers || boxing ? answer : f64
         /** A scope with one more local of a type, and the local's name. @type {(s: S, t: Type) => readonly [S, string]} */
         const local = (s, t) => {
             const name = `#${s.depth}`
@@ -119,9 +126,8 @@ export const numberPath =
         const matched = (s, ys, j, numbers) => {
             if (j === ys.length) {
                 // the operands are numbers, which the operator of the IR takes
-                const r = unwrap(assertNotNullish(native(numbers, numbers.map(() => f64))))
-                // With no operand tested there is no call of L1 beside it, so a float answer stays a float.
-                return isFloat(unwrap(typeOf(s.ir)(r))) && tests.includes(true) ? call('Any', 'from_f64', [r]) : r
+                const r = unwrap(withoutType(assertNotNullish(native(numbers, numbers.map(() => f64)))))
+                return boxing ? call('Any', 'from_f64', [r]) : r
             }
             const y = ys[Number(j)]
             if (!tests[Number(j)]) { return matched(s, ys, j + 1, [...numbers, y]) }
@@ -134,7 +140,7 @@ export const numberPath =
             return match(y, [[['number'], binder, let_(n, call('Any', 'to_f64', [get(binder)]), matched(s2, ys, j + 1, [...numbers, get(n)]))], [null, null, slow(ys)]])
         }
         /** The operands from the `j`th on bound, in their order, then matched. @type {(s: S, j: number, ys: readonly Term[]) => _LoweredTerm} */
-        const bound = (s, j, ys) => j === xs.length ? ok(matched(s, ys, 0, []))
+        const bound = (s, j, ys) => j === xs.length ? okTyped(matched(s, ys, 0, []), type)
             : pure(s, xs[Number(j)], (inner, y) => bound(inner, j + 1, [...ys, y]), ts[Number(j)])
         // the operands were lowered at this depth, so what they bind is after it
         const depth = [scope.depth, ...ends].reduce((a, b) => a < b ? b : a)
@@ -192,17 +198,17 @@ export const asAny = (t, x) => isAny(t) ? x
  * is a value of `any` that L1's native row `stringToBigInt` makes of its
  * decimal text, where the module imports the rows.
  *
- * @type {(imports: Module['imports'], v: Primitive) => Result<Term, string>}
+ * @type {(imports: Module['imports'], v: Primitive) => _LoweredTerm}
  */
 export const primitive = (imports, v) => {
-    if (typeof v === 'number') { return ok(lit(f64c, v)) }
+    if (typeof v === 'number') { return okTyped(lit(f64c, v), f64c) }
     if (typeof v === 'bigint') {
         return fits(64)(int(v, v)) || !imports.some(([k]) => k === 'Native') ? ok(n(v))
             : ok(call('Native', 'stringToBigInt', [lit(string, String(v))]))
     }
-    if (typeof v === 'boolean') { return ok(v ? true_ : false_) }
+    if (typeof v === 'boolean') { return okTyped(v ? true_ : false_, bool) }
     if (typeof v === 'string') {
-        return imports.some(([k]) => k === 'String') ? ok(lit(string, v))
+        return imports.some(([k]) => k === 'String') ? okTyped(lit(string, v), string)
             : error('a string is a literal that String makes, which a module lowered without the runtime does not import')
     }
     const name = v === null ? 'null' : 'undefined'
@@ -238,15 +244,15 @@ const positiveWord = x => eq(float(trunc_sat(int(1n, 0xffff_ffffn), x)), x)
  * than 1/b since a fits in 32 bits. Preserve signed zero and all other
  * Number cases through the native row.
  *
- * @type {(xs: readonly Term[]) => Result<Term, string>}
+ * @type {(xs: readonly Term[]) => _LoweredTerm}
  */
-export const remainderRow = xs => ok(let_('#remainder.args', make([['a', xs[0]], ['b', xs[1]]]), args => {
+export const remainderRow = xs => okTyped(let_('#remainder.args', make([['a', xs[0]], ['b', xs[1]]]), args => {
     const a = field(args, 'a')
     const b = field(args, 'b')
     const slow = call('Native', 'numberRemainder', [a, b])
     const rest = sub(a, mul(float(trunc_sat(u(32), div(a, b))), b))
     return if_(if_(positiveWord(a), positiveWord(b), false_), rest, slow)
-}))
+}), f64)
 
 /** The non-negative 32-bit integers, which JavaScript's `ToInt32` keeps as they are. */
 const word = int(0n, 0x7FFF_FFFFn)
@@ -264,15 +270,15 @@ const exactIn = (range, x) => eq(float(trunc_sat(range, x)), x)
  * passes the test as `0`, whose answer `+0` is JavaScript's too. NaN, a
  * fraction, a negative operand and a larger one take the row.
  *
- * @type {(row: string, op: (a: Term, b: Term) => Term, count: Int) => (xs: readonly Term[]) => Result<Term, string>}
+ * @type {(row: string, op: (a: Term, b: Term) => Term, count: Int) => (xs: readonly Term[]) => _LoweredTerm}
  */
-const bitRow = (row, op, count) => xs => ok(let_(`#${row}.args`, make([['a', xs[0]], ['b', xs[1]]]), args => {
+const bitRow = (row, op, count) => xs => okTyped(let_(`#${row}.args`, make([['a', xs[0]], ['b', xs[1]]]), args => {
     const a = field(args, 'a')
     const b = field(args, 'b')
     return if_(if_(exactIn(word, a), exactIn(count, b), false_),
         float(op(trunc_sat(word, a), trunc_sat(count, b))),
         call('Native', row, [a, b]))
-}))
+}), f64)
 
 /** `>>` of two floats: the IR's `shr` of a word by a count in `[0, 31]`, the row `numberShiftRight` else. */
 export const shiftRightRow = bitRow('numberShiftRight', shr, int(0n, 31n))
@@ -291,9 +297,9 @@ export const xorRow = bitRow('numberXor', xor, word)
  * result may leave the words that the IR's own operators keep; `~a` is
  * the row `numberXor` of `a` and `-1`.
  *
- * @type {(row: string) => (xs: readonly Term[]) => Result<Term, string>}
+ * @type {(row: string) => (xs: readonly Term[]) => _LoweredTerm}
  */
-export const nativeRow = row => xs => ok(call('Native', row, xs.length === 1 ? [xs[0], lit(f64, -1)] : [xs[0], xs[1]]))
+export const nativeRow = row => xs => okTyped(call('Native', row, xs.length === 1 ? [xs[0], lit(f64, -1)] : [xs[0], xs[1]]), f64)
 
 /** `a << b` of floats, bound once. */
 export const shiftLeftRow = nativeRow('numberShiftLeft')
@@ -304,7 +310,7 @@ export const unsignedShiftRightRow = nativeRow('numberUnsignedShiftRight')
 /** `~a` of a float, bound once. */
 export const bitwiseNotRow = nativeRow('numberXor')
 
-/** The operator of the IR of two operands, lowered in their order. @type {(f: (a: Term, b: Term) => Term) => (xs: readonly Term[]) => Result<Term, string>} */
+/** The operator of the IR of two operands, lowered in their order. @type {(f: (a: Term, b: Term) => Term) => (xs: readonly Term[]) => _LoweredTerm} */
 export const inOrder = f => xs => ok(f(xs[0], xs[1]))
 
 /**

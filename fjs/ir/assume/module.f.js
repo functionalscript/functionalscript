@@ -32,7 +32,7 @@
  */
 
 import { at, fromEntries } from '../../types/ordered_map/module.f.js'
-import { testsKind } from '../check/order/module.f.js'
+import { testsKind } from '../facts/module.f.js'
 import { mapTyped } from '../module.f.js'
 import { done, settleSplit, splitMap } from '../split/module.f.js'
 

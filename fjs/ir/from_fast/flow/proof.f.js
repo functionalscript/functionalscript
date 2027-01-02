@@ -20,7 +20,7 @@ import { error, ok } from '../../../types/result/module.f.js'
 import { any, l0, string } from '../../l0/module.f.js'
 import { native } from '../../native/module.f.js'
 import { block, bool, br, call, constant, f64, f64c, false_, field, get, if_, let_, lit, loop, make, match, next, not, only, product, signature, true_, u } from '../../module.f.js'
-import { aligned, alignedTyped, calledOf, choiceOf, condition, conditional, count, completes, depthAt, exitTerm, framedRecord, holding, left, leftOf, loopTerm, loose, mayThrow, meaning, nameOf, nullishIs, outOf, recordsIn, stringIs, typeIn, unwrapped } from './module.f.js'
+import { aligned, alignedTyped, boxedCall, calledOf, choiceOf, condition, conditional, conditionTyped, count, completes, depthAt, exitTerm, framedRecord, holding, joinHints, left, leftOf, loopTerm, loose, mayThrow, meaning, nameOf, nullishIs, outOf, recordsIn, stringIs, typeIn, unwrapped } from './module.f.js'
 import { okDeep, okTyped, typeHint } from '../scope/module.f.js'
 import { proof as lowering } from '../proof.f.js'
 import { over, proof as programs } from '../program.proof.f.js'
@@ -195,6 +195,10 @@ export const proof = {
         const object = conditional(linked, flag, make([]), get('#1'))
         assertEq(object[0], 'ok')
         assertStructurallySame(typeHint(object), any)
+        // an arm whose every end leaves makes no value, no object either: the `if` is of the other arm's type
+        const leaves = if_(flag, br('out', true_), br('out', false_))
+        const labelled = { ...linked, ir: { ...linked.ir, labels: [/** @type {const} */ (['out', ['block', bool]])] } }
+        assertStructurallySame(conditional(labelled, flag, leaves, get('#2')), okTyped(if_(flag, leaves, get('#2')), only(any, 'number')))
         // an arm that the checker does not find, and a condition that is no bool: the `if` with no type
         assertStructurallySame(conditional(linked, flag, get('nope'), get('#1')), ok(if_(flag, get('nope'), get('#1'))))
         assertStructurallySame(conditional(linked, get('#3'), get('#1'), get('#1')), ok(if_(get('#3'), get('#1'), get('#1'))))
@@ -205,9 +209,28 @@ export const proof = {
         const truthy = { ...trusted, ir: { ...linked.ir, functions: [...linked.ir.functions, ['l1.toBoolean', signature([['a', any]], bool)]] } }
         assertStructurallySame(condition(truthy, get('nope'), bool), get('nope'))
         assertStructurallySame(condition(truthy, get('nope'), f64), call('self', 'l1.toBoolean', [call('Any', 'from_f64', [get('nope')])]))
+        // a condition goes with its type, and with none where the checker finds none
+        assertStructurallySame(conditionTyped(truthy, get('#3')), okTyped(call('self', 'l1.toBoolean', [call('Any', 'from_f64', [get('#3')])]), bool))
+        assertStructurallySame(conditionTyped(linked, get('#3')), okTyped(get('#3'), f64))
+        assertStructurallySame(conditionTyped(linked, get('nope')), ok(get('nope')))
         // the arms of a choice bring their types
         const chosen = choiceOf(lowersTo(flag), trusted, 0, () => okTyped(get('nope'), f64), () => okTyped(get('#1'), any))
         assertStructurallySame(chosen, boxed)
+    },
+    // Arms of known types join as the checker joins them; one of no known type leaves the `match` with none.
+    joinHints: () => {
+        assertStructurallySame(joinHints(linked, [only(any, 'number'), only(any, 'string')]), only(any, 'number', 'string'))
+        assertEq(joinHints(linked, [any, undefined]), null)
+        assertEq(joinHints(linked, [any, f64]), null)
+    },
+    // A call is of the type that the signature says where each argument is of its parameter's: else it has none, and the checker refuses it.
+    boxedCall: () => {
+        const box = call('Any', 'from_f64', [get('#3')])
+        assertStructurallySame(boxedCall(linked, 'l1.strictEquals', [get('#1'), get('#3')]), okTyped(call('self', 'l1.strictEquals', [get('#1'), box]), bool))
+        assertStructurallySame(boxedCall(trusted, 'l1.strictEquals', [get('#1'), get('nope')], [undefined, ok(any)]), okTyped(call('self', 'l1.strictEquals', [get('#1'), get('nope')]), bool))
+        assertStructurallySame(boxedCall(linked, 'l1.strictEquals', [get('#1')]), ok(call('self', 'l1.strictEquals', [get('#1')])))
+        assertStructurallySame(boxedCall(linked, 'l1.strictEquals', [get('#1'), get('nope')]), ok(call('self', 'l1.strictEquals', [get('#1'), get('nope')])))
+        assertStructurallySame(boxedCall(linked, 'l1.strictEquals', [get('#1'), get('#4')]), ok(call('self', 'l1.strictEquals', [get('#1'), get('#4')])))
     },
     // A term that no `br` leaves keeps the type that came with it; one that a `br` leaves is in the block of the label.
     leftOf: () => {
@@ -262,7 +285,7 @@ export const proof = {
         assertStructurallySame(loopTerm(lowersTo(get('#3')), () => named, linked, { target, parameters: [7], initial: [0], results: [], body: yields(0) }, unboxed), named)
         // an argument of a fixed code that is no value
         assertStructurallySame(calledOf({ ...linked, ir: { ...linked.ir, functions: [...linked.ir.functions, ['#f0', signature([['#self', any], ['#a0', any]], any)]] } },
-            ['code', '#f0', '#v0'], [get('nope')], () => ok(true_)), ok(true_))
+            ['code', '#f0', '#v0'], [get('nope')], [ok(get('nope'))], () => ok(true_)), ok(true_))
     },
     // A record literal that a `continue` gives, under a `let` whose value the checker does not find (as one that reads
     // a binder of an arm), stays as it is, for the checker to refuse.
@@ -333,8 +356,8 @@ export const proof = {
     },
     // Outside a program, a function of fixed code is called as its value: `slow`'s call.
     calledOf: () => {
-        assertStructurallySame(calledOf(scope, ['code', '#f0', '#v0'], [], () => ok(true_)), ok(true_))
-        assertStructurallySame(calledOf(scope, ['function', 'g', null], [true_], () => ok(true_)), ok(call('self', 'g', [true_])))
+        assertStructurallySame(calledOf(scope, ['code', '#f0', '#v0'], [], [], () => ok(true_)), ok(true_))
+        assertStructurallySame(calledOf(scope, ['function', 'g', null], [true_], [ok(true_)], () => ok(true_)), ok(call('self', 'g', [true_])))
     },
     meaning: () => {
         assertStructurallySame(meaning(scope, 1), ['local', '#1'])

@@ -5,7 +5,7 @@
 import { assert, assertEq, assertNotNullish } from '../../asserts/module.f.js'
 import { lookup } from '../../types/ordered_map/module.f.js'
 import { f64, product, sealed, signature, u } from '../module.f.js'
-import { definitionOf, holds, isCounted, moduleView, signatureOf, viewOf } from './module.f.js'
+import { definitionOf, holds, isCounted, kindOf, moduleView, signatureOf, viewOf } from './module.f.js'
 
 /** @type {SealedDef} */
 const any = { variants: ['number', 'string'], copy: ['number'], kind: 'kind', carrier: 'i64' }
@@ -40,6 +40,11 @@ export const proof = {
         assertEq(definitionOf(view, sealed('Host', 'any')), any)
         assertEq(definitionOf(view, sealed('Own', 'cell')).kind, 'tag')
         assertEq(definitionOf(view, sealed('Host', 'flag')), flag)
+    },
+    // The function that is a type's kind, by its name in the interface of the type.
+    kindOf: () => {
+        assertEq(kindOf(view, ['kind', 'Host', 'any', true]), 'kind')
+        assertEq(kindOf(view, ['kind', 'Own', 'cell', false]), 'tag')
     },
     // A function's signature, of the module's own or of an interface: the one that the module defines has only what its types name.
     signatureOf: () => {

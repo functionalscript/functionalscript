@@ -11,15 +11,15 @@
  */
 
 import { isGuard } from '../../../edag/to_fast/source/for_of/module.f.js'
-import { mapOk, ok } from '../../../types/result/module.f.js'
+import { ok } from '../../../types/result/module.f.js'
 import { typeOf } from '../../check/module.f.js'
 import { withLocals } from '../../check/scope/module.f.js'
 import { any, kinds } from '../../l0/module.f.js'
 import { get, match, only } from '../../module.f.js'
 import { show } from '../../print/module.f.js'
-import { bind, choiceOf, meaning } from '../flow/module.f.js'
+import { bind, choiceOf, joinHints, meaning } from '../flow/module.f.js'
 import { asAny, isFloat } from '../numbers/module.f.js'
-import { bindTerm, knowing, pure, refuse, standIn, standsFor, typeHint, withoutType } from '../scope/module.f.js'
+import { bindTerm, knowing, mapTyped, pure, refuse, standIn, standsFor, typeHint } from '../scope/module.f.js'
 import { localOf } from '../view/module.f.js'
 
 /**
@@ -91,8 +91,9 @@ export const guarded = (lowerValue, scope, receiver, first, step, what) => {
         const inner = standsFor(narrowed, id, ['local', binder])
         const body = lowerValue(inner, read)
         if (body[0] === 'error') { return body }
-        return mapOk(/** @type {(u: Term) => Term} */ (u => match(x, [[nullish, null, u], [others, binder, body[1]]])))(withoutType(none()))
-    })
+        const u = none()
+        return mapTyped(/** @type {(u: Term) => Term} */ (y => match(x, [[nullish, null, y], [others, binder, body[1]]])), joinHints(s, [typeHint(u), typeHint(body)]))(u)
+    }, typeHint(r))
 }
 
 /**
@@ -127,7 +128,7 @@ export const guardedMethod = (lowerValue, scope, receiver, name, items, step) =>
         const owns = name === 'at' ? ['||', isArray, isString] : name === 'charCodeAt' ? isString : isArray
         return choiceOf(lowerValue, inner, owns, u => lowerValue(u, read),
             u => guarded(lowerValue, u, ['.', ref, name], m => ['()', ['ref', m], items], step, '?.()'))
-    })
+    }, typeHint(r))
 }
 
 /**
