@@ -1,8 +1,8 @@
 # Module-Level Loops
 
-A plain [`while` loop](../../control-flow/loops/README.md) runs at its written
-position during module initialization. It can stand before or between named
-exports. Each exported constant keeps the value established by its declaration:
+[Loops](../../control-flow/loops/README.md) can execute during module
+initialization, including before or between named exports. Each exported constant
+retains the value established when it was declared:
 
 ```js
 let value = 0;
@@ -31,4 +31,4 @@ regardless of the order in which exports read their results.
 
 ## Reference
 
-- ECMA-262: [The `while` Statement](https://tc39.es/ecma262/#sec-while-statement)
+- ECMA-262: [Iteration Statements](https://tc39.es/ecma262/#sec-iteration-statements)
