@@ -92,34 +92,30 @@ must not duplicate their names.
 All imports must appear before other module statements
 ([module structure](../README.md)).
 
-## Specifiers
+## Module Specifiers
 
-The module specifier is a [string literal](../../values/strings/README.md),
-resolved by the declared host environment's module-resolution rules:
+A module specifier is a [string literal](../../values/strings/README.md) that
+starts with `./`, `../` or `/`:
 
-| Specifier | Resolves |
-|-----------|----------|
-| relative | against the importing module's identity |
-| bare | by the host's package or import-map rules; not supported yet by `fjs compile` |
+```js
+import a from "./a.f.js";          // relative to this module
+import b from "../lib/b.f.js";     // relative, one folder up
+import c from "/home/me/c.f.js";   // an absolute path
+import r from "./node_modules/functionalscript/fjs/types/ref_map/module.f.js"; // a package, by its path
+```
 
-### The Node Host Profile
+## Module Resolution
 
-The Node runner is the current supported host profile:
+Specifiers resolve as Node resolves file modules:
 
-- admitted file imports resolve against the importing file URL;
-- symlinks are canonicalized, and modules are reused by the resulting file URL
-  identity;
-- imports use portable URL-path spellings beginning with `./`, `../` or `/`, a
-  module of an installed package included:
-  `./node_modules/functionalscript/fjs/types/ref_map/module.f.js`;
-- encoded filename characters such as `%23` still work.
+- a specifier resolves against the importing module's file URL;
+- symlinks are resolved to their targets, and a module's identity is its resolved
+  file URL;
+- percent-encoded characters work: `"./d%23x.f.js"` loads the file `d#x.f.js`.
 
-This is the default Node file-module profile.
+## Module Format
 
-### Module Format
-
-The profile covers a module's resolution and identity, not yet its format. An
-import without the attribute is read by the module parser whatever the file it
+An import without the attribute is read by the module parser whatever the file it
 resolves to is called, as a root input is
 ([file types](../../command-line/file-types/README.md)):
 
@@ -129,8 +125,8 @@ resolves to is called, as a root input is
 | `.json` | JSON, with the attribute ([below](#json-imports)) |
 
 Node takes the format from the extension instead: it refuses `.txt` and loads
-`.cjs` as CommonJS, where `export` is a syntax error. So a module importing either
-compiles, although Node would not load it.
+`.cjs` as CommonJS. A module importing either compiles here, although Node would
+not load it.
 
 ## JSON Imports
 

@@ -51,7 +51,7 @@ import { empty } from './node_modules/functionalscript/fjs/types/ref_map/module.
 ```
 
 The path is relative because `fjs compile` does not read a package name yet
-([specifiers](../../modules/imports/README.md#specifiers)).
+([specifiers](../../modules/imports/README.md#module-specifiers)).
 
 ```ts
 type RefMapKey = object | Function

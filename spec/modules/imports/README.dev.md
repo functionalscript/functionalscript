@@ -36,6 +36,8 @@ Outside the Node profile:
 
 Not supported yet:
 
+- Bare specifiers, such as `"lodash"`, which a host resolves by its package or
+  import-map rules.
 - Namespace imports, string-literal export names, bare side-effect imports, and
   re-exports.
 - From JavaScript's attribute syntax: the key written as a string,
