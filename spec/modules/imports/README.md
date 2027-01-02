@@ -165,9 +165,6 @@ A JSON document has only a `default` export, and the import denotes the value
 `fjs compile` resolves imports and inlines them, so its output is one
 self-contained file that imports nothing.
 
-See
-<https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/import#default_import>.
-
 ## Reference
 
 - ECMA-262: [Imports](https://tc39.es/ecma262/#sec-imports)
