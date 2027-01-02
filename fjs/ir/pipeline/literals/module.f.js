@@ -27,7 +27,8 @@
  * @module
  *
  * @import { List } from '../../../types/list/types.ts'
- * @import { Checked, Sealed, Type, Typed } from '../../types.ts'
+ * @import { Checked, Sealed, Type } from '../../types.ts'
+ * @import { Fact } from '../../facts/types.ts'
  * @import { Literal, Literals, MakerOf } from './types.ts'
  */
 
@@ -36,7 +37,7 @@ import { concat } from '../../../types/list/module.f.js'
 import { toArray } from '../../../types/list/alt/module.f.js'
 import { at, fromEntries } from '../../../types/ordered_map/module.f.js'
 import { stringToList } from '../../../text/utf16/module.f.js'
-import { inside, interfacesOf } from '../../module.f.js'
+import { interfacesOf } from '../../module.f.js'
 
 /**
  * The key of a string literal: its type's module and name, and its
@@ -63,15 +64,9 @@ const wordOf = width => x => [0n, 1n, 2n, 3n, 4n, 5n, 6n, 7n].slice(0, width).ma
 /** The bytes of UTF-16 units, two each, low first. @type {(units: readonly number[]) => readonly number[]} */
 const bytesOf = units => units.flatMap(lowFirst(2))
 
-/** The string literals of a typed term, each with its type, as a list. @type {(x: Typed) => List<readonly [Type, string]>} */
-const written = ([type, t]) => t[0] === 'lit' && typeof t[2] === 'string'
-    ? [[type, t[2]]]
-    : inside(t).reduce((list, x) => concat(list)(written(x)), /** @type {List<readonly [Type, string]>} */ (null))
-
-/** The string literals of a checked module and their data segment. @type {(m: Checked) => Literals} */
-export const literalsIn = m => {
-    const all = toArray([...m.functions.map(([, f]) => f.body), ...m.constants.map(([, c]) => c.value)].reduce(
-        (list, x) => concat(list)(written(x)), /** @type {List<readonly [Type, string]>} */ (null)))
+/** The string literals of a checked module and their data segment, by the facts of its terms. @type {(m: Checked, facts: readonly Fact[]) => Literals} */
+export const literalsIn = (m, facts) => {
+    const all = facts.flatMap(f => f[0] === 'text' ? [/** @type {const} */ ([f[1], f[2]])] : [])
     const keys = all.map(([t, s]) => literalKey(t, s))
     // The first of each key: a later entry of the reversed list replaces an earlier one.
     const firsts = fromEntries(keys.map((k, j) => /** @type {const} */ ([k, j])).toReversed())

@@ -26,11 +26,13 @@
  * @import { Block } from '../../../js/ast/types.ts'
  * @import { Result } from '../../../types/result/types.ts'
  * @import { ConstantOf, Fn, Module, Param, SealedDef, Term, Type } from '../../types.ts'
+ * @import { NameFact } from '../../facts/types.ts'
  * @import { StringSet } from '../../../types/string_set/types.ts'
  * @import { _Pending } from './private.ts'
  */
 
 import { done, settleSplit, splitMap, splitOk } from '../../split/module.f.js'
+import { namesOf } from '../../facts/module.f.js'
 import { array, hostRename } from '../../l0/module.f.js'
 import { wholes } from '../../runtime/containers/module.f.js'
 import { generate } from '../../../types/array/module.f.js'
@@ -69,8 +71,11 @@ const renamed = linked => {
         : t)
 }
 
+/** The function or the constant of the module's own that a fact names. @type {(f: NameFact) => readonly string[]} */
+export const ownName = f => f[0] === 'code' ? [f[1]] : f[1] === 'self' ? [f[2]] : []
+
 /** The functions and constants of the module's own that a term calls or reads, by their names. @type {(t: Term) => readonly string[]} */
-export const uses = collect(t => t[0] === 'call' && t[1] === 'self' ? [t[2]] : t[0] === 'code' ? [t[1]] : t[0] === 'constant' && t[1] === 'self' ? [t[2]] : [])
+export const uses = t => namesOf(t).flatMap(ownName)
 
 /**
  * How one runtime module links into a program.
@@ -639,8 +644,7 @@ export const linkHeapSplit = heapModule => program => {
     // lacks the matching kind of member — a function call needs a
     // function, a constant read needs a constant.
     /** @type {(t: Term) => readonly (readonly ['call' | 'constant', string])[]} */
-    const heapUse = t => (t[0] === 'call' || t[0] === 'constant') && t[1] === 'Heap' ? [[t[0], t[2]]] : []
-    const heapUses = collect(heapUse)
+    const heapUses = t => namesOf(t).flatMap(f => f[0] !== 'code' && f[1] === 'Heap' ? [/** @type {const} */ ([f[0], f[2]])] : [])
     /** The program linked, of what each of its functions uses of the Heap. @type {(found: readonly (readonly (readonly ['call' | 'constant', string])[])[]) => Split<Result<Module, string>>} */
     const linkedWith = found => {
         const raw = [

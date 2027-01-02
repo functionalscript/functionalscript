@@ -1499,7 +1499,7 @@ const piecesOf = (ready, debug, linkage) => {
         ({ numbered, count }, x) => at(x)(numbered) === null ? { numbered: setReplace(x)(count)(numbered), count: count + 1 } : { numbered, count },
         { numbered: /** @type {OrderedMap<number>} */ (empty), count: 0 })
     const byType = literalsByType(literals.literals)
-    const effects = effectsOf(m, debug, name => lookup(name, known) !== null, ([type, t]) => t[0] === 'lit' && typeof t[2] === 'string' && assertNotNullish(literalOf(byType, type, t[2])).bits !== null)
+    const effects = effectsOf(m, ready.facts, debug, name => lookup(name, known) !== null, (type, text) => assertNotNullish(literalOf(byType, type, text)).bits !== null)
     const heads = m.functions.map(([name, f]) => `${everywhere(f) ? 'static inline ' : lookup(name, exported) !== null ? '' : linkage}${headOf(view, assertNotNullish(lookup(name, own)).symbol, f)}`)
     const prototypes = m.functions.map(([name, { inline }], k) => {
         const effect = at(name)(effects)

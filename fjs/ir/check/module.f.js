@@ -104,7 +104,6 @@
  * @import { OrderedMap } from '../../types/ordered_map/types.ts'
  * @import { InterfaceView, View } from '../view/types.ts'
  * @import { Split } from '../split/types.ts'
- * @import { Stack } from '../../types/stack_walk/types.ts'
  * @import { StringSet } from '../../types/string_set/types.ts'
  * @import { ArmOf, BlockLayout, Brand, Call, Checked, CheckedFn, Code, ConstantOf, FunctionOf, Int, Interface, Module, Param, Prepared, Product, Scope, Sealed, SealedDef, Signature, Term, Type, Typed } from '../types.ts'
  * @import { _CheckTerm, _Env, _Join, _Label } from './types.ts'
@@ -120,22 +119,23 @@ import {
 } from './refinement/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 import { at, empty, fromEntries, setReplace } from '../../types/ordered_map/module.f.js'
-import { contains, empty as noNames, fromValues, set } from '../../types/string_set/module.f.js'
+import { contains, fromValues } from '../../types/string_set/module.f.js'
 import { concat } from '../../types/list/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
-import { bool, brandOfName, brandWidth, collectTyped, definedBy, equal, fits, inside, int, interfacesOf, isCopy, isNever, isOwn, never, product, u, unit } from '../module.f.js'
+import { bool, brandOfName, brandWidth, collectTyped, definedBy, equal, fits, int, interfacesOf, isCopy, isNever, isOwn, never, product, u, unit } from '../module.f.js'
 import { quote, show } from '../print/module.f.js'
-import { moduleView, signatureOf, viewOf } from '../view/module.f.js'
+import { moduleView, viewOf } from '../view/module.f.js'
 import { done, settleSplit, splitMap, splitOk } from '../split/module.f.js'
 import { checkOwnedSplit } from './owned/module.f.js'
 import { count, isFloat, opType } from './operators/module.f.js'
-import { inOrder, kindCall, lateReads, unordered } from './order/module.f.js'
+import { moduleFacts } from '../facts/module.f.js'
+import { failing, givesCode, misplaced, uncoded } from './bodies/module.f.js'
+import { inOrder, lateReads, unordered } from './order/module.f.js'
 import { hostRename, memory, ref } from '../l0/module.f.js'
 import { shared as sharedIn, unbound as unboundIn } from './binding/module.f.js'
 import { misinlined } from './hints/module.f.js'
 import { shortBigintPack, stringPack } from './pack/module.f.js'
 import { undeclared, unfree, unowned, untestable } from './known/module.f.js'
-import { list, of as namesOf } from '../names/module.f.js'
 
 /** Locals of a function: names to types, without parameter modes. @type {(params: readonly Param[]) => OrderedMap<Type>} */
 const localsOf = params => fromEntries(params.map(([name, type]) => /** @type {const} */ ([name, type])))
@@ -1432,168 +1432,6 @@ const checkConstant = (view, constants, own, owned) => ([name, { type, value: e,
         : error(`${name}: the value is ${show(v[1][0])}, not ${show(type)}`)
 }
 
-// the effect
-
-/**
- * What a typed term does that may fail: `null` for each part of it that
- * may fail itself, by a `trap` that has no mark or by a call of a function
- * of an interface that may fail, and the name of the module's function for
- * each call of one.
- *
- * @type {(view: View, own: string | null) => (x: Typed) => readonly (string | null)[]}
- */
-const failures = (view, own) => collectTyped(([, t]) => {
-    if (t[0] === 'call') { return t[1] === 'self' ? [t[2]] : signatureOf(view, t[1], t[2]).fails === true ? [null] : [] }
-    // A `call_ref` of a known `code(f)` fails as `f` does; any other code value may fail.
-    if (t[0] === 'call_ref') { return [t[1][1][0] === 'code' ? t[1][1][1] : null] }
-    if (t[0] === 'trap') { return t[2] === undefined ? [null] : [] }
-    // A `match` that tests a tag calls its kind: the module's own, for a type that it defines.
-    const kind = kindCall(view, t)
-    return kind === null ? [] : kind[0] === own ? [kind[1]] : signatureOf(view, kind[0], kind[1]).fails === true ? [null] : []
-})
-
-/**
- * The functions of a module that may fail: those that may fail by
- * themselves, then each that calls one that may, found from the callee,
- * so that each pair of the two is read once. A function that calls itself
- * and nothing that may fail cannot.
- *
- * @type {(view: View, own: string | null, functions: readonly (readonly [string, FunctionOf<Typed>])[]) => StringSet}
- */
-const failing = (view, own, functions) => {
-    const itself = failures(view, own)
-    /** The functions that call each function. @type {OrderedMap<Stack<string>>} */
-    let callers = empty
-    /** @type {Stack<string>} */
-    let pending = null
-    for (const [f, { body }] of functions) {
-        const parts = itself(body)
-        const calls = parts.flatMap(x => x === null ? [] : [x])
-        // What a function calls says nothing where it fails by itself, and says it once however often it calls it.
-        if (calls.length !== parts.length) { pending = { top: f, rest: pending } }
-        else {
-            for (const g of list(namesOf(calls))) {
-                callers = setReplace(g)(/** @type {Stack<string>} */ ({ top: f, rest: at(g)(callers) }))(callers)
-            }
-        }
-    }
-    /** @type {StringSet} */
-    let found = noNames
-    while (pending !== null) {
-        const { top: f, rest } = pending
-        pending = rest
-        if (!contains(f)(found)) {
-            found = set(f)(found)
-            let next = at(f)(callers)
-            while (next !== null) {
-                pending = { top: next.top, rest: pending }
-                next = next.rest
-            }
-        }
-    }
-    return found
-}
-
-/**
- * Whether a function's mark makes it a hook's: `dup` and `drop` count on
- * bits, while `new` answers the bits of a new owner, which a `seal` takes.
- *
- * @type {(counts: Signature['counts']) => boolean}
- */
-const countsOnBits = counts => counts === 'dup' || counts === 'drop'
-
-/**
- * A call of a function that counts on bits, of the interfaces of `view`,
- * that a typed term makes where its value is not the term's own, or `null`:
- * such a call stands only as the last term of a hook, so that a `dup`
- * answers the bits that it gives and a `drop` gives one up at most once on
- * each path. The last term of a `let` is its body's, and of a `match` each
- * arm's.
- *
- * @type {(view: View) => (x: Typed, last: boolean) => string | null}
- */
-const misplaced = view => {
-    /** @type {(module: string, name: string) => boolean} */
-    const counting = (module, name) => module !== 'self' && countsOnBits(signatureOf(view, module, name).counts)
-    /** @type {(x: Typed, last: boolean) => string | null} */
-    const walk = ([, t], last) => {
-        switch (t[0]) {
-            case 'call': {
-                const inner = t[3].map(a => walk(a, false)).find(r => r !== null)
-                return inner !== undefined ? inner : !last && counting(t[1], t[2]) ? `${t[1]}.${t[2]}` : null
-            }
-            case 'let': { return walk(t[2], false) ?? walk(t[3], last) }
-            case 'op': case 'call_ref': {
-                const xs = t[0] === 'op' ? t[2] : [t[1], ...t[2]]
-                return xs.map(a => walk(a, false)).find(r => r !== null) ?? null
-            }
-            case 'make': { return t[1].map(([, a]) => walk(a, false)).find(r => r !== null) ?? null }
-            case 'field': { return walk(t[1], false) }
-            case 'variant': { return walk(t[3], false) }
-            case 'match': { return walk(t[1], false) ?? t[2].map(([, , body]) => walk(body, last)).find(r => r !== null) ?? null }
-            case 'block': { return walk(t[3], false) }
-            case 'loop': { return t[2].map(([, , a]) => walk(a, false)).find(r => r !== null) ?? walk(t[3], false) }
-            case 'br': { return walk(t[2], false) }
-            default: { return null }
-        }
-    }
-    return walk
-}
-
-/** The code types that a typed term keeps as an index with `code_bits`, each as often as it does. @type {(x: Typed) => readonly Type[]} */
-const keptCodes = collectTyped(([, t]) => t[0] === 'op' && t[1] === 'code_bits' ? [t[2][0][0]] : [])
-
-/** The code types that a typed term makes again with `code_at`, each as often as it does. @type {(x: Typed) => readonly Type[]} */
-const madeCodes = collectTyped(([type, t]) => t[0] === 'op' && t[1] === 'code_at' ? [type] : [])
-
-/** Whether a function of an interface that a module imports answers a code. @type {(imports: readonly (readonly [string, Interface])[]) => boolean} */
-const answersCode = imports => imports.some(([, { functions }]) => functions.some(([, { result }]) => result[0] === 'code'))
-
-/** Whether an interface that a module imports gives it a code: a function that answers one, or a constant of a code type. @type {(imports: readonly (readonly [string, Interface])[]) => boolean} */
-const givesCode = imports => answersCode(imports) || imports.some(([, { constants }]) => (constants ?? []).some(([, t]) => t[0] === 'code'))
-
-/**
- * Whether a typed term makes a code with `code_at` anywhere but as the callee
- * of `call_ref` or an argument of an import, the places where `placed` says
- * it may be, and an import only while `kept` is false: while no import that
- * the module calls answers a code. Elsewhere it could reach `code_bits`,
- * which would then keep the very type that it makes as the module's own:
- * directly, through a function of the module, or through an import, which
- * may keep what it takes and answer it later.
- *
- * @type {(kept: boolean) => (x: Typed, placed: boolean) => boolean}
- */
-const strayCodeAt = kept => {
-    /** @type {(x: Typed, placed: boolean) => boolean} */
-    const stray = ([, t], placed) =>
-        t[0] === 'op' && t[1] === 'code_at' && !placed
-        || (t[0] === 'call_ref' ? stray(t[1], true) || t[2].some(x => stray(x, false))
-            : t[0] === 'call' && t[1] !== 'self' ? t[3].some(x => stray(x, !kept))
-            : inside(t).some(x => stray(x, false)))
-    return stray
-}
-
-/**
- * Why a module may not make the code types that it makes with `code_at`, or
- * `null` where it may: each is the very type of a code value that the module
- * keeps as its index with `code_bits`, and each code that `code_at` makes is
- * called with `call_ref` or, while no import answers a code, given to an
- * import, so that no `code_bits` keeps it. `call_indirect` checks only the WASM signature, which tells no `f64c`
- * from an `f64`, no owned parameter from a borrowed one and no sealed type
- * from another of its carrier, so the IR type that an index makes again is
- * the one it was kept as.
- *
- * @type {(imports: readonly (readonly [string, Interface])[], terms: readonly Typed[]) => string | null}
- */
-const uncoded = (imports, terms) => {
-    const answers = answersCode(imports)
-    const kept = terms.flatMap(keptCodes)
-    const stray = terms.flatMap(madeCodes).find(t => !kept.some(k => equal(k, t)))
-    return stray !== undefined ? `code_at of ${show(stray)}: the module keeps no code value of that type as its index with code_bits, and code_at makes only such a type`
-        : terms.some(x => strayCodeAt(answers)(x, false)) ? 'code_at: a code that code_at makes is only called with call_ref or given to an import while no import answers a code, so that no code_bits keeps its type'
-        : null
-}
-
 /** A function's effect, written beside it. @type {(fails: StringSet) => (entry: readonly [string, FunctionOf<Typed>]) => readonly [string, CheckedFn]} */
 const withEffect = fails => ([name, f]) => [name, { ...f, fails: contains(name)(fails) }]
 
@@ -1668,11 +1506,15 @@ const misslotted = (m, own) => {
 const checkWhole = (m, { view, constants, own, owned }, typed) => {
     const values = okList((m.constants ?? []).map(checkConstant(view, constants, own, owned)))
     if (values[0] === 'error') { return values }
-    const late = unordered(view, own, givesCode(m.imports), values[1], typed)
+    const facts = moduleFacts({ functions: typed, constants: values[1] })
+    const late = unordered(view, own, givesCode(m.imports), values[1], facts)
     if (late !== null) { return error(late) }
-    const forged = uncoded(m.imports, [...values[1].map(([, { value }]) => value), ...typed.map(([, { body }]) => body)])
+    const forged = uncoded(m.imports, [
+        ...values[1].map(([, { value }], j) => /** @type {const} */ ([value, facts.constants[Number(j)][1]])),
+        ...typed.map(([, { body }], j) => /** @type {const} */ ([body, facts.functions[Number(j)][1]])),
+    ])
     if (forged !== null) { return error(forged) }
-    const fails = failing(view, own, typed)
+    const fails = failing(view, own, facts.functions)
     // The pass writes the hooks after the effects are inferred, so a hook that may fail would be a failure that no function declares.
     const failingHook = own === null ? undefined : assertNotNullish(m.defines).types
         .flatMap(([type, { dup, drop }]) => [['dup', type, dup], ['drop', type, drop]])
@@ -1786,7 +1628,7 @@ const lateConstantsSplit = m => {
     const declared = m.constants ?? []
     return splitOk(({ constants, functions }) => {
         const guarded = constants.map(([k, c], j) => /** @type {const} */ ([k, declared[Number(j)][1].guarded === true ? c : { type: c.type, value: c.value }]))
-        const reads = lateReads(moduleView(m), definedBy(m), givesCode(m.imports), guarded, functions)
+        const reads = lateReads(moduleView(m), definedBy(m), givesCode(m.imports), guarded, moduleFacts({ functions, constants: guarded }))
         return done(ok(reads.map(([, c]) => c)))
     }, checkStageSplit({ ...m, constants: declared.map(([k, c]) => /** @type {const} */ ([k, { ...c, guarded: true }])) }, false))
 }

@@ -4,13 +4,16 @@ import { assertEq, assertOk } from '../../../asserts/module.f.js'
 import { entries } from '../../../types/ordered_map/module.f.js'
 import { toArray } from '../../../types/list/alt/module.f.js'
 import { check } from '../../check/module.f.js'
+import { moduleFacts } from '../../facts/module.f.js'
 import { constant, fn, lit, match, sealed, signature, u } from '../../module.f.js'
 import { hosted, made, modules } from '../testlib.f.js'
 import { effectsOf } from './module.f.js'
 
 /** The marks of a module's functions, each as `name mark`, where C knows `known` of its constants, and each literal where `literal`. @type {(m: Module, debug: boolean, known: readonly string[], literal: boolean) => string} */
-const shown = (m, debug, known, literal) =>
-    toArray(entries(effectsOf(assertOk(check(m)), debug, k => known.includes(k), () => literal))).map(([k, v]) => `${k} ${v}`).join()
+const shown = (m, debug, known, literal) => {
+    const checked = assertOk(check(m))
+    return toArray(entries(effectsOf(checked, moduleFacts(checked), debug, k => known.includes(k), () => literal))).map(([k, v]) => `${k} ${v}`).join()
+}
 
 /** The functions of `hinted` that only compute, but those that read a constant. */
 const computing = /** @type {const} */ (['from0 const', 'from48 const', 'from63 const', 'hole const', 'in32 const', 'kindOf const'])

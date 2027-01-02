@@ -47,6 +47,7 @@
 import { error, ok, okThen } from '../../types/result/module.f.js'
 import { assumeSplit } from '../assume/module.f.js'
 import { checkSplit } from '../check/module.f.js'
+import { allFacts, moduleFacts } from '../facts/module.f.js'
 import { inlineHooks } from '../inline/module.f.js'
 import { lifetimeSplit } from '../lifetime/module.f.js'
 import { done, settleSplit, splitThen } from '../split/module.f.js'
@@ -88,7 +89,11 @@ const named = (plain, typed) => [...plain.map(([stage]) => stage), 'check', ...t
 const chain = plain => profile => {
     const typed = typedOf(profile)
     const stages = named(plain, typed)
-    return { plain, check: ['check', checkSplit], typed, ready: ['ready', module => done(ok({ profile, stages, module, literals: literalsIn(module), codes: codesIn(module) }))] }
+    return { plain, check: ['check', checkSplit], typed, ready: ['ready', module => {
+        const facts = moduleFacts(module)
+        const all = allFacts(facts)
+        return done(ok({ profile, stages, module, facts, literals: literalsIn(module, all), codes: codesIn(module, all) }))
+    }] }
 }
 
 /** A step whose parts are computed one after the other. @type {<A, B>(step: readonly [string, (m: A) => Split<Result<B, string>>]) => readonly [string, (m: A) => Result<B, string>]} */
