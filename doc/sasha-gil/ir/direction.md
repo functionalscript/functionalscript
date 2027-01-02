@@ -8,8 +8,8 @@ language specification or approval of a particular implementation.
 Code IR is intended to be a general-purpose, typed, low-level intermediate
 representation. It retains precise information about values and their
 use while allowing a backend to choose a concrete machine representation.
-FunctionalScript is its first major application; WebAssembly is its
-current compilation target.
+FunctionalScript is its first major application; WebAssembly and C are
+its implemented compilation targets.
 
 Functional languages are a useful source of requirements, not a boundary
 on the languages the IR should serve. A PureScript backend is an example
@@ -81,7 +81,8 @@ The [no-Rust roadmap](./no-rust.md) established the runtime-in-IR direction.
 Production host stabilization and closure of its remaining tasks precede
 further runtime migration. Running programs without Rust WASM is distinct
 from compiling and running the full FJS compiler through the IR/WASM path;
-the latter is not yet demonstrated.
+the latter was not yet demonstrated at that date. See the dated status in
+[README.md](./README.md#current-priorities-2026-12-28) for later milestones.
 
 **Near term (B):** remove source-language encoding knowledge from generic
 IR checking without weakening provenance or ownership guarantees. Enable
@@ -107,8 +108,10 @@ must not gain an unchecked cast or public carrier projection. Retain sealed
 types, match and lifetime; defer first-class packed/encoded types until an
 executable witness requires them. The exact contract, privacy mechanism,
 verification obligation and production implementation remain open;
-there is no approval here to migrate production `Any` or weaken existing
-String/BigInt checks. Resource ownership and live-reference validation are
+this 2026-12-14 decision did not itself approve migrating production
+`Any`. The later, separate owner decision in
+[declared-shapes.md](./declared-shapes.md) supplies the route; it does not
+authorize weakening the ownership checks or skipping the steps 3–4 gates. Resource ownership and live-reference validation are
 separate from word classification.
 
 See [abstract value construction](../../../fjs/ir/todo/abstract-value-construction.md),
@@ -141,8 +144,9 @@ directions remain: independent provider and non-memory resource
 witnesses constrain any generic composition contract. The
 [formal verification plan](./formal-verification.md) gains a concrete
 first consumer: shared executable semantics as the baseline against
-which lowering specializations are justified. Current task order is
-in [coordination](./after-step-7.md#current-priorities-2026-12-18).
+which lowering specializations are justified. The 2026-12-18 task order is
+in [coordination](./after-step-7.md#current-priorities-2026-12-18); see
+[the index](./README.md#current-priorities-2026-12-28) for the newer status.
 
 ## Reader's guide
 

@@ -90,6 +90,17 @@ export const proof = /** @type {const} */ ({
             assertEq(method(receiver, 'toString', [coercible], () => failure, undefined), failure)
         }
     },
+    // An integer above 2 ** 53 is exact, where Node's own digits are not. A fraction is refused.
+    radix: () => {
+        check(1e21, 'toString', [36], '5v1j4f4ds79m9s')
+        check(1e21, 'toString', [7], '5135235413265003022550266')
+        check(-(2 ** 60), 'toString', [2], `-1${'0'.repeat(60)}`)
+        check(-0, 'toString', [2], '0')
+        check(0.1, 'toString', [10], '0.1')
+        check(NaN, 'toString', [2], 'NaN')
+        check(-Infinity, 'toString', [36], '-Infinity')
+        for (const receiver of [0.1, 1.5, -5e-324]) { for (const radix of [2, 3, 36]) { refuses(receiver, 'toString', [radix]) } }
+    },
     numberFormatting: () => {
         check(1.25, 'toFixed', [1], '1.3')
         check(1.25, 'toFixed', [], '1')

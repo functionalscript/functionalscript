@@ -132,6 +132,9 @@ const load = (heapModule, arrayModule, stringModule) => {
         readonly arrayIndexOf: (a: bigint, x: bigint, from: number) => number
         readonly ir_object: (b: bigint) => bigint
         readonly join: (parts: bigint, separator: bigint) => bigint
+        readonly big_alloc: (n: number) => bigint
+        readonly big_finish: (b: bigint, sign: number, n: number) => bigint
+        readonly host_big_limbs: (b: bigint) => number
     }} */ (/** @type {unknown} */ (new WebAssembly.Instance(arrayModule, imports).exports))
     const concat = /** @type {(x: bigint, y: bigint) => bigint} */ (strings.concat)
     const length = /** @type {(x: bigint) => number} */ (strings.length)
@@ -189,6 +192,26 @@ const steps = (heapModule, arrayModule, stringModule, trusting) => {
         a.forget(first)
         return s
     }
+    // Finishing an allocated limb buffer consumes its owner even when it becomes an immediate.
+    clean(() => {
+        const before = live?.()
+        for (const sign of [0, 1]) {
+            for (const [limbs, result] of /** @type {const} */ ([
+                [[0], 0x7FF0_0000_0000_0001n],
+                [[0, 0, 0], 0x7FF0_0000_0000_0001n],
+                [[1, 0, 0], sign === 0 ? 0x7FF0_0000_0000_0003n : 0xFFF0_0000_0000_0003n],
+                [[0xFFFF_FFFF, 0x7_FFFF, 0], sign === 0 ? 0x7FFF_FFFF_FFFF_FFFFn : 0xFFFF_FFFF_FFFF_FFFFn],
+            ])) {
+                const b = a.big_alloc(limbs.length)
+                assertEq(live?.(), before === undefined ? undefined : before + 1)
+                const at = a.host_big_limbs(b)
+                const view = new DataView(memory.buffer)
+                limbs.forEach((v, k) => view.setUint32(at + 4 * k, v, true))
+                assertEq(BigInt.asUintN(64, a.big_finish(b, sign, limbs.length)), result)
+                assertEq(live?.(), before)
+            }
+        }
+    })
     // an empty array, of kind 6, of an IR array's box
     clean(() => {
         const e = arrayOf(0, [])

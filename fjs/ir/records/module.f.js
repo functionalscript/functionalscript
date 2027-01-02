@@ -74,8 +74,9 @@
  * @import { List } from '../../types/list/types.ts'
  * @import { Entry, OrderedMap } from '../../types/ordered_map/types.ts'
  * @import { StringSet } from '../../types/string_set/types.ts'
+ * @import { Split } from '../split/types.ts'
  * @import { Fn, Match, Module, Term, Type } from '../types.ts'
- * @import { _Env, _Fact, _Label, _Local, _Site, _Source, _Split } from './private.ts'
+ * @import { _Env, _Fact, _Label, _Local, _Reads, _Site, _Source, _Split } from './private.ts'
  */
 
 import { assertNotNullish } from '../../asserts/module.f.js'
@@ -83,8 +84,8 @@ import { toArray } from '../../types/list/alt/module.f.js'
 import { concat, map, reverse } from '../../types/list/module.f.js'
 import { at, entries, fromEntries, setReplace } from '../../types/ordered_map/module.f.js'
 import { contains, empty as noNames, fromValues as stringSet, set as add, values as names } from '../../types/string_set/module.f.js'
-import { any } from '../l0/module.f.js'
-import { collect, freshName } from '../module.f.js'
+import { binders, collect, freshName, someTerm } from '../module.f.js'
+import { done, settleSplit, splitMap } from '../split/module.f.js'
 
 /** @type {_Env} */
 const top = { locals: [], labels: [] }
@@ -215,12 +216,14 @@ const freshWiden = taken => freshName(x => !taken.includes(x), k => `W${'_'.repe
  * `fullAny` (parameters of full `any`) is not wrapped. `settled` records
  * every new label so later rounds peel only that ownership.
  *
- * @type {(taken: readonly string[], fullAny: readonly string[]) => (t: Term) => Term}
+ * `dynamic` is that type, the one that `get` answers.
+ *
+ * @type {(dynamic: Type, taken: readonly string[], fullAny: readonly string[]) => (t: Term) => Term}
  */
-const asGet = (taken, fullAny) => t => {
+const asGet = (dynamic, taken, fullAny) => t => {
     if (t[0] === 'block' && isFullAny(t[2])) { return t }
     if (t[0] === 'get' && fullAny.includes(t[1])) { return t }
-    return /** @type {Term} */ (['block', freshWiden([...taken, ...labelsOf(t)]), any, t])
+    return /** @type {Term} */ (['block', freshWiden([...taken, ...labelsOf(t)]), dynamic, t])
 }
 
 /**
@@ -238,11 +241,8 @@ const movable = widens => values => values.filter(x => {
 /** A key or a name as a part of a new name: `\\`, `.` and `/` escaped. @type {(k: string) => string} */
 const escape = k => k.replaceAll('\\', '\\\\').replaceAll('.', '\\.').replaceAll('/', '\\/')
 
-/** The names that a term binds. @type {(t: Term) => readonly string[]} */
-const binders = collect(t => t[0] === 'let' ? [t[1]]
-    : t[0] === 'loop' ? t[2].map(([k]) => k)
-    : t[0] === 'match' ? t[2].flatMap(([, binder]) => binder === null ? [] : [binder])
-    : [])
+/** The names of the locals that a term binds. @type {(t: Term) => readonly string[]} */
+const bound = collect(binders)
 
 /** The keys of an object. @type {(site: _Site) => readonly string[]} */
 const keysOf = site => site.map(([k]) => k)
@@ -385,6 +385,30 @@ const sourceText = s => s[0] === 'opaque' ? s[0] : `${s[0]}:${s[1]}`
  * @type {(f: _Fact) => boolean}
  */
 const offered = f => f[0] === 'def' ? f[2][0] === 'site' : f[0] === 'read' && f[3].some(s => s[0] === 'site')
+
+/** Whether a term's value may be an object that it builds: at the end of a chain of `let`s, of an arm, of a loop or of a `block`. @type {(t: Term) => boolean} */
+const mayEnd = t => chainOf(t) !== null
+    || (t[0] === 'let' || t[0] === 'loop' || t[0] === 'block' ? mayEnd(t[3]) : t[0] === 'match' && t[2].some(([, , x]) => mayEnd(x)))
+
+/**
+ * Whether a function's body may have a fact that is {@link offered}: a
+ * local that takes an object, or a read of one, where it is built. The
+ * terms alone tell, so a function with neither, as most that build objects
+ * are, is left before its facts are gathered.
+ *
+ * @type {(get: string) => (body: Term) => boolean}
+ */
+const mayOffer = get => someTerm(t => {
+    switch (t[0]) {
+        case 'let': { return mayEnd(t[2]) }
+        case 'loop': { return t[2].some(([, , x]) => mayEnd(x)) }
+        case 'br': { return t[2][0] === 'make' && t[2][1].some(([, x]) => mayEnd(x)) }
+        default: {
+            const read = readOf(get, t)
+            return read !== null && mayEnd(read[0])
+        }
+    }
+})
 
 /** The keys of a list, as one text, to compare. @type {(keys: readonly string[]) => string} */
 const keyText = keys => keys.map(k => `${k.length}:${k}`).join('')
@@ -553,9 +577,10 @@ const withValues = (t, values) => {
  * @typedef {readonly (readonly [string, string])[]} _Claimed
  * @typedef {readonly [_Claimed, boolean]} _ClaimSt
  *
- * @type {(get: string, split: _Split, existing: readonly string[], taken: readonly string[], widens: readonly string[], fullAny: readonly string[]) => (t: Term, path: string, env: _Env, key: string | null, st: _ClaimSt) => readonly [Term, _ClaimSt]}
+ * @type {(reads: _Reads, split: _Split, existing: readonly string[], taken: readonly string[], widens: readonly string[], fullAny: readonly string[]) => (t: Term, path: string, env: _Env, key: string | null, st: _ClaimSt) => readonly [Term, _ClaimSt]}
  */
-const rewrite = (get, split, existing, taken, widens, fullAny) => {
+const rewrite = (reads, split, existing, taken, widens, fullAny) => {
+    const [get, dynamic] = reads
     /** The keys of a local that the pass splits, by its path. @type {(id: string) => readonly string[] | null} */
     const keysAt = id => split.locals.find(([x]) => x === id)?.[1] ?? null
     /** Claim `n` as a binder from `origin`, or mark a collision. A spelling
@@ -574,7 +599,7 @@ const rewrite = (get, split, existing, taken, widens, fullAny) => {
         const n = part(name, key)
         return [n, claim(st, n, `${name}\u0000${key}`)]
     }
-    const toAny = asGet(taken, fullAny)
+    const toAny = asGet(dynamic, taken, fullAny)
     /** @type {(t: Term, path: string, env: _Env, key: string | null, st: _ClaimSt) => readonly [Term, _ClaimSt]} */
     const go = (t, path, env, key, st) => {
         /**
@@ -758,7 +783,7 @@ const rewrite = (get, split, existing, taken, widens, fullAny) => {
                     return moved(first, `${path}/f${j}`, e, k, (values, stV) => {
                         // parts already claimed for the body; reuse their spellings
                         const claimed = /** @type {readonly string[]} */ (claimedParams[Number(j)])
-                        const params2 = values.map(([key2, x], i) => /** @type {const} */ ([claimed[Number(i)], any, x]))
+                        const params2 = values.map(([key2, x], i) => /** @type {const} */ ([claimed[Number(i)], dynamic, x]))
                         return from(j + 1, e, [...done, ...params2], stV[1])
                     }, [stClaim[0], hit], [st[0], false])
                 }
@@ -861,9 +886,11 @@ const rewrite = (get, split, existing, taken, widens, fullAny) => {
  * where nothing is. `widens` are labels prior rounds of `settled` introduced
  * — only those blocks may be peeled to find a site.
  *
- * @type {(get: string, widens: readonly string[]) => (f: Fn) => Fn}
+ * @type {(reads: _Reads, widens: readonly string[]) => (f: Fn) => Fn}
  */
-const once = (get, widens) => f => {
+const once = (reads, widens) => f => {
+    const [get] = reads
+    if (!mayOffer(get)(f.body)) { return f }
     const env = f.params.reduce((e, [k]) => bind(e, [k, `param/${k}`, k]), top)
     // what the function answers leaves it
     const [from, inner] = facts(get, widens)(f.body, 'f', env, true)
@@ -872,12 +899,12 @@ const once = (get, widens) => f => {
     const params = f.params.map(([k]) => /** @type {_Fact} */ (['local', `param/${k}`, 'other']))
     const split = solve([...params, ...fs, ...from.map(s => /** @type {_Fact} */ (['escape', s]))])
     if (split.locals.length === 0 && split.reads.length === 0) { return f }
-    const existing = [...f.params.map(([k]) => k), ...binders(f.body)]
+    const existing = [...f.params.map(([k]) => k), ...bound(f.body)]
     // `return` is always open; each wrap also avoids labels inside its term
     const taken = [...labelsOf(f.body), 'return']
     // parameters of full `any` already answer get; do not wrap their gets
     const fullAny = f.params.filter(([, ty]) => isFullAny(ty)).map(([k]) => k)
-    const [body, [, hit]] = rewrite(get, split, existing, taken, widens, fullAny)(f.body, 'f', env, null, [[], false])
+    const [body, [, hit]] = rewrite(reads, split, existing, taken, widens, fullAny)(f.body, 'f', env, null, [[], false])
     return hit ? f : { ...f, body }
 }
 
@@ -887,12 +914,12 @@ const once = (get, widens) => f => {
  * Labels that appear in the body only after a round are owned by the pass
  * for later peels (a round may introduce several when widens nest).
  *
- * @type {(get: string) => (f: Fn) => Fn}
+ * @type {(reads: _Reads) => (f: Fn) => Fn}
  */
-const settled = get => {
+const settled = reads => {
     /** @type {(f: Fn, widens: readonly string[]) => Fn} */
     const go = (f, widens) => {
-        const next = once(get, widens)(f)
+        const next = once(reads, widens)(f)
         if (next === f) { return f }
         const before = labelsOf(f.body)
         const introduced = labelsOf(next.body).filter((l, i, all) => !before.includes(l) && all.indexOf(l) === i)
@@ -903,12 +930,17 @@ const settled = get => {
 
 /**
  * The records pass of a module, where `get` names L1's `get` among its
- * functions: each function's body with the objects that it only reads back
- * split into locals.
+ * functions and `dynamic` is the type that it answers, a value of unknown
+ * kind: each function's body with the objects that it only reads back
+ * split into locals. The pass takes that type from who runs it, and so
+ * names no runtime's.
  *
- * @type {(get: string) => (m: Module) => Module}
+ * @type {(get: string, dynamic: Type) => (m: Module) => Split<Module>}
  */
-export const records = get => m => ({
-    ...m,
-    functions: m.functions.map(([name, f]) => /** @type {const} */ ([name, settled(get)(f)])),
-})
+export const recordsSplit = (get, dynamic) => {
+    const settledOf = settled([get, dynamic])
+    return m => splitMap(([name, f]) => /** @type {const} */ ([name, settledOf(f)]), m.functions, functions => done({ ...m, functions }))
+}
+
+/** {@link recordsSplit}, one part after another. @type {(get: string, dynamic: Type) => (m: Module) => Module} */
+export const records = (get, dynamic) => m => settleSplit(recordsSplit(get, dynamic)(m))

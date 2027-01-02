@@ -84,29 +84,31 @@ It may be read, passed and called, but not rebound. Existing imported or local
 encoder bindings and the percent library export use `encodeUriComponent`.
 Every other name joins that list before 2360 admits any of it.
 
-### Open questions
+### Decisions
 
-1. The list ages as ECMAScript grows. Pin it to an edition, or re-read §19
-   each time?
-2. Host globals — `console`, `process`, `require` — are not ECMAScript's and
-   differ per runtime. `WebAssembly` shows the line is not "ours versus the
-   host's" but whether the language may ever denote the name.
-3. `keywords` is the list the JavaScript tokenizer gives token kinds to, and
-   a global name must stay an `id` token there, so the globals want a list
-   of their own that the fold consults beside it.
+Our recommendation for 1.0. The language designer has not decided yet; the
+decision is to be linked here.
+
+1. **The list.** ECMAScript 2026's global object (ECMA-262 §19), the four
+   names finished for ECMAScript 2027 (`Temporal`, `SuppressedError`,
+   `DisposableStack` and `AsyncDisposableStack`), and `Intl` and `WebAssembly`,
+   which [2360](./2360-built-in.md) lists. Annex B's `escape` and `unescape`
+   are outside §19 and stay free: 26 modules here bind `escape`.
+2. **It does not grow in 1.x.** Reserving one more name refuses a module that
+   compiled. A global of a later edition can still be admitted: a module's own
+   binding shadows it, as in JavaScript, so no module changes its meaning.
+   Releasing a reserved name breaks nothing.
+3. **Host globals** (`console`, `process`, `require`, `fetch`) stay free: they
+   differ per runtime, and `fetch` is a name five modules here bind.
+4. **Two lists.** `reservedGlobals` holds what the language admits somewhere,
+   and `unadmittedGlobals` the rest. Binding either is `reserved word`. Reading
+   an unadmitted one stays `const not found`, as it names nothing here.
 
 ### Tasks
 
-- [ ] The list, from the sources above.
-- [ ] The refusal, in the fold, where `identifierOf` already answers
-      `reserved word` for a keyword.
-- [ ] Proofs: refused as a binding name and as a reference, accepted as a
-      key.
-- [ ] Rename the three `isFinite` bindings.
-- [ ] Cross-check the list against 2360's, so a name admitted there is one
-      no module could have bound.
-- [ ] `spec/README.md`: the rule it states for `NaN` and `Infinity`, one
-      list longer.
+- [x] The list, the refusal and its proofs. No module here needed a rename: the
+      three `isFinite` bindings were gone already.
+- [ ] The language designer's decision, linked above.
 
 ### Related
 

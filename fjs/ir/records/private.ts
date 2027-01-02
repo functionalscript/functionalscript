@@ -4,7 +4,7 @@
  * @module
  */
 
-import type { Term } from '../types.ts'
+import type { Term, Type } from '../types.ts'
 
 /**
  * Where a value comes from: an object that a function builds, by the path
@@ -61,3 +61,6 @@ export type _Split = {
 
 /** An object that a function builds: its keys and its values, in their order. */
 export type _Site = readonly (readonly [key: string, value: Term])[]
+
+/** What the pass knows of L1's `get`: its name among the module's functions, and the type that it answers. */
+export type _Reads = readonly [get: string, dynamic: Type]

@@ -23,7 +23,7 @@ import { computeSync, sha256 } from '../../crypto/sha2/module.f.js'
 import { byteArray } from '../../ebnf/byte/module.f.js'
 import { codePointListToString } from '../../text/utf16/module.f.js'
 import { isWholeBytesIn, length, tryU8ListToVecMsb, u8ListToVecChunksMsb, u8ListToVecMsb, u8ArrayMsb } from '../../types/bit_vec/module.f.js'
-import { write } from '../object/module.f.js'
+import { write, writeVecs } from '../object/module.f.js'
 
 /**
  * Reads an id from its hex spelling, or refuses it: a byte that is no hex
@@ -123,6 +123,9 @@ const chunkBytes = /** @type {const} */ (65_536)
  */
 const chunks = u8ListToVecChunksMsb(chunkBytes)
 
+/** The hash a repository of this width uses. @type {(oidBytes: OidBytes) => (list: List<Vec>) => Oid} */
+const hashOf = oidBytes => oidBytes === 20 ? computeSync(sha1) : computeSync(sha256)
+
 /**
  * The hash a repository of this width uses, over plain bytes and with no object
  * framing: SHA-1 at 20 bytes and SHA-256 at 32.
@@ -143,7 +146,7 @@ const chunks = u8ListToVecChunksMsb(chunkBytes)
  * @type {(oidBytes: OidBytes) => (bytes: Bytes) => Oid}
  */
 export const digestOf = oidBytes => {
-    const hash = oidBytes === 20 ? computeSync(sha1) : computeSync(sha256)
+    const hash = hashOf(oidBytes)
     return bytes => hash(chunks(bytes))
 }
 
@@ -165,6 +168,19 @@ export const digestOf = oidBytes => {
 export const of = oidBytes => {
     const hash = digestOf(oidBytes)
     return (type, payload) => hash(write(type, payload))
+}
+
+/**
+ * {@link of} for a payload that is in `Vec`s of whole bytes, which are hashed
+ * as they are.
+ *
+ * @throws If a `Vec` is not whole bytes, as `writeVecs` throws.
+ *
+ * @type {(oidBytes: OidBytes) => (type: ObjectType, payload: List<Vec>) => Oid}
+ */
+export const ofVecs = oidBytes => {
+    const hash = hashOf(oidBytes)
+    return (type, payload) => hash(writeVecs(type, payload))
 }
 
 /**

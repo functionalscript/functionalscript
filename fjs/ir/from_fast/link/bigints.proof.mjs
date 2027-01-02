@@ -61,6 +61,16 @@ const text = [
     'export const wrap = a => [a, a + a]',
     '/** @type {(a: any) => any} */',
     'export const zero = a => a - a',
+    '/** @type {() => any} */',
+    'export const literalZero = () => 0n',
+    '/** @type {() => any} */',
+    'export const literalNegZero = () => -0n',
+    '/** @type {(a: any) => any} */',
+    'export const convert = a => BigInt(a)',
+    '/** @type {(a: any, b: any) => any} */',
+    'export const xor = (a, b) => a ^ b',
+    '/** @type {(a: any) => any} */',
+    'export const not = a => ~a',
     '/** @type {(a: any, b: any, c: any) => any} */',
     'export const mul3 = (a, b, c) => a * b * c',
     '/** @type {(a: any, b: any) => any} */',
@@ -99,6 +109,8 @@ const text = [
     'export const strs = (u, a, b, c, d, k) => { const x = mk(u, a, b, c, d) * lift(u, k); return [String(x), String(-x), `${x}`] }',
     '/** @type {(a: any) => any} */',
     'export const str = a => [String(a), String(a + a - a)]',
+    '/** The text of `a` in a radix, and whether it is the string `t`. @type {(a: any, r: any, t: any) => any} */',
+    'export const radix = (a, r, t) => { const s = a.toString(r); return [s, s === t] }',
     '/** @type {(u: any, a: any, b: any, c: any, d: any, k: any) => any} */',
     'export const nums = (u, a, b, c, d, k) => { const x = mk(u, a, b, c, d) * lift(u, k); return [Number(x), Number(-x)] }',
     '/** @type {(u: any, a: any, b: any, c: any, d: any, e: any, f: any, g: any, h: any, s: any) => any} */',
@@ -222,6 +234,59 @@ export const proof = /** @type {const} */ ({
         }
         assertEq(threw, error.bigintTooLarge)
     },
+    // The decoder cannot distinguish the two zero words. Pin the representation before it reads the answer.
+    canonicalWords: () => {
+        const { h, exports, threw } = started(compiled)
+        assertEq(threw, undefined)
+        h.keep()
+        /** The specified word, independently of the production codec. @type {(v: bigint) => bigint} */
+        const word = v => v < 0n ? 0xFFF0_0000_0000_0001n | (-v << 1n) : 0x7FF0_0000_0000_0001n | (v << 1n)
+        for (const v of [0n, -0n, 1n, -1n, most, -most]) {
+            const b = h.own(v)
+            assertEq(BigInt.asUintN(64, b), word(v))
+            h.imports.drop(b)
+            const [boxes, release] = admitted(exports, h, [v])
+            assertEq(BigInt.asUintN(64, boxes[0]), word(v))
+            release()
+        }
+        for (const v of [most + 1n, -most - 1n]) {
+            const b = h.own(v)
+            assert((b & 0x7FF0_0000_0000_0001n) !== 0x7FF0_0000_0000_0001n)
+            h.imports.drop(b)
+            const [boxes, release] = admitted(exports, h, [v])
+            assert((boxes[0] & 0x7FF0_0000_0000_0001n) !== 0x7FF0_0000_0000_0001n)
+            assertEq(h.take(boxes[0]), v)
+            release()
+        }
+        /** @type {readonly (readonly [string, readonly unknown[], bigint])[]} */
+        const cases = [
+            ['literalZero', [], 0n], ['literalNegZero', [], 0n],
+            ['convert', [-0], 0n], ['convert', [' -0 '], 0n], ['convert', ['0x0'], 0n],
+            ['convert', ['1'], 1n], ['convert', ['-1'], -1n],
+            ['convert', [String(most)], most], ['convert', [String(-most)], -most],
+            ['add', [-3n, 3n], 0n], ['sub', [-1n, -1n], 0n],
+            ['mul', [0n, -4n], 0n], ['mul', [-4n, 0n], 0n], ['neg', [0n], 0n],
+            ['div', [-1n, 3n], 0n], ['rem', [-6n, 3n], 0n],
+            ['shr', [1n, 80n], 0n], ['band', [-1n, 0n], 0n],
+            ['xor', [-5n, -5n], 0n], ['not', [-1n], 0n],
+            ['add', [long, -long], 0n], ['sub', [-long, -long], 0n],
+            ['div', [-long, long * 2n], 0n], ['rem', [-long, long], 0n],
+            ['mul3', [most, most, 0n], 0n],
+            ['sub', [long + 1n, long], 1n], ['sub', [-long - 1n, -long], -1n],
+            ['sub', [most + 1n, 1n], most], ['add', [-most - 1n, 1n], -most],
+        ]
+        for (const [name, args, v] of cases) {
+            const f = /** @type {(...xs: readonly bigint[]) => bigint} */ (exports[name])
+            const [boxes, release] = admitted(exports, h, args)
+            const r = f(...boxes)
+            release()
+            assertEq(`${name}(${args.join(',')}): ${BigInt.asUintN(64, r).toString(16)}`,
+                `${name}(${args.join(',')}): ${word(v).toString(16)}`)
+            assertEq(h.take(r), v)
+            h.imports.drop(r)
+        }
+        assertEq(JSON.stringify(h.live()), '[]')
+    },
     // Each export answers what JavaScript answers, of short and of long operands, and leaves nothing behind.
     run: () => {
         const { data, scratch, entries } = layoutOf(compiled)
@@ -297,6 +362,17 @@ export const proof = /** @type {const} */ ({
         assertEq(run('less', long, 1), false)
         assertEq(run('less', 1n, 'x'), false)
         assertEq(run('num', long), Number(long))
+        // the text in each radix: about the digits' ends, of a short box and of a long string, of a limb and of a word,
+        // and of enough limbs that the chunks of radix 24, the shortest, outnumber them by the most
+        for (let r = 2; r <= 36; r += 1) {
+            const q = BigInt(r)
+            for (const a of [0n, 1n, q - 1n, q, q * q - 1n, q * q, q ** 7n, 2n ** 32n - 1n, 2n ** 32n, most, most + 1n, 2n ** 64n - 1n, 2n ** 64n, q ** 40n - 1n, q ** 40n, 2n ** 3000n / 7n]) {
+                for (const x of [a, -a]) {
+                    const t = x.toString(r)
+                    assertEq(JSON.stringify(run('radix', x, r, t)), JSON.stringify([t, true]))
+                }
+            }
+        }
         // a bigint against a number, exactly, and against a string that `StringToBigInt` reads, in the IR with no
         // Native row (no-Rust 7d4): each order of each pair is JavaScript's
         assertEq(WebAssembly.Module.imports(compiled).filter(i => i.name === 'bigintLess').length, 0)
@@ -618,6 +694,13 @@ export const proof = /** @type {const} */ ({
         }
         expectLongDiv0('longDiv0')
         expectLongDiv0('longRem0')
+        // After recovering from both long failures, the next cancellation still returns canonical raw zero.
+        const [x, y] = [h.own(-1n), h.own(1n)]
+        const r = /** @type {(x: bigint, y: bigint) => bigint} */ (exports.add)(x, y)
+        h.imports.drop(x)
+        h.imports.drop(y)
+        assertEq(BigInt.asUintN(64, r), 0x7FF0_0000_0000_0001n)
+        h.imports.drop(r)
         assertEq(JSON.stringify(h.live()), '[]')
     },
 })

@@ -1,20 +1,36 @@
 /**
- * D1 by bodies: the decisions of [D1](../module.f.js), found with each
- * function of FAST read once.
+ * D1: a value-flow analysis of normalized FAST that decides, for each
+ * object literal (an allocation site), whether a program may keep it an IR
+ * product, which has no identity, or must make it an object of `any` once,
+ * where the literal stands. The lowering then builds each literal that D1
+ * decides is an object as its object, and only adds such objects to what
+ * its own rules make.
  *
- * D1 reads the body of a function that the lowering inlines once for each
- * context in which it is called, and names every node by a string. Here a
- * body is read once, into a small graph of its own whose nodes are numbers
- * (a `Body`), and an instance of a function in a context is a frame: a
- * base number, and the body it shares with every other instance. A value
- * that can hold no literal of the module (a constant, an operator's
+ * The analysis is an inclusion-based points-to analysis, field-sensitive
+ * over the literals' fields and sensitive to the last `depth` calls that
+ * the lowering inlines (a call string): a function that the lowering
+ * inlines is analysed once for each context in which it is called, its
+ * literals sites of that context, as the lowering lowers it once for each
+ * call. With a depth of 0 every inlined function has one context. The
+ * bindings that a capture defines are of no context: what a function
+ * captures is read where it is defined, which a call string of its callers
+ * does not name. A function that the lowering does not inline (an export, a
+ * function that calls itself, a member of a group, a function used as a
+ * value) is a boundary of `any`: what it is given and what it gives are
+ * sinks and unknown values. A call that reaches a function which the
+ * lowering inlines elsewhere through another name of it, or from the frame
+ * of a function that a constant makes, is one of a value there
+ * (`valuedOf`): its arguments are sinks. An unknown value (`top`) never
+ * justifies a product.
+ *
+ * A body is read once, into a small graph of its own whose nodes are
+ * numbers (a `Body`), and an instance of a function in a context is a
+ * frame: a base number, and the body it shares with every other instance. A
+ * value that can hold no literal of the module (a constant, an operator's
  * result, a call of what is not inlined) has no node at all. The solver
  * walks the frames; an edge between two frames (an argument, a result, a
  * field of a literal made elsewhere, a capture) is made when the solver
  * needs it.
- *
- * The decisions are those of D1 for every literal; the reasons and the
- * paths of its report are not made here.
  *
  * @module
  *
@@ -22,8 +38,7 @@
  * @import { ById } from '../../../../js/ast/by_id/types.ts'
  * @import { IndexMap } from '../../../../types/index_map/types.ts'
  * @import { OrderedMap } from '../../../../types/ordered_map/types.ts'
- * @import { Kind } from '../types.ts'
- * @import { Body, BodyNode, Chain, Fact, Found, Frame, FrameNode, Known, Literal, Local, Names, Of, Pending, Read, Reader, Reading, Represented, Site, Solved, State, World } from './types.ts'
+ * @import { Body, BodyNode, Chain, Fact, Found, Frame, FrameNode, Kind, Known, Literal, Local, Names, Of, Pending, Read, Reader, Reading, Represented, Site, Solved, State, World } from './types.ts'
  */
 
 import { idEntry, idSet } from '../../../../js/ast/by_id/module.f.js'
@@ -131,7 +146,7 @@ const renames = x => !isObject(x) ? []
  *
  * @type {(module: Block) => readonly BindingId[]}
  */
-export const valuedOf = module => {
+const valuedOf = module => {
     const { statements, exit } = module
     const exported = (exit[0] === 'yield' ? exit[1] : [])
         .flatMap(v => v instanceof Array && v[0] === 'object' ? v[1].map(e => e[0] === '...' ? e[1] : e[2]) : [v])
@@ -203,7 +218,7 @@ const plain = -1
 const none = -2
 
 /** The kind of a field's value that a literal shows, or `unknown`. @type {(v: Value) => Kind} */
-export const kindOf = v => typeof v === 'number' ? 'number'
+const kindOf = v => typeof v === 'number' ? 'number'
     : typeof v === 'string' ? 'string'
     : typeof v === 'boolean' ? 'boolean'
     : typeof v === 'bigint' ? 'bigint'
@@ -666,7 +681,7 @@ const nothing = []
 const union = (a, b) => a.length === 0 ? b : sortedUnion(cmp)(a)(b)
 
 /** The values of `xs` that `old` does not hold: both are sorted. @type {<T extends number | string>(old: readonly T[], xs: readonly T[]) => readonly T[]} */
-export const newIn = (old, xs) => {
+const newIn = (old, xs) => {
     if (old.length === 0) { return xs }
     let found = null
     let i = 0
@@ -703,7 +718,7 @@ const edge = (st, frame, local, toFrame, toLocal) => {
 }
 
 /** The context of a call at `path` from `ctx`: its last `depth` calls. @type {(depth: number, ctx: string, path: string) => string} */
-export const calledFrom = (depth, ctx, path) => depth === 0 ? '' : depth === 1 ? path
+const calledFrom = (depth, ctx, path) => depth === 0 ? '' : depth === 1 ? path
     : [...(ctx === '' ? [] : ctx.split('|')), path].slice(-depth).join('|')
 
 /** The frame of a function in a context: a new one where the world has none, whose body is read where no frame has it yet. @type {(w: World, bodyOf: (f: FastFunction) => Body, names: Names, key: string, ctx: string) => readonly [Frame, World]} */
@@ -746,7 +761,7 @@ const loaded = (st, sites, frame, here, key, dst) => {
 }
 
 /** The bindings that a module exports by name. @type {(module: Block) => readonly BindingId[]} */
-export const exportsOf = ({ exit }) => {
+const exportsOf = ({ exit }) => {
     const v = exit[0] === 'yield' ? exit[1][0] : undefined
     const entries = v instanceof Array && v[0] === 'object' ? v[1] : []
     return entries.flatMap(x => x[0] === ':' && x[2] instanceof Array && x[2][0] === 'ref' ? [x[2][1]] : [])
@@ -853,7 +868,7 @@ export const solve = (module, depth, budget) => {
 // ── the decisions ─────────────────────────────────────────────────────────────
 
 /** How deep the fields that hold literals are followed: a deeper nest is incompatible. @type {number} */
-export const nestLimit = 4
+const nestLimit = 4
 
 /**
  * The literals, by their numbers, that must be objects of `any`: those
@@ -967,9 +982,8 @@ export const defaultDepth = 1
 export const defaultBudget = 50_000_000
 
 /**
- * D1's representation of each object literal of a module, as
- * [`represent`](../module.f.js) of D1 answers it: `of` and `relaxed` by a
- * literal's entries, and what was counted.
+ * D1's representation of each object literal of a module, `of` and
+ * `relaxed` by a literal's entries, and what was counted.
  *
  * @type {(module: Block, depth?: number, budget?: number) => Represented}
  */

@@ -9,7 +9,7 @@ import { pureError, pureOk } from '../../effects/module.f.js'
 import { error, ok } from '../../types/result/module.f.js'
 import { virtual, virtualAt, emptyState } from '../../effects/node/virtual/module.f.js'
 import { partialRun } from '../../effects/mock/module.f.js'
-import { nodeCommands } from '../../effects/node/module.f.js'
+import { ioError, nodeCommands } from '../../effects/node/module.f.js'
 import { u8ListToVecMsb } from '../../types/bit_vec/module.f.js'
 import { utf8 } from '../../text/module.f.js'
 import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
@@ -60,6 +60,23 @@ export const proof = {
         const [, missingHost] = partialRun(nodeCommands)({})(null)(_rootSource('main.f.js'))
         assertEq(missingHost[0], 'error')
         if (missingHost[0] === 'error') { assert(missingHost[1].message.startsWith('module resolution failed:')) }
+    },
+    // A name that leads nowhere is answered by what it names, not in the
+    // host's words, which hold the host's own path and system call.
+    notFound: () => {
+        const run = partialRun(nodeCommands)({
+            resolveFileModule: () => state => [state, error(ioError({ message: 'ENOENT: realpath', code: 'ENOENT' }))],
+        })(null)
+        assertStructurallySame(run(_rootSource('main.f.js'))[1], ['error', { message: 'file not found', metadata: null, path: 'main.f.js' }])
+        /** @type {readonly (readonly [string, string])[]} */
+        const cases = [
+            ['./dep.f.js', 'imported file not found: "./dep.f.js"; check the path, which is relative to this file'],
+            ['../a.b/dep', 'imported file not found: "../a.b/dep"; write the full file name with its extension, such as "../a.b/dep.f.js"'],
+            ['./dep/', 'imported file not found: "./dep/"; check the path, which is relative to this file'],
+        ]
+        for (const [specifier, message] of cases) {
+            assertStructurallySame(run(_importSources(source)([{ specifier, json: false, name: 'default' }]))[1], ['error', { message, metadata: null, path: 'main.f.js' }])
+        }
     },
     // A JSON document imported as a module is its value under `default`.
     jsonModule: () => {

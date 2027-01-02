@@ -50,7 +50,7 @@ export const proof = {
         assert(names(on).includes('any.array_append'))
         assert(names(on).includes('any.release_slots'))
         assert(!calls(on, 'Containers', 'begin_array'))
-        assert(names({ l0: programRuntime.l0, native: programRuntime.native, l1: programRuntime.l1 }).includes('any.array_begin'))
+        assert(names({ l0: programRuntime.l0, native: programRuntime.native, arrays: programRuntime.arrays, l1: programRuntime.l1 }).includes('any.array_begin'))
         assert(assertOk(over({}, text, on)).imports.every(([k]) => k !== 'Arrays'))
         // the debug build's Any that holds arrays checks each IR block's type
         assert(names({ ...on, debug: true }).includes('heap.type_of'))

@@ -17,6 +17,11 @@ FunctionalScript also guarantees that:
    except for explicitly specified semantic exceptions. This includes later
    observations through exported functions, not just the initial module value.
 
+There are two such exceptions: [function text](../function-text/README.md) and
+[object identity](../identity/README.md).
+[Differences from JavaScript](../differences/README.md) lists them together with
+what JavaScript itself leaves to the engine.
+
 ## Observable Results
 
 The observable result of a program is the serializable data it returns.

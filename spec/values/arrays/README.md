@@ -63,17 +63,18 @@ With `const a = [1]` in its place, it shares nothing.
 
 ### Outputs
 
-Inside a function body, the graph outputs keep a spread as written. A value
-written by any output is the array the spread made:
+The value outputs, and the code outputs for what is computed ahead of time, write
+the array the spread made: `[0, ...[1, 2]]` is `[0, 1, 2]`. A spread in an array
+that reads a function's argument is kept:
 
-| Output | What it writes |
-|--------|----------------|
-| `.js`, `.f.js` | in a function body, the spread, `[0, ...a]` |
-| EDAG | its `['...', exp]` item |
+| Output | `export default a => [0, ...a];` |
+|--------|----------------------------------|
+| `.js`, `.f.js` | the spread, `export default ($0)=>[0,...$0];` |
 | `.rs` | the spread |
+| EDAG | its `['...', exp]` item |
 
-Inside a function body, a constant spread is not folded, so `[...[1, 2]]` is a
-different graph from `[1, 2]`, as `1 + 1` is from `2`.
+EDAG is the program as written, so it keeps a constant spread too:
+`[...[1, 2]]` is a different graph from `[1, 2]`, as `1 + 1` is from `2`.
 
 ## Examples
 

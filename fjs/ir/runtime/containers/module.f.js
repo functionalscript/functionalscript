@@ -215,10 +215,12 @@ const freshObject = (cap, len, body) => freshOf(object, IR_OBJECT, objectType)(c
  * `body` of the length and the capacity of the block at `p`, each checked:
  * a capacity past {@link most} or a length past it is forged.
  *
- * @type {(p: Term, body: (len: Term, cap: Term) => Term) => Term}
+ * A function that reads two blocks gives the names of one a prefix `k`.
+ *
+ * @type {(p: Term, body: (len: Term, cap: Term) => Term, k?: string) => Term}
  */
-export const sizes = (p, body) => let_('word', memoryOf('load64', [p]), w =>
-    let_('cap', shr(w, n(32n)), cap => let_('len', and(w, n(0xFFFF_FFFFn)), len =>
+export const sizes = (p, body, k = '') => let_(`${k}word`, memoryOf('load64', [p]), w =>
+    let_(`${k}cap`, shr(w, n(32n)), cap => let_(`${k}len`, and(w, n(0xFFFF_FFFFn)), len =>
         if_(le(cap, n(most)), if_(le(len, cap), body(len, cap), assumed('not a value')), assumed('not a value')))))
 
 /** The capacity past `cap` that holds `need` items: the largest of twice `cap`, `need` and 4. @type {(cap: Term, need: Term) => Term} */
@@ -229,11 +231,11 @@ const grown = (cap, need) => let_('twice', shl(cap, n(1n)), d => let_('wide', if
 /**
  * The lengths of the arrays that a program makes whole, each by its
  * `array_of_k`, which takes the `k` items at once, and the numbers of
- * properties of the objects that it makes so by `object_of_k`: 1 to 4, which are all
- * but one in forty of the arrays of known length that the compiler's own
- * source makes.
+ * properties of the objects that it makes so by `object_of_k`: 1 to 8. All but
+ * one in forty of the arrays of known length that the compiler's own source
+ * makes have 4 items at most, and a node of a reference map's trie has 6.
  */
-export const wholes = /** @type {const} */ ([1, 2, 3, 4])
+export const wholes = /** @type {const} */ ([1, 2, 3, 4, 5, 6, 7, 8])
 
 /** The parameters of `array_of_k`: its `k` items, each owned. @type {(k: number) => readonly Param[]} */
 const itemsOf = k => wholes.slice(0, k).map(j => own(`v${j}`, any))
@@ -399,25 +401,32 @@ const functionsOf = (rep, block, holder) => [
                 let_('rest', call('self', 'release_items', [blockTerm(h), n(1n), nx]), rest =>
                     let_('freed', call('Heap', 'free', [h]), () => next('tree', [['head', rest]])))))))],
     ['array_begin', fn([['n', index]], array, k => if_(le(k, n(most)), fresh(k, n(0n), a => a), misuse('out of memory')))],
+    // The builder `b` with room for `more` items past its own: `b` itself where it has it, and else a new block that
+    // takes them over.
+    ['array_room', hint({ inline: 'never' }, fn([own('b', array), ['more', items]], array, (b, more) => let_('p', call('Heap', 'check', [block(unseal(b))]), p => sizes(p, (len, cap) =>
+        let_('need', add(len, more), need => if_(le(need, cap), b, let_('cap2', grown(cap, need), cap2 =>
+            if_(le(cap2, n(most)),
+                fresh(cap2, len, (c, q) =>
+                    let_('moved', memoryOf('copy', [past(q, n(8n)), past(p, n(8n)), shl(len, n(3n))]), () =>
+                        // the old block keeps no owner: its drop frees it alone
+                        let_('emptied', memoryOf('store32', [p, n(0n)]), () => c))),
+                misuse('out of memory')))))))))],
+    // A full builder grows in a function of its own, so that this one, which pushes, stays small.
     ['array_push', fn([own('b', array), own('v', any)], array, (b, v) => let_('p', call('Heap', 'check', [block(unseal(b))]), p => sizes(p, (len, cap) =>
         if_(lt(len, cap),
             let_('stored', call('self', 'store_owned', [slotOf(p, len), v]), () =>
                 let_('counted', memoryOf('store32', [p, add(len, n(1n))]), () => b)),
-            let_('need', add(len, n(1n)), need => let_('cap2', grown(cap, need), cap2 =>
-                if_(le(cap2, n(most)),
-                    fresh(cap2, need, (c, q) =>
-                        let_('moved', memoryOf('copy', [past(q, n(8n)), past(p, n(8n)), shl(len, n(3n))]), () =>
-                            let_('stored', call('self', 'store_owned', [slotOf(q, len), v]), () =>
-                                // the old block keeps no owner: its drop frees it alone
-                                let_('emptied', memoryOf('store32', [p, n(0n)]), () => c)))),
-                    misuse('out of memory'))))))))],
-    // The items of `a`, an array of the IR heap, each pushed in its order; any other value is misuse (S2).
+            call('self', 'array_push', [call('self', 'array_room', [b, n(1n)]), v])))))],
+    // The items of `a`, an array of the IR heap, put after those of `b` in their order, the length written once; any
+    // other value is misuse (S2).
     ['array_append', fn([own('b', array), ['a', array]], array, (b, a) => if_(isIrArrayTerm(unseal(a)),
         let_('pa', call('Heap', 'check', [block(unseal(a))]), pa => sizes(pa, alen =>
-            loop('item', [['j', items, n(0n)], ['acc', array, b]], (j, acc) => if_(lt(j, alen),
-                let_('loaded', call('self', 'load_dup', [slotOf(pa, j)]), x =>
-                    let_('pushed', call('self', 'array_push', [acc, x]), next_ => next('item', [['j', add(j, n(1n))], ['acc', next_]]))),
-                acc)))),
+            let_('roomy', call('self', 'array_room', [b, alen]), c =>
+                let_('pc', call('Heap', 'check', [block(unseal(c))]), pc => sizes(pc, len =>
+                    loop('item', [['j', items, n(0n)]], j => if_(lt(j, alen),
+                        let_('stored', call('self', 'store_owned', [slotOf(pc, add(len, j)), call('self', 'load_dup', [slotOf(pa, j)])]), () =>
+                            next('item', [['j', add(j, n(1n))]])),
+                        let_('counted', memoryOf('store32', [pc, add(len, alen)]), () => c))), 'b'))))),
         assumed('not a value')))],
     ['array_seal', fn([own('b', array)], array, b => b)],
     // An array of `k` items, made whole: a block of that capacity and length, and each item stored in its slot with no

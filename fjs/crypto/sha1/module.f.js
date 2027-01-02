@@ -41,32 +41,28 @@ const chunkLength = /** @type {const} */ (512n)
 /** The message length closes the last block, in this many bits. */
 const lengthLength = /** @type {const} */ (64n)
 
-/** @type {(d: bigint) => (n: bigint) => bigint} */
-const rotl = d => {
-    const r = wordLength - d
-    return n => (n << d | n >> r) & m
-}
+/**
+ * A 32-bit word rotated left, as a signed `number`: a sum of a few words,
+ * signed or not, is exact, so only what a round keeps is wrapped, by `>>> 0`.
+ *
+ * @type {(x: number, d: number) => number}
+ */
+const rotl = (x, d) => x << d | x >>> 32 - d
 
-const rotl1 = rotl(1n)
-
-const rotl5 = rotl(5n)
-
-const rotl30 = rotl(30n)
-
-/** @type {(b: bigint, c: bigint, d: bigint) => bigint} */
+/** @type {(b: number, c: number, d: number) => number} */
 const parity = (b, c, d) => b ^ c ^ d
 
 /**
  * The four twenties of rounds: each its function of `b`, `c` and `d`, and
  * its constant.
  *
- * @type {readonly (readonly [(b: bigint, c: bigint, d: bigint) => bigint, bigint])[]}
+ * @type {readonly (readonly [(b: number, c: number, d: number) => number, number])[]}
  */
 const stages = [
-    [ch, 0x5a82_7999n],
-    [parity, 0x6ed9_eba1n],
-    [maj, 0x8f1b_bcdcn],
-    [parity, 0xca62_c1d6n],
+    [ch, 0x5a82_7999],
+    [parity, 0x6ed9_eba1],
+    [maj, 0x8f1b_bcdc],
+    [parity, 0xca62_c1d6],
 ]
 
 const roundsPerStage = /** @type {const} */ (20)
@@ -79,25 +75,25 @@ const rounds = /** @type {const} */ (80)
  * `W[t-3] ^ W[t-8] ^ W[t-14] ^ W[t-16]` rotated left by one, so each new
  * word reads three old ones and, from the fourth on, one just made.
  *
- * @type {(...w: readonly bigint[]) => readonly bigint[]}
+ * @type {(...w: readonly number[]) => readonly number[]}
  */
 const nextW = (w0, w1, w2, w3, w4, w5, w6, w7, w8, w9, wA, wB, wC, wD, wE, wF) => {
-    const n0 = rotl1(wD ^ w8 ^ w2 ^ w0)
-    const n1 = rotl1(wE ^ w9 ^ w3 ^ w1)
-    const n2 = rotl1(wF ^ wA ^ w4 ^ w2)
-    const n3 = rotl1(n0 ^ wB ^ w5 ^ w3)
-    const n4 = rotl1(n1 ^ wC ^ w6 ^ w4)
-    const n5 = rotl1(n2 ^ wD ^ w7 ^ w5)
-    const n6 = rotl1(n3 ^ wE ^ w8 ^ w6)
-    const n7 = rotl1(n4 ^ wF ^ w9 ^ w7)
-    const n8 = rotl1(n5 ^ n0 ^ wA ^ w8)
-    const n9 = rotl1(n6 ^ n1 ^ wB ^ w9)
-    const nA = rotl1(n7 ^ n2 ^ wC ^ wA)
-    const nB = rotl1(n8 ^ n3 ^ wD ^ wB)
-    const nC = rotl1(n9 ^ n4 ^ wE ^ wC)
-    const nD = rotl1(nA ^ n5 ^ wF ^ wD)
-    const nE = rotl1(nB ^ n6 ^ n0 ^ wE)
-    const nF = rotl1(nC ^ n7 ^ n1 ^ wF)
+    const n0 = rotl(wD ^ w8 ^ w2 ^ w0, 1) >>> 0
+    const n1 = rotl(wE ^ w9 ^ w3 ^ w1, 1) >>> 0
+    const n2 = rotl(wF ^ wA ^ w4 ^ w2, 1) >>> 0
+    const n3 = rotl(n0 ^ wB ^ w5 ^ w3, 1) >>> 0
+    const n4 = rotl(n1 ^ wC ^ w6 ^ w4, 1) >>> 0
+    const n5 = rotl(n2 ^ wD ^ w7 ^ w5, 1) >>> 0
+    const n6 = rotl(n3 ^ wE ^ w8 ^ w6, 1) >>> 0
+    const n7 = rotl(n4 ^ wF ^ w9 ^ w7, 1) >>> 0
+    const n8 = rotl(n5 ^ n0 ^ wA ^ w8, 1) >>> 0
+    const n9 = rotl(n6 ^ n1 ^ wB ^ w9, 1) >>> 0
+    const nA = rotl(n7 ^ n2 ^ wC ^ wA, 1) >>> 0
+    const nB = rotl(n8 ^ n3 ^ wD ^ wB, 1) >>> 0
+    const nC = rotl(n9 ^ n4 ^ wE ^ wC, 1) >>> 0
+    const nD = rotl(nA ^ n5 ^ wF ^ wD, 1) >>> 0
+    const nE = rotl(nB ^ n6 ^ n0 ^ wE, 1) >>> 0
+    const nF = rotl(nC ^ n7 ^ n1 ^ wF, 1) >>> 0
     return [n0, n1, n2, n3, n4, n5, n6, n7, n8, n9, nA, nB, nC, nD, nE, nF]
 }
 
@@ -106,16 +102,17 @@ const nextW = (w0, w1, w2, w3, w4, w5, w6, w7, w8, w9, wA, wB, wC, wD, wE, wF) =
  * unsigned integer of `chunkLength` bits, and word `i` sits `15 - i` words
  * from its low end.
  *
- * @type {(u: bigint) => readonly bigint[]}
+ * @type {(u: bigint) => readonly number[]}
  */
-const words = u => generate(16, i => u >> BigInt(15 - i) * wordLength & m)
+const words = u => generate(16, i => Number(u >> BigInt(15 - i) * wordLength & m))
 
 /**
  * One block folded into the state: RFC 3174 section 6.1, steps b to e.
  *
  * @type {(hash: V5) => (u: bigint) => V5}
  */
-const compress = ([h0, h1, h2, h3, h4]) => u => {
+const compress = hash => u => {
+    const [h0, h1, h2, h3, h4] = hash.map(x => Number(x))
     let a = h0
     let b = h1
     let c = h2
@@ -126,10 +123,10 @@ const compress = ([h0, h1, h2, h3, h4]) => u => {
     while (true) {
         for (let j = 0; j < 16; j += 1) {
             const [f, k] = stages[Number(Math.trunc((t + j) / roundsPerStage))]
-            const temp = (rotl5(a) + f(b, c, d) + e + k + w[Number(j)]) & m
+            const temp = rotl(a, 5) + f(b, c, d) + e + k + w[Number(j)] >>> 0
             e = d
             d = c
-            c = rotl30(b)
+            c = rotl(b, 30) >>> 0
             b = a
             a = temp
         }
@@ -140,11 +137,11 @@ const compress = ([h0, h1, h2, h3, h4]) => u => {
         w = nextW(...w)
     }
     return [
-        (h0 + a) & m,
-        (h1 + b) & m,
-        (h2 + c) & m,
-        (h3 + d) & m,
-        (h4 + e) & m,
+        BigInt(h0 + a >>> 0),
+        BigInt(h1 + b >>> 0),
+        BigInt(h2 + c >>> 0),
+        BigInt(h3 + d >>> 0),
+        BigInt(h4 + e >>> 0),
     ]
 }
 

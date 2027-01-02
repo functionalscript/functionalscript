@@ -2,6 +2,7 @@
 
 import { assert, assertEq } from '../asserts/module.f.js'
 import { compileSource, fjsRoundTrip, moduleRefused } from './proof.f.js'
+import { initializationFailed } from './transpiler/module.f.js'
 
 export const proof = {
     undefinedSelection: () => {
@@ -42,21 +43,21 @@ export const proof = {
     lazyFallback: () => {
         assertEq(compileSource('const f = ({ a = null.x }) => a; export default f({ a: 1 });')('output.json'), '1')
         assertEq(compileSource('const [a = null.x] = [2]; export default a;')('output.json'), '2')
-        assertEq(moduleRefused('const f = ({ a = null.x }) => a; export default f({});'), 'input.f.js - error: module initialization failed')
-        assertEq(moduleRefused('const [a = null.x] = []; export default a;'), 'input.f.js - error: module initialization failed')
+        assertEq(moduleRefused('const f = ({ a = null.x }) => a; export default f({});'), `input.f.js - error: ${initializationFailed}`)
+        assertEq(moduleRefused('const [a = null.x] = []; export default a;'), `input.f.js - error: ${initializationFailed}`)
     },
     requiredInitialization: () => {
-        assertEq(moduleRefused('const f = ({ a = null.x }) => 9; export default f({});'), 'input.f.js - error: module initialization failed')
-        assertEq(moduleRefused('const { a = null.x } = {}; export default 9;'), 'input.f.js - error: module initialization failed')
+        assertEq(moduleRefused('const f = ({ a = null.x }) => 9; export default f({});'), `input.f.js - error: ${initializationFailed}`)
+        assertEq(moduleRefused('const { a = null.x } = {}; export default 9;'), `input.f.js - error: ${initializationFailed}`)
         assertEq(compileSource('const f = ({ a = null.x }) => 9; export default f({ a: 1 });')('output.json'), '9')
         assertEq(compileSource('const { a = null.x } = { a: 1 }; export default 9;')('output.json'), '9')
     },
     argumentStillRequired: () => {
         for (const argument of ['', 'undefined', 'null']) {
-            assertEq(moduleRefused(`const f = ({ a = 5 }) => a; export default f(${argument});`), 'input.f.js - error: module initialization failed')
+            assertEq(moduleRefused(`const f = ({ a = 5 }) => a; export default f(${argument});`), `input.f.js - error: ${initializationFailed}`)
         }
-        assertEq(moduleRefused('const f = ({ a = 5 } = {}) => a; export default f(null);'), 'input.f.js - error: module initialization failed')
-        assertEq(moduleRefused('const { nested: { a = 5 } = {} } = { nested: null }; export default a;'), 'input.f.js - error: module initialization failed')
+        assertEq(moduleRefused('const f = ({ a = 5 } = {}) => a; export default f(null);'), `input.f.js - error: ${initializationFailed}`)
+        assertEq(moduleRefused('const { nested: { a = 5 } = {} } = { nested: null }; export default a;'), `input.f.js - error: ${initializationFailed}`)
     },
     allocationAndSharing: () => {
         const source = [

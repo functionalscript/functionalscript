@@ -1,6 +1,6 @@
 /**
  * @import { Checked, Typed } from '../types.ts'
- * @import { Module } from '../types.ts'
+ * @import { Module, Term } from '../types.ts'
  */
 
 import { assertEq, assertError, assertNotNullish, assertOk } from '../../asserts/module.f.js'
@@ -58,6 +58,26 @@ const anyInlined = () => {
 const anyChecked = () => assertOk(check(assertOk(lifetime(anyInlined()))))
 
 export const proof = {
+    // A copy names the operand of an arm with its own prefix, as it does its other locals, and the arm's body reads that name.
+    binder: () => assertEq(passed({
+        imports: l0,
+        functions: [
+            ['held', hint({ inline: 'always' }, fn([['v', any]], f64, v => match(v, [[['number'], 'k', call('Any', 'to_f64', [get('k')])], [null, null, one]])))],
+            ['f', fn([['v', any]], f64, v => call('self', 'held', [v]))],
+        ],
+        exports: ['f'],
+    }).split('fn f(')[1], [
+        'v: any) -> f64 =',
+        '    block #i0.return: f64',
+        '        match v',
+        '          number as #i0.k =>',
+        '            Any.to_f64(#i0.k)',
+        '          else =>',
+        '            1.0',
+        '',
+        'export f',
+        '',
+    ].join('\n')),
     // A guarded constant stays guarded.
     guarded: () => assertEq((assertOk(inline(guarded)).constants ?? []).map(([k, c]) => `${k}${c.guarded === true ? '!' : ''}`).join(), 'c,d,j,k!'),
     // A guarded constant given to a copy is bound, not passed in place, so its read (which may trap before `init`
@@ -369,6 +389,18 @@ export const proof = {
             'export f',
             '',
         ].join('\n'))
+        // So is one in a constant's term.
+        /** @type {(x: Term) => Term} */
+        const read = x => match(x, [[['a'], 'y', call('self', 'g', [get('y')])], [['b'], null, call('self', 'g', [x])]])
+        const [[name, iface]] = m.imports
+        /** @type {Module} */
+        const made = {
+            ...m,
+            imports: [[name, { ...iface, functions: [...iface.functions, ['make', { params: [], result: l }]] }]],
+            constants: [['c', { type: int(0n, 1n), value: let_('x', call('L', 'make', []), read) }]],
+            functions: m.functions.map(([k, f]) => k === 'f' ? [k, fn([], int(0n, 1n), () => constant('self', 'c'))] : [k, f]),
+        }
+        assertEq(assertError(inline(made)), 'g is inline always, and a call lends its x a linear value narrower than its parameter, which a copy would own')
         // A call in a function that goes, inlined everywhere, is never copied.
         assertOk(inline({ ...m, functions: [...m.functions.map(([k, f]) => /** @type {const} */ ([k, k === 'f' ? hint({ inline: 'always' }, f) : f])), ['e', fn([['x', l]], int(0n, 1n), x => call('L', 'k', [x]))]], exports: ['e'] }))
         // A linear value that the function owns moves into a copy with no block, and a copy in a block is refused.

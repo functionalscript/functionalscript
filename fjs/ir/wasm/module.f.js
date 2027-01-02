@@ -171,7 +171,7 @@ import { reuseLocals } from './reuse/module.f.js'
 import { appended, choice, constantOf, passed } from './tidy/module.f.js'
 import { placeOf } from '../pipeline/literals/module.f.js'
 import { definitionOf, moduleView } from '../view/module.f.js'
-import { asInt, bool, brandWidth, collectTyped, compareIn, definedBy, equal, fits, i, int, interfacesOf, never, u } from '../module.f.js'
+import { asInt, bool, brandWidth, collectTyped, compareIn, definedBy, equal, fits, i, int, interfacesOf, isNever, u } from '../module.f.js'
 
 // values
 
@@ -291,7 +291,7 @@ const narrowed = (from, to) => {
 const word = (t, bits) => bits === 32 ? t : signed(t) ? i(64) : u(64)
 
 /** @type {(t: Type) => Expr} */
-const afterNever = t => equal(t, never) ? [['unreachable']] : []
+const afterNever = t => isNever(t) ? [['unreachable']] : []
 
 // operators
 
@@ -947,7 +947,7 @@ export const emitWith = each => ({ profile, module: m, literals: prepared, codes
     const made = literals.map(({ type, maker }) => ({ ...maker, type: /** @type {FuncType} */ ({ params: ['i32', 'i32'], results: [definitionOf(view, type).carrier] }) }))
     // The makers that start-up calls, each once, in the order of their first literals, and the place of each by its ABI and member.
     const { list: makers, places: makerIndex } = distinct(makerKey, made.filter((_, j) => literals[Number(j)].bits === null))
-    // `data_base` comes from the ABI of the first function that makes a literal: L0's, `fjs:l0`, for a string.
+    // `data_base` comes from the ABI of the first function that makes a literal.
     const dataAbi = made.length === 0 ? null : made[0].abi
     // The memory comes from there, or from the ABI of the instructions, which the checker takes as one: a module imports one memory.
     const memoryAbi = dataAbi ?? (targets.length === 0 ? null : targets[0][1].abi)
@@ -994,8 +994,8 @@ export const emitWith = each => ({ profile, module: m, literals: prepared, codes
         at(siteText(site))(done.codes) !== null ? done
         : { list: [...done.list, site], codes: setReplace(siteText(site))(done.list.length + 1)(done.codes) }), { list: [], codes: empty })
     const trapGlobal = sites.list.length === 0 ? null : readyBase + guarded.length
-    // Admit's `read_words` needs one word past the data segment when Words.scratch is linked.
-    const needsWordScratch = imported.some(x => x.abi === 'fjs:l0' && x.member === 'scratch')
+    // Admit's `read_words` needs one word past the data segment when the `scratch` of the memory's ABI is linked (`Words.scratch`).
+    const needsWordScratch = imported.some(x => x.abi === memoryAbi && x.member === 'scratch')
     const globals = fromEntries([
         ...hosted.map(([module]) => /** @type {const} */ ([
             module,

@@ -7,6 +7,7 @@
 import type { Result } from '../../types/result/types.ts'
 import type { Checked, Module } from '../types.ts'
 import type { Split } from '../split/types.ts'
+import type { ModuleFacts } from '../facts/types.ts'
 import type { Codes } from './codes/types.ts'
 import type { Literals } from './literals/types.ts'
 
@@ -37,6 +38,8 @@ export type Ready = {
     readonly stages: readonly string[]
     /** The module after the last of them. */
     readonly module: Checked
+    /** What each body and each constant's value of that module does. */
+    readonly facts: ModuleFacts
     /** The module's string literals and the data segment that holds them, which every emitter reads here. */
     readonly literals: Literals
     /** The module's table of codes: the functions whose code a term takes, each with its slot. */

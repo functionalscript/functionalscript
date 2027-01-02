@@ -87,7 +87,7 @@ import { error, ok, okList } from '../../../types/result/module.f.js'
 import { entry } from '../../../types/object/entry/module.f.js'
 import { at, empty, entries, fromEntries, remove, setReplace } from '../../../types/ordered_map/module.f.js'
 import { done, splitMap } from '../../split/module.f.js'
-import { equal, fieldName, isLocalName, isOwn, never } from '../../module.f.js'
+import { fieldName, inside, isLocalName, isNever, isOwn } from '../../module.f.js'
 import { among, changedBetween, either, has, holding, inOrder, list, newSince, none, noRow, of, put, rowOf, take, without } from '../../names/module.f.js'
 import { holds, moduleView, signatureOf } from '../../view/module.f.js'
 import { shortBigintPack, stringPack } from '../pack/module.f.js'
@@ -111,8 +111,15 @@ const owned = ['owned']
 /** No owned local. @type {readonly string[]} */
 const nothing = []
 
-/** Whether a term reads a word of the target's memory, as a slot function's lend seals it. @type {(t: Typed) => boolean} */
-const isSlotRead = ([, t]) => t[0] === 'call' && t[1] === 'Memory' && t[2] === 'load64'
+/**
+ * Whether a term reads a word of the target's memory, as a slot function's
+ * lend seals it: a call of an interface of the target's instructions. The
+ * checker took the seal, so the call is the read of a slot, whatever the
+ * target names it.
+ *
+ * @type {(view: View, t: Typed) => boolean}
+ */
+const isSlotRead = ({ imports }, [, t]) => t[0] === 'call' && at(t[1])(imports)?.of.instructions === true
 
 /** The owned locals that a value leans on: a borrow's, a product's fields', and none for any other value. @type {(v: _Value) => Names} */
 const rootsOf = v => v[0] === 'borrowed' ? v[1] : v[0] === 'product' ? v[1].reduce((r, [, x]) => either(r, rootsOf(x)), none) : none
@@ -226,43 +233,21 @@ const orWays = (a, b) => a === stays ? b : b === stays ? a : { labels: either(a.
  */
 const waysIn = (memo, x) => {
     const [type, t] = x
-    /** @type {(ts: readonly Typed[]) => readonly [_Ways, RefMap]} */
-    const all = ts => {
-        let ways = stays
-        let m = memo
-        for (const y of ts) {
-            const [w, m1] = waysIn(m, y)
-            ways = orWays(ways, w)
-            m = m1
-        }
-        return [ways, m]
+    let ways = stays
+    let m = memo
+    for (const y of inside(t)) {
+        const [w, m1] = waysIn(m, y)
+        ways = orWays(ways, w)
+        m = m1
     }
-    /** @type {(found: readonly [_Ways, RefMap], own: _Ways) => readonly [_Ways, RefMap]} */
-    const noted = ([ways, m], own) => {
-        const w = orWays(ways, own)
-        // most terms are left by nothing, and a term that is not noted is one of those
-        return [w, w === stays ? m : m(x, w)[1]]
-    }
-    switch (t[0]) {
-        case 'let': { return noted(all([t[2], t[3]]), stays) }
-        case 'op': { return noted(all(t[2]), stays) }
-        case 'call': { return noted(all(t[3]), equal(type, never) ? thrown : stays) }
-        case 'call_ref': { return noted(all([t[1], ...t[2]]), equal(type, never) ? thrown : stays) }
-        case 'make': { return noted(all(t[1].map(([, y]) => y)), stays) }
-        case 'field': { return noted(all([t[1]]), stays) }
-        case 'variant': { return noted(all([t[3]]), stays) }
-        case 'match': { return noted(all([t[1], ...t[2].map(([, , body]) => body)]), stays) }
-        case 'block': {
-            const [ways, m] = all([t[3]])
-            return noted([ways === stays ? stays : { labels: without(ways.labels, t[1]), throws: ways.throws }, m], stays)
-        }
-        case 'loop': {
-            const [ways, m] = all([...t[2].map(([, , first]) => first), t[3]])
-            return noted([ways === stays ? stays : { labels: without(ways.labels, t[1]), throws: ways.throws }, m], stays)
-        }
-        case 'br': { return noted(all([t[2]]), { labels: of([t[1]]), throws: false }) }
-        default: { return [stays, memo] }
-    }
+    // a region ends the `br`s to its own label
+    const left = (t[0] === 'block' || t[0] === 'loop') && ways !== stays ? { labels: without(ways.labels, t[1]), throws: ways.throws } : ways
+    const own = t[0] === 'br' ? { labels: of([t[1]]), throws: false }
+        : (t[0] === 'call' || t[0] === 'call_ref') && isNever(type) ? thrown
+        : stays
+    const all = orWays(left, own)
+    // most terms are left by nothing, and a term that is not noted is one of those
+    return [all, all === stays ? m : m(x, all)[1]]
 }
 
 /** How a term of the function may be left before it gives its value. @type {(env: _Env, x: Typed) => _Ways} */
@@ -512,7 +497,7 @@ const callTerm = (walk, env, alive, type, mode, module, name, args) => {
     }
     const gone = goneOf(results, after)
     return gone !== undefined ? no(env, `${full} borrows ${gone}, which an argument of the call consumes`)
-        : equal(type, never) ? leaving(env, full, after, results, exits)
+        : isNever(type) ? leaving(env, full, after, results, exits)
         : !holds(env.view, type) ? ok(out(after, plain, exits))
         : lends === true ? ok(out(after, ['borrowed', rootsOfAll(results)], exits))
         : mode === 'read' ? no(env, `${full} answers an owned value that nothing takes over: bind it first`)
@@ -549,7 +534,7 @@ const callRefTerm = (walk, env, alive, type, mode, callee, args) => {
     }
     const gone = goneOf(results, after)
     return gone !== undefined ? no(env, `call_ref borrows ${gone}, which an argument of the call consumes`)
-        : equal(type, never) ? leaving(env, 'call_ref', after, results, exits)
+        : isNever(type) ? leaving(env, 'call_ref', after, results, exits)
         : !holds(env.view, type) ? ok(out(after, plain, exits))
         : mode === 'read' ? no(env, `call_ref answers an owned value that nothing takes over: bind it first`)
         : ok(out(after, owned, exits))
@@ -782,7 +767,7 @@ const walk = (env, alive, [type, t], mode) => {
             // `seal` makes a value of the type that it names, which its context owns, as a call's result is
             if (r[1].owned === null || !holds(env.view, type)) { return ok(out(r[1].owned, plain, r[1].exits)) }
             // but a slot function's lend seals the word that a slot holds, which the slot keeps owning (an op that holds a counted value is a seal)
-            if (env.slot === 'lend' && isSlotRead(t[2][0])) { return ok(out(r[1].owned, rootless, r[1].exits)) }
+            if (env.slot === 'lend' && isSlotRead(env.view, t[2][0])) { return ok(out(r[1].owned, rootless, r[1].exits)) }
             // and an address-free pack holds no block, so nobody owns it
             if (stringPack(t[2][0]) || shortBigintPack(t[2][0])) { return ok(out(r[1].owned, plain, r[1].exits)) }
             return mode === 'read' ? no(env, `${t[1]} answers an owned value that nothing takes over: bind it first`) : ok(out(r[1].owned, owned, r[1].exits))

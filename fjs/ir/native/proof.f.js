@@ -24,7 +24,7 @@ export const proof = {
         'stringBefore(a: any.only(string), b: any.only(string)) -> bool',
         'arrayIndexOf(a: any.only(array), x: any.only(undefined, null, boolean, number, string, array, object), from: f64) -> f64',
         'stringToBigInt(s: any.only(string)) -> any.only(bigint)',
-        'bigintToString(b: any.only(bigint)) -> any.only(string)',
+        'bigintToString(b: any.only(bigint), r: f64) -> any.only(string)',
         'bigintAdd(a: any.only(bigint), b: any.only(bigint)) -> any.only(bigint)',
         'bigintSubtract(a: any.only(bigint), b: any.only(bigint)) -> any.only(bigint)',
         'bigintMultiply(a: any.only(bigint), b: any.only(bigint)) -> any.only(bigint)',

@@ -9,6 +9,7 @@ import { main } from '../demo_files/module.f.js'
 import { toText } from '../../text/marked/module.f.js'
 import { assert, assertEq, assertStructurallySame } from '../../asserts/module.f.js'
 import { mapOk } from '../../types/result/module.f.js'
+import { initializationFailed } from '../transpiler/module.f.js'
 
 /** A compile's result with marked text flattened. */
 const text = mapOk(toText)
@@ -36,7 +37,7 @@ export const proof = {
         },
         // a refusal with no place in the text is still the main module's
         initialization: () => {
-            assertStructurallySame(compiled('export default null.x;')('output.json'), ['error', 'module initialization failed'])
+            assertStructurallySame(compiled('export default null.x;')('output.json'), ['error', initializationFailed])
         },
         // a file an import names and nothing holds: named, with no place in it
         missing: () => {

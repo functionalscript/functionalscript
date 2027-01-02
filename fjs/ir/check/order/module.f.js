@@ -1,22 +1,24 @@
 /**
  * The order of a module's constants: whether `init` may evaluate them in
  * their order, each reading only those before it, itself or through the
- * functions that it calls, and the parts of a typed term that tell, which
- * the [checker](../module.f.js) shares.
+ * functions that it calls, as the [facts](../../facts/module.f.js) of their
+ * terms tell.
  *
  * @module
  *
  * @import { OrderedMap } from '../../../types/ordered_map/types.ts'
  * @import { Stack } from '../../../types/stack_walk/types.ts'
- * @import { ConstantOf, FunctionOf, Interface, Typed, TypedTerm } from '../../types.ts'
- * @import { _Gathered, _Reached, _Uses } from './private.ts'
+ * @import { ConstantOf, Typed } from '../../types.ts'
+ * @import { Fact, ModuleFacts } from '../../facts/types.ts'
+ * @import { View } from '../../view/types.ts'
+ * @import { _Reached, _Uses } from './private.ts'
  */
 
 import { assertNotNullish } from '../../../asserts/module.f.js'
 import { at, fromEntries } from '../../../types/ordered_map/module.f.js'
 import { fromBottom } from '../../../types/stack_walk/module.f.js'
 import { contains, empty as noNames, set } from '../../../types/string_set/module.f.js'
-import { inside } from '../../module.f.js'
+import { kindOf } from '../../view/module.f.js'
 
 /**
  * Whether `only` names some of `variants`, in their order: then each of its
@@ -32,64 +34,26 @@ export const inOrder = (only, variants) => {
 }
 
 /**
- * Whether a typed term is a `match` that calls the kind of the type of its
- * operand: a `match` of a sealed type tests a tag where an arm before its
- * last takes a variant, as the emitter writes it.
+ * The functions of the module that a term runs by a fact of it. A `call_ref`
+ * of a known `code(f)` counts as a call of `f`; `code(f)` alone does not. A
+ * `match` of a type that the module defines, `own`, calls its kind where it
+ * tests a tag.
  *
- * @type {(t: TypedTerm) => boolean}
+ * @type {(view: View, own: string | null) => (f: Fact) => readonly string[]}
  */
-export const testsKind = t => t[0] === 'match' && t[1][0][0] === 'sealed' && t[2].slice(0, -1).some(([vs]) => vs.length !== 0)
+export const runs = (view, own) => f =>
+    f[0] === 'call' ? (f[1] === 'self' ? [f[2]] : [])
+    : f[0] === 'run' ? [f[1]]
+    : f[0] === 'kind' && f[3] && f[1] === own ? [kindOf(view, f)]
+    : []
 
-/**
- * The kind that a typed `match` calls, by its interface and its name, or
- * `null` where it calls none ({@link testsKind}).
- *
- * @type {(imports: OrderedMap<Interface>, t: TypedTerm) => readonly [string, string] | null}
- */
-export const kindCall = (imports, t) => {
-    if (t[0] !== 'match' || t[1][0][0] !== 'sealed' || !testsKind(t)) { return null }
-    const [, module, name] = t[1][0]
-    return [module, assertNotNullish(assertNotNullish(assertNotNullish(at(module)(imports)).types.find(([k]) => k === name))[1].kind)]
-}
-
-/** What a typed term does itself, without the terms that it holds, added to `before`. @type {(imports: OrderedMap<Interface>, own: string | null, before: _Gathered, t: TypedTerm) => _Gathered} */
-const gatherOne = (imports, own, before, t) => {
-    const { reads, calls, codes } = before
-    /** @type {(f: string) => _Gathered} */
-    const calling = f => ({ ...before, calls: { top: f, rest: calls } })
-    switch (t[0]) {
-        case 'constant': { return t[1] === 'self' ? { ...before, reads: { top: t[2], rest: reads } } : before }
-        case 'call': { return t[1] === 'self' ? calling(t[2]) : before }
-        case 'call_ref': {
-            const [, callee] = t[1]
-            return callee[0] === 'code' ? calling(callee[1]) : { ...before, unresolved: true }
-        }
-        case 'code': { return { ...before, codes: { top: t[1], rest: codes } } }
-        default: {
-            const kind = kindCall(imports, t)
-            return kind !== null && kind[0] === own ? calling(kind[1]) : before
-        }
-    }
-}
-
-/**
- * What a typed term does, added to what the terms before it do. A
- * `call_ref` of a known `code(f)` counts as a call of `f`; `code(f)` alone
- * does not. A `match` of a type that the module defines, `own`, calls its
- * kind where it tests a tag.
- *
- * @type {(imports: OrderedMap<Interface>, own: string | null) => (before: _Gathered, x: Typed) => _Gathered}
- */
-const gather = (imports, own) => (before, [, t]) => inside(t).reduce(gather(imports, own), gatherOne(imports, own, before, t))
-
-/** What a term does before any of it is walked. @type {_Gathered} */
-const nothing = { reads: null, calls: null, codes: null, unresolved: false }
-
-/** What a typed term does. @type {(imports: OrderedMap<Interface>, own: string | null, x: Typed) => _Uses} */
-const usesOf = (imports, own, x) => {
-    const { reads, calls, codes, unresolved } = gather(imports, own)(nothing, x)
-    return { reads: fromBottom(reads), calls: fromBottom(calls), codes: fromBottom(codes), unresolved }
-}
+/** What a term does, by its facts. @type {(view: View, own: string | null, facts: readonly Fact[]) => _Uses} */
+const usesOf = (view, own, facts) => ({
+    reads: facts.flatMap(f => f[0] === 'constant' && f[1] === 'self' ? [f[2]] : []),
+    calls: facts.flatMap(runs(view, own)),
+    codes: facts.flatMap(f => f[0] === 'code' ? [f[1]] : []),
+    unresolved: facts.some(([k]) => k === 'unknown'),
+})
 
 /**
  * A walk from a term through the functions that it may run, `bodies` of
@@ -143,11 +107,11 @@ const start = { constants: noNames, functions: noNames, unresolved: false }
  * a constant is read too early by any term where its first reader is not
  * after it. So the walk takes each function once, for all the constants.
  *
- * @type {(imports: OrderedMap<Interface>, own: string | null, foreign: boolean, constants: readonly (readonly [string, ConstantOf<Typed>])[], functions: readonly (readonly [string, FunctionOf<Typed>])[]) => readonly (readonly [string, string])[]}
+ * @type {(view: View, own: string | null, foreign: boolean, constants: readonly (readonly [string, ConstantOf<Typed>])[], facts: ModuleFacts) => readonly (readonly [string, string])[]}
  */
-export const lateReads = (imports, own, foreign, constants, functions) => {
-    const terms = constants.map(([k, { value }]) => /** @type {const} */ ([k, usesOf(imports, own, value)]))
-    const bodies = functions.map(([f, { body }]) => /** @type {const} */ ([f, usesOf(imports, own, body)]))
+export const lateReads = (view, own, foreign, constants, facts) => {
+    const terms = facts.constants.map(([k, does]) => /** @type {const} */ ([k, usesOf(view, own, does)]))
+    const bodies = facts.functions.map(([f, does]) => /** @type {const} */ ([f, usesOf(view, own, does)]))
     // An unresolved code value may run any function whose code the module
     // takes, `code(f)`, since only such a code reaches the table's index of
     // `code_bits` and back through `code_at`: in an initializer and in any
@@ -155,7 +119,7 @@ export const lateReads = (imports, own, foreign, constants, functions) => {
     // calls itself. An import that answers a code, or whose constant is a
     // code, may give one that the module never takes, so then it may run any
     // of the module's functions.
-    const taken = foreign ? functions.map(([f]) => f) : [...terms, ...bodies].flatMap(([, { codes }]) => codes)
+    const taken = foreign ? facts.functions.map(([f]) => f) : [...terms, ...bodies].flatMap(([, { codes }]) => codes)
     const walk = reach(fromEntries(bodies), taken)
     // A guarded constant is before every term, so no read of it is early.
     const places = fromEntries(constants.map(([k, { guarded }], j) => /** @type {const} */ ([k, guarded === true ? -1 : j])))
@@ -176,9 +140,9 @@ export const lateReads = (imports, own, foreign, constants, functions) => {
  * through the functions that it calls, or ones that are guarded, whose
  * read traps until `init` evaluates them.
  *
- * @type {(imports: OrderedMap<Interface>, own: string | null, foreign: boolean, constants: readonly (readonly [string, ConstantOf<Typed>])[], functions: readonly (readonly [string, FunctionOf<Typed>])[]) => string | null}
+ * @type {(view: View, own: string | null, foreign: boolean, constants: readonly (readonly [string, ConstantOf<Typed>])[], facts: ModuleFacts) => string | null}
  */
-export const unordered = (imports, own, foreign, constants, functions) => {
-    const late = lateReads(imports, own, foreign, constants, functions)[0]
+export const unordered = (view, own, foreign, constants, facts) => {
+    const late = lateReads(view, own, foreign, constants, facts)[0]
     return late === undefined ? null : `${late[0]}: ${late[1]} is read before init evaluates it`
 }

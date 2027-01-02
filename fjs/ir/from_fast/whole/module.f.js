@@ -12,8 +12,8 @@
  *   block is taken after the last item is made and not before the first,
  *   which no program sees.
  * - **Only an exact, known build.** The count of `array_begin` is a
- *   literal that equals the number of pushes, one of {@link wholes}, and
- *   the pushes are nested in one another with nothing between them. Any
+ *   literal that equals the number of pushes, one that the module's
+ *   `Arrays` has an `array_of_k` for ({@link sizesOf}), and the pushes are nested in one another with nothing between them. Any
  *   other build stays as it is: one with a spread, one in a loop, one
  *   whose builder a `let` names, an empty one and a longer one.
  *
@@ -28,11 +28,25 @@
  *
  * @module
  *
+ * @import { Split } from '../../split/types.ts'
  * @import { Module, Term } from '../../types.ts'
+ * @import { _Sizes } from './private.ts'
  */
 
-import { call } from '../../module.f.js'
-import { wholes } from '../../runtime/containers/module.f.js'
+import { call, mapTerms } from '../../module.f.js'
+import { contains, fromValues } from '../../../types/string_set/module.f.js'
+import { done, settleSplit, splitMap } from '../../split/module.f.js'
+
+/**
+ * What a module's `Arrays` makes whole. The runtime's containers say it by their rows, `array_of_k` of 1 item and up,
+ * and the pass names no such number. A module that imports no `Arrays` has none.
+ *
+ * @type {(m: Module) => _Sizes}
+ */
+const sizesOf = m => {
+    const names = (m.imports.find(([k]) => k === 'Arrays')?.[1].functions ?? []).map(([name]) => name)
+    return { rows: fromValues(names), most: names.filter(name => name.startsWith('array_of_')).length }
+}
 
 /** The arguments of a call of `Arrays`' `name`, or `null`. @type {(t: Term, name: string) => readonly Term[] | null} */
 const row = (t, name) => t[0] === 'call' && t[1] === 'Arrays' && t[2] === name ? t[3] : null
@@ -42,23 +56,23 @@ const row = (t, name) => t[0] === 'call' && t[1] === 'Arrays' && t[2] === name ?
  * after them, where it is pushes onto an `array_begin` of a literal that
  * counts them all, or `null`.
  *
- * @type {(b: Term, items: readonly Term[]) => readonly Term[] | null}
+ * @type {(sizes: _Sizes, b: Term, items: readonly Term[]) => readonly Term[] | null}
  */
-const pushed = (b, items) => {
+const pushed = (sizes, b, items) => {
     const push = row(b, 'array_push')
     // no more items than the longest array made whole, so the walk of a long build stops at once
-    if (push !== null) { return items.length === wholes.length ? null : pushed(push[0], [push[1], ...items]) }
+    if (push !== null) { return items.length === sizes.most ? null : pushed(sizes, push[0], [push[1], ...items]) }
     const begin = row(b, 'array_begin')
     if (begin === null) { return null }
     const [count] = begin
     return count[0] === 'lit' && count[2] === BigInt(items.length) ? items : null
 }
 
-/** The items of an array that `t` builds push by push, of a number that {@link wholes} holds, or `null`. @type {(t: Term) => readonly Term[] | null} */
-const built = t => {
+/** The items of an array that `t` builds push by push, of a number that `Arrays` makes whole, or `null`. @type {(sizes: _Sizes, t: Term) => readonly Term[] | null} */
+const built = (sizes, t) => {
     const sealed = row(t, 'array_seal')
-    const items = sealed === null ? null : pushed(sealed[0], [])
-    return items !== null && wholes.some(k => k === items.length) ? items : null
+    const items = sealed === null ? null : pushed(sizes, sealed[0], [])
+    return items !== null && contains(`array_of_${items.length}`)(sizes.rows) ? items : null
 }
 
 /**
@@ -69,17 +83,17 @@ const built = t => {
  * starts with no digit, as an array index does, and that no other
  * property has. Otherwise `null`.
  *
- * @type {(b: Term, parts: readonly Term[], keys: readonly string[]) => readonly Term[] | null}
+ * @type {(sizes: _Sizes, b: Term, parts: readonly Term[], keys: readonly string[]) => readonly Term[] | null}
  */
-const put = (b, parts, keys) => {
+const put = (sizes, b, parts, keys) => {
     const push = row(b, 'object_push')
     if (push !== null) {
         const [rest, key, value] = push
-        if (keys.length === wholes.length || key[0] !== 'lit' || typeof key[2] !== 'string') { return null }
+        if (keys.length === sizes.most || key[0] !== 'lit' || typeof key[2] !== 'string') { return null }
         const text = key[2]
         const first = text.charCodeAt(0)
         // an empty key has no first unit, which is no digit
-        return (first >= 0x30 && first <= 0x39) || keys.includes(text) ? null : put(rest, [key, value, ...parts], [text, ...keys])
+        return (first >= 0x30 && first <= 0x39) || keys.includes(text) ? null : put(sizes, rest, [key, value, ...parts], [text, ...keys])
     }
     const begin = row(b, 'object_begin')
     if (begin === null) { return null }
@@ -87,34 +101,23 @@ const put = (b, parts, keys) => {
     return count[0] === 'lit' && count[2] === BigInt(keys.length) ? parts : null
 }
 
-/** The keys and values of an object that `t` builds push by push, of a number of properties that {@link wholes} holds, or `null`. @type {(t: Term) => readonly Term[] | null} */
-const builtObject = t => {
+/** The keys and values of an object that `t` builds push by push, of a number of properties that `Arrays` makes whole, or `null`. @type {(sizes: _Sizes, t: Term) => readonly Term[] | null} */
+const builtObject = (sizes, t) => {
     const sealed = row(t, 'object_seal')
-    const parts = sealed === null ? null : put(sealed[0], [], [])
-    return parts !== null && parts.length > 0 ? parts : null
+    const parts = sealed === null ? null : put(sizes, sealed[0], [], [])
+    return parts !== null && contains(`object_of_${parts.length >> 1}`)(sizes.rows) ? parts : null
 }
 
-/** A term with each such array and object made whole. @type {(t: Term) => Term} */
-const term = t => {
-    switch (t[0]) {
-        case 'let': { return ['let', t[1], term(t[2]), term(t[3])] }
-        case 'op': { return t[3] === undefined ? ['op', t[1], t[2].map(term)] : ['op', t[1], t[2].map(term), t[3]] }
-        case 'call': {
-            const items = built(t)
-            if (items !== null) { return call('Arrays', `array_of_${items.length}`, items.map(term)) }
-            const parts = builtObject(t)
-            return parts === null ? ['call', t[1], t[2], t[3].map(term)] : call('Arrays', `object_of_${parts.length >> 1}`, parts.map(term))
-        }
-        case 'call_ref': { return ['call_ref', term(t[1]), t[2].map(term)] }
-        case 'make': { return ['make', t[1].map(([k, v]) => /** @type {const} */ ([k, term(v)]))] }
-        case 'field': { return ['field', term(t[1]), t[2]] }
-        case 'variant': { return ['variant', t[1], t[2], term(t[3])] }
-        case 'match': { return ['match', term(t[1]), t[2].map(([variants, binder, body]) => /** @type {const} */ ([variants, binder, term(body)]))] }
-        case 'block': { return ['block', t[1], t[2], term(t[3])] }
-        case 'loop': { return ['loop', t[1], t[2].map(([k, p, first]) => /** @type {const} */ ([k, p, term(first)])), term(t[3])] }
-        case 'br': { return ['br', t[1], term(t[2])] }
-        default: { return t }
+/** A term with each such array and object made whole. @type {(sizes: _Sizes) => (t: Term) => Term} */
+const termOf = sizes => {
+    /** @type {(t: Term) => Term} */
+    const term = t => {
+        const items = built(sizes, t)
+        if (items !== null) { return call('Arrays', `array_of_${items.length}`, items.map(term)) }
+        const parts = builtObject(sizes, t)
+        return parts === null ? mapTerms(term, t) : call('Arrays', `object_of_${parts.length >> 1}`, parts.map(term))
     }
+    return term
 }
 
 /**
@@ -122,10 +125,18 @@ const term = t => {
  * object of as many properties of known keys made whole, in its constants
  * and in its functions.
  *
- * @type {(m: Module) => Module}
+ * @type {(m: Module) => Split<Module>}
  */
-export const whole = m => ({
-    ...m,
-    ...(m.constants === undefined ? {} : { constants: m.constants.map(([k, c]) => /** @type {const} */ ([k, { ...c, value: term(c.value) }])) }),
-    functions: m.functions.map(([k, f]) => /** @type {const} */ ([k, { ...f, body: term(f.body) }])),
-})
+export const wholeSplit = m => {
+    const term = termOf(sizesOf(m))
+    /** A function with each such array and object made whole. @type {(entry: Module['functions'][number]) => Module['functions'][number]} */
+    const wholeFunction = ([k, f]) => [k, { ...f, body: term(f.body) }]
+    return splitMap(wholeFunction, m.functions, functions => done({
+        ...m,
+        ...(m.constants === undefined ? {} : { constants: m.constants.map(([k, c]) => /** @type {const} */ ([k, { ...c, value: term(c.value) }])) }),
+        functions,
+    }))
+}
+
+/** {@link wholeSplit}, one part after another. @type {(m: Module) => Module} */
+export const whole = m => settleSplit(wholeSplit(m))

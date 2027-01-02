@@ -22,6 +22,17 @@ export type PackageConsumer = {
     readonly refused: string
 }
 
+/**
+ * Other Node releases the packed package must install and run on, beside the
+ * pinned one: each installs the tarball anew, where a release that the
+ * package's `engines.node` does not admit is an error, and then runs the
+ * commands in the consumer's directory.
+ */
+export type PackageNodes = {
+    readonly versions: readonly string[]
+    readonly commands: readonly string[]
+}
+
 export type Setup = {
     /** Fully assembled project jobs, outside platform setup and successful-check caching. */
     readonly extraJobs?: Jobs,
@@ -53,6 +64,8 @@ export type Setup = {
      * package publishes.
      */
     readonly packageConsumer?: PackageConsumer,
+    /** The packed-package check on other Node releases; none unless the project names them. */
+    readonly packageNodes?: PackageNodes,
     /**
      * The platforms whose jobs run in the merge queue only, skipped on a pull
      * request's commits. A skipped job counts as passed for a required status

@@ -9,10 +9,10 @@
  */
 
 import { at, setReplace } from '../../../types/ordered_map/module.f.js'
-import { bool, equal } from '../../module.f.js'
+import { bool, equal, isNever } from '../../module.f.js'
 import { _scopeParts, prepare } from '../module.f.js'
 
-const { viewEnv, unheld, label_, scopeEnv, value, term, learned, joinAll, isNever, localsViewOf, labelsViewOf, fitsIn, unlooped } = _scopeParts
+const { viewEnv, unheld, label_, scopeEnv, value, term, learned, joinAll, localsViewOf, labelsViewOf, fitsIn, unlooped } = _scopeParts
 
 /**
  * A scope with more locals after its own, and the checker's view of them

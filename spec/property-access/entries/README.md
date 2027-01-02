@@ -1,10 +1,12 @@
 # Reading an Entry at Run Time
 
 ```js
+/** @type {(a: unknown, b: PropertyKey) => unknown} */
 const entry = (a, b) => {
     const x = Object.getOwnPropertyDescriptor(a, b);
     return x?.enumerable ? x.value : undefined;
 };
+/** @type {(a: unknown, b: PropertyKey) => boolean} */
 const hasEntry = (a, b) => {
     const x = Object.getOwnPropertyDescriptor(a, b);
     return x?.enumerable === true;
@@ -17,7 +19,9 @@ A key computed at run time is read by the **`entry` helper** and tested by the
 **`hasEntry` helper**: the two functions above. A module writes them under any
 three names each, or imports them from the `functionalscript` package by a
 relative path, such as
-`./node_modules/functionalscript/fjs/types/object/entry/module.f.js`.
+`./node_modules/functionalscript/fjs/types/object/entry/module.f.js`. The
+comments are types for TypeScript and may be left out; the imported `entry` has
+a narrower one, which knows the type of the value under a known key.
 
 ## `entry`
 
@@ -103,7 +107,8 @@ function that departs from either helper by a step is an ordinary function.
 Once recognized, each helper is a function like any other:
 
 - a value, of `length` `2`, capturing nothing;
-- a fresh identity wherever it is written, as every arrow is;
+- of the identity any function has
+  ([names and identity](../../functions/names-and-identity/README.md));
 - passed as a value: `[a, b].map(entry)`;
 - converting to its text as any function does
   ([function source](../../principles/function-text/README.md)).

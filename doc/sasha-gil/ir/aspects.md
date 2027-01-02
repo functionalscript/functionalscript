@@ -13,7 +13,7 @@ facts, [declared shapes](./declared-shapes.md) and the typed lowering.
 
 | # | Aspect | What it is | Where it lives today |
 | --- | --- | --- | --- |
-| 1 | Language | types, terms, the shape of a module and of an interface | `fjs/ir/module.f.js`, `types.ts`, `print`, `names` |
+| 1 | Language | types, terms, the shape of a module and of an interface | `fjs/ir/module.f.js`, `types.ts`, `print`, `names`, `view`, `facts` |
 | 2 | Disciplines | typing, the effect `fails`, ownership, the order of evaluation | `check` and its folders |
 | 3 | Passes and emitters | a module to a module, a module to a target | `lifetime`, `inline`, `records`, `assume`; `wasm`, `c` |
 | 4 | Representation | how the values of FunctionalScript lie in words and in memory, and what the host is asked for | `l0`, `runtime`, `native`, `host` |
@@ -90,7 +90,8 @@ Each was offered with alternatives; the owner took A for all five.
 - **G1. The checker is a set of disciplines (M1).** The agreement of
   imports with the host moves to `check/binding` and takes the
   reference interfaces as a parameter; the effect moves to
-  `check/effect` and the checks of hints to `check/hints`. The main
+  `check/effect` and the checks of hints to `check/hints`. Binding and
+  hints have moved; the effect is still in the main file. The main
   file keeps the rules of types. No behaviour changes and a refusal's
   words stay as they are. With step 3 of declared shapes the checker
   then imports the language's core and `print` only. *Not taken*: to
@@ -166,11 +167,11 @@ seven baselines as they are.
 | 1 | this note | all | done |
 | 2 | probe of the boundary proof | all | done, as a script outside the tree |
 | 3 | the marks exclude each other | G2 | done, above |
-| 4 | `records`, the owned check and the WASM emitter stop naming the runtime | G3 | after the pending branches merge |
+| 4 | `records`, the owned check and the WASM emitter stop naming the runtime | G3 | done |
 | 5 | binding, effect and hints leave `check/module.f.js` | G1 | after the pending branches merge; with step 3 of declared shapes |
-| 6 | the boundary proof in the tree, with the crossings that are left listed | all | with step 5 |
+| 6 | the boundary proof in the tree, with the crossings that are left listed | all | done: [`fjs/ir/boundaries`](../../../fjs/ir/boundaries/module.f.js) |
 | 7 | one ownership contract | G2 | after step 5 and the shared walker |
-| 8 | the lowering takes containers through `runtime` | G5 | after step 6 of declared shapes |
+| 8 | the lowering takes containers through `runtime` | G5 | done; [`link`](../../../fjs/ir/from_fast/link/module.f.js), which composes a program, still reads the sizes of arrays made whole |
 | 9 | interface apart from binding | G4 | with a second host or a third target |
 | 10 | the folders of FunctionalScript and of the experiments move | G3 | with the renames |
 

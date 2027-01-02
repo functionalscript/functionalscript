@@ -87,7 +87,7 @@ export const proof = /** @type {const} */ ({
         assertEq(assertOk(check(assertOk(lifetime(other.checked)))).functions.length, checkedWithFunctions.functions.length)
         assertEq(assertOk(check(assertOk(lifetime(arraysOf(wide).plain)))).functions.length, withArrays.functions.length)
         assertEq(other.plain.functions.flatMap(([k, f], i) => equal(f.body, withFunctions.functions[Number(i)][1].body) ? [] : [k]).join(),
-            'find_slot,put_text,join_block,host_units,host_string,dec_put,dec_string,short_string,long_string,'
+            'find_slot,put_text,join_block,host_units,host_string,dec_put,dec_string,short_string,long_string,radix_put,divided_string,bits_string,'
             + 'num_int_string,num_times,num_prefix,num_tail,num_body,num_render,numberToString,num_above,num_search,num_nearest,num_decimal')
     },
 })

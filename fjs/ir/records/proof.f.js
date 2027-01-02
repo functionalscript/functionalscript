@@ -36,7 +36,7 @@ const effect = x => call('Any', 'effect', [x])
 const f_ = body => fn([['a', any], ['b', any], ['c', any]], any, body)
 
 /** The text of a function after the pass. @type {(body: Term) => string} */
-const after = body => print({ imports: [], functions: records('get')({ imports: [], functions: [['f', f_(body)]], exports: [] }).functions, exports: [] })
+const after = body => print({ imports: [], functions: records('get', any)({ imports: [], functions: [['f', f_(body)]], exports: [] }).functions, exports: [] })
 
 /** The pass writes the function as this text. @type {(body: Term, lines: readonly string[]) => void} */
 const golden = (body, lines) => assertEq(after(body), lines.map(line => `${line}\n`).join(''))
@@ -284,7 +284,7 @@ export const proof = {
     stringIf: () => {
         const body = let_('r', object([['x', if_(c, s('a'), s('b'))]]), match(read(get('r'), 'x'), [[['number'], 'n', get('n')], [null, null, a]]))
         const f = fn([['a', any], ['b', any], ['c', bool]], any, body)
-        const afterF = records('get')({ imports: [], functions: [['f', f]], exports: [] }).functions[0][1]
+        const afterF = records('get', any)({ imports: [], functions: [['f', f]], exports: [] }).functions[0][1]
         assertEq(print({ imports: [], functions: [['f', afterF]], exports: [] }), [
             'fn f(a: any, b: any, c: bool) -> any =',
             '    let r.x =',
@@ -461,7 +461,7 @@ export const proof = {
     nestedWiden: () => {
         const body = let_('r', object([['x', if_(c, read(object([['y', s('hi')]]), 'y'), b)]]), read(get('r'), 'x'))
         const f = fn([['a', any], ['b', any], ['c', bool]], any, body)
-        const afterF = records('get')({ imports: [], functions: [['f', f]], exports: [] }).functions[0][1]
+        const afterF = records('get', any)({ imports: [], functions: [['f', f]], exports: [] }).functions[0][1]
         assertEq(print({ imports: [], functions: [['f', afterF]], exports: [] }), [
             'fn f(a: any, b: any, c: bool) -> any =',
             '    let r.x =',
@@ -740,12 +740,31 @@ export const proof = {
             '    r.p.q',
         ],
     ),
+    // Where another object stays, the next round looks again, and through the
+    // widen of a value that the one before it put in a local.
+    widenedBesideKept: () => golden(
+        let_('z', object([['k', a]]), let_('e', effect(get('z')), let_('r', object([['x', get('e')]]), read(get('r'), 'x')))),
+        [
+            'fn f(a: any, b: any, c: any) -> any =',
+            '    let z =',
+            '        match Containers.seal(Containers.push_property(Containers.begin_object(1), "k", a))',
+            '          object as o =>',
+            '            o',
+            '          else =>',
+            "            trap('not object')",
+            '    let e = Any.effect(z)',
+            '    let r.x =',
+            '        block W: any',
+            '            e',
+            '    r.x',
+        ],
+    ),
     // A narrowed parameter standing in for get must widen to full any, so a
     // later number arm still type-checks (get would have answered any).
     typedLocal: () => {
         const body = let_('r', object([['x', get('v')]]), match(read(get('r'), 'x'), [[['number'], 'k', get('k')], [null, null, get('n')]]))
         const f = fn([['v', only(any, 'string')], ['n', any]], any, body)
-        const afterF = records('get')({ imports: [], functions: [['f', f]], exports: [] }).functions[0][1]
+        const afterF = records('get', any)({ imports: [], functions: [['f', f]], exports: [] }).functions[0][1]
         assertEq(print({ imports: [], functions: [['f', afterF]], exports: [] }), [
             'fn f(v: any.only(string), n: any) -> any =',
             '    let r.x =',
@@ -769,7 +788,7 @@ export const proof = {
     nestedObjectMatch: () => {
         const body = let_('r', object([['x', object([['y', a]])]]), match(read(get('r'), 'x'), [[['number'], 'k', get('k')], [null, null, get('n')]]))
         const f = fn([['a', any], ['n', any]], any, body)
-        const afterF = records('get')({ imports: [], functions: [['f', f]], exports: [] }).functions[0][1]
+        const afterF = records('get', any)({ imports: [], functions: [['f', f]], exports: [] }).functions[0][1]
         assertEq(print({ imports: [], functions: [['f', afterF]], exports: [] }), [
             'fn f(a: any, n: any) -> any =',
             '    let r.x =',

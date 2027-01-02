@@ -7,7 +7,7 @@
  *
  * @module
  *
- * @import { ArmOf, BlockLayout, Brand, BrandName, Code, CodeParam, Defines, F64, F64c, Fn, Hints, Int, Interface, LoopParamOf, OpName, Param, Parts, Product, Root, Sealed, SealedDef, Signature, Slot, StaticBlock, Sum, Term, Type, Typed, TypedTerm } from './types.ts'
+ * @import { ArmLike, ArmOf, BlockLayout, Brand, BrandName, Code, CodeParam, Defines, F64, F64c, Fn, Hints, Int, Interface, LoopParamOf, NodeOf, OpName, Param, Parts, Product, Root, Sealed, SealedDef, Signature, Slot, StaticBlock, Sum, Table, Term, Type, Typed, TypedArm, TypedTerm } from './types.ts'
  * @import { Cells } from '../types/list/types.ts'
  * @import { StringSet } from '../types/string_set/types.ts'
  */
@@ -120,6 +120,9 @@ export const code = (params, result) => ['code', params, result]
 export const equal = (a, b) => a instanceof Array && b instanceof Array
     ? a.length === b.length && a.every((x, k) => equal(x, b[Number(k)]))
     : a === b
+
+/** Whether a type is {@link never}: a term of it gives no value. @type {(t: Type) => boolean} */
+export const isNever = t => equal(t, never)
 
 /**
  * Whether a range fits a word of `n` bits read as two's complement.
@@ -570,8 +573,13 @@ export const isOwn = ([, , mode]) => mode === 'own'
 
 // the parts of a term
 
-/** The terms that a term holds, in their order. @type {(t: Term) => readonly Term[]} */
-export const terms = t => {
+/**
+ * The parts of a node, in their order: the one table of what each kind of
+ * term holds, for the terms of a term and the typed terms of a typed one.
+ *
+ * @type {<T, A extends ArmLike<T>>(t: NodeOf<T, A>) => readonly T[]}
+ */
+const partsOf = t => {
     switch (t[0]) {
         case 'let': { return [t[2], t[3]] }
         case 'op': { return t[2] }
@@ -586,6 +594,122 @@ export const terms = t => {
         default: { return [] }
     }
 }
+
+/**
+ * A node with other parts, as {@link partsOf} orders them, and all else as
+ * it is: an operator's target, an arm's variants as the term wrote them.
+ *
+ * @template T
+ * @template {ArmLike<T>} A
+ * @param {NodeOf<T, A>} t
+ * @param {readonly T[]} xs
+ * @returns {NodeOf<T, A>}
+ */
+const withPartsOf = (t, xs) => {
+    switch (t[0]) {
+        case 'let': { return ['let', t[1], xs[0], xs[1]] }
+        case 'op': { return t[3] === undefined ? ['op', t[1], xs] : ['op', t[1], xs, t[3]] }
+        case 'call': { return ['call', t[1], t[2], xs] }
+        case 'call_ref': { return ['call_ref', xs[0], xs.slice(1)] }
+        case 'make': { return ['make', t[1].map(([k], j) => /** @type {const} */ ([k, xs[Number(j)]]))] }
+        case 'field': { return ['field', xs[0], t[2]] }
+        case 'variant': { return ['variant', t[1], t[2], xs[0]] }
+        case 'match': {
+            /** @type {(arm: A, j: number) => A} */
+            const armOf = (arm, j) => /** @type {A} */ (/** @type {unknown} */ ([arm[0], arm[1], xs[Number(j + 1)], ...arm.slice(3)]))
+            return ['match', xs[0], t[2].map(armOf)]
+        }
+        case 'block': { return ['block', t[1], t[2], xs[0]] }
+        case 'loop': { return ['loop', t[1], t[2].map(([k, type], j) => /** @type {const} */ ([k, type, xs[Number(j)]])), xs[Number(t[2].length)]] }
+        case 'br': { return ['br', t[1], xs[0]] }
+        default: { return t }
+    }
+}
+
+/**
+ * A node with `f` of each part, in their order, or the node itself where
+ * `f` answers each part itself: so a pass answers the very term that it did
+ * not change, and what is known of a term by reference stays known.
+ *
+ * @type {<T, A extends ArmLike<T>>(f: (x: T) => T, t: NodeOf<T, A>) => NodeOf<T, A>}
+ */
+const mapPartsOf = (f, t) => {
+    const xs = partsOf(t)
+    if (xs.length === 0) { return t }
+    const ys = xs.map(f)
+    return ys.every((y, j) => y === xs[Number(j)]) ? t : withPartsOf(t, ys)
+}
+
+/** The table of the nodes of a stage. @type {<T, A extends ArmLike<T>>() => Table<T, A>} */
+const table = () => ({ parts: partsOf, withParts: withPartsOf, mapParts: mapPartsOf })
+
+/** @type {Table<Term, ArmOf<Term>>} */
+const plain = table()
+
+/** @type {Table<Typed, TypedArm>} */
+const typed = table()
+
+/** The terms that a term holds, in their order. @type {(t: Term) => readonly Term[]} */
+export const terms = plain.parts
+
+/** A term with other terms in it, as {@link terms} orders them, and all else as it is. @type {(t: Term, xs: readonly Term[]) => Term} */
+export const withTerms = plain.withParts
+
+/** A term with `f` of each term that it holds, or the term itself where `f` changes none. @type {(f: (x: Term) => Term, t: Term) => Term} */
+export const mapTerms = plain.mapParts
+
+/** The typed terms that a typed term holds, in their order, as `terms` reads a term. @type {(t: TypedTerm) => readonly Typed[]} */
+export const inside = typed.parts
+
+// a typed `op` has no target, and the type of a typed `variant` is a sum, and both stay as they are
+const mapInside = /** @type {(f: (x: Typed) => Typed, t: TypedTerm) => TypedTerm} */ (/** @type {unknown} */ (typed.mapParts))
+
+/**
+ * A typed term with `f` of each typed term that it holds, and its type as it
+ * is, or the typed term itself where `f` changes none.
+ *
+ * @type {(f: (x: Typed) => Typed, x: Typed) => Typed}
+ */
+export const mapTyped = (f, x) => {
+    const t = mapInside(f, x[1])
+    return t === x[1] ? x : [x[0], t]
+}
+
+/** A typed term with other typed terms in it, as {@link inside} orders them, and all else as it is. @type {(t: TypedTerm, xs: readonly Typed[]) => TypedTerm} */
+export const withInside = /** @type {(t: TypedTerm, xs: readonly Typed[]) => TypedTerm} */ (/** @type {unknown} */ (typed.withParts))
+
+/** The operators that a term writes with a type, which the typed term has as its own. @type {readonly OpName[]} */
+const targeted = ['trunc_sat', 'seal', 'code_at', 'as']
+
+/**
+ * The plain stage's form of a typed term: with no types but those that the
+ * term writes, an operator's target among them, and each arm of a `match`
+ * with the variants that the term names in place of those that reach it.
+ *
+ * @type {(x: Typed) => Term}
+ */
+export const plainOf = ([type, t]) => {
+    switch (t[0]) {
+        case 'op': {
+            const xs = t[2].map(plainOf)
+            return targeted.includes(t[1]) ? ['op', t[1], xs, /** @type {Int | Sealed | Code | Brand} */ (type)] : ['op', t[1], xs]
+        }
+        case 'match': { return ['match', plainOf(t[1]), t[2].map(([, binder, body, written]) => [written, binder, plainOf(body)])] }
+        // Any other node is of one shape in both stages.
+        default: { return withTerms(/** @type {Term} */ (/** @type {unknown} */ (t)), inside(t).map(plainOf)) }
+    }
+}
+
+/**
+ * The names of the locals that a node binds itself, in their order: a
+ * `let`'s, those of a `match`'s arms and a loop's parameters.
+ *
+ * @type {(t: Term | TypedTerm) => readonly string[]}
+ */
+export const binders = t => t[0] === 'let' ? [t[1]]
+    : t[0] === 'match' ? t[2].flatMap(([, binder]) => binder === null ? [] : [binder])
+    : t[0] === 'loop' ? t[2].map(([k]) => k)
+    : []
 
 /**
  * Whether `p` holds of a term or of a term inside it, read depth first, in
@@ -648,22 +772,7 @@ export const collect = collected(terms)
  */
 export const walked = post => {
     /** @type {(t: Term) => Term} */
-    const go = t => {
-        switch (t[0]) {
-            case 'let': { return post(['let', t[1], go(t[2]), go(t[3])], t) }
-            case 'op': { return post(t[3] === undefined ? ['op', t[1], t[2].map(go)] : ['op', t[1], t[2].map(go), t[3]], t) }
-            case 'call': { return post(['call', t[1], t[2], t[3].map(go)], t) }
-            case 'call_ref': { return post(['call_ref', go(t[1]), t[2].map(go)], t) }
-            case 'make': { return post(['make', t[1].map(([k, x]) => /** @type {const} */ ([k, go(x)]))], t) }
-            case 'field': { return post(['field', go(t[1]), t[2]], t) }
-            case 'variant': { return post(['variant', t[1], t[2], go(t[3])], t) }
-            case 'match': { return post(['match', go(t[1]), t[2].map(([vs, b, x]) => /** @type {const} */ ([vs, b, go(x)]))], t) }
-            case 'block': { return post(['block', t[1], t[2], go(t[3])], t) }
-            case 'loop': { return post(['loop', t[1], t[2].map(([k, type, x]) => /** @type {const} */ ([k, type, go(x)])), go(t[3])], t) }
-            case 'br': { return post(['br', t[1], go(t[2])], t) }
-            default: { return post(t, t) }
-        }
-    }
+    const go = t => post(mapTerms(go, t), t)
     return go
 }
 
@@ -702,23 +811,6 @@ export const isWithin = x => y => y === x || y.startsWith(`${x}[`)
 export const freshName = (free, nameAt, k) => {
     const x = nameAt(k)
     return free(x) ? [x, k + 1] : freshName(free, nameAt, k + 1)
-}
-
-/** The typed terms that a typed term holds, in their order, as `terms` reads a term. @type {(t: TypedTerm) => readonly Typed[]} */
-export const inside = t => {
-    switch (t[0]) {
-        case 'let': { return [t[2], t[3]] }
-        case 'op': { return t[2] }
-        case 'call': { return t[3] }
-        case 'call_ref': { return [t[1], ...t[2]] }
-        case 'make': { return t[1].map(([, x]) => x) }
-        case 'field': { return [t[1]] }
-        case 'variant': case 'block': { return [t[3]] }
-        case 'match': { return [t[1], ...t[2].map(([, , x]) => x)] }
-        case 'loop': { return [...t[2].map(([, , x]) => x), t[3]] }
-        case 'br': { return [t[2]] }
-        default: { return [] }
-    }
 }
 
 /**

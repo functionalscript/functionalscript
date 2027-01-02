@@ -47,6 +47,9 @@ const consumerWorkingDirectory = /** @type {const} */ (`${runnerTemp}/${consumer
 // directory name. Nothing here self-references; revisit if that changes.
 const alias = /** @type {const} */ ('packed')
 
+/** The tarball under its alias, as `npm install` takes it. */
+const artifact = /** @type {const} */ (`"${alias}@file:$(echo *.tgz)"`)
+
 /**
  * The whole check, as a file `tsc` reads for itself.
  *
@@ -182,7 +185,7 @@ const declarationCommands = [
     // No guard against a second `.tgz`: the glob would expand to two names
     // inside one `file:` spec and npm fails ENOENT naming both, which is
     // louder than anything a count check would print.
-    `npm install "${alias}@file:$(echo *.tgz)"`,
+    `npm install ${artifact}`,
     `npm install "typescript@${typescript.version}"`,
     `echo '${toJson(tsconfig)}' > tsconfig.json`,
     'npx tsc',
@@ -214,6 +217,19 @@ const consumerCommands = consumer => [
     `! ${consumerTsc} bad.mts`,
 ]
 
+/** @type {(run: string) => Step} */
+const consumerStep = run => ({ run, 'working-directory': consumerWorkingDirectory })
+
+/**
+ * The tarball installed once more, on the Node a step before put on `PATH`,
+ * and `commands` run there. npm only warns of a Node outside `engines.node`;
+ * `--engine-strict` makes that an error.
+ *
+ * @type {(commands: readonly string[]) => readonly Step[]}
+ */
+export const packageNodeSteps = commands =>
+    [`npm install --engine-strict ${artifact}`, ...commands].map(consumerStep)
+
 /**
  * Installs the packed tarball as a real dependency, type-checks every
  * declaration it ships with the compiler the CI configuration names, and,
@@ -231,4 +247,4 @@ const consumerCommands = consumer => [
  */
 export const packageCheckSteps = consumer =>
     [...declarationCommands, ...(consumer === undefined ? [] : consumerCommands(consumer))]
-        .map(run => ({ run, 'working-directory': consumerWorkingDirectory }))
+        .map(consumerStep)

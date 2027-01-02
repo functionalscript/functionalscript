@@ -1687,12 +1687,12 @@
           "if": "steps.init.outputs.hit-rust != 'true'"
         },
         {
-          "run": "mise exec -- rustup toolchain install nightly-2026-12-29 --profile minimal --component miri --component rust-src",
+          "run": "mise exec -- rustup toolchain install nightly-2027-01-01 --profile minimal --component miri --component rust-src",
           "shell": "bash",
           "if": "steps.init.outputs.hit-rust != 'true'"
         },
         {
-          "run": "mise exec -- cargo +nightly-2026-12-29 miri test -p nanvm-lib",
+          "run": "mise exec -- cargo +nightly-2027-01-01 miri test -p nanvm-lib",
           "env": {
             "MIRIFLAGS": "-Zmiri-no-extra-rounding-error"
           },
@@ -1870,6 +1870,59 @@
         {
           "run": "! npx tsc --pretty false --ignoreConfig --noEmit --strict --module nodenext --target esnext bad.mts",
           "working-directory": "${{ runner.temp }}/consumer"
+        },
+        {
+          "uses": "actions/setup-node@v7.2.0",
+          "with": {
+            "package-manager-cache": "false",
+            "node-version": "22.1.0"
+          }
+        },
+        {
+          "run": "npm install --engine-strict \"packed@file:$(echo *.tgz)\"",
+          "working-directory": "${{ runner.temp }}/consumer"
+        },
+        {
+          "run": "echo 'export default [3, 5].map(x => x * 2);' > doubled.f.js",
+          "working-directory": "${{ runner.temp }}/consumer"
+        },
+        {
+          "run": "npx fjs compile doubled.f.js doubled.mjs",
+          "working-directory": "${{ runner.temp }}/consumer"
+        },
+        {
+          "run": "node --input-type=module -e \"import 'packed/fjs/js/prototype/module.f.js'; import doubled from './doubled.mjs'; if (doubled.join() !== '6,10') { throw new Error(doubled) }\"",
+          "working-directory": "${{ runner.temp }}/consumer"
+        },
+        {
+          "uses": "actions/setup-node@v7.2.0",
+          "with": {
+            "package-manager-cache": "false",
+            "node-version": "24.24.0"
+          }
+        },
+        {
+          "run": "npm install --engine-strict \"packed@file:$(echo *.tgz)\"",
+          "working-directory": "${{ runner.temp }}/consumer"
+        },
+        {
+          "run": "echo 'export default [3, 5].map(x => x * 2);' > doubled.f.js",
+          "working-directory": "${{ runner.temp }}/consumer"
+        },
+        {
+          "run": "npx fjs compile doubled.f.js doubled.mjs",
+          "working-directory": "${{ runner.temp }}/consumer"
+        },
+        {
+          "run": "node --input-type=module -e \"import 'packed/fjs/js/prototype/module.f.js'; import doubled from './doubled.mjs'; if (doubled.join() !== '6,10') { throw new Error(doubled) }\"",
+          "working-directory": "${{ runner.temp }}/consumer"
+        },
+        {
+          "uses": "actions/setup-node@v7.2.0",
+          "with": {
+            "package-manager-cache": "false",
+            "node-version": "26.15.1"
+          }
         },
         {
           "uses": "actions/checkout@v7.0.1",

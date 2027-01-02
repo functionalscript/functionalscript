@@ -29,9 +29,9 @@
  * @import { BitOrder, PopFront, Reduce, Unpacked, Vec, _Base, _NormOp, _Place, _UnpackConcat, } from './types.ts'
  */
 
-import { bitLength, divUp, mask, maxLength as bigintMaxLength, roundUp8, xor } from '../bigint/module.f.js'
+import { bitLength, divUp, divUp8, mask, maxLength as bigintMaxLength, roundUp8, xor } from '../bigint/module.f.js'
 import { compose, flip, identity } from '../function/module.f.js'
-import { flatMap, map, nextPart, run } from '../list/module.f.js'
+import { concat, flatMap, map, next, nextPart, reverse, run } from '../list/module.f.js'
 import { nextStep, doneStep } from '../function/operator/module.f.js'
 import { toArray } from '../list/alt/module.f.js'
 import { generate } from '../array/generate/module.f.js'
@@ -270,7 +270,7 @@ const op = norm => op => lift2(au => bu => {
 const unpackEmpty = /** @type {const} */{ length: 0n, uint: 0n }
 
 /** @type {(b: number) => void} */
-const assertByte = b => assert(isByte(b), ['not a byte', b])
+const assertByte = b => { if (!isByte(b)) { throw ['not a byte', b] } }
 
 /**
  * The element-to-`Unpacked` maps the two {@link mappedListToVec} instances
@@ -512,14 +512,73 @@ export const tryU8ListToVec = mappedListToVec(u8ToUnpacked)
 export const u8ListToVec = bo =>
     mapUnwrap(tryU8ListToVec(bo))
 
-/** The bytes gathered into one `number` on the way to a `Vec`: as many as it holds exactly. */
+/** The bytes that one `number` holds exactly: what a `Vec` is made from, and read into, at a time. */
 const wordBytesCount = /** @type {const} */ (6)
 
 /** {@link wordBytesCount} in bits. */
-const wordLength = /** @type {const} */ (48n)
+const wordBits = /** @type {const} */ (48n)
 
-/** Joins pieces listed last first into the `Vec` they make first to last, most significant first. */
-const joinReversed = unpackListToVec(lsb.unpackConcat)
+/** The bytes whose words are joined one after another: few enough that a copy of them costs little. */
+const runBytes = /** @type {const} */ (96)
+
+/** {@link runBytes} in bits. */
+const runBits = /** @type {const} */ (768n)
+
+/**
+ * The integer that the bytes from `from` to `to` spell, most significant
+ * first, a whole number of words. A byte costs an integer operation, and only
+ * a word of them is a `bigint`.
+ *
+ * @type {(bytes: readonly number[], from: number, to: number) => bigint}
+ */
+const wordsUint = (bytes, from, to) => {
+    let uint = 0n
+    for (let k = from; k < to; k += wordBytesCount) {
+        const high = bytes[Number(k)] << 16 | bytes[Number(k + 1)] << 8 | bytes[Number(k + 2)]
+        const low = bytes[Number(k + 3)] << 16 | bytes[Number(k + 4)] << 8 | bytes[Number(k + 5)]
+        uint = uint << wordBits | BigInt(high * 0x100_0000 + low)
+    }
+    return uint
+}
+
+/**
+ * The integer that pieces of `bits` bits spell, most significant first; the
+ * first may be shorter. Neighbours are joined, and then what they make, so a
+ * bit is copied once for each doubling and not once for each piece after it.
+ *
+ * @type {(bits: bigint, pieces: readonly bigint[]) => bigint}
+ */
+const joinPieces = (bits, pieces) => {
+    const { length } = pieces
+    if (length === 1) { return pieces[0] }
+    // of an odd count the first is left as it is
+    const odd = length % 2
+    return joinPieces(bits << 1n, generate((length + odd) / 2, i => {
+        const k = i * 2 - odd
+        const low = pieces[Number(k + 1)]
+        return k < 0 ? low : pieces[Number(k)] << bits | low
+    }))
+}
+
+/**
+ * The `Vec` of an array of bytes, most significant first. The odd bytes come
+ * first, then the odd words, so that what follows is joined by whole widths.
+ *
+ * @type {(bytes: readonly number[]) => Vec}
+ */
+const bytesToVec = bytes => {
+    const { length } = bytes
+    const oddRun = length % runBytes
+    const oddWord = oddRun % wordBytesCount
+    let word = 0
+    for (let k = 0; k < oddWord; k += 1) { word = word * 0x100 + bytes[Number(k)] }
+    const first = BigInt(word) << BigInt(oddRun - oddWord) * 8n | wordsUint(bytes, oddWord, oddRun)
+    const runs = (length - oddRun) / runBytes
+    return vec(BigInt(length) * 8n)(runs === 0 ? first : joinPieces(runBits, [
+        first,
+        ...generate(runs, i => wordsUint(bytes, oddRun + i * runBytes, oddRun + (i + 1) * runBytes)),
+    ]))
+}
 
 /** The start of a list. @type {(list: List<number>) => _Place} */
 const start = list => ({ part: [], index: 0, tail: list })
@@ -535,11 +594,7 @@ const atByte = place => {
  * Up to `limit` bytes from a place in a list as one `Vec`, most significant
  * first, how many there were, and the place after them.
  *
- * The bytes are read by parts and gathered six at a time into a `number`, so
- * a byte costs an integer operation and only a word is a piece to join. The
- * pieces are listed in reverse, last first, and never turned: the last piece
- * is the least significant in the most significant byte first order, so the
- * reversed list joined least significant first is the same `Vec`.
+ * The bytes are read by parts, and joined as one array.
  *
  * @throws If an item it reads is not a byte.
  *
@@ -548,30 +603,20 @@ const atByte = place => {
 const gather = (limit, from) => {
     let rest = from
     let taken = 0
-    let word = 0
-    let count = 0
-    /** @type {List<Unpacked>} */
-    let words = null
+    /** The parts, the last first. @type {List<readonly number[]>} */
+    let parts = null
     while (taken < limit) {
         const place = atByte(rest)
         if (place === null) { break }
         const { part, index, tail } = place
         const end = Math.min(part.length, index + limit - taken)
+        const bytes = index === 0 && end === part.length ? part : part.slice(index, end)
+        for (const b of bytes) { assertByte(b) }
         rest = { part, index: end, tail }
         taken += end - index
-        for (const b of index === 0 && end === part.length ? part : part.slice(index, end)) {
-            assertByte(b)
-            word = word * 0x100 + b
-            count += 1
-            if (count === wordBytesCount) {
-                words = { first: { length: wordLength, uint: BigInt(word) }, tail: words }
-                word = 0
-                count = 0
-            }
-        }
+        parts = { first: bytes, tail: parts }
     }
-    const pieces = count === 0 ? words : { first: { length: BigInt(count * 8), uint: BigInt(word) }, tail: words }
-    return { taken, vec: assertNotNullish(joinReversed(pieces)), rest }
+    return { taken, vec: bytesToVec(toArray(parts).toReversed().flat()), rest }
 }
 
 /**
@@ -599,6 +644,11 @@ export const tryU8ListToVecMsb = list => {
  */
 export const u8ListToVecMsb = mapUnwrap(tryU8ListToVecMsb)
 
+/** @type {(chunkBytes: number) => void} */
+const assertChunkBytes = chunkBytes => assert(
+    Number.isInteger(chunkBytes) && chunkBytes >= 1 && chunkBytes <= maxVecBytes,
+    ['not a chunk length', chunkBytes])
+
 /**
  * A byte list as the `Vec`s it takes to hold it, `chunkBytes` at a time and
  * the last one shorter, made as a consumer asks for them: one chunk is held
@@ -621,9 +671,7 @@ export const u8ListToVecMsb = mapUnwrap(tryU8ListToVecMsb)
  * @type {(chunkBytes: number) => (list: List<number>) => List<Vec>}
  */
 export const u8ListToVecChunksMsb = chunkBytes => {
-    assert(
-        Number.isInteger(chunkBytes) && chunkBytes >= 1 && chunkBytes <= maxVecBytes,
-        ['not a chunk length', chunkBytes])
+    assertChunkBytes(chunkBytes)
     /** @type {(from: _Place) => List<Vec>} */
     const chunks = from => () => {
         const { taken, vec, rest } = gather(chunkBytes, from)
@@ -707,6 +755,57 @@ const vecMappedChunkList = mappedChunkList(unpack)
  */
 export const chunkList = vecMappedChunkList(pack)
 
+const chunkListMsb = chunkList(msb)
+
+const { listToVec, popFront } = msb
+
+/**
+ * The bits of a list of `Vec`s cut anew, `chunkBytes` whole bytes at a time and
+ * the last chunk shorter, most significant first: {@link u8ListToVecChunksMsb}
+ * for a caller whose bytes are in `Vec`s already, which makes no list of them.
+ * The chunks are made as a consumer asks for them. No bits, no chunks.
+ *
+ * What is short of a chunk is held as the pieces it came in and joined once,
+ * and a `Vec` longer than a chunk is cut by halves, so neither many short
+ * `Vec`s nor many chunks of a long one are copied over and over.
+ *
+ * @throws If `chunkBytes` is not a whole number from 1 to {@link maxLengthBytes}.
+ *
+ * @type {(chunkBytes: number) => (list: List<Vec>) => List<Vec>}
+ */
+export const vecChunksMsb = chunkBytes => {
+    assertChunkBytes(chunkBytes)
+    const bits = bitsIn(BigInt(chunkBytes))
+    const cut = chunkListMsb(bits)
+    /** @type {(list: List<Vec>) => List<Vec>} */
+    const chunks = list => () => {
+        /** The pieces short of a chunk, the last first. @type {List<Vec>} */
+        let held = null
+        let need = bits
+        let rest = list
+        while (true) {
+            const node = next(rest)
+            if (node === null) { return need === bits ? null : [listToVec(reverse(held))] }
+            const { first, tail } = node
+            const len = length(first)
+            if (len >= need) {
+                const [uint, after] = popFront(need)(first)
+                return {
+                    first: listToVec(reverse({ first: vec(need)(uint), tail: held })),
+                    tail: chunks(concat(cut(after))(tail)),
+                }
+            }
+            held = { first, tail: held }
+            need -= len
+            rest = tail
+        }
+    }
+    return chunks
+}
+
+/** {@link vecChunksMsb} at {@link maxVecBytes}: the fewest `Vec`s that hold the bits. */
+export const maxVecChunksMsb = vecChunksMsb(maxVecBytes)
+
 /**
  * The unsigned value of an `n`-bit chunk. A chunk shorter than `n` is
  * zero-extended at the tail of the bit order: `unpackSplit`'s shift amount
@@ -745,31 +844,36 @@ const numberList = map(v => Number(v))
 export const u8List = bo =>
     compose(tailPaddedUintChunkList(bo)(8n))(numberList)
 
-/** The bits of a block that are read out of its `bigint` at a time: whole bytes, and exact as a `number`. */
-const wordBits = /** @type {const} */ (48n)
-
-const wordMask = mask(wordBits)
-
 /**
- * The bytes of a word of at most {@link wordBits} bits, most significant
- * first, a partial last one zero-padded in its low bits. The word is cut into
- * two halves of 24 bits, whose bytes are integer operations.
+ * The bytes of a word of {@link wordBits} bits, most significant first. The
+ * word is cut into two halves of 24 bits, whose bytes are integer operations.
  *
- * @type {(length: number, word: number) => readonly number[]}
+ * @type {(word: bigint) => readonly number[]}
  */
-const wordBytes = (length, word) => {
-    const count = Math.ceil(length / 8)
-    const padded = word * 2 ** (count * 8 - length)
-    const high = Math.floor(padded / 0x100_0000)
-    const low = padded % 0x100_0000
-    const bytes = /** @type {const} */ ([high >> 16, high >> 8 & 0xFF, high & 0xFF, low >> 16, low >> 8 & 0xFF, low & 0xFF])
-    return count === 6 ? bytes : bytes.slice(6 - count)
+const wordBytes = word => {
+    const w = Number(word)
+    const high = Math.floor(w / 0x100_0000)
+    const low = w % 0x100_0000
+    return [high >> 16, high >> 8 & 0xFF, high & 0xFF, low >> 16, low >> 8 & 0xFF, low & 0xFF]
 }
 
-/** The bits of a vector whose bytes are made as one array: few enough that a shift of them costs little. */
-const blockBits = /** @type {const} */ (768n)
+/** The widths a block is cut in halves of, the least first, each with its mask: words of them, a power of two. */
+const halves = [48n, 96n, 192n, 384n, 768n, 1536n, 3072n].map(half => /** @type {const} */ ([half, mask(half)]))
 
-const upWords = divUp(wordBits)
+/** The bits of a vector whose bytes are made as one array: twice the last of {@link halves}. */
+const blockBits = /** @type {const} */ (6144n)
+
+/**
+ * The bytes of pieces of a word cut `level` times, most significant first:
+ * {@link joinPieces} the other way, each piece cut in half until it is a word.
+ *
+ * @type {(level: number, pieces: readonly bigint[]) => readonly number[]}
+ */
+const cutPieces = (level, pieces) => {
+    if (level === 0) { return pieces.flatMap(wordBytes) }
+    const [half, low] = halves[Number(level - 1)]
+    return cutPieces(level - 1, pieces.flatMap(p => [p >> half, p & low]))
+}
 
 /**
  * The bytes of a block of at least one bit and at most {@link blockBits},
@@ -778,13 +882,14 @@ const upWords = divUp(wordBits)
  * @type {(block: Unpacked) => readonly number[]}
  */
 const blockBytes = ({ length, uint }) => {
-    const whole = upWords(length) - 1n
-    // the bits under the whole words, the last word's
-    const last = length - whole * wordBits
-    return [
-        ...generate(Number(whole), k => wordBytes(48, Number(uint >> last + (whole - 1n - BigInt(k)) * wordBits & wordMask))),
-        wordBytes(Number(last), Number(uint & mask(last))),
-    ].flat()
+    let level = 0
+    let bits = /** @type {bigint} */ (wordBits)
+    while (bits < length) {
+        bits <<= 1n
+        level += 1
+    }
+    const bytes = cutPieces(level, [uint << bits - length])
+    return bits === length ? bytes : bytes.slice(0, Number(divUp8(length)))
 }
 
 const blocksMsb = unpackChunkList(msb)(blockBits)

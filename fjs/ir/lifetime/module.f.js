@@ -111,7 +111,7 @@ import { error, ok, okList } from '../../types/result/module.f.js'
 import { at, empty, fromEntries, setReplace } from '../../types/ordered_map/module.f.js'
 import { checkPlainSplit } from '../check/module.f.js'
 import { done, settleSplit, splitMap, splitOk } from '../split/module.f.js'
-import { definedBy, equal, fieldName, freshName, isLocalName, isOwn, never } from '../module.f.js'
+import { binders, definedBy, fieldName, freshName, inside, isLocalName, isNever, isOwn } from '../module.f.js'
 import { quote, show } from '../print/module.f.js'
 import { lentLoops } from './lending/module.f.js'
 import { definitionOf, holds, isCounted, moduleView, signatureOf } from '../view/module.f.js'
@@ -142,7 +142,7 @@ const isSimple = (env, [, t]) => t[0] === 'get' || t[0] === 'lit' || t[0] === 'c
  *
  * @type {(t: Typed) => boolean}
  */
-const completes = ([type]) => !equal(type, never)
+const completes = ([type]) => !isNever(type)
 
 /**
  * The name that a chain of fields of a local reads, `p[k]` for a field `k`
@@ -247,22 +247,7 @@ const suffixes = (after, into, parts) => {
 }
 
 /** Some names, with those that a term binds: of a `let`, of an arm and of a loop's parameter. @type {(names: Names, x: Typed) => Names} */
-const boundIn = (names, [, t]) => {
-    switch (t[0]) {
-        case 'let': { return boundIn(boundIn(add(names, t[1]), t[2]), t[3]) }
-        case 'op': { return t[2].reduce(boundIn, names) }
-        case 'call': { return t[3].reduce(boundIn, names) }
-        case 'call_ref': { return t[2].reduce(boundIn, boundIn(names, t[1])) }
-        case 'make': { return t[1].reduce((r, [, x]) => boundIn(r, x), names) }
-        case 'field': { return boundIn(names, t[1]) }
-        case 'variant': { return boundIn(names, t[3]) }
-        case 'match': { return t[2].reduce((r, [, binder, body]) => boundIn(binder === null ? r : add(r, binder), body), boundIn(names, t[1])) }
-        case 'block': { return boundIn(names, t[3]) }
-        case 'loop': { return boundIn(t[2].reduce((r, [k, , first]) => boundIn(add(r, k), first), names), t[3]) }
-        case 'br': { return boundIn(names, t[2]) }
-        default: { return names }
-    }
-}
+const boundIn = (names, [, t]) => inside(t).reduce(boundIn, binders(t).reduce(add, names))
 
 /** Why a function with a local of a name that a field's may be is refused. @type {(fn: string, x: string) => string} */
 const notLocal = (fn, x) => `${fn}: a local is named ${x}, and a name with [ is a field's`
@@ -834,7 +819,7 @@ const later = (a, b) => a > b ? a : b
 const namedCall = (env, type, module, name, args, exits, n) => {
     const { params } = signatureOf(env.view, module, name)
     const lent = args.map((x, k) => !isOwn(params[Number(k)]) && isCounted(env.view, x[0]) && !isSimple(env, x))
-    return settle(env, type, args, later(lent.lastIndexOf(true), lastLeaving(exits, equal(type, never))), n, xs => ['call', module, name, xs])
+    return settle(env, type, args, later(lent.lastIndexOf(true), lastLeaving(exits, isNever(type))), n, xs => ['call', module, name, xs])
 }
 
 /** How no term may be left. @type {readonly _Exits[]} */
@@ -891,7 +876,7 @@ const named = (env, typed, n) => {
         case 'call': {
             const [args, n1, exits] = each(t[3], n)
             const [r, n2] = namedCall(env, type, t[1], t[2], args, exits, n1)
-            return [r, n2, equal(type, never) ? orExits(anyOf(exits), thrown) : anyOf(exits)]
+            return [r, n2, isNever(type) ? orExits(anyOf(exits), thrown) : anyOf(exits)]
         }
         case 'call_ref': {
             const of = t[1][0]
@@ -900,9 +885,9 @@ const named = (env, typed, n) => {
             const [parts, n1, exits] = each([t[1], ...t[2]], n)
             const lent = t[2].map((x, k) => of[1][Number(k)][0] !== 'own' && isCounted(env.view, x[0]) && !isSimple(env, x))
             const arg = lent.lastIndexOf(true)
-            const [r, n2] = settle(env, type, parts, later(arg < 0 ? -1 : arg + 1, lastLeaving(exits, equal(type, never))), n1,
+            const [r, n2] = settle(env, type, parts, later(arg < 0 ? -1 : arg + 1, lastLeaving(exits, isNever(type))), n1,
                 xs => ['call_ref', xs[0], xs.slice(1)])
-            return [r, n2, equal(type, never) ? orExits(anyOf(exits), thrown) : anyOf(exits)]
+            return [r, n2, isNever(type) ? orExits(anyOf(exits), thrown) : anyOf(exits)]
         }
         case 'make': {
             // A field that may leave the product, by a `br` or a throw, and each before it that does something, is

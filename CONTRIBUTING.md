@@ -128,8 +128,8 @@ native invocations, see [the runner documentation](./fjs/emergent_testing/README
 | `npm run sm t`                          | SpiderMonkey | no         | The repo's runner, authored proofs only. |
 | `fjs-preview test`                              | Node pin | to install     | After `npm install -g functionalscript`. |
 | `npx --package=functionalscript fjs-preview test`             | Node pin | yes            | No install step.                         |
-| `deno run -A npm:functionalscript test` | Deno     | yes            | No install step.                         |
-| `bunx functionalscript test`            | Bun      | yes            | No install step.                         |
+| `deno run -A npm:functionalscript/fjs-preview test` | Deno     | yes            | No install step.                         |
+| `bunx --package functionalscript fjs-preview test`            | Bun      | yes            | No install step.                         |
 
 The last four rows run a **published** FunctionalScript rather than this working
 tree's version. Use the toolset recorded for the release you select. The
@@ -339,8 +339,11 @@ are handwritten.
 ### Updating dependencies
 
 Update exact accepted versions in `fjs/ci/config/module.f.js` and the mise
-manifest together. Keep `.node-version`, the package engine and the root lockfile
-engine synchronized. Refresh the manager lock, including every supported
+manifest together. Keep `.node-version` equal to the Node pin. `package.json`'s
+`engines.node` is not a pin: it is the range the published CLI runs on, and npm
+silently installs an older release where the newest one refuses the consumer's
+Node. Raise its minimum only when the CLI stops working below it, and copy it to
+the root lockfile. Refresh the manager lock, including every supported
 platform and any npm sidecars, then run scoped checks and `./dev.sh npm run gen`.
 `./dev.sh npm run lock-update` refreshes manager and package dependency locks.
 

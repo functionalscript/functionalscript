@@ -58,7 +58,7 @@
 import { encodeScalar } from '../../basen/base16/module.f.js'
 import { codeUnitToString, stringToList } from '../../text/utf16/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
-import { bool, definedBy, equal, never, unit } from '../module.f.js'
+import { bool, definedBy, equal, isNever, unit } from '../module.f.js'
 
 // types
 
@@ -97,7 +97,7 @@ export const show = t => {
             const params = t[1].map(([mode, x]) => mode === 'own' ? `own ${show(x)}` : show(x))
             return `code([${params.join(', ')}], ${show(t[2])})`
         }
-        default: { return equal(t, never) ? 'never' : equal(t, bool) ? 'bool' : `sum({ ${showParts(show, t[1])} })` }
+        default: { return isNever(t) ? 'never' : equal(t, bool) ? 'bool' : `sum({ ${showParts(show, t[1])} })` }
     }
 }
 

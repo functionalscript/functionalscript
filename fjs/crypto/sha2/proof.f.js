@@ -165,8 +165,8 @@ export const proof = {
     },
     // Each bit of the answer is a function of the three bits in its place,
     // so eight bits holding all eight combinations pin the whole function.
-    ch: () => assertEq(ch(0b11110000n, 0b11001100n, 0b10101010n), 0b11001010n),
-    maj: () => assertEq(maj(0b11110000n, 0b11001100n, 0b10101010n), 0b11101000n),
+    ch: () => assertEq(ch(0b11110000, 0b11001100, 0b10101010), 0b11001010),
+    maj: () => assertEq(maj(0b11110000, 0b11001100, 0b10101010), 0b11101000),
     fromWords: {
         empty: () => assertEq(fromWords(32n)([]), 0n),
         bytes: () => assertEq(fromWords(8n)([0xabn, 0xcdn, 0x00n, 0xffn]), 0xabcd_00ffn),

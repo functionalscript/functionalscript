@@ -43,14 +43,14 @@ export const proof = {
     constants: () => {
         const p = prepare(functions, l0, otherConstants, view)
         assert(p !== view, 'a new view')
-        assert(p.functions === view.functions && p.imports === view.imports, 'functions and imports kept')
+        assert(p.view.functions === view.view.functions && p.view.imports === view.view.imports, 'functions and imports kept')
         assertEq(typed({ name: 'f', locals: [], functions, imports: l0, prepared: view })(constant('self', 'k')).startsWith('error: '), true)
         assertEq(typed({ name: 'f', locals: [], functions, imports: l0, constants: otherConstants, prepared: view })(constant('self', 'k')), 'bool')
     },
     /** A view extended by constants types a term as the view of all of them does, and keeps the functions' and imports' views. */
     extended: () => {
         const more = extend(view, [['m', bool]])
-        assert(more.functions === view.functions && more.imports === view.imports, 'functions and imports kept')
+        assert(more.view.functions === view.view.functions && more.view.imports === view.view.imports, 'functions and imports kept')
         for (const k of ['k', 'm', 'n']) {
             /** @type {Pick<Scope, 'name' | 'locals' | 'functions' | 'imports'>} */
             const scope = { name: 'f', locals: [], functions, imports: l0 }
@@ -72,8 +72,8 @@ export const proof = {
     },
     /** Other functions or imports: everything made again, not the view's. */
     functions: () => {
-        assert(prepare(otherFunctions, l0, constants, view).functions !== view.functions, 'functions made again')
-        assert(prepare(functions, [...l0], constants, view).imports !== view.imports, 'imports made again')
+        assert(prepare(otherFunctions, l0, constants, view).view.functions !== view.view.functions, 'functions made again')
+        assert(prepare(functions, [...l0], constants, view).view.imports !== view.view.imports, 'imports made again')
         assertEq(typed({ name: 'f', locals: [], functions: otherFunctions, imports: l0, constants, prepared: view })(call('self', 'g', [])), 'bool')
     },
     /**
@@ -98,7 +98,7 @@ export const proof = {
         assert(viewed(badKind)(same).startsWith('error: Any: kind'), 'the changed interface refused')
         for (const imports of [retyped, dropped, badKind]) {
             assertEq(viewed(imports)(same), fresh(imports)(same))
-            assert(prepare(functions, imports, constants, view).imports !== view.imports, 'imports made again')
+            assert(prepare(functions, imports, constants, view).view.imports !== view.view.imports, 'imports made again')
         }
     },
     /** A view of other arrays types a term as no view does, refusals included. */

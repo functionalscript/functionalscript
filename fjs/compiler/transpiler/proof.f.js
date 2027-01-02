@@ -12,7 +12,7 @@
  * @import { Object as HostObject } from '../../edag/host/types.ts'
  */
 
-import { _transpileDefault, interpret, noRuntime, parse, transpile, runtimeAt } from './module.f.js'
+import { initializationFailed, _transpileDefault, interpret, noRuntime, parse, transpile, runtimeAt } from './module.f.js'
 import { _importSources } from '../source/module.f.js'
 import { _defaultExport, resolve, unresolved } from '../edag/module.f.js'
 import { memo } from '../../edag/host/memo/module.f.js'
@@ -100,7 +100,7 @@ export const proof = {
         const [, result] = virtualAt(root)(interpret(pureOk(runtime))('main.f.js'))
         assertStructurallySame(assertOk(result), ['{}', [[':', 'default', ['[]', ['abc', 'xy']]]]])
         assertStructurallySame(represented(root, 'main.f.js'), error({
-            message: 'module initialization failed', metadata: null, path: 'dep.f.js', thrown: ['undefined'],
+            message: initializationFailed, metadata: null, path: 'dep.f.js', thrown: ['undefined'],
         }))
     },
     // The runtime at a path: its `runtime` export as a value; a source the
@@ -171,7 +171,7 @@ export const proof = {
             const root = { main: [utf8('export const callback=()=>42; throw 7;')] }
             // There is no loader: reaching conversion would yield notImplemented.
             assertStructurallySame(run(root)('main'), error({
-                message: 'module initialization failed', metadata: null, path: 'main', thrown: 7,
+                message: initializationFailed, metadata: null, path: 'main', thrown: 7,
             }))
         },
     },
@@ -241,7 +241,7 @@ export const proof = {
                 const result = represented(root, 'main')
                 assert(result[0] === 'error' && hasEntry(result[1], 'thrown'))
                 assertEq(result[1].path, imported ? 'dep' : 'main')
-                assertEq(result[1].message, 'module initialization failed')
+                assertEq(result[1].message, initializationFailed)
                 const payload = result[1].thrown
                 assert(isArray(payload) && payload[0] === '[]')
                 assertStructurallySame(payload, ['[]', [['[]', []], ['[]', []]]])

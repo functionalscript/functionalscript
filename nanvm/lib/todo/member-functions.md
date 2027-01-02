@@ -144,7 +144,7 @@ Infrastructure:
       is called on a receiver of that type in a corpus fixture (`callbacks`, `guarded-calls`, `array-methods`,
       `string-methods`, `number-methods`, beside the older `at`,
       `to-string` and `entry`). A fraction in a radix other than ten is
-      refused by design and stays out of the corpus. Default function text
+      refused by design, a `host` case of the corpus. Default function text
       is the "default-text observations" task of
       `callable-function-objects.md`, not this box.
 - [x] `ToPrimitive` calls an object's own `toString` and `valueOf`, the

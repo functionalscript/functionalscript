@@ -5,9 +5,9 @@
 import { assert, assertEq } from '../asserts/module.f.js'
 import { generate } from '../types/array/generate/module.f.js'
 import {
-    abs, add, as, asInt, assumed, block, brandOfName, brandWidth, collect, collectTyped, bool, br, call, call_ref, cast, code, code_at, code_bits, codeOf, codeUnit, code_unit_of, compareIn, constant, div, eq, equal, exact, extractsCodeUnits, f64, f64c, false_, field, fits, float, fn,
-    fieldName, freshName, get, hint, i, id6, id6_of, if_, inside, int, isCopy, isLocalName, isOwn, isWithin, le, leaves, lends, let_, lit, loop, lt, make, mayFail, match, misuse, mul, n, ne, neg, never, next, not, only, own, return_,
-    definedBy, interfacesOf, release, sameBlock, seal, rootMark, sealed, signature, slot, sqrt, sub, terms, throw_, trap, true_, trunc_sat, u, unit, unit7, unit7_of, unseal, variant, someTerm, walked,
+    abs, add, as, asInt, assumed, block, brandOfName, brandWidth, binders, collect, collectTyped, bool, br, call, call_ref, cast, code, code_at, code_bits, codeOf, codeUnit, code_unit_of, compareIn, constant, div, eq, equal, exact, extractsCodeUnits, f64, f64c, false_, field, fits, float, fn,
+    fieldName, freshName, get, hint, i, id6, id6_of, if_, inside, int, isCopy, isLocalName, isNever, isOwn, isWithin, le, leaves, lends, let_, lit, loop, lt, make, mapTerms, mapTyped, mayFail, match, misuse, mul, n, ne, neg, never, next, not, only, own, plainOf, product, return_,
+    definedBy, interfacesOf, release, sameBlock, seal, rootMark, sealed, signature, slot, sqrt, sub, terms, throw_, trap, true_, trunc_sat, u, unit, unit7, unit7_of, unseal, variant, someTerm, walked, withTerms,
 } from './module.f.js'
 
 /** A term with each `x` read as `y`. */
@@ -42,6 +42,8 @@ export const proof = {
         assert(equal(f64c, ['f64c']))
         assert(equal(unit, ['product', []]))
         assert(equal(never, ['sum', []]))
+        assert(isNever(never))
+        assert(!isNever(bool))
         assert(equal(bool, ['sum', [['false', unit], ['true', unit]]]))
         assert(equal(code([['borrow', f64], ['own', unit]], f64), ['code', [['borrow', f64], ['own', unit]], f64]))
     },
@@ -198,6 +200,26 @@ export const proof = {
         assert(equal(walked((t, was) => was === kept ? t : was)(kept), kept))
         assertEq(walked((_, was) => was === kept ? get('it') : was)(block('l', f64, kept))[0], 'block')
     },
+    // The plain form of a typed term drops the types, but an operator's target, and writes an arm's variants as the term wrote them.
+    plainOf: () => {
+        const x = get('x')
+        /** @type {Typed} */
+        const tx = [f64, ['get', 'x']]
+        const host = sealed('Host', 'h')
+        /** @type {readonly (readonly [Typed, Term])[]} */
+        const forms = [
+            [tx, x],
+            [[u(8), ['op', 'trunc_sat', [tx]]], trunc_sat(u(8), x)],
+            [[host, ['op', 'seal', [tx]]], seal(host, x)],
+            [[code([], f64), ['op', 'code_at', [tx]]], code_at(code([], f64), x)],
+            [[u(16), ['op', 'as', [tx]]], as(u(16), x)],
+            [[f64, ['op', 'add', [tx, tx]]], add(x, x)],
+            [[f64, ['match', tx, [[['a'], 'b', tx, null], [['c'], null, tx, ['c', 'd']]]]], match(x, [[null, 'b', x], [['c', 'd'], null, x]])],
+            [[f64, ['let', 'y', tx, [f64, ['call', 'self', 'f', [tx]]]]], let_('y', x, call('self', 'f', [x]))],
+            [[f64, ['loop', 'l', [['i', f64, tx]], [never, ['br', 'l', [product([['i', f64]]), ['make', [['i', tx]]]]]]]], loop('l', [['i', f64, x]], br('l', make([['i', x]])))],
+        ]
+        assert(forms.every(([typed, plain]) => equal(plainOf(typed), plain)))
+    },
     // The terms that a term holds, in their order, and the typed terms in the same places of a typed term.
     parts: () => {
         const [x, y, z] = [get('x'), get('y'), get('z')]
@@ -221,6 +243,10 @@ export const proof = {
             [constant('self', 'c'), []],
         ]
         assert(plain.every(([t, parts]) => equal(terms(t), parts)))
+        // the same term over other terms holds those, and is the term again over its own
+        /** @type {(parts: readonly Term[]) => readonly Term[]} */
+        const other = parts => parts.map((_, j) => get(`w${j}`))
+        assert(plain.every(([t, parts]) => equal(terms(withTerms(t, other(parts))), other(parts)) && equal(withTerms(t, parts), t)))
         /** @type {readonly [Typed, Typed, Typed]} */
         const [tx, ty, tz] = [[f64, ['get', 'x']], [f64, ['get', 'y']], [f64, ['get', 'z']]]
         /** @type {readonly (readonly [TypedTerm, readonly Typed[]])[]} */
@@ -241,6 +267,32 @@ export const proof = {
             [['constant', 'self', 'c'], []],
         ]
         assert(typed.every(([t, parts]) => equal(inside(t), parts)))
+        // a term that `f` changes nothing in is the same term, and one that it changes keeps its type and all else
+        assert(plain.every(([t]) => mapTerms(q => q, t) === t))
+        assert(typed.every(([t]) => {
+            /** @type {Typed} */
+            const whole = [f64, t]
+            return mapTyped(q => q, whole) === whole
+        }))
+        assert(equal(mapTyped(q => q === ty ? tz : q, [bool, typed[9][0]]), [bool, ['match', tx, [[['false'], null, tz, null], [['true'], 'b', tz, ['true']]]]]))
+    },
+    // A term with others of its terms keeps what it says besides: an operator's target, a loop's types, an arm's variants and name.
+    mapTerms: () => {
+        const [x, y, z] = [get('x'), get('y'), get('z')]
+        /** @type {(t: Term) => Term} */
+        const swap = t => mapTerms(q => q === y ? z : q, t)
+        assert(equal(swap(as(u(8), y)), as(u(8), z)))
+        assert(equal(swap(add(x, y)), add(x, z)))
+        assert(equal(swap(match(x, [[['a'], null, y], [null, 'b', x]])), match(x, [[['a'], null, z], [null, 'b', x]])))
+        assert(equal(swap(loop('l', [['i', f64, y], ['j', u(8), x]], y)), loop('l', [['i', f64, z], ['j', u(8), x]], z)))
+    },
+    // The names that a term binds itself, not those that the terms in it bind.
+    binders: () => {
+        const x = get('x')
+        assertEq(binders(let_('v', x, let_('w', x, x))).join(), 'v')
+        assertEq(binders(match(x, [[['a'], 'p', x], [['b'], null, x], [null, 'q', x]])).join(), 'p,q')
+        assertEq(binders(loop('l', [['i', f64, x], ['j', f64, x]], x)).join(), 'i,j')
+        assertEq(binders(block('l', f64, x)).length, 0)
     },
     // A term leaves to the labels of its `br`s that no region inside it binds, however deep they stand.
     leaves: () => {

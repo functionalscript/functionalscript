@@ -1,23 +1,25 @@
 /**
  * The guarded reads and calls of the [lowering](../module.f.js): `o?.k`,
- * `f?.(...)` and `o.name?.(...)`, with the steps after them.
+ * `f?.(...)` and `o.name?.(...)`, with the steps after them, and the
+ * guard of what an array pattern or a `for...of` reads.
  *
  * @module
  *
- * @import { BindingId, Item, Step, Value } from '../../../js/ast/types.ts'
+ * @import { BindingId, Block, Item, Key, Step, Value } from '../../../js/ast/types.ts'
  * @import { Term } from '../../types.ts'
  * @import { _LoweredTerm, _LowerValue, _Scope } from '../types.ts'
  */
 
-import { mapOk } from '../../../types/result/module.f.js'
+import { isGuard } from '../../../edag/to_fast/source/for_of/module.f.js'
+import { ok } from '../../../types/result/module.f.js'
 import { typeOf } from '../../check/module.f.js'
 import { withLocals } from '../../check/scope/module.f.js'
 import { any, kinds } from '../../l0/module.f.js'
-import { match, only } from '../../module.f.js'
+import { get, match, only } from '../../module.f.js'
 import { show } from '../../print/module.f.js'
-import { choiceOf } from '../flow/module.f.js'
+import { bind, choiceOf, joinHints, meaning } from '../flow/module.f.js'
 import { asAny, isFloat } from '../numbers/module.f.js'
-import { knowing, pure, refuse, standIn, standsFor, withoutType } from '../scope/module.f.js'
+import { bindTerm, knowing, mapTyped, pure, refuse, standIn, standsFor, typeHint } from '../scope/module.f.js'
 import { localOf } from '../view/module.f.js'
 
 /**
@@ -89,8 +91,9 @@ export const guarded = (lowerValue, scope, receiver, first, step, what) => {
         const inner = standsFor(narrowed, id, ['local', binder])
         const body = lowerValue(inner, read)
         if (body[0] === 'error') { return body }
-        return mapOk(/** @type {(u: Term) => Term} */ (u => match(x, [[nullish, null, u], [others, binder, body[1]]])))(withoutType(none()))
-    })
+        const u = none()
+        return mapTyped(/** @type {(u: Term) => Term} */ (y => match(x, [[nullish, null, y], [others, binder, body[1]]])), joinHints(s, [typeHint(u), typeHint(body)]))(u)
+    }, typeHint(r))
 }
 
 /**
@@ -125,5 +128,54 @@ export const guardedMethod = (lowerValue, scope, receiver, name, items, step) =>
         const owns = name === 'at' ? ['||', isArray, isString] : name === 'charCodeAt' ? isString : isArray
         return choiceOf(lowerValue, inner, owns, u => lowerValue(u, read),
             u => guarded(lowerValue, u, ['.', ref, name], m => ['()', ['ref', m], items], step, '?.()'))
-    })
+    }, typeHint(r))
+}
+
+/**
+ * What an array pattern or a `for...of` reads: `x` where it is an array,
+ * and `[...x]` where it is not. The guard's test, its new array, and the
+ * local that `x` is; `null` where the value is no such guard, or `x` is
+ * not a local that may be either.
+ *
+ * @type {(scope: _Scope, v: Value) => readonly [Value, Block, string] | null}
+ */
+const sourceOf = (scope, v) => {
+    if (!(v instanceof Array) || v[0] !== 'if' || !isGuard(v)) { return null }
+    const [, test, , copied] = v
+    const x = /** @type {readonly ['instanceof', Value, 'Array']} */ (test)[1]
+    const m = x instanceof Array && x[0] === 'ref' ? meaning(scope, x[1]) : null
+    if (m === null || m[0] !== 'local') { return null }
+    const t = typeOf(scope.ir)(get(m[1]))
+    const held = t[0] === 'ok' && t[1][0] === 'sealed' ? t[1][3] ?? kinds : []
+    return held.includes('array') && held.length !== 1 ? [test, copied, m[1]] : null
+}
+
+/**
+ * A binding of a {@link sourceOf} value, then what follows it, or `null`
+ * for any other value.
+ *
+ * The new array, if there is one, gets a local of its own, `undefined`
+ * where `x` is an array, and the binding borrows one of the two. One local
+ * for both would own its value, as the new array has to be dropped, and so
+ * copy each array that is only read.
+ *
+ * @type {(value: _LowerValue, scope: _Scope, b: BindingId, v: Value, rest: (scope: _Scope) => _LoweredTerm) => _LoweredTerm | null}
+ */
+export const guardedSource = (value, scope, b, v, rest) => {
+    const source = sourceOf(scope, v)
+    if (source === null) { return null }
+    const [test, copied, x] = source
+    const made = value(scope, ['if', test, { statements: [], exit: ['yield', [undefined]] }, copied])
+    return made[0] === 'error' ? made : bindTerm(knowing(scope, made), made[1], (s, name) => {
+        /** A local as a borrow, which the name of an arm is. @type {(local: string) => () => _LoweredTerm} */
+        const borrowed = local => () => ok(match(get(local), [[null, `${name}.of`, get(`${name}.of`)]]))
+        return bind(s, b, choiceOf(value, s, test, borrowed(x), borrowed(name)), rest)
+    }, typeHint(made))
+}
+
+/** The one read `v.key` of a {@link sourceOf} value, which FAST does not bind, as the read of a binding of it; `null` of any other value. @type {(scope: _Scope, v: Value, key: Key<Value>) => Value | null} */
+export const sourceRead = (scope, v, key) => {
+    if (sourceOf(scope, v) === null) { return null }
+    const b = standIn(scope)
+    return ['block', { statements: [['define', b, v, 'required']], exit: ['yield', [['.', ['ref', b], key]]] }]
 }

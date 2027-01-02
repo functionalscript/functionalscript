@@ -16,6 +16,10 @@
  * reverses the shift. Unsigned `>>>` answers an unsigned 32-bit number and
  * fails for a bigint.
  *
+ * A power of two numbers is [our own](../../../types/number/pow/module.f.js)
+ * and not the engine's, so that a value computed by the compiler does not
+ * depend on the engine that runs it.
+ *
  * Two strings compare by UTF-16 code unit. A bigint compares exactly with a
  * number and by integer parsing with a string. `NaN`, `undefined` and an
  * invalid bigint and string comparison succeed with `false`.
@@ -32,6 +36,7 @@
  */
 
 import { fromString } from '../../../types/number/from_string/module.f.js'
+import { pow } from '../../../types/number/pow/module.f.js'
 import { ok, error } from '../../../types/result/module.f.js'
 
 /** The number that a primitive other than a bigint converts to. @type {(value: Exclude<Primitive, bigint>) => number} */
@@ -99,7 +104,7 @@ export const binary = {
     '*': numeric((a, b) => a * b, (a, b) => ok(a * b)),
     '/': numeric((a, b) => a / b, (a, b) => b === 0n ? error(undefined) : ok(a / b)),
     '%': numeric((a, b) => a % b, (a, b) => b === 0n ? error(undefined) : ok(a % b)),
-    '**': numeric((a, b) => a ** b, (a, b) => b < 0n ? error(undefined) : ok(a ** b)),
+    '**': numeric(pow, (a, b) => b < 0n ? error(undefined) : ok(a ** b)),
     '&': numeric((a, b) => a & b, (a, b) => ok(a & b)),
     '|': numeric((a, b) => a | b, (a, b) => ok(a | b)),
     '^': numeric((a, b) => a ^ b, (a, b) => ok(a ^ b)),

@@ -10,23 +10,23 @@
  *
  * @import { Result } from '../../../types/result/types.ts'
  * @import { BindingId, Block, Entry, Exit, Item, Loop, Statement, Value } from '../../../js/ast/types.ts'
- * @import { ArmOf, ConstantOf, Interface, LoopParamOf, Term, Type } from '../../types.ts'
+ * @import { ArmOf, ConstantOf, Interface, LoopParamOf, Signature, Term, Type } from '../../types.ts'
  * @import { AstImport } from '../../../compiler/ast/types.ts'
  * @import { RefMap } from '../../../types/ref_map/types.ts'
  * @import { _FirstCast, _Global, _Import, _Sourced, _LowerBlock, _LowerStatement, _LoweredTerm, _LowerValue, _Meaning, _Part, _Scope, _Started, _Tail } from '../types.ts'
  */
 
 import { assertNotNullish } from '../../../asserts/module.f.js'
-import { error, mapOk, ok, okList, okThen } from '../../../types/result/module.f.js'
+import { error, mapOk, ok, okList, okThen, unwrap } from '../../../types/result/module.f.js'
 import { exitTypes, joinTypes, typeOf } from '../../check/module.f.js'
 import { opType } from '../../check/operators/module.f.js'
 import { fits, ifType, loopType, withLabels, withLocals } from '../../check/scope/module.f.js'
 import { any, func, kinds, object, string } from '../../l0/module.f.js'
-import { block, bool, br, call, cast, collect, constant, eq, equal, exact, f64, false_, field, get, if_, let_, lit, loop, lt, make, match, n, ne, never, next, not, only, product, return_, someTerm, terms, throw_, true_, u, walked } from '../../module.f.js'
+import { block, bool, br, call, cast, collect, constant, eq, equal, exact, f64, false_, field, get, if_, isNever, let_, lit, loop, lt, make, match, n, ne, never, next, not, only, product, return_, someTerm, terms, throw_, true_, u, walked } from '../../module.f.js'
 import { asAny, boolean, depthAfter, isAny, isFloat, numbered, numberOps, numberPath, numeric } from '../numbers/module.f.js'
-import { bindTerm, casts, depthHint, getOf, inTurn, isPure, isSpread, knowing, l1Of, linking, lowerThen, okDeep, okTyped, pastOf, pure, refuse, settled, signatureOf, standsFor, typeAt, typeHint, values, wantedOf, withPast, withoutType } from '../scope/module.f.js'
+import { bindTerm, casts, depthHint, getOf, inTurn, isPure, isSpread, knowing, l1Of, linking, lowerThen, mapTyped, okCall, okDeep, okTyped, pastOf, pure, refuse, settled, signatureOf, standsFor, typeAt, typeHint, values, wantedOf, withPast, withoutType } from '../scope/module.f.js'
 import { objectBuilderOf, objectBuilt } from '../spread/module.f.js'
-import { arities } from '../../runtime/containers/module.f.js'
+import { generate } from '../../../types/array/generate/module.f.js'
 import { show } from '../../print/module.f.js'
 import { structurallySame } from '../../../types/object/structurally_same/module.f.js'
 import { leftLazy } from '../lazies/module.f.js'
@@ -45,16 +45,31 @@ export const typeIn = (scope, r) => {
 /**
  * The condition of a choice: a `bool`, or, in a program that links L1, L1's
  * `toBoolean` of a value of `any`, or of a float boxed as one, as
- * JavaScript reads one.
+ * JavaScript reads one. A value that is neither is itself. It comes with
+ * its type, where the value has one.
  *
- * @type {(scope: _Scope, c: Term, known?: Type) => Term}
+ * @type {(scope: _Scope, c: Term, known?: Type) => _LoweredTerm}
  */
-export const condition = (scope, c, known) => {
-    const f = l1Of(scope, 'toBoolean')
-    if (f === null) { return c }
+export const conditionTyped = (scope, c, known) => {
     const t = typeAt(scope, c, known)
-    const x = t[0] === 'error' || equal(t[1], bool) ? null : asAny(t[1], c)
-    return x === null ? c : call('self', f, [x])
+    if (t[0] === 'error') { return ok(c) }
+    const f = l1Of(scope, 'toBoolean')
+    const x = f === null || equal(t[1], bool) ? null : asAny(t[1], c)
+    return f === null || x === null ? okTyped(c, t[1]) : okCall(scope, f, [x])
+}
+
+/** {@link conditionTyped}'s term. @type {(scope: _Scope, c: Term, known?: Type) => Term} */
+export const condition = (scope, c, known) => unwrap(withoutType(conditionTyped(scope, c, known)))
+
+/**
+ * The type of a `match` whose arms have these types, as {@link typeHint}
+ * gave them, or `null` where one is not known.
+ *
+ * @type {(scope: _Scope, ts: readonly (Type | undefined)[]) => Type | null}
+ */
+export const joinHints = (scope, ts) => {
+    const known = ts.flatMap(t => t === undefined ? [] : [t])
+    return known.length < ts.length ? null : joinTypes(scope.ir)(known)
 }
 
 /** What a binding stands for, or `null` for one from outside the function. @type {(scope: _Scope, b: BindingId) => _Meaning | null} */
@@ -165,7 +180,7 @@ export const narrow = (scope, [name, kind], rest) => {
         ir: withLocals(ir, [[binder, t]]),
         bindings: bindings.map(([b, m]) => m[0] === 'local' && m[1] === name ? /** @type {const} */ ([b, ['local', binder]]) : [b, m]),
     })
-    return body[0] === 'error' ? body : withPast(ok(cast(t, get(name), binder, body[1])), pastOf(body))
+    return body[0] === 'error' ? body : withPast(okTyped(cast(t, get(name), binder, body[1]), typeHint(body) ?? null), pastOf(body))
 }
 
 /**
@@ -185,18 +200,20 @@ export const isTransfer = t => {
  * A record literal as a Containers object: each field boxed as a value of
  * `any`, and a field that is itself a record literal an object too. Else
  * `null`: a field of a type that no value of `any` holds, or, where only
- * pure fields may be, a field that does something.
+ * pure fields may be, a field that does something. `known` is the type of
+ * the literal, where the caller knows it.
  *
- * @type {(pureOnly: boolean) => (scope: _Scope, x: Term) => Term | null}
+ * @type {(pureOnly: boolean) => (scope: _Scope, x: Term, known?: Type) => Term | null}
  */
-const recordObject = pureOnly => (scope, x) => {
+const recordObject = pureOnly => (scope, x, known) => {
     if (x[0] !== 'make') {
-        const t = typeOf(scope.ir)(x)
+        const t = typeAt(scope, x, known)
         // A record that a term reads, such as a local, is refused: boxed at each read, it would be a new object each
         // time, where JavaScript's is the same one.
         return t[0] === 'error' || (pureOnly && !isPure(x)) || t[1][0] === 'product' ? null : asAny(t[1], x)
     }
-    const fields = x[1].map(([k, v]) => /** @type {const} */ ([k, recordObject(pureOnly)(scope, v)]))
+    // a record's type has the type of each of its fields
+    const fields = x[1].map(([k, v], j) => /** @type {const} */ ([k, recordObject(pureOnly)(scope, v, known?.[0] === 'product' ? known[1][Number(j)][1] : undefined)]))
     if (fields.some(([, v]) => v === null)) { return null }
     const how = objectBuilderOf(scope.ir.imports)
     return how.seal(fields.reduce(
@@ -209,13 +226,13 @@ const recordObject = pureOnly => (scope, x) => {
  * A record literal that an arm makes, in a program, as the object that
  * JavaScript makes there, once each time the arm runs: itself, or each
  * arm of a `match` that does not leave, or the body of a `let`. Else
- * `null`.
+ * `null`. `known` is the type of the term, where the caller knows it.
  *
- * @type {(scope: _Scope, x: Term) => Term | null}
+ * @type {(scope: _Scope, x: Term, known?: Type) => Term | null}
  */
-const madeObject = (scope, x) => {
+const madeObject = (scope, x, known) => {
     switch (x[0]) {
-        case 'make': { return recordObject(false)(scope, x) }
+        case 'make': { return recordObject(false)(scope, x, known) }
         case 'match': {
             const [, c, arms] = x
             const ys = arms.map(([vs, b, t]) => /** @type {const} */ ([vs, b, isTransfer(t) ? t : madeObject(scope, t)]))
@@ -224,7 +241,7 @@ const madeObject = (scope, x) => {
         case 'let': {
             const [, k, v, body] = x
             const t = typeOf(scope.ir)(v)
-            const y = t[0] === 'error' ? null : madeObject({ ...scope, ir: withLocals(scope.ir, [[k, t[1]]]) }, body)
+            const y = t[0] === 'error' ? null : madeObject({ ...scope, ir: withLocals(scope.ir, [[k, t[1]]]) }, body, known)
             return y === null ? null : let_(k, v, y)
         }
         default: { return null }
@@ -237,13 +254,16 @@ const standInLocal = /** @type {const} */ ('#typed')
 /**
  * The type of an arm that {@link alignedTyped} made of one of type `t`: of
  * a float or a boolean boxed, the type of the box of a local of `t`, which
- * reads none of the arm; of a record made an object, the type of the term.
+ * reads none of the arm; of a record made an object, that of an object; and
+ * of an arm whose every end leaves, which makes no value, its own. `null`
+ * where the module imports no `Any` to box it.
  *
- * @type {(scope: _Scope, t: Type, made: Term) => Type | null}
+ * @type {(scope: _Scope, t: Type) => Type | null}
  */
-const boxedType = (scope, t, made) => {
+const boxedType = (scope, t) => {
     const boxed = asAny(t, get(standInLocal))
-    const [tag, type] = boxed === null ? typeOf(scope.ir)(made) : typeOf(withLocals(scope.ir, [[standInLocal, t]]))(boxed)
+    if (boxed === null) { return t[0] === 'product' ? object : t }
+    const [tag, type] = typeOf(withLocals(scope.ir, [[standInLocal, t]]))(boxed)
     return tag === 'error' ? null : type
 }
 
@@ -260,7 +280,7 @@ const boxedOrSelf = (scope, x) => {
     const [typed, t] = typeAt(scope, term, typeHint(x))
     if (typed === 'error') { return x }
     const boxed = asAny(t, term)
-    return boxed === null ? x : withPast(okTyped(boxed, boxed === term ? t : boxedType(scope, t, boxed)), pastOf(x))
+    return boxed === null ? x : withPast(okTyped(boxed, boxed === term ? t : boxedType(scope, t)), pastOf(x))
 }
 
 /**
@@ -320,10 +340,10 @@ export const alignedTyped = (scope, a, b, knownA, knownB, results = false) => {
     // In a program, arms of two other types, a float and a boolean, meet as `any` too.
     const both = linking(scope) && !equal(ta, tb)
     // A record literal that meets `any` is the object that JavaScript makes there.
-    const left = both || isAny(tb) ? asAny(ta, a) ?? (isAny(tb) ? madeObject(scope, a) : null) : a
-    const right = both || isAny(ta) ? asAny(tb, b) ?? (isAny(ta) ? madeObject(scope, b) : null) : b
+    const left = both || isAny(tb) ? asAny(ta, a) ?? (isAny(tb) ? madeObject(scope, a, ta) : null) : a
+    const right = both || isAny(ta) ? asAny(tb, b) ?? (isAny(ta) ? madeObject(scope, b, tb) : null) : b
     if (left === null || right === null) { return [a, b, ta, tb] }
-    return [left, right, left === a ? ta : boxedType(scope, ta, left), right === b ? tb : boxedType(scope, tb, right)]
+    return [left, right, left === a ? ta : boxedType(scope, ta), right === b ? tb : boxedType(scope, tb)]
 }
 
 /** {@link alignedTyped}'s arms. @type {(scope: _Scope, a: Term, b: Term) => readonly [Term, Term]} */
@@ -412,7 +432,7 @@ export const outOf = label => `${label}.out`
 const leavesTo = label => someTerm(t => t[0] === 'br' && t[1] === label)
 
 /** What a value of the type `t` boxes as; one that never is has nothing to box. @type {(t: Type, x: Term) => Term | null} */
-const exitBoxed = (t, x) => equal(t, never) ? x : asAny(t, x)
+const exitBoxed = (t, x) => isNever(t) ? x : asAny(t, x)
 
 /**
  * `l`, which each `br` to the open label `out` may leave, with what each of
@@ -634,23 +654,30 @@ export const binary = (lowerValue, scope, f, a, b) => {
     return xs[0] === 'error' ? xs : ok(f(xs[1][0], xs[1][1]))
 }
 
-/** The operator that `pick` picks for a term of type `t`, or why there is none. @type {(scope: _Scope, tag: string, t: Type, x: Term, pick: (t: Type, x: Term) => Term | null) => Result<Term, string>} */
-export const pickedOf = (scope, tag, t, x, pick) => {
+/**
+ * The operator that `pick` picks for a term of type `t`, or why there is
+ * none: with its type where it is the term itself, or where the caller
+ * knows what any other answers, `answer`.
+ *
+ * @type {(scope: _Scope, tag: string, t: Type, x: Term, pick: (t: Type, x: Term) => Term | null, answer?: Type) => _LoweredTerm}
+ */
+export const pickedOf = (scope, tag, t, x, pick, answer) => {
     const picked = pick(t, x)
-    return picked === null ? refuse(scope)(`${tag} of ${show(t)} is not in this slice`) : ok(picked)
+    return picked === null ? refuse(scope)(`${tag} of ${show(t)} is not in this slice`) : okTyped(picked, picked === x ? t : answer ?? null)
 }
 
 /**
  * An operator of one operand, picked by the operand's type: `pick` answers
- * the term, or `null` where no operator of the slice fits.
+ * the term, or `null` where no operator of the slice fits, of the type
+ * `answer` where the caller knows it.
  *
- * @type {(lowerValue: _LowerValue, scope: _Scope, tag: string, x: Value, pick: (t: Type, x: Term) => Term | null) => _LoweredTerm}
+ * @type {(lowerValue: _LowerValue, scope: _Scope, tag: string, x: Value, pick: (t: Type, x: Term) => Term | null, answer?: Type) => _LoweredTerm}
  */
-export const unary = (lowerValue, scope, tag, x, pick) => {
+export const unary = (lowerValue, scope, tag, x, pick, answer) => {
     const r = lowerValue(scope, x)
     if (r[0] === 'error') { return r }
     const t = typeIn(scope, r)
-    return t[0] === 'error' ? t : pickedOf(scope, tag, t[1], r[1], pick)
+    return t[0] === 'error' ? t : pickedOf(scope, tag, t[1], r[1], pick, answer)
 }
 
 /** `===` of two terms of types `ts`, or `!==` where `negated`, as `same` writes it. @type {(x: Term, y: Term, ts: readonly Type[], negated: boolean) => Term} */
@@ -704,12 +731,12 @@ export const indexed = (lowerValue, scope, receiver, key) => settled(lowerValue,
     const g = getOf(s)
     const y = g === null ? null : isAny(t) ? a : linking(s) ? asAny(t, a) : null
     if (y === null || g === null) { return refuse(s)(`a read of ${show(t)} at a number is not in this slice: only an array's is`) }
-    /** L1's `get` of the key, boxed. @type {(z: Term) => Term} */
-    const slow = z => call('self', g, [z, call('Any', 'from_f64', [k])])
+    /** The arguments of L1's `get` of the key, boxed. @type {(z: Term) => readonly Term[]} */
+    const read = z => [z, call('Any', 'from_f64', [k])]
     // In a program, a value of `any` that may be an array is read as one where it is, and by `get` else, where `get` is L1's own.
-    if (!isAny(t) || g !== 'l1.get' || !(held ?? kinds).includes('array')) { return ok(slow(y)) }
+    if (!isAny(t) || g !== 'l1.get' || !(held ?? kinds).includes('array')) { return okCall(s, g, read(y)) }
     const [b, other] = [`${base}.array`, `${base}.other`]
-    return okTyped(match(a, [[['array'], b, item(get(b))], [null, other, slow(get(other))]]), any)
+    return okTyped(match(a, [[['array'], b, item(get(b))], [null, other, call('self', g, read(get(other)))]]), any)
 })
 
 /**
@@ -735,23 +762,28 @@ export const calling = (s, f, ft) => {
     return ok(args => linked === null ? call('Functions', 'call', [fn, args]) : call('self', linked, [callee, args]))
 }
 
-/** The most parameters of a function of fixed code (M4). */
-const mostFixed = arities.length - 1
-
-/** Whether a module imports the `Arrays` rows of fixed code. @type {(imports: readonly (readonly [string, Interface])[]) => boolean} */
-const fixing = imports => imports.some(([k, i]) => k === 'Arrays' && i.functions.some(([name]) => name === 'call_0'))
+/**
+ * Whether a module imports the row of `Arrays` that calls a function of fixed code with `k` arguments, `call_k` (M4): the
+ * runtime's containers say by their rows how many arguments a fixed code takes, and the lowering names no such number.
+ *
+ * @type {(imports: readonly (readonly [string, Interface])[], k: number) => boolean}
+ */
+export const fixing = (imports, k) => {
+    const row = `call_${k}`
+    return imports.some(([m, i]) => m === 'Arrays' && i.functions.some(([name]) => name === row))
+}
 
 /**
  * The arity of the fixed code of a function `f` of `group` (M4): one whose code takes its arguments one by one, not as an
- * array; or `null` for one of a group, of a rest parameter or of more than
- * three parameters, and in a module that imports no `Arrays` that makes one.
+ * array; or `null` for one of a group, of a rest parameter or of more
+ * parameters than an `Arrays` that the module imports calls with.
  *
  * @type {(imports: readonly (readonly [string, Interface])[], f: { readonly parameters: readonly unknown[], readonly rest: unknown }, group: unknown) => number | null}
  */
-export const fixedOf = (imports, { parameters, rest }, group) => group === undefined && rest === null && parameters.length <= mostFixed && fixing(imports) ? parameters.length : null
+export const fixedOf = (imports, { parameters, rest }, group) => group === undefined && rest === null && fixing(imports, parameters.length) ? parameters.length : null
 
 /** The parameters of a lifted code: `#self` and `#args`, or `#self` and one `#aj` for each of `p`, fixed. @type {(p: number | null) => readonly (readonly [string, Type])[]} */
-export const codeParams = p => [['#self', func], ...p === null ? /** @type {const} */ ([['#args', only(any, 'array')]]) : arities.slice(0, p).map(j => /** @type {const} */ ([`#a${j}`, any]))]
+export const codeParams = p => [['#self', func], ...p === null ? /** @type {const} */ ([['#args', only(any, 'array')]]) : generate(p, j => /** @type {const} */ ([`#a${j}`, any]))]
 
 /** The row of `Arrays` that begins a function in place: `fixed_begin_p` for a fixed code of `p` parameters, else `function_begin`. @type {(p: number | null) => string} */
 const begunOf = p => p === null ? 'function_begin' : `fixed_begin_${p}`
@@ -783,7 +815,7 @@ export const madeOf = (p, c, frame, length) => p === null
  * @type {(s: _Scope, f: Term, ft: Type, xs: readonly Term[], slow: () => Term) => Term | null}
  */
 export const fixedCall = (s, f, ft, xs, slow) => {
-    if (xs.length > mostFixed || !fixing(s.ir.imports) || ft[0] !== 'sealed') { return null }
+    if (!fixing(s.ir.imports, xs.length) || ft[0] !== 'sealed') { return null }
     const held = ft[3] ?? kinds
     const k = `call_${xs.length}`
     if (held.length > 0 && held.every(x => x === 'function')) { return call('Arrays', k, [f, ...xs]) }
@@ -813,7 +845,7 @@ export const depthAt = (scope, r, x) => {
     return depth
 }
 
-/** What an operator's `native` answered, with the type that the checker's rule gives an operator of the IR of the operands `xs` as they are. @type {(r: Result<Term, string> | null, xs: readonly Term[], ts: readonly Type[]) => _LoweredTerm | null} */
+/** What an operator's `native` answered, with the type that the checker's rule gives an operator of the IR of the operands `xs` as they are. @type {(r: _LoweredTerm | null, xs: readonly Term[], ts: readonly Type[]) => _LoweredTerm | null} */
 const operated = (r, xs, ts) => {
     if (r === null || r[0] === 'error' || r[1][0] !== 'op' || r[1][2].length !== xs.length || r[1][2].some((x, k) => x !== xs[Number(k)])) { return r }
     const t = opType(r[1][1], ts)
@@ -830,7 +862,7 @@ const operated = (r, xs, ts) => {
  * IR from the operands. Where the IR has no operator for it, `fits` and
  * `native` are `null`, and the operation is always L1's.
  *
- * @type {(lowerValue: _LowerValue, scope: _Scope, name: string, fits: ((ts: readonly Type[]) => boolean) | null, vs: readonly Value[], native: ((xs: readonly Term[], ts: readonly Type[]) => Result<Term, string> | null) | null, wrap?: (x: Term) => Term) => _LoweredTerm | null}
+ * @type {(lowerValue: _LowerValue, scope: _Scope, name: string, fits: ((ts: readonly Type[]) => boolean) | null, vs: readonly Value[], native: ((xs: readonly Term[], ts: readonly Type[]) => _LoweredTerm | null) | null, wrap?: (x: Term) => Term) => _LoweredTerm | null}
  */
 export const viaL1 = (lowerValue, scope, name, fits, vs, native, wrap = x => x) => {
     const f = l1Of(scope, name)
@@ -848,15 +880,16 @@ export const viaL1 = (lowerValue, scope, name, fits, vs, native, wrap = x => x) 
     /** L1's call of the operands, each float or boolean boxed. @type {(ys: readonly Term[]) => Term} */
     const slow = ys => wrap(call('self', f, ys.map((y, k) => assertNotNullish(asAny(types[Number(k)], y)))))
     if (xs[1].some((x, k) => asAny(types[Number(k)], x) === null)) { return refuse(scope)(`${name} of ${types.map(show).join(' and ')} is not in this slice`) }
+    // What L1's function answers is what its signature says, and `wrap` keeps it: only an answer of `bool` is wrapped, by `not`.
+    const answer = assertNotNullish(signatureOf(scope, f)).result
     // An operator of numbers may stand in another's operand, which asks where the locals end: a call of L1 binds none of its own.
     const ends = numberOps.includes(name) || numbered(name, types) ? rs.map((r, k) => depthAt(scope, r, xs[1][Number(k)])) : null
-    const path = ends !== null && native !== null && numbered(name, types) ? numberPath(pure, scope, xs[1], types, ends, native, slow) : null
+    const path = ends !== null && native !== null && numbered(name, types) ? numberPath(pure, scope, xs[1], types, ends, native, slow, answer) : null
     if (path !== null) {
         const [r, depth] = path
         return withPast(okDeep(r, depth), past)
     }
-    // What L1's function answers is what its signature says, and `wrap` keeps it: only an answer of `bool` is wrapped, by `not`.
-    const called = withPast(okTyped(slow(xs[1]), assertNotNullish(signatureOf(scope, f)).result), past)
+    const called = withPast(okTyped(slow(xs[1]), answer), past)
     return ends === null ? called : okDeep(called, ends.reduce((a, b) => a < b ? b : a, 0))
 }
 
@@ -888,7 +921,7 @@ export const stringIs = (lowerValue, scope, a, b, negated) => {
             return okTyped(answer((t[3] ?? kinds).includes('string') ? match(x, [[['string'], '#string', call('Native', 'stringEqual', [get('#string'), c])], [null, null, false_]]) : false_), bool)
         }
         const y = asAny(t, x)
-        return y === null ? refuse(s)(`strictEquals of ${show(t)} and a string is not in this slice`) : ok(answer(call('self', f, [y, assertNotNullish(asAny(string, c))])))
+        return y === null ? refuse(s)(`strictEquals of ${show(t)} and a string is not in this slice`) : okTyped(answer(call('self', f, [y, assertNotNullish(asAny(string, c))])), bool)
     })
 }
 
@@ -956,8 +989,8 @@ export const boxes = (t, x) => asAny(t, x) !== null
  */
 export const framedRecord = (scope, b, r) => {
     if (r[0] === 'error' || (scope.framed?.(b) !== true && scope.continued?.(b) !== true)) { return r }
-    const o = madeObject(scope, r[1])
-    return o === null ? r : withPast(ok(o), pastOf(r))
+    const o = madeObject(scope, r[1], typeHint(r))
+    return o === null ? r : withPast(okTyped(o, typeHint(r)?.[0] === 'product' ? object : null), pastOf(r))
 }
 
 /** A record literal and each one among its fields, at any depth. @type {(x: Term) => readonly Term[]} */
@@ -984,6 +1017,9 @@ export const breaks = ({ statements, exit }) => exit[0] === 'break' || exit[0] =
 /** Each of `results` bound to its term of `xs`, terms that do nothing, in order, then `then`. @type {(scope: _Scope, results: readonly BindingId[], xs: readonly Term[], then: (scope: _Scope) => _LoweredTerm) => _LoweredTerm} */
 export const bindAll = (scope, results, xs, then) => results.length === 0 ? then(scope)
     : bind(scope, results[0], ok(xs[0]), next => bindAll(next, results.slice(1), xs.slice(1), then))
+
+/** A `br` of a value to an open label, which takes one of any type: of `never` where the value has a type. @type {(scope: _Scope, label: string, value: _LoweredTerm & readonly ['ok', ...unknown[]]) => _LoweredTerm} */
+const leaving = (scope, label, value) => withPast(okTyped(br(label, value[1]), typeIn(scope, value)[0] === 'ok' ? never : null), pastOf(value))
 
 /**
  * The exit of a block where its end stands: a `yield` is the block's value,
@@ -1016,11 +1052,11 @@ export const exitTerm = (lowerValue, box, scope, exit, tail) => {
         case 'return': {
             if (tail[0] === 'loop') { return no('a return inside a loop is not in this slice') }
             const r = lowerValue(scope, exit[2])
+            if (r[0] === 'error') { return r }
             if (tail[0] === 'return') { return returned(scope, r) }
             const { returnTo } = scope
-            return withPast(returnTo !== undefined
-                ? mapOk(/** @type {(x: Term) => Term} */ (x => br(returnTo, x)))(withoutType(r))
-                : mapOk(return_)(withoutType(returned(scope, r))), pastOf(r))
+            return returnTo !== undefined ? leaving(scope, returnTo, r)
+                : withPast(mapOk(return_)(withoutType(returned(scope, r))), pastOf(r))
         }
         case 'continue': {
             const [, target, vs] = exit
@@ -1037,7 +1073,7 @@ export const exitTerm = (lowerValue, box, scope, exit, tail) => {
                 const p = scope.ir.locals.find(([name]) => name === k)?.[1]
                 if (p === undefined || !isAny(p) || t[0] === 'error' || isAny(t[1])) { return ok(/** @type {const} */ ([x, t[0] === 'error' ? null : t[1]])) }
                 const y = box(scope, t[1], x)
-                return y === null ? no(`a loop parameter of any is given ${show(t[1])}`) : ok(/** @type {const} */ ([y, boxedType(scope, t[1], y)]))
+                return y === null ? no(`a loop parameter of any is given ${show(t[1])}`) : ok(/** @type {const} */ ([y, boxedType(scope, t[1])]))
             }))
             if (given[0] === 'error') { return given }
             // The `br` is of `never` where each value is of its parameter's type, as the checker reads it. A value of
@@ -1065,16 +1101,14 @@ export const exitTerm = (lowerValue, box, scope, exit, tail) => {
             // Before the end of its loop's body, a break leaves the block around the loop.
             const l = scope.loops.find(([t]) => t === target)
             if (l === undefined) { return no("a break before the end of its loop's body is not in this slice") }
-            const [tag, x] = value
-            if (tag === 'error') { return error(x) }
-            // The loop's open label takes a value of any type, so the `br` of a value that has one is of `never`.
-            const [typed] = typeAt(scope, x, typeHint(value))
-            return withPast(okTyped(br(outOf(l[1]), x), typed === 'ok' ? never : null), pastOf(value))
+            return value[0] === 'error' ? value : leaving(scope, outOf(l[1]), value)
         }
         case 'throw': {
             if (!scope.ir.imports.some(([k]) => k === 'Functions')) { return no('a throw is a call of Functions, which a module lowered without the runtime does not import') }
             if (scope.building.length > 0) { return no(`a throw inside a callback of buildArray or buildObject is not in this slice: it would leave the builder of ${scope.building[0]}, which is linear, behind`) }
-            return mapOk(throw_)(withoutType(boxedOrSelf(scope, lowerValue(scope, exit[1]))))
+            const x = boxedOrSelf(scope, lowerValue(scope, exit[1]))
+            const t = typeHint(x)
+            return mapTyped(throw_, t !== undefined && isAny(t) ? never : null)(x)
         }
         default: { return no('a loop that never breaks is not in this slice') }
     }
@@ -1145,18 +1179,19 @@ export const anyOf = (scope, t, x) => asAny(t, x) ?? (t[0] === 'product' && link
  * an array or the arguments of a call, and `objectSpread`, the object of
  * what it copies into an object, cast to one.
  *
- * @type {(name: 'toIterable' | 'objectSpread') => (s: _Scope, x: Term) => _LoweredTerm}
+ * `known` is the type of the value, where the caller knows it.
+ *
+ * @type {(name: 'toIterable' | 'objectSpread') => (s: _Scope, x: Term, known?: Type) => _LoweredTerm}
  */
-export const spreadBy = name => (s, x) => {
+export const spreadBy = name => (s, x, known) => {
     const f = l1Of(s, name)
     if (f === null) { return refuse(s)(`a spread uses L1's ${name}, which the program does not link`) }
-    const t = typeOf(s.ir)(x)
+    const t = typeAt(s, x, known)
     if (t[0] === 'error') { return t }
     // A record spread into an object is the object that its literal is.
     const y = name === 'objectSpread' ? anyOf(s, t[1], x) : asAny(t[1], x)
     if (y === null) { return refuse(s)(`a spread of ${show(t[1])} is not in this slice`) }
-    const made = call('self', f, [y])
-    return ok(name === 'toIterable' ? made : cast(object, made, 'object', o => o))
+    return name === 'toIterable' ? okCall(s, f, [y]) : okTyped(cast(object, call('self', f, [y]), 'object', o => o), object)
 }
 
 /**
@@ -1186,7 +1221,7 @@ const propertyKey = (s, x) => {
     if (f === null) { return refuse(s)("a computed key uses L1's toPropertyKey, which the program does not link") }
     return lowerThen(/** @type {(t: Type) => _LoweredTerm} */ (t => {
         const y = asAny(t, x)
-        return y === null ? refuse(s)(`a computed key of ${show(t)} is not in this slice`) : ok(cast(string, call('self', f, [y]), 'string', k => k))
+        return y === null ? refuse(s)(`a computed key of ${show(t)} is not in this slice`) : okTyped(cast(string, call('self', f, [y]), 'string', k => k), string)
     }))(typeOf(s.ir)(x))
 }
 
@@ -1206,26 +1241,31 @@ export const spreadObject = (lowerValue, scope, entries) => {
     const from = (s, done, names) => {
         if (done.length === entries.length) {
             const boxed = boxedParts(s, done, 'a value of an object')
-            return boxed[0] === 'error' ? boxed : withPast(ok(objectBuilt(objectBuilderOf(s.ir.imports), `S${s.depth}`, boxed[1], names)), s.past)
+            return boxed[0] === 'error' ? boxed : withPast(okTyped(objectBuilt(objectBuilderOf(s.ir.imports), `S${s.depth}`, boxed[1], names), object), s.past)
         }
         const e = entries[Number(done.length)]
         /** The value `v` read and bound, then the parts after it. @type {(t: _Scope, v: Value, many: boolean, name: string | Term) => _LoweredTerm} */
         const then = (t, v, many, name) => {
             const x = lowerValue(t, v)
-            const y = x[0] === 'error' || !many ? x : spreadBy('objectSpread')(t, x[1])
-            return y[0] === 'error' ? y : pure(knowing(t, x), y[1], (u, z) => from(u, [...done, [many, z]], [...names, name]))
+            const y = x[0] === 'error' || !many ? x : spreadBy('objectSpread')(t, x[1], typeHint(x))
+            return y[0] === 'error' ? y : pure(knowing(t, x), y[1], (u, z) => from(u, [...done, [many, z]], [...names, name]), typeHint(y))
         }
         if (e[0] === '...') { return then(s, e[1], true, '') }
         const named = nameOf(e)
         if (named !== null) { return then(s, e[2], false, named) }
         const k = lowerThen(/** @type {(x: Term) => _LoweredTerm} */ (x => propertyKey(s, x)))(lowerValue(s, e[1]))
-        return k[0] === 'error' ? k : pure(s, k[1], (t, key) => then(t, e[2], false, key))
+        return k[0] === 'error' ? k : pure(s, k[1], (t, key) => then(t, e[2], false, key), typeHint(k))
     }
     return from(scope, [], [])
 }
 
 /** What is left of `left` once each array among the parts of `x` takes one, below 0 once the parts pass it. @type {(left: number, x: unknown) => number} */
-const nodesLeft = (left, x) => left < 0 || !(x instanceof Array) ? left : x.reduce((l, y) => nodesLeft(l, y), left - 1)
+const nodesLeft = (left, x) => {
+    if (left < 0 || !(x instanceof Array)) { return left }
+    let l = left - 1
+    for (const y of x) { l = nodesLeft(l, y) }
+    return l
+}
 
 /**
  * Whether a term has more than `limit` nodes, each array among its parts
@@ -1239,30 +1279,22 @@ export const exceeds = (limit, t) => nodesLeft(limit, t) < 0
  * The arguments of a call, in a program, of a function of the module that
  * takes more: each missing one `undefined`, as JavaScript gives it.
  *
- * @type {(scope: _Scope, name: string, xs: readonly Term[]) => readonly Term[]}
+ * @type {(s: Signature, xs: readonly Term[]) => readonly Term[]}
  */
-export const padded = (scope, name, xs) => {
-    const s = linking(scope) ? signatureOf(scope, name) : undefined
-    return s === undefined ? xs : [...xs, ...s.params.slice(xs.length).map(() => constant('Any', 'undefined'))]
-}
+const padded = (s, xs) => [...xs, ...s.params.slice(xs.length).map(() => constant('Any', 'undefined'))]
 
 /**
- * The arguments of a call of a function of the module: in a program, each
- * float or boolean that a parameter of `any` takes boxed as one, as a call
- * of an untyped export gives it; elsewhere, as they are.
+ * The arguments of a call, in a program, of a function of the module, each
+ * of the type that `ts` has for it: each float or boolean that a parameter
+ * of `any` takes boxed as one, as a call of an untyped export gives it.
  *
- * `known` has the type of each argument that the caller asked for already.
- *
- * @type {(scope: _Scope, name: string, xs: readonly Term[], known?: readonly (Result<Type, string> | undefined)[]) => readonly Term[]}
+ * @type {(scope: _Scope, s: Signature, xs: readonly Term[], ts: readonly Result<Type, string>[]) => readonly Term[]}
  */
-export const boxedFor = (scope, name, xs, known = []) => {
-    const s = linking(scope) ? signatureOf(scope, name) : undefined
-    return s === undefined ? xs : xs.map((x, k) => {
-        const p = s.params[Number(k)]
-        const t = p === undefined || !isAny(p[1]) ? null : known[Number(k)] ?? typeOf(scope.ir)(x)
-        return t === null || t[0] === 'error' ? x : anyOf(scope, t[1], x) ?? x
-    })
-}
+const boxedFor = (scope, s, xs, ts) => xs.map((x, k) => {
+    const p = s.params[Number(k)]
+    const t = ts[Number(k)]
+    return p === undefined || !isAny(p[1]) || t[0] === 'error' ? x : anyOf(scope, t[1], x) ?? x
+})
 
 /**
  * What a term reads where it reads a member of a group of the module, of
@@ -1294,6 +1326,27 @@ export const ofConstant = (made, shared) => {
 const isValue = (scope, x, t) => t[0] === 'ok' && anyOf(scope, t[1], x) !== null
 
 /**
+ * A call of a function of a program, its arguments boxed as
+ * {@link boxedFor} boxes them: of the type that the function's signature
+ * says, where each argument is of its parameter's. `known` has the type of
+ * each argument that the caller asked for already.
+ *
+ * @type {(scope: _Scope, name: string, xs: readonly Term[], known?: readonly (Result<Type, string> | undefined)[]) => _LoweredTerm}
+ */
+export const boxedCall = (scope, name, xs, known = []) => {
+    const s = assertNotNullish(signatureOf(scope, name))
+    const ts = xs.map((x, k) => known[Number(k)] ?? typeOf(scope.ir)(x))
+    const fit = fits(scope.ir)
+    // An argument that `anyOf` boxes is a value of `any`, and any other is as it was.
+    const typed = xs.length === s.params.length && s.params.every(([, p], k) => {
+        const t = ts[Number(k)]
+        return t[0] === 'ok' && (equal(p, any) ? isValue(scope, xs[Number(k)], t) : fit(t[1], p))
+    })
+    const c = call('self', name, boxedFor(scope, s, xs, ts))
+    return typed ? okTyped(c, s.result) : ok(c)
+}
+
+/**
  * The call of a function of the module on the arguments `xs`: of its IR
  * function, and of a function of fixed code, of the code on its one value
  * and `xs`, with no `call_k` between (direct calls, A). For a fixed code
@@ -1301,16 +1354,21 @@ const isValue = (scope, x, t) => t[0] === 'ok' && anyOf(scope, t[1], x) !== null
  * it stands, such as `65535n - 1n`, which the call of the value binds first,
  * or in a module that is no program, the call is `slow`'s, of the value.
  *
- * @type {(scope: _Scope, m: readonly ['function', string, string | null] | readonly ['code', string, string], xs: readonly Term[], slow: () => _LoweredTerm) => _LoweredTerm}
+ * `rs` are the arguments as they were lowered, each with its type where it
+ * is known.
+ *
+ * @type {(scope: _Scope, m: readonly ['function', string, string | null] | readonly ['code', string, string], xs: readonly Term[], rs: readonly _LoweredTerm[], slow: () => _LoweredTerm) => _LoweredTerm}
  */
-export const calledOf = (scope, m, xs, slow) => {
-    if (m[0] === 'function') { return ok(call('self', m[1], boxedFor(scope, m[1], padded(scope, m[1], xs)))) }
+export const calledOf = (scope, m, xs, rs, slow) => {
+    /** The call of the function of signature `f` on the terms `ys`, each missing one `undefined`, of the types `ts`. @type {(f: Signature, ys: readonly Term[], ts: readonly Result<Type, string>[]) => _LoweredTerm} */
+    const called = (f, ys, ts) => boxedCall(scope, m[1], padded(f, ys), ts)
     const s = linking(scope) ? signatureOf(scope, m[1]) : undefined
+    if (m[0] === 'function') { return s === undefined ? ok(call('self', m[1], xs)) : called(s, xs, rs.map(r => typeIn(scope, r))) }
     if (s === undefined || xs.length >= s.params.length) { return slow() }
     // Each argument is asked for its type once: whether it is a value, and how it is boxed.
-    const ts = xs.map(x => typeOf(scope.ir)(x))
-    return !xs.every((x, j) => isValue(scope, x, ts[Number(j)])) ? slow()
-        : ok(call('self', m[1], boxedFor(scope, m[1], padded(scope, m[1], [constant('self', m[2]), ...xs]), [undefined, ...ts])))
+    const ts = rs.map(r => typeIn(scope, r))
+    const value = constant('self', m[2])
+    return !xs.every((x, j) => isValue(scope, x, ts[Number(j)])) ? slow() : called(s, [value, ...xs], [typeOf(scope.ir)(value), ...ts])
 }
 
 /**
@@ -1339,10 +1397,11 @@ const anyable = t => isAny(t) || (t[0] === 'product' && t[1].every(([, f]) => an
 export const outlinedCall = (scope, name, xs, body) => {
     const answer = typeIn(scope, body)
     if (answer[0] === 'error' || !anyable(answer[1])) { return null }
-    const ys = boxedFor(scope, name, padded(scope, name, xs))
-    const { params } = assertNotNullish(signatureOf(scope, name))
+    const s = assertNotNullish(signatureOf(scope, name))
+    const all = padded(s, xs)
+    const ys = boxedFor(scope, s, all, all.map(typeOf(scope.ir)))
     const typed = okList(ys.map(y => typeOf(scope.ir)(y)))
-    if (ys.length !== params.length || typed[0] !== 'ok' || !typed[1].every(isAny)) { return null }
+    if (ys.length !== s.params.length || typed[0] !== 'ok' || !typed[1].every(isAny)) { return null }
     const c = call('self', name, ys)
     // `any` of some kinds only (a string, an array) is cast back to them: the IR function answers `any`, the same value.
     const t = answer[1]

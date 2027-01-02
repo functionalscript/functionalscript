@@ -42,6 +42,11 @@
  *   checked module, copies one hinted `always` into each. A `kind` stays a
  *   call: the checker refuses `always` on it.
  *
+ * The two passes are one walk of typed terms, `write`. They differ in which
+ * functions they copy and in how a copy takes its arguments, `_Copying`,
+ * and the plain pass drops the types of what it wrote, which the checker
+ * has not seen: only `plainOf` reads that term.
+ *
  * Which calls are inlined is one function's answer, `inlined`, which reads
  * the hints alone. A function hinted `never`, or not at all, keeps its
  * calls, until a later source of decisions, as a profile, answers for the
@@ -51,24 +56,25 @@
  *
  * @import { Result } from '../../types/result/types.ts'
  * @import { StringSet } from '../../types/string_set/types.ts'
- * @import { Brand, Checked, CheckedFn, Code, ConstantOf, Fn, Int, Module, Param, Sealed, Term, Type, Typed } from '../types.ts'
- * @import { _Expand, _Hooks, _Names, _Pass, _TypedNames, _Write, _Written } from './private.ts'
+ * @import { Split } from '../split/types.ts'
+ * @import { Stack } from '../../types/stack_walk/types.ts'
+ * @import { Checked, CheckedFn, ConstantOf, Fn, Module, Param, Term, Type, Typed, TypedTerm } from '../types.ts'
+ * @import { _Copying, _Inlined, _Names, _Pass, _Write, _Written } from './private.ts'
  */
 
 import { at, fromEntries } from '../../types/ordered_map/module.f.js'
-import { error, ok } from '../../types/result/module.f.js'
+import { error, ok, okList } from '../../types/result/module.f.js'
+import { fromBottom } from '../../types/stack_walk/module.f.js'
 import { contains, fromValues } from '../../types/string_set/module.f.js'
-import { checkPlain } from '../check/module.f.js'
-import { block, collectTyped, equal, freshName, get, inside, isOwn, leaves } from '../module.f.js'
+import { checkPlainSplit } from '../check/module.f.js'
+import { binders, collectTyped, equal, freshName, inside, isOwn, leaves, plainOf, withInside } from '../module.f.js'
+import { done, settleSplit, splitMap, splitOk } from '../split/module.f.js'
 import { definitionOf, isCounted, moduleView } from '../view/module.f.js'
 
 // names
 
 /** The names of the locals and the labels that a typed term binds. @type {(t: Typed) => readonly string[]} */
-const bound = collectTyped(([, t]) => t[0] === 'let' || t[0] === 'block' ? [t[1]]
-    : t[0] === 'match' ? t[2].flatMap(([, binder]) => binder === null ? [] : [binder])
-    : t[0] === 'loop' ? [t[1], ...t[2].map(([k]) => k)]
-    : [])
+const bound = collectTyped(([, t]) => [...(t[0] === 'block' || t[0] === 'loop' ? [t[1]] : []), ...binders(t)])
 
 /**
  * The prefixes that names start with as those of a copy do: `#i`, and all
@@ -88,19 +94,8 @@ const prefixesOf = names => fromValues(names.flatMap(x => x.startsWith('#i') ? [
  */
 const fresh = (taken, n) => freshName(p => !contains(p)(taken), k => `#i${k}.`, n)
 
-/** Each name as it is. @type {_Names} */
-const asIs = { local: get, rename: x => x, loops: [] }
-
-/**
- * Names inside a region of the label `label`, a loop's or not, which hides any other region of that label.
- *
- * @template {_Names | _TypedNames} N
- * @param {N} names
- * @param {string} label
- * @param {boolean} loop
- * @returns {N}
- */
-const within = (names, label, loop) => ({ ...names, loops: [...names.loops.filter(l => l !== label), ...(loop ? [label] : [])] })
+/** Names inside a region of the label `label`, a loop's or not, which hides any other region of that label. @type {(names: _Names | null, label: string, loop: boolean) => _Names | null} */
+const within = (names, label, loop) => names === null ? null : ({ ...names, loops: [...names.loops.filter(l => l !== label), ...(loop ? [label] : [])] })
 
 /**
  * Whether a copy of `f`'s body needs a `block` around it: the body leaves
@@ -117,11 +112,11 @@ const blocked = f => leaves(f.body).includes('return') || !equal(f.body[0], f.re
  * that the module does not guard, a function's code, or a field of such a value. A guarded constant's read
  * may trap before `init` evaluates it, so the copy binds it, which reads it even where the body does not.
  *
- * @type {(guarded: readonly string[]) => (t: Term) => boolean}
+ * @type {(guarded: readonly string[]) => (t: Typed) => boolean}
  */
 const madeOf = guarded => {
-    /** @type {(t: Term) => boolean} */
-    const made = t => t[0] === 'get' || t[0] === 'lit' || t[0] === 'code' || (t[0] === 'field' && made(t[1]))
+    /** @type {(t: Typed) => boolean} */
+    const made = ([, t]) => t[0] === 'get' || t[0] === 'lit' || t[0] === 'code' || (t[0] === 'field' && made(t[1]))
         || (t[0] === 'constant' && !(t[1] === 'self' && guarded.includes(t[2])))
     return made
 }
@@ -144,116 +139,107 @@ const compares = x => {
 // terms
 
 /**
- * Terms written in their order, from the prefix number `n`, and the number
- * after the last.
+ * A copy of `f`'s body in place of a call of it, of the arguments `args` as
+ * the pass wrote them: each parameter that the pass does not read in place
+ * is bound to its argument, in the parameters' order.
  *
- * @type {(write: _Write, pass: _Pass, names: _Names, ts: readonly Typed[], n: number) => readonly [readonly Term[], number]}
+ * @type {(write: _Write, pass: _Pass, f: CheckedFn, args: readonly Typed[], n: number) => _Written}
  */
-const each = (write, pass, names, ts, n) => ts.reduce(
-    /** @type {(r: readonly [readonly Term[], number], t: Typed) => readonly [readonly Term[], number]} */
-    ([done, k], t) => {
-        const [x, k1] = write(pass, names, t, k)
-        return [[...done, x], k1]
-    },
-    [[], n],
-)
-
-/**
- * A copy of `f`'s body in place of a call of it, of the arguments `xs` as
- * the caller typed them and `args` as the pass wrote them.
- *
- * @type {(write: _Write, pass: _Pass, f: CheckedFn, xs: readonly Typed[], args: readonly Term[], n: number) => _Written}
- */
-const copy = (write, pass, f, xs, args, n) => {
-    const [p, n1] = fresh(pass.hooks.taken, n)
-    const parts = f.params.map((param, j) => /** @type {const} */ ([param, xs[Number(j)][0], args[Number(j)]]))
-    // A parameter that the body compares narrows in place only as a local that no other compared parameter
-    // receives: `lt(a, b)` of one local twice would narrow it twice, and the second range would hide the first.
-    const compared = parts.flatMap(([[k], , a]) => compares(k)(f.body) ? [/** @type {const} */ ([k, a])] : [])
-    const alone = (/** @type {string} */ k, /** @type {Term} */ a) => a[0] === 'get'
-        && !compared.some(([q, b]) => q !== k && b[0] === 'get' && b[1] === a[1])
-    const inPlace = parts.flatMap(([param, type, a]) => !isOwn(param) && madeOf(pass.guarded)(a) && equal(type, param[1])
-        && (compared.every(([q]) => q !== param[0]) || alone(param[0], a)) ? [/** @type {const} */ ([param[0], a])] : [])
+const copy = (write, pass, f, args, n) => {
+    const { taken, copying: { inPlace, widens, wraps } } = pass
+    const [p, n1] = fresh(taken, n)
+    const read = inPlace(f, args)
     /** @type {_Names} */
-    const names = { local: x => inPlace.find(([k]) => k === x)?.[1] ?? get(`${p}${x}`), rename: x => `${p}${x}`, loops: [] }
+    const names = {
+        local: (x, type) => [type, read.find(([k]) => k === x)?.[1][1] ?? ['get', `${p}${x}`]],
+        rename: x => `${p}${x}`,
+        loops: [],
+    }
     const [body, n2] = write(pass, names, f.body, n1)
-    const bound = parts
-        .filter(([[k]]) => !inPlace.some(([x]) => x === k))
-        .reduceRight(
-            /** @type {(b: Term, part: typeof parts[number]) => Term} */
-            (b, [[k, t], type, a]) => ['let', `${p}${k}`, equal(type, t) ? a : block(p, t, a), b],
-            body,
-        )
-    return [blocked(f) ? block(`${p}return`, f.result, bound) : bound, n2]
+    /** @type {(b: Typed, param: Param, j: number) => Typed} */
+    const bind = (b, [k, t], j) => {
+        if (read.some(([x]) => x === k)) { return b }
+        const a = args[Number(j)]
+        return [b[0], ['let', `${p}${k}`, widens && !equal(a[0], t) ? [t, ['block', p, t, a]] : a, b]]
+    }
+    const bound = f.params.reduceRight(bind, body)
+    return [wraps(f) ? [f.result, ['block', `${p}return`, f.result, bound]] : bound, n2]
+}
+
+/** A node with the names that it binds or leaves to as `names` reads them. @type {(names: _Names, t: TypedTerm) => TypedTerm} */
+const renamed = ({ rename, loops }, t) => {
+    switch (t[0]) {
+        case 'let': { return ['let', rename(t[1]), t[2], t[3]] }
+        case 'match': { return ['match', t[1], t[2].map(([variants, binder, body, written]) => [variants, binder === null ? null : rename(binder), body, written])] }
+        case 'block': { return ['block', rename(t[1]), t[2], t[3]] }
+        case 'loop': { return ['loop', rename(t[1]), t[2].map(([k, type, first]) => [rename(k), type, first]), t[3]] }
+        case 'br': {
+            const [type, e] = t[2]
+            // A repeat names the loop's parameters, which are locals of the body.
+            return ['br', rename(t[1]), e[0] === 'make' && loops.includes(t[1]) ? [type, ['make', e[1].map(([k, x]) => [rename(k), x])]] : t[2]]
+        }
+        default: { return t }
+    }
 }
 
 /**
- * A typed term as the plain stage writes it, with its names as `names`
- * reads them and each call that `pass` inlines replaced by a copy of the
- * function's body.
+ * A typed term with its names as `names` reads them, or as they are where
+ * `names` is `null`, and each call that `pass` inlines replaced by a copy of
+ * the function's body, from the prefix number `n`, and the number after the
+ * last. The parts of a node are written in their order, so the copies are
+ * numbered in the term's order. A term with its names as they are and no
+ * copy in it is answered itself.
  *
  * @type {_Write}
  */
-const write = (pass, names, [type, t], n) => {
-    const { local, rename } = names
-    /** @type {(x: Typed, k: number) => _Written} */
-    const one = (x, k) => write(pass, names, x, k)
-    switch (t[0]) {
-        case 'get': { return [local(t[1]), n] }
-        case 'let': {
-            const [e, n1] = one(t[2], n)
-            const [b, n2] = one(t[3], n1)
-            return [['let', rename(t[1]), e, b], n2]
-        }
-        case 'op': {
-            const [xs, n1] = each(write, pass, names, t[2], n)
-            // The typed form keeps the type that `trunc_sat` saturates to, that `seal` and `code_at` make, and that `as` opens to, as the operator's own.
-            return [t[1] === 'trunc_sat' || t[1] === 'seal' || t[1] === 'code_at' || t[1] === 'as' ? ['op', t[1], xs, /** @type {Int | Sealed | Code | Brand} */ (type)] : ['op', t[1], xs], n1]
-        }
-        case 'call': {
-            const [, module, name, xs] = t
-            const [args, n1] = each(write, pass, names, xs, n)
-            const f = module === 'self' ? pass.hooks.inlined(name) : null
-            return f === null ? [['call', module, name, args], n1] : copy(write, pass, f, xs, args, n1)
-        }
-        case 'call_ref': {
-            const [c, n1] = one(t[1], n)
-            const [args, n2] = each(write, pass, names, t[2], n1)
-            return [['call_ref', c, args], n2]
-        }
-        case 'make': {
-            const [xs, n1] = each(write, pass, names, t[1].map(([, x]) => x), n)
-            return [['make', t[1].map(([k], j) => /** @type {const} */ ([k, xs[Number(j)]]))], n1]
-        }
-        case 'field': {
-            const [e, n1] = one(t[1], n)
-            return [['field', e, t[2]], n1]
-        }
-        case 'variant': {
-            const [e, n1] = one(t[3], n)
-            return [['variant', t[1], t[2], e], n1]
-        }
-        case 'match': {
-            const [e, n1] = one(t[1], n)
-            const [bodies, n2] = each(write, pass, names, t[2].map(([, , body]) => body), n1)
-            return [['match', e, t[2].map(([, binder, , written], j) => /** @type {const} */ ([written, binder === null ? null : rename(binder), bodies[Number(j)]]))], n2]
-        }
-        case 'block': {
-            const [e, n1] = write(pass, within(names, t[1], false), t[3], n)
-            return [['block', rename(t[1]), t[2], e], n1]
-        }
-        case 'loop': {
-            const [firsts, n1] = each(write, pass, names, t[2].map(([, , first]) => first), n)
-            const [body, n2] = write(pass, within(names, t[1], true), t[3], n1)
-            return [['loop', rename(t[1]), t[2].map(([k, x], j) => /** @type {const} */ ([rename(k), x, firsts[Number(j)]])), body], n2]
-        }
-        case 'br': {
-            const [e, n1] = one(t[2], n)
-            // A repeat names the loop's parameters, which are locals of the body.
-            const next = e[0] === 'make' && names.loops.includes(t[1]) ? ['make', e[1].map(([k, x]) => /** @type {const} */ ([rename(k), x]))] : e
-            return [['br', rename(t[1]), /** @type {Term} */ (next)], n1]
-        }
-        default: { return [t, n] }
+const write = (pass, names, x, n) => {
+    const [type, t] = x
+    if (t[0] === 'get') { return [names === null ? x : names.local(t[1], type), n] }
+    const parts = inside(t)
+    if (parts.length === 0 && t[0] !== 'call') { return [x, n] }
+    // The body of a `block` and of a `loop`, the last part of each, is in the region of its label.
+    const last = t[0] === 'block' || t[0] === 'loop' ? within(names, t[1], t[0] === 'loop') : names
+    /** @type {Stack<Typed>} */
+    let done = null
+    let same = names === null
+    let next = n
+    let j = 0
+    while (j < parts.length) {
+        const part = parts[Number(j)]
+        const [y, after] = write(pass, j === parts.length - 1 ? last : names, part, next)
+        done = { top: y, rest: done }
+        same = same && y === part
+        next = after
+        j = j + 1
+    }
+    const f = t[0] === 'call' && t[1] === 'self' ? pass.inlined(t[2]) : null
+    return f !== null ? copy(write, pass, f, fromBottom(done), next)
+        : same ? [x, next]
+        : [[type, names === null ? withInside(t, fromBottom(done)) : renamed(names, withInside(t, fromBottom(done)))], next]
+}
+
+/**
+ * How the plain pass copies: a borrow of a value already made is read in
+ * place, an argument narrower than its parameter is widened to it, and the
+ * copy is a `block` only where it has to be.
+ *
+ * @type {(guarded: readonly string[]) => _Copying}
+ */
+const lending = guarded => {
+    const made = madeOf(guarded)
+    return {
+        inPlace: (f, args) => {
+            const parts = f.params.map((param, j) => /** @type {const} */ ([param, args[Number(j)]]))
+            // A parameter that the body compares narrows in place only as a local that no other compared parameter
+            // receives: `lt(a, b)` of one local twice would narrow it twice, and the second range would hide the first.
+            const compared = parts.flatMap(([[k], [, a]]) => compares(k)(f.body) ? [/** @type {const} */ ([k, a])] : [])
+            /** @type {(k: string, a: TypedTerm) => boolean} */
+            const alone = (k, a) => a[0] === 'get' && !compared.some(([q, b]) => q !== k && b[0] === 'get' && b[1] === a[1])
+            return parts.flatMap(([param, a]) => !isOwn(param) && made(a) && equal(a[0], param[1])
+                && (compared.every(([q]) => q !== param[0]) || alone(param[0], a[1])) ? [/** @type {const} */ ([param[0], a])] : [])
+        },
+        widens: true,
+        wraps: blocked,
     }
 }
 
@@ -265,7 +251,7 @@ const write = (pass, names, [type, t], n) => {
  * `block` lends the caller's locals to the arguments, so a linear value
  * that the function owns may not move into one.
  *
- * @type {(inlined: _Hooks['inlined'], linear: (t: Type) => boolean) => (t: Typed) => string | null}
+ * @type {(inlined: _Inlined, linear: (t: Type) => boolean) => (t: Typed) => string | null}
  */
 const uncopied = (inlined, linear) => {
     /** @type {(t: Typed) => string | null} */
@@ -281,8 +267,8 @@ const uncopied = (inlined, linear) => {
     return go
 }
 
-/** A body or a constant's term, written from scratch: its own names as they are. @type {(inlined: _Hooks['inlined'], guarded: readonly string[], taken: StringSet, t: Typed) => Term} */
-const top = (inlined, guarded, taken, t) => write({ hooks: { inlined, taken }, guarded }, asIs, t, 0)[0]
+/** A body or a constant's term, its own names as they are, with the copies that a pass writes in it. @type {(inlined: _Inlined, copying: _Copying, names: readonly string[], t: Typed) => Typed} */
+const top = (inlined, copying, names, t) => write({ inlined, copying, taken: prefixesOf(names) }, null, t, 0)[0]
 
 /**
  * The hooks of the types that a module defines: each `kind`, `dup` and
@@ -299,151 +285,63 @@ const hooksOf = m => (m.defines?.types ?? []).flatMap(([, { kind, dup, drop }]) 
  * export left out, or why the checker refuses the plain stage, among its
  * reasons a hint that the pass could not keep.
  *
- * @type {(m: Module) => Result<Module, string>}
+ * @type {(m: Module) => Split<Result<Module, string>>}
  */
-export const inline = m => {
-    const typed = checkPlain(m)
-    if (typed[0] === 'error') { return typed }
-    const { functions, constants } = typed[1]
+export const inlineSplit = m => splitOk(({ functions, constants }) => {
     const hooked = hooksOf(m)
     // The checked functions that the pass copies, by their names: those of the hint `always`, as the plain stage reads
     // it, where a hook's is the emitter's to keep. The pass asks for one at each call of the module, so the names are
     // looked up in a map, not in the list of every function.
     const always = fromEntries(m.functions.flatMap(([k, f], j) => f.inline === 'always' && !hooked.includes(k) ? [/** @type {const} */ ([k, functions[Number(j)][1]])] : []))
-    /** @type {_Hooks['inlined']} */
+    /** @type {_Inlined} */
     const inlined = name => at(name)(always)
     /** Whether the pass copies the function at each of its calls. @type {(name: string) => boolean} */
     const copied = name => inlined(name) !== null
     const view = moduleView(m)
     /** Whether a type is a linear sealed type: one that names no `dup`, with a variant that is not copy. @type {(t: Type) => boolean} */
     const linear = t => isCounted(view, t) && definitionOf(view, t).dup === undefined
-    // Only what the module keeps is written, with the copies that it holds: a function inlined everywhere goes, unread.
-    const kept = functions.filter(([k]) => !copied(k) || m.exports.includes(k))
-    const why = [...kept.map(([, f]) => f.body), ...constants.map(([, c]) => c.value)].map(uncopied(inlined, linear)).find(x => x !== null)
-    if (why !== undefined && why !== null) { return error(why) }
-    const late = constants.flatMap(([k, c]) => c.guarded === true ? [k] : [])
-    /** @type {readonly (readonly [string, Fn])[]} */
-    const written = m.functions.flatMap(([k, f], j) => {
+    const why = uncopied(inlined, linear)
+    const copying = lending(constants.flatMap(([k, c]) => c.guarded === true ? [k] : []))
+    /**
+     * The function `j` written, with the copies that it holds, or why it cannot be: only what the module keeps is
+     * written, so a function inlined everywhere goes, unread.
+     *
+     * @type {(entry: readonly [string, Fn], j: number) => Result<readonly (readonly [string, Fn])[], string>}
+     */
+    const writtenOf = ([k, f], j) => {
+        if (copied(k) && !m.exports.includes(k)) { return ok([]) }
         const { params, body } = functions[Number(j)][1]
-        return copied(k) && !m.exports.includes(k) ? []
-            : [[k, { ...f, body: top(inlined, late, prefixesOf([...params.map(([x]) => x), ...bound(body)]), body) }]]
-    })
-    /** @type {readonly (readonly [string, ConstantOf<Term>])[]} */
-    const values = constants.map(([k, { type, value, guarded }]) => [k, { type, value: top(inlined, late, prefixesOf(bound(value)), value), ...(guarded === true ? { guarded } : {}) }])
-    return ok({ ...m, constants: values, functions: written })
-}
+        const reason = why(body)
+        return reason !== null ? error(reason) : ok([[k, { ...f, body: plainOf(top(inlined, copying, [...params.map(([x]) => x), ...bound(body)], body)) }]])
+    }
+    /** The module, of its functions written. @type {(written: readonly Result<readonly (readonly [string, Fn])[], string>[]) => Split<Result<Module, string>>} */
+    const wholeOf = written => {
+        const [tag, kept] = okList(written)
+        if (tag === 'error') { return done(error(kept)) }
+        const refused = constants.map(([, c]) => why(c.value)).find(x => x !== null) ?? null
+        if (refused !== null) { return done(error(refused)) }
+        /** @type {readonly (readonly [string, ConstantOf<Term>])[]} */
+        const values = constants.map(([k, { type, value, guarded }]) => [k, { type, value: plainOf(top(inlined, copying, bound(value), value)), ...(guarded === true ? { guarded } : {}) }])
+        return done(ok({ ...m, constants: values, functions: kept.flatMap(x => x) }))
+    }
+    return splitMap(writtenOf, m.functions, wholeOf)
+}, checkPlainSplit(m))
+
+/** {@link inlineSplit}, one part after another. @type {(m: Module) => Result<Module, string>} */
+export const inline = m => settleSplit(inlineSplit(m))
 
 // hooks
 
 /**
- * Typed terms written in their order, from the prefix number `n`, and the
- * number after the last.
+ * How the hook pass copies: a hook's argument is what the lifetime pass
+ * writes, `unseal(e)` or `release(x)`, the carrier's bits of the parameter's
+ * own type, so each is bound to a `let` as it is. The copy is a `block`,
+ * which a `br return` of the body leaves and which widens a body narrower
+ * than the result.
  *
- * @type {(go: _Expand, pass: _Hooks, names: _TypedNames, ts: readonly Typed[], n: number) => readonly [readonly Typed[], number]}
+ * @type {_Copying}
  */
-const eachTyped = (go, pass, names, ts, n) => ts.reduce(
-    /** @type {(r: readonly [readonly Typed[], number], t: Typed) => readonly [readonly Typed[], number]} */
-    ([done, k], t) => {
-        const [x, k1] = go(pass, names, t, k)
-        return [[...done, x], k1]
-    },
-    [[], n],
-)
-
-/**
- * A copy of a hook's checked body in place of a call of it, typed, of the
- * arguments `args` as the pass wrote them. A hook's argument is what the
- * lifetime pass writes, `unseal(e)` or `release(x)`, the carrier's bits of
- * the parameter's own type, so each is bound to a `let`. The copy is a
- * `block` of the call's type, which a `br return` of the body leaves and
- * which widens a body narrower than the result.
- *
- * @type {(go: _Expand, pass: _Hooks, f: CheckedFn, type: Type, args: readonly Typed[], n: number) => readonly [Typed, number]}
- */
-const copyTyped = (go, pass, f, type, args, n) => {
-    const [p, n1] = fresh(pass.taken, n)
-    /** @type {_TypedNames} */
-    const names = { local: (x, t) => [t, ['get', `${p}${x}`]], rename: x => `${p}${x}`, loops: [] }
-    const [body, n2] = go(pass, names, f.body, n1)
-    const bound = f.params.reduceRight(
-        /** @type {(b: Typed, param: Param, j: number) => Typed} */
-        (b, [k], j) => [b[0], ['let', `${p}${k}`, args[Number(j)], b]],
-        body,
-    )
-    return [[type, ['block', `${p}return`, type, bound]], n2]
-}
-
-/**
- * A typed term with its names as `names` reads them and each call of a
- * hook that `pass` inlines replaced by a typed copy of the hook's body.
- *
- * @type {(pass: _Hooks, names: _TypedNames, t: Typed, n: number) => readonly [Typed, number]}
- */
-const expand = (pass, names, [type, t], n) => {
-    const { local, rename } = names
-    /** @type {(x: Typed, k: number) => readonly [Typed, number]} */
-    const one = (x, k) => expand(pass, names, x, k)
-    switch (t[0]) {
-        case 'get': { return [local(t[1], type), n] }
-        case 'let': {
-            const [e, n1] = one(t[2], n)
-            const [b, n2] = one(t[3], n1)
-            return [[type, ['let', rename(t[1]), e, b]], n2]
-        }
-        case 'op': {
-            const [xs, n1] = eachTyped(expand, pass, names, t[2], n)
-            return [[type, ['op', t[1], xs]], n1]
-        }
-        case 'call': {
-            const [, module, name, xs] = t
-            const [args, n1] = eachTyped(expand, pass, names, xs, n)
-            const f = module === 'self' ? pass.inlined(name) : null
-            return f === null ? [[type, ['call', module, name, args]], n1] : copyTyped(expand, pass, f, type, args, n1)
-        }
-        case 'call_ref': {
-            const [c, n1] = one(t[1], n)
-            const [args, n2] = eachTyped(expand, pass, names, t[2], n1)
-            return [[type, ['call_ref', c, args]], n2]
-        }
-        case 'make': {
-            const [xs, n1] = eachTyped(expand, pass, names, t[1].map(([, x]) => x), n)
-            return [[type, ['make', t[1].map(([k], j) => /** @type {const} */ ([k, xs[Number(j)]]))]], n1]
-        }
-        case 'field': {
-            const [e, n1] = one(t[1], n)
-            return [[type, ['field', e, t[2]]], n1]
-        }
-        case 'variant': {
-            const [e, n1] = one(t[3], n)
-            return [[type, ['variant', t[1], t[2], e]], n1]
-        }
-        case 'match': {
-            const [e, n1] = one(t[1], n)
-            const [bodies, n2] = eachTyped(expand, pass, names, t[2].map(([, , body]) => body), n1)
-            return [[type, ['match', e, t[2].map(([variants, binder, , written], j) => /** @type {const} */ ([variants, binder === null ? null : rename(binder), bodies[Number(j)], written]))]], n2]
-        }
-        case 'block': {
-            const [e, n1] = expand(pass, within(names, t[1], false), t[3], n)
-            return [[type, ['block', rename(t[1]), t[2], e]], n1]
-        }
-        case 'loop': {
-            const [firsts, n1] = eachTyped(expand, pass, names, t[2].map(([, , first]) => first), n)
-            const [body, n2] = expand(pass, within(names, t[1], true), t[3], n1)
-            return [[type, ['loop', rename(t[1]), t[2].map(([k, x], j) => /** @type {const} */ ([rename(k), x, firsts[Number(j)]])), body]], n2]
-        }
-        case 'br': {
-            const [e, n1] = one(t[2], n)
-            // A repeat names the loop's parameters, which are locals of the body.
-            /** @type {Typed} */
-            const next = e[1][0] === 'make' && names.loops.includes(t[1]) ? [e[0], ['make', e[1][1].map(([k, x]) => /** @type {const} */ ([rename(k), x]))]] : e
-            return [[type, ['br', rename(t[1]), next]], n1]
-        }
-        default: { return [[type, t], n] }
-    }
-}
-
-/** Each name of a typed term as it is. @type {_TypedNames} */
-const asIsTyped = { local: (x, t) => [t, ['get', x]], rename: x => x, loops: [] }
+const binding = { inPlace: () => [], widens: false, wraps: () => true }
 
 /**
  * A checked module with each call of a hook hinted `always` replaced by a
@@ -460,14 +358,12 @@ export const inlineHooks = m => {
     // The hooks that the pass copies, by their names: it asks for one at each call of the module.
     const hooked = fromEntries(m.functions.filter(([k, f]) => f.inline === 'always' && hooks.includes(k)))
     if (hooked === null) { return m }
-    /** @type {(name: string) => CheckedFn | null} */
+    /** @type {_Inlined} */
     const inlined = name => at(name)(hooked)
-    /** @type {(names: readonly string[], t: Typed) => Typed} */
-    const top = (names, t) => expand({ inlined, taken: prefixesOf(names) }, asIsTyped, t, 0)[0]
     return {
         ...m,
-        constants: m.constants.map(([k, c]) => /** @type {const} */ ([k, { ...c, value: top(bound(c.value), c.value) }])),
+        constants: m.constants.map(([k, c]) => /** @type {const} */ ([k, { ...c, value: top(inlined, binding, bound(c.value), c.value) }])),
         // A hook's own body is written too, with the copies of the other hooks that it calls: the checker refuses a hint that reaches itself.
-        functions: m.functions.map(([k, f]) => /** @type {const} */ ([k, { ...f, body: top([...f.params.map(([x]) => x), ...bound(f.body)], f.body) }])),
+        functions: m.functions.map(([k, f]) => /** @type {const} */ ([k, { ...f, body: top(inlined, binding, [...f.params.map(([x]) => x), ...bound(f.body)], f.body) }])),
     }
 }

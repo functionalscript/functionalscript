@@ -9,19 +9,12 @@ The [README](../README.md) gives [`module.f.js`](../module.f.js) "the
 constructors, and the facts about types that the stages share". Several
 such facts are instead private to each stage that needs them, copied:
 
-- **A sealed type's definition** is in [`view`](../view/module.f.js), which
-  the lifetime and inline passes and the emitters ask. [`check`](../check/module.f.js) still
-  searches the interface's list for the `Result` form, and so does
-  [`check/order`](../check/order/module.f.js) for a type's kind.
 - **Name sets as lists.** `minus`, `union` and `nothing` are verbatim in
   `check/owned` and in `lifetime`; `check` has a third `union`.
-- **`isFloat`** in `check` and in [`from_fast`](../from_fast/module.f.js),
+- **`isFloat`** in [`check`](../check/module.f.js) and in [`from_fast`](../from_fast/module.f.js),
   and inline in `wasm`.
 - **`count`**, ``(k, noun) => k === 1 ? `one ${noun}` : `${k} ${noun}s` ``,
   in `check` and in `from_fast`, comment included.
-- **The test for `never`**: `isNever` in `check`, `completes` in
-  `lifetime`, `afterNever` in `wasm`, `equal(type, never)` inline in
-  `check/owned`.
 - **A callee's printed name**, ``module === 'self' ? name : `${module}.${name}` ``,
   in `check`, in `check/owned` and as `callee` in
   [`print`](../print/module.f.js).
@@ -33,10 +26,10 @@ and stays.
 
 ### Proposal
 
-The checker reads the maps of [`view`](../view/module.f.js), and
-`fjs/ir/module.f.js` exports `isFloat`, `isNever` and
-`calleeName`, for every stage after the checker. `minus` and `union` go beside `dedup` in
-`fjs/types/array`, as the order-keeping set operations on a list.
+`fjs/ir/module.f.js` exports `isFloat` and `calleeName`, as it does
+`isNever`, for every stage after the checker. `minus` and `union` go
+beside `dedup` in `fjs/types/array`, as the order-keeping set operations
+on a list.
 
 ### Drawbacks
 

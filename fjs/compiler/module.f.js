@@ -183,6 +183,16 @@ const fjsWriter = (value, module, located) => (load, graph) => path => {
 const dataText = write => load => path => mapStep(_transpileDefault(load)(path), okThen(write))
 
 /**
+ * JSON of a module's default export. A module without one has the value
+ * `undefined`, so that is what the refusal says first.
+ *
+ * @type {(value: Unknown) => Result<Marked, string>}
+ */
+const jsonMarked = value => value === undefined
+    ? error('the module has no `export default`, or it is `undefined`, which JSON cannot hold')
+    : tryJsonMarked(value)
+
+/**
  * The text an output name asks for, from the input, or `null` when the name
  * declares no language this compiler writes. An output is the language its
  * extension names, as an input is, matched by the longest suffix first, so
@@ -216,7 +226,7 @@ const dataText = write => load => path => mapStep(_transpileDefault(load)(path),
 const output = (rust, js, fromMarked) => (load, graph = false, runtime = undefined) => {
     const module = rust(runtime)
     return outputFileName => {
-        if (outputFileName.endsWith('.json')) { return fromMarked(dataText(tryJsonMarked)(load)) }
+        if (outputFileName.endsWith('.json')) { return fromMarked(dataText(jsonMarked)(load)) }
         if (isEdag(outputFileName)) { return fromMarked(edagText) }
         if (isDataJs(outputFileName)) { return fromMarked(dataText(tryMarked)(load)) }
         if (isFjs(outputFileName)) { return js(load, graph) }

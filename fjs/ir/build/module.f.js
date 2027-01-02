@@ -34,7 +34,7 @@
  *
  * @import { Vec } from '../../types/bit_vec/types.ts'
  * @import { Effect, IoChannel } from '../../effects/types.ts'
- * @import { NodeOp, NodeProgram, Parallel, ReadWhole, ResolveFileModule, Write } from '../../effects/node/types.ts'
+ * @import { NodeOp, NodeProgram, Parallel, Reach, ReadWhole, ResolveFileModule, Write } from '../../effects/node/types.ts'
  * @import { DocumentedCommands } from '../../cli/types.ts'
  * @import { Custom, NameMap } from '../../media/wasm/types.ts'
  * @import { Exp } from '../../edag/types.ts'
@@ -52,7 +52,7 @@ import { resolveTogether } from '../../compiler/edag/together/module.f.js'
 import { errorLocation } from '../../compiler/parser/module.f.js'
 import { toFastParts } from '../../edag/to_fast/module.f.js'
 import { history, historyStep, ioError, mapStep, pureError, pureOk, resultStep, step } from '../../effects/module.f.js'
-import { error as errorLine, errorExit, exitStep, mkdir, parallel, writeChunks, writeFiles } from '../../effects/node/module.f.js'
+import { error as errorLine, errorExit, exitStep, mkdir, parallel, reach, writeChunks, writeFiles } from '../../effects/node/module.f.js'
 import { coded, writeChunked } from '../../media/wasm/binary/write/module.f.js'
 import { parent } from '../../path/module.f.js'
 import { error, mapOk, ok, okThen } from '../../types/result/module.f.js'
@@ -61,7 +61,7 @@ import { makefile } from '../c/host/makefile/module.f.js'
 import { emitUnitsSplit, header } from '../c/module.f.js'
 import { l1 } from '../from_fast/l1/embedded/module.f.js'
 import { l1Runtime, l1Whole } from '../from_fast/l1/module.f.js'
-import { lower, lowerMade } from '../from_fast/module.f.js'
+import { lower, lowerParts } from '../from_fast/module.f.js'
 import { valueExport } from '../from_fast/values/module.f.js'
 import { cChecked, cRelease, splitChainOf, wasmChecked, wasmRelease } from '../pipeline/module.f.js'
 import { firstRound, loweringOf, verdict } from '../pipeline/rounds/module.f.js'
@@ -217,7 +217,7 @@ const fastOf = ({ input, cli }) => {
  * @param {Options} options
  * @param {NonNullable<_LowerRuntime>} runtime
  * @param {Block} fast
- * @returns {(round: Round) => Effect<Write | Parallel, T, IoChannel>}
+ * @returns {(round: Round) => Effect<Write | Parallel | Reach, T, IoChannel>}
  */
 const rounds = ({ title, unit, most, release, checked, emitted: emittedOf }, { inlineLimit, budget: asked, checked: keeps, strings }, runtime, fast) => {
     const budget = asked ?? most
@@ -231,9 +231,12 @@ const rounds = ({ title, unit, most, release, checked, emitted: emittedOf }, { i
         const ready = step(after, m => splitStage(last, () => finish(m)))
         return step(ready, m => splitStage(title, () => emittedOf(m)))
     }
-    /** @type {(round: Round) => Effect<Write | Parallel, T, IoChannel>} */
+    /** @type {(round: Round) => Effect<Write | Parallel | Reach, T, IoChannel>} */
     const round = now => {
-        const lowered = stage('lower', () => lowerMade({}, { ...runtime, ...(strings === 'stock' ? {} : { strings }), ...loweringOf(inlineLimit, now) })(fast))
+        const opened = stage('lower', () => lowerParts({ ...runtime, ...(strings === 'stock' ? {} : { strings }), ...loweringOf(inlineLimit, now) })(fast))
+        const reached = historyStep(history(opened), ({ task, roots, count }) => reach(task, roots, count))
+        const assembled = step(reached, ([answers, { whole }]) => together(whole(answers)))
+        const lowered = step(assembled, answerOf('lower'))
         const emitted = step(lowered, ({ module, made }) => mapStep(emittedFrom(module), out => ({ ...out, made })))
         /** The output, or the round after this one. @type {(x: _Emitted<T> & Pick<_Made, 'made'>) => Effect<Write, readonly ['done', T] | readonly ['again', Round], IoChannel>} */
         const judge = ({ output, sizes, made }) => {
@@ -299,7 +302,7 @@ const directoryOf = c => {
 /** Builds the program that `options` name, for their target. @type {(options: Options) => Effect<NodeOp, void, IoChannel>} */
 export const written = options => {
     const { output, target, units } = options
-    /** What the target makes of the program, with the line that says that it is written. @type {<T>(of: _Target<T>) => Effect<Write | Parallel | ReadWhole | ResolveFileModule, T, IoChannel>} */
+    /** What the target makes of the program, with the line that says that it is written. @type {<T>(of: _Target<T>) => Effect<Write | Parallel | Reach | ReadWhole | ResolveFileModule, T, IoChannel>} */
     const madeBy = of => {
         const runtime = stage('L1', () => runtimeOf(of.copies))
         const read = historyStep(history(runtime), () => fastOf(options))

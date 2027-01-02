@@ -87,9 +87,13 @@ host.drop(input)
 |------------------------------------------|-----------------------------------------------------------------------|
 |[`types.ts`](./types.ts)                  |the data: types, terms, functions, modules, and the checker's answer   |
 |[`.`](./module.f.js)                     |the constructors, and the facts about types that the stages share      |
-|[`view`](./view/module.f.js)              |what a module says of its types and functions, looked up by name       |
+|[`view`](./view/module.f.js)              |what a module says of its types, functions and constants, by name      |
+|[`facts`](./facts/module.f.js)            |what the terms of a body do, by one walk that the later stages read    |
 |[`check`](./check/module.f.js)           |the checker: a type for every term, or the module refused with a reason|
 |[`check/owned`](./check/owned/module.f.js)|the owned-stage check: each owned value consumed once on every path    |
+|[`check/binding`](./check/binding/module.f.js)|the agreement of a module's imports with what binds them             |
+|[`check/hints`](./check/hints/module.f.js)|the rules of the inline hints                                          |
+|[`check/bodies`](./check/bodies/module.f.js)|the rules of whole bodies: what may fail, the hooks, the made codes   |
 |[`lifetime`](./lifetime/module.f.js)      |the lifetime pass: a module's plain stage to its owned stage           |
 |[`split`](./split/module.f.js)           |work in parts as data, one part of a run of functions, for a host that does several at once|
 |[`print`](./print/module.f.js)           |the IR as text, for review and golden proofs                           |
@@ -119,6 +123,7 @@ host.drop(input)
 |[`guide`](./guide/README.md)             |how to read Code IR: a tour of the pipeline                            |
 |[`todo`](./todo/)                        |the open tasks of this directory                                       |
 |`bridge-b1`, `ownership-b1`, `packed-v1`, `encoded-v2`, `providers-v3`|experiments on representation and composition, which no other module imports; their notes are in [the index](../../doc/sasha-gil/ir/README.md#research-and-experiment-notes)|
+|[`boundaries`](./boundaries/module.f.js)|which aspect each folder is of, and the imports that cross a boundary|
 
 ## The language
 
@@ -276,6 +281,11 @@ What the checker cannot see is trusted: that a hook tells a reference from
 other bits, and that a module keeps each slot's owner once. The proofs on a
 host, which count what is left alive, are the evidence for that.
 
+Every point that is taken on trust, here and in the passes, the emitters and
+the hosts, is listed in
+[trusted.md](../../doc/sasha-gil/ir/trusted.md); a change that adds one adds
+a row there.
+
 ## The passes
 
 |Pass                              |When                              |Does                                                    |
@@ -310,7 +320,7 @@ it calls itself or, in a program, passes the size that
 `runtime.inlineLimit` sets, if it is given. A function used as a value is
 lifted to a function of its own, with a frame of what it captures. An
 analysis named
-[D1](./from_fast/d1/module.f.js) decides which object literals of a program
+[D1](./from_fast/d1/bodies/module.f.js) decides which object literals of a program
 may stay products and which must be objects.
 
 A program is then linked, by

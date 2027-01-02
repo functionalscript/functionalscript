@@ -4,7 +4,7 @@ The [CLI adapter](#isolate-the-cli-entry) gets past export selection; lowering t
 The root exports both a command table and a dispatch result. The selector
 requires a function literal or a reference to a known function for each
 program export. A one-line array export reproduces the first refusal.
-See [the selection rule](../../../fjs/ir/from_fast/module.f.js#L2071).
+See [the selection rule](../../../fjs/ir/from_fast/module.f.js).
 
 ## Workload and host
 

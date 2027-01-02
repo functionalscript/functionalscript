@@ -26,6 +26,13 @@ export const deno = '2.9.10'
 
 export const node = /** @type {const} */ ('26.15.1')
 
+/**
+ * The other Node releases the packed CLI is run on: the oldest one that
+ * `engines.node` of `package.json` admits, then the latest of the line between
+ * it and {@link node}.
+ */
+export const consumerNodes = /** @type {const} */ (['22.1.0', '24.24.0'])
+
 export const typescript = /** @type {const} */({
     version: '7.1.2',
 })
@@ -38,7 +45,7 @@ export const rust = '1.101.0'
  * of the same interpreter until this pin moves, and a date whose nightly has
  * the `miri` component, which not every nightly does.
  */
-export const miri = /** @type {const} */ ('nightly-2026-12-29')
+export const miri = /** @type {const} */ ('nightly-2027-01-01')
 
 export const jobTimeout = /** @type {const} */ (30)
 

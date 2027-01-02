@@ -21,7 +21,7 @@
  */
 
 import { at, empty, setReplace } from '../../../types/ordered_map/module.f.js'
-import { asInt, equal, never } from '../../module.f.js'
+import { asInt, isNever } from '../../module.f.js'
 import { ones } from '../operators/module.f.js'
 import { contains, fromValues } from '../../../types/string_set/module.f.js'
 
@@ -93,7 +93,7 @@ const ofTerm = (locals, [type, t]) => {
         case 'let': { return typed(ofTerm(bind(locals, t[1], ofTerm(locals, t[2])), t[3])) }
         case 'match': {
             /** @type {readonly Known[]} */
-            const arms = t[2].flatMap(([, binder, body]) => equal(body[0], never) ? []
+            const arms = t[2].flatMap(([, binder, body]) => isNever(body[0]) ? []
                 : [ofTerm(binder === null ? locals : bind(locals, binder, unknown), body)])
             const [first, ...rest] = arms
             return typed(first === undefined ? unknown : rest.reduce(either, first))

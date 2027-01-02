@@ -6,6 +6,10 @@
  * `length` of each; and the L1 bodies that each helper or static calls.
  *
  * @module
+ *
+ * @import { Value } from '../../../js/ast/types.ts'
+ * @import { OpName } from '../../types.ts'
+ * @import { _Global } from '../types.ts'
  */
 
 import { helpers } from '../../../edag/module.f.js'
@@ -54,3 +58,19 @@ export const helperLength = id => boundStatics.find(([k]) => k === id)?.[2] ?? B
 export const helperBodies = id => id === 'refMap' ? ['refMapRead', 'refMapWrite']
     : id === 'slice' ? ['sliceMethod']
     : [boundStatics.find(([k]) => k === id)?.[1] ?? id]
+
+/** The static functions that are operators of the IR. @type {(id: string) => OpName | null} */
+export const staticOp = id => id === 'Math.sqrt' ? 'sqrt' : id === 'Math.abs' ? 'abs' : null
+
+/** The static that a value is, where it is one that {@link boundStatics} binds. @type {(v: Value) => string | null} */
+export const boundStaticOf = v => v instanceof Array && v.length === 1 && boundStatics.some(([id]) => id === v[0]) ? /** @type {string} */ (v[0]) : null
+
+/** The operator of the IR that a value is, where it is a static function that is one. @type {(v: Value) => OpName | null} */
+export const staticOf = v => v instanceof Array && v.length === 1 ? staticOp(v[0]) : null
+
+/** What a static that a module defines is: an operator of the IR, or one that L1 binds. @type {(v: Value) => _Global | null} */
+export const specialOf = v => {
+    const op = staticOf(v)
+    const bound = boundStaticOf(v)
+    return op !== null ? ['op', op] : bound !== null ? ['static', bound] : null
+}

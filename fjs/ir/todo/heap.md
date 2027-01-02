@@ -185,7 +185,7 @@ it counts in a header and traps on misuse. Memory enters the IR as a
 - [comparison-refinement.md](../../../doc/sasha-gil/ir/comparison-refinement.md):
   formal H2b rules (lattice, transfer, joins/loops); executable model in
   [`check/refinement`](../check/refinement/module.f.js)
-- [one-byte-strings.md](./one-byte-strings.md): long strings of 8-bit
-  units, a String variant of their own, an experiment
+- [declared-shapes.md, step 8](../../../doc/sasha-gil/ir/declared-shapes.md#steps):
+  long strings of 8-bit units, now the default of `build`
 - [addressless.md](../../../doc/sasha-gil/ir/addressless.md): closed the
   16-bit `addressless` trust hole (A1–A5; before checker-refinement coding)

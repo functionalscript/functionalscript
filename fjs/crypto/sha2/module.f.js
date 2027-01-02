@@ -3,12 +3,10 @@
  *
  * @module
  *
- * @import { FixedArray } from '../../types/array/types.ts'
- * @import { Reduce } from '../../types/bigint/types.ts'
  * @import { Vec } from '../../types/bit_vec/types.ts'
  * @import { Fold } from '../../types/function/operator/types.ts'
  * @import { List } from '../../types/list/types.ts'
- * @import { Base, Framed, Framing, FramingInit, Hash, Sha2, V16, V8 } from './types.ts'
+ * @import { Base, Framed, Framing, FramingInit, Hash, Sha2, V16, V8, Words } from './types.ts'
  */
 
 import { assert } from '../../asserts/module.f.js'
@@ -152,66 +150,97 @@ export const fromWords = wordLength => {
 }
 
 /**
- * The choice function SHA-1 and SHA-2 share: each bit of `x` picks the
- * bit of `y` or of `z`.
+ * The choice function SHA-1 and SHA-2 share, of 32-bit words: each bit of
+ * `x` picks the bit of `y` or of `z`.
  *
- * @type {(x: bigint, y: bigint, z: bigint) => bigint}
+ * @type {(x: number, y: number, z: number) => number}
  */
 export const ch = (x, y, z) => x & y ^ ~x & z
 
 /**
- * The majority function SHA-1 and SHA-2 share: each bit is the one at
- * least two of `x`, `y` and `z` hold.
+ * The majority function SHA-1 and SHA-2 share, of 32-bit words: each bit
+ * is the one at least two of `x`, `y` and `z` hold.
  *
- * @type {(x: bigint, y: bigint, z: bigint) => bigint}
+ * @type {(x: number, y: number, z: number) => number}
  */
 export const maj = (x, y, z) => x & y ^ x & z ^ y & z
 
-/** @type {(init: {
- *   readonly logBitLen: bigint,
- *   readonly k: readonly V16[],
- *   readonly bs0: FixedArray<3, bigint>,
- *   readonly bs1: FixedArray<3, bigint>,
- *   readonly ss0: FixedArray<3, bigint>,
- *   readonly ss1: FixedArray<3, bigint>,
- * }) => FramingInit<V8>} */
-const framingInit = ({ logBitLen, k, bs0, bs1, ss0, ss1 }) => {
+/** @type {(x: number, d: number) => number} */
+const rotr = (x, d) => x >>> d | x << 32 - d
+
+/**
+ * The 32-bit words of SHA-224 and SHA-256 are `number`s. A bit operator
+ * answers a signed word, and a sum of a few words, signed or not, is
+ * exact, so only what a round keeps is wrapped, by `>>> 0`.
+ *
+ * @type {Words<number>}
+ */
+const words32 = {
+    logBitLen: 5n,
+    word: x => Number(x),
+    uint: x => BigInt(x),
+    add: (x, y) => x + y >>> 0,
+    t1: (e, f, g, h, k, w) => h + (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) + ch(e, f, g) + k + w,
+    t2: (a, b, c) => (rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) + maj(a, b, c),
+    wi: (a0, a1, a2, a3) =>
+        (rotr(a0, 17) ^ rotr(a0, 19) ^ a0 >>> 10) + a1 + (rotr(a2, 7) ^ rotr(a2, 18) ^ a2 >>> 3) + a3 >>> 0,
+}
+
+/** @type {(d: bigint) => (x: bigint) => bigint} */
+const rotr64 = d => {
+    const r = 64n - d
+    return x => x >> d | x << r
+}
+
+/** @type {(a: bigint, b: bigint, third: (x: bigint) => bigint) => (x: bigint) => bigint} */
+const sigma64 = (a, b, third) => {
+    const ra = rotr64(a)
+    const rb = rotr64(b)
+    return x => ra(x) ^ rb(x) ^ third(x)
+}
+
+const bigSigma0 = sigma64(28n, 34n, rotr64(39n))
+
+const bigSigma1 = sigma64(14n, 18n, rotr64(41n))
+
+const smallSigma0 = sigma64(1n, 8n, x => x >> 7n)
+
+const smallSigma1 = sigma64(19n, 61n, x => x >> 6n)
+
+const mask64 = mask(64n)
+
+/**
+ * The 64-bit words of the SHA-512 variants are `bigint`s: a `number`
+ * holds no such word.
+ *
+ * @type {Words<bigint>}
+ */
+const words64 = {
+    logBitLen: 6n,
+    word: x => x,
+    uint: x => x,
+    add: (x, y) => x + y & mask64,
+    t1: (e, f, g, h, k, w) => h + bigSigma1(e) + (e & f ^ ~e & g) + k + w,
+    t2: (a, b, c) => bigSigma0(a) + (a & b ^ a & c ^ b & c),
+    wi: (a0, a1, a2, a3) =>
+        smallSigma1(a0) + a1 + smallSigma0(a2) + a3 & mask64,
+}
+
+/**
+ * The framing of a width of words, `words`, over its round constants `k`.
+ *
+ * @template W
+ * @param {Words<W>} words
+ * @param {readonly V16<W>[]} k
+ * @returns {FramingInit<V8>}
+ */
+const framingInit = ({ logBitLen, word, uint, add, t1, t2, wi }, k) => {
 
     const bitLength = 1n << logBitLen
 
-    /** @type {Reduce} */
-    const rotr = d => {
-        const r = bitLength - d
-        return n => n >> d | n << r
-    }
-
-    /** @type {(third: Reduce) => (..._: FixedArray<3, bigint>) => (x: bigint) => bigint} */
-    const sigma = third => (a, b, c) => {
-        const ra = rotr(a)
-        const rb = rotr(b)
-        const rc = third(c)
-        return x => ra(x) ^ rb(x) ^ rc(x)
-    }
-
-    const bigSigma = sigma(rotr)
-
-    const smallSigma = sigma(c => x => x >> c)
-
-    const bigSigma0 = bigSigma(...bs0)
-
-    const bigSigma1 = bigSigma(...bs1)
-
-    const smallSigma0 = smallSigma(...ss0)
-
-    const smallSigma1 = smallSigma(...ss1)
-
     const m = mask(bitLength)
 
-    /** @type {(..._: FixedArray<4, bigint>) => bigint} */
-    const wi = (a0, a1, a2, a3) =>
-        (smallSigma1(a0) + a1 + smallSigma0(a2) + a3) & m
-
-    /** @type {(...w: V16) => V16} */
+    /** @type {(...w: V16<W>) => V16<W>} */
     const nextW
     = (w0, w1, w2, w3, w4, w5, w6, w7, w8, w9, wA, wB, wC, wD, wE, wF) => {
         w0 = wi(wE, w9, w1, w0)
@@ -235,8 +264,16 @@ const framingInit = ({ logBitLen, k, bs0, bs1, ss0, ss1 }) => {
 
     const kLength = k.length
 
-    /** @type {(..._: V8) => (_: V16) => V8} */
-    const compressV16 = (a0, b0, c0, d0, e0, f0, g0, h0) => w => {
+    /** @type {(hash: V8) => (block: bigint) => V8} */
+    const compress = hash => u => {
+        const [a0, b0, c0, d0, e0, f0, g0, h0] = hash.map(x => word(x))
+        /** @type {(i: bigint) => W} */
+        const at = i => word(u >> (i << logBitLen) & m)
+        /** @type {V16<W>} */
+        let w = [
+            at(15n), at(14n), at(13n), at(12n), at(11n), at(10n), at(9n), at(8n),
+            at(7n), at(6n), at(5n), at(4n), at(3n), at(2n), at(1n), at(0n),
+        ]
         let a = a0
         let b = b0
         let c = c0
@@ -250,16 +287,16 @@ const framingInit = ({ logBitLen, k, bs0, bs1, ss0, ss1 }) => {
         while (true) {
             const ki = k[Number(i)]
             for (let j = 0; j < 16; j += 1) {
-                const t1 = h + bigSigma1(e) + ch(e, f, g) + ki[Number(j)] + w[Number(j)]
-                const t2 = bigSigma0(a) + maj(a, b, c)
+                const x = t1(e, f, g, h, ki[Number(j)], w[Number(j)])
+                const y = t2(a, b, c)
                 h = g
                 g = f
                 f = e
-                e = (d + t1) & m
+                e = add(d, x)
                 d = c
                 c = b
                 b = a
-                a = (t1 + t2) & m
+                a = add(x, y)
             }
             i += 1
             if (i === kLength) { break }
@@ -267,42 +304,15 @@ const framingInit = ({ logBitLen, k, bs0, bs1, ss0, ss1 }) => {
         }
 
         return [
-            (a0 + a) & m,
-            (b0 + b) & m,
-            (c0 + c) & m,
-            (d0 + d) & m,
-            (e0 + e) & m,
-            (f0 + f) & m,
-            (g0 + g) & m,
-            (h0 + h) & m,
+            uint(add(a0, a)),
+            uint(add(b0, b)),
+            uint(add(c0, c)),
+            uint(add(d0, d)),
+            uint(add(e0, e)),
+            uint(add(f0, f)),
+            uint(add(g0, g)),
+            uint(add(h0, h)),
         ]
-    }
-
-    /** @type {Reduce} */
-    const at = u => i =>
-        (u >> (i << logBitLen)) & m
-
-    /** @type {(i: V8) => (u: bigint) => V8} */
-    const compress = i => u => {
-        const a = at(u)
-        return compressV16(...i)([
-            a(15n),
-            a(14n),
-            a(13n),
-            a(12n),
-            a(11n),
-            a(10n),
-            a(9n),
-            a(8n),
-            a(7n),
-            a(6n),
-            a(5n),
-            a(4n),
-            a(3n),
-            a(2n),
-            a(1n),
-            a(0n),
-        ])
     }
 
     // A block is sixteen words, the length closing the last block is two
@@ -340,31 +350,27 @@ const base = init => {
 export const computeSync = hash => run(hash)
 
 /** The framing of the 32-bit SHA-2 variants, SHA-224 and SHA-256. */
-const init32 = framingInit({
-    logBitLen: 5n,
-    k: [
+const init32 = framingInit(
+    words32,
+    [
         [
-            0x428a_2f98n, 0x7137_4491n, 0xb5c0_fbcfn, 0xe9b5_dba5n, 0x3956_c25bn, 0x59f1_11f1n, 0x923f_82a4n, 0xab1c_5ed5n,
-            0xd807_aa98n, 0x1283_5b01n, 0x2431_85ben, 0x550c_7dc3n, 0x72be_5d74n, 0x80de_b1fen, 0x9bdc_06a7n, 0xc19b_f174n,
+            0x428a_2f98, 0x7137_4491, 0xb5c0_fbcf, 0xe9b5_dba5, 0x3956_c25b, 0x59f1_11f1, 0x923f_82a4, 0xab1c_5ed5,
+            0xd807_aa98, 0x1283_5b01, 0x2431_85be, 0x550c_7dc3, 0x72be_5d74, 0x80de_b1fe, 0x9bdc_06a7, 0xc19b_f174,
         ],
         [
-            0xe49b_69c1n, 0xefbe_4786n, 0x0fc1_9dc6n, 0x240c_a1ccn, 0x2de9_2c6fn, 0x4a74_84aan, 0x5cb0_a9dcn, 0x76f9_88dan,
-            0x983e_5152n, 0xa831_c66dn, 0xb003_27c8n, 0xbf59_7fc7n, 0xc6e0_0bf3n, 0xd5a7_9147n, 0x06ca_6351n, 0x1429_2967n,
+            0xe49b_69c1, 0xefbe_4786, 0x0fc1_9dc6, 0x240c_a1cc, 0x2de9_2c6f, 0x4a74_84aa, 0x5cb0_a9dc, 0x76f9_88da,
+            0x983e_5152, 0xa831_c66d, 0xb003_27c8, 0xbf59_7fc7, 0xc6e0_0bf3, 0xd5a7_9147, 0x06ca_6351, 0x1429_2967,
         ],
         [
-            0x27b7_0a85n, 0x2e1b_2138n, 0x4d2c_6dfcn, 0x5338_0d13n, 0x650a_7354n, 0x766a_0abbn, 0x81c2_c92en, 0x9272_2c85n,
-            0xa2bf_e8a1n, 0xa81a_664bn, 0xc24b_8b70n, 0xc76c_51a3n, 0xd192_e819n, 0xd699_0624n, 0xf40e_3585n, 0x106a_a070n,
+            0x27b7_0a85, 0x2e1b_2138, 0x4d2c_6dfc, 0x5338_0d13, 0x650a_7354, 0x766a_0abb, 0x81c2_c92e, 0x9272_2c85,
+            0xa2bf_e8a1, 0xa81a_664b, 0xc24b_8b70, 0xc76c_51a3, 0xd192_e819, 0xd699_0624, 0xf40e_3585, 0x106a_a070,
         ],
         [
-            0x19a4_c116n, 0x1e37_6c08n, 0x2748_774cn, 0x34b0_bcb5n, 0x391c_0cb3n, 0x4ed8_aa4an, 0x5b9c_ca4fn, 0x682e_6ff3n,
-            0x748f_82een, 0x78a5_636fn, 0x84c8_7814n, 0x8cc7_0208n, 0x90be_fffan, 0xa450_6cebn, 0xbef9_a3f7n, 0xc671_78f2n,
+            0x19a4_c116, 0x1e37_6c08, 0x2748_774c, 0x34b0_bcb5, 0x391c_0cb3, 0x4ed8_aa4a, 0x5b9c_ca4f, 0x682e_6ff3,
+            0x748f_82ee, 0x78a5_636f, 0x84c8_7814, 0x8cc7_0208, 0x90be_fffa, 0xa450_6ceb, 0xbef9_a3f7, 0xc671_78f2,
         ],
     ],
-    bs0: [2n, 13n, 22n],
-    bs1: [6n, 11n, 25n],
-    ss0: [7n, 18n, 3n],
-    ss1: [17n, 19n, 10n],
-})
+)
 
 /**
  * 32-bit SHA-2 base configuration shared by SHA-224 and SHA-256.
@@ -374,9 +380,9 @@ const init32 = framingInit({
 export const base32 = base(init32)
 
 /** The framing of the 64-bit SHA-2 variants: SHA-384, SHA-512, SHA-512/224 and SHA-512/256. */
-const init64 = framingInit({
-    logBitLen: 6n,
-    k: [
+const init64 = framingInit(
+    words64,
+    [
         [
             0x428a_2f98_d728_ae22n, 0x7137_4491_23ef_65cdn, 0xb5c0_fbcf_ec4d_3b2fn, 0xe9b5_dba5_8189_dbbcn,
             0x3956_c25b_f348_b538n, 0x59f1_11f1_b605_d019n, 0x923f_82a4_af19_4f9bn, 0xab1c_5ed5_da6d_8118n,
@@ -408,11 +414,7 @@ const init64 = framingInit({
             0x4cc5_d4be_cb3e_42b6n, 0x597f_299c_fc65_7e2an, 0x5fcb_6fab_3ad6_faecn, 0x6c44_198c_4a47_5817n,
         ],
     ],
-    bs0: [28n, 34n, 39n],
-    bs1: [14n, 18n, 41n],
-    ss0: [1n, 8n, 7n],
-    ss1: [19n, 61n, 6n],
-})
+)
 
 /**
  * 64-bit SHA-2 base configuration shared by SHA-384, SHA-512, SHA-512/224 and SHA-512/256.
