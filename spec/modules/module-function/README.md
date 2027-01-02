@@ -22,7 +22,8 @@ function, a block's rule ([functions](../../functions/README.md)) is the module'
 `const`, exported or not, `throw expression;` may stand where `export default`
 would: in place of it, not beside it, and nothing follows it.
 
-Such a module fails at every load and exports nothing:
+Such a module fails during initialization and produces no successful module
+result, even when it declares named exports:
 
 - a module that imports it fails to load too, as one importing a module that
   reads `null.x` at load does;
